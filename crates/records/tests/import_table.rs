@@ -521,14 +521,17 @@ fn every_loop_counts() {
     assert_eq!(stops(&format!("{head}{}", "a\n".repeat(51))), over);
     // blank lines are neither
     assert_eq!(stops(&format!("{head}{}", "\n".repeat(500))), None);
-    // the same for recognising: the cells are those of all the files
+    // the same for recognising: each file has its own cells, and those of all of them add up to twenty files' worth
     let many = "a,b,c\n".repeat(5);
-    let held: Vec<(String, &[u8])> = (0..10)
-        .map(|i| (format!("{i}.csv"), many.as_bytes()))
-        .collect();
-    let held: Vec<(&str, &[u8])> = held.iter().map(|(n, b)| (n.as_str(), *b)).collect();
-    let got = detect(&files(&held), &ask(), &mut Budget::new(small));
-    assert_eq!(got.err(), over);
+    let recognised = |n: usize| {
+        let held: Vec<(String, &[u8])> = (0..n)
+            .map(|i| (format!("{i}.csv"), many.as_bytes()))
+            .collect();
+        let held: Vec<(&str, &[u8])> = held.iter().map(|(n, b)| (n.as_str(), *b)).collect();
+        detect(&files(&held), &ask(), &mut Budget::new(small))
+    };
+    assert_eq!(recognised(10).err(), None);
+    assert_eq!(recognised(200).err(), over);
 }
 
 #[test]
@@ -769,7 +772,8 @@ fn what_is_kept_is_held_and_nothing_else() {
     let mut b = holding(1 << 20);
     let t = table_in(text, &mut b).unwrap();
     assert_eq!((t.above.len(), t.inside.len(), t.rows.len()), (1, 1, 2));
-    let rows = (2 + "z\n2025-01-01,A,1\n".len() + 3 * 4 + 8) + (2 + 2 * 4 + 8);
+    // the room of the rows' three lists as they grow: their text 38 bytes, eight cell ends and four rows
+    let rows = 38 + 2 * size_of::<[u32; 4]>() + 4 * size_of::<(u32, u32)>();
     assert_eq!(held_in(&mut b), NAMES + 2 * size_of::<usize>() + rows);
 
     // the text under the header is held while it is read
@@ -898,4 +902,104 @@ fn a_file_that_cant_be_read_is_named_and_a_missing_one_isnt() {
         said.starts_with("shut.csv has nothing Sanguity could read as column names. A lab"),
         "{said}"
     );
+}
+
+/// Nine short rows of names no one knows, each of another width, then `last`: the search for the column names reads
+/// the rows under each row it tries again
+fn searched(last: &str) -> String {
+    let mut text: String = (3..12)
+        .map(|w| format!("{}\n", vec!["n"; w].join(",")))
+        .collect();
+    text.push_str(last);
+    text
+}
+
+fn searched_within(text: &str, cells: u64) -> Option<Stop> {
+    let limits = Limits {
+        cells,
+        ..Limits::default()
+    };
+    header::header(text, &mut Budget::new(limits)).err()
+}
+
+const OVER_LIMIT: Option<Stop> = Some(Stop::Refused(Refusal::OverLimit));
+
+#[test]
+fn a_rows_cells_count_each_time_the_search_reads_it_again() {
+    // one reading of the last row is inside the limit, the search's nine aren't
+    let text = searched(&format!("{}\n", "x,".repeat(20_000)));
+    assert_eq!(searched_within(&text, 60_000), OVER_LIMIT);
+    assert_eq!(searched_within(&text, 1_000_000), None);
+}
+
+#[test]
+fn a_long_line_read_again_counts_by_its_length() {
+    // one cell, and 100,000 bytes to look through each time
+    let text = searched(&format!("\"{}\"\n", "x".repeat(100_000)));
+    assert_eq!(searched_within(&text, 20_000), OVER_LIMIT);
+    assert_eq!(searched_within(&text, 1_000_000), None);
+}
+
+#[test]
+fn a_long_row_above_the_table_counts_where_the_rows_arent_read_again() {
+    // the table's own search: its cells with something in them count before anything is made of them
+    let text = format!("{}\nDate,Test,Value\n", "x,".repeat(20_000));
+    let within = |cells| {
+        let limits = Limits {
+            cells,
+            ..Limits::default()
+        };
+        table_in(&text, &mut Budget::new(limits)).err()
+    };
+    assert_eq!(within(30_000), OVER_LIMIT);
+    assert_eq!(within(1_000_000), None);
+    // empty cells cost the search nothing to speak of, and are counted once
+    let empty = format!("{}\nDate,Test,Value\n", ",".repeat(20_000));
+    let limits = Limits {
+        cells: 30_000,
+        ..Limits::default()
+    };
+    assert_eq!(table_in(&empty, &mut Budget::new(limits)).err(), None);
+}
+
+#[test]
+fn the_files_bytes_and_each_copy_of_its_text_are_held() {
+    let read = |line_end: &str, most| {
+        let text = format!("{}{line_end}", "x".repeat(99_000)).repeat(1);
+        let f = files(&[("a.csv", text.as_bytes())]);
+        let file = f.get(&"a.csv".to_owned()).unwrap();
+        read_text(file, &mut holding(most)).err()
+    };
+    // the bytes and their text: two
+    assert_eq!(read("\n", 150_000), OVER_LIMIT);
+    assert_eq!(read("\n", 250_000), None);
+    // and the text with the other line end is made while the first is there
+    assert_eq!(read("\r", 150_000), OVER_LIMIT);
+    assert_eq!(read("\r", 250_000), None);
+    // Windows-1252's three bytes for one, so that the two texts are most of it: 33,000 bytes and two texts of 99,000
+    let mut bytes = vec![0x80; 33_000];
+    bytes.push(b'\r');
+    let f = files(&[("a.csv", &bytes)]);
+    let file = f.get(&"a.csv".to_owned()).unwrap();
+    let read = |most| read_text(file, &mut holding(most)).err();
+    assert_eq!(read(215_000), OVER_LIMIT);
+    assert_eq!(read(250_000), None);
+}
+
+#[test]
+fn a_rows_own_buffer_is_held_while_the_rows_are_read() {
+    // a row of empty cells is no row, and its buffer still grew to hold them
+    let text = format!("Date,Test,Value\n{}\n", ",".repeat(100_000));
+    assert_eq!(table_in(&text, &mut holding(400_000)).err(), OVER_LIMIT);
+    let mut b = holding(2_000_000);
+    assert!(table_in(&text, &mut b).is_ok());
+    assert!(held_in(&mut b) < 1_000);
+}
+
+#[test]
+fn line_ends_are_one_line_feed_however_they_are_written() {
+    let f = files(&[("a.csv", b"\r\na\rb\r\r\nc\n\rd\r")]);
+    let file = f.get(&"a.csv".to_owned()).unwrap();
+    let text = read_text(file, &mut budget()).unwrap();
+    assert_eq!(text, "\na\nb\n\nc\n\nd\n");
 }

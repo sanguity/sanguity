@@ -66,7 +66,8 @@ fn refused(read: Result<Read, Stop>) -> String {
 
 /// The hidden events, one for each result; no number a test expects where there are none to count
 fn results(read: &Read) -> usize {
-    let events = match &read.data {
+    let data = read.data.node().into_value();
+    let events = match &data {
         Value::Object(data) => data.get("events"),
         _ => None,
     };
@@ -477,9 +478,13 @@ fn more_layouts_than_are_matched_at_once_are_refused_unless_every_one_is_remembe
         .iter()
         .map(|n| (n.as_str(), format!("When,What,{n}\n2025-01-01,A,1\n")))
         .collect();
-    let sniffed = mapper::sniff(&files(&of), &mut Budget::new(Limits::default()))
-        .unwrap()
-        .unwrap();
+    let sniffed = mapper::sniff(
+        &files(&of),
+        Edition::Server,
+        &mut Budget::new(Limits::default()),
+    )
+    .unwrap()
+    .unwrap();
     let mut saved: Vec<SavedLayout> = sniffed
         .iter()
         .zip(0..)
@@ -645,7 +650,11 @@ fn rows_of_empty_cells_are_no_rows_against_the_limit() {
         ..Limits::default()
     };
     let unmatched = format!("When,What,How\n{}1,2,3\n", ",,\n".repeat(50));
-    let sniffed = mapper::sniff(&files(&[("a.csv", &unmatched)]), &mut Budget::new(limits));
+    let sniffed = mapper::sniff(
+        &files(&[("a.csv", &unmatched)]),
+        Edition::Server,
+        &mut Budget::new(limits),
+    );
     assert!(sniffed.unwrap().is_some());
     // rows with anything in them still count
     let rows = |n| format!("{HEAD}{}{rest}", "2025-01-01,A,1\n".repeat(n));
@@ -789,4 +798,140 @@ proptest! {
         let read = parse(&held).unwrap();
         prop_assert_eq!(results(&read) + left_out(&read), rows);
     }
+}
+
+#[test]
+fn a_refused_files_sentence_is_held() {
+    // the sentence quotes the file's whole row of names
+    let name = "n".repeat(100_000);
+    let bad = format!("Date,Test,{name}\n2025-01-01,A,1\n");
+    let good: String = std::iter::once(HEAD.to_owned())
+        .chain((0..2000).map(|i| format!("2025-01-01,A,{i}\n")))
+        .collect();
+    let least = |of: &[(&str, &str)]| {
+        let (mut over, mut enough) = (0, 1 << 30);
+        while enough - over > 1 {
+            let n = over + (enough - over) / 2;
+            if held(of, n).is_ok() {
+                enough = n;
+            } else {
+                over = n;
+            }
+        }
+        enough
+    };
+    let alone = least(&[("b.csv", &good)]);
+    let beside = least(&[("a.csv", &bad), ("b.csv", &good)]);
+    // the names kept for the sentence, and the sentence
+    assert!(beside - alone >= 190_000, "{alone} {beside}");
+}
+
+#[test]
+fn each_file_of_an_upload_has_its_own_cells_and_the_upload_has_twenty_files_worth() {
+    // ten results and a sheet's empty rows
+    let results: String = (0..10).map(|i| format!("2025-01-01,A{i},{i}\n")).collect();
+    let sheet = format!("{HEAD}{results}{}", ",,,,,,,,,,\n".repeat(100));
+    let one = [("a.csv", sheet.as_str())];
+    let read = |of: &[(&str, &str)], cells: u64| {
+        let limits = Limits {
+            cells,
+            ..Limits::default()
+        };
+        parse_within(&files(of), limits).is_ok()
+    };
+    let (mut over, mut enough) = (0, 1_u64 << 20);
+    while enough - over > 1 {
+        let n = over + (enough - over) / 2;
+        if read(&one, n) {
+            enough = n;
+        } else {
+            over = n;
+        }
+    }
+    let names: Vec<String> = (0..21).map(|i| format!("{i}.csv")).collect();
+    let many: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), sheet.as_str())).collect();
+    assert!(read(&many[..2], enough));
+    assert!(read(&many[..20], enough));
+    assert!(!read(&many, enough));
+    // the calls before a parse read each file from its start too
+    let limits = Limits {
+        cells: enough,
+        ..Limits::default()
+    };
+    let two = files(&many[..2]);
+    let ask = Ask::new(Edition::Server);
+    assert!((IMPORTER.detect)(&two, &ask, &mut Budget::new(limits)).is_ok());
+    let reads = IMPORTER.reads.unwrap();
+    assert_eq!(
+        reads(&two, &ask, &mut Budget::new(limits)).map(|r| r.len()),
+        Ok(2)
+    );
+}
+
+/// The budget after `of` is read with the least total that reads it: what is free in it is what the read gave back
+fn read_with_the_least_total(of: &Files) -> Budget {
+    let with = |total_bytes| {
+        let limits = Limits {
+            total_bytes,
+            ..Limits::default()
+        };
+        let mut budget = Budget::new(limits);
+        let read = (IMPORTER.parse)(of, &Ask::new(Edition::Server), &mut budget);
+        (read.is_ok(), budget)
+    };
+    let (mut refused, mut read) = (0, Limits::default().total_bytes);
+    while read - refused > 1 {
+        let mid = refused + (read - refused) / 2;
+        if with(mid).0 {
+            read = mid;
+        } else {
+            refused = mid;
+        }
+    }
+    let (ok, budget) = with(read);
+    assert!(ok);
+    budget
+}
+
+/// The most that was held was held while the answer was made, so what was taken for that work is free afterwards: had
+/// it been given back before, the least total would be what is left held at the end, and nothing would be free
+#[test]
+fn the_work_bytes_are_held_while_the_answer_is_made() {
+    let mut text = HEAD.to_owned();
+    for i in 0..2000 {
+        writeln!(text, "2025-01-02,t{i},4").unwrap();
+    }
+    let mut budget = read_with_the_least_total(&files(&[("a.csv", text)]));
+    assert_eq!(budget.hold(2000 * 60), Ok(()));
+}
+
+/// As above, for the work of leaving repeats out, where the answer is made of few of the rows read
+#[test]
+fn the_work_bytes_are_held_while_repeats_are_left_out() {
+    let text = format!("{HEAD}{}", "2025-01-02,A,4\n".repeat(300));
+    let names: Vec<String> = (0..10).map(|i| format!("{i}.csv")).collect();
+    let of: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), text.as_str())).collect();
+    let mut budget = read_with_the_least_total(&files(&of));
+    assert_eq!(budget.hold(3000 * 50), Ok(()));
+}
+
+/// A file marked UTF-16 that isn't gives back what was held for it, or three of them would leave the next no room
+#[test]
+fn a_file_that_cant_be_decoded_holds_nothing_after() {
+    let mut bad = b"\xff\xfe\x00\xd8A\x00".to_vec();
+    bad.resize(100_000, b'a');
+    let good = b"Date,Test,Value\n2025-01-01,A,1\n".to_vec();
+    let of = [
+        ("a.csv", bad.clone()),
+        ("b.csv", bad.clone()),
+        ("c.csv", bad),
+        ("d.csv", good),
+    ];
+    let limits = Limits {
+        held_bytes: 300_000,
+        ..Limits::default()
+    };
+    let read = parse_within(&files(&of), limits).unwrap();
+    assert_eq!(read.took, ["d.csv"]);
+    assert_eq!(results(&read), 1);
 }

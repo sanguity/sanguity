@@ -3,6 +3,7 @@
 
 pub mod check;
 pub mod csv;
+pub mod data;
 pub mod limits;
 pub mod said;
 
@@ -13,6 +14,7 @@ use std::sync::Arc;
 use pycompat::json::Value;
 
 pub use check::{Broken, check};
+pub use data::{Data, Entries, Items, Node};
 pub use limits::{Budget, Limits, RESULT_BYTES};
 pub use said::{Refusal, Unfit};
 
@@ -26,9 +28,11 @@ pub type Rel = String;
 /// Why a file of the upload wasn't opened
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpenError {
-    /// It isn't there: the importer skips it
+    /// It isn't there. An importer leaves out a file whose size says so; one that says so only when it is opened is
+    /// taken as [`OpenError::Unreadable`].
     Missing,
-    /// It is there and can't be read: the import stops
+    /// It is there and can't be read. parse stops in both editions. The calls before it, which only look at the start of
+    /// a file, stop on the phone; on the server they pass over it, as 0.4.2 does.
     Unreadable,
 }
 
@@ -45,6 +49,8 @@ pub trait Open {
 pub struct Files(Vec<(Rel, Arc<dyn Open>)>);
 
 impl Files {
+    /// Each path is to be given once: of one given twice, `get` has the first and `iter` both, so both are read under
+    /// one name
     pub fn new(files: Vec<(Rel, Arc<dyn Open>)>) -> Files {
         Files(files)
     }
@@ -256,7 +262,7 @@ impl fmt::Debug for Warning {
 /// What a parse gives
 #[derive(PartialEq)]
 pub struct Read {
-    pub data: Value,
+    pub data: Data,
     pub warnings: Vec<Warning>,
     /// The files whose dates the review asks about, with the questions
     pub dates: Vec<(Rel, Vec<Question>)>,
@@ -267,7 +273,7 @@ pub struct Read {
 impl Default for Read {
     fn default() -> Read {
         Read {
-            data: Value::Null,
+            data: Data::Value(Value::Null),
             warnings: Vec::new(),
             dates: Vec::new(),
             took: Vec::new(),

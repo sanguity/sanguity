@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Record what the server inside a published image makes of the made-up files, with this checkout's recorder and fixtures.
 #
-#   bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [record.py's own arguments]
+#   bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone | --importer NAME | --speed] [its own arguments]
 #
-# The image is named by its digest, so that the same command always records the same server; OUT is a new or empty
-# folder. The container has no network, a root it can't write to, memory for its /tmp, and two folders of this
-# machine's: this checkout, read-only, and OUT. The exit code is record.py's (README.md), or Docker's own.
+# --phone records the phone app's answers (phone.py) in place of record.py, and --importer what one importer answers
+# (importer.py), and --speed measures that importer against the Rust one (../import_speed.py, which records nothing: its
+# table goes to OUT and its files to /tmp). The image is named by its digest, so that
+# the same command always records the same server. OUT is a new or empty folder; so is OUT.inputs beside it, which
+# record.py's run writes the folders its start-up cases start on into, and importer.py's the files its cases upload. The container has no network, a root it can't
+# write to, memory for its /tmp, and three folders of this machine's: this checkout, read-only, OUT and OUT.inputs (two
+# with --phone). It runs as the user who runs this, so that both can write what is mounted. The exit code is the
+# recorder's (README.md), or Docker's own.
 set -euo pipefail
 LC_ALL=C   # [a-z] below is those 26 letters
 
@@ -17,19 +22,43 @@ refuse() {
 [ $# -ge 2 ] && [ -n "$2" ] || refuse "say bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT"
 image=$1 out=$2
 shift 2
+recorder=record.py
+if [ "${1:-}" = --phone ]; then
+  recorder=phone.py
+  shift
+elif [ "${1:-}" = --speed ]; then
+  recorder=import_speed.py   # (in tools/, not beside the recorders)
+  shift
+elif [ "${1:-}" = --importer ]; then
+  recorder=importer.py   # (--importer and its name are the recorder's own arguments)
+fi
 [[ "$out" == /* ]] || out=./$out   # one named - is a folder of that name, not cd's word for the one before
 [[ "$image" =~ ^[a-z0-9][A-Za-z0-9._:/-]*@sha256:[0-9a-f]{64}$ ]] \
   || refuse "the image has to be named by its digest, as name@sha256:... (64 hex digits)."
 repo=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 [[ "$repo$out" != *:* ]] || refuse "a folder's path has a colon in it, which Docker would take for the end of the path."
-if [ -e "$out" ] && { [ ! -d "$out" ] || [ -n "$(ls -A -- "$out")" ]; }; then
-  refuse "$out is there already and isn't an empty folder."
+# folder PATH: PATH made, where it is new or an empty folder, and resolved into $made
+folder() {
+  if [ -e "$1" ] && { [ ! -d "$1" ] || [ -n "$(ls -A -- "$1")" ]; }; then
+    refuse "$1 is there already and isn't an empty folder."
+  fi
+  mkdir -p -- "$1"   # here, not by Docker, which would make it as root
+  made=$(CDPATH='' cd -- "$1" && pwd -P)
+  [[ "$made" != *:* ]] || refuse "a folder's path has a colon in it, which Docker would take for the end of the path."
+}
+folder "$out"
+out=$made
+mounts=(-v "$repo:/repo:ro" -v "$out:/out")
+if [ "$recorder" != phone.py ]; then
+  folder "$out.inputs"   # (from the resolved path: beside the folder, however it was named)
+  mounts+=(-v "$made:/out.inputs")
 fi
-mkdir -p -- "$out"   # here, not by Docker, which would make it as root
-out=$(CDPATH='' cd -- "$out" && pwd -P)
-[[ "$out" != *:* ]] || refuse "a folder's path has a colon in it, which Docker would take for the end of the path."
+user="$(id -u):$(id -g)"
+script=tools/recorder/$recorder
+[ "$recorder" != import_speed.py ] || script=tools/$recorder
 
-# the folders come last: of an option given twice, record.py takes the last
-exec docker run --rm --network none --read-only --tmpfs /tmp --user "$(id -u):$(id -g)" --entrypoint python3 \
-  -v "$repo:/repo:ro" -v "$out:/out" "$image" \
-  -I -B /repo/tools/recorder/record.py "$@" --code /app --fixtures /repo/tests/fixtures --out /out
+echo "Recording $image with $recorder as user $user into $out" >&2
+# the folders come last: of an option given twice, the recorder takes the last
+exec docker run --rm --network none --read-only --tmpfs /tmp --user "$user" --entrypoint python3 \
+  "${mounts[@]}" "$image" \
+  -I -B "/repo/$script" "$@" --code /app --fixtures /repo/tests/fixtures --out /out

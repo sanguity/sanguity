@@ -8,6 +8,12 @@ mod quoted;
 use canon::{Canon, dumps};
 use pycompat::json::{Options, Value, read};
 use quoted::unquoted;
+use records::import::{Budget, Data, Limits};
+use records::labs::build::build;
+use records::labs::names::LabNames;
+use records::labs::number::Comparator;
+use records::labs::ranges::Edge;
+use records::labs::row::LabResult;
 
 const TABLE: &str = include_str!("data/recorder_canon.tsv");
 
@@ -35,9 +41,13 @@ fn items(v: &Value) -> Option<&[Value]> {
 
 /// What the line's input is, written; None for a line that isn't as the table's maker writes one
 fn written(kind: &str, input: &Value) -> Option<String> {
+    let held = Data::Value(input.clone());
     let answer = match kind {
-        "value" => Canon::Value(input),
-        "set" => Canon::Set(items(input)?.iter().map(Canon::Value).collect()),
+        "value" => Canon::Data(&held),
+        "set" => {
+            let parts: Vec<Data> = items(input)?.iter().cloned().map(Data::Value).collect();
+            return Some(dumps(&Canon::Set(parts.iter().map(Canon::Data).collect())));
+        }
         "check" => Canon::Check(text(input)?),
         "notread" => match items(input)? {
             [said, file, Value::Bool(why)] => Canon::NotRead {
@@ -96,4 +106,35 @@ fn an_answers_own_parts_are_written_like_values() {
         dumps(&answer),
         "{\n \"~~a\": null,\n \"yes\": true,\n \"n\": -3,\n \"x\": 1e+16,\n \"s\": [\n  \"\\u007f\"\n ],\n \"none\": {\n  \"~set\": []\n }\n}\n"
     );
+}
+
+/// Written a part at a time, the data is the text its whole tree is
+#[test]
+fn data_is_written_like_its_whole_tree() {
+    let held = parsed(r#"{"~a": [1, {}], "b": []}"#).unwrap();
+    let row = LabResult {
+        t: "2026-01-02T12:00:00".to_owned(),
+        test: "Zorb".to_owned(),
+        x: None,
+        cmp: Comparator::None,
+        reported: "neg".to_owned(),
+        unit: String::new(),
+        range: String::new(),
+        lo: None,
+        hi: None,
+        edge: Edge::None,
+        flag: String::new(),
+        kept: String::new(),
+        panel: String::new(),
+        lab: String::new(),
+        loinc: String::new(),
+        unread: Vec::new(),
+    };
+    let mut budget = Budget::new(Limits::default());
+    let names = LabNames::built_in();
+    let labs = build(vec![row], "CSV", "sub", &names, &mut budget).unwrap();
+    for data in [Data::Value(held), Data::Labs(labs)] {
+        let tree = Data::Value(data.node().into_value());
+        assert_eq!(dumps(&Canon::Data(&data)), dumps(&Canon::Data(&tree)));
+    }
 }

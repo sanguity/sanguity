@@ -68,6 +68,82 @@ class Recordings(unittest.TestCase):
         return p.returncode, p.stdout, p.stderr
 
 
+class Label(Recordings):
+    """--excuse-label: /api/me says where the code runs from, which an image and a checkout don't share."""
+
+    def phone(self, label="a checkout", path="/api/me", method="GET", more=None):
+        me = {"method": method, "path": path, "answer": {"label": label, "version": None, **(more or {})}}
+        return self.recording({"phone/limits": {"requests": [{"clock": "2026-12-11T17:01:00Z"}, me]}})
+
+    def test_the_label_of_api_me_is_excused_and_said(self):
+        a, b = self.phone(), self.phone("0.4.2-dev")
+        self.assertEqual(self.run_tool(a, b)[0], 1)
+        code, out, err = self.run_tool(a, b, "--excuse-label")
+        self.assertEqual((code, out), (0, 'excused: the label of /api/me, 1 time\nsame\n'), err)
+
+    def test_either_way_round(self):
+        self.assertEqual(self.run_tool(self.phone("0.4.2-dev"), self.phone(), "--excuse-label")[0], 0)
+
+    def test_only_those_two_texts_are_excused(self):
+        for one, two in ((True, False), (b"a checkout", b"0.4.2-dev"), ("a checkout", "0.4.3-dev"),
+                         ("a checkout (abc1234)", "0.4.2-dev"), ("a checkout", ""), ("", "0.4.2-dev"),
+                         ("0.4.2-dev", "0.4.2")):
+            with self.subTest((one, two)):
+                self.assertEqual(self.run_tool(self.phone(one), self.phone(two), "--excuse-label")[0], 1)
+
+    def test_a_key_that_only_reads_like_the_answers_label_is_not(self):
+        a, b = (self.recording({"phone/limits": {"requests": [
+            {"method": "GET", "path": "/api/me", "answer.label": x, "answer": {}}]}}) for x in ("a checkout", "0.4.2-dev"))
+        self.assertEqual(self.run_tool(a, b, "--excuse-label")[0], 1)
+
+    def test_nothing_else_is(self):
+        for one, two in (({}, {"label": "0.4.2-dev", "more": {"version": "0.4.2"}}),
+                         ({"path": "/api/profiles"}, {"path": "/api/profiles", "label": "0.4.2-dev"}),
+                         ({"method": "POST"}, {"method": "POST", "label": "0.4.2-dev"}),
+                         ({}, {"label": None}),
+                         ({"more": {"other": {"label": "x"}}}, {"more": {"other": {"label": "y"}}})):
+            with self.subTest(two):
+                self.assertEqual(self.run_tool(self.phone(**one), self.phone(**two), "--excuse-label")[0], 1)
+        other = [self.one({"answer": {"label": x}}) for x in ("a", "b")]
+        self.assertEqual(self.run_tool(*other, "--excuse-label")[0], 1)
+
+
+class Growth(Recordings):
+    """--excuse-growth: a growth percentile's last digits are the C library's erfc, and an image has another library."""
+
+    def child(self, pct=34.70305558477589, layer="body", **more):
+        return self.recording({"made/child": {layer: {"growth": {"rows": [{"pct": 50.0}, {"pct": pct, **more}]}}}})
+
+    def excused(self, a, b):
+        return self.run_tool(a, b, "--excuse-growth")
+
+    def test_the_last_digits_are_excused_and_said(self):
+        for one, two in ((34.70305558477589, 34.703055584775896), (39.087276078636016, 39.08727607863601),
+                         (3.351674821760386e-08, 3.351674821760385e-08)):
+            for a, b in ((one, two), (two, one)):
+                with self.subTest((a, b)):
+                    a, b = self.child(a), self.child(b)
+                    self.assertEqual(self.run_tool(a, b)[0], 1)
+                    self.assertEqual(self.excused(a, b), (0, "excused: the last digits of 1 growth percentile\nsame\n", ""))
+
+    def test_more_than_the_last_digits_is_not(self):
+        for other in (34.7030555847759 + 1e-13, 34.7, 35.0, 0.0, -34.70305558477589, 35, None, "34.703055584775896"):
+            with self.subTest(other):
+                self.assertEqual(self.excused(self.child(), self.child(other))[0], 1)
+
+    def test_nothing_else_is(self):
+        near = 34.703055584775896
+        for a, b in ((self.child(z=34.70305558477589), self.child(z=near)),
+                     (self.child(layer="page"), self.child(near, layer="page")),
+                     (self.one({"growth": {"pct": 34.70305558477589}}, layer="body"),
+                      self.one({"growth": {"pct": near}}, layer="body"))):
+            self.assertEqual(self.excused(a, b)[0], 1)
+        a, b = self.child(z="a"), self.child(near, z="b")   # beside one that is
+        code, out, _ = self.excused(a, b)
+        self.assertEqual(code, 1)
+        self.assertIn("excused: the last digits of 1 growth percentile\n", out)
+
+
 class Kinds(Recordings):
     def test_the_same_is_the_same(self):
         value = {"labs": [{"key": "k", "value": 5.0, "n": None, "set": {1, 2}, "pdf": b"x"}]}

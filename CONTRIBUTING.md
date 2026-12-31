@@ -174,6 +174,7 @@ python tests/test_doc_places.py        # the places of the app the docs and temp
 python -m unittest discover -s tests -p "test_importer*.py" -v   # the registry and every importer's fixtures
 python tests/test_pycompat_data.py     # the tool that writes the tables of what Python does (tools/pycompat_data.py)
 python -m unittest discover -s tests -p "test_table_*.py"   # each of those tables, which the Rust is held to
+python tests/test_import_speed.py      # the measure of the Rust lab spreadsheet reader against the server's: an answer that differs is never measured
 python tests/test_recorder_canon.py    # the reference recorder's canonical form, what a second writer matches (tools/recorder/README.md)
 python tests/test_anonymise.py         # tools/anonymise.py: every fixture's copy imports the same, nothing of it left
 python tests/test_css_tokens.py        # no new raw colours, px font sizes, radii, shadows or script styles (#252)
@@ -242,6 +243,10 @@ Rust code (`crates/`) is held to what the Python does by tables that Python writ
 float_repr` makes `crates/pycompat/tests/data/float_repr.tsv`, how `repr` prints floats. Each table has its maker in
 `tools/pycompat_tables/` and its test, `tests/test_table_<name>.py`. Never edit a table by hand: change its maker and
 run the tool again. [crates/README.md](crates/README.md) says what is in the workspace and its rules.
+
+`python3 tools/import_speed.py --code . --rust EXE --out DIR` measures the Rust reader of lab spreadsheets against the
+server's (time and memory, every answer compared), with EXE a release build of the `import` example
+(`cargo build --release -p records --example import`); CI's figures are against the published image (`import-speed`).
 
 `python3 tests/test_rust_parity.py` runs Python and Rust on the same generated input and passes sealed files from each
 to the other (it needs cargo and Python 3.12; `SANGUITY_PARITY_SEED=N` makes the input CI printed: a pull request's is always 17). A new public key

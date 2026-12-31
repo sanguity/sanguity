@@ -1,6 +1,9 @@
 //! What stands after a value's number, as `server/importers/csv_labs.py` reads it: its unit, by shape or as the row's
 //! unit spelled again, and a flag. The patterns are written by hand; each text they read is cut to a length first.
 
+use std::cell::OnceCell;
+use std::fmt;
+
 use pycompat::text::{decimal, is_word, join_words, lower, split, strip};
 
 use super::names::LabNames;
@@ -8,10 +11,20 @@ use super::ranges::flag_words;
 use crate::keys::names::unit_for;
 
 /// What was made of the text after a number; "" for none
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct After {
     pub unit: String,
     pub flag: String,
+}
+
+/// How long each is, none of their text
+impl fmt::Debug for After {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("After")
+            .field("unit", &self.unit.len())
+            .field("flag", &self.flag.len())
+            .finish()
+    }
 }
 
 /// A unit written alone after its number
@@ -377,12 +390,19 @@ fn scale(u: &str) -> Option<(&'static str, i8)> {
 /// `_same_unit`: whether two units are one spelled two ways for a test, so that a value in one is the same number in
 /// the other
 pub fn same_unit(a: &str, b: &str, test: &str, names: &LabNames) -> bool {
-    if a.chars().nth(60).is_some() || b.chars().nth(60).is_some() {
-        return false;
-    }
     let canon = names.canonical(test, "").unwrap_or_default();
-    let (a, b) = (form(canon, a), form(canon, b));
-    a == b || scale(&a).zip(scale(&b)).is_some_and(|(a, b)| a == b)
+    unit_form(canon, b).is_some_and(|b| is_form(a, &b, canon))
+}
+
+/// A unit as it is compared, or none for one too long to be a unit
+fn unit_form(canon: &str, u: &str) -> Option<String> {
+    u.chars().nth(60).is_none().then(|| form(canon, u))
+}
+
+/// Whether `a` is the unit whose form is `b`
+fn is_form(a: &str, b: &str, canon: &str) -> bool {
+    unit_form(canon, a)
+        .is_some_and(|a| a == b || scale(&a).zip(scale(b)).is_some_and(|(a, b)| a == b))
 }
 
 /// `_after_number`: the unit and the flag of what follows a value's number: the row's own `unit` again or, where it
@@ -402,11 +422,17 @@ pub fn after_number(
     if words.len() > 8 || touching && words.first().is_none_or(|word| *word == "l") {
         return None;
     }
+    // the test's listed name and the row's own unit as it is compared, worked out once for all the places tried
+    let own = OnceCell::new();
     let is_the_unit = |u: &str| {
         if unit.is_empty() {
             is_unit(u, touching)
         } else {
-            same_unit(u, unit, test, names)
+            let (canon, b) = own.get_or_init(|| {
+                let canon = names.canonical(test, "").unwrap_or_default();
+                (canon, unit_form(canon, unit))
+            });
+            b.as_deref().is_some_and(|b| is_form(u, b, canon))
         }
     };
     // ("2 l" a volume, "2 L" low, unless L is the row's unit)

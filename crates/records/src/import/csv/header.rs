@@ -7,7 +7,6 @@ use std::sync::LazyLock;
 
 use indexmap::IndexMap;
 use pycompat::csv::{ReadError, Reader, Row};
-use pycompat::re::{Flags, ReError, Regex};
 use pycompat::text::{is_space, lower, strip};
 
 use crate::import::said::shown;
@@ -16,6 +15,7 @@ use crate::import::{
 };
 use crate::keys::names::even_header;
 use crate::labs::dates::date_parts;
+use crate::labs::number::value_parts;
 
 /// How many rows are looked through for the header
 pub const HEADER_SCAN: usize = 10;
@@ -24,12 +24,16 @@ pub const HEADER_SCAN: usize = 10;
 pub(super) const EXTENSIONS: [&str; 3] = [".csv", ".tsv", ".txt"];
 /// The fields a spreadsheet must have a column for
 pub(super) const REQUIRED: [Field; 3] = [Field::Date, Field::Test, Field::Value];
-/// A header longer than this names no field once its notes are off, and is cut to it in a remembered layout
-const MAX_HEADER: usize = 200;
+/// A longer name is close to no spelling, and no layout keeps more of one
+pub(super) use crate::keys::marks::MAX_HEADER;
 /// As many columns as the required fields: a row of names nobody recognises has as many
-const MIN_COLS: usize = 3;
+pub(super) const MIN_COLS: usize = 3;
 /// A longer cell than any date is a note
 const MAX_DATE: usize = 80;
+/// More cells with something in them than any table's row has
+const LONG_ROW: usize = 1000;
+/// The bytes of a line read again that count as a cell, where it has few cells for its length
+const BYTES_A_CELL: usize = 16;
 /// The row put after the last: read inside another, a quote mark was never closed
 const END: &str = "\x1eend of the file\x1e";
 
@@ -205,19 +209,6 @@ pub const SPELLINGS: &[(&str, Field)] = &[
 static LOOKUP: LazyLock<HashMap<&str, Field>> =
     LazyLock::new(|| SPELLINGS.iter().copied().collect());
 
-/// A cell that is a number alone, as 0.4.2's `_VALUE_RE` reads it: nothing in its third group
-static NUMBER_ALONE: LazyLock<Result<Regex, ReError>> = LazyLock::new(|| {
-    let bounds = r"<\s*(?:(?i:or)\s*)?=|>\s*(?:(?i:or)\s*)?=|=\s*<|=\s*>|<|>|≤|≥";
-    let number = concat!(
-        r"(?a:[-+]?(?:\d{1,3}(?:['\u00a0\u202f]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][-+]?\d+)?)",
-        r"(?![.,'\u00a0\u202f]?\d)"
-    );
-    Regex::new(
-        &format!(r"\s*+({bounds})?\s*+({number})\s*+(.*)$"),
-        Flags::default(),
-    )
-});
-
 /// The field a header names (0.4.2's `_field`): as it stands, else without its notes in brackets
 pub fn field(header: &str) -> Option<Field> {
     if header.is_empty() {
@@ -319,7 +310,8 @@ impl<'a> Named<'a> {
     }
 }
 
-/// [`Named::again`] of one row. A caller with many rows makes one [`Named`].
+/// [`Named::again`] of one row. A caller with many rows makes one [`Named`]. Public for its test.
+#[doc(hidden)]
 pub fn names_again(cells: &[&str], header: &[String], columns: &Fields) -> Again {
     Named::new(header, columns).again(cells.iter().copied())
 }
@@ -349,7 +341,7 @@ impl fmt::Debug for Header {
 
 /// What a 64-bit allocator takes for a text of its own: its bytes and 8, in steps of 16, 32 at least; nothing for an
 /// empty one
-pub(super) fn block(bytes: usize) -> usize {
+pub(crate) fn block(bytes: usize) -> usize {
     if bytes == 0 {
         0
     } else {
@@ -428,14 +420,23 @@ impl Rows {
         b: &mut Budget,
     ) -> Result<(), Stop> {
         let small = |n: usize| u32::try_from(n).map_err(|_| Stop::from(Refusal::OverLimit));
-        let (text, ends) = (self.text.len(), self.ends.len());
+        let room = self.room();
         for cell in cells {
             self.text.push_str(cell);
             self.ends.push(small(self.text.len())?);
         }
         self.rows.push((small(line)?, small(self.ends.len())?));
-        let cells = (self.ends.len() - ends).saturating_mul(size_of::<u32>());
-        b.hold((self.text.len() - text).saturating_add(cells + size_of::<(u32, u32)>()))
+        // the lists' spare room with what is in them
+        b.hold(self.room().saturating_sub(room))
+    }
+
+    /// The bytes the three lists hold room for
+    fn room(&self) -> usize {
+        let ends = self.ends.capacity().saturating_mul(size_of::<u32>());
+        let rows = self.rows.capacity().saturating_mul(size_of::<(u32, u32)>());
+        self.text
+            .capacity()
+            .saturating_add(ends.saturating_add(rows))
     }
 }
 
@@ -599,7 +600,7 @@ fn record(
     given: Option<char>,
     row: &mut Row,
     b: &Budget,
-) -> Result<(At, char), Stop> {
+) -> Result<(At, char, usize), Stop> {
     let first = line_at(text, at);
     let mut odd = odd_quotes(first);
     let (mut lines, mut end, mut after) = (1, at.byte.saturating_add(first.len()), next(text, at));
@@ -625,7 +626,8 @@ fn record(
     for _ in 0..taken {
         end = next(text, end);
     }
-    Ok((end, delimiter))
+    // and the bytes looked through
+    Ok((end, delimiter, after.byte.saturating_sub(at.byte)))
 }
 
 /// The delimiter a line `sep=;` names (0.4.2's `_SEP_LINE`)
@@ -673,11 +675,8 @@ fn date_at(row: &Row) -> Option<usize> {
 }
 
 /// Whether a cell reads as a number alone, as a result's do and a column's name doesn't
-fn number_alone(cell: &str) -> Result<bool, Stop> {
-    let over = |_| Stop::from(Refusal::OverLimit);
-    let pattern = NUMBER_ALONE.as_ref().map_err(|&e| over(e))?;
-    let found = pattern.match_start(strip(cell)).map_err(over)?;
-    Ok(found.is_some_and(|m| m.group(3).is_none_or(str::is_empty)))
+fn number_alone(cell: &str) -> bool {
+    value_parts(strip(cell)).is_some_and(|parts| parts.rest.is_empty())
 }
 
 /// A row the header may be, without its cells
@@ -714,15 +713,24 @@ fn scan(
     let mut at = sep.map_or(TOP, |(at, _)| next(text, at));
     let sep = sep.map(|(_, d)| d);
     let mut rows: Vec<Candidate> = Vec::new();
+    // Neither this row's buffer nor `pick`'s own is counted. Each holds one row, so at most the file, which
+    // `file_bytes` bounds: about 600 MB together for a file of 50 MB that is one line, inside the server's limit
     let mut row = Row::default();
     while there(text, at) && rows.len() < HEADER_SCAN {
         if strip(line_at(text, at)).is_empty() {
             at = next(text, at);
             continue;
         }
-        let (end, delimiter) = record(text, at, sep, &mut row, b)?;
+        let (end, delimiter, _) = record(text, at, sep, &mut row, b)?;
+        // before anything is made of the cells: all of them for a search of its own, else those of a row with more in it
+        // than a table has, which the search looks at here as well as where the rows are read
         if count {
             b.cells(row.len())?;
+        } else {
+            let filled = row.iter().filter(|c| !c.is_empty()).count();
+            if filled > LONG_ROW {
+                b.cells(filled)?;
+            }
         }
         let filled = row
             .iter()
@@ -736,7 +744,7 @@ fn scan(
             let mut data = date_at.is_some();
             if !(all || data) {
                 for cell in row.iter().filter(|c| !longer_than(c, MAX_DATE)) {
-                    if number_alone(cell)? {
+                    if number_alone(cell) {
                         data = true;
                         break;
                     }
@@ -767,7 +775,7 @@ fn scan(
 fn pick(
     text: &str,
     mut rows: Vec<Candidate>,
-    b: &Budget,
+    b: &mut Budget,
 ) -> Result<Option<(Candidate, bool)>, Stop> {
     // the results' rows: those with a date in the column where the last of them has one
     let dated = || {
@@ -806,7 +814,11 @@ fn pick(
             for n in wide() {
                 let Some(header) = rows.get(n) else { continue };
                 for under in rows.iter().skip(n + 1) {
-                    record(text, under.at, Some(header.delimiter), &mut row, b)?;
+                    let (_, _, looked) =
+                        record(text, under.at, Some(header.delimiter), &mut row, b)?;
+                    // a row read again, under each name row tried: its cells count each time, or the bytes where one
+                    // cell is long
+                    b.cells(row.len().max(looked / BYTES_A_CELL))?;
                     if row.len() == header.cells {
                         chosen = Some(n);
                         break 'least;
@@ -984,6 +996,8 @@ fn rows_under(
     let (mut rows, mut inside) = (Rows::default(), Vec::new());
     let mut reader = Reader::new(&body, header.delimiter);
     let (mut row, mut other) = (Row::default(), Row::default());
+    // what the row's own buffer has grown to, held while the rows are read
+    let mut buffer = 0;
     // the line the row starts on, and a place in the text that follows it down
     let (mut first, mut at) = (header.end, start);
     loop {
@@ -1001,6 +1015,10 @@ fn rows_under(
             Err(ReadError::TooManyCells | ReadError::RowTooLong) => {
                 return Err(Refusal::OverLimit.into());
             }
+        }
+        if row.room() > buffer {
+            b.hold(row.room() - buffer)?;
+            buffer = row.room();
         }
         // the line after this row
         let end = header.end.saturating_add(reader.line());
@@ -1055,7 +1073,7 @@ fn rows_under(
         b.row()?;
         rows.push(end.min(lines), cells(), b)?;
     }
-    b.release(body.len());
+    b.release(body.len().saturating_add(buffer));
     Ok((rows, inside))
 }
 
@@ -1094,7 +1112,8 @@ fn read_table(
         }
         let mut row = Row::default();
         let (end, delimiter) = if there(text, from) {
-            record(text, from, sep.map(|(_, d)| d), &mut row, b)?
+            let (end, delimiter, _) = record(text, from, sep.map(|(_, d)| d), &mut row, b)?;
+            (end, delimiter)
         } else {
             (from, ',')
         };

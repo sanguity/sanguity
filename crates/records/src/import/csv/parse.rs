@@ -20,8 +20,8 @@ use super::{detect, refusal};
 use crate::Edition;
 use crate::import::said::{SAID_COLUMNS, named, part, shown};
 use crate::import::{
-    Ask, Budget, ColumnMap, Columns, Field, Files, Importer, Open, Question, Read, Refusal, Rel,
-    Stop, Warning,
+    Ask, Budget, ColumnMap, Columns, Data, Field, Files, Importer, Open, Question, Read, Refusal,
+    Rel, Stop, Warning,
 };
 use crate::keys::names::even_header;
 use crate::labs::build::{build, dedupe};
@@ -155,7 +155,7 @@ impl Gathered {
 }
 
 /// What a result's texts take beside it
-fn heap(r: &LabResult) -> usize {
+pub(crate) fn heap(r: &LabResult) -> usize {
     let texts = [
         &r.t,
         &r.test,
@@ -225,11 +225,12 @@ fn read_table(
     }
 }
 
-/// The upload's lab results. What the answer is made of stays held in `b` only while it is made.
+/// The upload's lab results. The answer keeps them, so they stay held in `b`.
 pub fn parse(f: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
     let mut all = Gathered::default();
     let mut refused: Vec<(Rel, Refusal)> = Vec::new();
     for (rel, file) in spreadsheets(f) {
+        b.next_file();
         let before = b.held();
         match read_table(rel, file, a, b)? {
             Err(refusal) => refused.push((rel.clone(), refusal)),
@@ -251,8 +252,15 @@ pub fn parse(f: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         return Err(none.into());
     }
     for (rel, refusal) in refused {
+        // a sentence may quote a whole row of names: its room is held before it is made
+        let most = refusal.said_most(a.edition);
+        b.hold(most)?;
+        let mut text = String::with_capacity(most);
+        text.push_str("Not read: ");
+        refusal.say(a.edition, &mut text);
+        b.hold(text.len().saturating_sub(most))?;
         all.not_read.push(Warning::NotRead {
-            text: format!("Not read: {}", refusal.said(a.edition)),
+            text,
             file: rel,
             why: true,
         });
@@ -319,7 +327,7 @@ fn finish(mut all: Gathered, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         .fold(0, usize::saturating_add);
     b.hold(units)?;
     let bytes = hold_work(results.len(), names, 1, b)?.saturating_add(units);
-    let data = build(&results, SOURCE, SUB, &a.names, b)?;
+    let data = Data::Labs(build(results, SOURCE, SUB, &a.names, b)?);
     b.release(bytes);
     Ok(Read {
         data,

@@ -1,6 +1,8 @@
 //! A value's number and comparator, as 0.4.2 reads them (`server/importers/common.py` and `csv_labs.py`). The scanners
 //! are written by hand, as a cell may be 131,072 characters long, and each goes over a text a fixed number of times.
 
+use std::fmt;
+
 use pycompat::number::parse_float;
 use pycompat::text::{decimal, is_space, strip};
 
@@ -36,10 +38,17 @@ pub enum DecimalComma {
 }
 
 /// A number, and whether it prints as a whole one
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Number {
     pub value: f64,
     pub whole: bool,
+}
+
+/// The kind alone: the value is the file's
+impl fmt::Debug for Number {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Number")
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,13 +61,25 @@ pub enum Comparator {
 }
 
 /// A value taken apart: what stands before its number, the number, and what follows
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ValueParts<'a> {
     pub comparator: &'a str,
     pub number: &'a str,
     pub rest: &'a str,
     /// Nothing stands between the number and the rest
     pub touching: bool,
+}
+
+/// How long each part is, none of their text
+impl fmt::Debug for ValueParts<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ValueParts")
+            .field("comparator", &self.comparator.len())
+            .field("number", &self.number.len())
+            .field("rest", &self.rest.len())
+            .field("touching", &self.touching)
+            .finish()
+    }
 }
 
 pub(crate) fn char_at(s: &str, i: usize) -> Option<char> {

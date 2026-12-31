@@ -1,0 +1,73 @@
+# The Rust reader of lab spreadsheets measured against the published image of 0.4.2 (tools/import_speed.py): both inside
+# the image, on one runner, each side in turn, the Rust built as it ships (release, static, x86_64). The table is printed
+# and kept. It takes long, so it runs by hand or when what it measures changes, never on every pull request. Only for the
+# branch the recorder is on: never on dev or main.
+name: import-speed
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [rust]
+    paths:
+      - "tools/import_speed.py"
+      - "tools/recorder/importer.py"
+      - "tools/recorder/in_image.sh"
+      - "crates/records/**"
+      - "crates/pycompat/**"
+      - "crates/Cargo.toml"
+      - "crates/Cargo.lock"
+      - "crates/rust-toolchain.toml"
+      - ".github/workflows/import-speed.yml"
+  pull_request:
+    branches: [rust]
+    paths:
+      - "tools/import_speed.py"
+      - "tools/recorder/importer.py"
+      - "tools/recorder/in_image.sh"
+      - "crates/records/**"
+      - "crates/pycompat/**"
+      - "crates/Cargo.toml"
+      - "crates/Cargo.lock"
+      - "crates/rust-toolchain.toml"
+      - ".github/workflows/import-speed.yml"
+
+# it only checks out the code and pulls a public image: the token reads the code and does nothing else
+permissions:
+  contents: read
+
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      IMAGE: ghcr.io/sanguity/sanguity@sha256:8a9fe1b2a85d155a87827b2afdda2cbe8c14f0f0ae008f0225bb39eaa742bf06   # 0.4.2, as its release's notes give it
+      RECORDINGS: /tmp/recordings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The Rust reader, built as it ships
+        working-directory: crates
+        run: |
+          rustup toolchain install --profile minimal --no-self-update
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --release --locked -p records --example import --target x86_64-unknown-linux-musl
+
+      - name: Both measured in the image
+        run: |
+          mkdir -p "$RECORDINGS"
+          bash tools/recorder/in_image.sh "$IMAGE" "$RECORDINGS/speed" --speed --rust /repo/crates/target/x86_64-unknown-linux-musl/release/examples/import --label "0.4.2's published image, and Rust built for x86_64-unknown-linux-musl, on one GitHub runner"
+
+      - name: The table
+        if: ${{ !cancelled() }}
+        run: cat "$RECORDINGS/speed/table.md" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the table (made-up files only)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: import-speed
+          path: ${{ env.RECORDINGS }}
+          if-no-files-found: error
+          retention-days: 14

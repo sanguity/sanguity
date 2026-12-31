@@ -31,7 +31,8 @@ datetime), bytes as hex, a C-CDA entry as its ids' `[root, extension, nullFlavor
 `{"keys": [the file names without .json]}`, written before the first function runs, and `done`, `true`, written last.
 
 Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file>`, `accepted/<file>`, `together`,
-`demo`, `big`, `old/<version>`, `made/<name>` (made up through the server's own functions). A variant in another time zone adds
+`demo`, `big`, `old/<version>`, `made/<name>` (made up through the server's own functions), `startup/<name>`,
+`folder/<name>`. A variant in another time zone adds
 `@<zone>`. The base is time zone UTC at `2026-11-15T12:00:00Z`.
 
 `refused/<file>` is a file under `tests/fixtures` that is turned down; `csv/odd_headers.csv` waits for its columns to be
@@ -42,7 +43,8 @@ file is named in `cases/refused.py`, with why it is no case.
 `demo/generate.py --big`, both ending 2026-11-15. The `@America/New_York` and `@Pacific/Auckland` cases are at
 `2026-11-16T02:30:00Z`, the 15th still in the one and the 16th in the other. A case that adds a profile (`demo`) is
 recorded as that profile, its `uid` fixed. A `big` recording takes about a minute and 1 GB of memory, most of it for
-the hashes of its large layers, and is 1.3 MB; with `--whole` it is 107 MB (the demo: 1.4 MB and 13 MB). So
+the hashes of its large layers; one made without its `fhir` layer was 2.5 MB (the demo: 2.3 MB, and 15 MB with
+`--whole`). So
 `check.yml` records `big` only once, with one layer; that it is the same twice is checked where
 `tests/test_recorder_cases.py` runs with `RECORDER_BIG=1`, which is for `recorder.yml`.
 
@@ -88,8 +90,8 @@ python3 -I -B tools/recorder/record.py --code ROOT --fixtures tests/fixtures --o
 ```
 
 `ROOT` is a checkout or a frozen image's app folder. The server imported is its; of the rest, the top folder's JSON
-files the server reads (`made.ROOT_JSON`), `requirements.txt` and, for `demo` and `big`, `demo/generate.py` are used,
-and nothing else. An installed package that differs from a pin there stops the recording before it starts, unless
+files the server reads (`made.ROOT_JSON`), `requirements.txt`, for `demo` and `big` `demo/generate.py`, and the growth
+tables where the server finds them ("The layers for what reads the records"). An installed package that differs from a pin there stops the recording before it starts, unless
 `--any-versions` says otherwise. `--out` is a new or empty folder. Exit 0: everything recorded; 1: something failed, and its words are in the recording; 2: nothing
 recorded. The clock, `db.now()` and `secrets.token_*` are held still
 (`still.py`, which also lists every other use of the clock or randomness in `server/`, each with why it can't matter).
@@ -123,19 +125,34 @@ these hashes, change with them: a layer shouldn't write one.
 ### Inside a published image
 
 ```
-bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [record.py's arguments]
+bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone] [the recorder's arguments]
 ```
 
 It records the server inside the image (its `/app`, with its own Python and packages) with this checkout's recorder and
-fixtures. The image has to be named by its digest. The container has no network, can write only to `OUT` and to a
-`/tmp` in memory, and sees this checkout read-only. The exit code is `record.py`'s, or Docker's own (125 to 127).
-`OUT` is as `--out`. An image has no `.git`, so its `made.json` names the code by `digest`; a checkout of the same
-version without its `.git` has the same one, and what the server logged is then compared too.
+fixtures: with `record.py`, or with `--phone`, the phone app's answers with `phone.py`. The image has to be named by its
+digest. The container has no network, can write only to `OUT`, `OUT.inputs` and a `/tmp` in memory, sees this checkout
+read-only, and runs as the user who runs the script. The exit code is the recorder's, or Docker's own (125 to 127). `OUT`
+is as `--out`. `OUT.inputs`, where the start-up cases' folders are kept ("The startup layer"), is made and mounted beside
+it (not with `--phone`), and a case whose folder can't be kept fails, here as anywhere. An image has no `.git`, so its
+`made.json` names the code by `digest`; a checkout of the same version without its `.git` has the same one, and what the
+server logged is then compared too.
 
-`.github/workflows/recorder.yml` records the 0.4.0 image twice and a checkout of `v0.4.0` once, and compares each two;
-it runs on `rust`, where the recorder, its tests or the fixtures change. The recordings and the comparison's words are
-kept as the run's `recordings`. 0.4.0 lacks two functions of `med_reminders` that `cases/reminders.py` uses (`earlier`,
-`after_kept`): there it does what 0.4.0's route did.
+**The reference** is what the 0.4.2 image records. `.github/workflows/recorder.yml` records it twice, its phone answers
+twice, and a checkout of `v0.4.2` once of each, and compares them; it runs on `rust`, where the recorder, its tests, the
+fixtures or the server change. The recordings, the start-up folders and the comparison's words are kept as the run's
+`recordings`. Where a start-up case's `before.input.sha256` differs between two of them, `inputs.py A B` names the
+members of the two folders that differ, with size, mode and digest.
+
+One thing an image and a checkout say differently: `label` in the answer of `GET /api/me`, which is where the code runs
+from. The reference's is `a checkout` (the image has no `CHANGELOG.md` or `.git`, and a case's process isn't given
+`SANGUITY_IMAGE_VERSION`; a released server as deployed says `0.4.2`), and a second writer is told it: it is in the
+recording, to be answered as it is. A checkout's is `0.4.2-dev`. `compare.py --excuse-label` leaves out a difference
+there between those two texts and no other, and says how often. It is for that pair of recordings only, never for one of
+the Rust server, which is held to the reference's label.
+
+And one thing they work out differently: the last digits of a growth percentile (`body`, `growth.rows[].pct`), which are
+the C library's `erfc`: the image has musl. `--excuse-growth` leaves out a difference of at most four units in the last
+place there, and says how many. It is for that pair alone too.
 
 ## Adding a case or a layer
 
@@ -152,7 +169,7 @@ without it the data ends on the real day.
 A file in `layers/` has `NAME`, the file's own name, and `record(run) -> value`, a value `canon.dumps` can write (turn
 dates and database rows into plain values first), or `None` for nothing. It may have `sections(value) -> {name: value}`,
 what a large one is summarised by. Raising is the layer failing; `record.Failed(words, value)` writes `value` all the
-same.
+same. A layer that has to see the case load may have `watch(run)`, called before `load`; what it returns is called after. A `watch` that raises is its layer's failure alone.
 
 A layer that writes anything (the database, a file in the data folder, the job) **must set `WRITES = True`**. Layers run
 after `load`: first those that only read, in the order of their names, then those that write, in the order of theirs.
@@ -165,6 +182,7 @@ same file as a full run does; `case.json`'s `random` holds those of the layers t
 | | |
 |---|---|
 | `db` | the open database connection |
+| `case` | the case's id |
 | `pid` | the profile's id (its name `Fictional`, its `uid` fixed) |
 | `uid` | the account's id, its owner |
 | `job` | the last upload's job as `jobs.get` gave it after it was saved, or where it stopped; `None` without an upload |
@@ -215,6 +233,34 @@ each entry of the zip, so that a change there is named.
 A large `choices` is split too: `summary 0` and `summary 1`; for each FHIR half `fhir <n>: parts` and then
 `fhir <n>: <section>` as for `fhir`; `without`; `editor summary`; and `editor export: <section>` as for `export`.
 
+## The layers for what reads the records
+
+`cases/readers.py` (`made/readers`: two accounts, preps with an Only me item of each, a share link, scanned text) and
+`cases/child.py` (`made/child`, `made/child-boy`: born early, weights at the ages where the growth charts change;
+`made/child-young`: the far ends of the charts) fill them. Each only reads, and is `null` where it has nothing to record; what each call is given is in its file.
+
+| Layer | What it records | Keys |
+|---|---|---|
+| `prep` | visit prep as the owner and an editor see it | `people`: `role`, `today`, `view`, `candidates`, `offers`, `print` |
+| `share` | made-up links with everything ticked, without Insurance cards, each long section in full, with a date range, with chosen labs; the links kept | `made`, `kept` |
+| `home` | Household, what's waiting, What's new, import history | `day`, `household`, `running_low`, `opens_first`, `look`, `news`, `imports`, `history` |
+| `body` | the watch summary as read and as the page is given it, cycle records, growth percentiles with the growth tables, whose hash it holds, and without them | `watch`, `left`, `page`, `cycle`, `tables`, `growth`, `without tables` |
+| `texts` | the explanations and lab pages (`made/readers` alone), the condition presets for the profile (in full there and in the child cases, else a hash), what its problems suggest | `explanations`, `pages`, `first names`, `offer`, `suggestions` |
+| `charts` | the lab series ready to draw, as each owner and editor sees them | a list of `role`, `zone`, `units`, `series` |
+| `search` | the documents' searches, rules and suggestions | `queries`, `names`, `rules`, `kept`, `suggested` |
+
+Outside `made/readers` and the child cases `offer` is a hash the layer makes itself, so a difference there shows only as
+another hash, and `--whole` doesn't expand it. Look first at `offer` in those cases, where it is in full; a difference in
+another case alone comes from that profile's data (its `assembled` and `rows`, and `suggestions`).
+
+Two orders are not the server's, since its own isn't fixed: the `names` of `texts`' two indexes are sorted (they come in
+a set's order, but for each explanation's first, which `first names` holds), and `search` lists documents in the order
+they were added. A growth percentile is a raw float whose last digits depend on the machine's maths library: comparing
+the image's recording with a checkout's will show whether that matters.
+
+A child's `body` fails where the growth tables can't be read. They are `www/js/growth-lms.json`, found where the server
+looks for the page's files (`config.www_path`): `ROOT`'s `www/`, in the image `/usr/share/nginx/html`.
+
 ## Choices and the other files
 
 Cases: `made/choices` (something for every part of the FHIR export, private items the reader must not get, uploads that
@@ -233,6 +279,65 @@ must not go out as they are, `made/cycle`'s health export kept and not read, a w
 | `tax` | there is a payment | `years`, newest first: `preview`, `filename`, `zip` |
 | `tokens` | there is a share link or calendar feed | `[{token, hash}]`: what is kept of two made-up tokens (`security.token_hash`) |
 
+## The phone app's answers
+
+`phone.py` records what the engine answers in phone mode, apart from `record.py`:
+
+```
+python3 -I -B tools/recorder/phone.py --code ROOT --fixtures tests/fixtures --out DIR [--case GLOB]... [--jobs N]
+    [--any-versions] [--replay RECORDING]
+```
+
+`DIR` is a recording as above (`compare.py` reads it), its cases `phone/<name>` (`cases/phone.py`), each with `rows.json`,
+`requests.json` and `end.json`. A case runs with the app started as on a phone (no sign-in, the one built-in person, imports and the
+reading of words only where a step says), the clock at `case.json`'s `instant`, its zone the process's. Neither file is
+summed up: one past 1 MiB fails its case. The clock moves a minute on before a request that may write.
+
+`rows.json` is the database and the profiles' files before the first request: the rows layer's reading of every row of
+every table (all profiles), by row, plus `meta` as `[{"k", "sealed", "v"}]` and `sqlite_sequence`; `files` are those
+under `profiles/` and `watch/` of the data folder, `[{"path", "sealed", "base64"}]`, `path` from the data folder. A
+writer starting from it puts the rows in, seals what was sealed (`atrest.FIELDS`, `meta`'s `sealed`, a file's), and
+writes JSON columns as text. A row a
+`rows` step holds again with the same value must keep its sealed bytes: a schedule line's version (`was`) is a hash of
+the body as stored, so sealing it anew changes it, and a correct save is then answered 409.
+
+`requests.json` is a list of steps, in order. A request is `{"method", "path", "body", "status", "answer",
+"reminders"}`, made by the app (`x-sanguity: 1`, `content-type: application/json`); `reminders` is what
+`phone_reminders.coming` gives after it, or `null` where that is what it gave after the request before. An answer that
+isn't JSON is the bytes mark, with `type`, its content type. A request that hands a file over (an export, a document's
+copy, a backup) also holds `handed`, the file read back: an export through `canon.zipped`, a copy's hash, a backup opened
+with the password it was given. What isn't a request:
+
+| Step | What it is |
+|---|---|
+| `{"rows": {…}}` | something changed the data beside the requests: each table given now holds just this; `files` given were written, those in `gone` removed |
+| `{"work": "jobs"}` | each queued import is read or saved, the oldest first |
+| `{"words": {width: text}}` | the documents' words are read now; `text` is what a picture that wide holds |
+| `{"leave": {"folder", "files"}}` | files (base64) left in the app's temporary folder, as `folder/0`, `folder/1`, … |
+| `{"clock": instant}`, `{"zone": name}` | the clock, or the phone's zone, from here on |
+| `{"fault": name, "on": bool}` | a condition begins or ends (`phone.FAULTS`: an export that stops or has no room, a reader that is busy, …) |
+| `{"spoil": [table, column, pid], "mend": bool}` | the profile's first value there no longer opens, or does again |
+| `{"damage": path}` | a kept file's (or a folder's only file's) last three bytes are changed |
+| `{"carry": name}` | the file the app made is put among those to add |
+| `{"look": {"password"}}` | the host opens that backup; `answer`, or `refused` |
+
+`end.json` is what the case left: per table the rows `new` and `gone` against what `rows.json` and the `rows` steps last
+said, the files likewise (`same`, `damaged`, their text or hash), `folders` left empty by a removed profile, and what stays
+in the `temporary` folder. So what no answer shows is compared too.
+
+Two writers may differ in these, which are written as marks: a saved backup's `held` digests (of rows as stored, sealed
+values among them) and the hash in a review's `stamp` of what hangs on a medication (rows as stored, made keys among
+them). A damaged file or a value spoiled on purpose is only said to be so. The undo note's `rows` are sorted by table:
+their order is a Python set's.
+
+`--replay` records `RECORDING`'s cases again from `rows.json` and `requests.json` alone, in new databases and with other random values:
+what a second writer does, and `compare.py` of the two says `same`. It puts a random value it drew where the recorded
+request holds the recording's, and lists the recording's `random` values with its own. A recording is not trusted: a
+file in it larger than 1 MiB, or a path or file name in its rows that leads out of the data folder, fails the case.
+
+`case.json`'s `failed` holds `logged` where the server logs an ERROR, but for those `cases/phone.py` names (`EXPECTED`),
+which its cases cause on purpose.
+
 ## Open
 
 For recording someone's own files, which only made-up fixtures are so far:
@@ -240,6 +345,154 @@ For recording someone's own files, which only made-up fixtures are so far:
 - the `read` layer calls every importer in the recorder's own process, without the sandbox's limits on memory and time;
 - `record.py` has no way to say a recording is private; `made.write(..., private=True)` does.
 - a recording of someone's own files would hold a connection's tokens and link tokens (`rows.json` opens them).
+
+## The startup layer
+
+`startup.json` is `null` but for the `startup/` cases (`cases/startup.py`, which says what each folder is). There it is
+what `main.lifespan` does to a data folder of the case's own, started (up to where it would serve, no worker running) and
+then started once more, each time in a new process with `umask 022`. The case's own profile stays empty, so its other
+layers say nothing of the folder.
+
+`before` is the folder as built: `input` (below), `ready` (the row `ready_for_0.5.0` parsed, its text where it isn't
+JSON, and the line a person is given for it; `null` without one), `version` (what `python -m server.manage version`
+prints, the code's label as `<version>`, and beside it), `schema`, `sql`, `tables` and `files`. `first` and `second`
+are what each start did:
+
+| Key | What |
+|---|---|
+| `refused` | `null`, or `{"type", "words"}` of what stopped the start |
+| `said`, `logged` | the lines it printed, and what it logged at WARNING or above |
+| `notes`, `stands` | what each repair noted (`repairs.py`: `owed`, `left`), and `ready.look`; `null` where refused |
+| `repaired` | the repairs of `ready.REPAIRS` during whose steps a row or a file changed, a mark among them |
+| `ready`, `version` | as in `before`; `ready` is always `{"row", "words"}`, both `null` without a row |
+| `untouched` | whether every stored byte and mode is as before the start, the database's file among them, `tmp/` aside |
+| `sql` | `{}`, or `{"removed": [[type, name]], "new": [[type, name, table, sql]]}` of tables, indexes and triggers |
+| `tables` | only what changed: `{table: {"columns"?, "removed": [keys], "rows": [new and changed]}}` |
+| `rewritten` | rows stored anew that open to the same values (`"table key"`) |
+| `files` | `made`, `removed`, `moved` (`[from, to]`), `changed` (content or mode), `rewritten` |
+
+A row is `{"key", "values", "sealed"}`: the key its primary key's values joined by `|` (else its place), `sealed` the
+columns that hold something sealed. A file is `[name, entry]`, the entry always with its `mode` (`"600"`): `{"sealed",
+"sha256"}`, the hash of its opened content with each random value numbered; `{"folder": true}` with a name ending `/`
+(`.` is the data folder); only the mode for `app.lock` and the database's files, there or not; and for a file under
+`tmp/`, `readable` (not sealed, and the made-up records' words are in it) and `database` (an SQLite file).
+`{"unreadable": true}` stands where a value or file can't be opened, in the cases that plant one; anywhere else it
+fails the layer. `news_seen.at` filled by a schema step's own clock is `<now>`. A path into the data folder is
+`<install>`.
+
+### The folders, for the other side
+
+A recording also writes each case's folder as built, its key with it, to `<out>.inputs/<name>.tar.gz`, beside the
+recording and no part of it (`compare.py` reads JSON only). Made-up records and keys of this tool's own; none of it is
+in the repository. A case whose folder can't be written there fails, and `record.py` doesn't start where `<out>.inputs`
+holds something already. A case is built and started under `/tmp/sanguity-recorder-startup`, removed afterwards; killing
+its process leaves its made-up data and key there until that case is next recorded. `before.input.sha256` is the hash of
+the tar inside the gzip, the same at every making: in it a database's header doesn't say which SQLite wrote it (bytes 96
+to 99 are zero), and a database file listed in `files` is hashed without them too. A test of another build:
+
+1. makes them: `record.py --code … --out DIR --case 'startup/*' --layer startup` (`DIR.inputs/`);
+2. unpacks one into `/tmp/sanguity-recorder-startup/<name>/data`, that path exactly (the database holds paths into it),
+   keeping the modes (`tar -xpzf`), the folder itself 0700;
+3. starts on it with `umask 022`, `TMPDIR=<data>/tmp`, the folders `record._env` sets (`SANGUITY_DATA=<data>`,
+   `SANGUITY_KEY_FILE=<data>/keys/data_key` and the rest) and what `before.input.env` names, and nothing else;
+4. holds what is then there against `first`, starts again, and holds that against `second`. The clock of the recording
+   is the case's instant, and random values differ, so the comparison is of opened values, as here.
+
+### Not covered
+
+- A stop part-way through a schema step. The other side's test: on `old-0.2.0`, kill the start inside and between
+  steps; the database must be left at a whole step (`user_version` with that step's tables), and the next start must
+  end at this recording's `first`.
+- Two starts at once. Its test: two processes on one `old-0.2.0` folder; each step runs once, neither fails on the
+  other's lock, and the folder ends at `first`.
+- A read-only folder, a full disk, and a first start on an empty folder.
+
+## The folder layer
+
+`folder.json` is `null` but for the `folder/` cases (`cases/folder.py`, which says what each folder is): what a whole data
+folder is, after processes of its own have built and started it at a fixed path under `/tmp/sanguity-recorder-folder`,
+that path as `<install>` (but in `texts`, whose stored values and opened ones have to stay each other's). The folder is
+written to `<out>.inputs/folder/<name>/folder.tar.gz`, no part of the recording. A table of the database that the layer's
+two lists don't name stops the case, as does a sealed column nothing wrote.
+
+`layers/folder.py --collect OUT DEST CODE` writes a recording's folder cases into `DEST` as
+`crates/store/tests/data/recorded/` keeps them, with `commits.tsv` (`commits.py`: every place the server at `CODE` opens
+a transaction); that folder's `README.md` says what each file holds. `layers/folder.py --compare ONE TWO` says which files
+of two such copies differ. The workflow collects from the image's recording, fails where that differs from the
+repository's copies, and times the server on ten years of records (`measure.py`, five runs, the median).
+
+`commits.tsv` is read from the source, so its columns are what the source's text says, not what a run does:
+
+- `tables`: `call:<name>` is a call of a parameter or a local value, whose writes aren't known; `?` a table named from a
+  variable. Not followed: a method or an attribute of a value, a function taken from a table, a database trigger's
+  writes, rows an `INSERT OR REPLACE` displaces, and SQL built where the table's name isn't written out. A delete counts
+  the tables the schema's foreign keys take along, whether or not any row points at it; a branch counts whether or not
+  it runs.
+- `files`, `files_after`: calls by name (`os`, `shutil`, `crypto`), not the file each one touches.
+- Not commit points here: a statement that writes outside a transaction (SQLite commits it on its own), and
+  `db.upgrade`'s own `BEGIN` for the schema steps.
+
+## The matching layer
+
+`matching.json` is one object for each review the case's uploads went through before they were saved, in order, or
+`null` without one (the demo and `big` upload nothing). A review is made again where one is read again with a choice,
+and where the records changed under a waiting one; one decided row by row (`jobs.decide`, a scan's) isn't looked on at.
+
+The `matching/` cases (`cases/matching.py`) are small and recorded whole, rules of a review each with what it matches
+and what it doesn't: a second writer is held to these. Not among them: which of several candidates is offered,
+suggestions told apart by the code the list gives a name, vitals not being asked about, and a series asked about again
+when a review is made anew (`labmap.plan`'s `keep`). A large one (`together`) is summed up by review and
+part (`12 rows`, `12 plan.find`), which only checks its hashes.
+
+| Key | What |
+|---|---|
+| `rows` | the rows layer's value when the review was made |
+| `parsed` | what the importer gave, as the waiting preview holds it: `importer`, `data`, `watch`, `paths` (the files read), `people`; `keep` where series asked about before are asked about again |
+| `answers` | what was sent back for this review, each only where given: `keep`, `labs`, `same`, `units` (saved), or `choose`, `columns`, `dates`, `money_out`, `match_again` (read again); `{}` saved with none, `null` nothing sent |
+| `plan` | `labmap` (`labmap.plan`'s); `labs` and `units` as `unitreview.plan` leaves them; `find` (`preview.find`'s); `possible` (`crossmatch.for_preview`'s, whole, with `key` and `other_key`); `report`, what the page is given, without `stamp` and `stamp_rev`, with `corrected_here.py`'s `corrects` and `schedules`; and once saved, `saved`: the `names`, `units` and `find` that the answers made |
+
+A set is written as a sorted list and a tuple key as its parts joined by `|`.
+
+## The steps and page layers
+
+`steps.json` is what `records.assemble` passes from step to step: the layer wraps the functions `records._assemble`
+calls (`layers/steps.py`, `STEPS`), so a second writer can hold each step of its own against it. It is `{step: {"in":
+{…}, "out": {…}}}`, the steps in this order, one that didn't run left out: `merged`, `series`, `panels`, `visits`,
+`edits`, `same`, `apart`, `costs`, `catalogue`, `conditions`, `appeals`, `medications`, `family`, `labnames`, `units`.
+
+**The records** a step is compared over are all that assembly holds at it, by top-level key, whatever part of them its
+function is given: what the imports' metadata adds (`merged` builds it, `imports` follows), then `events`, `details`,
+`labs` (from `panels` on) and `costs`, read from the rows; from `edits` on they are one object, the one
+`assembled.json` is. They are compared once before a step's first function and once after its last (a step of several
+functions, or `merged` with one call an import, is one step).
+
+- `in` holds the parts that aren't as the step before left them: what assembly itself did between the two, such as
+  sorting, dropping what was kept for a step, or adding the journal.
+- `out` holds the parts the step changed. For `medications`, `family`, `conditions` and `labnames` that is the records
+  once assembly has put the function's result into them (`familyHistory` is taken out first and put back last; a list
+  with nothing in it isn't put in).
+- The parts are in the records' own top-level order as they are then; after them come the parts that are gone, `null`,
+  in the order they had.
+- A part changed and then changed back within a step isn't written; one changed only in the order of its keys or items
+  is, as that order counts.
+- `units`' `out` is all that assembly gives, not only what changed: `assembled.json` with `_labIds`, `_docKeys`,
+  `_docMade` and `_docLinks`, which `assemble` takes out. `_docMade` and `_docLinks` are written with their documents
+  in `_docKeys`' order, everywhere in this layer.
+- What a step is given or leaves besides the records comes after the parts: in `in`, `metas` (merged's, one for each
+  import, in their order), `saved` (series: the series as stored), `apart` and `hidden` (same), `payImps` (costs); in
+  `out`, `refiled` and `joined` (series).
+
+A large one is summarised like any layer, a hash for each step.
+
+`page.json` is `{"page", "details", "documents", "journal"}`: the data of `records.page`; `records.details` asked for
+one record, the first by id whose details the page doesn't come with, else the first with details, of the first 500 ids
+(`records.DETAILS_MAX`);
+`documents.listing`; and `records.journal_page`, `null` without journal entries or a watch's records. `page` and
+`details` are `null` where nothing was ever imported.
+
+The server lists documents newest first, those of one day by their id, which is random. Where one day's are sorted so,
+`documents` has `"ties": "by id"` after `docs`, and they are written in the order of their first records (`events`'
+first); otherwise `"as written"`, as listed. `ties` is absent where there is no document.
 
 ## The sender layer
 
@@ -506,3 +759,51 @@ applies:
 
 So a PDF or zip with nothing packed by zlib is compared byte for byte. A PDF the form can't cover, inside a zip, is
 its bytes too.
+
+## The importer's recording (importer.py)
+
+```
+python3 -I -B tools/recorder/importer.py --code ROOT --importer csv --out DIR [--case GLOB] [--fixtures DIR]
+python3 -I -B tools/recorder/importer.py --code ROOT --importer csv --out DIR --largest
+    [--memory-mb N] [--seconds N] [--answer-mb N]
+```
+
+It calls the lab spreadsheet importer itself, as what `importers.read` answers also depends on the other importers. A
+case (`importer_cases/csv.py`) is one call: the files of the importer's tests, a case for each thing that decides how a
+file is read (`csv/big/`: mostly empty files of millions of lines, which take seconds and
+hundreds of MB each), and made-up files from one seed. `made.json` names the layers `request` and `answer`, and has `corpus`,
+`{"seed", "count"}`, of the made-up files, which are made again each time and not committed. `case.json` is
+`{"files", "random": []}`, and `failed` as elsewhere. `compare.py` compares two such recordings as it does any other.
+
+The files of each case are written beside the recording, at `<DIR>.inputs/<case id>/<name>`, since a recording holds
+JSON alone. A name in `files` with nothing there is a file of the upload that is missing.
+
+`request.json` is `{"importer", "files", "call", "mapping", "header_rows", "dates", "prefer", "saved", "reported",
+"edition"}`, the choices `null` where none was made:
+
+- `call`: `detect` (the score), `reads` (a set of file names), `sniff` (what the column mapper is offered, or `null`),
+  `refusal` (a sentence, or `null`), `parse` (`{"data", "warnings", "dates"?, "took",
+  "problem"}`, `took` the names of the files read, sorted, and `problem` whether `importers.check` finds one in it) or `match` (`{name: saved layout's id}` for what `sniff` found, `null` where it found nothing; refused
+  with the too-many-layouts sentence where `importers.read` would be).
+- `mapping`, `header_rows`, `dates`, `prefer`: `parse`'s arguments. `saved`: `match`'s layouts, `[{"id", "headers",
+  "columns": {index: field}}]`.
+- `reported`: a list of lab names, as written in the file they came from, that a profile's remembered choices keep as
+  reported (the server's `reported["csv"]`, `labmap.as_reported`); `null` for none. The call runs within
+  `common.as_reported`: a name equal to one of them by `common.name_norm` (lower case, punctuation and runs of spaces as
+  one space) is neither renamed by `lab-aliases.json` nor given its LOINC code.
+- `edition`: `server`, or `phone`, where the column names a refusal lists are in quotes.
+
+A call the importer refuses is `{"~refused": [the exception's type, its words]}`. Any other exception fails the case.
+
+`--largest` records no case. For a narrow layout (date, test, value) and a wide one it looks for the most rows the
+importer reads in the server's child process (`sandbox.run`, `importers.read`), by doubling and then halving, to within
+one part in 200, and writes `made.json` with `largest`: the `limits`, and for each layout `rows`, `bytes`,
+`answer_bytes` (the answer as the child sends it), `seconds`, `refused_rows` (the fewest seen refused) and `stopped_by`
+(`memory`, `time`, `answer`, `file`, `check`, or `crash`: the child raised an error it still raises with four times the
+memory; one it doesn't, as a library short of memory raises, is `memory`). The three options put smaller limits in place
+of the server's. `made.json` is written after each layout. Exit 1: a layout had no file that was read, or a `crash`.
+
+In a published image: `bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT --importer csv [--largest]`.
+`.github/workflows/recorder.yml` records it twice in the 0.4.2 image and once from a checkout of `v0.4.2`, compares
+them. `.github/workflows/recorder-largest.yml` runs `--largest` in the image, by hand or when `importer.py`, `in_image.sh` or the workflow itself changes.
+

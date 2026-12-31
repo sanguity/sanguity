@@ -25,7 +25,7 @@ use super::shared::{falsy, said, said_or_empty};
 use super::source::Field;
 
 /// The characters of a header cell a layout is found by (`csv_labs.MAX_HEADER`)
-const MAX_HEADER: usize = 200;
+pub(crate) const MAX_HEADER: usize = 200;
 
 /// Why no key was made: Python refuses the same input. It holds nothing of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

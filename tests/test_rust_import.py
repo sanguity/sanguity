@@ -7,20 +7,24 @@ tools/recorder/compare.py. Everything is made up.
 
 The importer's whole recording (tools/recorder/importer.py) is compared too where there is one: its folder is named by
 SANGUITY_IMPORTER_RECORDING (the uploads' files are in <folder>.inputs); with SANGUITY_PARITY=1 and the recorder there,
-it is recorded from this checkout. Without either, the output says what wasn't compared.
+it is recorded from this checkout, and without the recorder that fails. Without either, the output says what wasn't
+compared.
 
 Needs cargo and the Python with Unicode 15.0 (3.12); without them it is skipped, or fails where SANGUITY_PARITY=1, as
 CI's rust job sets it. A call the command doesn't answer yet is named in the output, and must still differ from Python
 in a recorded case: one that no longer does comes off the list."""
-import json, os, re, shutil, socket, subprocess, sys, tempfile, unicodedata, unittest
+import datetime, json, os, re, resource, shutil, socket, subprocess, sys, tempfile, unicodedata, unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RECORDER = os.path.join(ROOT, "tools", "recorder")
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools"), RECORDER]
 
 import canon   # noqa: E402
+import importer   # noqa: E402
 import made   # noqa: E402
 import run_tests   # noqa: E402
+from server import sandbox   # noqa: E402
 
 REQUIRED = os.environ.get("SANGUITY_PARITY") == "1"
 EXE = None
@@ -298,6 +302,11 @@ def whole_reads():
                                              "header_rows": {"a.csv": {"line": line, "headers": ["When", "What", "How"]}}})
     one("low-alone", [*abc, "Low"], [d, "A", "1", "2"])
     one("high-alone", [*abc, "High"], [d, "A", "3", "2"])
+
+    # a time's offset, which importers.check holds to under a day
+    for i, offset in enumerate(("+24:00", "-24:00", "+99:99", "+23:59", "+02:60", "+23:60")):
+        for kind, value in (("number", "1"), ("text", "negative")):
+            one(f"offset-{i}-{kind}", abc, [f"{d}T08:30{offset}", "A", value])
     return found
 
 
@@ -367,7 +376,7 @@ def python_answer(files, said):
         if call == "parse":   # as tools/recorder/importer.py asks it
             with common.reading_heard() as reading:
                 out = csv_labs.parse(files, said["mapping"], said["header_rows"], said["dates"], said["prefer"])
-            return {**out, "took": sorted(reading.read)}
+            return {**out, "took": sorted(reading.read), "problem": bool(importers.check(out))}
         if call == "match":   # as tools/recorder/importer.py asks it
             sniffed = csv_labs.sniff(files)
             if not sniffed:
@@ -585,7 +594,9 @@ class Comparison(unittest.TestCase):
         recording = os.environ.get("SANGUITY_IMPORTER_RECORDING")
         recorder = os.path.join(RECORDER, "importer.py")
         if not recording:
-            if not (REQUIRED and os.path.isfile(recorder)):
+            if REQUIRED:   # the proof records itself there, and without the recorder there is none
+                self.assertTrue(os.path.isfile(recorder), f"{recorder} isn't there, so nothing records the cases")
+            else:
                 why = "no importer recording, so its cases weren't compared: set SANGUITY_IMPORTER_RECORDING"
                 print(f"import: {why}", flush=True)
                 self.skipTest(why)   # weakened: the cases above are still compared
@@ -594,6 +605,15 @@ class Comparison(unittest.TestCase):
                             recording], check=True, timeout=600)
         code, said = compare_recording(os.path.abspath(recording), self.work)
         self.assertEqual(code, 0, said)
+
+    def test_parity_without_the_recorder_fails(self):
+        recorded = Comparison("test_every_recorded_case_answers_as_python_did")
+        recorded.work = self.work
+        with mock.patch.dict(os.environ), mock.patch.object(sys.modules[__name__], "REQUIRED", True), \
+                mock.patch.object(sys.modules[__name__], "RECORDER", self.work):
+            os.environ.pop("SANGUITY_IMPORTER_RECORDING", None)
+            with self.assertRaisesRegex(AssertionError, "nothing records the cases"):
+                recorded.test_every_recorded_case_answers_as_python_did()
 
     def test_rows_of_empty_cells_are_no_rows_against_the_limit(self):
         """A sheet saved with all its rows: two such files are over the limit of 2,000,000 rows if empty ones count."""
@@ -628,6 +648,77 @@ class Comparison(unittest.TestCase):
         if change:
             change(root)
         return compare_recording(root, work, least=len(CALLS))
+
+    def read_under_a_data_limit(self, name, files, kb=1_000_000, options=()):
+        """The files read by the command in a process that may take no more than `kb` KB of data."""
+        folder = os.path.join(self.work, name)
+        os.makedirs(folder)
+        write_case(folder, files, request(files, "parse"))
+
+        def limited():
+            resource.setrlimit(resource.RLIMIT_DATA, (kb * 1024,) * 2)
+
+        r = subprocess.run([EXE, *options, folder], capture_output=True, preexec_fn=limited, timeout=600)
+        self.assertEqual(r.returncode, 0, r.stderr[-300:])
+        return r.stdout
+
+    def assert_read(self, said):
+        self.assertNotIn(b"~refused", said[:100])
+        self.assertIn(b'"data": {', said[:100])
+
+    def test_the_largest_files_the_server_reads_are_read(self):
+        """What `tools/recorder/importer.py --largest` found 0.4.2 reading, by layout, and the same search's answer for
+        a new test in each row, for results in words and for a new day in each row."""
+        def day(i, first=1900):
+            return (datetime.date(first, 1, 1) + datetime.timedelta(days=i)).isoformat()
+
+        for name, head, row, rows in (
+                ("narrow", b"Date,Test,Value\n", lambda i: importer.narrow_row(i).encode(), 262_000),
+                ("wide", importer.LAYOUTS["wide"][0].encode(), lambda i: importer.wide_row(i).encode(), 113_538),
+                ("tests", b"Date,Test,Value\n", lambda i: f"2024-01-01,t{i},{i}\n".encode(), 205_000),
+                ("tests of neg", b"Date,Test,Value\n", lambda i: f"2024-01-01,t{i},neg\n".encode(), 222_000),
+                ("words", b"Date,Test,Value\n", lambda i: f"{day(i % 45000)},a,n{i}\n".encode(), 293_000),
+                ("neg", b"Date,Test,Value\n", lambda i: f"{day(i % 45000)},t{i % 7},neg\n".encode(), 294_100),
+                ("days", b"Date,Test,Value\n", lambda i: f"{day(i, 1000)},a,{i}\n".encode(), 209_000),
+                ("days of neg", b"Date,Test,Value\n", lambda i: f"{day(i, 1000)},a,neg\n".encode(), 216_800)):
+            with self.subTest(name):
+                files = {"a.csv": head + b"".join(row(i) for i in range(rows))}
+                self.assert_read(self.read_under_a_data_limit(name, files))
+
+    def test_a_big_file_is_read_and_written_in_half_of_0_4_2s_memory(self):
+        """0.4.2's peaks for these were 783, 932 and 624 MB (tools/import_speed.py, 2026-12-31). The whole answer is
+        never held: it is made a part at a time as it is written."""
+        head = b"Date,Test,Value,Unit,Reference range,Flag\n"
+
+        def labs_row(i):
+            day = datetime.date(2015, 1, 1) + datetime.timedelta(days=(i // 20) % 3650)
+            return f"{day.isoformat()},Analyte number {i % 40},{i % 1000}.{i % 7},mg/dL,10 - 20,\n".encode()
+
+        for name, of, row, rows, kb in (
+                ("200,000 rows", head, labs_row, 200_000, 400_000),
+                ("narrow", b"Date,Test,Value\n", lambda i: importer.narrow_row(i).encode(), 262_000, 477_000),
+                ("wide", importer.LAYOUTS["wide"][0].encode(), lambda i: importer.wide_row(i).encode(), 113_538,
+                 319_000)):
+            with self.subTest(name):
+                files = {"a.csv": of + b"".join(row(i) for i in range(rows))}
+                # --runs 0 holds the answer to what the app can load before it is written, as the server does
+                self.assert_read(self.read_under_a_data_limit(name.split()[0], files, kb, ("--runs", "0")))
+
+    def test_a_refused_files_long_row_of_names_doesnt_end_the_process(self):
+        files = {"a.csv": b"Date,Test" + b",b" * 8_500_000 + b"\n2025-01-01,A\n",
+                 "b.csv": b"Date,Test,Value\n2025-01-01,A,1\n"}
+        said = self.read_under_a_data_limit("names", files)
+        self.assert_read(said)
+        self.assertIn(b"Not read: a.csv has no column for the result value.", said)
+
+    def test_a_file_too_large_to_read_is_refused_in_words_and_never_ends_the_process(self):
+        for name, row, rows in (("narrow", lambda i: importer.narrow_row(i).encode(), 700_000),
+                                ("tests", lambda i: f"2024-01-01,t{i},{i}\n".encode(), 300_000),
+                                ("same", lambda i: b"2025-01-01,A,1\n", 2_000_000)):
+            with self.subTest(name):
+                files = {"a.csv": b"Date,Test,Value\n" + b"".join(row(i) for i in range(rows))}
+                said = self.read_under_a_data_limit(name, files)
+                self.assertEqual(json.loads(said), {"~refused": ["ValueError", sandbox.REFUSED]})
 
     def test_a_recording_with_too_few_cases_or_a_wrong_one_fails(self):
         def answer(text, layer="answer"):
@@ -726,6 +817,23 @@ class Command(unittest.TestCase):
         r = run_command([self.case("dates", SPREADSHEETS, said)])
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(len(split_answers(r.stdout.decode("ascii"))), 1)
+
+    def test_a_measured_run_answers_the_same_and_says_what_each_read_took(self):
+        """tools/import_speed.py's --runs: one read more than asked, each timed, then the answer of the last."""
+        folder = self.case("measured", SPREADSHEETS, request(SPREADSHEETS, "parse"))
+        plain = run_command([folder])
+        for runs in (0, 3):
+            r = run_command(["--runs", str(runs), folder])
+            self.assertEqual((r.returncode, r.stdout), (0, plain.stdout), r.stderr)
+            said = json.loads(r.stderr.splitlines()[-1])
+            self.assertEqual(len(said["reads"]), runs + 1)
+            self.assertGreater(min(said["reads"]), 0)
+            self.assertGreater(said["peak_kb"], 500)
+        other = self.case("detect", SPREADSHEETS, request(SPREADSHEETS, "detect"))
+        for args in (["--runs", "Kalium", folder], ["--runs", "1"], ["--runs", "1", other], ["--runs", "1", folder, folder]):
+            r = run_command(args)
+            self.assertEqual((r.returncode, r.stdout), (2, b""), args)
+            self.assertNotIn(b"Kalium", r.stderr)
 
     def test_a_request_that_cant_be_answered_is_2(self):
         good = request(SPREADSHEETS, "detect")

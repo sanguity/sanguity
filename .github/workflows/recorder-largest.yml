@@ -1,0 +1,46 @@
+# The largest spreadsheet the published image of 0.4.2 reads inside its child's limits (tools/recorder/importer.py
+# --largest), written to made.json. Apart from recorder.yml as it takes long and its answer changes only with the search:
+# by hand, or when the search, the script that runs it or this file changes. Only for the branch the recorder is on: never on dev or main.
+name: recorder-largest
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [rust]
+    paths: ["tools/recorder/importer.py", "tools/recorder/in_image.sh", ".github/workflows/recorder-largest.yml"]
+  pull_request:
+    branches: [rust]
+    paths: ["tools/recorder/importer.py", "tools/recorder/in_image.sh", ".github/workflows/recorder-largest.yml"]
+
+# it only checks out the code and pulls a public image: the token reads the code and does nothing else
+permissions:
+  contents: read
+
+jobs:
+  # the largest spreadsheet the image reads inside its child's limits, of a narrow and a wide layout: found by halving,
+  # and written to made.json
+  importer-largest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/sanguity/sanguity@sha256:8a9fe1b2a85d155a87827b2afdda2cbe8c14f0f0ae008f0225bb39eaa742bf06   # 0.4.2, as its release's notes give it
+      RECORDINGS: /tmp/recordings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The largest file the image reads
+        run: |
+          mkdir -p "$RECORDINGS"
+          bash tools/recorder/in_image.sh "$IMAGE" "$RECORDINGS/largest" --importer csv --largest
+          cat "$RECORDINGS/largest/made.json"
+
+      - name: Keep what was found
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: importer-largest
+          path: ${{ env.RECORDINGS }}
+          if-no-files-found: error
+          retention-days: 14

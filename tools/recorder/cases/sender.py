@@ -7,7 +7,7 @@ made/sender: sent; tried again, and how far apart; the hour; logged or changed m
 wanted; the clean-up; more rows than one look takes. made/sender-refills: a running-low row queued again, too late, or
 naming its medicine. made/sender-profiles: two profiles with a person in both, a disabled account, a dose logged
 between two times. made/sender-records: a line the records ended (ended_by), turned on again ("resumed")."""
-import contextlib, json, os
+import contextlib, json, os, secrets
 
 from record import Case
 from cases.reminders import DAY, SITE, _Made, _utc, ny, NY
@@ -459,6 +459,8 @@ def _profiles(look):
     helper = look.account("helper")
     first = run.pid
     other = profiles.create_profile(db, "Other", run.uid)
+    # SQLite draws a new profile's own id itself, another each time
+    db.execute("UPDATE profiles SET uid=? WHERE id=?", (secrets.token_hex(16), other))
     run.pid = other
     try:
         _upload(run, look.summary)

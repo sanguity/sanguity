@@ -4,7 +4,7 @@ every kind with what a sender would have made of them over the days, across the 
 and three insurance years."""
 import os, shutil, subprocess, sys, unittest
 
-from test_recorder_record import FIXTURES, RECORDER, ROOT, Temp, recorded, tree, value
+from test_recorder_record import FIXTURES, RECORDER, ROOT, Temp, made, recorded, tree, value
 sys.path.insert(0, RECORDER)
 import compare   # noqa: E402
 
@@ -183,6 +183,28 @@ class Reminders(Temp):
             "Takenout": [(["10:30"], "2026-11-06", None), (["08:00"], "2026-10-01", "2026-11-05")],
             # the same, where the kept line held that day alone: nothing is left of it
             "Nothingleft": [(["12:00"], "2026-11-06", None), (["08:00"], "2026-10-01", "2026-11-05")]})
+
+
+class Found(Temp):
+    def test_what_earlier_finds_is_in_a_recording(self):
+        """made/changed-again changes a line again on the day it was changed: with a server whose earlier() finds nothing
+        there, both layers differ."""
+        code = self.path("code")
+        for folder in ("server", "demo"):
+            shutil.copytree(os.path.join(ROOT, folder), os.path.join(code, folder),
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        for file in made.ROOT_JSON + ("requirements.txt",):
+            if os.path.exists(os.path.join(ROOT, file)):
+                shutil.copy(os.path.join(ROOT, file), code)
+        with open(os.path.join(code, "server", "med_reminders.py"), "a", encoding="utf-8") as f:
+            f.write("\n\ndef earlier(db, pid, rid, was):\n    return []\n")
+        outs = [self.path("now"), self.path("nothing")]
+        for out, server in zip(outs, (ROOT, code)):
+            run = recorded(out, "--case", AGAIN, code=server)
+            self.assertEqual(run.returncode, 0, run.stderr)
+        for layer in ("reminders", "rows"):
+            now, then = (value(out, AGAIN, layer) for out in outs)
+            self.assertNotEqual(now, then, layer)
 
 
 if __name__ == "__main__":

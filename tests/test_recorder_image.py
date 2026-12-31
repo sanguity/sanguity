@@ -1,10 +1,9 @@
 """The reference recorder inside a published image (tools/recorder/in_image.sh), and the workflow that compares such a
 recording with a plain checkout's (.github/workflows/recorder.yml). There is no Docker here: a stand-in on the PATH
-notes the command it is given and, for one test, carries it out with the two mounted folders in their own places. And
-what 0.4.0, the server in that image, lacks of what a case uses."""
-import json, os, re, shutil, stat, subprocess, sys, tempfile, unittest
+notes the command it is given and, for some tests, carries it out with the mounted folders in their own places."""
+import gzip, hashlib, io, json, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, unittest
 
-from test_recorder_record import ROOT, Temp, made, recorded, value
+from test_recorder_record import ROOT, Temp, value
 
 try:
     import yaml
@@ -15,6 +14,8 @@ SCRIPT = os.path.join(ROOT, "tools", "recorder", "in_image.sh")
 DIGEST = "sha256:" + "0123456789abcdef" * 4
 IMAGE = "ghcr.io/example/app@" + DIGEST
 CASE = "upload/ccda/maple-grove-ccd"
+PAIRS = (("image-1", "image-2"), ("image-1", "checkout"), ("image-2", "checkout"),
+         ("phone-image-1", "phone-image-2"), ("phone-image-1", "phone-checkout"), ("phone-image-2", "phone-checkout"))
 _DOCKER = '''#!{python}
 import json, os, subprocess, sys
 args = sys.argv[1:]
@@ -71,15 +72,41 @@ class Image(Temp):
         self.assertEqual(calls, [[
             "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", user,
             "--entrypoint", "python3", "-v", f"{ROOT}:/repo:ro", "-v", f"{os.path.realpath(self.path('out'))}:/out",
-            IMAGE, "-I", "-B", "/repo/tools/recorder/record.py",
+            "-v", f"{os.path.realpath(self.path('out.inputs'))}:/out.inputs", IMAGE, "-I", "-B", "/repo/tools/recorder/record.py",
             "--code", "/app", "--fixtures", "/repo/tests/fixtures", "--out", "/out"]])
         self.assertEqual(os.listdir(self.path("out")), [])   # there before Docker would make it, as root
+        self.assertEqual(os.listdir(self.path("out.inputs")), [])
 
     def test_record_pys_own_arguments_come_after_the_image_and_change_no_folder(self):
         _, calls = self.run_script(IMAGE, self.path("out"), "--case", "a b*", "--code", "/elsewhere")
         self.assertEqual(calls[0][calls[0].index(IMAGE) + 1:],
                          ["-I", "-B", "/repo/tools/recorder/record.py", "--case", "a b*", "--code", "/elsewhere",
                           "--code", "/app", "--fixtures", "/repo/tests/fixtures", "--out", "/out"])   # the last one counts
+
+    def test_the_phone_command(self):
+        """--phone, ahead of the recorder's own arguments: phone.py, which writes no start-up folders."""
+        run, calls = self.run_script(IMAGE, self.path("out"), "--phone", "--case", "a b*")
+        self.assertEqual(run.returncode, 7)
+        user = f"{os.getuid()}:{os.getgid()}"
+        self.assertEqual(calls, [[
+            "run", "--rm", "--network", "none", "--read-only", "--tmpfs", "/tmp", "--user", user,
+            "--entrypoint", "python3", "-v", f"{ROOT}:/repo:ro", "-v", f"{os.path.realpath(self.path('out'))}:/out",
+            IMAGE, "-I", "-B", "/repo/tools/recorder/phone.py", "--case", "a b*",
+            "--code", "/app", "--fixtures", "/repo/tests/fixtures", "--out", "/out"]])
+        self.assertFalse(os.path.exists(self.path("out.inputs")))
+
+    def test_it_says_what_it_records_and_as_whom(self):
+        """What a failed run in CI is read from."""
+        run, _ = self.run_script(IMAGE, self.path("out"))
+        for words in (IMAGE, "record.py", f"{os.getuid()}:{os.getgid()}", os.path.realpath(self.path("out"))):
+            self.assertIn(words, run.stderr)
+
+    def test_the_phone_command_records(self):
+        out = self.path("out")
+        run, _ = self.run_script(IMAGE, out, "--phone", "--case", "phone/limits", "--any-versions", carry_out=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertTrue(value(out, "phone/limits", "requests"))
+        self.assertTrue(value(out, ".", "made")["done"])
 
     def test_the_folder_for_the_recording(self):
         os.makedirs(self.path("full", "x"))
@@ -100,6 +127,26 @@ class Image(Temp):
         run, again = self.run_script(IMAGE, "", cwd=self.path("here"))   # no name isn't the folder one is in
         self.assertEqual((run.returncode, again), (2, calls))
 
+    def test_the_folder_for_the_inputs(self):
+        os.makedirs(self.path("full.inputs", "x"))
+        self.refused("full.inputs is there already and isn't an empty folder", IMAGE, self.path("full"))
+        with open(self.path("file.inputs"), "w", encoding="utf-8"):
+            pass
+        self.refused("file.inputs is there already and isn't an empty folder", IMAGE, self.path("file"))
+        os.makedirs(self.path("odd:name"))
+        os.symlink(self.path("odd:name"), self.path("linked.inputs"))
+        self.refused("a colon", IMAGE, self.path("linked"))
+        _, calls = self.run_script(IMAGE, self.path("slash") + "/")   # beside the folder, never inside it
+        self.assertIn(f"{os.path.realpath(self.path('slash.inputs'))}:/out.inputs", calls[0])
+
+    def test_the_folder_a_startup_case_starts_on_is_kept(self):
+        out, case = self.path("out"), "startup/repair-encryption"
+        run, _ = self.run_script(IMAGE, out, "--case", case, "--layer", "startup", "--any-versions", carry_out=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        with gzip.open(os.path.join(out + ".inputs", "repair-encryption.tar.gz"), "rb") as f:
+            packed = f.read()
+        self.assertEqual(hashlib.sha256(packed).hexdigest(), value(out, case, "startup")["before"]["input"]["sha256"])
+
     def test_the_command_records(self):
         out = self.path("out")
         run, _ = self.run_script(IMAGE, out, "--case", CASE, "--layer", "review", "--any-versions", carry_out=True)
@@ -108,56 +155,48 @@ class Image(Temp):
         self.assertTrue(value(out, ".", "made")["done"])
 
 
-class OlderServer(Temp):
-    """0.4.0's med_reminders has no earlier() and no after_kept(), and its logged_today() takes none (#2137)."""
+class Inputs(Temp):
+    """tools/recorder/inputs.py: why a start-up case's before.input.sha256 differs between two recordings."""
 
-    def code(self, name, change):
-        """A copy of this checkout's server, change added to its med_reminders.py."""
-        code = self.path(name)
-        for folder in ("server", "demo"):
-            shutil.copytree(os.path.join(ROOT, folder), os.path.join(code, folder), ignore=shutil.ignore_patterns("__pycache__"))
-        for file in made.ROOT_JSON + ("requirements.txt",):
-            if os.path.exists(os.path.join(ROOT, file)):
-                shutil.copy(os.path.join(ROOT, file), code)
-        with open(os.path.join(code, "server", "med_reminders.py"), "a", encoding="utf-8") as f:
-            f.write("\n\n" + change)
-        return code
+    def recording(self, name, members, sha):
+        out = self.path(name)
+        os.makedirs(os.path.join(out, "startup", "made-up"))
+        with open(os.path.join(out, "startup", "made-up", "startup.json"), "w", encoding="ascii") as f:
+            json.dump({"before": {"input": {"sha256": sha}}}, f)
+        os.makedirs(out + ".inputs")
+        with tarfile.open(os.path.join(out + ".inputs", "made-up.tar.gz"), "w:gz") as tar:
+            for member, (body, mode) in members.items():
+                info = tarfile.TarInfo(member)
+                info.size, info.mode = len(body), mode
+                tar.addfile(info, io.BytesIO(body))
+        return out
 
-    def test_a_line_changed_once_is_recorded_the_same_from_either(self):
-        """made/reminders changes a line once, with no earlier change for the newer functions to find: what 0.4.0's route
-        does is then what this one does. made/changed-again isn't compared: it changes a line again on the day it was
-        changed, which 0.4.0 does otherwise."""
-        older = self.code("code", "del earlier, after_kept\n_newer = logged_today\n\n\n"
-                                  "def logged_today(db, pid, was, today, meds, sent):\n"
-                                  "    return _newer(db, pid, was, today, meds, sent)\n")
-        outs = [self.path("now"), self.path("older")]
-        for out, code in zip(outs, (ROOT, older)):
-            run = recorded(out, "--case", "made/reminders", code=code)
-            self.assertEqual(run.returncode, 0, run.stderr)
-        for layer in ("reminders", "rows"):
-            now, then = (value(out, "made/reminders", layer) for out in outs)
-            self.assertTrue(now)
-            self.assertEqual(now, then, layer)
+    def said(self, a, b):
+        run = subprocess.run([sys.executable, "-I", "-B", os.path.join(ROOT, "tools", "recorder", "inputs.py"), a, b],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return run.stdout
 
-    def test_what_the_newer_functions_find_is_in_a_recording(self):
-        """made/changed-again: with earlier() finding nothing, both layers differ."""
-        nothing = self.code("code", "def earlier(db, pid, rid, was):\n    return []\n")
-        outs = [self.path("now"), self.path("nothing")]
-        for out, code in zip(outs, (ROOT, nothing)):
-            run = recorded(out, "--case", "made/changed-again", code=code)
-            self.assertEqual(run.returncode, 0, run.stderr)
-        for layer in ("reminders", "rows"):
-            now, then = (value(out, "made/changed-again", layer) for out in outs)
-            self.assertNotEqual(now, then, layer)
+    def test_the_members_that_differ_are_named_with_size_and_digest(self):
+        same = {"keys/data_key": (b"made-up key", 0o600)}
+        a = self.recording("a", {**same, "sanguity.db": (b"one", 0o600), "gone": (b"g", 0o600)}, "1")
+        b = self.recording("b", {**same, "sanguity.db": (b"three", 0o600), "new": (b"n", 0o600)}, "2")
+        said = self.said(a, b)
+        for name, body in (("sanguity.db", b"one"), ("sanguity.db", b"three"), ("gone", b"g"), ("new", b"n")):
+            self.assertRegex(said, rf"{name}.* {len(body)} bytes, mode 600, sha256 {hashlib.sha256(body).hexdigest()}")
+        self.assertNotIn("data_key", said)
+        self.assertIn("made-up", said.splitlines()[0])
 
-    def test_a_server_with_one_of_the_two_is_refused(self):
-        for name in ("earlier", "after_kept"):
-            out = self.path("out-" + name)
-            run = recorded(out, "--case", "made/reminders", "--layer", "tokens", code=self.code(name, f"del {name}\n"))
-            self.assertEqual(run.returncode, 1, run.stderr)
-            kind, words = value(out, "made/reminders", "case")["failed"]["load"]["~refused"]
-            self.assertEqual(kind, "RuntimeError")
-            self.assertIn("earlier and after_kept", words)
+    def test_nothing_is_said_where_the_digests_agree(self):
+        members = {"sanguity.db": (b"one", 0o600)}
+        self.assertEqual(self.said(self.recording("a", members, "1"), self.recording("b", {}, "1")), "")
+
+    def test_the_same_members_and_a_missing_archive_are_said(self):
+        members = {"sanguity.db": (b"one", 0o600)}
+        a, b = self.recording("a", members, "1"), self.recording("b", members, "2")
+        self.assertIn("same members", self.said(a, b))
+        os.remove(os.path.join(b + ".inputs", "made-up.tar.gz"))
+        self.assertIn("FileNotFoundError", self.said(a, b))
 
 
 def workflow():
@@ -176,7 +215,11 @@ class Workflow(unittest.TestCase):
         for event in ("push", "pull_request"):
             self.assertEqual(on[event]["branches"], ["rust"])
             self.assertEqual(on[event]["paths"], ["tools/recorder/**", "tools/make_samples.py", "tests/test_recorder*",
-                                                  "tests/fixtures/**", ".github/workflows/recorder.yml"])
+                                                  "tests/fixtures/**", ".github/workflows/recorder.yml", "server/**",
+                                                  "demo/**", "watch/**", "requirements.txt",
+                                                  "www/js/growth-lms.json", "lab-aliases.json", "lab-test-pages.json",
+                                                  "condition-presets.json", "explanations.json", "corrections.json",
+                                                  "crates/store/tests/data/**"])
 
     def test_it_only_reads(self):
         wf = workflow()
@@ -188,14 +231,17 @@ class Workflow(unittest.TestCase):
 
     def test_the_image_twice_and_the_checkout_and_every_pair_compared(self):
         job = workflow()["jobs"]["image"]
-        self.assertRegex(job["env"]["IMAGE"], r"^ghcr\.io/sanguity/sanguity@sha256:[0-9a-f]{64}$")
+        self.assertEqual(job["env"]["IMAGE"], "ghcr.io/sanguity/sanguity@sha256:"
+                         "8a9fe1b2a85d155a87827b2afdda2cbe8c14f0f0ae008f0225bb39eaa742bf06")
         runs = "\n".join(str(st.get("run", "")) for st in job["steps"])
         self.assertNotRegex(runs, r"docker (run|create)")   # only as in_image.sh does
-        self.assertEqual(re.findall(r'in_image\.sh "\$IMAGE" "\$RECORDINGS/([\w-]+)"', runs), ["image-1", "image-2"])
+        self.assertEqual(re.findall(r'(?m)in_image\.sh "\$IMAGE" "\$RECORDINGS/([\w-]+)"$', runs), ["image-1", "image-2"])
+        self.assertEqual(re.findall(r'in_image\.sh "\$IMAGE" "\$RECORDINGS/([\w-]+)" --phone', runs),
+                         ["phone-image-1", "phone-image-2"])
         self.assertIn('--out "$RECORDINGS/checkout"', runs)
-        self.assertIn("refs/tags/v0.4.0", runs)
-        for pair in ("image-1 image-2", "image-1 checkout", "image-2 checkout"):
-            self.assertIn(f'"{pair}"', runs)
+        self.assertRegex(runs, r'tools/recorder/phone\.py [^\n]*--out "\$RECORDINGS/phone-checkout"')
+        self.assertIn("refs/tags/v0.4.2", runs)
+        self.assertNotIn("0.4.0", json.dumps(job))
 
     def test_no_failure_is_hidden_and_nothing_is_pasted_into_a_command(self):
         for name, job in workflow()["jobs"].items():
@@ -208,17 +254,21 @@ class Workflow(unittest.TestCase):
                     self.assertNotIn("||", line.removesuffix(" || failed=1"), line)
 
     def compared(self, code="same", differ=()):
-        """The compare step's exit code and words, with a stand-in for compare.py and three made-up made.json."""
+        """The compare step's exit code and words, with a stand-in for compare.py and six made-up made.json."""
         run = next(st["run"] for st in workflow()["jobs"]["image"]["steps"] if "compare.py" in str(st.get("run", "")))
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, "tools", "recorder"))
             with open(os.path.join(tmp, "tools", "recorder", "compare.py"), "w", encoding="utf-8") as f:
-                f.write(f"import os, sys\npair = tuple(map(os.path.basename, sys.argv[1:]))\n"
-                        f"print('compared', *pair)\nsys.exit(pair in {list(differ)!r})\n")
-            for name in ("image-1", "image-2", "checkout"):
-                os.makedirs(os.path.join(tmp, "out", name))
+                f.write("import os, sys\nfolders = [os.path.basename(a) for a in sys.argv[1:] if a[0] != '-']\n"
+                        "print('compared', *folders, *(a for a in sys.argv[1:] if a[0] == '-'))\n"
+                        f"sys.exit(tuple(folders) in {list(differ)!r})\n")
+            with open(os.path.join(tmp, "tools", "recorder", "inputs.py"), "w", encoding="utf-8") as f:
+                f.write("import os, sys\nprint('inputs', *map(os.path.basename, sys.argv[1:]))\n")
+            for name in [n for pair in PAIRS for n in pair]:
+                os.makedirs(os.path.join(tmp, "out", name), exist_ok=True)
                 with open(os.path.join(tmp, "out", name, "made.json"), "w", encoding="utf-8") as f:
-                    json.dump({"code": {"digest": "same" if name != "checkout" else code}}, f)
+                    json.dump({"code": {"digest": "same" if not name.endswith("checkout") else code},
+                               "python": "3.12", "sqlite": "3"}, f)
             folder = os.path.join(tmp, "bin")
             os.makedirs(folder)
             os.symlink(sys.executable, os.path.join(folder, "python"))
@@ -226,12 +276,21 @@ class Workflow(unittest.TestCase):
                                   env=dict(os.environ, RECORDINGS=os.path.join(tmp, "out"),
                                            PATH=folder + os.pathsep + os.environ["PATH"]))
             with open(os.path.join(tmp, "out", "compare.txt"), encoding="utf-8") as f:
-                self.assertEqual(f.read().count("compared "), 3, done.stdout + done.stderr)   # one that differs stops none
+                lines = f.read().splitlines()
+            said = [line.split()[1:] for line in lines if line.startswith("compared ")]
+            inputs = [tuple(line.split()[1:]) for line in lines if line.startswith("inputs ")]
+            self.assertEqual(inputs, list(PAIRS[:3]))   # the recordings that have start-up folders
+            self.assertEqual([tuple(x[:2]) for x in said], list(PAIRS), done.stdout + done.stderr)   # one stops none
+            # between the image's and the checkout's: a growth percentile's last digits, the phone answers' label, no more
+            given = lambda flag: [tuple(x[:2]) for x in said if x[2:] == [flag]]   # noqa: E731
+            self.assertEqual(given("--excuse-label"), [p for p in PAIRS if p[1] == "phone-checkout"])
+            self.assertEqual(given("--excuse-growth"), [p for p in PAIRS if p[1] == "checkout"])
+            self.assertEqual({tuple(x[2:]) for x in said}, {(), ("--excuse-label",), ("--excuse-growth",)})
             return done
 
     def test_a_difference_or_other_code_fails_it(self):
         self.assertEqual(self.compared().returncode, 0)
-        for pair in (("image-1", "image-2"), ("image-1", "checkout"), ("image-2", "checkout")):
+        for pair in PAIRS:
             self.assertNotEqual(self.compared(differ=[pair]).returncode, 0, pair)
         other = self.compared(code="other")
         self.assertNotEqual(other.returncode, 0)

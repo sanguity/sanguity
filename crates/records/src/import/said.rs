@@ -176,13 +176,23 @@ fn file(rel: &str) -> String {
     }
 }
 
+/// A header row's names as `missing_column` lists them
+fn listed(cells: &[String]) -> impl Iterator<Item = &str> {
+    cells.iter().map(|c| strip(c)).filter(|c| !c.is_empty())
+}
+
+/// The words of `missing_column`'s sentence beside the path and the names, and more
+const SAID_AROUND: usize = 1024;
+
+/// The names are written straight into `out`: a header row can be most of a file
 fn missing_column(
+    out: &mut String,
     rel: &str,
     missing: &[Field],
     cells: &[String],
     unnamed: bool,
     e: Edition,
-) -> String {
+) {
     let names: Vec<&str> = missing.iter().map(|&f| describe(f)).collect();
     let names = names.join(" and ");
     let such: Vec<String> = missing
@@ -190,16 +200,6 @@ fn missing_column(
         .map(|&f| format!("{}: {}", describe(f), examples(f)))
         .collect();
     let such = such.join("; ");
-    let mut found: Vec<String> = cells
-        .iter()
-        .map(|c| strip(c))
-        .filter(|c| !c.is_empty())
-        .map(|c| column(c, e))
-        .collect();
-    if found.is_empty() {
-        found.push("nothing".to_owned());
-    }
-    let found = found.join(", ");
     let s = if missing.len() > 1 { "s" } else { "" };
     // three columns at least, and names among them: enough to match by hand
     let alone = if cells.len() >= 3 && !unnamed {
@@ -207,10 +207,32 @@ fn missing_column(
     } else {
         ""
     };
-    format!(
-        "{rel} has no column for {names}. Name the column{s} with a header such as {such}{alone}. \
-         Columns found: {found}."
-    )
+    for part in [
+        rel,
+        " has no column for ",
+        &names,
+        ". Name the column",
+        s,
+        " with a header such as ",
+        &such,
+        alone,
+        ". Columns found: ",
+    ] {
+        out.push_str(part);
+    }
+    let mut between = "";
+    for name in listed(cells) {
+        out.push_str(between);
+        match e {
+            Edition::Server => out.push_str(name),
+            Edition::Phone => out.push_str(&column(name, e)),
+        }
+        between = ", ";
+    }
+    if between.is_empty() {
+        out.push_str("nothing");
+    }
+    out.push('.');
 }
 
 fn not_lab_spreadsheets(files: &[(Rel, Unfit)], more: usize, e: Edition) -> String {
@@ -245,8 +267,57 @@ fn not_lab_spreadsheets(files: &[(Rel, Unfit)], more: usize, e: Edition) -> Stri
 }
 
 impl Refusal {
+    /// The most bytes [`Refusal::said`] and its caller's few words before it take, where the sentence lists a header
+    /// row; 0 for the rest, which are short
+    pub(crate) fn said_most(&self, e: Edition) -> usize {
+        if let Refusal::EveryFile(each) = self {
+            return each.iter().fold(0, |most, one| {
+                most.saturating_add(one.said_most(e)).saturating_add(1)
+            });
+        }
+        let Refusal::NoColumn { rel, cells, .. } = self else {
+            return 0;
+        };
+        listed(cells)
+            .map(|name| match e {
+                Edition::Server => name.len(),
+                Edition::Phone => column(name, e).len(),
+            })
+            .fold(rel.len().saturating_add(SAID_AROUND), |most, n| {
+                most.saturating_add(n).saturating_add(2)
+            })
+    }
+
     /// The sentence a person reads
     pub fn said(&self, e: Edition) -> String {
+        let mut out = String::with_capacity(self.said_most(e));
+        self.say(e, &mut out);
+        out
+    }
+
+    /// [`Refusal::said`], added to `out`
+    pub(crate) fn say(&self, e: Edition, out: &mut String) {
+        match self {
+            Refusal::NoColumn {
+                rel,
+                missing,
+                cells,
+                unnamed,
+            } => missing_column(out, rel, missing, cells, *unnamed, e),
+            Refusal::EveryFile(each) => {
+                let mut between = "";
+                for refusal in each {
+                    out.push_str(between);
+                    refusal.say(e, out);
+                    between = " ";
+                }
+            }
+            short => out.push_str(&short.short(e)),
+        }
+    }
+
+    /// The sentences that are never long
+    fn short(&self, e: Edition) -> String {
         match self {
             Refusal::TooLarge { rel, most } => {
                 let name = rel.rsplit('/').next().unwrap_or(rel);
@@ -254,12 +325,8 @@ impl Refusal {
             }
             Refusal::NotText { words } => words.clone(),
             Refusal::Empty { rel } => format!("{rel} is empty."),
-            Refusal::NoColumn {
-                rel,
-                missing,
-                cells,
-                unnamed,
-            } => missing_column(rel, missing, cells, *unnamed, e),
+            // said by `say`
+            Refusal::NoColumn { .. } | Refusal::EveryFile(_) => String::new(),
             Refusal::NoSuchColumn { name } => {
                 format!("There's no column called {} in the file.", repr(name))
             }
@@ -291,10 +358,6 @@ impl Refusal {
                  Upload fewer of them together: spreadsheets with the same column names are matched once."
             ),
             Refusal::NotLabSpreadsheet { files, more } => not_lab_spreadsheets(files, *more, e),
-            Refusal::EveryFile(each) => {
-                let said: Vec<String> = each.iter().map(|r| r.said(e)).collect();
-                said.join(" ")
-            }
             Refusal::OverLimit => {
                 let on = match e {
                     Edition::Server => "server",
@@ -346,24 +409,20 @@ pub fn shown(text: &str) -> String {
 /// The columns of a header row as a sentence lists them: the first few, each cut where long, then how many more. A
 /// parse's warnings always pass [`Edition::Server`]: 0.4.2 never quotes them there, on the phone either.
 pub fn named(cells: &[String], e: Edition) -> String {
-    let names: Vec<String> = cells
-        .iter()
-        .map(|c| shown(c))
-        .filter(|n| !n.is_empty())
-        .collect();
+    let mut names = cells.iter().map(|c| shown(c)).filter(|n| !n.is_empty());
     let said: Vec<String> = names
-        .iter()
+        .by_ref()
         .take(SAID_COLUMNS)
         .map(|n| {
             if n.chars().count() <= SAID_CHARS {
-                column(n, e)
+                column(&n, e)
             } else {
-                column(&format!("{}…", first(n, SAID_CHARS - 1)), e)
+                column(&format!("{}…", first(&n, SAID_CHARS - 1)), e)
             }
         })
         .collect();
     let mut out = said.join(", ");
-    let more = names.len().saturating_sub(said.len());
+    let more = names.count();
     if more > 0 {
         out.push_str(&format!(", and {more} more"));
     }

@@ -11,15 +11,8 @@ RECORDER = os.path.join(ROOT, "tools", "recorder")
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")
 
 
-def server_env(work):
-    """What the server is told of its folders, before it's first imported."""
-    at = lambda *parts: os.path.join(work, *parts)   # noqa: E731
-    os.environ.update(SANGUITY_DATA=work, SANGUITY_RECORDS=at("records"), SANGUITY_BUILD=at("no-build"),
-                      SANGUITY_BACKUPS=at("backups"), SANGUITY_WATCH_FILE=at("watch", "daily.json"),
-                      SANGUITY_WATCH_STORE=at("watch"), SANGUITY_WATCH_KEYS=at("watch-keys", "receiver-secrets.json"),
-                      SANGUITY_LEGACY_WWW=at("www"), SANGUITY_KEY_FILE=at("keys", "data_key"))
-    for name in ("records", "keys"):
-        os.makedirs(at(name), exist_ok=True)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rebuild_rows import fill, server_env   # noqa: E402
 
 
 def rebuild(case, work):
@@ -33,50 +26,14 @@ def rebuild(case, work):
     server_env(work)
     sys.path[:0] = [ROOT, RECORDER, os.path.join(ROOT, "tools")]
     import canon, record, still
-    from server import atrest, config, crypto, cycle_tracking, db as dbm, records
-    with open(config.KEY_FILE, "wb") as f:
-        f.write(base64.b64encode(record.KEY) + b"\n")
+    from server import records
     with open(os.path.join(case, "rows.json"), encoding="ascii") as f:
         rows = json.loads(f.read().replace("<data>", work),   # (a key of the data's own that begins with ~ has one more)
                           object_hook=lambda d: {k[1:] if k.startswith("~") else k: v for k, v in d.items()})
     import datetime
     instant = datetime.datetime.fromisoformat(about["instant"].replace("Z", "+00:00")).timestamp()
     given = still.hold(instant, 2)
-    dbm.init()
-    crypto.keyring.load()
-    db = dbm.connect()
-    dbm.meta_set(db, "pepper", crypto.enc(base64.b64encode(record.PEPPER).decode()))
-    atrest.load_pepper(db)
-    sys.path.insert(0, os.path.join(RECORDER, "layers"))
-    import rows as layer
-    sealed = {(t, c) for t, _, c in atrest.FIELDS}
-    db.execute("PRAGMA foreign_keys=OFF")
-    files, owed = rows.pop("files"), rows.pop("cycle_owed")
-    for table, found in rows.items():
-        db.execute(f"DELETE FROM {table}")
-        for row in found:
-            row = dict(row)
-            for column, value in row.items():
-                if value is None:
-                    continue
-                if (table, column) in layer.JSON:
-                    value = None if value == layer.NULL else value
-                    value = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
-                row[column] = crypto.enc(value) if (table, column) in sealed else value
-            if table == "users":
-                row["pw_hash"] = "not recorded"
-            db.execute(f"INSERT INTO {table}({', '.join(row)}) VALUES({', '.join('?' * len(row))})", list(row.values()))
-    for entry in files:
-        path, content = entry["path"], entry["content"]
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        if isinstance(content, dict) and list(content) == ["base64"]:
-            data = base64.b64decode(content["base64"])
-        else:
-            data = json.dumps(content, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        crypto.write_file(path, data)
-    pid = rows["profiles"][0]["id"]
-    if owed:
-        cycle_tracking._set_owed(db, {pid: None})
+    db, pid = fill(rows, work)
     out = {"raw": records.assemble(db, pid, raw=True), "assembled": records.assemble(db, pid)}
     out = {name: canon.dumps(value).replace(work, "<data>") for name, value in out.items()}
     print(json.dumps({**out, "random": given.values}))

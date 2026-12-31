@@ -2,7 +2,7 @@
 server/ knows of it. hold() is for the recorder's own process, child() for the process the server reads a file in
 (sandbox.PRELOAD). KNOWN is every use of either in server/: tests/test_recorder_record.py fails on one that isn't
 listed here with why it can't change a recording."""
-import base64, contextlib, importlib.util, os, random, secrets, uuid
+import base64, contextlib, os, random, secrets, uuid
 
 import canon
 
@@ -49,10 +49,8 @@ def hold(instant, seed):
     (fhir_export.Bundle.rid). So is the hash kept of a token given out
     (security.token_hash). The server has to be on the path."""
     from server import clock, db
-    # before UNHELD: it imports the web framework, which draws a uuid4 as it loads (not in an older server)
-    stale, calendar, notify, fhir, sec = (importlib.import_module(name) if importlib.util.find_spec(name) else None
-                                          for name in ("server.stale", "server.calendar", "server.notify",
-                                                       "server.fhir_export", "server.security"))
+    # before UNHELD: it imports the web framework, which draws a uuid4 as it loads
+    from server import calendar, fhir_export, notify, security, stale
     rng, now = random.Random(seed), [instant]
     draw, given = rng.randbytes, Given(rng, lambda t: now.__setitem__(0, t))
 
@@ -78,17 +76,12 @@ def hold(instant, seed):
         setattr(module, name, _refuse(f"{module.__name__}.{name}"))
     clock.time = lambda: now[0]
     db.now = lambda: int(now[0])
-    if sec:   # what is kept of a share link's or calendar feed's token
-        _noted(given, sec, "token_hash", lambda token: token in given.values)
-    if stale:
-        _noted(given, stale, "rev", lambda row, more=(): True)
-    if calendar:
-        _noted(given, calendar, "_uid", lambda secret, pid, ident: ident.startswith("supply|own:"),
-               lambda uid: uid.partition("@")[0])
-    if notify and hasattr(notify, "_refill_tag"):
-        _noted(given, notify, "_refill_tag", lambda db, key: str(key).startswith("own:"))
-    if fhir and hasattr(getattr(fhir, "Bundle", None), "rid"):
-        _noted(given, fhir.Bundle, "rid", _holding(given))
+    _noted(given, security, "token_hash", lambda token: token in given.values)   # what is kept of a link's or feed's
+    _noted(given, stale, "rev", lambda row, more=(): True)
+    _noted(given, calendar, "_uid", lambda secret, pid, ident: ident.startswith("supply|own:"),
+           lambda uid: uid.partition("@")[0])
+    _noted(given, notify, "_refill_tag", lambda db, key: str(key).startswith("own:"))
+    _noted(given, fhir_export.Bundle, "rid", _holding(given))
     return given
 
 
@@ -254,11 +247,12 @@ KNOWN = {
                         "verify time.time": 1}),
     **_known("no layer reaches it: how long the reply to a create sent again is kept, in memory",
              once={"_keep time.time": 1, "handle time.time": 1}),
-    **_known("not held: no layer makes a phone's export of damaged records, and under hold() this raises (UNHELD)",
+    **_known("under hold() this raises (UNHELD), and no layer makes a phone's export of damaged records; phone.py, whose "
+             "cases do, draws it from its seed",
              phone_damage={"Rescue.__init__ secrets.randbelow": 1}),
-    **_known("not held: no layer asks the phone app's pages, which tell today by the real clock",
+    **_known("not held by hold(), as no layer asks the phone app's pages; phone.py, which asks them, holds it",
              phone_timeline={"_ready.make date.today": 1}),
-    **_known("not held: only phone mode reaches them, and no layer runs it",
+    **_known("not held by hold(), as only phone mode reaches them; phone.py holds them",
              phone_undo={"_State.able datetime.now": 1, "_Plan._bared datetime.now": 1}),
     **_known(_UPKEEP,
              phone={"copy_before_update time.time": 1},
@@ -278,7 +272,8 @@ KNOWN = {
     **_known(_SETTINGS,
              routes_settings={"_put_file_back secrets.token_hex": 1},
              server_settings={"certificate time.time": 1, "change time.time": 1, "start time.time": 1,
-                              "take_late time.time": 1},
+                              "take_late time.time": 1}),
+    **_known("not held by hold(): a start writes it, and no layer records it; phone.py, whose rows do, holds it",
              settings_import={"take time.time": 1}),
     **_known(_CONNECT,
              connections={"Tokens.renew time.time": 1, "Tokens.token time.time": 1, "start secrets.token_urlsafe": 1},
@@ -287,8 +282,8 @@ KNOWN = {
              smart={"assertion secrets.token_urlsafe": 1, "assertion time.time": 1, "pkce secrets.token_urlsafe": 1},
              watch_keys={"_received time.time": 1, "forget secrets.token_hex": 1, "receiver_wrote time.time": 1,
                          "rotate secrets.token_urlsafe": 1}),
-    **_known("real-clock days that no layer reads: the Look page's", look={"_key date.today": 1,
-                                                                            "check_day date.today": 1}),
+    **_known("real-clock days, the Look page's: the home layer holds look.date while it reads _key; no layer reaches "
+             "check_day", look={"_key date.today": 1, "check_day date.today": 1}),
     **_known("held: the names are counted (hold_names() in child()'s module), and no layer writes one out",
              backup={"_check_key tempfile.TemporaryDirectory": 1, "check tempfile.mkdtemp": 1,
                      "create tempfile.TemporaryDirectory": 1},

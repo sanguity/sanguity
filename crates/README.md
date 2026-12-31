@@ -36,7 +36,7 @@ and again with other seeds:
 
 ```sh
 cargo +nightly-2026-12-15 fuzz run TARGET -- -seed=SEED -max_len=4096 -dict="$PWD/fuzz/words.dict" -timeout=60 \
-    -rss_limit_mb=2048 -malloc_limit_mb=65   # envelope: -len_control=0 too
+    -rss_limit_mb=2048 -malloc_limit_mb=65   # envelope: -len_control=0 too; csv: -max_len=40000
 ```
 
 What a target does is a function in `fuzz/src/lib.rs`, which `vault/tests/fuzz_targets.rs` also runs over generated
