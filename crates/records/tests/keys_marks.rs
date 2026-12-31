@@ -23,7 +23,7 @@ fn texts(v: &Value) -> Option<Vec<&str>> {
 
 #[test]
 fn every_row_of_the_table_is_tested() {
-    assert_eq!(TABLE.lines().count(), 851);
+    assert_eq!(TABLE.lines().count(), 969);
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn cost_mark_is_python_s() {
 
 #[test]
 fn point_key_is_python_s() {
-    check(TABLE, "point_key", 314, |args| {
+    check(TABLE, "point_key", 316, |args| {
         let key = point_key(args.first()?, args.get(1)?);
         Some(key.map_or(None, gave))
     });
@@ -108,6 +108,21 @@ fn look_is_python_s() {
             })
             .collect();
         Some(gave(look(&pepper, text(args.first()?)?, &parts)))
+    });
+}
+
+#[test]
+fn shown_is_python_s() {
+    check(TABLE, "shown", 9, |args| {
+        Some(gave(shown(list(args.first()?)?)))
+    });
+}
+
+#[test]
+fn rows_held_is_python_s() {
+    check(TABLE, "rows_held", 107, |args| {
+        let held = rows_held(args.first()?).into_iter().map(Value::Str);
+        Some(Some(Value::Array(held.collect())))
     });
 }
 

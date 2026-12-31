@@ -5,48 +5,15 @@
 //! - `t`, a text, what `datetime.fromisoformat` of it writes, the same without microseconds, and in UTC
 //! - `o`, an ordinal, the date `date.fromordinal` of it writes, its `weekday()`
 
+mod quoted;
+
 use proptest::prelude::*;
 use pycompat::date::{Date, DateTime, Offset};
+use quoted::unquoted;
 
 const TABLE: &str = include_str!("data/dates.tsv");
 const ROWS: usize = 5713;
 const LAST_ORDINAL: i64 = 3_652_059;
-
-/// Four hex digits
-fn unit(chars: &mut std::str::Chars<'_>) -> Option<u32> {
-    (0..4).try_fold(0, |unit, _| Some(unit * 16 + chars.next()?.to_digit(16)?))
-}
-
-/// A JSON string as `json.dumps` writes one. (The JSON reader, once there is one, replaces this.)
-fn json(text: &str) -> Option<String> {
-    let mut chars = text.strip_prefix('"')?.strip_suffix('"')?.chars();
-    let mut found = String::new();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            found.push(c);
-            continue;
-        }
-        found.push(match chars.next()? {
-            'b' => '\u{8}',
-            'f' => '\u{c}',
-            'n' => '\n',
-            'r' => '\r',
-            't' => '\t',
-            'u' => {
-                let mut code = unit(&mut chars)?;
-                if (0xd800..0xdc00).contains(&code) {
-                    (chars.next()? == '\\' && chars.next()? == 'u').then_some(())?;
-                    let low = unit(&mut chars)?.checked_sub(0xdc00)?;
-                    code = 0x10000 + ((code - 0xd800) << 10) + low;
-                }
-                char::from_u32(code)?
-            }
-            other @ ('"' | '\\' | '/') => other,
-            _ => return None,
-        });
-    }
-    Some(found)
-}
 
 /// Every line's number and fields, after checking that all were read
 fn rows() -> Vec<(usize, Vec<&'static str>)> {
@@ -90,11 +57,12 @@ fn parse_matches_python() {
         .into_iter()
         .filter_map(|(at, row)| match row.as_slice() {
             ["d", input, python] => {
-                let rust = json(input).map(|text| Date::parse(&text).map(|d| d.isoformat()));
+                let rust = unquoted(input).map(|text| Date::parse(&text).map(|d| d.isoformat()));
                 differs(at, input, python, &rust.map_or("?".to_owned(), refused))
             }
             ["t", input, python, _, _] => {
-                let rust = json(input).map(|text| DateTime::parse(&text).map(|d| d.isoformat()));
+                let rust =
+                    unquoted(input).map(|text| DateTime::parse(&text).map(|d| d.isoformat()));
                 differs(at, input, python, &rust.map_or("?".to_owned(), refused))
             }
             _ => None,
@@ -110,7 +78,7 @@ fn isoformat_matches_python() {
         .into_iter()
         .filter_map(|(at, row)| match row.as_slice() {
             ["t", input, python, bare, _] if *python != "!" => {
-                let value = json(input).and_then(|text| DateTime::parse(&text));
+                let value = unquoted(input).and_then(|text| DateTime::parse(&text));
                 let rust = value.map(|v| (v.isoformat(), v.without_micros().isoformat()));
                 let rust = rust.map_or("!".to_owned(), |(whole, cut)| format!("{whole} {cut}"));
                 differs(at, input, &format!("{python} {bare}"), &rust)
@@ -138,7 +106,7 @@ fn utc_matches_python() {
         .into_iter()
         .filter_map(|(at, row)| match row.as_slice() {
             ["t", input, python, _, utc] if *python != "!" => {
-                let value = json(input).and_then(|text| DateTime::parse(&text));
+                let value = unquoted(input).and_then(|text| DateTime::parse(&text));
                 let rust = value.map(|v| v.to_utc().map(|u| u.isoformat()));
                 differs(at, input, utc, &rust.map_or("?".to_owned(), refused))
             }

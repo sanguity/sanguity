@@ -1,29 +1,17 @@
 //! A medication's key: against what Python wrote (`python3 tools/pycompat_data.py keys_medication`), against the
 //! patterns of `server/medications.py` matched as Python's `re` matches them, and on long names.
 
+mod quoted;
+
 use std::time::{Duration, Instant};
 
 use proptest::prelude::*;
-use pycompat::json::{Options, Value, read};
 use pycompat::re::{Flags, Regex};
 use pycompat::text::{join_words, lower};
+use quoted::unquoted;
 use records::keys::medication::med_key;
 
 const TABLE: &str = include_str!("data/keys_medication.tsv");
-
-const PLAIN: Options = Options {
-    max_depth: 1,
-    keep_decimals: false,
-};
-
-/// The text a JSON string stands for
-fn unquoted(json: &str) -> Option<String> {
-    let read = read(json, &PLAIN).ok()?;
-    match read.value {
-        Value::Str(s) => Some(s),
-        _ => None,
-    }
-}
 
 fn check(differ: &[String]) {
     let first: Vec<&String> = differ.iter().take(5).collect();

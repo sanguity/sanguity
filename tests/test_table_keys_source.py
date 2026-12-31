@@ -4,14 +4,14 @@ is wrong the same way; and it must be byte for byte what the tool writes.
 
   python3 tests/test_table_keys_source.py
 """
-import hashlib, json, os, sys, unittest
+import hashlib, hmac, json, os, sys, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "records", "tests", "data", "keys_source.tsv")
-LINES = 2422
+LINES = 2431
 ROW = '["a", null, 0, 0.0, 5.0, true, ["x", "it\'s"], {"a": 1.5}]'
 PAYMENT = '{"d": "2026-01-02", "payee": "Made  Up Pharmacy", "account": "Checking", "memo": "copay\\u001f1", "amount": '
 
@@ -39,6 +39,11 @@ SPECIAL = {   # (function, arguments): what the server gives
     ("fhir_content_id", '["fhir:DocumentReference/a", 1]'): "fhir:DocumentReference/a",
     ("fhir_content_id", '["fhir:DocumentReference/a", 2]'): "fhir:DocumentReference/a#content/2",
     ("claim_keys", '["uhc", [[["x"], "2026-01-01"]], []]'): "!",
+    ("claim_key_id", '["uhc", []]'): "!",
+    ("document_key", '["6d616465207570"]'):
+        "documents:" + hmac.new(hashlib.sha256(b"sanguity document bytes\x00" + bytes(range(32))).digest(), b"made up",
+                                hashlib.sha256).hexdigest()[:32],
+    ("unique_shared", '[[]]'): [],
     ("is_day_key", '["csv:labday:2026-01-02\\n"]'): True,
     ("named_key", '["ccda:1.2^3", "Made Up Hospital"]'): "ccda:Made Up Hospital|1.2^3",
     ("is_plain_key", '["ccda:1.2^3"]'): True,

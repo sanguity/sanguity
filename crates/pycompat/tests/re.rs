@@ -2,40 +2,16 @@
 //! (`python3 tools/pycompat_data.py re_cases`), the server's own patterns (`re_patterns`), every character for the
 //! classes by name, and what must be refused or given up.
 
+mod quoted;
+
 use std::collections::BTreeSet;
 
 use pycompat::re::{Flags, Match, ReError, Regex};
 use pycompat::text::{decimal, is_space, is_word};
+use quoted::unquoted;
 
 const CASES: &str = include_str!("data/re_cases.tsv");
 const PATTERNS: &str = include_str!("data/re_patterns.tsv");
-
-/// The text a JSON string stands for, as Python writes it in ASCII; None if it isn't one
-fn unquoted(json: &str) -> Option<String> {
-    let inner = json.strip_prefix('"')?.strip_suffix('"')?;
-    let mut units = Vec::new(); // UTF-16, as \u escapes are
-    let mut chars = inner.chars();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            units.extend_from_slice(c.encode_utf16(&mut [0; 2]));
-            continue;
-        }
-        units.push(match chars.next()? {
-            'b' => 8,
-            't' => 9,
-            'n' => 10,
-            'f' => 12,
-            'r' => 13,
-            'u' => {
-                let hex: String = chars.by_ref().take(4).collect();
-                u16::from_str_radix(&hex, 16).ok()?
-            }
-            c @ ('"' | '\\') => u16::try_from(c).ok()?,
-            _ => return None,
-        });
-    }
-    String::from_utf16(&units).ok()
-}
 
 /// The `N` strings of each line
 fn rows<const N: usize>(table: &str) -> Vec<[String; N]> {

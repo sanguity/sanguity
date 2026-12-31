@@ -1,40 +1,16 @@
 //! What keys are made of from a test's name and unit: against what Python wrote (`python3 tools/pycompat_data.py
 //! keys_names`), a few cases by hand, and any text at all.
 
+mod quoted;
+
 use proptest::prelude::*;
+use quoted::unquoted;
 use records::keys::names::{
     even_header, name_norm, test_of, unit_for, unit_ident, unit_key, unit_norm, unit_plain,
     unit_split,
 };
 
 const TABLE: &str = include_str!("data/keys_names.tsv");
-
-/// The text a JSON string stands for, as Python writes it in ASCII; None if it isn't one
-fn unquoted(json: &str) -> Option<String> {
-    let inner = json.strip_prefix('"')?.strip_suffix('"')?;
-    let mut units = Vec::new(); // UTF-16, as \u escapes are
-    let mut chars = inner.chars();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            units.extend_from_slice(c.encode_utf16(&mut [0; 2]));
-            continue;
-        }
-        units.push(match chars.next()? {
-            'b' => 8,
-            't' => 9,
-            'n' => 10,
-            'f' => 12,
-            'r' => 13,
-            'u' => {
-                let hex: String = chars.by_ref().take(4).collect();
-                u16::from_str_radix(&hex, 16).ok()?
-            }
-            c @ ('"' | '\\') => u16::try_from(c).ok()?,
-            _ => return None,
-        });
-    }
-    String::from_utf16(&units).ok()
-}
 
 /// The fields after the first of every line that starts `"kind"`
 fn rows(kind: &str) -> Vec<Vec<&'static str>> {

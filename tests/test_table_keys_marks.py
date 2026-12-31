@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "records", "tests", "data", "keys_marks.tsv")
-LINES = 851
+LINES = 969
 
 
 
@@ -27,6 +27,8 @@ SPECIAL = [   # (function, arguments, what the server gives)
     ("point_key", [POINT, ["2026-01-02", 5]], "pt\x1fn:made up\x1fmg/dl\x1f2026-01-02\x1f5"),
     ("point_key", [POINT, ["2026-01-02", 5.0]], "pt\x1fn:made up\x1fmg/dl\x1f2026-01-02\x1f5.0"),
     ("point_key", [{}, []], "!"),
+    ("shown", [["t", 5.0, 0, 9, "", ""]], "5.0"),
+    ("rows_held", [{"rows": [["Stra\xdfe"]]}], ["test:strasse"]),
     ("csv_map", [["Date", "Result %", "Result #"]], mac(b"csv map", "date\x1fresult\x1fresult")),
     ("look", ["date", ["fhir:Condition/1"]], mac(b"look", "date\x1efhir:Condition/1")),
 ]

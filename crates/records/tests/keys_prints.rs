@@ -25,13 +25,29 @@ fn export(args: &[Value]) -> Option<Export> {
 
 #[test]
 fn every_row_of_the_table_is_tested() {
-    assert_eq!(TABLE.lines().count(), 649);
+    assert_eq!(TABLE.lines().count(), 1034);
 }
 
 #[test]
 fn family_entry_is_python_s() {
-    check(TABLE, "family_entry", 170, |args| {
+    check(TABLE, "family_entry", 181, |args| {
         Some(refused(family_entry(args.first()?)))
+    });
+}
+
+#[test]
+fn export_named_is_python_s() {
+    check(TABLE, "export_named", 374, |args| {
+        let kind = match part(args, 0)? {
+            "record" => Named::Record,
+            "appointment" => Named::Appointment,
+            "problem" => Named::Problem,
+            "relative" => Named::Relative,
+            "series" => Named::Series,
+            "ecg" => Named::Ecg,
+            _ => return None,
+        };
+        Some(refused(export_named(kind, args.get(1)?)))
     });
 }
 

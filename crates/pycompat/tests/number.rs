@@ -2,8 +2,11 @@
 //! as 16 hex digits, then what Python's `format()` and `round()` make of it. And `parse_float` against `float_text`: a
 //! string, then what `float()` makes of it.
 
+mod quoted;
+
 use proptest::prelude::*;
 use pycompat::number::{format_fixed, format_g, parse_float, round_to};
+use quoted::unquoted;
 
 const TABLE: &str = include_str!("data/number_text.tsv");
 const ROWS: usize = 5000;
@@ -34,34 +37,6 @@ const ROUNDS: [(usize, i32); 7] = [
 ];
 const CELLS: usize = 18;
 
-/// A JSON string's text, or None if it isn't one
-fn json_string(cell: &str) -> Option<String> {
-    let mut chars = cell.strip_prefix('"')?.strip_suffix('"')?.chars();
-    let mut units: Vec<u16> = Vec::new();
-    while let Some(c) = chars.next() {
-        let c = match c {
-            '\\' => match chars.next()? {
-                'b' => '\u{8}',
-                'f' => '\u{c}',
-                'n' => '\n',
-                'r' => '\r',
-                't' => '\t',
-                'u' => {
-                    let hex: String = chars.by_ref().take(4).collect();
-                    units.push(u16::from_str_radix(&hex, 16).ok()?);
-                    continue;
-                }
-                other @ ('"' | '\\' | '/') => other,
-                _ => return None,
-            },
-            '"' => return None,
-            other => other,
-        };
-        units.extend_from_slice(c.encode_utf16(&mut [0; 2]));
-    }
-    String::from_utf16(&units).ok()
-}
-
 /// Every line's value and cells, after checking that each one was read
 fn rows() -> Vec<(f64, Vec<&'static str>)> {
     let rows: Vec<_> = TABLE
@@ -90,7 +65,7 @@ fn text_differences(columns: &[(usize, u8)], format: fn(f64, u8) -> String) -> V
     let mut differ = Vec::new();
     for (number, (value, cells)) in rows().into_iter().enumerate() {
         for &(column, digits) in columns {
-            let python = cells.get(column).and_then(|cell| json_string(cell));
+            let python = cells.get(column).and_then(|cell| unquoted(cell));
             let rust = format(value, digits);
             if python.as_ref() != Some(&rust) {
                 differ.push(format!(
@@ -171,7 +146,7 @@ fn float_of_text_matches_python() {
         let Some((text, python)) = line.split_once('\t') else {
             continue;
         };
-        let Some(text) = json_string(text) else {
+        let Some(text) = unquoted(text) else {
             continue;
         };
         read += 1;

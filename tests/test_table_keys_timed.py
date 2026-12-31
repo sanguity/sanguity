@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "records", "tests", "data", "keys_timed.tsv")
-LINES = 441
+LINES = 1014
 
 
 
@@ -28,6 +28,17 @@ SPECIAL = [   # (function, arguments, what the server gives)
     ("app_dose", ["Made Up", None, START, None], sha(f"made up|{START}|", 24)),
     ("app_dose", ["", "Nickname", "2026-01-02T04:30:00-05:00", None], sha(f"nickname|{THERE}|", 24)),
     ("app_dose", [None, " ", "2026-01-02T15:00:00+05:30", None], None),
+    ("record_id", ["glucose", "made-up-uuid", "2026-01-02T09:30:00Z"], "made-up-uuid"),
+    ("record_id", ["period", None, "2026-01-02T09:30:00Z"], "period@2026-01-02T09:30:00Z"),
+    ("record_id", ["glucose", None, 0], None),
+    ("receiver_id", ["sleep", None, "2026-01-02T09:30:00Z"], "sleep@2026-01-02T09:30:00Z"),
+    ("receiver_id", ["ex", True, "2026-01-02T09:30:00Z"], "1"),
+    ("receiver_id", ["ex", ["a"], "2026-01-02T09:30:00Z"], "!"),
+    ("glucose_hae_id", [START], "1767346200"),
+    ("hae_time_id", ["Made Up Watch", START], "Made Up Watch|" + START),
+    ("hae_night_id", [None, "Other", "2026-01-02"], "Other|2026-01-02"),
+    ("dose_holds_replacement", ["Made Up", "a\ud800", None], False),
+    ("dose_holds_replacement", ["", "a\ud800", None], True),
 ]
 
 

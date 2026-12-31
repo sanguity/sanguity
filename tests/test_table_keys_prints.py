@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "records", "tests", "data", "keys_prints.tsv")
-LINES = 649
+LINES = 1034
 
 
 
@@ -23,6 +23,12 @@ NS = uuid.UUID("6d1c3f2e-2a5b-5c1f-9a0e-205f4e1b0c3d")
 CREATED, WHEN = "2026-01-02T09:30:00+00:00", "2026-01-02T09:30:00-05:00"
 SPECIAL = [   # (function, arguments, what the server gives)
     ("family_entry", [{}], "c:" + sha("{}", 16)),
+    ("family_entry", [{"key": "a\ud800", "relation": "Mother"}], "a\ufffd"),
+    ("export_named", ["appointment", {"t": "2026-01-02", "title": "Made Up"}], "2026-01-02|Made Up"),
+    ("export_named", ["record", {}], "None|None|None|None"),
+    ("export_named", ["series", {"name": " "}], "Result"),
+    ("export_named", ["ecg", {}], "!"),
+    ("export_named", ["problem", "x"], "!"),
     ("rules_print", [[]], sha("[]")),
     ("rules_print", [[{"match": "physical therapy", "regex": False, "name": "PT", "minutes": 45}]],
      sha('[["physical therapy",false,"PT",45]]')),

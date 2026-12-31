@@ -1,40 +1,16 @@
 //! Python's text functions: against strings Python wrote down (`python3 tools/pycompat_data.py text_cases`), a few
 //! cases by hand, and any string at all.
 
+mod quoted;
+
 use proptest::prelude::*;
 use pycompat::text::{
     Major, casefold, decimal, first, is_printable, is_space, is_word, join_words, lower, major,
     nfc, nfkc, split, strip,
 };
+use quoted::unquoted;
 
 const TABLE: &str = include_str!("data/text_cases.tsv");
-
-/// The text a JSON string stands for, as Python writes it in ASCII; None if it isn't one
-fn unquoted(json: &str) -> Option<String> {
-    let inner = json.strip_prefix('"')?.strip_suffix('"')?;
-    let mut units = Vec::new(); // UTF-16, as \u escapes are
-    let mut chars = inner.chars();
-    while let Some(c) = chars.next() {
-        if c != '\\' {
-            units.extend_from_slice(c.encode_utf16(&mut [0; 2]));
-            continue;
-        }
-        units.push(match chars.next()? {
-            'b' => 8,
-            't' => 9,
-            'n' => 10,
-            'f' => 12,
-            'r' => 13,
-            'u' => {
-                let hex: String = chars.by_ref().take(4).collect();
-                u16::from_str_radix(&hex, 16).ok()?
-            }
-            c @ ('"' | '\\') => u16::try_from(c).ok()?,
-            _ => return None,
-        });
-    }
-    String::from_utf16(&units).ok()
-}
 
 #[test]
 fn strings_match_python() {

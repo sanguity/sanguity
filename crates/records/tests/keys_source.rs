@@ -4,9 +4,11 @@
 use proptest::prelude::*;
 use pycompat::json::{self, Int, Options, Value};
 use records::keys::source::*;
+use vault::lookup::DocumentBytes;
+use vault::password::Pepper;
 
 const TABLE: &str = include_str!("data/keys_source.tsv");
-const ROWS: usize = 2422;
+const ROWS: usize = 2431;
 /// The rows of the hash rules
 const RULES: [&str; 4] = ["hash_a", "hash_b", "hash_c", "csv_key"];
 const RULE_ROWS: usize = 779;
@@ -97,7 +99,7 @@ fn texts(items: Vec<String>) -> Option<Said> {
     )))
 }
 
-fn or_refused(said: Result<String, KeyError>) -> Option<Said> {
+fn or_refused<E>(said: Result<String, E>) -> Option<Said> {
     said.map_or(Some(Said::Refused), gave)
 }
 
@@ -148,7 +150,7 @@ fn run(name: &str, args: &[Value]) -> Option<Said> {
                     let row = list(row)?;
                     let key = str_of(row.first()?)?.to_owned();
                     let hash = hash_c(importer, &fields(row.get(1)?)?);
-                    Some(unique.take(key, Some(&hash)))
+                    Some(unique.take(key, Some(&hash)).key)
                 })
                 .collect();
             texts(keys?)
@@ -160,7 +162,7 @@ fn run(name: &str, args: &[Value]) -> Option<Said> {
             }
             let keys: Option<Vec<String>> = many(1)?
                 .iter()
-                .map(|key| Some(unique.take(str_of(key)?.to_owned(), None)))
+                .map(|key| Some(unique.take(str_of(key)?.to_owned(), None).key))
                 .collect();
             texts(keys?)
         }
@@ -169,10 +171,10 @@ fn run(name: &str, args: &[Value]) -> Option<Said> {
             let keys: Vec<Value> = many(0)?
                 .iter()
                 .map(|row| {
-                    let candidates: Vec<String> = list(row)
+                    let candidates: Vec<Option<String>> = list(row)
                         .unwrap_or_default()
                         .iter()
-                        .map(|c| str_of(c).unwrap_or_default().to_owned())
+                        .map(|c| str_of(c).map(str::to_owned))
                         .collect();
                     maybe(first.take(&candidates))
                 })
@@ -203,7 +205,29 @@ fn run(name: &str, args: &[Value]) -> Option<Said> {
         "claim_id" => optional(claim_id(text(0)?, text(1)?)),
         "claim_dated_id" => optional(claim_dated_id(text(0)?, text(1)?, text(2)?)),
         "claim_detail_id" => gave(claim_detail_id(text(0)?, text(1)?)),
-        "claim_key_id" => optional(claim_key_id(text(0)?, any(1)?)),
+        "claim_key_id" => claim_key_id(text(0)?, any(1)?).map_or(Some(Said::Refused), optional),
+        "unique_shared" => {
+            let mut unique = Unique::default();
+            let mut shared = Vec::new();
+            for row in many(0)? {
+                let row = list(row)?;
+                let key = str_of(row.first()?)?.to_owned();
+                let hash = hash_c("ccda", &fields(row.get(1)?)?);
+                if unique.take(key.clone(), Some(&hash)).held {
+                    shared.push(key);
+                }
+            }
+            shared.sort();
+            shared.dedup();
+            texts(shared)
+        }
+        "document_key" => {
+            // the made-up pepper the table is made under: the bytes 0 to 31
+            let mut pepper = [0; 32];
+            pepper.iter_mut().zip(0..).for_each(|(byte, n)| *byte = n);
+            let hashes = DocumentBytes::from(&Pepper::from_bytes(pepper));
+            or_refused(document_key(&hashes, unhex(text(0)?)?.as_slice()))
+        }
         "ofx_account" => optional(ofx_account(text(0)?, text(1)?, text(2)?)),
         "series_suffix" => {
             let style = match text(0)? {
@@ -358,7 +382,7 @@ fn one_key_many_times_is_quick() {
     let started = std::time::Instant::now();
     let mut last = String::new();
     for _ in 0..100_000 {
-        last = unique.take("a".to_owned(), Some("h"));
+        last = unique.take("a".to_owned(), Some("h")).key;
     }
     assert_eq!(last, "h:99999");
     assert!(started.elapsed().as_secs() < 20, "{:?}", started.elapsed());

@@ -462,3 +462,41 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_whole_number_as_a_float_is_python_s() {
+    let float = |text: &str| match read(text, &PLAIN).map(|read| read.value) {
+        Ok(Value::Int(n)) => n.to_f64(),
+        _ => Some(f64::NAN),
+    };
+    assert_eq!(float("5"), Some(5.0));
+    assert_eq!(float("-3"), Some(-3.0));
+    // halfway goes to the even one
+    assert_eq!(float("9007199254740993"), Some(9_007_199_254_740_992.0));
+    assert_eq!(
+        float("18446744073709551617"),
+        Some(18_446_744_073_709_551_616.0)
+    );
+    assert_eq!(float(&"9".repeat(400)), None);
+    assert_eq!(float(&format!("-{}", "9".repeat(400))), None);
+}
+
+#[test]
+fn a_mended_value_says_where() {
+    let held = |text: &str| {
+        let read = read(text, &PLAIN);
+        read.is_ok_and(|read| read.value.holds_replacement())
+    };
+    for text in [
+        r#""a\ud800""#,
+        r#"["b", ["\udc00"]]"#,
+        r#"{"a\ud800": 1}"#,
+        r#"{"a": {"b": ["\ud83d"]}}"#,
+        "\"\u{fffd}\"",
+    ] {
+        assert!(held(text), "{text}");
+    }
+    for text in [r#""\ud83d\ude00""#, r#"["a", {"b": 1.5}]"#, "null", "5"] {
+        assert!(!held(text), "{text}");
+    }
+}
