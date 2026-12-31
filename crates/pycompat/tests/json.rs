@@ -751,7 +751,8 @@ fn least(work: impl Fn()) -> Duration {
         .unwrap_or_default()
 }
 
-/// Twice the input must take about twice the time: square time would take four times it
+/// Ten times the input must take about ten times the time, and a busy machine a few times that: square time would take a
+/// hundred times it
 fn in_proportion(text: impl Fn(usize) -> String, keys: impl Fn(usize) -> usize) {
     let time = |n| {
         let text = text(n);
@@ -765,8 +766,11 @@ fn in_proportion(text: impl Fn(usize) -> String, keys: impl Fn(usize) -> usize) 
             assert!(value.clone() == value);
         })
     };
-    let (half, whole) = (time(100_000), time(200_000));
-    assert!(whole < half * 3, "{half:?} for half, {whole:?} for all");
+    let (tenth, whole) = (time(20_000), time(200_000));
+    assert!(
+        whole < tenth * 40,
+        "{tenth:?} for a tenth, {whole:?} for all"
+    );
 }
 
 #[test]
@@ -811,14 +815,15 @@ fn an_object_s_entries_say_how_many_are_left() {
     }
 }
 
-/// As many keys in all, in objects of 300 and of 30: looking each one up takes about as long, as objects of many keys
-/// have an index. Searched one by one, those of 300 would take some ten times as long.
+/// As many keys in all, in objects of 3,000 and of 30: looking each one up takes about as long, as objects of many keys
+/// have an index. Searched one by one, those of 3,000 would take some hundred times as long, so that a busy machine,
+/// which can make one of the two several times slower, is told from a missing index.
 #[test]
 fn keys_of_large_objects_are_found_as_fast_as_those_of_small_ones() {
     // of one length and alike up to the end, so that telling two apart takes reading both
     let start = "k".repeat(100);
     let time = |keys: usize| {
-        let names: Vec<String> = (0..keys).map(|i| format!("{start}{i:03}")).collect();
+        let names: Vec<String> = (0..keys).map(|i| format!("{start}{i:04}")).collect();
         let objects: Vec<Object> = (0..30_000 / keys)
             .map(|_| names.iter().map(|k| (k.clone(), Value::Null)).collect())
             .collect();
@@ -828,9 +833,9 @@ fn keys_of_large_objects_are_found_as_fast_as_those_of_small_ones() {
             }
         })
     };
-    let (small, large) = (time(30), time(300));
+    let (small, large) = (time(30), time(3000));
     assert!(
-        large < small * 3,
-        "{small:?} in objects of 30, {large:?} of 300"
+        large < small * 10,
+        "{small:?} in objects of 30, {large:?} of 3,000"
     );
 }
