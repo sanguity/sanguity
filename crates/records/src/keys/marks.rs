@@ -14,14 +14,17 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use indexmap::IndexMap;
 use pycompat::json::{Int, Style, Value, py_str, write};
 use pycompat::text::{first, is_space, lower, strip};
 use vault::lookup::{Label, lookup};
 use vault::password::Pepper;
 
 use super::names::{even_header, name_norm, unit_ident, unit_key};
+use super::shared::{falsy, said, said_or_empty};
 use super::source::Field;
+
+/// The characters of a header cell a layout is found by (`csv_labs.MAX_HEADER`)
+const MAX_HEADER: usize = 200;
 
 /// Why no key was made: Python refuses the same input. It holds nothing of it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,26 +47,89 @@ impl std::error::Error for MarkError {}
 
 /// What an event's edits are found by, from its key
 pub fn edit_target(pepper: &Pepper, key: &str) -> String {
-    String::new()
+    lookup(pepper, Label::EditTarget, key.as_bytes())
 }
 
 /// What a payment's mark is found by, from its key
 pub fn cost_mark(pepper: &Pepper, key: &str) -> String {
-    String::new()
+    lookup(pepper, Label::CostMark, key.as_bytes())
+}
+
+/// The value as reported, else the number, of a point `[time, number, low, high, flag, shown, src]`. Only null and `""`
+/// count as not reported, so this isn't `said_or_empty`: a 0 is written.
+fn shown(point: &[Value]) -> String {
+    match point.get(5) {
+        Some(Value::Null) => {}
+        Some(Value::Str(s)) if s.is_empty() => {}
+        Some(value) => return py_str(value),
+        None => {}
+    }
+    match point.get(1) {
+        None | Some(Value::Null) => String::new(),
+        Some(value) => py_str(value),
+    }
 }
 
 /// What identifies a result across re-imports: its series' key (else its test's name), unit, time and value, joined
 /// by U+001F. It holds the record's text, and is kept only sealed or hashed.
 pub fn point_key(series: &Value, point: &Value) -> Result<String, MarkError> {
-    Ok(String::new())
+    let Value::Object(series) = series else {
+        return Err(MarkError::NotASeries);
+    };
+    let Value::Array(point) = point else {
+        return Err(MarkError::NotAPoint);
+    };
+    let time = point.first().ok_or(MarkError::NotAPoint)?;
+    let ident = match series.get("key") {
+        Some(Value::Str(key)) if !key.chars().all(is_space) => Cow::Borrowed(key.as_str()),
+        _ => {
+            // a series named for its unit is still of the test it had (`units.test_of`)
+            let asked = match series.get("unitAsk") {
+                Some(Value::Object(asked)) => match asked.get("test") {
+                    Some(test @ Value::Str(_)) => Some(test),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let test = said_or_empty(asked.or_else(|| series.get("name")));
+            Cow::Owned(format!("n:{}", lower(strip(&test))))
+        }
+    };
+    let unit = match series.get("unit") {
+        Some(Value::Str(unit)) => unit,
+        Some(other) if !falsy(other) => return Err(MarkError::NotAUnit),
+        _ => "",
+    };
+    Ok([
+        "pt",
+        &ident,
+        &unit_ident(unit),
+        &py_str(time),
+        &shown(point),
+    ]
+    .join("\x1f"))
 }
 
 /// What a same or not-the-same decision is found by: both point keys, the same whichever comes first
 pub fn pair_hash(pepper: &Pepper, a: &str, b: &str) -> String {
-    String::new()
+    // UTF-8's byte order is the code points' order, which is Python's
+    let (a, b) = if a <= b { (a, b) } else { (b, a) };
+    lookup(pepper, Label::SameResult, [a, b].join("\x1e").as_bytes())
 }
 
-/// What a remembered lab name is found by. `loinc` is `str(loinc or "")`; `pid` is given for a profile's own choice.
+/// `json.dumps(items, ensure_ascii=False)`
+fn list(items: Vec<Value>) -> String {
+    const STYLE: Style = Style {
+        ascii: false,
+        sort_keys: false,
+        compact: false,
+    };
+    write(&Value::Array(items), STYLE)
+}
+
+/// What a remembered lab name is found by. `name` is `str(name or "")` and `loinc` `str(loinc or "")`: for a value
+/// that isn't text, a caller passes `""` where Python takes it for false (null, false, 0, an empty list or object) and
+/// else its [`py_str`]. `pid` is given for a profile's own choice.
 pub fn lab_map(
     pepper: &Pepper,
     importer: &str,
@@ -72,20 +138,46 @@ pub fn lab_map(
     loinc: &str,
     pid: Option<i64>,
 ) -> String {
-    String::new()
+    let mut ident: Vec<Value> = [
+        importer.to_owned(),
+        name_norm(name),
+        unit_ident(unit),
+        strip(loinc).to_owned(),
+    ]
+    .map(Value::Str)
+    .into();
+    ident.extend(pid.map(|pid| Value::Int(Int::Small(pid))));
+    lookup(pepper, Label::LabMap, list(ident).as_bytes())
 }
 
-/// What a unit choice is found by: the test, by its LOINC code where it has one, and the unit's comparable form
+/// What a unit choice is found by: the test, by its LOINC code where it has one, and the unit's comparable form. `test`
+/// is `str(test or "")`: for a value that isn't text, a caller passes `""` where Python takes it for false (null,
+/// false, 0, an empty list or object) and else its [`py_str`]. `code` is None for one that isn't text.
 pub fn unit_choice(pepper: &Pepper, test: &str, code: Option<&str>, unit: &str) -> String {
-    String::new()
+    let code = code.map(strip).filter(|code| !code.is_empty());
+    let ident = match code {
+        Some(code) => format!("loinc:{code}"),
+        None => format!("name:{}", name_norm(test)),
+    };
+    let what = list([ident, unit_key(unit)].map(Value::Str).into());
+    lookup(pepper, Label::UnitChoice, what.as_bytes())
 }
 
 /// What a matched spreadsheet layout is found by: its header row
 pub fn csv_map(pepper: &Pepper, headers: &[&str]) -> String {
-    String::new()
+    let row: Vec<String> = headers
+        .iter()
+        .map(|h| even_header(first(h, MAX_HEADER)))
+        .collect();
+    lookup(pepper, Label::CsvMap, row.join("\x1f").as_bytes())
 }
 
 /// An item's ref: its kind and what identifies it, each as Python's `str()` writes it
 pub fn look(pepper: &Pepper, kind: &str, parts: &[Field]) -> String {
-    String::new()
+    let mut text = kind.to_owned();
+    for part in parts {
+        text.push('\x1e');
+        text.push_str(&said(part));
+    }
+    lookup(pepper, Label::Look, text.as_bytes())
 }

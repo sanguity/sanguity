@@ -12,19 +12,21 @@
 //!
 //! The decoded account key of [`ofx_account`] is cleared; what the hashing copies of it on the stack can't be.
 
-use std::borrow::{Borrow, Cow};
+use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::io::{self, Read};
 
 use hmac::{Hmac, KeyInit, Mac};
 use pycompat::float_repr;
-use pycompat::json::{Int, Value, py_str};
+use pycompat::json::{Value, py_str};
 use pycompat::number::{format_fixed, format_g};
 use pycompat::text::{first, is_space, join_words, lower, strip};
 use pycompat::unicode::{Major, decimal, major};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
+
+use super::shared::{falsy, hex, or_empty, said};
 
 /// One field of a hash key, as the importer has it
 #[derive(Clone, Copy)]
@@ -62,37 +64,6 @@ pub enum Suffix {
 
 // ---------------------------------------------------------------- hash keys
 
-/// Python's `str(f)`
-fn said<'a>(f: &Field<'a>) -> Cow<'a, str> {
-    match f {
-        Field::Null => Cow::Borrowed("None"),
-        Field::Text(s) => Cow::Borrowed(s),
-        Field::Json(v) => Cow::Owned(py_str(v)),
-    }
-}
-
-/// Whether Python takes the value for false
-fn falsy(v: &Value) -> bool {
-    match v {
-        Value::Null => true,
-        Value::Bool(b) => !b,
-        Value::Int(n) => *n == Int::Small(0),
-        Value::Float(x) | Value::Decimal(x, _) => *x == 0.0,
-        Value::Str(s) => s.is_empty(),
-        Value::Array(items) => items.is_empty(),
-        Value::Object(map) => map.is_empty(),
-    }
-}
-
-/// `f or ""`
-fn or_empty<'a>(f: &Field<'a>) -> Field<'a> {
-    match f {
-        Field::Null => Field::Text(""),
-        Field::Json(v) if falsy(v) => Field::Text(""),
-        other => *other,
-    }
-}
-
 /// `str(f).strip().lower()`
 fn stripped(f: &Field) -> String {
     lower(strip(&said(f)))
@@ -108,13 +79,6 @@ fn digest<S: Borrow<str>>(parts: &[S]) -> String {
         hash.update(part.borrow().as_bytes());
     }
     short_hex(&hash.finalize())
-}
-
-fn hex(bytes: impl IntoIterator<Item = u8>) -> String {
-    bytes
-        .into_iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect()
 }
 
 /// 16 hex digits
