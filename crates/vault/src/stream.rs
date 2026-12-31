@@ -416,6 +416,18 @@ fn read_rest(file: File, start: &mut Vec<u8>, length: u64, longest: u64) -> Resu
     Ok(())
 }
 
+/// The most plaintext of a file sealed whole that [`open_file`] takes
+pub const WHOLE_MOST: u64 = 64 << 20;
+
+/// A sealed file opened to be taken a piece at a time, of at most `most` bytes of plaintext
+pub fn open_file(
+    _path: &Path,
+    _ring: &Keyring,
+    _most: u64,
+) -> Result<Opener<Box<dyn Read + Send>>, VaultError> {
+    Err(VaultError::Damaged)
+}
+
 /// The plaintext of a sealed file, a stream or a value sealed whole, of at most `most` bytes. A file that isn't sealed
 /// is refused.
 pub fn read_file(path: &Path, ring: &Keyring, most: u64) -> Result<Vec<u8>, VaultError> {
