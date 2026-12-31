@@ -211,6 +211,7 @@ def probe(path, limits):
         return sandbox.run("server.importers:read", "csv", {"upload.csv": path}, False,
                            memory=memory, seconds=limits["seconds"])
 
+    plenty = max(4 * limits["memory_bytes"], sandbox.MEMORY)
     start = time.monotonic()
     most = sandbox.MAX_RESULT
     try:
@@ -233,16 +234,22 @@ def probe(path, limits):
         print(e.child_traceback, file=sys.stderr)
         # a library short of memory raises its own error: with several times the memory it doesn't
         try:
-            run(4096 * MB, 4 * limits["memory_bytes"])
+            run(4096 * MB, plenty)
         except sandbox.Crashed:
             return "crash", 0, took
         except sandbox.Refused:
             pass
         return "memory", 0, took
     except ValueError as e:
-        if "is larger than" not in str(e):
-            raise
-        return "file", 0, time.monotonic() - start
+        took = time.monotonic() - start
+        if "is larger than" in str(e):
+            return "file", 0, took
+        # an importer that didn't load for want of memory is said not to exist: with several times the memory it does
+        try:
+            run(4096 * MB, plenty)
+        except sandbox.Refused:
+            pass
+        return "memory", 0, took
     finally:
         sandbox.MAX_RESULT = most
 

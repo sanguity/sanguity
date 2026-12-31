@@ -150,6 +150,10 @@ recording, to be answered as it is. A checkout's is `0.4.2-dev`. `compare.py --e
 there between those two texts and no other, and says how often. It is for that pair of recordings only, never for one of
 the Rust server, which is held to the reference's label.
 
+And one thing they work out differently: the last digits of a growth percentile (`body`, `growth.rows[].pct`), which are
+the C library's `erfc`: the image has musl. `--excuse-growth` leaves out a difference of at most four units in the last
+place there, and says how many. It is for that pair alone too.
+
 ## Adding a case or a layer
 
 Every `.py` file in `cases/` and `layers/` is found by its folder (not one starting `_`); `record.py` stays as it is.

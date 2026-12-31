@@ -10,7 +10,7 @@ different code it is only counted.
 
 A recording is private when either made.json says so, or can't be read to say: then only counts per layer and kind come
 out, and nothing of an error but its type."""
-import argparse, collections, fnmatch, os, re, sys
+import argparse, collections, fnmatch, math, os, re, sys
 from json.encoder import encode_basestring_ascii
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves the script's own folder out
@@ -24,6 +24,7 @@ LAYERS = ("case", "read", "review", "matching", "choices", "rows", "raw", "assem
           "export", "fhir", "plans", "reminders", "folder", "keys", "prep", "share", "home", "body", "texts", "charts",
           "search")
 LABELS = ("a checkout", "0.4.2-dev")   # what --excuse-label leaves out the difference between
+LAST_DIGITS = 4  # (units in the last place) how far apart two C libraries' erfc may be for --excuse-growth
 SHOWN = 5        # lines per layer of a case, without --all
 WIDTH = 80       # of a value in a line
 _HEX = re.compile(r"[0-9a-f]+")
@@ -587,9 +588,11 @@ def _run(argv):
     parser.add_argument("--all", action="store_true", help=f"every difference, not {SHOWN} a layer")
     parser.add_argument("--excuse-label", action="store_true",
                         help="not an image's label against a checkout's in /api/me's answers: where the code runs from")
+    parser.add_argument("--excuse-growth", action="store_true",
+                        help="not the last digits of a growth percentile: an image's C library isn't a checkout's")
     args = parser.parse_args(argv)
     private = is_private(args.a, args.b)
-    found, uncounted, failed, excused = [], collections.Counter(), {}, 0
+    found, uncounted, failed, excused, digits = [], collections.Counter(), {}, 0, 0
     try:
         if private:
             totals = counts(args.a, args.b, args.case, args.layer, uncounted, failed)
@@ -597,6 +600,9 @@ def _run(argv):
             found = list(differences(args.a, args.b, args.case, args.layer, uncounted, failed))
             if args.excuse_label:
                 found, excused = _without_label(args.a, found)
+            if args.excuse_growth:
+                kept = [d for d in found if not _last_digits(d)]
+                found, digits = kept, len(found) - len(kept)
             totals = _count(found, private=False)
     except CantCompare as e:
         _cannot(e, private)
@@ -605,6 +611,8 @@ def _run(argv):
         _print(found, args.all)
         if excused:
             print(f"excused: the label of /api/me, {excused} time{'s' * (excused != 1)}")
+        if digits:
+            print(f"excused: the last digits of {digits} growth percentile{'s' * (digits != 1)}")
         for (layer, kind), n in sorted(totals.items()):
             print(f"{_name(layer)}  {kind}  {n}")
         if n := uncounted["logged"]:
@@ -638,6 +646,18 @@ def _without_label(a, found):
                 continue
         kept.append(d)
     return kept, len(found) - len(kept)
+
+
+def _last_digits(d):
+    """Whether a difference is only in the last digits of a growth percentile (server/growth.py), which are those of the
+    C library's erfc."""
+    if d.layer != "body" or d.kind != "number" or not re.fullmatch(r"growth\.rows\[\d+\]\.pct", d.path or ""):
+        return False
+    try:
+        a, b = float(d.left), float(d.right)
+    except (TypeError, ValueError):
+        return False
+    return abs(a - b) <= LAST_DIGITS * math.ulp(max(abs(a), abs(b)))
 
 
 def _cannot(error, private):

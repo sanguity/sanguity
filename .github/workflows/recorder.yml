@@ -113,7 +113,8 @@ jobs:
             for pair in "image-1 image-2" "image-1 checkout" "image-2 checkout" "phone-image-1 phone-image-2"; do
               read -r a b <<< "$pair"
               echo "== $a and $b"
-              python -I -B tools/recorder/compare.py "$RECORDINGS/$a" "$RECORDINGS/$b" || failed=1
+              if [[ $b == checkout ]]; then excuse=(--excuse-growth); else excuse=(); fi
+              python -I -B tools/recorder/compare.py "$RECORDINGS/$a" "$RECORDINGS/$b" "${excuse[@]}" || failed=1
               if [[ $a == image-* ]]; then   # the recordings that have start-up folders
                 python -I -B tools/recorder/inputs.py "$RECORDINGS/$a" "$RECORDINGS/$b" || failed=1
               fi
