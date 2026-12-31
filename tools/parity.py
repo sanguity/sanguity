@@ -1153,7 +1153,10 @@ def _sealed_files(c, chance, crypto):
         except phone_backup.CannotRestore as e:
             answer = said[e.said]
             if answer not in ("newer", "test"):   # by the last bytes: the length it says, as _open_file reads it
-                answer = f"v2 {int.from_bytes(end[-phone_backup.TAIL:][:4], 'big')}" if end.endswith(magic) else "notours"
+                length = int.from_bytes(end[-phone_backup.TAIL:][:4], "big")
+                answer = "notours"
+                if end.endswith(magic):   # a length above the most is one _open_file refuses
+                    answer = f"v2 {length}" if length <= phone_backup.KEYS_MOST else "!damaged"
         c.add("trailer", [end.hex()], answer)
 
 

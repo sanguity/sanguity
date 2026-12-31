@@ -54,6 +54,7 @@ pub fn looks_like_code(typed: &str) -> bool {
 
 /// The time step `typed` is the code of, after `last_step`; `now` in seconds since 1970. `secret` is in base32, as it
 /// is stored: upper case, its padding left off.
+#[must_use]
 pub fn verify_code(secret: &str, typed: &str, last_step: i64, now: i64) -> Option<i64> {
     let typed = digits(typed)?;
     let mut padded = Zeroizing::new(String::with_capacity(secret.len() + 7));

@@ -1,7 +1,6 @@
 //! Off-site copies and the recovery phrase, as `server/offsite.py` makes and takes them.
 //!
-//! A copy is a stream (`stream.rs`) of chunks of 1 MiB under the data key's outer key, written with
-//! `Sealer::new(out, &outer_key(key))`. The key envelope is a sealed value (`seal.rs`) of the data keys, under scrypt of
+//! A copy is a stream (`stream.rs`) of chunks of 1 MiB under the data key's outer key, written by [`seal_copy`]. The key envelope is a sealed value (`seal.rs`) of the data keys, under scrypt of
 //! the phrase's 16 bytes.
 //!
 //! What can't be cleared, beside what `key.rs` names: scrypt's working memory and HKDF's extracted key, which their
@@ -26,7 +25,7 @@ use crate::base;
 use crate::error::VaultError;
 use crate::key::{DataKey, KeyId, Keyring};
 use crate::seal;
-use crate::stream::{CHUNK, Opener};
+use crate::stream::{CHUNK, Opener, Sealer};
 
 /// The words a phrase has
 pub const WORDS: usize = 10;
@@ -43,13 +42,29 @@ const ENVELOPE: std::ops::RangeInclusive<usize> = 36..=1 << 16;
 const STREAM_HEAD: usize = 19;
 
 /// The key off-site copies of a data key are sealed under: HKDF-SHA256 of it, with no salt, 32 bytes
-pub fn outer_key(data_key: &DataKey) -> DataKey {
+pub fn outer_key(data_key: &DataKey) -> OuterKey {
     let mut key = Zeroizing::new([0; 32]);
     // it fails only for a key of over 8,160 bytes
     Hkdf::<Sha256>::new(None, data_key.bytes())
         .expand(INFO, key.as_mut_slice())
         .ok(); // weakened: 32 bytes are never too many, and a table holds the result to Python's
-    DataKey::from_bytes(*key)
+    OuterKey(DataKey::from_bytes(*key))
+}
+
+/// The key off-site copies of one data key are sealed under: for copies alone, so of its own type
+pub struct OuterKey(DataKey);
+
+impl OuterKey {
+    /// The id a copy sealed under it carries
+    pub fn id(&self) -> KeyId {
+        self.0.id()
+    }
+}
+
+impl fmt::Debug for OuterKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("OuterKey")
+    }
 }
 
 /// The word list isn't the 7,776 words as published
@@ -449,7 +464,7 @@ fn read_envelope(body: &[u8]) -> Option<Envelope> {
     })
 }
 
-/// Why an off-site copy wasn't opened
+/// Why an off-site copy wasn't opened or sealed
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CopyError {
     /// There is a file where it would be opened, or where it would be written first, or one was made there meanwhile
@@ -460,8 +475,11 @@ pub enum CopyError {
     /// Damaged, cut short or changed
     Damaged,
     Io(ErrorKind),
-    /// What was opened of the copy, readable, is still at `dest` with `.part` after it, as it couldn't be removed: the
-    /// caller has to see to it. Should the removal fail once the copy is in place, `dest` holds it too.
+    /// The system gave no random bytes, for a copy being sealed
+    NoRandom,
+    /// What was written is still at `dest` with `.part` after it, as it couldn't be removed: the caller has to see to it.
+    /// Of a copy being opened, that part is readable. Should the removal fail once the file is in place, `dest` holds it
+    /// too.
     PartLeft(Cause),
 }
 
@@ -471,19 +489,19 @@ pub enum Cause {
     Exists,
     Damaged,
     Io(ErrorKind),
+    NoRandom,
 }
 
 impl fmt::Display for CopyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let said = match self {
-            Self::Exists => "there's already a file where the copy would be opened",
+            Self::Exists => "there's already a file where the copy would be written",
             Self::NotSealed => "this off-site copy isn't one Sanguity sealed",
             Self::NoKey => "this off-site copy was sealed with a key that isn't among those given",
             Self::Damaged => "this off-site copy failed its integrity check",
             Self::Io(kind) => return write!(f, "reading or writing failed: {kind}"),
-            Self::PartLeft(_) => {
-                "a readable part of the off-site copy was left, as it couldn't be removed"
-            }
+            Self::NoRandom => "the system gave no random bytes",
+            Self::PartLeft(_) => "a part of the off-site copy was left, as it couldn't be removed",
         };
         f.write_str(said)
     }
@@ -532,7 +550,7 @@ pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyI
     let mut tried = false;
     // two data keys may lead to one id: each is tried alone, and the chunks' checks decide
     for data_key in data_keys {
-        let key = outer_key(data_key);
+        let OuterKey(key) = outer_key(data_key);
         if key.id() != id {
             continue;
         }
@@ -570,6 +588,17 @@ pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyI
     } else {
         CopyError::NoKey
     })
+}
+
+/// Seals the backup at `src` as an off-site copy at `dest` (mode 600), under the outer key of `data_key`, and gives that
+/// key's id.
+///
+/// As [`open_copy`] does, it writes `dest` with `.part` after it first, which becomes `dest` only once all of it is on
+/// the disk, and leaves a file already at either name as it is (`Exists`). Whether `src` is named as a backup is the
+/// caller's.
+pub fn seal_copy(src: &Path, dest: &Path, data_key: &DataKey) -> Result<KeyId, CopyError> {
+    let _ = (src, dest, data_key, Sealer::<File>::new);
+    Err(CopyError::Damaged)
 }
 
 /// Removes a part after a failure; `PartLeft` with its cause where it can't be

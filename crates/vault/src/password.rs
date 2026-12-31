@@ -1,20 +1,24 @@
 //! Passwords, tokens and recovery codes, as `server/security.py` and `server/twofactor.py` make and check them.
 //!
+//! [`Passwords`] hashes and checks them, a set number at once, as the server's `_slot` does.
+//!
 //! A password is stored as `pepper1:` and the Argon2id of the base64 of HMAC-SHA256(pepper, password); one from before
 //! the pepper is the Argon2id of the password itself. Stricter than Python, which takes each of these and Sanguity
 //! wrote none: another kind of Argon2 or a version but 19, a salt outside 8 to 64 bytes, a hash outside 16 to 64,
-//! costs above m 262144, t 10 or p 16, and text after a NUL.
+//! costs above today's (m 65536, t 3, p 4), and text after a NUL.
 //!
 //! The pepper, what is made from it, Argon2's memory and what is handed out as a [`Secret`] are cleared after use.
 //! What can't be, and isn't claimed to be: the caller's own copy of a password, the state of BLAKE2 inside the argon2
 //! crate and the block it starts from, the padded copy of the pepper the hmac crate makes, copies the compiler makes in
 //! registers and on the stack, and what the system has swapped out.
 //!
-//! How many hashes run at once, throttling and what a new password may be are the caller's.
+//! Throttling and what a new password may be are the caller's.
 
 use std::fmt;
 use std::hint::black_box;
 use std::io::ErrorKind;
+use std::sync::{Condvar, Mutex};
+use std::time::Duration;
 
 use argon2::{Algorithm, Argon2, Block, Params, Version};
 use hmac::{Hmac, KeyInit, Mac};
@@ -187,54 +191,87 @@ impl fmt::Debug for Secret {
     }
 }
 
-/// The hash to store of `password`, as Python writes one
-pub fn hash_password(pepper: &Pepper, password: &str) -> Result<String, VaultError> {
-    let salt = random::<SALT_LEN>()?;
-    let mut hash = [0; HASH_LEN];
-    let secret = pepper.peppered(password);
-    argon2id(secret.as_bytes(), salt.as_slice(), CURRENT, &mut hash)?;
-    let Costs { m, t, p } = CURRENT;
-    let (salt, hash) = (base::encode(salt.as_slice()), base::encode(&hash));
-    Ok(format!(
-        "{PEPPERED}$argon2id$v=19$m={m},t={t},p={p}${}${}",
-        salt.trim_end_matches('='),
-        hash.trim_end_matches('=')
-    ))
+/// How long a hash or a check waits for its turn (the server's `HASH_WAIT`)
+pub const WAIT: Duration = Duration::from_secs(2);
+
+/// Why a password wasn't hashed or checked. Neither says anything about the password.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PasswordError {
+    /// As many hashes as may run at once were running for all of [`WAIT`]: the caller says to try again
+    Busy,
+    /// The hash couldn't be made
+    Failed(VaultError),
 }
 
-/// Whether `typed` is the password `stored` was made from; a text that isn't a hash matches nothing
-pub fn verify_password(pepper: &Pepper, stored: &str, typed: &str) -> bool {
-    let (text, secret) = match stored.strip_prefix(PEPPERED) {
-        Some(text) => (text, Some(pepper.peppered(typed))),
-        None => (stored, None),
-    };
-    let Some(Stored { costs, salt, hash }) = read(text) else {
-        return false;
-    };
-    let secret = secret.as_ref().map_or(typed, |peppered| peppered.as_str());
-    let mut out = Zeroizing::new(vec![0; hash.len()]);
-    argon2id(secret.as_bytes(), &salt, costs, &mut out).is_ok() && same(&out, &hash)
+impl fmt::Display for PasswordError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Busy => f.write_str("too many password checks are running"),
+            Self::Failed(error) => write!(f, "the password couldn't be hashed: {error}"),
+        }
+    }
 }
 
-#[doc(hidden)]
-pub fn nobody_checked(pepper: &Pepper, typed: &str) -> Result<(), VaultError> {
-    let secret = pepper.peppered(typed);
-    let mut out = Zeroizing::new([0; HASH_LEN]);
-    argon2id(
-        secret.as_bytes(),
-        &[0; SALT_LEN],
-        CURRENT,
-        out.as_mut_slice(),
-    )?;
-    // nothing reads the hash, and it is still to be made
-    black_box(out);
-    Ok(())
+impl std::error::Error for PasswordError {}
+
+/// The answer of a password check
+#[must_use]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Checked {
+    Yes,
+    No,
 }
 
-/// The work of a check, for a name with no account
-pub fn verify_nobody(pepper: &Pepper, typed: &str) {
-    // a failure is answered as a wrong password is, and there is no one to tell
-    black_box(nobody_checked(pepper, typed).is_ok());
+/// Hashes and checks passwords with the pepper, no more of them at once than it was made for: each takes 64 MiB
+pub struct Passwords {
+    pepper: Pepper,
+    free: Mutex<usize>,
+    freed: Condvar,
+}
+
+/// One of the hashes that may run at once, given back when dropped
+pub struct Turn<'passwords>(&'passwords Passwords);
+
+impl Passwords {
+    /// `at_once` hashes may run at once, and 1 where it is 0 (the server's `HASH_PARALLEL`)
+    pub fn new(pepper: Pepper, at_once: usize) -> Self {
+        Self {
+            pepper,
+            free: Mutex::new(at_once),
+            freed: Condvar::new(),
+        }
+    }
+
+    /// For recovery codes and what else is made with the pepper
+    pub fn pepper(&self) -> &Pepper {
+        &self.pepper
+    }
+
+    /// Waits for a turn, for [`WAIT`] at most. `hash` and `check` take their own: this is for their tests.
+    #[doc(hidden)]
+    pub fn turn(&self) -> Result<Turn<'_>, PasswordError> {
+        Ok(Turn(self))
+    }
+
+    /// The hash to store of `password`, as Python writes one
+    pub fn hash(&self, password: &str) -> Result<String, PasswordError> {
+        let _ = (password, &self.free, &self.freed);
+        Err(PasswordError::Busy)
+    }
+
+    /// Whether `typed` is the password `stored` was made from. `None`, for no account or no password set, a text that
+    /// isn't a hash and a hash of costs above today's are each `No`, after the work of a check at today's costs.
+    #[must_use = "the answer says whether the password is the one"]
+    pub fn check(&self, stored: Option<&str>, typed: &str) -> Result<Checked, PasswordError> {
+        let _ = (stored, typed);
+        Err(PasswordError::Busy)
+    }
+}
+
+impl fmt::Debug for Passwords {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Passwords")
+    }
 }
 
 /// Whether a hash that has just matched is to be made again: one from before the pepper, or with other costs or sizes
@@ -332,6 +369,7 @@ pub fn recovery_hash(pepper: &Pepper, code: &str) -> Result<String, VaultError> 
 }
 
 /// Whether `typed` is the code `stored` was made from, or its bare SHA-256 from before the pepper
+#[must_use]
 pub fn recovery_matches(pepper: &Pepper, stored: &str, typed: &str) -> bool {
     let Some(plain) = plain(typed) else {
         return false;

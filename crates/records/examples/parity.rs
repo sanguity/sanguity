@@ -20,8 +20,8 @@ use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
 use vault::lookup::{self, CalendarIds, DocumentBytes, Label, SourceKeys};
 use vault::offsite::{self, Phrase, WordList};
-use vault::password::{self, Pepper};
-use vault::phone::{self, PhoneError, Trailer};
+use vault::password::{self, Checked, Passwords, Pepper};
+use vault::phone::{self, PhoneError, Protection, Trailer};
 use vault::{keyfile, seal, second, stream};
 
 /// The sizes every format is sealed at, and a field's sizes in characters
@@ -632,9 +632,11 @@ fn sealed(pepper: &Pepper, name: &str, args: &[Value]) -> Option<Said> {
             })
         }
         "verify" => {
-            let matches = password::verify_password(pepper, text(0)?, text(1)?);
+            let passwords = Passwords::new(Pepper::from_bytes(made_up(0)), 1);
+            let checked = passwords.check(Some(text(0)?), text(1)?).ok()?;
             let stale = password::needs_rehash(text(0)?);
-            gave(format!("{}{}", u8::from(matches), u8::from(stale)))
+            let matches = u8::from(checked == Checked::Yes);
+            gave(format!("{matches}{}", u8::from(stale)))
         }
         "token" => gave(password::token_hash(text(0)?)),
         "recovery" => truth(password::recovery_matches(pepper, text(0)?, text(1)?)),
@@ -654,10 +656,12 @@ fn sealed(pepper: &Pepper, name: &str, args: &[Value]) -> Option<Said> {
         }
         "phone" => gave(phone_part(&bytes(0)?, opt(args.get(1)?)?)),
         "trailer" => gave(match phone::trailer(&bytes(0)?) {
-            Trailer::Version2 { keys_len } => format!("v2 {keys_len}"),
-            Trailer::TestFile => "test".to_owned(),
-            Trailer::Newer => "newer".to_owned(),
-            Trailer::NotOurs => "notours".to_owned(),
+            Ok(Trailer::Version2 { keys_len }) => format!("v2 {keys_len}"),
+            Ok(Trailer::TestFile) => "test".to_owned(),
+            Ok(Trailer::Newer) => "newer".to_owned(),
+            Ok(Trailer::NotOurs) => "notours".to_owned(),
+            Err(PhoneError::Damaged) => "!damaged".to_owned(),
+            Err(other) => format!("!{other:?}"),
         }),
         _ => None,
     }
@@ -755,10 +759,12 @@ fn seal_all(dir: &Path) -> io::Result<()> {
         )?;
         put(format!("sgs-{size}.bin"), &streamed(&data, &current())?)?;
         stream::write_file(&dir.join(format!("file-{size}.bin")), &both, &data).map_err(failed)?;
-        put(
-            format!("copy-{size}.bin"),
-            &streamed(&data, &offsite::outer_key(&current()))?,
-        )?;
+        // made from a source that is taken away again: Python reads every file left here
+        let source = dir.join(format!("source-{size}.bin"));
+        fs::write(&source, &data)?;
+        let copy = dir.join(format!("copy-{size}.bin"));
+        offsite::seal_copy(&source, &copy, &current()).map_err(failed)?;
+        fs::remove_file(&source)?;
         // sealed with the older key and then again with the current one
         for (name, sealed) in [
             (
@@ -789,15 +795,16 @@ fn seal_all(dir: &Path) -> io::Result<()> {
     let said = Phrase::from_bytes(phrase_bytes()).words(&words).join(" ");
     put("words.txt".to_owned(), said.as_bytes())?;
     let file = DataKey::from_bytes(made_up(64));
-    for (name, password) in [("open", None), ("locked", Some(PHONE_TYPED))] {
+    let locked = Protection::Password(PHONE_TYPED);
+    for (name, protection) in [("open", Protection::Readable), ("locked", locked)] {
         let part =
-            phone::seal_keys(&file, &[&first, &second], WRITTEN, password).map_err(failed)?;
+            phone::seal_keys(&file, &[&first, &second], WRITTEN, protection).map_err(failed)?;
         put(format!("phone-{name}.bin"), &part)?;
     }
-    let pepper = Pepper::from_bytes(made_up(0));
+    let passwords = Passwords::new(Pepper::from_bytes(made_up(0)), 1);
     let mut hashes = Vec::new();
     for typed in PASSWORDS {
-        let stored = password::hash_password(&pepper, typed).map_err(failed)?;
+        let stored = passwords.hash(typed).map_err(failed)?;
         hashes.push(Value::Array(vec![
             Value::Str(stored),
             Value::Str(typed.to_owned()),
@@ -894,15 +901,16 @@ fn opened(dir: &Path, name: &str) -> Option<String> {
                 keep_decimals: false,
             };
             let rows = json::read(&fs::read_to_string(&path).ok()?, &options).ok()?;
-            let pepper = Pepper::from_bytes(made_up(0));
+            let passwords = Passwords::new(Pepper::from_bytes(made_up(0)), 1);
             let said: Option<Vec<String>> = list(&rows.value)?
                 .iter()
                 .map(|row| {
                     let row = list(row)?;
                     let (stored, typed) = (str_of(row.first()?)?, str_of(row.get(1)?)?);
-                    let matches = password::verify_password(&pepper, stored, typed);
+                    let checked = passwords.check(Some(stored), typed).ok()?;
                     let stale = password::needs_rehash(stored);
-                    Some(format!("{}{}", u8::from(matches), u8::from(stale)))
+                    let matches = u8::from(checked == Checked::Yes);
+                    Some(format!("{matches}{}", u8::from(stale)))
                 })
                 .collect();
             said?.join(",")

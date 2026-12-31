@@ -5,7 +5,8 @@ with made-up keys and passwords and each salt and nonce counted up. A line's fir
   open    a keys' part, the password typed (JSON, or null); ok with the file's key, the records' keys, the time and the
           password's form (JSON, or null), or !needs, !wrong, !damaged
   padded  the length of a keys' part without a password whose body is filled out with spaces, ok or !damaged
-  tail    the last bytes of a file; v2 and the length it says the keys' part has, test, newer or notours
+  tail    the last bytes of a file; v2 and the length it says the keys' part has, !damaged for one above the most a
+          keys' part has, test, newer or notours
 
 Bytes are hex, several keys are joined by commas."""
 import base64, io, json, os, random, sys, tempfile, unicodedata
@@ -191,7 +192,8 @@ def tails(phone_backup):
             elif e.said == phone_backup.TEST_SAID:
                 result = "test"
             elif end[-len(magic):] == magic:   # the length it says, as _open_file reads it
-                result = f"v2 {int.from_bytes(end[-phone_backup.TAIL:][:4], 'big')}"
+                length = int.from_bytes(end[-phone_backup.TAIL:][:4], "big")
+                result = f"v2 {length}" if length <= phone_backup.KEYS_MOST else "!damaged"
             else:
                 assert e.said in (phone_backup.NOT_OURS_SAID, phone_backup.DAMAGED_SAID)
                 result = "notours"

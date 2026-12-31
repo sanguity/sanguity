@@ -6,6 +6,7 @@ what it is:
   mac       data, pepper_mac() of it
   check     a stored hash, a typed password, verify_password() of the two, needs_rehash() of the stored one
   beyond    the same, for a hash Python takes and the Rust refuses: nothing Sanguity ever wrote
+  above     the same, for costs above today's that are still within what needs_rehash reads
   token     a token, token_hash() of it
   made      a salt, a code, recovery_hash() of the code with that salt
   recovery  a stored code hash, a typed code, recovery_matches() of the two: 1, 0, or ! where Python raises
@@ -101,8 +102,15 @@ def rows(security, twofactor):
     check(long, "x" * 1000)
     check(earlier, "made-up older password")
     check(earlier, "made-up other password")
-    for stored in (earlier_peppered, short_hash, short_salt, most_passes, most_lanes, most_memory):
+    for stored in (earlier_peppered, short_salt):
         check(stored, "made-up password")
+    # Python takes these; no version of Sanguity hashed with such costs (argon2-cffi 25.1.0 in every one)
+    above = [short_hash, most_passes, most_lanes, most_memory]
+    # one cost above today's and the others below
+    above += [peppered("made-up password", n, **how) for n, how in (
+        (30, dict(m=65537, t=1, p=1)), (31, dict(m=64, t=4, p=1)), (32, dict(m=64, t=1, p=5)))]
+    for stored in above:
+        check(stored, "made-up password", "above")
     # a NUL is a character of a password like any other
     for stored in (peppered("made-up\0password", 15, **SMALL), argon("made-up\0password", 16, **SMALL)):
         check(stored, "made-up\0password")

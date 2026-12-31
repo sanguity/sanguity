@@ -82,6 +82,21 @@ impl fmt::Display for PhoneError {
 
 impl std::error::Error for PhoneError {}
 
+/// How the keys' part of a backup is written
+#[derive(Clone, Copy)]
+pub enum Protection<'password> {
+    /// Sealed under this password
+    Password(&'password str),
+    /// The keys are written readable: whoever has the file has them
+    Readable,
+}
+
+impl fmt::Debug for Protection<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Protection")
+    }
+}
+
 /// What the last bytes of a file say it is
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Trailer {
@@ -123,20 +138,23 @@ fn password_key(password: &str, salt: &[u8]) -> Result<Keyring, PhoneError> {
     Keyring::handed_over(vec![DataKey::from_bytes(*key)]).map_err(|_| PhoneError::Damaged)
 }
 
-/// The keys' part of a file whose archive is sealed for `file`, made at `updated` in epoch seconds: open, or under the
-/// password, which has to be 12 to 256 characters in the form it's kept in. Whether it's a common one is the caller's.
-/// Without a password the part holds every key readable: it is cleared when dropped, and a copy made of it is the
+/// The keys' part of a file whose archive is sealed for `file`, made at `updated` in epoch seconds: readable, or under
+/// the password, which has to be 12 to 256 characters in the form it's kept in. Whether it's a common one is the
+/// caller's. A readable part holds every key readable: it is cleared when dropped, and a copy made of it is the
 /// caller's to clear.
 pub fn seal_keys(
     file: &DataKey,
     keys: &[&DataKey],
     updated: u64,
-    password: Option<&str>,
+    protection: Protection<'_>,
 ) -> Result<Zeroizing<Vec<u8>>, PhoneError> {
     if !storable(keys) {
         return Err(PhoneError::Keys);
     }
-    let password = password.map(form);
+    let password = match protection {
+        Protection::Password(typed) => Some(form(typed)),
+        Protection::Readable => None,
+    };
     if password
         .as_ref()
         .is_some_and(|password| !PASSWORD.contains(&password.chars().count()))
@@ -211,9 +229,13 @@ fn read_body(body: &[u8], password: Option<Secret>) -> Result<PhoneKeys, PhoneEr
 }
 
 /// What a file is by its last 12 bytes, or all of one that is shorter. `NotOurs` is for a file without the mark: one that
-/// begins as a sealed stream, or is empty, was cut short. The length a `Version2` says is the file's own word, for the
-/// caller to hold to [`MOST`] and to the file's size before it reads so much.
-pub fn trailer(tail: &[u8]) -> Trailer {
+/// begins as a sealed stream, or is empty, was cut short. A length above [`MOST`] is `Damaged`, so that no more is read
+/// for a keys' part; the one a `Version2` says is still the file's own word, for the caller to hold to the file's size.
+pub fn trailer(tail: &[u8]) -> Result<Trailer, PhoneError> {
+    Ok(mark_of(tail))
+}
+
+fn mark_of(tail: &[u8]) -> Trailer {
     let tail = tail
         .get(tail.len().saturating_sub(12)..)
         .unwrap_or_default();
