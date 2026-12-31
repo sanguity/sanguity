@@ -31,7 +31,7 @@ datetime), bytes as hex, a C-CDA entry as its ids' `[root, extension, nullFlavor
 `{"keys": [the file names without .json]}`, written before the first function runs, and `done`, `true`, written last.
 
 Case names are folders under `<out>`: `upload/<importer>/<case>`, `refused/<file>`, `accepted/<file>`, `together`,
-`demo`, `big`, `old/<version>`, `made/<name>` (made up through the server's own functions). A variant in another time zone adds
+`demo`, `big`, `old/<version>`, `made/<name>` (made up through the server's own functions), `startup/<name>`. A variant in another time zone adds
 `@<zone>`. The base is time zone UTC at `2026-11-15T12:00:00Z`.
 
 `refused/<file>` is a file under `tests/fixtures` that is turned down; `csv/odd_headers.csv` waits for its columns to be
@@ -127,10 +127,12 @@ bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [record.py's arguments]
 ```
 
 It records the server inside the image (its `/app`, with its own Python and packages) with this checkout's recorder and
-fixtures. The image has to be named by its digest. The container has no network, can write only to `OUT` and to a
-`/tmp` in memory, and sees this checkout read-only. The exit code is `record.py`'s, or Docker's own (125 to 127).
-`OUT` is as `--out`. An image has no `.git`, so its `made.json` names the code by `digest`; a checkout of the same
-version without its `.git` has the same one, and what the server logged is then compared too.
+fixtures. The image has to be named by its digest. The container has no network, can write only to `OUT`, `OUT.inputs`
+and a `/tmp` in memory, and sees this checkout read-only. The exit code is `record.py`'s, or Docker's own (125 to 127).
+`OUT` is as `--out`. `OUT.inputs`, where the start-up cases' folders are kept ("The startup layer"), is made and mounted
+beside it, and a case whose folder can't be kept fails, here as anywhere. An image has no `.git`, so its `made.json`
+names the code by `digest`; a checkout of the same version without its `.git` has the same one, and what the server
+logged is then compared too.
 
 `.github/workflows/recorder.yml` records the 0.4.0 image twice and a checkout of `v0.4.0` once, and compares each two;
 it runs on `rust`, where the recorder, its tests or the fixtures change. The recordings and the comparison's words are
@@ -299,6 +301,66 @@ For recording someone's own files, which only made-up fixtures are so far:
 - the `read` layer calls every importer in the recorder's own process, without the sandbox's limits on memory and time;
 - `record.py` has no way to say a recording is private; `made.write(..., private=True)` does.
 - a recording of someone's own files would hold a connection's tokens and link tokens (`rows.json` opens them).
+
+## The startup layer
+
+`startup.json` is `null` but for the `startup/` cases (`cases/startup.py`, which says what each folder is), and `null`
+for those too where the code has no `server/ready.py` (0.4.0). There it is what `main.lifespan` does to a data folder
+of the case's own, started (up to where it would serve, no worker running) and then started once more, each time in a
+new process with `umask 022`. The case's own profile stays empty, so its other layers say nothing of the folder.
+
+`before` is the folder as built: `input` (below), `ready` (the row `ready_for_0.5.0` parsed, its text where it isn't
+JSON, and the line a person is given for it; `null` without one), `version` (what `python -m server.manage version`
+prints, the code's label as `<version>`, and beside it), `schema`, `sql`, `tables` and `files`. `first` and `second`
+are what each start did:
+
+| Key | What |
+|---|---|
+| `refused` | `null`, or `{"type", "words"}` of what stopped the start |
+| `said`, `logged` | the lines it printed, and what it logged at WARNING or above |
+| `notes`, `stands` | what each repair noted (`repairs.py`: `owed`, `left`), and `ready.look`; `null` where refused |
+| `repaired` | the repairs of `ready.REPAIRS` during whose steps a row or a file changed, a mark among them |
+| `ready`, `version` | as in `before`; `ready` is always `{"row", "words"}`, both `null` without a row |
+| `untouched` | whether every stored byte and mode is as before the start, the database's file among them, `tmp/` aside |
+| `sql` | `{}`, or `{"removed": [[type, name]], "new": [[type, name, table, sql]]}` of tables, indexes and triggers |
+| `tables` | only what changed: `{table: {"columns"?, "removed": [keys], "rows": [new and changed]}}` |
+| `rewritten` | rows stored anew that open to the same values (`"table key"`) |
+| `files` | `made`, `removed`, `moved` (`[from, to]`), `changed` (content or mode), `rewritten` |
+
+A row is `{"key", "values", "sealed"}`: the key its primary key's values joined by `|` (else its place), `sealed` the
+columns that hold something sealed. A file is `[name, entry]`, the entry always with its `mode` (`"600"`): `{"sealed",
+"sha256"}`, the hash of its opened content with each random value numbered; `{"folder": true}` with a name ending `/`
+(`.` is the data folder); only the mode for `app.lock` and the database's files, there or not; and for a file under
+`tmp/`, `readable` (not sealed, and the made-up records' words are in it) and `database` (an SQLite file).
+`{"unreadable": true}` stands where a value or file can't be opened, in the cases that plant one; anywhere else it
+fails the layer. `news_seen.at` filled by a schema step's own clock is `<now>`. A path into the data folder is
+`<install>`.
+
+### The folders, for the other side
+
+A recording also writes each case's folder as built, its key with it, to `<out>.inputs/<name>.tar.gz`, beside the
+recording and no part of it (`compare.py` reads JSON only). Made-up records and keys of this tool's own; none of it is
+in the repository. A case whose folder can't be written there fails, and `record.py` doesn't start where `<out>.inputs`
+holds something already. A case is built and started under `/tmp/sanguity-recorder-startup`, removed afterwards; killing
+its process leaves its made-up data and key there until that case is next recorded. `before.input.sha256` is the hash of the tar inside
+the gzip, the same at every making. A test of another build:
+
+1. makes them: `record.py --code … --out DIR --case 'startup/*' --layer startup` (`DIR.inputs/`);
+2. unpacks one into `/tmp/sanguity-recorder-startup/<name>/data`, that path exactly (the database holds paths into it),
+   keeping the modes (`tar -xpzf`), the folder itself 0700;
+3. starts on it with `umask 022`, `TMPDIR=<data>/tmp`, the folders `record._env` sets (`SANGUITY_DATA=<data>`,
+   `SANGUITY_KEY_FILE=<data>/keys/data_key` and the rest) and what `before.input.env` names, and nothing else;
+4. holds what is then there against `first`, starts again, and holds that against `second`. The clock of the recording
+   is the case's instant, and random values differ, so the comparison is of opened values, as here.
+
+### Not covered
+
+- A stop part-way through a schema step. The other side's test: on `old-0.2.0`, kill the start inside and between
+  steps; the database must be left at a whole step (`user_version` with that step's tables), and the next start must
+  end at this recording's `first`.
+- Two starts at once. Its test: two processes on one `old-0.2.0` folder; each step runs once, neither fails on the
+  other's lock, and the folder ends at `first`.
+- A read-only folder, a full disk, and a first start on an empty folder.
 
 ## The sender layer
 

@@ -458,6 +458,8 @@ def main(argv=None):
                       f"{', '.join(other)}. Install those, or pass --any-versions.")
     if os.path.exists(args.out) and (not os.path.isdir(args.out) or os.listdir(args.out)):
         return refuse("--out is there already and isn't an empty folder.")
+    if os.path.isdir(args.out + ".inputs") and os.listdir(args.out + ".inputs"):   # (cases/startup.py's folders)
+        return refuse("--out's .inputs folder is there already and isn't empty.")
     cases = [c for c in all_cases(args.fixtures) if args.case is None or fnmatch.fnmatchcase(c.id, args.case)]
     if not cases:
         return refuse("no case matches --case.")
