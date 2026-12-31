@@ -5,14 +5,18 @@ use std::error::Error;
 use std::fs;
 use std::path::Path;
 
+use rusqlite::types::ValueRef;
 use vault::key::Keyring;
 
 use super::*;
 use crate::gate::enter;
 use crate::open::{Options, Store};
+use crate::rows::held::{activity, signin_failures as recorded_failures};
 use crate::rows::records::events;
+use crate::rows::{ProfileId, UserId};
 use crate::schema::Version;
-use crate::sealed::Kept;
+use crate::sealed::{Kept, KeptAscii};
+use crate::tx::Read;
 
 type Done = Result<(), Box<dyn Error>>;
 
@@ -64,7 +68,9 @@ fn unique(db: &Connection, table: &str) -> Vec<BTreeSet<String>> {
     let primary = found(db, "SELECT name FROM pragma_table_info(?1) WHERE pk", table);
     let indexes = found(
         db,
-        "SELECT name FROM pragma_index_list(?1) WHERE \"unique\" AND NOT partial",
+        // one over an expression, as `settings_key`, says nothing of its columns
+        "SELECT l.name FROM pragma_index_list(?1) AS l WHERE l.\"unique\" AND NOT l.partial
+             AND NOT EXISTS(SELECT 1 FROM pragma_index_info(l.name) AS i WHERE i.cid = -2)",
         table,
     );
     let mut sets = vec![primary.into_iter().collect::<BTreeSet<_>>()];
@@ -179,6 +185,35 @@ fn faults(db: &Connection, def: &Def) -> Vec<String> {
             faults.push(format!("{name} may be NULL and is no Option"));
         }
     }
+    let never = found(
+        db,
+        "SELECT name FROM pragma_table_info(?1) WHERE \"notnull\"",
+        table,
+    );
+    let whole_numbers = found(
+        db,
+        "SELECT name FROM pragma_table_info(?1) WHERE type = 'INTEGER'",
+        table,
+    );
+    let owner = def.own.iter().zip(def.own_null).map(|(n, o)| (*n, *o));
+    let cols = def.cols.iter().map(|column| (column.name, column.null));
+    for (name, optional) in owner.chain(cols) {
+        if optional && never.iter().any(|n| n == name) {
+            faults.push(format!("{name} is an Option and may never be NULL"));
+        }
+    }
+    for column in def.cols {
+        let number = whole_numbers.iter().any(|n| n == column.name);
+        if number && !column.integer && column.style.is_none() {
+            faults.push(format!("{} is INTEGER and is no whole number", column.name));
+        }
+        if !number && column.integer {
+            faults.push(format!(
+                "{} is a whole number and is not INTEGER",
+                column.name
+            ));
+        }
+    }
     let named: BTreeSet<String> = [def.key]
         .into_iter()
         .chain(own)
@@ -213,6 +248,7 @@ const fn made_up(name: &'static str, null: bool, parent: &'static [&'static str]
         field: name,
         change: name,
         null,
+        integer: false,
         parent,
         style: None,
     }
@@ -244,6 +280,25 @@ fn a_declaration_that_the_schema_does_not_bear_out_is_told() {
     };
     const BODY: Column = made_up("body", false, &[]);
     told(events_with(&[BODY]), "its columns");
+    told(
+        events_with(const { &[made_up("body", true, &[])] }),
+        "may never be NULL",
+    );
+    told(
+        events_with(const { &[made_up("import_id", false, &[])] }),
+        "is no whole number",
+    );
+    told(
+        events_with(
+            const {
+                &[Column {
+                    integer: true,
+                    ..made_up("body", false, &[])
+                }]
+            },
+        ),
+        "is not INTEGER",
+    );
     told(
         events_with(const { &[made_up("import_id", false, &[])] }),
         "has no =>",
@@ -494,14 +549,14 @@ fn a_column_is_named_as_sql_has_it() -> Done {
             bytes: 2,
             created: 3,
         };
-        let id = journal_photos::insert(w, 1, &new)?;
+        let id = journal_photos::insert(w, ProfileId(1), &new)?;
         let changes = [
             journal_photos::Change::Kind("jpeg"),
             journal_photos::Change::File("g"),
             journal_photos::Change::Bytes(4),
             journal_photos::Change::Created(5),
         ];
-        assert!(journal_photos::update(w, 1, id, &changes)?);
+        assert!(journal_photos::update(w, ProfileId(1), id, &changes)?);
         let journal_photos::Row {
             id: of,
             profile_id,
@@ -509,13 +564,13 @@ fn a_column_is_named_as_sql_has_it() -> Done {
             kind,
             bytes,
             created,
-        } = journal_photos::get(w, 1, id)?.expect("the row");
+        } = journal_photos::get(w, ProfileId(1), id)?.expect("the row");
         assert_eq!((of, profile_id, bytes, created), (id, 1, 4, 5));
         assert_eq!((file.as_str(), kind.as_str()), ("g", "jpeg"));
-        assert_eq!(journal_photos::of_profile(w, 1)?.count(), 1);
-        assert_eq!(journal_photos::of_profile(w, 2)?.count(), 0);
-        assert!(!journal_photos::delete(w, 2, id)?);
-        assert!(journal_photos::delete(w, 1, id)?);
+        assert_eq!(journal_photos::of_profile(w, ProfileId(1))?.count(), 1);
+        assert_eq!(journal_photos::of_profile(w, ProfileId(2))?.count(), 0);
+        assert!(!journal_photos::delete(w, ProfileId(2), id)?);
+        assert!(journal_photos::delete(w, ProfileId(1), id)?);
         Ok(())
     })?;
     Ok(())
@@ -531,19 +586,19 @@ fn an_accounts_rows_are_its_own() -> Done {
                 code_hash: "h",
                 used_at: None,
             };
-            assert_eq!(recovery_codes::insert(w, user, &new)?, "h");
+            assert_eq!(recovery_codes::insert(w, UserId(user), &new)?, "h");
         }
         let used = [recovery_codes::Change::UsedAt(Some(7))];
-        assert!(recovery_codes::update(w, 1, "h", &used)?);
+        assert!(recovery_codes::update(w, UserId(1), "h", &used)?);
         let recovery_codes::Row {
             code_hash,
             user_id,
             used_at,
-        } = recovery_codes::get(w, 2, "h")?.expect("the other's");
+        } = recovery_codes::get(w, UserId(2), "h")?.expect("the other's");
         assert_eq!((code_hash.as_str(), user_id, used_at), ("h", 2, None));
-        assert!(recovery_codes::delete(w, 1, "h")?);
-        assert_eq!(recovery_codes::of_profile(w, 1)?.count(), 0);
-        assert_eq!(recovery_codes::of_profile(w, 2)?.count(), 1);
+        assert!(recovery_codes::delete(w, UserId(1), "h")?);
+        assert_eq!(recovery_codes::of_user(w, UserId(1))?.count(), 0);
+        assert_eq!(recovery_codes::of_user(w, UserId(2))?.count(), 1);
         Ok(())
     })?;
     Ok(())
@@ -595,9 +650,9 @@ fn no_row_is_written_once_the_transaction_has_ended() -> Done {
             cost_seq: None,
             key_hash: None,
         };
-        refused.push(events::insert(w, 1, &new).map(drop));
-        refused.push(events::update(w, 1, 1, &[]).map(drop));
-        refused.push(events::delete(w, 1, 1).map(drop));
+        refused.push(events::insert(w, ProfileId(1), &new).map(drop));
+        refused.push(events::update(w, ProfileId(1), 1, &[]).map(drop));
+        refused.push(events::delete(w, ProfileId(1), 1).map(drop));
         Ok(())
     });
     assert!(ended.is_err());
@@ -605,5 +660,238 @@ fn no_row_is_written_once_the_transaction_has_ended() -> Done {
         code: rusqlite::ffi::SQLITE_ABORT,
     });
     assert_eq!(refused, vec![aborted; 3]);
+    Ok(())
+}
+
+/// A line of `actor`'s, for a profile or for the accounts
+fn line<'g>(actor: &'g str, detail: Option<&'g KeptAscii>) -> activity::New<'g> {
+    activity::New {
+        id: None,
+        at: 1,
+        actor_id: Some(1),
+        actor,
+        action: "upload",
+        detail,
+        ip: None,
+        session_id: None,
+        item: None,
+    }
+}
+
+#[test]
+fn a_line_of_the_history_is_its_profiles_or_the_accounts() -> Done {
+    let store = opened("history")?;
+    write(&store, |w| {
+        let first = activity::insert(w, Some(ProfileId(1)), &line("u", None))?;
+        let second = activity::insert(w, None, &line("command line", None))?;
+        assert_eq!(activity::of_profile(w, None)?.count(), 1);
+        assert_eq!(activity::of_profile(w, Some(ProfileId(1)))?.count(), 1);
+        assert_eq!(activity::of_profile(w, Some(ProfileId(2)))?.count(), 0);
+        assert!(activity::get(w, Some(ProfileId(1)), second)?.is_none());
+        assert!(activity::get(w, None, second)?.is_some());
+        assert!(!activity::delete(w, Some(ProfileId(2)), first)?);
+        assert!(!activity::delete(w, None, first)?);
+        assert!(activity::delete(w, Some(ProfileId(1)), first)?);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+/// Each line's detail as 0.4.2 stored it is opened, and written back is the same text
+#[test]
+fn a_recorded_detail_of_the_history_is_read_and_written_as_it_was() -> Done {
+    let store = opened("detail")?;
+    let full = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/recorded/full.json");
+    let options = pycompat::json::Options {
+        max_depth: 64,
+        keep_decimals: false,
+    };
+    let full = pycompat::json::read(&fs::read_to_string(full)?, &options)?.value;
+    let of = |value: &pycompat::json::Value, key: &str| match value {
+        pycompat::json::Value::Object(object) => object.get(key).cloned().ok_or("not there"),
+        _ => Err("no object"),
+    };
+    let values = of(&of(&of(&full, "texts")?, "activity.detail")?, "values")?;
+    let pycompat::json::Value::Array(values) = values else {
+        return Err("no values".into());
+    };
+    assert!(!values.is_empty());
+    for value in values {
+        let (pycompat::json::Value::Str(stored), pycompat::json::Value::Str(text)) =
+            (of(&value, "stored")?, of(&value, "text")?)
+        else {
+            return Err("no texts".into());
+        };
+        write(&store, |w| {
+            let id = activity::insert(w, Some(ProfileId(1)), &line("u", None))?;
+            w.db()?.execute(
+                "UPDATE activity SET detail = ?1 WHERE id = ?2",
+                rusqlite::params![stored, id],
+            )?;
+            let row = activity::get(w, Some(ProfileId(1)), id)?.expect("the line");
+            let inside = w.open(&row.detail.expect("a detail")).expect("opens");
+            let change = [activity::Change::Detail(Some(&inside))];
+            assert!(activity::update(w, Some(ProfileId(1)), id, &change)?);
+            let row = activity::get(w, Some(ProfileId(1)), id)?.expect("the line");
+            let again = w.open(&row.detail.expect("a detail")).expect("opens");
+            assert_eq!(pycompat::json::write(&again.0, STYLE), text);
+            Ok(())
+        })?;
+    }
+    Ok(())
+}
+
+const STYLE: pycompat::json::Style = pycompat::json::Style {
+    ascii: true,
+    sort_keys: false,
+    compact: true,
+};
+
+/// What the columns of one row hold, as text: NULL is empty
+fn whole(db: &Connection, sql: &str) -> Vec<Vec<String>> {
+    let mut statement = db.prepare(sql).unwrap();
+    let columns = statement.column_count();
+    let rows = statement.query_map([], |row| {
+        (0..columns)
+            .map(|at| {
+                Ok(match row.get_ref(at)? {
+                    ValueRef::Null => String::new(),
+                    ValueRef::Integer(number) => number.to_string(),
+                    value => value.as_str()?.to_owned(),
+                })
+            })
+            .collect()
+    });
+    rows.unwrap().collect::<Result<_, _>>().unwrap()
+}
+
+fn shown<T: std::fmt::Display>(of: Option<T>) -> String {
+    of.map_or_else(String::new, |of| of.to_string())
+}
+
+/// Every line of the history and every failed sign-in 0.4.2 left, column by column
+#[test]
+fn the_recorded_history_and_failures_are_read_whole() -> Done {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../target/tmp/unit-rows-{}", std::process::id()))
+        .join("recorded");
+    fs::create_dir_all(&data)?;
+    let recorded = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/recorded");
+    let folder = fs::File::open(recorded.join("full/folder.tar.gz"))?;
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(folder));
+    for member in archive.entries()? {
+        let mut member = member?;
+        if member.path()?.as_ref() == Path::new("data/sanguity.db") {
+            member.unpack(data.join("sanguity.db"))?;
+        }
+    }
+    let db = Connection::open(data.join("sanguity.db"))?;
+    let keys = Keyring::parse(&fs::read(recorded.join("key"))?)?;
+    let read = Read {
+        db: &db,
+        keys: &keys,
+    };
+    let numbers = |table: &str| {
+        let ids = whole(&db, &format!("SELECT id FROM {table}"));
+        ids.iter()
+            .map(|id| id[0].parse::<i64>().unwrap())
+            .collect::<Vec<_>>()
+    };
+
+    let mut lines = Vec::new();
+    let profiles = numbers("profiles").into_iter().map(|p| Some(ProfileId(p)));
+    for profile in std::iter::once(None).chain(profiles) {
+        for row in activity::of_profile(&read, profile)? {
+            let row = row?;
+            let detail = row.detail.map(|detail| read.open(&detail).expect("opens"));
+            lines.push(vec![
+                row.id.to_string(),
+                shown(row.profile_id),
+                row.at.to_string(),
+                shown(row.actor_id),
+                row.actor,
+                row.action,
+                shown(detail.map(|detail| pycompat::json::write(&detail.0, STYLE))),
+                shown(row.ip),
+                shown(row.session_id),
+                shown(row.item),
+            ]);
+        }
+    }
+    let mut stored = whole(
+        &db,
+        "SELECT id, profile_id, at, actor_id, actor, action, detail, ip, session_id, item FROM activity",
+    );
+    for line in &mut stored {
+        if !line[6].is_empty() {
+            line[6] = vault::seal::open_field(&keys, &line[6])?;
+        }
+    }
+    lines.sort();
+    stored.sort();
+    assert!(!stored.is_empty());
+    assert_eq!(lines, stored);
+
+    let mut failures = Vec::new();
+    let users = numbers("users").into_iter().map(|u| Some(UserId(u)));
+    for user in std::iter::once(None).chain(users) {
+        for row in recorded_failures::of_user(&read, user)? {
+            let row = row?;
+            failures.push(vec![
+                row.rowid.to_string(),
+                shown(row.user_id),
+                row.at.to_string(),
+                shown(row.ip),
+                shown(row.step),
+            ]);
+        }
+    }
+    let mut stored = whole(
+        &db,
+        "SELECT rowid, user_id, at, ip, step FROM signin_failures",
+    );
+    failures.sort();
+    stored.sort();
+    assert!(!stored.is_empty());
+    assert_eq!(failures, stored);
+    Ok(())
+}
+
+/// A walk of the rows of a table whose making again meets something else than damage: a full disk is told as one
+#[test]
+fn a_full_disk_while_indexes_are_made_again_is_told_as_one() -> Done {
+    let store = opened("full")?;
+    let found = write(&store, |w| {
+        let db = w.db()?;
+        let was: String = db.query_row(
+            "SELECT sql FROM sqlite_schema WHERE name = 'events_key'",
+            [],
+            |row| row.get(0),
+        )?;
+        let damaged = |sql: &str| -> Result<(), StoreError> {
+            db.execute_batch("PRAGMA writable_schema = ON")?;
+            db.execute(
+                "UPDATE sqlite_schema SET sql = ?1 WHERE name = 'events_key'",
+                [sql],
+            )?;
+            db.execute_batch("PRAGMA writable_schema = RESET")?;
+            Ok(())
+        };
+        damaged(&format!("{was} WHERE 0"))?;
+        // long keys, so that the index made again needs many pages
+        db.execute_batch(
+            "INSERT INTO imports(id, profile_id, at, origin, format) VALUES(1, 1, 0, 'o', 'f');
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300)
+             INSERT INTO events(profile_id, import_id, body, key_hash)
+                 SELECT 1, 1, 'b', printf('%.900c', 'k') || i FROM n",
+        )?;
+        damaged(&was)?;
+        let pages: i64 = db.query_row("PRAGMA page_count", [], |row| row.get(0))?;
+        db.query_row(&format!("PRAGMA max_page_count = {pages}"), [], |_| Ok(()))?;
+        let found = crate::rows::people::profiles::delete(w, ProfileId(1));
+        db.query_row("PRAGMA max_page_count = 1000000", [], |_| Ok(()))?;
+        Ok(found)
+    })?;
+    assert_eq!(found, Err(StoreError::Full));
     Ok(())
 }

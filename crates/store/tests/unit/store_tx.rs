@@ -16,6 +16,7 @@ use crate::error::StoreError;
 use crate::files::HOOK;
 use crate::gate::enter;
 use crate::open::Options;
+use crate::rows::ProfileId;
 use crate::schema::Version;
 
 type Done = Result<(), Box<dyn Error>>;
@@ -94,8 +95,8 @@ fn nothing_is_saved_on_its_own_once_the_transaction_has_ended_by_itself() -> Don
             assert!(write.meta_set("made.two", Some("2")).is_err());
             assert!(write.meta_set("made.two", None).is_err());
             assert!(write.meta_sealed_set("made.two", Some("2")).is_err());
-            assert!(write.bump(1).is_err());
-            assert!(write.delete_profile_folder(1).is_err());
+            assert!(write.bump(ProfileId(1)).is_err());
+            assert!(write.delete_profile_folder(ProfileId(1)).is_err());
             Ok(())
         },
     );
@@ -118,7 +119,7 @@ fn with_profiles(test: &str) -> Made<(PathBuf, Store)> {
 }
 
 fn delete(write: &Write<'_>) -> Result<(), StoreError> {
-    write.delete_profile_folder(1)?;
+    write.delete_profile_folder(ProfileId(1))?;
     write.db.execute("DELETE FROM profiles WHERE id = 1", [])?;
     Ok(())
 }
@@ -209,7 +210,7 @@ fn a_folder_is_put_back_while_the_write_lock_is_still_held() -> Done {
     // and a folder moved for a profile whose row stays
     let kept = store.write(
         |_| Ok::<_, StoreError>(()),
-        |write| write.delete_profile_folder(1),
+        |write| write.delete_profile_folder(ProfileId(1)),
     );
     assert_eq!(kept.err(), Some(StoreError::Constraint));
     assert_eq!(there(&data), (true, false));

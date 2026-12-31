@@ -13,6 +13,7 @@ use rusqlite::Connection;
 use store::error::StoreError;
 use store::gate::enter;
 use store::open::{Options, Store};
+use store::rows::ProfileId;
 use store::schema::{Strictness, Version};
 use vault::key::Keyring;
 
@@ -434,20 +435,26 @@ fn add_profile(data: &Path) -> Done {
 fn bump_is_undone_with_its_transaction() -> Done {
     let (data, store) = new_store("tx_bump", Options::server(AT, Version::FIRST))?;
     add_profile(&data)?;
-    let saved = store.write(|_| Ok::<_, StoreError>(()), |write| write.bump(1))?;
+    let saved = store.write(
+        |_| Ok::<_, StoreError>(()),
+        |write| write.bump(ProfileId(1)),
+    )?;
     assert_eq!((saved.value, saved.changed), (1, true));
     assert_eq!(rev(&data)?, 1);
     let failed = store.write(
         |_| Ok(()),
         |write| {
-            assert_eq!(write.bump(1)?, 2);
+            assert_eq!(write.bump(ProfileId(1))?, 2);
             Err::<(), _>(StoreError::Constraint)
         },
     );
     assert!(failed.is_err());
     assert_eq!(rev(&data)?, 1);
     // no such profile: nothing to say has changed
-    let none = store.write(|_| Ok::<_, StoreError>(()), |write| write.bump(2));
+    let none = store.write(
+        |_| Ok::<_, StoreError>(()),
+        |write| write.bump(ProfileId(2)),
+    );
     assert_eq!(none.err(), Some(StoreError::Sql { code: 12 }));
     Ok(())
 }
@@ -460,7 +467,10 @@ fn a_count_that_is_no_number_names_its_column() -> Done {
         "UPDATE profiles SET records_rev = 9223372036854775807 WHERE id = 1",
         [],
     )?;
-    let failed = store.write(|_| Ok::<_, StoreError>(()), |write| write.bump(1));
+    let failed = store.write(
+        |_| Ok::<_, StoreError>(()),
+        |write| write.bump(ProfileId(1)),
+    );
     let body = StoreError::Body {
         table: "profiles",
         column: "records_rev",

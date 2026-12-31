@@ -13,15 +13,16 @@ use store::error::StoreError;
 use store::gate::enter;
 use store::open::{Options, Store};
 use store::rows::entries::{
-    By, Entry, ItemChange, KeptEscaped, NewItem, VisitPrepItem, claim_appeals, cost_bills,
-    cost_marks, cost_plans, doc_catalog, doc_links, doc_rules, doc_tags, family_entries, followups,
+    By, Entry, ItemChange, NewItem, VisitPrepItem, claim_appeals, cost_bills, cost_marks,
+    cost_plans, doc_catalog, doc_links, doc_rules, doc_tags, family_entries, followups,
     insurance_plans, journal, journal_photos, journal_spots, med_doses, med_entries, med_reminders,
     med_supply, records_requests, visit_preps,
 };
 use store::rows::records::imports;
 use store::rows::sealed_columns;
+use store::rows::{ProfileId, UserId};
 use store::schema::Version;
-use store::sealed::{Kept, Unread};
+use store::sealed::{Kept, KeptAscii, Unread};
 use store::tx::{Read, Write};
 use vault::key::Keyring;
 use vault::seal::open_field;
@@ -181,13 +182,13 @@ macro_rules! shaped {
 /// One row in every table, profile 1's: each has id 1. The visit prep's item is shared
 fn one_of_each(store: &Store) -> Done {
     let body = kept(r#"{"k":"é","unknown":[1]}"#)?;
-    let ascii = KeptEscaped(body.0.clone());
+    let ascii = KeptAscii(body.0.clone());
     let words = "é".to_owned();
     write(store, |w| {
-        journal::insert(w, 1, &shaped!(journal, &body))?;
+        journal::insert(w, ProfileId(1), &shaped!(journal, &body))?;
         journal_spots::insert(
             w,
-            1,
+            ProfileId(1),
             &journal_spots::New {
                 id: None,
                 name: &words,
@@ -197,7 +198,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         journal_photos::insert(
             w,
-            1,
+            ProfileId(1),
             &journal_photos::New {
                 id: None,
                 entry_id: Some(1),
@@ -209,15 +210,19 @@ fn one_of_each(store: &Store) -> Done {
                 spot_id: Some(1),
             },
         )?;
-        med_entries::insert(w, 1, &shaped!(med_entries, &body))?;
-        med_doses::insert(w, 1, &shaped!(med_doses, &body))?;
-        med_reminders::insert(w, 1, &shaped!(med_reminders, &body, remind: 1, paused: 0))?;
-        med_supply::insert(w, 1, &shaped!(med_supply, &body))?;
-        family_entries::insert(w, 1, &shaped!(family_entries, &body))?;
-        followups::insert(w, 1, &shaped!(followups, &body))?;
+        med_entries::insert(w, ProfileId(1), &shaped!(med_entries, &body))?;
+        med_doses::insert(w, ProfileId(1), &shaped!(med_doses, &body))?;
+        med_reminders::insert(
+            w,
+            ProfileId(1),
+            &shaped!(med_reminders, &body, remind: 1, paused: 0),
+        )?;
+        med_supply::insert(w, ProfileId(1), &shaped!(med_supply, &body))?;
+        family_entries::insert(w, ProfileId(1), &shaped!(family_entries, &body))?;
+        followups::insert(w, ProfileId(1), &shaped!(followups, &body))?;
         insurance_plans::insert(
             w,
-            1,
+            ProfileId(1),
             &shaped!(
                 insurance_plans,
                 &body,
@@ -227,11 +232,11 @@ fn one_of_each(store: &Store) -> Done {
                 back_type: Some("webp")
             ),
         )?;
-        cost_plans::insert(w, 1, &shaped!(cost_plans, &body))?;
-        cost_bills::insert(w, 1, &shaped!(cost_bills, &body))?;
+        cost_plans::insert(w, ProfileId(1), &shaped!(cost_plans, &body))?;
+        cost_bills::insert(w, ProfileId(1), &shaped!(cost_bills, &body))?;
         cost_marks::insert(
             w,
-            1,
+            ProfileId(1),
             &cost_marks::New {
                 id: None,
                 target: "t",
@@ -241,10 +246,10 @@ fn one_of_each(store: &Store) -> Done {
                 at: 5,
             },
         )?;
-        claim_appeals::insert(w, 1, &shaped!(claim_appeals, &body))?;
+        claim_appeals::insert(w, ProfileId(1), &shaped!(claim_appeals, &body))?;
         let import = imports::insert(
             w,
-            1,
+            ProfileId(1),
             &imports::New {
                 id: None,
                 at: 5,
@@ -260,14 +265,18 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         records_requests::insert(
             w,
-            1,
+            ProfileId(1),
             &shaped!(records_requests, &body, import_id: Some(import)),
         )?;
-        visit_preps::insert(w, 1, &shaped!(visit_preps, &body))?;
-        VisitPrepItem::visible_to(WRITER).insert(w, 1, &item(Some(1), false, WRITER, &body))?;
+        visit_preps::insert(w, ProfileId(1), &shaped!(visit_preps, &body))?;
+        VisitPrepItem::visible_to(UserId(WRITER)).insert(
+            w,
+            ProfileId(1),
+            &item(Some(1), false, WRITER, &body),
+        )?;
         doc_catalog::insert(
             w,
-            1,
+            ProfileId(1),
             &doc_catalog::New {
                 id: None,
                 key_hash: "h",
@@ -281,7 +290,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         doc_tags::insert(
             w,
-            1,
+            ProfileId(1),
             &doc_tags::New {
                 id: None,
                 name: &words,
@@ -291,7 +300,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         doc_links::insert(
             w,
-            1,
+            ProfileId(1),
             &doc_links::New {
                 id: None,
                 doc_hash: "d",
@@ -304,7 +313,7 @@ fn one_of_each(store: &Store) -> Done {
         )?;
         doc_rules::insert(
             w,
-            1,
+            ProfileId(1),
             &doc_rules::New {
                 id: None,
                 position: 1,
@@ -326,11 +335,11 @@ fn counts(read: &Read<'_>, profile: i64, reader: i64) -> Result<Vec<usize>, Stor
         ($($table:ident),+) => {
             vec![
                 $({
-                    let rows = $table::of_profile(read, profile)?;
+                    let rows = $table::of_profile(read, ProfileId(profile))?;
                     rows.collect::<Result<Vec<_>, _>>()?.len()
                 },)+
-                VisitPrepItem::visible_to(reader)
-                    .of_profile(read, profile)?
+                VisitPrepItem::visible_to(UserId(reader))
+                    .of_profile(read, ProfileId(profile))?
                     .collect::<Result<Vec<_>, _>>()?
                     .len(),
             ]
@@ -411,7 +420,7 @@ fn every_table_gives_back_what_was_put_in() -> Done {
         assert_eq!(counts(r, 1, WRITER)?, vec![1; 21]);
         macro_rules! entry {
             ($($table:ident),+) => {$({
-                let row = $table::get(r, 1, 1)?.expect(stringify!($table));
+                let row = $table::get(r, ProfileId(1), 1)?.expect(stringify!($table));
                 as_made(&row);
                 assert_eq!(r.open(&row.body).as_ref(), Ok(&put));
             })+};
@@ -428,35 +437,35 @@ fn every_table_gives_back_what_was_put_in() -> Done {
             claim_appeals,
             visit_preps
         );
-        let reminder = med_reminders::get(r, 1, 1)?.expect("the reminder");
+        let reminder = med_reminders::get(r, ProfileId(1), 1)?.expect("the reminder");
         as_made(&reminder.entry);
         assert_eq!((reminder.remind, reminder.paused), (1, 0));
-        let plan = insurance_plans::get(r, 1, 1)?.expect("the plan");
+        let plan = insurance_plans::get(r, ProfileId(1), 1)?.expect("the plan");
         as_made(&plan.entry);
         assert_eq!(plan.front.as_deref(), Some("a.img"));
         assert_eq!(plan.front_type.as_deref(), Some("png"));
         assert_eq!(plan.back.as_deref(), Some("b.img"));
         assert_eq!(plan.back_type.as_deref(), Some("webp"));
-        let request = records_requests::get(r, 1, 1)?.expect("the request");
+        let request = records_requests::get(r, ProfileId(1), 1)?.expect("the request");
         as_made(&request.entry);
         assert_eq!(request.import_id, Some(1));
-        let found = VisitPrepItem::visible_to(WRITER)
-            .get(r, 1, 1)?
+        let found = VisitPrepItem::visible_to(UserId(WRITER))
+            .get(r, ProfileId(1), 1)?
             .expect("the item");
         assert_eq!((found.prep_id, found.private_to), (Some(1), None));
         assert_eq!(found.entry.made.name, "u");
         assert!(found.entry.changed.is_none());
         assert_eq!(r.open(&found.entry.body).as_ref(), Ok(&put));
-        let photo = journal_photos::get(r, 1, 1)?.expect("the photo");
+        let photo = journal_photos::get(r, ProfileId(1), 1)?.expect("the photo");
         assert_eq!(
             (photo.entry_id, photo.spot_id, photo.bytes),
             (Some(1), Some(1), 2)
         );
         assert_eq!((photo.file.as_str(), photo.kind.as_str()), ("f.img", "png"));
-        let mark = cost_marks::get(r, 1, 1)?.expect("the mark");
-        assert_eq!(r.open(&mark.value), Ok(KeptEscaped(put.0.clone())));
+        let mark = cost_marks::get(r, ProfileId(1), 1)?.expect("the mark");
+        assert_eq!(r.open(&mark.value), Ok(KeptAscii(put.0.clone())));
         assert_eq!(r.open(&mark.target_key), Ok("é".to_owned()));
-        let filed = doc_catalog::get(r, 1, 1)?.expect("the catalog row");
+        let filed = doc_catalog::get(r, ProfileId(1), 1)?.expect("the catalog row");
         assert_eq!(r.open(&filed.key), Ok("é".to_owned()));
         assert_eq!(filed.key_hash, "h");
         Ok(())
@@ -494,12 +503,17 @@ fn a_change_is_said_by_whichever_of_its_columns_holds_something() -> Done {
     ] {
         db.execute_batch(empty)?;
         read(&store, |r| {
-            assert!(journal::get(r, 1, 1)?.expect("the row").changed.is_none());
+            assert!(
+                journal::get(r, ProfileId(1), 1)?
+                    .expect("the row")
+                    .changed
+                    .is_none()
+            );
             Ok(())
         })?;
         set(&db, "journal", column, 1, value)?;
         read(&store, |r| {
-            let changed = journal::get(r, 1, 1)?.expect("the row").changed;
+            let changed = journal::get(r, ProfileId(1), 1)?.expect("the row").changed;
             let changed = changed.expect(column);
             let found = (changed.user, changed.name.as_deref(), changed.at);
             assert_eq!(found, said);
@@ -555,8 +569,8 @@ fn read_then_written_is_the_same_text() -> Done {
             again!(
                 stringify!($table),
                 stringify!($column),
-                |w, inside| $table::get(w, 1, 1)?.expect("the row").$column,
-                $table::update(w, 1, 1, &[$table::Change::$change(&inside)])?
+                |w, inside| $table::get(w, ProfileId(1), 1)?.expect("the row").$column,
+                $table::update(w, ProfileId(1), 1, &[$table::Change::$change(&inside)])?
             )
         };
     }
@@ -566,10 +580,10 @@ fn read_then_written_is_the_same_text() -> Done {
                 stringify!($table),
                 "body",
                 |w, inside| {
-                    let $row = $table::get(w, 1, 1)?.expect("the row");
+                    let $row = $table::get(w, ProfileId(1), 1)?.expect("the row");
                     $body
                 },
-                $table::update(w, 1, 1, &[$table::Change::Body(&inside)])?
+                $table::update(w, ProfileId(1), 1, &[$table::Change::Body(&inside)])?
             )
         };
     }
@@ -589,18 +603,20 @@ fn read_then_written_is_the_same_text() -> Done {
     body!(doc_catalog, |row| row.body);
     body!(doc_links, |row| row.body);
     body!(doc_rules, |row| row.body);
-    let items = VisitPrepItem::visible_to(WRITER);
+    let items = VisitPrepItem::visible_to(UserId(WRITER));
     again!(
         "visit_prep_items",
         "body",
-        |w, inside| items.get(w, 1, 1)?.expect("the item").entry.body,
-        items.update(w, 1, 1, &[ItemChange::Body(&inside)])?
+        |w, inside| items.get(w, ProfileId(1), 1)?.expect("the item").entry.body,
+        items.update(w, ProfileId(1), 1, &[ItemChange::Body(&inside)])?
     );
     again!(
         "journal_spots",
         "name",
-        |w, inside| journal_spots::get(w, 1, 1)?.expect("the row").name,
-        journal_spots::update(w, 1, 1, &[journal_spots::Change::Name(&inside)])?
+        |w, inside| journal_spots::get(w, ProfileId(1), 1)?
+            .expect("the row")
+            .name,
+        journal_spots::update(w, ProfileId(1), 1, &[journal_spots::Change::Name(&inside)])?
     );
     column!(cost_marks, target_key, TargetKey);
     column!(cost_marks, value, Value);
@@ -615,14 +631,14 @@ fn read_then_written_is_the_same_text() -> Done {
 fn a_body_that_is_no_object_is_read_and_written_back_the_same() -> Done {
     let (_, store, db) = new_store("no_object")?;
     one_of_each(&store)?;
-    let items = VisitPrepItem::visible_to(WRITER);
+    let items = VisitPrepItem::visible_to(UserId(WRITER));
     for text in [r#""Ask é\nand this""#, "[1,2.0,null]", "3", "null", "true"] {
         let body = kept(text)?;
         write(&store, |w| {
-            assert!(items.update(w, 1, 1, &[ItemChange::Body(&body)])?);
-            let item = items.get(w, 1, 1)?.expect("the item");
+            assert!(items.update(w, ProfileId(1), 1, &[ItemChange::Body(&body)])?);
+            let item = items.get(w, ProfileId(1), 1)?.expect("the item");
             let inside = w.open(&item.entry.body).expect(text);
-            assert!(items.update(w, 1, 1, &[ItemChange::Body(&inside)])?);
+            assert!(items.update(w, ProfileId(1), 1, &[ItemChange::Body(&inside)])?);
             Ok(())
         })?;
         assert_eq!(opened(&db, "visit_prep_items", "body", 1)?, text);
@@ -637,9 +653,9 @@ fn one_field_changed_changes_nothing_else() -> Done {
     let before = whole(&db)?;
     write(&store, |w| {
         let changes = [med_reminders::Change::Paused(1)];
-        assert!(med_reminders::update(w, 1, 1, &changes)?);
-        let items = VisitPrepItem::visible_to(WRITER);
-        assert!(items.update(w, 1, 1, &[ItemChange::Position(4)])?);
+        assert!(med_reminders::update(w, ProfileId(1), 1, &changes)?);
+        let items = VisitPrepItem::visible_to(UserId(WRITER));
+        assert!(items.update(w, ProfileId(1), 1, &[ItemChange::Position(4)])?);
         Ok(())
     })?;
     let mut after = whole(&db)?;
@@ -659,7 +675,7 @@ fn every_column_of_an_item_can_be_changed() -> Done {
     one_of_each(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        let items = VisitPrepItem::visible_to(WRITER);
+        let items = VisitPrepItem::visible_to(UserId(WRITER));
         let changes = [
             ItemChange::Private(true),
             ItemChange::Position(7),
@@ -668,15 +684,18 @@ fn every_column_of_an_item_can_be_changed() -> Done {
             ItemChange::ChangedName(Some("n")),
             ItemChange::Changed(Some(8)),
         ];
-        assert!(items.update(w, 1, 1, &changes)?);
-        let item = items.get(w, 1, 1)?.expect("the item");
+        assert!(items.update(w, ProfileId(1), 1, &changes)?);
+        let item = items.get(w, ProfileId(1), 1)?.expect("the item");
         assert_eq!((item.prep_id, item.private_to), (Some(1), Some(WRITER)));
         assert_eq!(w.open(&item.entry.body), Ok(kept_empty()));
         let changed = item.entry.changed.expect("changed");
         let said = (changed.user, changed.name.as_deref(), changed.at);
         assert_eq!(said, (Some(WRITER), Some("n"), Some(8)));
-        assert!(items.update(w, 1, 1, &[ItemChange::Private(false)])?);
-        assert_eq!(items.get(w, 1, 1)?.expect("the item").private_to, None);
+        assert!(items.update(w, ProfileId(1), 1, &[ItemChange::Private(false)])?);
+        assert_eq!(
+            items.get(w, ProfileId(1), 1)?.expect("the item").private_to,
+            None
+        );
         Ok(())
     })?;
     let place = stored(&db, "visit_prep_items", "position", 1)?;
@@ -705,15 +724,20 @@ fn a_damaged_or_plain_value_is_unread_and_left() -> Done {
         set(&db, "journal", "body", 1, value.clone())?;
         set(&db, "visit_prep_items", "body", 1, value.clone())?;
         write(&store, |w| {
-            let row = journal::of_profile(w, 1)?.next().expect("still comes")?;
+            let row = journal::of_profile(w, ProfileId(1))?
+                .next()
+                .expect("still comes")?;
             assert_eq!(w.open(&row.body), Err(why));
             let changes = [journal::Change::Changed(Some(2))];
-            assert!(journal::update(w, 1, 1, &changes)?);
-            let items = VisitPrepItem::visible_to(WRITER);
-            let item = items.of_profile(w, 1)?.next().expect("still comes")?;
+            assert!(journal::update(w, ProfileId(1), 1, &changes)?);
+            let items = VisitPrepItem::visible_to(UserId(WRITER));
+            let item = items
+                .of_profile(w, ProfileId(1))?
+                .next()
+                .expect("still comes")?;
             assert_eq!(w.open(&item.entry.body), Err(why));
-            assert!(items.update(w, 1, 1, &[ItemChange::Private(true)])?);
-            assert!(items.update(w, 1, 1, &[ItemChange::Private(false)])?);
+            assert!(items.update(w, ProfileId(1), 1, &[ItemChange::Private(true)])?);
+            assert!(items.update(w, ProfileId(1), 1, &[ItemChange::Private(false)])?);
             Ok(())
         })?;
         assert_eq!(stored(&db, "journal", "body", 1)?, value);
@@ -735,9 +759,9 @@ fn a_row_of_another_profile_is_not_read_changed_or_removed() -> Done {
         ($($table:ident),+) => {
             write(&store, |w| {
                 $(
-                    assert!($table::get(w, 2, 1)?.is_none(), stringify!($table));
-                    assert!(!$table::update(w, 2, 1, &[])?, stringify!($table));
-                    assert!(!$table::delete(w, 2, 1)?, stringify!($table));
+                    assert!($table::get(w, ProfileId(2), 1)?.is_none(), stringify!($table));
+                    assert!(!$table::update(w, ProfileId(2), 1, &[])?, stringify!($table));
+                    assert!(!$table::delete(w, ProfileId(2), 1)?, stringify!($table));
                 )+
                 Ok(())
             })?
@@ -765,16 +789,16 @@ fn a_row_of_another_profile_is_not_read_changed_or_removed() -> Done {
         doc_rules
     );
     write(&store, |w| {
-        assert!(visit_preps::get(w, 2, 1)?.is_none());
-        assert!(!visit_preps::update(w, 2, 1, &[])?);
+        assert!(visit_preps::get(w, ProfileId(2), 1)?.is_none());
+        assert!(!visit_preps::update(w, ProfileId(2), 1, &[])?);
         // the writer is of both profiles: it is the profile named that holds
         for reader in [STRANGER, WRITER] {
-            let items = VisitPrepItem::visible_to(reader);
-            assert!(items.get(w, 2, 1)?.is_none());
-            assert!(!items.update(w, 2, 1, &[ItemChange::Position(3)])?);
-            assert!(!items.update(w, 2, 1, &[ItemChange::Private(true)])?);
-            assert!(!items.delete(w, 2, 1)?);
-            assert!(!items.remove_prep(w, 2, 1)?);
+            let items = VisitPrepItem::visible_to(UserId(reader));
+            assert!(items.get(w, ProfileId(2), 1)?.is_none());
+            assert!(!items.update(w, ProfileId(2), 1, &[ItemChange::Position(3)])?);
+            assert!(!items.update(w, ProfileId(2), 1, &[ItemChange::Private(true)])?);
+            assert!(!items.delete(w, ProfileId(2), 1)?);
+            assert!(!items.remove_prep(w, ProfileId(2), 1)?);
         }
         Ok(())
     })?;
@@ -801,21 +825,21 @@ fn a_row_is_never_made_to_point_into_another_profile() -> Done {
         created_by: None,
         spot_id,
     };
-    refused(&|w| journal_photos::insert(w, 2, &photo(Some(1), None)).map(drop));
-    refused(&|w| journal_photos::insert(w, 2, &photo(None, Some(1))).map(drop));
+    refused(&|w| journal_photos::insert(w, ProfileId(2), &photo(Some(1), None)).map(drop));
+    refused(&|w| journal_photos::insert(w, ProfileId(2), &photo(None, Some(1))).map(drop));
     refused(&|w| {
         let new = shaped!(records_requests, &body, import_id: Some(1));
-        records_requests::insert(w, 2, &new).map(drop)
+        records_requests::insert(w, ProfileId(2), &new).map(drop)
     });
     refused(&|w| {
-        let items = VisitPrepItem::visible_to(STRANGER);
+        let items = VisitPrepItem::visible_to(UserId(STRANGER));
         items
-            .insert(w, 2, &item(Some(1), false, STRANGER, &body))
+            .insert(w, ProfileId(2), &item(Some(1), false, STRANGER, &body))
             .map(drop)
     });
     refused(&|w| {
         let change = [journal_photos::Change::EntryId(Some(9))];
-        journal_photos::update(w, 1, 1, &change).map(drop)
+        journal_photos::update(w, ProfileId(1), 1, &change).map(drop)
     });
     assert_eq!(whole(&db)?, before);
     Ok(())
@@ -827,8 +851,8 @@ fn private_items(store: &Store) -> Done {
     let body = kept("{}")?;
     write(store, |w| {
         for writer in [WRITER, MEMBER] {
-            let items = VisitPrepItem::visible_to(writer);
-            items.insert(w, 1, &item(Some(1), true, writer, &body))?;
+            let items = VisitPrepItem::visible_to(UserId(writer));
+            items.insert(w, ProfileId(1), &item(Some(1), true, writer, &body))?;
         }
         Ok(())
     })?;
@@ -836,14 +860,14 @@ fn private_items(store: &Store) -> Done {
 }
 
 fn seen(read: &Read<'_>, reader: Option<i64>) -> Result<Vec<i64>, StoreError> {
-    let items = VisitPrepItem::visible_to(reader);
+    let items = VisitPrepItem::visible_to(reader.map(UserId));
     let ids: Vec<i64> = items
-        .of_profile(read, 1)?
+        .of_profile(read, ProfileId(1))?
         .map(|item| item.map(|item| item.entry.id))
         .collect::<Result<_, _>>()?;
     // one at a time, the same
     for id in 1..=4 {
-        let found = items.get(read, 1, id)?.is_some();
+        let found = items.get(read, ProfileId(1), id)?.is_some();
         assert_eq!(found, ids.contains(&id), "item {id} for {reader:?}");
     }
     Ok(ids)
@@ -864,23 +888,23 @@ fn a_private_item_is_its_writers_alone() -> Done {
     let body = kept("{}")?;
     write(&store, |w| {
         for reader in [Some(WRITER), Some(STRANGER), None] {
-            let items = VisitPrepItem::visible_to(reader);
+            let items = VisitPrepItem::visible_to(reader.map(UserId));
             for change in [
                 ItemChange::Body(&body),
                 ItemChange::Private(false),
                 ItemChange::Private(true),
                 ItemChange::Position(0),
             ] {
-                assert!(!items.update(w, 1, 3, &[change])?);
+                assert!(!items.update(w, ProfileId(1), 3, &[change])?);
             }
-            assert!(!items.update(w, 1, 3, &[])?);
-            assert!(!items.delete(w, 1, 3)?);
+            assert!(!items.update(w, ProfileId(1), 3, &[])?);
+            assert!(!items.delete(w, ProfileId(1), 3)?);
         }
         Ok(())
     })?;
     assert_eq!(whole(&db)?, before);
     write(&store, |w| {
-        assert!(VisitPrepItem::visible_to(MEMBER).delete(w, 1, 3)?);
+        assert!(VisitPrepItem::visible_to(UserId(MEMBER)).delete(w, ProfileId(1), 3)?);
         Ok(())
     })?;
     Ok(())
@@ -893,14 +917,14 @@ fn a_walk_gives_no_item_that_was_or_became_private() -> Done {
     private_items(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        let writer = VisitPrepItem::visible_to(WRITER);
-        let last = writer.insert(w, 1, &item(Some(1), false, WRITER, &body))?;
+        let writer = VisitPrepItem::visible_to(UserId(WRITER));
+        let last = writer.insert(w, ProfileId(1), &item(Some(1), false, WRITER, &body))?;
         let mut walked = Vec::new();
-        for found in VisitPrepItem::visible_to(MEMBER).of_profile(w, 1)? {
+        for found in VisitPrepItem::visible_to(UserId(MEMBER)).of_profile(w, ProfileId(1))? {
             walked.push(found?.entry.id);
             if walked.len() == 1 {
-                assert!(writer.update(w, 1, 2, &[ItemChange::Private(false)])?);
-                assert!(writer.update(w, 1, last, &[ItemChange::Private(true)])?);
+                assert!(writer.update(w, ProfileId(1), 2, &[ItemChange::Private(false)])?);
+                assert!(writer.update(w, ProfileId(1), last, &[ItemChange::Private(true)])?);
             }
         }
         assert_eq!(walked, [1, 3]);
@@ -920,12 +944,12 @@ fn a_damaged_private_item_is_no_error_to_others() -> Done {
         assert_eq!(seen(r, Some(WRITER))?, [1, 2]);
         assert_eq!(seen(r, None)?, [1]);
         assert_eq!(in_prep(r, Some(WRITER), 1, Some(1))?, [1, 2]);
-        let items = VisitPrepItem::visible_to(MEMBER);
+        let items = VisitPrepItem::visible_to(UserId(MEMBER));
         let wrong = StoreError::Body {
             table: "visit_prep_items",
             column: "created",
         };
-        assert_eq!(items.get(r, 1, 3).map(drop), Err(wrong));
+        assert_eq!(items.get(r, ProfileId(1), 3).map(drop), Err(wrong));
         Ok(())
     })?;
     Ok(())
@@ -937,8 +961,8 @@ fn in_prep(
     profile: i64,
     prep: Option<i64>,
 ) -> Result<Vec<i64>, StoreError> {
-    VisitPrepItem::visible_to(reader)
-        .in_prep(read, profile, prep)?
+    VisitPrepItem::visible_to(reader.map(UserId))
+        .in_prep(read, ProfileId(profile), prep)?
         .map(|item| item.map(|item| item.entry.id))
         .collect()
 }
@@ -949,15 +973,15 @@ fn a_preps_items_come_in_the_order_of_their_places() -> Done {
     private_items(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        let writer = VisitPrepItem::visible_to(WRITER);
+        let writer = VisitPrepItem::visible_to(UserId(WRITER));
         // 1, 2 the writer's and 3 the member's are at 0, 1, 2; 4 and 5 are in the general prep
-        writer.insert(w, 1, &item(None, false, WRITER, &body))?;
-        writer.insert(w, 1, &item(None, false, WRITER, &body))?;
-        assert!(writer.update(w, 1, 1, &[ItemChange::Position(9)])?);
-        assert!(writer.update(w, 1, 5, &[ItemChange::Position(-1)])?);
+        writer.insert(w, ProfileId(1), &item(None, false, WRITER, &body))?;
+        writer.insert(w, ProfileId(1), &item(None, false, WRITER, &body))?;
+        assert!(writer.update(w, ProfileId(1), 1, &[ItemChange::Position(9)])?);
+        assert!(writer.update(w, ProfileId(1), 5, &[ItemChange::Position(-1)])?);
         // 6: in the same place as 2, so after it
-        let last = writer.insert(w, 1, &item(Some(1), false, WRITER, &body))?;
-        assert!(writer.update(w, 1, last, &[ItemChange::Position(1)])?);
+        let last = writer.insert(w, ProfileId(1), &item(Some(1), false, WRITER, &body))?;
+        assert!(writer.update(w, ProfileId(1), last, &[ItemChange::Position(1)])?);
         assert_eq!(in_prep(w, Some(WRITER), 1, Some(1))?, [2, 6, 1]);
         assert_eq!(in_prep(w, Some(MEMBER), 1, Some(1))?, [6, 3, 1]);
         assert_eq!(in_prep(w, None, 1, Some(1))?, [6, 1]);
@@ -965,12 +989,12 @@ fn a_preps_items_come_in_the_order_of_their_places() -> Done {
         assert_eq!(in_prep(w, Some(WRITER), 2, Some(1))?, [0_i64; 0]);
         assert_eq!(in_prep(w, Some(WRITER), 2, None)?, [0_i64; 0]);
         // what the reader didn't see when the walk was made isn't in it, wherever its place is
-        assert!(writer.update(w, 1, 2, &[ItemChange::Position(20)])?);
+        assert!(writer.update(w, ProfileId(1), 2, &[ItemChange::Position(20)])?);
         let mut walked = Vec::new();
-        for found in VisitPrepItem::visible_to(MEMBER).in_prep(w, 1, Some(1))? {
+        for found in VisitPrepItem::visible_to(UserId(MEMBER)).in_prep(w, ProfileId(1), Some(1))? {
             walked.push(found?.entry.id);
             if walked.len() == 1 {
-                assert!(writer.update(w, 1, 2, &[ItemChange::Private(false)])?);
+                assert!(writer.update(w, ProfileId(1), 2, &[ItemChange::Private(false)])?);
             }
         }
         assert_eq!(walked, [6, 3, 1]);
@@ -985,17 +1009,17 @@ fn a_place_out_of_range_is_refused() -> Done {
     let (_, store, db) = new_store("range")?;
     one_of_each(&store)?;
     let before = whole(&db)?;
-    let items = VisitPrepItem::visible_to(WRITER);
+    let items = VisitPrepItem::visible_to(UserId(WRITER));
     for place in [i64::MIN, -2, 2_147_483_647, i64::MAX] {
         let changed = write(&store, |w| {
-            items.update(w, 1, 1, &[ItemChange::Position(place)])
+            items.update(w, ProfileId(1), 1, &[ItemChange::Position(place)])
         });
         assert_eq!(changed, Err(StoreError::Constraint), "{place}");
     }
     assert_eq!(whole(&db)?, before);
     for place in [-1, 2_147_483_646] {
         write(&store, |w| {
-            assert!(items.update(w, 1, 1, &[ItemChange::Position(place)])?);
+            assert!(items.update(w, ProfileId(1), 1, &[ItemChange::Position(place)])?);
             Ok(())
         })?;
         let found = stored(&db, "visit_prep_items", "position", 1)?;
@@ -1024,21 +1048,27 @@ fn a_damaged_place_stops_nothing() -> Done {
         let body = kept("{}")?;
         // 3 the member's private one in the prep, 4 one in the general prep
         write(&store, |w| {
-            let member = VisitPrepItem::visible_to(MEMBER);
-            member.insert(w, 1, &item(None, true, MEMBER, &body))?;
+            let member = VisitPrepItem::visible_to(UserId(MEMBER));
+            member.insert(w, ProfileId(1), &item(None, true, MEMBER, &body))?;
             Ok(())
         })?;
         for id in [3, 4] {
             set(&db, "visit_prep_items", "position", id, damaged.clone())?;
         }
-        let items = VisitPrepItem::visible_to(WRITER);
-        let member = VisitPrepItem::visible_to(MEMBER);
+        let items = VisitPrepItem::visible_to(UserId(WRITER));
+        let member = VisitPrepItem::visible_to(UserId(MEMBER));
         write(&store, |w| {
             // after 1 and 2 in the prep, and first in the general one
-            assert_eq!(items.insert(w, 1, &item(Some(1), false, WRITER, &body))?, 5);
-            assert_eq!(items.insert(w, 1, &item(None, false, WRITER, &body))?, 6);
+            assert_eq!(
+                items.insert(w, ProfileId(1), &item(Some(1), false, WRITER, &body))?,
+                5
+            );
+            assert_eq!(
+                items.insert(w, ProfileId(1), &item(None, false, WRITER, &body))?,
+                6
+            );
             // its writer still reads it
-            assert!(member.get(w, 1, 3)?.is_some(), "{damaged:?}");
+            assert!(member.get(w, ProfileId(1), 3)?.is_some(), "{damaged:?}");
             assert_eq!(in_prep(w, Some(MEMBER), 1, Some(1))?.len(), 3);
             Ok(())
         })?;
@@ -1048,9 +1078,9 @@ fn a_damaged_place_stops_nothing() -> Done {
         }
         write(&store, |w| {
             // 7: one more of the member's, at a place that can be followed: it moves after 6, whatever 4 holds
-            let id = member.insert(w, 1, &item(Some(1), true, MEMBER, &body))?;
-            assert!(member.update(w, 1, id, &[ItemChange::Position(-1)])?);
-            assert!(items.remove_prep(w, 1, 1)?);
+            let id = member.insert(w, ProfileId(1), &item(Some(1), true, MEMBER, &body))?;
+            assert!(member.update(w, ProfileId(1), id, &[ItemChange::Position(-1)])?);
+            assert!(items.remove_prep(w, ProfileId(1), 1)?);
             let mine = in_prep(w, Some(MEMBER), 1, None)?;
             assert_eq!(mine.len(), 4, "{damaged:?}");
             Ok(())
@@ -1072,7 +1102,7 @@ fn a_new_item_keeps_all_that_is_said_of_it() -> Done {
     one_of_each(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        let items = VisitPrepItem::visible_to(WRITER);
+        let items = VisitPrepItem::visible_to(UserId(WRITER));
         let new = NewItem {
             created_name: "made é",
             created: 11,
@@ -1081,8 +1111,8 @@ fn a_new_item_keeps_all_that_is_said_of_it() -> Done {
             changed: Some(12),
             ..item(None, true, WRITER, &body)
         };
-        let id = items.insert(w, 1, &new)?;
-        let found = items.get(w, 1, id)?.expect("the item");
+        let id = items.insert(w, ProfileId(1), &new)?;
+        let found = items.get(w, ProfileId(1), id)?.expect("the item");
         assert_eq!((found.prep_id, found.private_to), (None, Some(WRITER)));
         let made = &found.entry.made;
         let said = (made.user, made.name.as_str(), made.at);
@@ -1108,7 +1138,7 @@ fn a_private_item_needs_its_writer() -> Done {
             ..item(None, true, WRITER, &body)
         };
         let made = write(&store, |w| {
-            VisitPrepItem::visible_to(reader).insert(w, 1, &new)
+            VisitPrepItem::visible_to(reader.map(UserId)).insert(w, ProfileId(1), &new)
         });
         assert_eq!(made, Err(StoreError::Constraint), "{reader:?} {writer:?}");
     };
@@ -1119,17 +1149,17 @@ fn a_private_item_needs_its_writer() -> Done {
     // the shared item is the writer's: another can't keep it to itself
     for reader in [Some(MEMBER), None] {
         let changed = write(&store, |w| {
-            let items = VisitPrepItem::visible_to(reader);
-            items.update(w, 1, 1, &[ItemChange::Private(true)])
+            let items = VisitPrepItem::visible_to(reader.map(UserId));
+            items.update(w, ProfileId(1), 1, &[ItemChange::Private(true)])
         });
         assert_eq!(changed, Err(StoreError::Constraint));
     }
     assert_eq!(whole(&db)?, before);
     write(&store, |w| {
-        let items = VisitPrepItem::visible_to(WRITER);
-        assert!(items.update(w, 1, 1, &[ItemChange::Private(true)])?);
+        let items = VisitPrepItem::visible_to(UserId(WRITER));
+        assert!(items.update(w, ProfileId(1), 1, &[ItemChange::Private(true)])?);
         assert_eq!(
-            items.get(w, 1, 1)?.expect("the item").private_to,
+            items.get(w, ProfileId(1), 1)?.expect("the item").private_to,
             Some(WRITER)
         );
         Ok(())
@@ -1143,14 +1173,14 @@ fn a_new_item_is_put_last_in_its_prep() -> Done {
     private_items(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        let items = VisitPrepItem::visible_to(WRITER);
+        let items = VisitPrepItem::visible_to(UserId(WRITER));
         // 4: after the member's private one, which the writer doesn't see
-        items.insert(w, 1, &item(Some(1), false, WRITER, &body))?;
+        items.insert(w, ProfileId(1), &item(Some(1), false, WRITER, &body))?;
         // 5, 6: each prep its own, the general one too
-        items.insert(w, 1, &item(None, false, WRITER, &body))?;
-        items.insert(w, 1, &item(None, false, WRITER, &body))?;
+        items.insert(w, ProfileId(1), &item(None, false, WRITER, &body))?;
+        items.insert(w, ProfileId(1), &item(None, false, WRITER, &body))?;
         // 7: and each profile
-        items.insert(w, 2, &item(None, false, WRITER, &body))?;
+        items.insert(w, ProfileId(2), &item(None, false, WRITER, &body))?;
         Ok(())
     })?;
     let places: Vec<i64> = items_stored(&db)?.iter().map(|item| item.2).collect();
@@ -1176,23 +1206,26 @@ fn a_prep_removed_leaves_others_private_items_in_the_general_one() -> Done {
     private_items(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        let member = VisitPrepItem::visible_to(MEMBER);
+        let member = VisitPrepItem::visible_to(UserId(MEMBER));
         // 4: a second of the member's, placed before its first; 5: one in the general prep
-        let id = member.insert(w, 1, &item(Some(1), true, MEMBER, &body))?;
-        assert!(member.update(w, 1, id, &[ItemChange::Position(0)])?);
-        member.insert(w, 1, &item(None, false, MEMBER, &body))?;
+        let id = member.insert(w, ProfileId(1), &item(Some(1), true, MEMBER, &body))?;
+        assert!(member.update(w, ProfileId(1), id, &[ItemChange::Position(0)])?);
+        member.insert(w, ProfileId(1), &item(None, false, MEMBER, &body))?;
         // 6: far down another profile's general prep, which has no part in the places of this one
-        let theirs = VisitPrepItem::visible_to(STRANGER);
-        let other = theirs.insert(w, 2, &item(None, false, STRANGER, &body))?;
-        assert!(theirs.update(w, 2, other, &[ItemChange::Position(50)])?);
+        let theirs = VisitPrepItem::visible_to(UserId(STRANGER));
+        let other = theirs.insert(w, ProfileId(2), &item(None, false, STRANGER, &body))?;
+        assert!(theirs.update(w, ProfileId(2), other, &[ItemChange::Position(50)])?);
         // and another profile moves nothing by naming this prep
-        assert!(!theirs.remove_prep(w, 2, 1)?);
-        assert_eq!(member.get(w, 1, 3)?.expect("there").prep_id, Some(1));
+        assert!(!theirs.remove_prep(w, ProfileId(2), 1)?);
+        assert_eq!(
+            member.get(w, ProfileId(1), 3)?.expect("there").prep_id,
+            Some(1)
+        );
         // 7: one the member shares in the prep, which goes with it
-        member.insert(w, 1, &item(Some(1), false, MEMBER, &body))?;
-        assert!(VisitPrepItem::visible_to(WRITER).remove_prep(w, 1, 1)?);
-        assert!(!VisitPrepItem::visible_to(WRITER).remove_prep(w, 1, 1)?);
-        assert!(visit_preps::get(w, 1, 1)?.is_none());
+        member.insert(w, ProfileId(1), &item(Some(1), false, MEMBER, &body))?;
+        assert!(VisitPrepItem::visible_to(UserId(WRITER)).remove_prep(w, ProfileId(1), 1)?);
+        assert!(!VisitPrepItem::visible_to(UserId(WRITER)).remove_prep(w, ProfileId(1), 1)?);
+        assert!(visit_preps::get(w, ProfileId(1), 1)?.is_none());
         Ok(())
     })?;
     let member = Some(MEMBER);
@@ -1213,7 +1246,7 @@ fn a_prep_removed_by_nobody_keeps_every_private_item() -> Done {
     let (_, store, db) = new_store("remove_prep_nobody")?;
     private_items(&store)?;
     write(&store, |w| {
-        assert!(VisitPrepItem::visible_to(None).remove_prep(w, 1, 1)?);
+        assert!(VisitPrepItem::visible_to(None).remove_prep(w, ProfileId(1), 1)?);
         Ok(())
     })?;
     assert_eq!(
@@ -1229,8 +1262,8 @@ fn leaving_a_profile_unshares_items() -> Done {
     private_items(&store)?;
     let body = kept("{}")?;
     write(&store, |w| {
-        let items = VisitPrepItem::visible_to(MEMBER);
-        items.insert(w, 1, &item(None, false, MEMBER, &body))?;
+        let items = VisitPrepItem::visible_to(UserId(MEMBER));
+        items.insert(w, ProfileId(1), &item(None, false, MEMBER, &body))?;
         Ok(())
     })?;
     db.execute_batch("DELETE FROM memberships WHERE user_id = 2 AND profile_id = 1")?;
@@ -1254,7 +1287,7 @@ fn an_account_removed_takes_its_private_items() -> Done {
         db.execute_batch("DELETE FROM users WHERE id = 1")?;
         read(&store, |r| {
             assert_eq!(seen(r, Some(MEMBER))?, [1, 3]);
-            let shared = VisitPrepItem::visible_to(None).get(r, 1, 1)?;
+            let shared = VisitPrepItem::visible_to(None).get(r, ProfileId(1), 1)?;
             let made = shared.expect("stays").entry.made;
             assert_eq!((made.user, made.name.as_str()), (None, "u"));
             Ok(())
@@ -1269,21 +1302,21 @@ fn debug_says_nothing_a_row_holds() -> Done {
     let (_, store, _db) = new_store("debug")?;
     private_items(&store)?;
     read(&store, |r| {
-        let found = VisitPrepItem::visible_to(WRITER)
-            .get(r, 1, 2)?
+        let found = VisitPrepItem::visible_to(UserId(WRITER))
+            .get(r, ProfileId(1), 2)?
             .expect("the item");
         assert_eq!(format!("{found:?}"), "VisitPrepItem");
         assert_eq!(format!("{:?}", found.entry), "Entry");
         assert_eq!(format!("{:?}", found.entry.made), "By");
         assert_eq!(
-            format!("{:?}", VisitPrepItem::visible_to(WRITER)),
+            format!("{:?}", VisitPrepItem::visible_to(UserId(WRITER))),
             "VisibleItems"
         );
-        let reminder = med_reminders::get(r, 1, 1)?.expect("the row");
+        let reminder = med_reminders::get(r, ProfileId(1), 1)?.expect("the row");
         assert_eq!(format!("{reminder:?}"), "MedReminder");
-        let plan = insurance_plans::get(r, 1, 1)?.expect("the row");
+        let plan = insurance_plans::get(r, ProfileId(1), 1)?.expect("the row");
         assert_eq!(format!("{plan:?}"), "InsurancePlan");
-        let request = records_requests::get(r, 1, 1)?.expect("the row");
+        let request = records_requests::get(r, ProfileId(1), 1)?.expect("the row");
         assert_eq!(format!("{request:?}"), "RecordsRequest");
         Ok(())
     })?;

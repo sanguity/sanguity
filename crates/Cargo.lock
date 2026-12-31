@@ -615,6 +615,7 @@ dependencies = [
  "sha2",
  "tar",
  "vault",
+ "zeroize",
 ]
 
 [[package]]

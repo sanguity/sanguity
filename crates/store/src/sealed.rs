@@ -54,13 +54,37 @@ pub trait Body: Sized {
     fn write(&self) -> Value;
 }
 
-/// A body whose type a later part brings: the JSON as read, written back compact
-#[derive(Debug, PartialEq)]
+/// A body whose type a later part brings: the JSON as read, written back compact. The `Debug` of this and of the three
+/// below names the type only: what they hold is a person's
+#[derive(PartialEq)]
 pub struct Kept(pub Value);
 
 /// [`Kept`], for the columns written with Python's default separators
-#[derive(Debug, PartialEq)]
+#[derive(PartialEq)]
 pub struct KeptSpaced(pub Value);
+
+/// [`Kept`], with what is outside ASCII written as `\u` escapes, as `json.dumps` does with no other word than
+/// `separators=(",", ":")`
+#[derive(PartialEq)]
+pub struct KeptAscii(pub Value);
+
+/// [`KeptSpaced`], with the same escapes: what `json.dumps` writes by default
+#[derive(PartialEq)]
+pub struct KeptSpacedAscii(pub Value);
+
+macro_rules! named_only {
+    ($($name:ident),+) => {
+        $(
+            impl fmt::Debug for $name {
+                fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    f.write_str(stringify!($name))
+                }
+            }
+        )+
+    };
+}
+
+named_only!(Kept, KeptSpaced, KeptAscii, KeptSpacedAscii);
 
 /// The table and column a value is sealed for
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -210,9 +234,9 @@ impl Body for String {
 
 /// A body that is the JSON as read
 macro_rules! kept {
-    ($name:ident, $style:ident) => {
+    ($name:ident, $style:expr) => {
         impl Body for $name {
-            const STYLE: Style = Style::$style;
+            const STYLE: Style = $style;
 
             fn read(v: Value) -> Result<Self, BadBody> {
                 Ok(Self(v))
@@ -225,8 +249,19 @@ macro_rules! kept {
     };
 }
 
-kept!(Kept, COMPACT);
-kept!(KeptSpaced, SPACED);
+/// JSON with what is outside ASCII escaped
+const fn escaped(compact: bool) -> Style {
+    Style::Json(json::Style {
+        ascii: true,
+        sort_keys: false,
+        compact,
+    })
+}
+
+kept!(Kept, Style::COMPACT);
+kept!(KeptSpaced, Style::SPACED);
+kept!(KeptAscii, escaped(true));
+kept!(KeptSpacedAscii, escaped(false));
 
 #[cfg(test)]
 #[path = "../tests/unit/sealed.rs"]
