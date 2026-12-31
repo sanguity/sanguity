@@ -1494,7 +1494,7 @@ class RustJobs(unittest.TestCase):
     def test_the_rust_job_runs_every_test_only_it_is_left_with(self):
         runs = [st.get("run") for st in self.jobs()["rust"]["steps"]]
         for command in ("python3 tests/test_pycompat_data.py", self.TABLES, "python3 tests/test_rust_parity.py",
-                        "python3 tests/test_rust_import.py"):
+                        "python3 tests/test_rust_import.py", "python3 tests/test_store_schema.py"):
             self.assertIn(command, runs)
         folder = os.path.join(changelog.ROOT, "tests")
         only = [f for f in os.listdir(folder)
@@ -1502,7 +1502,8 @@ class RustJobs(unittest.TestCase):
         self.assertGreater(len(only), 20)
         for f in only:
             self.assertTrue(f.startswith("test_table_")
-                            or f in ("test_pycompat_data.py", "test_rust_parity.py", "test_rust_import.py"), f)
+                            or f in ("test_pycompat_data.py", "test_rust_parity.py", "test_rust_import.py",
+                                     "test_store_schema.py"), f)
 
     def test_the_comparison_of_python_and_rust(self):
         for p in ("tools/parity.py", "tests/test_rust_parity.py"):
@@ -1592,7 +1593,8 @@ class RustJobs(unittest.TestCase):
                  ".rustfmt.toml", "clippy.toml", ".clippy.toml", ".github/workflows/x.yml", ".github/scripts/x.py",
                  ".github/codeql/x.yml", "tools/pycompat_tables/x.py", "tools/parity.py", "tests/test_rust_parity.py",
                  "server/x.py", "watch/receiver.py", "requirements.txt", "tests/test_pycompat_data.py",
-                 "tests/test_table_x.py", "tests/test_rust_import.py", "tools/recorder/x.py")
+                 "tests/test_table_x.py", "tests/test_rust_import.py", "tools/recorder/x.py", "tools/store_schema.py",
+                 "tests/test_store_schema.py")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
