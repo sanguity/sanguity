@@ -97,6 +97,7 @@ def _covers():
         "prints::export_party": "prints::Export::export_party",
         "prints::export_bundle": "prints::Export::export_bundle",
         "lookup::SourceKeys::hash": "lookup::SourceKeys::hash",
+        "lookup::SourceKeys::search": "lookup::SourceKeys::search",
         "lookup::DocumentBytes::of": "lookup::DocumentBytes::of",
         "lookup::CalendarIds::uid": "lookup::CalendarIds::uid",
         "lookup::CalendarIds::tag": "lookup::CalendarIds::tag",
@@ -478,6 +479,7 @@ def _generators():
             ["SameResult", "\x1e".join(sorted(m.c.choice(["a", "b", m.text()]).replace("\x1e", "") for _ in "ab"))],
             ["Look", "\x1e".join([m.c.choice(["event", "unit"]), *(m.text().replace("\x1e", "") for _ in "ab")])]]),
         "lookup::SourceKeys::hash": one("key"),
+        "lookup::SourceKeys::search": one("key"),
         "lookup::DocumentBytes::of": one("hexed"),
         "lookup::CalendarIds::uid": lambda m: [f"{m.c.choice([0, 1, 12, 10 ** 20])}|{m.word()}"],
         "lookup::CalendarIds::tag": one("key"),
@@ -630,6 +632,7 @@ def _direct():
         "medication::med_key": medications.med_key,
         "lookup::lookup": lookup,
         "lookup::SourceKeys::hash": lambda key: records._hash(records._key_secret(None), key),
+        "lookup::SourceKeys::search": lambda key: records.key_hashes(None, [key]).get(key),
         "lookup::DocumentBytes::of": lambda hexed: doc_sha.of_bytes(None, bytes.fromhex(hexed)),
         "lookup::CalendarIds::uid": lambda text: calendar._uid(calendar._uid_secret(None), *text.split("|", 1)),
         "lookup::CalendarIds::tag": lambda key: notify._refill_tag(None, key),
@@ -979,7 +982,7 @@ class _Cases:
 
 
 def _sealed_data(c, chance, crypto):
-    """Whole-sealed bytes, streams and fields: whole, damaged, of an unknown key, and from before encryption"""
+    """Whole-sealed bytes, streams and fields: whole, damaged, of an unknown key, and plain"""
     from server import atrest
     keys = {_kid(k): k for k in (CURRENT, OLDER)}
 
@@ -1003,31 +1006,32 @@ def _sealed_data(c, chance, crypto):
     streams = [blob for key in (CURRENT, OLDER) for blob in _altered(chance, stream(long, key), (18, 19, 35, 51))]
     streams += [stream(long, UNKNOWN), stream(b"", CURRENT), stream(long[:32], OLDER, 32), stream(long, CURRENT, 1)]
     for blob in whole + plain:
-        c.add("unseal", [blob.hex()], said(lambda b: _sha(crypto.unseal(b)), blob))
+        answer = said(lambda b: _sha(crypto.unseal(b)), blob)
+        c.add("unseal", [blob.hex()], answer if blob[:4] == crypto.MAGIC else "!notsealed")
         c.add("open", [blob.hex()], said(lambda b: _sha(crypto.unseal(b, keys=keys)), blob))
         c.add("needs", [blob.hex()], crypto.needs_resealing(blob))
     for blob in streams + plain + whole[:2]:
         c.add("stream", [c.file(blob)[1]], said(lambda b: _sha(b"".join(crypto._stream_chunks(io.BytesIO(b), keys))), blob))
-    # the Rust's strict ones refuse what isn't sealed, which Python takes as it is; its _or_plain ones take it too
+    # what isn't sealed, the Rust refuses where Python takes it as it is, but for the person's own export files,
+    # which alone go through "original": a sealed file is none of those
     sealed = lambda blob: blob[:4] in (crypto.MAGIC, crypto.STREAM)   # noqa: E731
     for blob in streams + whole + plain:
         ours, theirs = c.file(blob)
         answer = said(lambda _: _sha(crypto.read_file(ours)), blob)
-        c.add("file_or_plain", [theirs], answer)
+        c.add("original", [theirs], "!Sealed" if sealed(blob) else answer)
         c.add("file", [theirs], answer if sealed(blob) else "!notsealed")
     for blob in streams + whole + plain:   # key rotation: sealed again, or left as it was
-        for name in ("reseal", "reseal_or_plain"):
-            ours, theirs = c.file(blob)
-            if name == "reseal" and not sealed(blob):
-                c.add(name, [theirs], f"!notsealed:{_sha(blob)}")
-                continue
-            try:
-                atrest._reseal(ours, blob[:4] == crypto.STREAM)
-                now = _get(c.folder, os.path.basename(ours))
-                answer = f"{_sha(b''.join(crypto.iter_file(ours, keys={_kid(CURRENT): CURRENT})))}:{now[:4].decode()}"
-            except crypto.KeyError_ as e:
-                answer = f"{_kind(e, blob)}:{_sha(_get(c.folder, os.path.basename(ours)))}"
-            c.add(name, [theirs], answer)
+        ours, theirs = c.file(blob)
+        if not sealed(blob):
+            c.add("reseal", [theirs], f"!notsealed:{_sha(blob)}")
+            continue
+        try:
+            atrest._reseal(ours, blob[:4] == crypto.STREAM)
+            now = _get(c.folder, os.path.basename(ours))
+            answer = f"{_sha(b''.join(crypto.iter_file(ours, keys={_kid(CURRENT): CURRENT})))}:{now[:4].decode()}"
+        except crypto.KeyError_ as e:
+            answer = f"{_kind(e, blob)}:{_sha(_get(c.folder, os.path.basename(ours)))}"
+        c.add("reseal", [theirs], answer)
 
     text = "made-up \u00e9 " + str(chance.randrange(10 ** 9))
     good = crypto.FIELD + base64.b64encode(crypto._seal(text.encode(), CURRENT)).decode()
@@ -1046,7 +1050,6 @@ def _sealed_data(c, chance, crypto):
             answer = _kind(e, crypto.MAGIC + base64.b64decode(field[len(crypto.FIELD):]))
         except ValueError:   # not base64, or not text
             answer = "!damaged"
-        c.add("field_or_plain", [field], answer)
         c.add("field", [field], answer if field.startswith(crypto.FIELD) else "!notsealed")
         try:
             c.add("field_needs", [field], crypto.field_needs_resealing(field))
@@ -1222,7 +1225,18 @@ def _rows(copy):
     from server import medications, oop, records, unitchoices, uploads
     from server.importers import common
     add, each = copy.add, copy.each
-    open_ = lambda v: None if v is None else json.loads(crypto.dec(v))   # noqa: E731
+
+    def dec(value):
+        """crypto.dec of a sealed value; a plain one isn't read, and its row is counted so"""
+        if value is not None and not (isinstance(value, str) and value.startswith(crypto.FIELD)):
+            raise ValueError("not sealed")
+        return crypto.dec(value)
+
+    def sealed_file(path):
+        if not crypto.file_is_encrypted(path):
+            raise ValueError("not sealed")
+        return path
+    open_ = lambda v: None if v is None else json.loads(dec(v))   # noqa: E731
     text = lambda v: str(v or "")   # noqa: E731
     secret = records._key_secret(None)
 
@@ -1266,7 +1280,7 @@ def _rows(copy):
     each("results", "series_id, body", result)
 
     def catalogue(key, key_hash):
-        source_hash("lookup::SourceKeys::hash (doc_catalog.key_hash)", crypto.dec(key), key_hash)
+        source_hash("lookup::SourceKeys::hash (doc_catalog.key_hash)", dec(key), key_hash)
 
     each("doc_catalog", "key, key_hash", catalogue)
 
@@ -1280,18 +1294,18 @@ def _rows(copy):
     each("doc_links", "body, doc_hash, rec_hash", link)
 
     def edit(t, key, other, other_key):
-        target("marks::edit_target (edits.target)", "marks::edit_target", crypto.dec(key), t, edits.target_hash)
+        target("marks::edit_target (edits.target)", "marks::edit_target", dec(key), t, edits.target_hash)
         if other_key is not None:
-            target("marks::edit_target (edits.other)", "marks::edit_target", crypto.dec(other_key), other,
+            target("marks::edit_target (edits.other)", "marks::edit_target", dec(other_key), other,
                    edits.target_hash)
 
     each("edits", "target, target_key, other, other_key", edit)
     each("cost_marks", "target, target_key",
-         lambda t, key: target("marks::cost_mark (cost_marks.target)", "marks::cost_mark", crypto.dec(key), t,
+         lambda t, key: target("marks::cost_mark (cost_marks.target)", "marks::cost_mark", dec(key), t,
                                oop.target_hash))
 
     def pair(stored, a, b):
-        a, b = crypto.dec(a), crypto.dec(b)
+        a, b = dec(a), dec(b)
         add("marks::pair_hash (same_results.pair)", "marks::pair_hash", [a, b],
             lambda: crossmatch.pair_hash(a, b), stored)
 
@@ -1329,17 +1343,17 @@ def _rows(copy):
     each("look_marks", "target, value", answered)
 
     def document(path, sha):
-        real = _in_copy(copy.root, crypto.dec(path))
+        real = _in_copy(copy.root, dec(path))
         if not real:   # an install may name a file outside its data folder: nothing outside the copy is read
             copy.outside += 1
             return
-        add("lookup::DocumentBytes::of (documents.sha)", "copy::document_sha", [real],
+        add("lookup::DocumentBytes::of (documents.sha)", "copy::document_sha", [sealed_file(real)],
             lambda: _or_refused(doc_sha.of_file(None, real)), sha or None)
 
     each("documents", "path, sha", document)
 
     def upload_file(upload, stored, path):
-        rel = crypto.dec(path)
+        rel = dec(path)
         # the data key that was current when the file came: any of the key file's
         def named(key):
             crypto.keyring.hand_over([key])
@@ -1404,7 +1418,7 @@ def _rows(copy):
             if not path or not name.endswith((".json", ".json.gz")):
                 continue
             try:
-                data = crypto.read_file(path)
+                data = crypto.read_file(sealed_file(path))
                 found = list(recordings(json.loads(gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data)))
                 for e in found:
                     kind = "ecg" if e.get("type") == "ecg" else "rhythm"

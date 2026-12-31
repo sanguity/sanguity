@@ -1,8 +1,8 @@
 //! The phone backup's keys, as `server/phone_backup.py` writes and takes them.
 //!
-//! The file is the sealed archive (an off-site copy's form, `offsite.rs`, under a key of the file's own), then the keys'
-//! part, its length in 4 bytes, big end first, and `SGPHONE2`. The part is a byte for its kind, then the body, or for a
-//! file with a password 16 bytes of salt and the body sealed under Argon2id of the password.
+//! The file is the sealed archive (an off-site copy's form, `offsite.rs`, under a key of the file's own), then the
+//! keys' part, its length in 4 bytes, big end first, and `SGPHONE2`. The part is a byte for its kind, then the body, or
+//! for a file with a password 16 bytes of salt and the body sealed under Argon2id of the password.
 //!
 //! What can't be cleared, beside what `key.rs` names: the buffers of the JSON reader and of NFC, and what the argon2
 //! crate holds but for its memory.
@@ -228,9 +228,10 @@ fn read_body(body: &[u8], password: Option<Secret>) -> Result<PhoneKeys, PhoneEr
     held().ok_or(PhoneError::Damaged)
 }
 
-/// What a file is by its last 12 bytes, or all of one that is shorter. `NotOurs` is for a file without the mark: one that
-/// begins as a sealed stream, or is empty, was cut short. A length above [`MOST`] is `Damaged`, so that no more is read
-/// for a keys' part; the one a `Version2` says is still the file's own word, for the caller to hold to the file's size.
+/// What a file is by its last 12 bytes, or all of one that is shorter. `NotOurs` is for a file without the mark: one
+/// that begins as a sealed stream, or is empty, was cut short. A length above [`MOST`] is `Damaged`, so that no more is
+/// read for a keys' part; the one a `Version2` says is still the file's own word, for the caller to hold to the file's
+/// size.
 pub fn trailer(tail: &[u8]) -> Result<Trailer, PhoneError> {
     match mark_of(tail) {
         Trailer::Version2 { keys_len }

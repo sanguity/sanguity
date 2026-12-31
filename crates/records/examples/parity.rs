@@ -240,6 +240,7 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
             gave(lookup::lookup(&held.pepper, label, text(1)?.as_bytes()))
         }
         "lookup::SourceKeys::hash" => gave(SourceKeys::from(&held.pepper).hash(text(0)?)),
+        "lookup::SourceKeys::search" => optional(SourceKeys::from(&held.pepper).search(text(0)?)),
         "lookup::DocumentBytes::of" => {
             let bytes = unhex(text(0)?)?;
             or_refused(DocumentBytes::from(&held.pepper).of(bytes.as_slice()))
@@ -601,7 +602,7 @@ fn sealed(pepper: &Pepper, name: &str, args: &[Value]) -> Option<Said> {
         "field_needs" => truth(seal::field_needs_resealing(&both, text(0)?)),
         "stream" => hashed(streamed_from(Path::new(text(0)?), &both)),
         "file" => hashed(stream::read_file(Path::new(text(0)?), &both, u64::MAX)),
-        "original" => hashed(stream::read_original(Path::new(text(0)?), &both, u64::MAX)),
+        "original" => hashed(stream::read_original(Path::new(text(0)?), u64::MAX)),
         "reseal" => {
             let path = Path::new(text(0)?);
             let resealed = stream::reseal_file(path, &both, u64::MAX);
@@ -729,12 +730,17 @@ fn ring(keys: Vec<DataKey>) -> io::Result<Keyring> {
     Keyring::handed_over(keys).map_err(failed)
 }
 
-fn streamed(data: &[u8], key: &DataKey) -> io::Result<Vec<u8>> {
-    stream::sealed(Vec::new(), key, |to| {
+/// The stream of `data` under `key`, written to a file in `dir` that is taken away again
+fn streamed(dir: &Path, data: &[u8], key: DataKey) -> io::Result<Vec<u8>> {
+    let path = dir.join("streamed.bin");
+    stream::write_stream(&path, &ring(vec![key])?, |to| {
         // in pieces that don't fall on the chunks' ends
         data.chunks(100_003).try_for_each(|piece| to.write(piece))
     })
-    .map_err(|error: VaultError| failed(error))
+    .map_err(|error: VaultError| failed(error))?;
+    let stream = fs::read(&path)?;
+    fs::remove_file(&path)?;
+    Ok(stream)
 }
 
 fn seal_all(dir: &Path) -> io::Result<()> {
@@ -746,7 +752,7 @@ fn seal_all(dir: &Path) -> io::Result<()> {
             format!("sge-{size}.bin"),
             &seal::seal(&current(), &data).map_err(failed)?,
         )?;
-        put(format!("sgs-{size}.bin"), &streamed(&data, &current())?)?;
+        put(format!("sgs-{size}.bin"), &streamed(dir, &data, current())?)?;
         stream::write_file(&dir.join(format!("file-{size}.bin")), &both, &data).map_err(failed)?;
         // made from a source that is taken away again: Python reads every file left here
         let source = dir.join(format!("source-{size}.bin"));
@@ -760,7 +766,7 @@ fn seal_all(dir: &Path) -> io::Result<()> {
                 format!("sgeold-{size}.bin"),
                 seal::seal(&older(), &data).map_err(failed)?,
             ),
-            (format!("sgsold-{size}.bin"), streamed(&data, &older())?),
+            (format!("sgsold-{size}.bin"), streamed(dir, &data, older())?),
         ] {
             let path = dir.join(&name);
             put(name, &sealed)?;

@@ -297,7 +297,8 @@ impl Passwords {
     }
 
     /// Whether `typed` is the password `stored` was made from. `None`, for no account or no password set, a text that
-    /// isn't a hash and a hash of costs above today's are each `No`, after the work of a check at today's costs.
+    /// isn't a hash and a hash of costs above today's are each `No`, after the work of a check at today's costs; so is
+    /// a wrong password for a hash of costs below today's, after its own.
     #[must_use = "the answer says whether the password is the one"]
     pub fn check(&self, stored: Option<&str>, typed: &str) -> Result<Checked, PasswordError> {
         // the hash to compare with, and whether it was made with the pepper
@@ -316,26 +317,29 @@ impl Passwords {
         let secret = secret.as_ref().map_or(typed, |peppered| peppered.as_str());
         let _turn = self.turn()?;
         let Some((Stored { costs, salt, hash }, _)) = held else {
-            let mut out = Zeroizing::new([0; HASH_LEN]);
-            argon2id(
-                secret.as_bytes(),
-                &[0; SALT_LEN],
-                CURRENT,
-                out.as_mut_slice(),
-            )
-            .map_err(PasswordError::Failed)?;
-            // nothing reads the hash, and it is still to be made
-            black_box(out);
+            no_account_work(secret.as_bytes())?;
             return Ok(Checked::No);
         };
         let mut out = Zeroizing::new(vec![0; hash.len()]);
         argon2id(secret.as_bytes(), &salt, costs, &mut out).map_err(PasswordError::Failed)?;
-        Ok(if same(&out, &hash) {
-            Checked::Yes
-        } else {
-            Checked::No
-        })
+        if same(&out, &hash) {
+            return Ok(Checked::Yes);
+        }
+        // a hash of lower costs took less than the work of no account, which is done too
+        if costs != CURRENT {
+            no_account_work(secret.as_bytes())?;
+        }
+        Ok(Checked::No)
     }
+}
+
+/// The work of a check where there is no account: a hash at today's costs, of a made-up salt
+fn no_account_work(secret: &[u8]) -> Result<(), PasswordError> {
+    let mut out = Zeroizing::new([0; HASH_LEN]);
+    argon2id(secret, &[0; SALT_LEN], CURRENT, out.as_mut_slice()).map_err(PasswordError::Failed)?;
+    // nothing reads the hash, and it is still to be made
+    black_box(out);
+    Ok(())
 }
 
 impl Drop for Turn<'_> {
@@ -437,8 +441,8 @@ fn salted_mac(pepper: &Pepper, salt: &[u8], plain: &[u8]) -> String {
 }
 
 /// How a new recovery code is stored: `h1:`, a salt, and HMAC-SHA256(pepper, salt and code). A code with a letter
-/// outside ASCII is refused as `Damaged`, the nearest of the vault's errors: nothing was decrypted, and no code Sanguity
-/// makes has one.
+/// outside ASCII is refused as `Damaged`, the nearest of the vault's errors: nothing was decrypted, and no code
+/// Sanguity makes has one.
 pub fn recovery_hash(pepper: &Pepper, code: &str) -> Result<String, VaultError> {
     let plain = plain(code).ok_or(VaultError::Damaged)?;
     let salt = random::<16>()?;

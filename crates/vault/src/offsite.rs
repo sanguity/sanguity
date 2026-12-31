@@ -1,6 +1,7 @@
 //! Off-site copies and the recovery phrase, as `server/offsite.py` makes and takes them.
 //!
-//! A copy is a stream (`stream.rs`) of chunks of 1 MiB under the data key's outer key, written by [`seal_copy`]. The key envelope is a sealed value (`seal.rs`) of the data keys, under scrypt of
+//! A copy is a stream (`stream.rs`) of chunks of 1 MiB under the data key's outer key, written by [`seal_copy`]. The
+//! key envelope is a sealed value (`seal.rs`) of the data keys, under scrypt of
 //! the phrase's 16 bytes.
 //!
 //! What can't be cleared, beside what `key.rs` names: scrypt's working memory and HKDF's extracted key, which their
@@ -23,6 +24,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::base;
 use crate::error::VaultError;
+use crate::file;
 use crate::key::{DataKey, KeyId, Keyring};
 use crate::seal;
 use crate::stream::{self, CHUNK, Opener, Sealer};
@@ -480,9 +482,9 @@ pub enum CopyError {
     Io(ErrorKind),
     /// The system gave no random bytes, for a copy being sealed
     NoRandom,
-    /// What was written is still at `dest` with `.part` after it, as it couldn't be removed: the caller has to see to it.
-    /// Of a copy being opened, that part is readable. Should the removal fail once the file is in place, `dest` holds it
-    /// too.
+    /// What was written is still at `dest` with `.part` after it, as it couldn't be removed: the caller has to see to
+    /// it. Of a copy being opened, that part is readable. Should the removal fail once the file is in place, `dest`
+    /// holds it too.
     PartLeft(Cause),
 }
 
@@ -517,19 +519,19 @@ fn failed(error: io::Error) -> CopyError {
     CopyError::Io(error.kind())
 }
 
-/// Opens the off-site copy at `src` into `dest`, the backup it holds (mode 600), and gives the id of the outer key it was
-/// sealed under. `data_keys` are those to try.
+/// Opens the off-site copy at `src`, an ordinary file, into `dest`, the backup it holds (mode 600), and gives the id of
+/// the outer key it was sealed under. `data_keys` are those to try.
 ///
 /// What is opened goes to `dest` with `.part` after it, which becomes `dest` only once the last chunk has passed its
 /// check; a failure leaves neither, or says so (`PartLeft`). A file already at either name is left as it is (`Exists`),
-/// and so is one made at `dest` while this runs, where the file system has hard links; where it has none, one made in the
-/// instant before the rename is replaced.
+/// and so is one made at `dest` while this runs, where the file system has hard links; where it has none, one made in
+/// the instant before the rename is replaced.
 pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyId, CopyError> {
     // a link that leads nowhere is there too
     if dest.symlink_metadata().is_ok() {
         return Err(CopyError::Exists);
     }
-    let mut from = File::open(src).map_err(failed)?;
+    let mut from = source(src)?;
     let mut head = Vec::with_capacity(STREAM_HEAD);
     (&mut from)
         .take(19)
@@ -572,6 +574,13 @@ pub fn open_copy(src: &Path, dest: &Path, data_keys: &[&DataKey]) -> Result<KeyI
     })
 }
 
+/// What is read, opened: an ordinary file, and no link
+fn source(path: &Path) -> Result<File, CopyError> {
+    file::ordinary(path, OpenOptions::new().read(true), false)
+        .map_err(failed)?
+        .ok_or(CopyError::NotAFile)
+}
+
 /// `dest` with `.part` after it
 fn part_of(dest: &Path) -> PathBuf {
     let mut name = OsString::from(dest);
@@ -611,18 +620,18 @@ fn settle(written: Result<(), CopyError>, part: &Path, dest: &Path) -> Result<()
     Err(error)
 }
 
-/// Seals the backup at `src` as an off-site copy at `dest` (mode 600), under the outer key of `data_key`, and gives that
-/// key's id.
+/// Seals the backup at `src` as an off-site copy at `dest` (mode 600), under the outer key of `data_key`, and gives
+/// that key's id.
 ///
-/// As [`open_copy`] does, it writes `dest` with `.part` after it first, which becomes `dest` only once all of it is on
-/// the disk, and leaves a file already at either name as it is (`Exists`). Whether `src` is named as a backup is the
-/// caller's.
+/// The caller gives a folder of its own for the copy. As [`open_copy`] does, this writes `dest` with `.part` after it
+/// first, which becomes `dest` only once all of it is on the disk, and leaves a file already at either name as it is
+/// (`Exists`). `src` is an ordinary file, and whether it is named as a backup is the caller's.
 pub fn seal_copy(src: &Path, dest: &Path, data_key: &DataKey) -> Result<KeyId, CopyError> {
     // a link that leads nowhere is there too
     if dest.symlink_metadata().is_ok() {
         return Err(CopyError::Exists);
     }
-    let mut from = File::open(src).map_err(failed)?;
+    let mut from = source(src)?;
     let OuterKey(key) = outer_key(data_key);
     let part = part_of(dest);
     let out = new_file(&part)?;

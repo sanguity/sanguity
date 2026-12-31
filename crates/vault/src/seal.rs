@@ -1,7 +1,8 @@
 //! Small sealed values, as `server/crypto.py` writes them: `SGE1`, then the key's id (4), a nonce (12), the AES-256-GCM
 //! text and its tag (16), with no associated data; and `enc:1:` fields, the base64 of the same without its magic.
 
-use aes_gcm::aead::{Aead, KeyInit};
+use aes_gcm::aead::inout::InOutBuf;
+use aes_gcm::aead::{Aead, AeadInOut, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
 use zeroize::Zeroize;
 
@@ -46,6 +47,48 @@ fn open_body(ring: &Keyring, body: &[u8]) -> Result<Vec<u8>, VaultError> {
     .ok_or(VaultError::Damaged)
 }
 
+/// Seals a value sealed whole again under the current key, with a new nonce, where it lies: no other copy of the value
+/// or its plaintext is made
+pub(crate) fn reseal_in_place(ring: &Keyring, sealed: &mut [u8]) -> Result<(), VaultError> {
+    let (magic, rest) = sealed
+        .split_first_chunk_mut::<4>()
+        .ok_or(VaultError::NotSealed)?;
+    if magic != MAGIC {
+        return Err(VaultError::NotSealed);
+    }
+    let (id, rest) = rest
+        .split_first_chunk_mut::<4>()
+        .ok_or(VaultError::Damaged)?;
+    let mut keys = ring.get(KeyId(*id)).peekable();
+    keys.peek().ok_or(VaultError::UnknownKey)?;
+    let (nonce, rest) = rest
+        .split_first_chunk_mut::<12>()
+        .ok_or(VaultError::Damaged)?;
+    let (text, tag) = rest
+        .split_last_chunk_mut::<16>()
+        .ok_or(VaultError::Damaged)?;
+    let old = Nonce::from(*nonce);
+    // a key that doesn't open it leaves it as it was: aes-gcm checks the tag before it decrypts
+    keys.find(|key| {
+        let cipher = Aes256Gcm::new(key.bytes().into());
+        let buffer = InOutBuf::from(&mut *text);
+        cipher
+            .decrypt_inout_detached(&old, &[], buffer, &(*tag).into())
+            .is_ok()
+    })
+    .ok_or(VaultError::Damaged)?;
+    let key = ring.current();
+    getrandom::fill(nonce).map_err(|_| VaultError::NoRandom)?;
+    let cipher = Aes256Gcm::new(key.bytes().into());
+    let buffer = InOutBuf::from(&mut *text);
+    let new = cipher
+        .encrypt_inout_detached(&Nonce::from(*nonce), &[], buffer)
+        .map_err(|_| VaultError::TooLarge)?;
+    tag.copy_from_slice(&new);
+    *id = key.id().0;
+    Ok(())
+}
+
 pub fn seal(key: &DataKey, data: &[u8]) -> Result<Vec<u8>, VaultError> {
     sealed_after(MAGIC, key, data)
 }
@@ -70,7 +113,8 @@ fn field_body(encoded: &str) -> Option<Vec<u8>> {
         .then(|| base::decode_lenient(encoded.as_bytes()))?
 }
 
-/// A sealed field's plaintext; text without the prefix is refused
+/// A sealed field's plaintext; text without the prefix is refused (`NotSealed`). A caller that meets a plain value
+/// leaves it as it is and counts it.
 pub fn open_field(ring: &Keyring, text: &str) -> Result<String, VaultError> {
     let encoded = text.strip_prefix(FIELD).ok_or(VaultError::NotSealed)?;
     let body = field_body(encoded).ok_or(VaultError::Damaged)?;

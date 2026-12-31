@@ -1,12 +1,15 @@
 //! The key file on disk, loaded, made and added to as `server/crypto.py` does: its text is [`Keyring::parse`]'s. Every
 //! buffer here that holds the file is cleared when dropped; what else can't be cleared is said in [`crate::key`]. A key
-//! file is read where it is an ordinary file, or a link to one.
+//! file is read where it is an ordinary file, or a link to one. Another process's lock on it is waited for some
+//! seconds, and then the call ends with [`VaultError::Held`].
 
 use std::ffi::OsString;
-use std::fs::{self, File, OpenOptions, Permissions};
+use std::fs::{self, File, OpenOptions, Permissions, TryLockError};
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
 use zeroize::Zeroizing;
 
@@ -20,6 +23,19 @@ const HEAD: &str = "# Sanguity's encryption key. Back this file up somewhere oth
                     # records, documents and backups can't be read. One key per line; the first one encrypts.\n";
 /// A new file is its owner's alone
 const MODE: u32 = 0o600;
+
+/// How a lock another process holds is waited for: tried again after each `pause`, `tries` times
+#[derive(Clone, Copy)]
+struct Wait {
+    pause: Duration,
+    tries: u32,
+}
+
+/// 10 seconds in all
+const WAIT: Wait = Wait {
+    pause: Duration::from_millis(50),
+    tries: 200,
+};
 
 /// Whether a new key's place in the key file is on disk yet
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,19 +57,52 @@ pub enum Made {
     New(Added),
 }
 
-/// The keys of the key file at `path`, a link there followed
+/// The keys of the key file at `path`, a link there followed. It is read under a shared lock, so after whoever is
+/// writing it; where it can't be locked, as it is. What was read is written through to disk before its keys are given,
+/// so that none is used before it is there.
 pub fn load(path: &Path) -> Result<Keyring, VaultError> {
-    let mut file = open(path)?;
-    Keyring::parse(&read(&mut file)?)
+    load_synced(path, &File::sync_all, WAIT)
 }
 
-/// Make a key file with one new key (mode 600); true if it made one. A file with anything in it is kept; an empty one
-/// holds no key (a first start stopped before it wrote the key), so it gets one. Two starts at once end with one key:
-/// the second waits, and keeps the first's. A link isn't written through. `own` gives the file to the user who reads
-/// it, before the key is in it: a start stopped in between leaves it empty, never a key its reader can't open. A file
-/// that can't be written through to disk is emptied while its lock is held, and the next start makes a new one.
+/// [`load`], the file written through to disk by `sync`
+fn load_synced(
+    path: &Path,
+    sync: &dyn Fn(&File) -> io::Result<()>,
+    wait: Wait,
+) -> Result<Keyring, VaultError> {
+    let mut file = open(path)?;
+    share(&file, wait)?;
+    let text = read(&mut file)?;
+    written_through(&file, sync)?;
+    Keyring::parse(&text)
+}
+
+/// A key file that was read, written through to disk. A file system that has no sync (`InvalidInput`, `Unsupported`,
+/// and `PermissionDenied` on some SMB mounts) has nothing to write.
+fn written_through(file: &File, sync: &dyn Fn(&File) -> io::Result<()>) -> Result<(), VaultError> {
+    match sync(file) {
+        Err(error)
+            if !matches!(
+                error.kind(),
+                ErrorKind::PermissionDenied | ErrorKind::InvalidInput | ErrorKind::Unsupported
+            ) =>
+        {
+            Err(failed(error))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Make a key file with one new key (mode 600), and say whether it did. A file with anything in it is kept; an empty
+/// one holds no key (a first start stopped before it wrote the key), so it gets one. Two starts at once end with one
+/// key: the second waits, and keeps the first's. A link isn't written through. `own` gives the file to the user who
+/// reads it, before the key is in it: a start stopped in between leaves it empty, never a key its reader can't open.
+/// Where that fails, or no key can be drawn, or the file can't be written through to disk, it is left empty while its
+/// lock is held, and the next start makes a new one; where it can't be locked, it is removed. A file that is kept is
+/// read after whoever is writing it, and written through to disk. `own` is called while the file is locked, so it must
+/// not load it.
 pub fn make(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<Made, VaultError> {
-    make_synced(path, own, &File::sync_all, &folder_synced, &locked)
+    make_synced(path, own, &File::sync_all, &folder_synced, &locked, WAIT)
 }
 
 /// [`make`], the new file written through to disk by `sync`
@@ -61,11 +110,14 @@ fn make_synced(
     path: &Path,
     own: &dyn Fn(&Path) -> io::Result<()>,
     sync: &dyn Fn(&File) -> io::Result<()>,
-    _sync_folder: &dyn Fn(&Path) -> io::Result<()>,
-    _lock: &dyn Fn(&File) -> bool,
+    sync_folder: &dyn Fn(&Path) -> io::Result<()>,
+    lock: &dyn Fn(&File, Wait) -> Result<bool, VaultError>,
+    wait: Wait,
 ) -> Result<Made, VaultError> {
-    if fs::metadata(path).is_ok_and(|there| there.len() > 0 || !there.is_file()) {
-        return Ok(Made::Kept);
+    match fs::metadata(path) {
+        Ok(there) if !there.is_file() => return Ok(Made::Kept),
+        Ok(there) if there.len() > 0 && kept(path, sync, wait)? => return Ok(Made::Kept),
+        _ => {}
     }
     fs::create_dir_all(folder(path)).map_err(failed)?;
     let (mut file, new) = match create(path) {
@@ -82,7 +134,8 @@ fn make_synced(
         },
         Err(error) => return Err(failed(error)),
     };
-    if !locked(&file) && !new {
+    let held = lock(&file, wait)?;
+    if !held && !new {
         return Ok(Made::Kept); // another start may be writing its key into it
     }
     let there = file.metadata().map_err(failed)?;
@@ -93,25 +146,55 @@ fn make_synced(
         file.set_permissions(Permissions::from_mode(MODE))
             .map_err(failed)?;
     }
-    own(path).map_err(failed)?;
-    let key = new_key()?;
-    let text = Zeroizing::new([HEAD.as_bytes(), key.as_bytes(), b"\n"].concat());
-    if let Err(error) = file.write_all(&text) {
-        // part of a key file would be kept for ever
-        emptied(&file);
-        return Err(failed(error));
-    }
-    // on disk before anything is sealed with it
-    if let Err(error) = sync(&file) {
-        emptied(&file);
-        return Err(failed(error));
+    let filled = own(path).map_err(failed).and_then(|()| {
+        let key = new_key()?;
+        let text = Zeroizing::new([HEAD.as_bytes(), key.as_bytes(), b"\n"].concat());
+        // on disk before anything is sealed with it
+        file.write_all(&text)
+            .and_then(|()| sync(&file))
+            .map_err(failed)
+    });
+    if let Err(error) = filled {
+        // part of a key file would be kept for ever. Without a lock, an empty one is another start's to fill.
+        if held {
+            emptied(&file);
+        } else {
+            match fs::remove_file(path) {
+                Ok(()) | Err(_) => {} // weakened: the first error is the one to tell
+            }
+        }
+        return Err(error);
     }
     drop(file);
-    // as in Python, a new file whose folder won't sync is made all the same
-    match folder_synced(path) {
-        Ok(()) | Err(_) => {} // weakened: the key is on disk, under a name a folder may not take a sync for
+    Ok(Made::New(added(sync_folder(path))))
+}
+
+/// Whether the file at `path`, which has something in it, is one to keep: read again under a shared lock, as whoever
+/// wrote it may have taken it back, and written through to disk. One that can't be opened is kept, for `load` to say.
+fn kept(
+    path: &Path,
+    sync: &dyn Fn(&File) -> io::Result<()>,
+    wait: Wait,
+) -> Result<bool, VaultError> {
+    let file = match file::ordinary(path, OpenOptions::new().read(true), true) {
+        Ok(Some(file)) => file,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(false),
+        Ok(None) | Err(_) => return Ok(true), // weakened: what is there is kept, and loading it says what is wrong
+    };
+    share(&file, wait)?;
+    if file.metadata().map_err(failed)?.len() == 0 {
+        return Ok(false);
     }
-    Ok(Made::New(Added::Safely))
+    written_through(&file, sync)?;
+    Ok(true)
+}
+
+/// What a folder's sync says of a new key
+fn added(synced: io::Result<()>) -> Added {
+    match synced {
+        Ok(()) => Added::Safely,
+        Err(_) => Added::NotYetOnDisk, // weakened: the new key is in use; the caller is told what isn't done
+    }
 }
 
 /// Empties a key file that didn't come to disk whole, so that the next start fills it
@@ -126,17 +209,17 @@ fn emptied(file: &File) {
 /// disk: stopped part-way, the old one is still there. Refused, with the key file unchanged, where it doesn't open, or
 /// where rewriting it would change which keys it holds. A call that fails removes the `.tmp` it made.
 ///
-/// One rotation waits for another, **without limit** while another process holds the lock: a command line should say
-/// so first. Where the file can't be locked, a `.tmp` that is there may be another rotation's, half written, so it is
-/// left and the call refused ([`VaultError::LeftoverFile`]); what is renamed is then only what this call wrote, as long
-/// as no other rotation of the file has the lock. With the lock, a `.tmp` that is there was left by a stop and goes.
+/// One rotation waits some seconds for another that holds the lock, and then ends with [`VaultError::Held`]. Where the
+/// file can't be locked, a `.tmp` that is there may be another rotation's, half written, so it is left and the call
+/// refused ([`VaultError::LeftoverFile`]); what is renamed is then only what this call wrote, as long as no other
+/// rotation of the file has the lock. With the lock, a `.tmp` that is there was left by a stop and goes.
 ///
 /// Where the folder's own sync fails after the rename, the new key is in use all the same, and the call says so
 /// ([`Added::NotYetOnDisk`]).
 ///
 /// As in Python, a link at `path` is replaced by a file of its own, and its target keeps the old keys.
 pub fn add(path: &Path, own: &dyn Fn(&Path) -> io::Result<()>) -> Result<Added, VaultError> {
-    add_synced(path, own, &folder_synced, &new_key)
+    add_synced(path, own, &folder_synced, &new_key, WAIT)
 }
 
 /// [`add`], the folder written through to disk by `sync`
@@ -145,8 +228,9 @@ fn add_synced(
     own: &dyn Fn(&Path) -> io::Result<()>,
     sync: &dyn Fn(&Path) -> io::Result<()>,
     draw: &dyn Fn() -> Result<Zeroizing<String>, VaultError>,
+    wait: Wait,
 ) -> Result<Added, VaultError> {
-    let (file, had) = open_locked(path)?;
+    let (file, had) = open_locked(path, wait)?;
     // the file holds the lock until the end
     add_to(path, own, had.then_some(file), sync, draw)
 }
@@ -157,7 +241,7 @@ fn add_to(
     own: &dyn Fn(&Path) -> io::Result<()>,
     mut locked_file: Option<File>,
     sync: &dyn Fn(&Path) -> io::Result<()>,
-    _draw: &dyn Fn() -> Result<Zeroizing<String>, VaultError>,
+    draw: &dyn Fn() -> Result<Zeroizing<String>, VaultError>,
 ) -> Result<Added, VaultError> {
     let mut tmp = OsString::from(path);
     tmp.push(".tmp");
@@ -179,7 +263,7 @@ fn add_to(
         ErrorKind::AlreadyExists if locked_file.is_none() => VaultError::LeftoverFile,
         _ => failed(error),
     })?;
-    let done = replace(path, &tmp, file, own, checked);
+    let done = replace(path, &tmp, file, own, checked, draw);
     if done.is_err() {
         // all the old keys may be in it
         match fs::remove_file(&tmp) {
@@ -187,10 +271,7 @@ fn add_to(
         }
     }
     done?;
-    Ok(match sync(path) {
-        Ok(()) => Added::Safely,
-        Err(_) => Added::NotYetOnDisk, // weakened: the new key is in use; the caller is told what isn't done
-    })
+    Ok(added(sync(path)))
 }
 
 /// Write the new key file into `file`, which is `tmp`, and rename it over `path`
@@ -200,6 +281,7 @@ fn replace(
     mut file: File,
     own: &dyn Fn(&Path) -> io::Result<()>,
     checked: Option<Zeroizing<Vec<u8>>>,
+    draw: &dyn Fn() -> Result<Zeroizing<String>, VaultError>,
 ) -> Result<(), VaultError> {
     // without the lock the file is read only now that the `.tmp` is ours: no key another rotation added is missed
     let text = match checked {
@@ -208,7 +290,7 @@ fn replace(
     };
     own(tmp).map_err(failed)?;
 
-    let new = new_key()?;
+    let new = unused_key(&text, draw)?;
     let lines = lines(&text, ends_in_python);
     let (comments, keys): (Vec<&[u8]>, Vec<&[u8]>) =
         lines.iter().partition(|line| is_comment(line));
@@ -222,6 +304,22 @@ fn replace(
     file.sync_all().map_err(failed)?;
     drop(file);
     fs::rename(tmp, path).map_err(failed)
+}
+
+/// A key drawn until its id is none of those in the file's `text`, so that what each key seals says which it was
+fn unused_key(
+    text: &[u8],
+    draw: &dyn Fn() -> Result<Zeroizing<String>, VaultError>,
+) -> Result<Zeroizing<String>, VaultError> {
+    let had = key_ids(&lines(text, ends_in_python))?;
+    // bounded: random keys don't share an id 8 times over
+    for _ in 0..8 {
+        let key = draw()?;
+        if !had.contains(&Keyring::parse(key.as_bytes())?.current().id()) {
+            return Ok(key);
+        }
+    }
+    Err(VaultError::NoRandom)
 }
 
 /// The key file's text, refused unless it opens and `add_key` would keep its keys
@@ -264,20 +362,55 @@ fn open(path: &Path) -> Result<File, VaultError> {
     }
 }
 
-/// Holds the file against others until it's closed; false where files can't be locked
-fn locked(file: &File) -> bool {
+/// Takes the lock `lock` asks for, waiting while another process has the file: true once it is had, false where files
+/// can't be locked. `left` is how many more times it may be tried.
+///
+/// `PermissionDenied` is waited for as a held lock is, since a busy file can answer so (Linux's SMB client is thought
+/// to). Where that is still the answer once the tries are used up, the mount is one without locks: a mount that refuses
+/// every lock so costs the whole wait on each call.
+fn waited(
+    lock: impl Fn() -> Result<(), TryLockError>,
+    pause: Duration,
+    left: &mut u32,
+) -> Result<bool, VaultError> {
+    // whether the last answer was `PermissionDenied`
+    let mut refused = false;
     loop {
-        match file.lock() {
-            Ok(()) => return true,
-            Err(error) if error.kind() == ErrorKind::Interrupted => {}
-            Err(_) => return false, // weakened: a mount without locks, as Python takes any failure
+        match lock() {
+            Ok(()) => return Ok(true),
+            Err(TryLockError::WouldBlock) => refused = false,
+            Err(TryLockError::Error(error)) if error.kind() == ErrorKind::PermissionDenied => {
+                refused = true;
+            }
+            Err(TryLockError::Error(error)) if error.kind() == ErrorKind::Interrupted => {}
+            // weakened: a mount without locks, as Python takes any failure
+            Err(TryLockError::Error(_)) => return Ok(false),
         }
+        *left = match left.checked_sub(1) {
+            Some(left) => left,
+            None if refused => return Ok(false),
+            None => return Err(VaultError::Held),
+        };
+        thread::sleep(pause);
     }
+}
+
+/// Waits for whoever holds the file alone, and holds it against being held so until it's closed. Where files can't be
+/// locked, it is read as it is.
+fn share(file: &File, mut wait: Wait) -> Result<(), VaultError> {
+    waited(|| file.try_lock_shared(), wait.pause, &mut wait.tries).map(drop)
+}
+
+/// Holds the file against others until it's closed; false where files can't be locked
+fn locked(file: &File, mut wait: Wait) -> Result<bool, VaultError> {
+    waited(|| file.try_lock(), wait.pause, &mut wait.tries)
 }
 
 /// The key file, and whether its lock is had. Locked, it's still the one at `path`: a rotation waited for has replaced
 /// it. It's opened to write where that's allowed, as NFS locks a file against all others only then.
-fn open_locked(path: &Path) -> Result<(File, bool), VaultError> {
+fn open_locked(path: &Path, wait: Wait) -> Result<(File, bool), VaultError> {
+    // one limit for all the rotations waited for
+    let mut left = wait.tries;
     // bounded: a mount whose file numbers don't hold still must not keep this waiting for ever
     for _ in 0..1000 {
         let writable = file::ordinary(path, OpenOptions::new().read(true).write(true), true);
@@ -285,7 +418,7 @@ fn open_locked(path: &Path) -> Result<(File, bool), VaultError> {
             Ok(Some(file)) => file,
             _ => open(path)?,
         };
-        if !locked(&file) {
+        if !waited(|| file.try_lock(), wait.pause, &mut left)? {
             return Ok((file, false));
         }
         let held = file.metadata().map_err(failed)?;

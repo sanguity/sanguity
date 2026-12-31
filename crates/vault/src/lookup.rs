@@ -113,7 +113,8 @@ impl From<&Pepper> for SourceKeys {
 }
 
 impl SourceKeys {
-    /// The hash of a record's key; empty for a key that is blank to Python's `strip()`
+    /// The hash of a record's key as it is stored; empty for a key that is blank to Python's `strip()`, which is what a
+    /// row without a key holds. [`SourceKeys::search`] is for looking one up.
     pub fn hash(&self, key: &str) -> String {
         if key.chars().all(is_space) {
             return String::new();
@@ -123,9 +124,9 @@ impl SourceKeys {
 }
 
 impl SourceKeys {
-    /// [`SourceKeys::hash`] of a key to look for, and None for a blank one
+    /// [`SourceKeys::hash`] of a key to look for, and None for a blank one, which Python's `key_hashes` passes over
     pub fn search(&self, key: &str) -> Option<String> {
-        Some(self.hash(key))
+        Some(self.hash(key)).filter(|hash| !hash.is_empty())
     }
 }
 

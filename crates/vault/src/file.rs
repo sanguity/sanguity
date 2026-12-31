@@ -8,7 +8,7 @@ use std::time::Duration;
 
 /// The file at `path` opened with `options`, or None where it is a pipe, a folder, a socket or a device, or, unless
 /// `follow`, a link. It is opened without waiting and then looked at, so that what is looked at is what is read. Links
-/// to folders on the way to it are followed.
+/// to folders on the way to it are followed. An opening that would have to wait is tried again for a few seconds.
 pub(crate) fn ordinary(
     path: &Path,
     options: &mut OpenOptions,
@@ -31,11 +31,22 @@ pub(crate) fn ordinary(
     Ok(file.metadata()?.is_file().then_some(file))
 }
 
-/// What `open` gives, tried again for a few seconds where it says it would have to wait
+/// How long between two openings, and how many are made: 5 seconds in all
+const PAUSE: Duration = Duration::from_millis(50);
+const TRIES: u32 = 101;
+
+/// What `open` gives, tried again for a few seconds where it says it would have to wait: a file another process holds a
+/// lease on says so until the lease is given up
 fn patiently<T>(
     mut open: impl FnMut() -> io::Result<T>,
-    _pause: impl FnMut(Duration),
+    mut pause: impl FnMut(Duration),
 ) -> io::Result<T> {
+    for _ in 1..TRIES {
+        match open() {
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => pause(PAUSE),
+            ended => return ended,
+        }
+    }
     open()
 }
 

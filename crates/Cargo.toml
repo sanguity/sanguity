@@ -46,3 +46,10 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 
 [profile.dev]
 debug = "line-tables-only"
+
+# Password hashing is far slower unoptimised, and the tests hash many
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
