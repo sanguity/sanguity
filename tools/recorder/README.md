@@ -449,6 +449,47 @@ part (`12 rows`, `12 plan.find`), which only checks its hashes.
 
 A set is written as a sorted list and a tuple key as its parts joined by `|`.
 
+## The steps and page layers
+
+`steps.json` is what `records.assemble` passes from step to step: the layer wraps the functions `records._assemble`
+calls (`layers/steps.py`, `STEPS`), so a second writer can hold each step of its own against it. It is `{step: {"in":
+{…}, "out": {…}}}`, the steps in this order, one that didn't run left out: `merged`, `series`, `panels`, `visits`,
+`edits`, `same`, `apart`, `costs`, `catalogue`, `conditions`, `appeals`, `medications`, `family`, `labnames`, `units`.
+
+**The records** a step is compared over are all that assembly holds at it, by top-level key, whatever part of them its
+function is given: what the imports' metadata adds (`merged` builds it, `imports` follows), then `events`, `details`,
+`labs` (from `panels` on) and `costs`, read from the rows; from `edits` on they are one object, the one
+`assembled.json` is. They are compared once before a step's first function and once after its last (a step of several
+functions, or `merged` with one call an import, is one step).
+
+- `in` holds the parts that aren't as the step before left them: what assembly itself did between the two, such as
+  sorting, dropping what was kept for a step, or adding the journal.
+- `out` holds the parts the step changed. For `medications`, `family`, `conditions` and `labnames` that is the records
+  once assembly has put the function's result into them (`familyHistory` is taken out first and put back last; a list
+  with nothing in it isn't put in).
+- The parts are in the records' own top-level order as they are then; after them come the parts that are gone, `null`,
+  in the order they had.
+- A part changed and then changed back within a step isn't written; one changed only in the order of its keys or items
+  is, as that order counts.
+- `units`' `out` is all that assembly gives, not only what changed: `assembled.json` with `_labIds`, `_docKeys`,
+  `_docMade` and `_docLinks`, which `assemble` takes out. `_docMade` and `_docLinks` are written with their documents
+  in `_docKeys`' order, everywhere in this layer.
+- What a step is given or leaves besides the records comes after the parts: in `in`, `metas` (merged's, one for each
+  import, in their order), `saved` (series: the series as stored), `apart` and `hidden` (same), `payImps` (costs); in
+  `out`, `refiled` and `joined` (series).
+
+A large one is summarised like any layer, a hash for each step.
+
+`page.json` is `{"page", "details", "documents", "journal"}`: the data of `records.page`; `records.details` asked for
+one record, the first by id whose details the page doesn't come with, else the first with details, of the first 500 ids
+(`records.DETAILS_MAX`);
+`documents.listing`; and `records.journal_page`, `null` without journal entries or a watch's records. `page` and
+`details` are `null` where nothing was ever imported.
+
+The server lists documents newest first, those of one day by their id, which is random. Where one day's are sorted so,
+`documents` has `"ties": "by id"` after `docs`, and they are written in the order of their first records (`events`'
+first); otherwise `"as written"`, as listed. `ties` is absent where there is no document.
+
 ## The sender layer
 
 `sender.json` is `null` but for `made/sender*` (`cases/sender.py`): there it is what `notify.run_queued` did with rows
