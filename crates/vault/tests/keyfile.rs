@@ -717,3 +717,11 @@ fn a_write_that_stops_part_way_leaves_nothing_half_written() {
         "the next start fills it"
     );
 }
+
+#[test]
+fn every_key_is_listed_once_the_current_one_first() {
+    let text = [line(7), line(1), line(9), line(1), line(7)].join("\n");
+    let ring = Keyring::parse(text.as_bytes()).unwrap();
+    let listed: Vec<KeyId> = ring.keys().map(DataKey::id).collect();
+    assert_eq!(listed, [id(7), id(1), id(9)]);
+}
