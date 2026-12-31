@@ -2,6 +2,7 @@
 
 use std::error::Error;
 use std::fs;
+use std::path::Path;
 
 use rusqlite::Connection;
 
@@ -9,7 +10,7 @@ use super::quiet;
 
 #[test]
 fn nothing_is_written_through_it() -> Result<(), Box<dyn Error>> {
-    let folder = std::env::temp_dir().join(format!("store-quiet-{}", std::process::id()));
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../target/tmp/unit-quiet");
     if folder.exists() {
         fs::remove_dir_all(&folder)?;
     }

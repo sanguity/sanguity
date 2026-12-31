@@ -4,7 +4,7 @@ use std::error::Error;
 use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 
@@ -23,7 +23,9 @@ struct Data(PathBuf);
 
 impl Data {
     fn new(name: &str) -> io::Result<Self> {
-        let root = std::env::temp_dir().join(format!("store-{name}-{}", std::process::id()));
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../target/tmp/unit-profiles")
+            .join(name);
         if root.exists() {
             fs::remove_dir_all(&root)?;
         }

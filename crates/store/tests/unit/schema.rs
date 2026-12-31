@@ -49,8 +49,8 @@ fn recorded(test: &str, case: &str) -> Result<PathBuf, Box<dyn Error>> {
 }
 
 fn scratch(test: &str) -> Result<PathBuf, Box<dyn Error>> {
-    let folder = std::env::temp_dir()
-        .join(format!("store-schema-{}", std::process::id()))
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../target/tmp/unit-schema")
         .join(test);
     if folder.exists() {
         fs::remove_dir_all(&folder)?;

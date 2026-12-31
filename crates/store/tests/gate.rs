@@ -482,10 +482,7 @@ fn a_new_install_passes_and_one_without_its_database_does_not() -> Done {
 fn our_own_new_install_passes_our_gate() -> Done {
     let data = scratch("our_own")?;
     let key = fs::read(manifest().join("tests/data/recorded/key"))?;
-    let options = Options {
-        by: Version::new(0, 5, 0),
-        ..Options::server(1_794_744_000)
-    };
+    let options = Options::server(1_794_744_000, Version::new(0, 5, 0));
     drop(Store::open(
         enter(&data, None).map_err(said)?,
         Keyring::parse(&key)?,

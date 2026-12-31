@@ -150,6 +150,14 @@ fn broken_in(src: &Path) -> io::Result<Vec<String>> {
         if has_word(&code, "read_original") && !READS_ORIGINALS.contains(&name.as_str()) {
             found.push(format!("{name}: read_original"));
         }
+        if DECIDE.contains(&name.as_str()) {
+            for table in read_from_an_index(&fs::read_to_string(&file)?) {
+                found.push(format!("{name}: {table} not read from the table"));
+            }
+        }
+        if hands_out_a_connection(&code) {
+            found.push(format!("{name}: a public Connection"));
+        }
         if name == "files.rs" {
             continue;
         }
@@ -193,6 +201,141 @@ fn broken_in(src: &Path) -> io::Result<Vec<String>> {
     Ok(found)
 }
 
+/// Whether `code` names one of SQLite's handles that runs statements
+fn names_a_handle(code: &str) -> bool {
+    ["Connection", "Transaction", "Savepoint"]
+        .iter()
+        .any(|handle| has_word(code, handle))
+}
+
+/// The text up to the `}` that closes the first `{`
+fn braced(code: &str) -> &str {
+    let mut open = 0;
+    for (at, c) in code.char_indices() {
+        match c {
+            '{' => open += 1,
+            '}' if open == 1 => return code.get(..at).unwrap_or(code),
+            '}' => open -= 1,
+            _ => {}
+        }
+    }
+    code
+}
+
+/// Each way a source hands SQLite's connection, or a transaction, out of the crate: a public signature or field that
+/// names it, a variant of a public enum, or a trait's implementation that names it or has it as its type. Making and
+/// setting one is the crate's own
+fn hands_out_a_connection(code: &str) -> bool {
+    let named = code.split("pub ").skip(1).any(|after| {
+        let signature = after.split(['{', ';', '}']).next().unwrap_or_default();
+        names_a_handle(signature)
+    });
+    let variant = code
+        .split("pub enum ")
+        .skip(1)
+        .any(|after| names_a_handle(braced(after)));
+    let implemented = [" impl ", " impl<"].iter().any(|start| {
+        format!(" {code}").split(start).skip(1).any(|after| {
+            let header = after.split('{').next().unwrap_or_default();
+            header.contains(" for ") && names_a_handle(header)
+        })
+    });
+    named
+        || variant
+        || implemented
+        || code.split("type Target =").skip(1).any(|after| {
+            let target = after.split(';').next().unwrap_or_default();
+            names_a_handle(target)
+        })
+}
+
+/// The sources whose answers refuse, move or delete: they read the table and not an index. A later file that decides
+/// what is deleted is added here by its name
+const DECIDE: &[&str] = &["gate.rs", "meta.rs", "profiles.rs", "tx.rs"];
+
+/// What each text of a source holds, in capitals: its SQL is among them, and no word of Rust's or of a comment's
+fn texts(source: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut chars = source.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '/' if chars.peek() == Some(&'/') => while chars.next().is_some_and(|c| c != '\n') {},
+            // a quote as a character
+            '\'' if chars.peek() == Some(&'"') => {
+                chars.next();
+            }
+            '"' => {
+                let mut text = String::new();
+                while let Some(c) = chars.next() {
+                    match c {
+                        '"' => break,
+                        // what is escaped, a line's end among it, is no word of the SQL's
+                        '\\' => {
+                            chars.next();
+                            text.push(' ');
+                        }
+                        c => text.push(c.to_ascii_uppercase()),
+                    }
+                }
+                found.push(text);
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Each table that a text reads where SQLite may answer from an index, which in a damaged database can hold less than
+/// the table. SQLite's own lists have no index
+fn read_from_an_index(source: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for text in texts(source) {
+        let text = text
+            .replace('(', " ( ")
+            .replace(')', " ) ")
+            .replace(',', " , ");
+        let words: Vec<&str> = text.split_ascii_whitespace().collect();
+        let word = |at: usize| words.get(at).copied().unwrap_or_default();
+        for (at, &read) in words.iter().enumerate() {
+            let distinct = at > 0 && word(at - 1) == "DISTINCT";
+            if !(read == "FROM" && !distinct || read == "JOIN") {
+                continue;
+            }
+            let mut at = at + 1;
+            // the tables of one list, but for a query in brackets, whose own FROM is looked at
+            while word(at) != "(" && !word(at).is_empty() {
+                let table = word(at);
+                at += 1;
+                // what a function of SQLite's is given
+                if word(at) == "(" {
+                    while !matches!(word(at), ")" | "") {
+                        at += 1;
+                    }
+                    at += 1;
+                }
+                if word(at) == "AS" {
+                    at += 2;
+                } else if word(at) != "NOT" && matches!(word(at + 1), "NOT" | ",") {
+                    at += 1;
+                }
+                let told = word(at) == "NOT" && word(at + 1) == "INDEXED";
+                let own = ["SQLITE_MASTER", "SQLITE_SEQUENCE", "PRAGMA_"]
+                    .iter()
+                    .any(|own| table.starts_with(own));
+                if !own && !told {
+                    found.push(table.to_ascii_lowercase());
+                }
+                at += if told { 2 } else { 0 };
+                if word(at) != "," {
+                    break;
+                }
+                at += 1;
+            }
+        }
+    }
+    found
+}
+
 /// A folder of these files, to hold the rules to
 fn made_up(name: &str, files: &[(&str, &str)]) -> io::Result<PathBuf> {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -205,6 +348,59 @@ fn made_up(name: &str, files: &[(&str, &str)]) -> io::Result<PathBuf> {
         fs::write(path, text)?;
     }
     Ok(root)
+}
+
+#[test]
+fn what_decides_reads_the_table_and_not_an_index() -> Done {
+    let src = workspace().join("store/src");
+    for name in DECIDE {
+        assert!(src.join(name).is_file(), "{name}");
+    }
+    // the sources themselves are held to it with the other rules
+    let told = [
+        "SELECT a FROM b NOT INDEXED",
+        "select a from b not indexed where c",
+        "SELECT a FROM b AS x NOT INDEXED, c y NOT INDEXED JOIN d z NOT INDEXED ON 1",
+        "SELECT a FROM (SELECT d FROM e NOT INDEXED)",
+        "SELECT a IS NOT DISTINCT FROM ?1",
+        "SELECT a FROM sqlite_master, sqlite_sequence s, pragma_table_xinfo(?1)",
+        "DELETE FROM {table} NOT INDEXED",
+    ];
+    for sql in told {
+        let source = format!("const A: &str = \"{sql}\"; // read from the index\n");
+        assert_eq!(read_from_an_index(&source), Vec::<String>::new(), "{sql}");
+    }
+    for (sql, tables) in [
+        ("SELECT a FROM b WHERE NOT c", &["b"][..]),
+        ("select a from b", &["b"]),
+        ("SELECT a FROM b NOT INDEXED, c", &["c"]),
+        ("SELECT a FROM b x, c NOT INDEXED", &["b"]),
+        ("SELECT a FROM b AS x JOIN c ON 1", &["b", "c"]),
+        ("SELECT a FROM (SELECT d FROM e)", &["e"]),
+        ("SELECT a FROM pragma_table_xinfo(?1), f", &["f"]),
+        ("SELECT a \\\n             FROM\\\n             g", &["g"]),
+    ] {
+        let source = format!("fn f() {{ let q = '\"'; db.prepare(\"{sql}\"); }}\n");
+        assert_eq!(read_from_an_index(&source), tables, "{sql}");
+    }
+    // only in the files that decide
+    let bad = "const A: &str = \"SELECT a FROM b\";\n";
+    let root = made_up(
+        "rules_reads",
+        &[
+            ("gate.rs", bad),
+            ("meta.rs", bad),
+            ("profiles.rs", bad),
+            ("tx.rs", bad),
+            ("schema.rs", bad),
+        ],
+    )?;
+    let flagged: Vec<String> = DECIDE
+        .iter()
+        .map(|name| format!("{name}: b not read from the table"))
+        .collect();
+    assert_eq!(broken_in(&root)?, flagged);
+    Ok(())
 }
 
 #[test]
@@ -295,6 +491,27 @@ fn only_files_rs_makes_and_removes_files() -> Done {
             ("zb.rs", "fn f() { vault::stream::read_original(a, 1) }\n"),
             ("zc.rs", "use rusqlite::{Connection as Db, Row};\n"),
             (
+                "zg.rs",
+                "pub fn f(a: i64,\n    db: &rusqlite::Connection) -> i64 { a }\n",
+            ),
+            ("zh.rs", "pub struct A { pub db: Connection, b: u8 }\n"),
+            (
+                "zi.rs",
+                "pub(crate) fn g(db: &Connection) {}\npub fn h() { let a: Connection; }\n",
+            ),
+            ("zj.rs", "impl Deref for A { type Target = Connection; }\n"),
+            (
+                "zk.rs",
+                "pub enum A {\n B,\n C { d: u8 },\n E(Connection),\n}\n",
+            ),
+            ("zl.rs", "impl AsRef<Connection> for A {}\n"),
+            ("zp.rs", "pub fn f(s: Savepoint<'_>) {}\n"),
+            ("zm.rs", "pub fn f() -> Transaction<'static> {}\n"),
+            (
+                "zn.rs",
+                "pub enum A { B }\nfn f(db: &Connection) { let t: Transaction; }\nimpl Drop for A {}\n",
+            ),
+            (
                 "zd.rs",
                 "const A: &str = \"attach database ?1 AS other\";\n",
             ),
@@ -377,6 +594,13 @@ fn only_files_rs_makes_and_removes_files() -> Done {
             "zc.rs: Connection as ",
             "zd.rs: ATTACH",
             "ze.rs: File>::create",
+            "zg.rs: a public Connection",
+            "zh.rs: a public Connection",
+            "zj.rs: a public Connection",
+            "zk.rs: a public Connection",
+            "zl.rs: a public Connection",
+            "zm.rs: a public Connection",
+            "zp.rs: a public Connection",
         ]
     );
     Ok(())
