@@ -1,0 +1,122 @@
+//! Python's text behaviour: spaces, words, case and normal forms. A character Unicode 15.0 doesn't have is left as it
+//! is by every function here, and is in no class.
+
+use unicode_normalization::UnicodeNormalization;
+
+pub use crate::unicode::{Major, decimal, is_printable, major};
+use crate::unicode::{folded, is_assigned, is_case_ignorable, is_cased};
+
+/// `c.isspace()`, which is also what `strip()`, `split()` and `re`'s `\s` take for a space
+pub fn is_space(c: char) -> bool {
+    matches!(
+        c,
+        '\t'..='\r'
+            | '\u{1c}'..=' '
+            | '\u{85}'
+            | '\u{a0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200a}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202f}'
+            | '\u{205f}'
+            | '\u{3000}'
+    )
+}
+
+/// `re`'s `\w`
+pub fn is_word(c: char) -> bool {
+    c == '_' || matches!(major(c), Major::L | Major::N)
+}
+
+/// `s.strip()`
+pub fn strip(s: &str) -> &str {
+    s.trim_matches(is_space)
+}
+
+/// `s.split()`
+pub fn split(s: &str) -> impl Iterator<Item = &str> {
+    s.split(is_space).filter(|word| !word.is_empty())
+}
+
+/// `" ".join(s.split())`
+pub fn join_words(s: &str) -> String {
+    split(s).collect::<Vec<_>>().join(" ")
+}
+
+/// `s.lower()`
+pub fn lower(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    // whether the nearest character before this one that isn't case-ignorable is cased
+    let mut after_cased = false;
+    let mut chars = s.chars();
+    while let Some(c) = chars.next() {
+        if c == '\u{3a3}' {
+            // the last letter of a word has a form of its own
+            let before_cased = chars
+                .clone()
+                .find(|&c| !is_case_ignorable(c))
+                .is_some_and(is_cased);
+            out.push(if after_cased && !before_cased {
+                '\u{3c2}'
+            } else {
+                '\u{3c3}'
+            });
+        } else if is_assigned(c) {
+            out.extend(c.to_lowercase());
+        } else {
+            out.push(c);
+        }
+        if !is_case_ignorable(c) {
+            after_cased = is_cased(c);
+        }
+    }
+    out
+}
+
+/// `s.casefold()`
+pub fn casefold(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match folded(c) {
+            Some(folded) => out.push_str(folded),
+            None => out.push(c),
+        }
+    }
+    out
+}
+
+/// `s` with `form` applied to each stretch between characters Unicode 15.0 doesn't have. To 15.0 such a character
+/// is a starter that nothing composes with or moves past, so nothing on one side of it bears on the other.
+fn between_unassigned(s: &str, form: impl Fn(&str, &mut String)) -> String {
+    let mut out = String::with_capacity(s.len());
+    for piece in s.split_inclusive(|c| !is_assigned(c)) {
+        let mut chars = piece.chars();
+        match chars.next_back() {
+            Some(last) if !is_assigned(last) => {
+                form(chars.as_str(), &mut out);
+                out.push(last);
+            }
+            _ => form(piece, &mut out),
+        }
+    }
+    out
+}
+
+/// `unicodedata.normalize("NFC", s)`
+pub fn nfc(s: &str) -> String {
+    between_unassigned(s, |run, out| out.extend(run.nfc()))
+}
+
+/// `unicodedata.normalize("NFKC", s)`
+pub fn nfkc(s: &str) -> String {
+    between_unassigned(s, |run, out| out.extend(run.nfkc()))
+}
+
+/// `s[:n]`, counting characters
+pub fn first(s: &str, n: usize) -> &str {
+    s.char_indices()
+        .nth(n)
+        .and_then(|(end, _)| s.get(..end))
+        .unwrap_or(s)
+}

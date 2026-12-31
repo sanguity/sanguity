@@ -93,6 +93,12 @@ crates/*/tests/**/data/**
 !crates/*/tests/**/data/**/*.rs
 # (the test tables, again: the lines just above hid them)
 !crates/*/tests/data/*.tsv
+# ...and what was recorded from the Python, in tests/data/recorded/ and folders in it: .tsv and .json, nothing else
+!crates/*/tests/data/recorded/
+crates/*/tests/data/recorded/**
+!crates/*/tests/data/recorded/**/
+!crates/*/tests/data/recorded/**/*.tsv
+!crates/*/tests/data/recorded/**/*.json
 # ...and the store crate's recorded folders (tools/recorder/layers/folder.py writes them), made up, with their throwaway
 # keys
 !crates/store/tests/data/recorded/

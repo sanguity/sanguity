@@ -1,0 +1,582 @@
+//! Sealed streams and files, as `server/crypto.py` writes them. A stream is `SGS1`, the key's id (4), a nonce prefix
+//! (7) and the chunk size (4, big-endian), then chunks of that much plaintext, the last one shorter or as long, and
+//! empty only in an empty stream; each is its AES-256-GCM text and tag (16). A chunk's nonce is the prefix, its number
+//! (4, big-endian) and 1 for the last chunk or 0, and the 19 bytes of the head are its associated data.
+//!
+//! A chunk is given out only once it has passed its check, but that the stream is whole is known only at its end: what
+//! `next_chunk` gave before an error is part of a stream that was cut or changed.
+//!
+//! `read_file` and `reseal_file` take sealed files; `read_original` takes the person's own export files, which are not
+//! sealed. All of them read an ordinary file alone, and no link. A stream is written to a file by [`write_stream`].
+//!
+//! A sealer's and an opener's buffers of plaintext are cleared on drop, as are those the reading functions here fill
+//! from a stream, and `reseal_file`'s. Not cleared: what `read_original` leaves behind (a file's first 4 bytes, and
+//! each buffer outgrown if it grows while it is read), and what `read_file` and `read_original` return, which is the
+//! caller's to clear. What `key.rs` says can't be cleared can't be here either.
+
+use std::ffi::OsString;
+use std::fmt;
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, ErrorKind, Read, Write};
+use std::path::Path;
+
+use aes_gcm::aead::consts::U12;
+use aes_gcm::aead::{AeadInOut, KeyInit};
+use aes_gcm::{Aes256Gcm, Nonce};
+use zeroize::Zeroizing;
+
+use crate::error::VaultError;
+use crate::file;
+use crate::key::{DataKey, KeyId, Keyring};
+use crate::seal;
+
+/// The plaintext of each chunk but the last of a stream written here, and the most a stream opened here may have
+pub const CHUNK: usize = 1 << 20;
+
+const MAGIC: &[u8; 4] = b"SGS1";
+/// A file sealed whole (`seal.rs`)
+const WHOLE: &[u8; 4] = b"SGE1";
+/// What such a file has beside its plaintext: magic, key id, nonce and tag
+const WHOLE_EXTRA: u64 = 36;
+const HEAD: usize = 19;
+const TAG: usize = 16;
+
+fn failed(error: io::Error) -> VaultError {
+    VaultError::Io(error.kind())
+}
+
+/// A chunk's nonce. There are no more than 2^32 numbers: past them a nonce would come again.
+fn nonce(prefix: [u8; 7], index: u64, last: bool) -> Result<[u8; 12], VaultError> {
+    let number = u32::try_from(index).map_err(|_| VaultError::TooLarge)?;
+    let parts = prefix
+        .into_iter()
+        .chain(number.to_be_bytes())
+        .chain([u8::from(last)]);
+    let mut nonce = [0; 12];
+    nonce
+        .iter_mut()
+        .zip(parts)
+        .for_each(|(to, from)| *to = from);
+    Ok(nonce)
+}
+
+/// The chunk size a head says, if it is one a stream may have
+fn chunk_size(head: &[u8; HEAD]) -> Result<usize, VaultError> {
+    head.last_chunk()
+        .and_then(|four| usize::try_from(u32::from_be_bytes(*four)).ok())
+        .filter(|size| (1..=CHUNK).contains(size))
+        .ok_or(VaultError::Damaged)
+}
+
+/// Reads until `into` is full or there is no more, and says how much was read
+fn fill(from: &mut impl Read, into: &mut [u8]) -> Result<usize, VaultError> {
+    let mut at = 0;
+    while let Some(room) = into.get_mut(at..).filter(|room| !room.is_empty()) {
+        match from.read(room) {
+            Ok(0) => break,
+            Ok(count) => at += count.min(room.len()),
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
+            Err(error) => return Err(failed(error)),
+        }
+    }
+    Ok(at)
+}
+
+/// The next `size` bytes, or what is left, in place of what `into` held
+fn block(from: &mut impl Read, into: &mut Vec<u8>, size: usize) -> Result<(), VaultError> {
+    into.clear();
+    into.resize(size, 0);
+    let count = fill(from, into)?;
+    into.truncate(count);
+    Ok(())
+}
+
+/// Why [`reseal_file`] left a file as it was: its old bytes couldn't be opened, read or decrypted, or the new ones
+/// couldn't be written
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResealError {
+    Reading(VaultError),
+    Writing(VaultError),
+}
+
+impl fmt::Display for ResealError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Reading(error) => write!(f, "the old file couldn't be read: {error}"),
+            Self::Writing(error) => write!(f, "the new file couldn't be written: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for ResealError {}
+
+/// A stream being written, as [`write_stream`] gives one to fill, in chunks of 1 MiB. Until it is finished what was
+/// written isn't a whole stream. After an error it seals nothing more, and gives that error again.
+pub struct Sealer<W: Write> {
+    out: W,
+    cipher: Aes256Gcm,
+    head: [u8; HEAD],
+    prefix: [u8; 7],
+    /// Plaintext not yet sealed, at most a chunk, with room for its tag
+    held: Zeroizing<Vec<u8>>,
+    index: u64,
+    broken: Option<VaultError>,
+}
+
+impl<W: Write> Sealer<W> {
+    /// Writes the head
+    pub(crate) fn new(mut out: W, key: &DataKey) -> Result<Self, VaultError> {
+        let mut prefix = [0; 7];
+        getrandom::fill(&mut prefix).map_err(|_| VaultError::NoRandom)?;
+        let size = u32::try_from(CHUNK).map_err(|_| VaultError::TooLarge)?;
+        let parts = MAGIC
+            .iter()
+            .chain(&key.id().0)
+            .chain(&prefix)
+            .chain(&size.to_be_bytes())
+            .copied()
+            .collect::<Vec<u8>>();
+        let head: [u8; HEAD] = parts.try_into().map_err(|_| VaultError::TooLarge)?;
+        out.write_all(&head).map_err(failed)?;
+        Ok(Self {
+            out,
+            cipher: Aes256Gcm::new(key.bytes().into()),
+            head,
+            prefix,
+            held: Zeroizing::new(Vec::with_capacity(CHUNK + TAG)),
+            index: 0,
+            broken: None,
+        })
+    }
+
+    pub fn write(&mut self, data: &[u8]) -> Result<(), VaultError> {
+        if let Some(error) = self.broken {
+            return Err(error);
+        }
+        let mut rest = data;
+        while !rest.is_empty() {
+            // a full chunk is sealed only once more follows: until then it may be the last
+            if self.held.len() == CHUNK {
+                self.emit(false)
+                    .inspect_err(|&error| self.broken = Some(error))?;
+            }
+            let room = CHUNK.saturating_sub(self.held.len()).min(rest.len());
+            let (now, after) = rest.split_at(room);
+            self.held.extend_from_slice(now);
+            rest = after;
+        }
+        Ok(())
+    }
+
+    /// Writes the last chunk, flushes and gives the writer back
+    fn finish(mut self) -> Result<W, VaultError> {
+        if let Some(error) = self.broken {
+            return Err(error);
+        }
+        self.emit(true)?;
+        self.out.flush().map_err(failed)?;
+        Ok(self.out)
+    }
+
+    fn emit(&mut self, last: bool) -> Result<(), VaultError> {
+        let nonce = Nonce::from(nonce(self.prefix, self.index, last)?);
+        self.cipher
+            .encrypt_in_place(&nonce, &self.head, &mut *self.held)
+            .map_err(|_| VaultError::TooLarge)?;
+        self.out.write_all(&self.held).map_err(failed)?;
+        self.held.clear();
+        self.index += 1;
+        Ok(())
+    }
+}
+
+impl<W: Write> fmt::Debug for Sealer<W> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Sealer")
+    }
+}
+
+/// A stream of what `fill` writes, finished once it succeeds
+pub(crate) fn sealed<W: Write, E: From<VaultError>>(
+    out: W,
+    key: &DataKey,
+    fill: impl FnOnce(&mut Sealer<W>) -> Result<(), E>,
+) -> Result<W, E> {
+    let mut to = Sealer::new(out, key)?;
+    fill(&mut to)?;
+    Ok(to.finish()?)
+}
+
+/// How far an opener has come
+#[derive(Clone, Copy)]
+enum State {
+    Start,
+    Open,
+    Done,
+    Failed(VaultError),
+}
+
+/// A stream being opened. It holds two chunks at most: the one given and, to know whether that is the last, the next.
+pub struct Opener<R: Read> {
+    from: R,
+    cipher: Aes256Gcm,
+    /// The other keys with the stream's id, until the first chunk says which key wrote it
+    others: Vec<Aes256Gcm>,
+    head: [u8; HEAD],
+    prefix: [u8; 7],
+    /// A chunk and its tag as sealed
+    size: usize,
+    chunk: Zeroizing<Vec<u8>>,
+    next: Zeroizing<Vec<u8>>,
+    index: u64,
+    state: State,
+}
+
+impl<R: Read> Opener<R> {
+    /// Reads the head, and refuses it before reading on or making room for a chunk
+    pub fn new(mut from: R, ring: &Keyring) -> Result<Self, VaultError> {
+        let mut head = [0; HEAD];
+        let count = fill(&mut from, &mut head)?;
+        if count < MAGIC.len() || !head.starts_with(MAGIC) {
+            return Err(VaultError::NotSealed);
+        }
+        if count < HEAD {
+            return Err(VaultError::Damaged);
+        }
+        let (_, rest) = head.split_first_chunk::<4>().ok_or(VaultError::Damaged)?;
+        let (id, rest) = rest.split_first_chunk().ok_or(VaultError::Damaged)?;
+        let prefix = *rest.first_chunk().ok_or(VaultError::Damaged)?;
+        let mut keys = ring
+            .get(KeyId(*id))
+            .map(|key| Aes256Gcm::new(key.bytes().into()));
+        let cipher = keys.next().ok_or(VaultError::UnknownKey)?;
+        let others = keys.collect();
+        let size = chunk_size(&head)? + TAG;
+        Ok(Self {
+            from,
+            cipher,
+            others,
+            head,
+            prefix,
+            size,
+            chunk: Zeroizing::default(),
+            next: Zeroizing::default(),
+            index: 0,
+            state: State::Start,
+        })
+    }
+
+    /// The next chunk's plaintext, or None after the last one. After an error, that error again.
+    pub fn next_chunk(&mut self) -> Result<Option<&[u8]>, VaultError> {
+        match self.state {
+            State::Done => return Ok(None),
+            State::Failed(error) => return Err(error),
+            State::Start | State::Open => {}
+        }
+        self.advance()
+            .inspect_err(|&error| self.state = State::Failed(error))?;
+        Ok(Some(&self.chunk))
+    }
+
+    fn advance(&mut self) -> Result<(), VaultError> {
+        if matches!(self.state, State::Start) {
+            block(&mut self.from, &mut self.chunk, self.size)?;
+        } else {
+            std::mem::swap(&mut self.chunk, &mut self.next);
+        }
+        // a chunk is the last where nothing follows it
+        if self.chunk.len() == self.size {
+            block(&mut self.from, &mut self.next, self.size)?;
+        } else {
+            self.next.clear();
+        }
+        let last = self.next.is_empty();
+        let nonce = Nonce::from(nonce(self.prefix, self.index, last)?);
+        if !self.others.is_empty() {
+            self.choose(&nonce);
+        }
+        self.cipher
+            .decrypt_in_place(&nonce, &self.head, &mut *self.chunk)
+            .map_err(|_| VaultError::Damaged)?;
+        self.index += 1;
+        self.state = if last { State::Done } else { State::Open };
+        Ok(())
+    }
+
+    /// Where keys share the stream's id, keeps the one that opens the first chunk, tried on a copy of it
+    fn choose(&mut self, nonce: &Nonce<U12>) {
+        let opens = |cipher: &Aes256Gcm| {
+            let mut copy = Zeroizing::new(self.chunk.to_vec());
+            cipher
+                .decrypt_in_place(nonce, &self.head, &mut *copy)
+                .is_ok()
+        };
+        if !opens(&self.cipher)
+            && let Some(cipher) = self.others.drain(..).find(opens)
+        {
+            self.cipher = cipher;
+        }
+        self.others.clear();
+    }
+}
+
+impl<R: Read> fmt::Debug for Opener<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Opener")
+    }
+}
+
+/// The plaintext size of a file of `len` bytes that starts with `head` (19 bytes, or the whole of a shorter one),
+/// sealed whole, as a stream, or not at all. Nothing is checked but a stream's chunk size.
+pub fn plain_size(len: u64, head: &[u8]) -> Result<u64, VaultError> {
+    if head.starts_with(WHOLE) {
+        return Ok(len.saturating_sub(WHOLE_EXTRA));
+    }
+    let Some(head) = head.first_chunk().filter(|head| head.starts_with(MAGIC)) else {
+        return Ok(len);
+    };
+    let sealed = u64::try_from(chunk_size(head)? + TAG).map_err(|_| VaultError::Damaged)?;
+    let (head, tag) = (u64::try_from(HEAD), u64::try_from(TAG));
+    let body = len.saturating_sub(head.map_err(|_| VaultError::Damaged)?);
+    let chunks = body.div_ceil(sealed).max(1);
+    Ok(body.saturating_sub(chunks.saturating_mul(tag.map_err(|_| VaultError::Damaged)?)))
+}
+
+/// An ordinary file opened for reading, and its first 4 bytes, or all it has
+fn start_of(path: &Path) -> Result<(File, Vec<u8>), VaultError> {
+    let mut file = file::ordinary(path, OpenOptions::new().read(true), false)
+        .map_err(failed)?
+        .ok_or(VaultError::NotAFile)?;
+    let mut start = vec![0; MAGIC.len()];
+    let count = fill(&mut file, &mut start)?;
+    start.truncate(count);
+    Ok((file, start))
+}
+
+/// An ordinary file that starts as a sealed one does, opened for reading
+fn start_of_sealed(path: &Path) -> Result<(File, Vec<u8>), VaultError> {
+    let (file, start) = start_of(path)?;
+    if start != MAGIC && start != WHOLE {
+        return Err(VaultError::NotSealed);
+    }
+    Ok((file, start))
+}
+
+/// The plaintext of an opened file that starts with `start`, of at most `most` bytes. A file longer than that is
+/// refused by its length, before room is made for it.
+fn read_opened(
+    file: File,
+    mut start: Vec<u8>,
+    ring: &Keyring,
+    most: u64,
+) -> Result<Vec<u8>, VaultError> {
+    let length = file.metadata().map_err(failed)?.len();
+    let room = |bytes: u64| usize::try_from(bytes).map_err(|_| VaultError::TooLarge);
+    if start == MAGIC {
+        let mut opener = Opener::new(start.as_slice().chain(file), ring)?;
+        if plain_size(length, &opener.head)? > most {
+            return Err(VaultError::TooLarge);
+        }
+        // room for it all at once, so that no copy of the plaintext is left behind as it grows
+        let most = room(length.min(most))?;
+        let mut plain = Zeroizing::new(Vec::new());
+        plain
+            .try_reserve_exact(most)
+            .map_err(|_| VaultError::TooLarge)?;
+        while let Some(chunk) = opener.next_chunk()? {
+            // more than that only where the file grows while it is read
+            if chunk.len() > most.saturating_sub(plain.len()) {
+                return Err(VaultError::TooLarge);
+            }
+            plain.extend_from_slice(chunk);
+        }
+        return Ok(std::mem::take(&mut *plain));
+    }
+    if plain_size(length, &start)? > most {
+        return Err(VaultError::TooLarge);
+    }
+    read_rest(file, &mut start, length, most.saturating_add(WHOLE_EXTRA))?;
+    seal::open(ring, &start)
+}
+
+/// Reads what follows `start` of a file of `length` bytes onto it, refused where it comes to more than `longest`
+fn read_rest(file: File, start: &mut Vec<u8>, length: u64, longest: u64) -> Result<(), VaultError> {
+    let room = |bytes: u64| usize::try_from(bytes).map_err(|_| VaultError::TooLarge);
+    let had = u64::try_from(start.len()).map_err(|_| VaultError::TooLarge)?;
+    start
+        .try_reserve_exact(room(length.saturating_sub(had))?)
+        .map_err(|_| VaultError::TooLarge)?;
+    // one more than the longest, so that a file that grows while it is read is seen to
+    file.take(longest.saturating_sub(had).saturating_add(1))
+        .read_to_end(start)
+        .map_err(failed)?;
+    if u64::try_from(start.len()).map_err(|_| VaultError::TooLarge)? > longest {
+        return Err(VaultError::TooLarge);
+    }
+    Ok(())
+}
+
+/// The plaintext of a sealed file, a stream or a value sealed whole, of at most `most` bytes. A file that isn't sealed
+/// is refused.
+pub fn read_file(path: &Path, ring: &Keyring, most: u64) -> Result<Vec<u8>, VaultError> {
+    let (file, start) = start_of_sealed(path)?;
+    read_opened(file, start, ring, most)
+}
+
+/// What one of the person's own export files holds, as it is, of at most `most` bytes. Such files are in two places,
+/// the records folder and, on an older install, `www/files*/`; they are never written to and never sealed, so a sealed
+/// file is refused (`Sealed`). [`read_file`] is for everything Sanguity writes.
+pub fn read_original(path: &Path, most: u64) -> Result<Vec<u8>, VaultError> {
+    let (file, mut start) = start_of(path)?;
+    if start == MAGIC || start == WHOLE {
+        return Err(VaultError::Sealed);
+    }
+    let length = file.metadata().map_err(failed)?.len();
+    if length > most {
+        return Err(VaultError::TooLarge);
+    }
+    read_rest(file, &mut start, length, most)?;
+    Ok(start)
+}
+
+/// Writes `path` anew (mode 600) through a temporary file of its own beside it, so that a failure or a stop leaves the
+/// old file, or none, never part of one: `fill_in` writes it, it is synced and renamed over `path`, and the folder is
+/// synced
+fn replace<E: From<VaultError>>(
+    path: &Path,
+    fill_in: impl FnOnce(File) -> Result<File, E>,
+) -> Result<(), E> {
+    let mut random = [0; 6];
+    getrandom::fill(&mut random).map_err(|_| VaultError::NoRandom)?;
+    let mut name = OsString::from(path);
+    name.push(".");
+    random
+        .iter()
+        .for_each(|byte| name.push(format!("{byte:02x}")));
+    name.push(".tmp");
+    let temporary = Path::new(&name);
+    let mut options = OpenOptions::new();
+    // a new file only: a link or a file already there is never written through
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let file = options.open(temporary).map_err(failed)?;
+    fill_in(file)
+        .and_then(|file| {
+            file.sync_all().map_err(failed)?;
+            drop(file);
+            Ok(fs::rename(temporary, path).map_err(failed)?)
+        })
+        .inspect_err(|_| {
+            fs::remove_file(temporary).ok(); // weakened: the first error is the one to tell
+        })?;
+    let folder = path
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty());
+    // as in Python, a folder that can't be opened or synced is no failure: the file is in place
+    File::open(folder.unwrap_or(Path::new(".")))
+        .and_then(|folder| folder.sync_all())
+        .ok(); // weakened: as in Python, the file is in place whether or not the folder syncs
+    Ok(())
+}
+
+/// Seals `data` whole with the current key and puts it at `path`
+pub fn write_file(path: &Path, ring: &Keyring, data: &[u8]) -> Result<(), VaultError> {
+    let sealed = seal::seal(ring.current(), data)?;
+    replace(path, |mut file| {
+        file.write_all(&sealed).map_err(failed)?;
+        Ok(file)
+    })
+}
+
+/// Puts at `path` a stream of what `fill` writes, sealed with the current key, as [`write_file`] puts a value there.
+/// Where `fill` fails, its error is given and `path` is as it was.
+pub fn write_stream<E: From<VaultError>>(
+    path: &Path,
+    ring: &Keyring,
+    fill: impl FnOnce(&mut Sealer<File>) -> Result<(), E>,
+) -> Result<(), E> {
+    replace(path, |out| sealed(out, ring.current(), fill))
+}
+
+/// Seals the sealed file at `path` again with the current key, in the form key rotation keeps (`atrest._reseal`). A
+/// file that isn't sealed is refused (`NotSealed`): a caller that meets a plain value leaves it as it is and counts it.
+/// The error says which side failed, and either way the file is as it was.
+///
+/// A stream is sealed again a chunk at a time, whatever its length, in the memory of two chunks of 1 MiB beside the one
+/// being written. A value sealed whole is read into memory and sealed again where it lies, which takes as much as the
+/// file and one byte; one of more than `most` bytes of plaintext, or than can be sealed in one piece, is refused by its
+/// length (`TooLarge`).
+pub fn reseal_file(path: &Path, ring: &Keyring, most: u64) -> Result<(), ResealError> {
+    let (file, start) = start_of_sealed(path).map_err(ResealError::Reading)?;
+    if start == WHOLE {
+        return reseal_whole(path, file, start, ring, most);
+    }
+    let mut opener =
+        Opener::new(start.as_slice().chain(file), ring).map_err(ResealError::Reading)?;
+    // reading and writing take turns: a failure is a write's unless the opener says otherwise
+    let mut unread = false;
+    replace::<VaultError>(path, |out| {
+        sealed(out, ring.current(), |to| {
+            while let Some(chunk) = opener.next_chunk().inspect_err(|_| unread = true)? {
+                to.write(chunk)?;
+            }
+            Ok(())
+        })
+    })
+    .map_err(|error| {
+        if unread {
+            ResealError::Reading(error)
+        } else {
+            ResealError::Writing(error)
+        }
+    })
+}
+
+/// [`reseal_file`] of a value sealed whole
+fn reseal_whole(
+    path: &Path,
+    file: File,
+    mut data: Vec<u8>,
+    ring: &Keyring,
+    most: u64,
+) -> Result<(), ResealError> {
+    let read = |data: &mut Vec<u8>| {
+        let length = file.metadata().map_err(failed)?.len();
+        let plain = plain_size(length, data)?;
+        if plain > most {
+            return Err(VaultError::TooLarge);
+        }
+        seal::sealable(usize::try_from(plain).map_err(|_| VaultError::TooLarge)?)?;
+        let length = usize::try_from(length).map_err(|_| VaultError::TooLarge)?;
+        let left = length.saturating_sub(data.len());
+        // a byte more, so that a file that grows while it is read is seen to
+        data.try_reserve_exact(left.saturating_add(1))
+            .map_err(|_| VaultError::TooLarge)?;
+        let longest = u64::try_from(left).map_err(|_| VaultError::TooLarge)?;
+        (&file)
+            .take(longest.saturating_add(1))
+            .read_to_end(data)
+            .map_err(failed)?;
+        if data.len() != length {
+            return Err(VaultError::Damaged);
+        }
+        Ok(())
+    };
+    read(&mut data).map_err(ResealError::Reading)?;
+    // holds the plaintext for the moment between the two keys
+    let mut data = Zeroizing::new(data);
+    seal::reseal_in_place(ring, &mut data).map_err(|error| match error {
+        VaultError::NoRandom => ResealError::Writing(error),
+        _ => ResealError::Reading(error),
+    })?;
+    replace(path, |mut out| {
+        out.write_all(&data).map_err(failed)?;
+        Ok(out)
+    })
+    .map_err(ResealError::Writing)
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/stream_writers.rs"]
+mod writer_tests;

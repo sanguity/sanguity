@@ -5,7 +5,7 @@ real one, and writes down the arguments and the folder it was started with.
 
   python3 tests/test_run_tests.py
 """
-import json, os, subprocess, sys, tempfile, threading, unittest
+import json, os, shutil, subprocess, sys, tempfile, threading, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(ROOT, "tools", "run_tests.py")
@@ -283,6 +283,102 @@ class RunTests(unittest.TestCase):
             self.write(go, "")   # cargo ends only now, its lines already read
             self.assertEqual(p.stdout.read(), "")
         self.assertEqual(p.wait(), 0)
+
+
+def unit_call_filter(*filters):
+    return ["test", "--locked", "--manifest-path", "units/Cargo.toml", "--lib", *filters]
+
+
+def lines(*tests, ended="ok"):
+    """cargo's lines for these tests of the library, and its count of them"""
+    return "\n".join([f"test {t} ... {ended}" for t in tests] + [PASSED])
+
+
+class RunUnitTests(unittest.TestCase):
+    """crates/<dir>/tests/unit/<name>.rs: a module of the crate's library, named by a file in src/"""
+    UNIT = "crates/units/tests/unit/waits.rs"
+    NONE = "ran no test: " + UNIT
+    write, fake_cargo, env, run_tool, ran = (RunTests.write, RunTests.fake_cargo, RunTests.env, RunTests.run_tool,
+                                             RunTests.ran)
+
+    def setUp(self):
+        RunTests.setUp(self)
+        self.write(os.path.join(self.repo, self.UNIT), "#[test]\nfn it_waits() {}\n\n#[test]\nfn it_ends() {}\n")
+
+    def src(self, **files):
+        """The crate's src/, a__b for a/b.rs"""
+        for name, text in files.items():
+            self.write(os.path.join(self.repo, "crates/units/src", name.replace("__", "/") + ".rs"), text)
+
+    def names(self, value="../tests/unit/waits.rs", mod="wait_tests"):
+        return f'fn open() {{}}\n\n#[cfg(test)]\n#[path = "{value}"]\nmod {mod};\n'
+
+    def unit(self, *tests, ended="ok", **env):
+        return self.run_tool(self.UNIT, CARGO=self.cargo, CARGO_SAYS=lines(*tests, ended=ended), **env)
+
+    def assert_filtered(self, *filters):
+        self.assertEqual(self.ran()[-1], [self.cargo, unit_call_filter(*filters), os.path.join(self.repo, "crates")])
+
+    def test_the_library_runs_narrowed_to_the_files_module(self):
+        self.src(lib="mod file;\n", file=self.names())
+        r = self.unit("file::wait_tests::it_waits")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assert_filtered("file::wait_tests::")
+
+    def test_the_module_is_found_from_the_root_and_from_folders(self):
+        self.src(lib=self.names())
+        self.assertEqual(self.unit("wait_tests::it_waits").returncode, 0)
+        self.assert_filtered("wait_tests::")
+        self.src(lib="pub mod a;\n", a__mod="pub(crate) mod b;\n",
+                 a__b=self.names("../../tests/unit/waits.rs"))
+        r = self.unit("a::b::wait_tests::inner::it_waits - should panic")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assert_filtered("a::b::wait_tests::")
+
+    def test_a_failed_test_of_the_file_is_a_failure_not_a_build_failure(self):
+        self.src(lib=self.names())
+        r = self.unit("wait_tests::it_waits", ended="FAILED", CARGO_EXIT="101")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("failed: " + self.UNIT, r.stderr)
+        self.assertNotIn("ran no test", r.stderr)
+
+    def test_a_pass_needs_a_test_of_the_file(self):
+        self.src(lib="mod file;\nmod keyfile;\n", file=self.names(), keyfile="")
+        for tests, ended in (((), "ok"), (("keyfile::wait_tests::it_waits",), "ok"), (("file::other::it_waits",), "ok"),
+                             (("file::wait_tests::it_waits",), "ignored")):
+            with self.subTest(tests=tests, ended=ended):
+                r = self.unit(*tests, ended=ended)
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertIn(self.NONE, r.stderr.splitlines())
+
+    def test_a_module_that_cant_be_placed_runs_the_whole_library(self):
+        indented = "mod outer {\n    " + self.names("../../tests/unit/waits.rs").replace("\n", "\n    ") + "\n}\n"
+        cases = {"inside another module": dict(lib=indented),
+                 "a file no mod line declares": dict(lib="", loose=self.names()),
+                 "a file declared by its path": dict(lib='#[path = "loose.rs"]\nmod other;\n', loose=self.names()),
+                 "named twice": dict(lib="mod file;\n" + self.names(), file=self.names())}
+        for case, files in cases.items():
+            with self.subTest(case):
+                shutil.rmtree(os.path.join(self.repo, "crates/units/src"), ignore_errors=True)
+                self.src(**files)
+                r = self.unit("x::wait_tests::it_ends")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assert_filtered()
+                for other in ("x::wait_tests::another", "x::other::it_ends", "it_ends"):
+                    r = self.unit(other)
+                    self.assertEqual(r.returncode, 1, other)
+                    self.assertIn(self.NONE, r.stderr.splitlines())
+
+    def test_a_file_no_src_file_names_is_refused(self):
+        cases = ["", "mod waits;\n", "// " + '#[path = "../tests/unit/waits.rs"]\n// mod wait_tests;\n',
+                 self.names("../tests/unit/other.rs"), self.names("tests/unit/waits.rs")]
+        for text in cases:
+            with self.subTest(text):
+                self.src(lib=text)
+                r = self.run_tool("tests/test_good.py", self.UNIT, CARGO=self.cargo)
+                self.assertEqual((r.returncode, self.ran()), (2, []), r.stderr)
+                self.assertIn("can't run " + self.UNIT, r.stderr)
+                self.assertNotIn("Traceback", r.stderr)
 
 
 if __name__ == "__main__":

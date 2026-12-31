@@ -12,8 +12,9 @@ Prints key=value lines for $GITHUB_OUTPUT:
              the compose files, docker/, server/*.py, CHANGELOG.md, and the docs that name commands to run), and the
              templates job's own tests, which no other job runs (#1757)
 
-  rust       the Rust jobs (rust, rust-targets): crates/, its two Python tools (RUST), or CI itself. crates/ alone runs
-             no other job: nothing of it is in the app or its image
+  rust       the Rust jobs (rust, rust-targets): crates/, its Python tools (RUST), the server code they import and
+             compare the Rust with, or CI itself. crates/ alone, or with the tables' tool, their tests and the
+             comparison (RUST_ONLY), runs no other job: nothing of it is in the app or its image
   full       the whole check: every part of the browser check and the performance budgets, not only the quick
              smoke part (--full: the nightly, a run on demand, a release, the full-ci label; or a change to the browser
              check or to CI itself)
@@ -30,10 +31,15 @@ DOCS = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_
 CI = [".github/workflows/*", ".github/scripts/*", ".github/codeql/*"]   # CI itself: everything runs
 TEMPLATES = ["deploy/*"]
 CRATES = ["crates/*"]   # the Rust: in no published image (.dockerignore) until the app is rewritten in it
-# what the Rust jobs check: the crates, the two Python tools beside them (one runs their tests), and settings cargo,
-# rustfmt and clippy also read from the folders above crates/. A new one goes in check.yml's changes step too
-RUST = CRATES + ["tools/run_tests.py", "tools/pycompat_data.py", ".cargo/*", "rustfmt.toml", ".rustfmt.toml",
-                 "clippy.toml", ".clippy.toml"]
+# the crates' Python tools and tests that only the rust job needs to run: they import the server, and nothing in the
+# app imports them (tools/run_tests.py runs the app's tests too, so it is not one)
+RUST_ONLY = ["tools/pycompat_data.py", "tools/pycompat_tables/*", "tools/parity.py", "tests/test_pycompat_data.py",
+             "tests/test_table_*.py", "tests/test_rust_parity.py", "tests/test_rust_import.py"]
+# what the Rust jobs check: the crates, the Python tools beside them (one runs their tests), what those tools import and
+# compare the Rust with (the server, the watch receiver, the recorder, what they need installed), and settings cargo, rustfmt and
+# clippy also read from the folders above crates/. A new one goes in check.yml's changes step too
+RUST = CRATES + RUST_ONLY + ["tools/run_tests.py", "tools/recorder/*", "server/*", "watch/receiver.py",
+                             "requirements*.txt", ".cargo/*", "rustfmt.toml", ".rustfmt.toml", "clippy.toml", ".clippy.toml"]
 # what deploy/check.py reads besides the templates (#1195): the compose files and docker/, the settings and the files
 # the server opens (server/*.py), the version (CHANGELOG.md's newest), and the commands the docs tell you to run; and
 # the templates job's own tests, which no other job runs (#1757)
@@ -69,7 +75,7 @@ def classify(paths, everything=False):
     paths = [p.strip() for p in paths if p.strip()]
     if everything or not paths or any(matches(p, CI) for p in paths):
         return {"app": True, "image": True, "templates": True}
-    code = [p for p in paths if not matches(p, DOCS + CRATES)]
+    code = [p for p in paths if not matches(p, DOCS + CRATES + RUST_ONLY)]
     return {
         "app": any(not matches(p, TEMPLATES) for p in code),
         "image": any(not matches(p, NOT_IN_IMAGE) or matches(p, IMAGE_TESTS + IMAGE_TOOLS) for p in code),
