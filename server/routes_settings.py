@@ -469,9 +469,11 @@ def install_backups_logging(s=Depends(admin)):
 
 
 @router.get("/api/settings/install/about")
-def install_about(s=Depends(admin)):
-    """(#1004) Install → About (General's before #1153): the version, the deployment, the folders, the limits (general.py). Contacts nobody."""
-    return general.about()
+def install_about(s=Depends(admin), db=Depends(get_db)):
+    """(#1004) Install → About (General's before #1153): the version, the deployment, the folders, the limits (general.py),
+    and whether the install is ready for 0.5.0 (ready.py). Contacts nobody."""
+    from . import ready
+    return {**general.about(), "ready": ready.words(ready.read(db), counts=True)}
 
 
 # ---------------------------------------------------------------- (#1159) General → This server

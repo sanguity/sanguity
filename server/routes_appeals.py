@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, StrictBool, StrictInt
 from . import activity, appeals, db as dbm, doccat, records, stale
 from .main import _client_ip, get_db, need, user
 from .routes_doccat import DocBack, relink, relink_plan
+from .said import Coded
 
 router = APIRouter()
 
@@ -70,6 +71,8 @@ def _said(fn, *args):
     except appeals.NotHere as x:
         raise HTTPException(404, str(x)) from None
     except appeals.AppealError as x:
+        if x.field:
+            raise Coded(400, str(x), "appeal_field", x.field) from None
         raise HTTPException(400, str(x)) from None
 
 

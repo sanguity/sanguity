@@ -3849,6 +3849,24 @@ class Api(unittest.TestCase):
         self.assertEqual(prof.resolve_document("files-mychart/../data.json", base), os.path.realpath(os.path.join(base, "data.json")))
         self.assertIsNone(prof.resolve_document("files-mychart/../../www/data.json", base))
 
+    def test_a_database_with_no_pepper_or_document_is_asked_by_its_other_fields(self):
+        """An old one, from before there was a pepper: the first sealed value of any kind says whose key it is."""
+        from server import atrest, crypto
+        db = sqlite3.connect(":memory:", isolation_level=None)
+        self.addCleanup(db.close)
+        db.row_factory = sqlite3.Row
+        for sql in dbm.SCHEMA:
+            db.executescript(sql)
+        with other_key():
+            theirs = crypto.enc("{}")
+        for detail, right in ((crypto.enc("{}"), True), (theirs, False)):
+            db.execute("DELETE FROM activity")
+            db.execute("INSERT INTO activity(at, actor, action, detail) VALUES(1, 'fictional', 'view', ?)", (detail,))
+            if right:
+                atrest.check_key(db)
+            else:
+                self.assertRaisesRegex(SystemExit, "isn't the one this install's records were encrypted with", atrest.check_key, db)
+
     def test_encryption_at_rest(self):   # after test_a_flow: profile 1 holds the demo build, Ben signs in
         import glob
         from server import atrest, config, crypto, manage, records as rec
@@ -3875,6 +3893,13 @@ class Api(unittest.TestCase):
         with other_key(), self.assertRaises(SystemExit) as e:
             atrest.check_key(db)
         self.assertIn("isn't the one", str(e.exception))
+        # one damaged first document's path isn't another key: the key opens the pepper, so a server goes on
+        doc, sealed = db.execute("SELECT id, path FROM documents WHERE path LIKE 'enc:%' LIMIT 1").fetchone()
+        raw = bytearray(base64.b64decode(sealed[len(crypto.FIELD):]))
+        raw[-1] ^= 1
+        db.execute("UPDATE documents SET path=? WHERE id=?", (crypto.FIELD + base64.b64encode(raw).decode(), doc))
+        atrest.check_key(db)
+        db.execute("UPDATE documents SET path=? WHERE id=?", (sealed, doc))
         # nor an empty key file, which gets a key only where nothing is encrypted yet (a first start stopped halfway)
         with other_key(make=False):
             with open(config.KEY_FILE, "w"):

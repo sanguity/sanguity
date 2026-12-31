@@ -391,6 +391,55 @@ class Uploads(unittest.TestCase):
         self.assertEqual((info["state"], info["files"]), ("receiving", 1))
         self.assertEqual(len(self.folder_files(u)), 1)
 
+    def test_a_data_folder_that_stays_full_as_a_zip_is_unpacked(self):
+        """The full disk also refuses what a half-written file still holds as it's given up: still said to be full, whatever
+        stopped the zip, and a file's own trouble is said before the next one's name is looked at."""
+        path, room = [None], [0]
+
+        class Full(io.FileIO):   # a file of the upload's folder, on a disk with room[0] bytes left
+            def write(self, b):
+                if not room[0]:
+                    raise OSError(28, "No space left on device")   # (ENOSPC)
+                n = super().write(bytes(b)[:room[0]])
+                room[0] -= n
+                return n
+
+        def fdopen(fd, mode="r", *a, **k):
+            if "w" in mode and os.readlink(f"/proc/self/fd/{fd}").startswith(path[0] + os.sep):
+                return io.BufferedWriter(Full(fd, "wb"))
+            return real(fd, mode, *a, **k)
+        real, long = os.fdopen, os.urandom(2 * crypto.CHUNK + 5)
+        bomb = {"a.csv": b"\0" * 60_000_000}
+        cases = [("as it's written", {"a.csv": long}, 0, 200), ("part of the way", {"a.csv": long}, 1000, 200), ("as it's closed", {"a.csv": LAB_CSV}, 0, 200),
+                 ("a zip bomb", bomb, 0, 413), ("then a path that's refused", {"a.csv": LAB_CSV, "../b.csv": LAB_CSV}, 0, 400)]   # then: with room
+        for what, files, left, then in cases:
+            with self.subTest(what):
+                u = self.new()
+                self.assertEqual(self.put(u, "portal-export.zip", zip_bytes(files)).status_code, 200)
+                path[0], room[0] = os.path.realpath(uploads.folder(self.pid, u)), left
+                with mock.patch.object(crypto.os, "fdopen", fdopen):   # weakened: a full disk's own error, for this folder alone
+                    r = self.finish(u)
+                self.assertEqual((r.status_code, r.json()["detail"]), (507, "There isn't room in the data folder to unpack this upload. Nothing was "
+                                                                       "saved: free some space there, then finish the upload again."))
+                info = self.c["edna"].get(f"/api/profiles/{self.pid}/uploads/{u}").json()
+                self.assertEqual((info["state"], info["files"]), ("receiving", 1))
+                self.assertEqual(sum(not n.endswith(".tmp") for n in os.listdir(path[0])), 1, "the zip alone")
+                self.assertEqual([f for f in os.listdir("/proc/self/fd") if os.path.realpath(f"/proc/self/fd/{f}").startswith(path[0])], [])
+                self.assertEqual(self.finish(u).status_code, then)
+        u = self.new()   # a disk that's full only as a whole file is made sure of, with the next one's path refused
+        self.assertEqual(self.put(u, "portal-export.zip", zip_bytes({"a.csv": LAB_CSV, "../b.csv": LAB_CSV})).status_code, 200)
+        with mock.patch.object(crypto.os, "fsync", side_effect=OSError(28, "No space left on device")):   # weakened: as above
+            self.assertEqual(self.finish(u).status_code, 507)
+
+    def test_an_empty_zip_beside_more_files_than_are_allowed_now(self):
+        u = self.new()
+        for name, data in (("1.csv", LAB_CSV), ("2.csv", LAB_CSV), ("empty.zip", zip_bytes({}))):
+            self.assertEqual(self.put(u, name, data).status_code, 200)
+        self.addCleanup(self.unlimit, "UPLOAD_MAX_FILES")
+        self.limit("UPLOAD_MAX_FILES", 1)   # (lowered since)
+        r = self.finish(u)
+        self.assertEqual((r.status_code, r.json()["detail"]), (413, "An upload can hold at most 1 files."))
+
     def test_hostile_zips_are_refused(self):
         link = zipfile.ZipInfo("export/link")
         link.external_attr = (stat.S_IFLNK | 0o777) << 16

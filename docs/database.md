@@ -133,7 +133,7 @@ erDiagram
 
 `meta` (`k`, `v`) holds install-wide values: the pepper for password hashes (encrypted), the setup code's hash, and
 one-off migration markers. In public demo mode (#1176) `demo_visitor` and `demo_owner` name the two built-in
-accounts (`server/demo.py`), neither of which can sign in. `demo_built` holds the day the demo's records end on (the generator's `--end`), which demo mode's nightly reset (`server/demo_reset.py`) compares with today. Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
+accounts (`server/demo.py`), neither of which can sign in. `demo_built` holds the day the demo's records end on (the generator's `--end`), which demo mode's nightly reset (`server/demo_reset.py`) compares with today. `phone_person` is the id of phone mode's built-in account (`server/phone.py`), and `phone.saved`, plain, is JSON `{"at", "revs", "held", "lacks"}`: when the phone app's last saved backup was made, and then each profile's `records_rev` and a SHA-256 of its rows as they're stored, by which anything newer is told, and what that backup lacked, in words (`server/phone_backup.py`); `phone.password`, sealed, is the password for its backups, with no row while there's none. One that can't be read stays as it is, and stops a backup, not the start. `phone_folder`, plain, is a JSON list: phone mode's data folder at its last start, by its real path and, where that's another, the one it's set by; when the folder is elsewhere the start rewrites the full paths in it, `documents.path` and `profiles.watch_file` (`phone.follow_folder`). `phone_adding:<upload>`, plain, is the profile's id, there from the moment the phone app starts adding files until their import is queued: a start clears the upload of one still there (`phone_add.sweep`). `phone.zone`, plain, is JSON `{"year", "offsets"}`: the phone's clock against UTC over that year as of the last opening, by which another time zone is told (`server/phone_more.py`). `phone.sealed`, plain, is the schema version whose steps' plain fields a phone's start has sealed; at every other start one that isn't sealed is damaged, and is left (`atrest.seal_everything`). `phone.lost`, plain, is JSON `{"tables", "unsure"}`: by profile id, the tables that had lost rows an index still had when a phone's start made it again, and the profiles that may have lost others, for the export to say (`phone_damage.note`); with `person` (`new`, then `said` once the app has said it) where a profile itself may be lost, and `others`, the tables that are no profile's (`users` too, where the person's own row was lost and made again). While it's there nothing is deleted by what the database says (`phone.may_clear`). `phone.copies`, plain, is `1` while the copies made before an update still have a profile that was removed (`phone_damage.clear_copies`). Schema version 40 (#899) adds one, `labitem_keys`: the lab events a connected source saved
 before #885 have no `keys` (each row's own record), which the rows and results don't say and which are encrypted, so
 `sync.backfill_keys` gives them theirs at start-up from the connection's store of what it has read, then clears it;
 a pull gives those of the days it reads theirs as it goes (`sync._give_keys`, #909). Schema version 39 sets
@@ -148,6 +148,11 @@ filled after it. Schema version 65 (DOC-2, #1401) sets `keydocs_moved`: once, at
 that checks the key), each profile's `keyDocs` setting is moved into the documents' catalogue
 (`doccat.move_keydocs`, see **doc_catalog** under [Records and imports](#records-and-imports)), then it's cleared; a profile whose marks can't
 be moved keeps them in its setting, named in the log by number. Two marks of one file with different legal kinds: the first record's is kept as the document's, and the other is added to the document's note ("Also marked as ...") where the note has room; the log says by number that one was put in a note.
+`ready_for_0.5.0` (no schema step, `server/ready.py`) says whether the start-up repairs have finished, for 0.5.0, which
+opens this database without doing them. Plain JSON, names of repairs and counts only: `schema`, `by` (the version that
+wrote it), `owed` (the repairs still to do), `left` (what each one tried and left as it was, and phone upload secrets whose row can't be read) and `background` (documents
+without their hash yet). Each start removes the row before its first repair and writes it after the last, and a restore
+removes it. The install is ready when `schema` is the database's version, `by` is 0.4.2 or later, `owed` is empty, and no `restore-under-way.json` is in the data folder.
 
 **oidc_identities** (schema version 49, #1109) links an account to its identity at the install's sign-in provider,
 found by (issuer, subject); none is made automatically.
@@ -262,8 +267,8 @@ words) is encrypted, and the records list them as `followups`. **records_request
 rule its response date is counted by, the records and format wanted, its status) is encrypted, `import_id` is the import
 its records came in (NULL again when that import is undone), and the records list them as `requests`, their dates
 worked out. **document_text** (schema version 58, #1129, `server/ocr.py`) is a document's text, read by text recognition
-or taken from a PDF's own, kept only for finding the document: one row per document read or being read, its state,
-pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. **doc_catalog** (schema version
+or taken from a PDF's own, kept only for finding the document: one row per document read or being read, its state (on a phone, in `why`, how many of its
+pages couldn't all be read, `unread:2`, and in `body` while it's still being read, the pages so far and the hash of the file they're of), pages and languages plain and the text in `body`, encrypted; deleting the document deletes it. **doc_catalog** (schema version
 65, DOC-2, #1401) is the documents' catalogue: one row per catalogued document, holding what the person said about it
 (its Kind, From, tags, a note, where the paper is kept and whether it's filed or waits in the Inbox) in `body`,
 encrypted JSON, with the record's key encrypted beside it. Like cost marks it belongs to the profile and finds its
@@ -376,6 +381,7 @@ erDiagram
         int synced "last sync of a live connection (#91), else NULL"
         text meta "🔒 JSON: source, built, problems, upcoming visits, payments..."
         text name "🔒 what the person calls it (#38), else NULL"
+        text note "🔒 JSON: what a sync or a typed-in save did, for the history; in phone mode, what an upload wrote besides its records, for its undo; else NULL"
         int created_by FK "the account that typed it in (#325), else NULL"
     }
     events {
@@ -910,7 +916,22 @@ in [connected-sources-oauth.md](connected-sources-oauth.md): each install regist
   saying something else (preview.change(): a medication stopped, a problem resolved, a claim processed). A listing or
   fill sent again under another name takes its medication's reminders, doses and side effects along (#960,
   medications.follow), and its "before" says what moved (`"moved"`, as a rename's edit keeps it, #954), put back with
-  the import's undo.
+  the import's undo. Where the start-up merge (`records.merge_copies`, #1068) joined several copies that one import held,
+  its "before" also keeps the words of that import's other copies (`"copies"`); Undo puts back only what was there before
+  the import and doesn't read them. The merge leaves the changes of the one record as if it had been one all along: one
+  for each import that brought a later copy or changed any of them; where a sync wrote a lab row on a copy no longer
+  shown, or a later copy brought one again, in the words the shown one already had, that "before" names the row
+  (`"wrote"`), and undoing an earlier import leaves what came after it as it says. Where an import's list holds two entries of one key
+  (two servers'), a pull writes its own server's, and its "before" says which (`"server"`: the one the entry names
+  since, `""` for the connection's own or none). The merge leaves copies apart wherever a word one of them ever said (a
+  lab copy's: its row and its result) would be in neither the record kept nor its changes. A connection's own record
+  that a sync has since named another server's is joined with one never so named only where that one was last written
+  before the other was brought in, and no copy of another kind is there. The kept lab event says of its report (its line
+  and its details beside the rows), and names the server, what the latest copy says, its changes keeping the earlier
+  ones'; no lab event is made to hold rows of two servers, by the same rule. `"wrote"` names the report's words the same
+  way (`["line"]`, `["details"]`). A row a sync left
+  behind its result (while copies were unmerged, it wrote every result and one copy's row) is paired by what the result
+  said before.
 - **smart_clients.waiting** (schema version 29, #165): when an admin marked the source as waiting for the vendor's
   review, NULL otherwise. While it is set nobody can connect the source, its client ID may still be empty, and
   Portals and health plans tells people to upload the portal's export meanwhile.
@@ -941,7 +962,10 @@ Schema version 21 adds what a connection pulls and how it warns (#99, #101, #102
 - **imports.note**: what a sync import that isn't a pull did (removed a kind, or fetched an attachment), encrypted,
   for the history's label and counts; what was typed in, counted; and for an uploaded Sanguity export, which rows of
   corrections and changes to medications it added (their ids and a hash of what each said) and what was kept by a medication's name before one
-  gave that name to another (`server/brought.py`), for its Undo.
+  gave that name to another (`server/brought.py`), for its Undo. In phone mode an upload's instead: the id and a print of
+  each row it wrote outside its records (`phone_undo.py`, whose `NOT_NOTED` names the tables left out and why), whole, each
+  row it changed or took out, what a rename it brought moved (`"moved"`), what each schedule line, dose and side effect was set
+  on (`"of"`), the lines it stopped or paused (`"stopped"`) and the names its records' medications had before it (`"named"`), for its undo.
 
 ```mermaid
 erDiagram
@@ -1390,7 +1414,8 @@ a logged period, an ovulation test, cervical mucus, spotting), kept only for a p
 tracking on (`"cycle"` in the secrets file the app writes); for any other the receiver takes them out of each upload
 before it's archived, so they reach neither this table nor `raw/`. Sexual activity is taken out of every upload. The
 records go to the app in `cycle.json` beside `daily.json` (sealed, never in `daily.json`), and `sanguity.db` holds
-only the setting (a sealed `settings` row, `_cycle`). Turning tracking off, or "Delete all cycle data", asks the
+only the setting (a sealed `settings` row, `_cycle`; `purge_upto` in it is the highest upload, import and job id the
+latest deletion covers, so an import confirmed before it and saved after brings none, #1068). Turning tracking off, or "Delete all cycle data", asks the
 receiver (a new `"cycle_purge"` token) to empty the table, vacuum the database and rewrite every upload in `raw/`
 without them; `cycle.json` says which deletion was done. Turned off, the `_cycle` row goes once the receiver has
 done that deletion (#935), so nothing in `sanguity.db` outside sealed fields says tracking was ever on: turning it on
@@ -1477,7 +1502,7 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `activity` | `detail` |
 | `outside_contacts` | `host` |
 | `users` | `totp_secret`, `totp_pending` |
-| `meta` | the pepper; off-site copies' `offsite.secret`, `offsite.recovery`, `offsite.keys` and `offsite.hostkey` |
+| `meta` | the pepper; the phone app's `phone.password`; off-site copies' `offsite.secret`, `offsite.recovery`, `offsite.keys` and `offsite.hostkey` |
 
 The list the start-up check and key rotation use is `FIELDS` in [`server/atrest.py`](../server/atrest.py); keep the
 two in step. Every other text column is listed in `PLAIN` in `tests/test_security_refresh.py` with why it holds no

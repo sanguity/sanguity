@@ -36,7 +36,8 @@
                                          no values, dates, sources or notes, and profiles by number (--names: their
                                          names too). Read-only, safe while the app runs
   demo reset                             (demo mode only: SANGUITY_DEMO=1) make the demo again now, its records ending today, as its nightly reset does; safe while the app runs
-  version                                the version this server runs, as the app's menu says it (read-only)
+  version                                the version this server runs, as the app's menu says it, and whether this
+                                         install is ready for 0.5.0 (read-only)
   verify ARCHIVE                         check a backup is complete and undamaged
   check ARCHIVE                          restore a backup into a temporary folder beside it, compare it with what it
                                          says it holds, then delete the copy (the Admin page's Check a backup); safe
@@ -88,6 +89,12 @@
                                          folder can't be read or the folder isn't there (#1598)
 """
 import datetime, errno, json, os, sys, time, zipfile
+
+if __name__ == "__main__":   # as __main__.refuse_phone_mode, before the app is imported: a backup made so would lack its seal
+    from . import config
+    if config.PHONE:
+        from . import phone
+        sys.exit(phone.SERVER_SAID)
 
 from . import accounts, activity, atrest, bidi, backup, config, crypto, db as dbm, demo, doccat, export, main, notify, oidc, profiles as prof, records, security as sec, server_settings, settings, uploads, watch_store
 
@@ -395,7 +402,7 @@ def _config(db, args):
 def _config_set(db, name, text):
     """(#1158) config set NAME VALUE: the page's own checks, then saved and logged by the command line. A variable's name
     or an install setting's key; one that needs a restart is saved for the next start (as the page saves one, #1121)."""
-    if name in config.CONTAINER:
+    if name in config.CONTAINER and name != "TMPDIR":   # (that one is the phone app's alone)
         sys.exit(f"{name} is the container's own, not a setting: {config.CONTAINER[name]}.")
     d = settings.SETTINGS.get((config.VARS[name].setting if name in config.VARS else name) or "")
     if d is not None and (no := settings.elsewhere(d)):   # (#156) a page's own: before its value is checked
@@ -754,9 +761,10 @@ def run(argv):
         backup.refuse_unfinished()   # no command on part of the data, nor on a new database in its place
     if argv and argv[0] in ("backup", "verify", "check", "restore"):
         return _backup_command(argv[0], argv[1:])
-    if argv and argv[0] == "version":   # (#1405) what the app's menu says; read-only, no database
-        from . import general
-        print(general.version()["label"])
+    if argv and argv[0] == "version":   # (#1405) what the app's menu says, and whether it's ready for 0.5.0; read-only
+        from . import general, ready
+        print(general.version()["label"], flush=True)
+        print(ready.words(ready.on_disk()), file=sys.stderr, flush=True)   # (the output itself stays the version alone)
         return
     if argv and argv[0] == "lab-names":   # read-only: never migrates or writes the database (lab_names.py)
         from . import lab_names
@@ -937,12 +945,16 @@ def _command(db, argv):
         atrest.check_key(db)
         done = atrest.seal_everything(db)
         # (#1189) the receiver's secrets file, written again from the database with the newest key, as the app's start
-        # does: never read (it may be sealed with a key the key file no longer has)
+        # does: read only for a secret whose own row is damaged (it may be sealed with a key the key file no longer has)
         from . import watch_keys
         watch_keys.publish(db)
         print(f"Re-encrypted {done['files']} files and {done['fields']} database fields with the newest key "
               f"({crypto.current_key_id().hex()}).")
-        print(_say_reencrypted(atrest.receiver_on_older_keys()))
+        if (n := atrest.repair_state(db)["left"]):
+            print(f"{n} couldn't be read, damaged or without the key they were written with, and are left as they were: keep "
+                  "every line of the key file while they matter.")
+        else:
+            print(_say_reencrypted(atrest.receiver_on_older_keys()))
     elif cmd == "config" and args:
         _config(db, args)
     elif cmd == "oidc-only" and args == ["off"]:   # (#1109) the way back in when the sign-in provider keeps everyone out

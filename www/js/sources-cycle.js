@@ -116,7 +116,8 @@
     if (st.deletion) parts.push(el("p", {class: "hint", id: "cycleDeleted", text: st.deletion.done
       ? `Last deleted ${fmtDT(Date.parse(st.deletion.done))}, from the receiver's database and its archive of uploads (asked ${day(st.deletion.asked)}).`
       : `Deletion asked ${fmtDT(st.deletion.asked * 1000)}: the receiver does it within a minute while it's running, or as soon as it next starts. Until then nothing is shown.`
-        + (st.deletion.uploads_left ? " The uploaded Apple Health exports aren't written again without them yet (most often for want of room on the server's disk): the app tries again each time it starts." : "")}));   // #1205
+        + (st.deletion.unlisted ? " An upload's list of files can't be read, so what it holds can't be deleted from it. Undo its import in Import history: that removes the upload, and the deletion finishes the next time the app starts."
+          : st.deletion.uploads_left ? " The uploaded Apple Health exports aren't written again without them yet (most often for want of room on the server's disk): the app tries again each time it starts." : "")}));   // #1205
     if (!st.on) parts.push(reach());
     if (zone) parts.push(zone);   // last, apart from the rest (#495)
     box.replaceChildren(...parts);

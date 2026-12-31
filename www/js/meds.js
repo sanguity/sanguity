@@ -491,8 +491,11 @@ function mrCounts(r, m) {
   const today = zToday();
   if (r.from > today || r.paused && !r.asneeded) return "";
   if (r.asneeded) return "Times given to it count from today, or from a later From you give. The days before stay As needed.";
-  const {sched, got, other} = doseMatchDays(m, [today]);
-  return got.some((d, i) => d && r.times.includes(sched[i].at)) || other.some(d => !d.asneeded)
+  const {sched, got, other} = doseMatchDays(m, [today]), logged = got.some((d, i) => d && r.times.includes(sched[i].at)) || other.some(d => !d.asneeded);
+  if (logged && r.until === today)   // (kept as it is: mrKept)
+    return "This line ends today, and today's dose is already logged, so a change to its times, amounts or days changes nothing."
+      + (mrNext(r) || " With a later Until, or none, it counts from tomorrow.");
+  return logged
     ? "From tomorrow: today's dose is already logged. A change to its times, amounts or days counts from then, or from a later From you give. Today and the days before keep the schedule they had."
     : "A change to its times, amounts or days counts from today, or from a later From you give. The days before keep the schedule they had.";
 }
@@ -518,7 +521,7 @@ function medReminderForm(m, r, draft = null, said = "") {
     mrSend(r ? `/${r.id}` : "", {method: r ? "PUT" : "POST", body: JSON.stringify({med: m.key, ...out})}, msg, m, r && (() => {
       const now = MEDS.find(x => x.key === m.key), line = (DATA.reminders || []).find(x => x.id === r.id);
       if (now && line) medReminderForm(now, line); else if (now) openMedication(now); else closeDrawer();
-    }));
+    }), {was: r});
   };
   body.append(form);
   showDrawer();
@@ -629,11 +632,34 @@ function mrFields(r, start, msg, {zoneOf = false, blank = false} = {}) {
   };
   return {nodes, from, given, read, fromSet: () => fromSet, first: () => need.checked ? need : times.querySelector("input")};
 }
+/* a line's times with their amounts, and its days (As needed: its usual amount), to tell whether two are alike as the server keeps them */
+const mrGives = r => {
+  const amt = a => [a?.amount ?? null, (a?.unit || "").trim().replace(/\s+/g, " ")];
+  return JSON.stringify(r.asneeded ? ["as needed", amt(r.dose)]
+    : [r.times.map((t, i) => [t, ...amt((r.amounts || [])[i])]).sort((a, b) => (a[0] > b[0]) - (a[0] < b[0])), MR_DAYS.map(d => d[0]).filter(d => r.days.includes(d))]);
+};
+/* which lines of its medication count after line r's last day, the first to, as the ones to change; "" with none */
+function mrNext(r) {
+  const after = (DATA.reminders || []).filter(x => x.med === r.med && x.from > r.until), first = after.map(x => x.from).sort()[0];
+  const next = after.filter(x => x.from === first).map(mrSays);
+  return next.length ? ` To change the schedule after today, edit ${next.length > 1 ? "these lines" : "this line"} instead: ${next.join("; ")}.` : "";
+}
+/* a line changed (was: before; sent: as asked; now: as the server answers it's kept) on its last day, a dose of today
+   logged: its times, amounts, days and From are kept as they were (server/med_reminders.py counted_from). -> what to say
+   then: nothing changed, naming the lines that count after today, or what else of it did; null when they changed */
+function mrKept(was, sent, now) {
+  const gives = mrGives(was);
+  if (!now?.until || mrGives(sent) === gives || mrGives(now) !== gives) return null;
+  if (now.until !== was.until || now.on !== was.on)
+    return `Schedule saved. Today's dose is already logged, so its times, amounts${sent.start !== was.from ? ", days and From" : " and days"} stay as they were.`;
+  return "Nothing was changed. This line ends today, and today's dose is already logged, so today stays as it was." + mrNext(now);
+}
 /* a schedule line's change sent, its reply put in place. again: its form's, to draw it again once refused as changed
    since (followups.js staleSaid, #1563). at (#1683): the drawerNow() its form's save began at, when an earlier request
-   went first (Add a medication's), so a drawer opened or closed meanwhile isn't drawn over; quiet: its caller says it.
+   went first (Add a medication's), so a drawer opened or closed meanwhile isn't drawn over; quiet: its caller says it;
+   was: the line its form changed, to say so in a toast where the server kept it as it was (mrKept).
    -> true once saved, what was said when refused, or undefined with a save from it on its way already */
-async function mrSend(path, opts, msg, m, again = null, {at: began = null, quiet = false} = {}) {
+async function mrSend(path, opts, msg, m, again = null, {at: began = null, quiet = false, was = null} = {}) {
   const free = drawerBusy(msg), at = began ?? drawerNow();
   if (!free) return;   // (its save on its way already)
   sayIn(msg, "Saving…");
@@ -650,7 +676,9 @@ async function mrSend(path, opts, msg, m, again = null, {at: began = null, quiet
   storePut("reminders", j);
   if (same) medAgain(MEDS.find(x => x.key === m.key));
   const sw = opts.method === "PATCH" && JSON.parse(opts.body), now = j.reminders?.[0] || {};
-  if (!quiet) announce(opts.method === "DELETE" ? "Removed from the schedule." : !sw ? "Schedule saved." + (j.tomorrow ? " It counts from tomorrow: today's dose is already logged." : "")
+  const kept = was && opts.method === "PUT" ? mrKept(was, JSON.parse(opts.body), j.reminder) : null;
+  if (kept) { announce.unsay("Saving…"); toast(kept, {timeout: 20000}); }
+  else if (!quiet) announce(opts.method === "DELETE" ? "Removed from the schedule." : !sw ? "Schedule saved." + (j.tomorrow ? " It counts from tomorrow: today's dose is already logged." : "")
     : "paused" in sw ? (now.paused ? "Paused: its doses leave Today and the counts." : "Resumed: its doses are on Today again.")
     : now.on ? "Remind me on." : "Remind me off.");
   return true;

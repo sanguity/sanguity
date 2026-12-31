@@ -31,7 +31,7 @@ const SgScanCheck = (() => {
   const reviews = new Map();
   const PHONE = window.matchMedia("(max-width: 599.98px)");   // a phone's layout of the crops (#1835: redrawn as it turns)
   let me;                              // the signed-in username, once known (api/me), to say "by you"
-  const DECIDED = /decided already/;   // the server's words for it (jobs.DECIDED_ALREADY; tests/test_scan_labs.py ties the two)
+  const DECIDED = /decided already/;   // the server's words for it, read where an older server's answer has no code (code scan_decided_already; jobs.DECIDED_ALREADY; tests/test_scan_labs.py ties the two)
   const ALREADY = "Someone else decided this one already; the card shows their decision.";
   let notice = "";                     // said in the card drawn next, once
   let next = null;                     // where focus goes in the card drawn next: {ref} a row's state line, {h4: n}, {top}
@@ -180,7 +180,7 @@ const SgScanCheck = (() => {
         {method: "POST", cache: "no-store", credentials: "same-origin", headers: {"X-Sanguity": "1", "Content-Type": "application/json"}, body: JSON.stringify(body)})).then(signedOutAnswer);
     } catch (e) { return {ok: false, detail: "Couldn't reach the server. Check the connection and try again."}; }
     const j = await r.json().catch(() => ({}));
-    return r.ok ? {ok: true, job: {profile_id: job.profile_id, ...j}} : {ok: false, status: r.status, detail: typeof j.detail === "string" ? j.detail : `The server answered ${r.status}.`};
+    return r.ok ? {ok: true, job: {profile_id: job.profile_id, ...j}} : {ok: false, status: r.status, code: j.code, field: j.field, detail: typeof j.detail === "string" ? j.detail : `The server answered ${r.status}.`};
   }
 
   // ------------------------------------------------------------------ the card
@@ -192,7 +192,8 @@ const SgScanCheck = (() => {
     if (notice) { announce(notice); notice = ""; }
     const count = el("p", {class: "scan-count", "aria-live": "polite", text: `${done} of ${total} done`});
     const lock = on => box.querySelectorAll("button").forEach(b => { b.disabled = on; });
-    // one decision sent: the review drawn again with the job it answers, focus put where `to` says; refused, in words
+    // one decision sent: the review drawn again with the job it answers, focus put where `to` says; refused, in
+    // words, or with field (a form's) the refusal returned: {detail, code, field}
     async function decide(body, to, field) {
       err.textContent = "";
       const was = document.activeElement;   // kept: a refused decision leaves focus where it was
@@ -201,7 +202,7 @@ const SgScanCheck = (() => {
       if (!got.ok) {
         lock(false);
         if (was?.isConnected && was !== document.body) was.focus();
-        if (DECIDED.test(got.detail)) {   // decided in another tab or by another editor (jobs.DECIDED_ALREADY, a 400): the card as the server has it now
+        if (got.code ? got.code === "scan_decided_already" : DECIDED.test(got.detail)) {   // decided in another tab or by another editor (jobs.DECIDED_ALREADY, a 400): the card as the server has it now
           const again = await fetch(`api/profiles/${encodeURIComponent(job.profile_id)}/jobs/${encodeURIComponent(job.id)}`, {cache: "no-store", credentials: "same-origin"}).catch(() => null);
           const j = again?.ok ? await again.json().catch(() => null) : null;
           if (j?.state === "preview") {
@@ -211,7 +212,7 @@ const SgScanCheck = (() => {
             return null;
           }
         }
-        if (field) return got.detail;
+        if (field) return got;
         err.replaceChildren(...signInWords(got.detail));
         return null;
       }
@@ -253,12 +254,12 @@ const SgScanCheck = (() => {
           : {...(kind === "line" ? {name: v("name")} : {}), value: v("value"), flag: inputs.flag.value, unit: v("unit"), range: v("range"), ...(inputs.date ? {date: v("date")} : {})};
         alert.textContent = "";
         for (const i of Object.values(inputs)) i.removeAttribute("aria-describedby");
-        const why = await decide(kind === "line" ? {add: {[item.ref]: typed}} : {change: {[item.ref]: typed}}, {ref: item.ref}, true);
-        if (why == null) return;
-        const k = /^The value/.test(why) ? "value" : /^The range/.test(why) ? "range" : /^The unit/.test(why) ? "unit" : /^The flag/.test(why) ? "flag"
-          : /test name/.test(why) ? "name" : /provider/.test(why) ? "provider" : /specimen/.test(why) ? "specimen"
-          : /date/i.test(why) ? (inputs.date ? "date" : Object.keys(inputs).find(x => x.startsWith("date:"))) : null;
-        alert.textContent = why;
+        const no = await decide(kind === "line" ? {add: {[item.ref]: typed}} : {change: {[item.ref]: typed}}, {ref: item.ref}, true);
+        if (no == null) return;
+        // the box the refusal names (jobs.py, code scan_field); a header's date is its first
+        const k = no.code !== "scan_field" ? null : no.field === "test" ? "name"
+          : no.field === "date" && !inputs.date ? Object.keys(inputs).find(x => x.startsWith("date:")) : no.field;
+        alert.textContent = no.detail;
         const field = inputs[k] || null;
         if (field) field.setAttribute("aria-describedby", alert.id);
         (field || save).focus();

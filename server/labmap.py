@@ -199,7 +199,7 @@ def as_reported(db, pid):
 # ---------------------------------------------------------------- what's there to match to
 
 JOINED_FROM = "joinedFrom"   # (#1695) a served series charted as its lab by listed: the name it was charted under before
-WORKED_OUT = ("same", "apart", "unlisted", "onDraw", "txtFlags", units.SAVED_AS, "conv", "uk", JOINED_FROM, units.ASKED, units.ALIAS,
+WORKED_OUT = ("same", "apart", "unlisted", "onDraw", "txtFlags", units.SAVED_AS, units.IDENTS, "conv", "uk", JOINED_FROM, units.ASKED, units.ALIAS,
               "uc", "out")   # a series' marks worked out
 # each time its profile's records are put together (crossmatch.apply, copies, unlisted and word_flags; units.annotate and, #1648,
 # name_apart) or, the last two, by the page (units.js, store.js): never kept from a file
@@ -710,19 +710,35 @@ SCOPE_OLD = "labmaps_scope"   # meta, set by schema step 41: scope_old hasn't ru
 def scope_old(db):
     """At start-up, once (#927): the choices reviews made before schema version 41, given their import's profile by
     that step, keyed with it, so they're found for that profile only (the lookup needs the pepper, which the step
-    hasn't). Returns how many."""
+    hasn't). Returns how many. One that can't be read is left (repair_state), and the mark stays: every start tries it
+    again."""
+    from . import repairs
     if not dbm.meta_get(db, SCOPE_OLD):
+        repairs.tried(db, "labmap.scope")
         return 0
-    n = 0
+    n, left = 0, []
     with dbm.transaction(db):
         for r in db.execute("SELECT id, lookup, importer, source, profile_id FROM labmaps WHERE profile_id IS NOT NULL").fetchall():
-            src = json.loads(crypto.dec(r["source"]))
-            key = lookup(r["importer"], src.get("name"), src.get("unit"), src.get("loinc"), r["profile_id"])
+            try:
+                src = json.loads(crypto.dec(r["source"]))
+                key = lookup(r["importer"], src.get("name"), src.get("unit"), src.get("loinc"), r["profile_id"])
+            except (crypto.KeyError_, ValueError, TypeError, AttributeError):
+                left.append(f"labmaps {r['id']}")
+                continue
             if key != r["lookup"]:
                 n += db.execute("UPDATE labmaps SET lookup=? WHERE id=?", (key, r["id"])).rowcount
-        db.execute("DELETE FROM meta WHERE k=?", (SCOPE_OLD,))
-        _changed(db)   # a review waiting since plans again (recheck also leaves another profile's out)
+        if not left:
+            db.execute("DELETE FROM meta WHERE k=?", (SCOPE_OLD,))
+        if n or not left:
+            _changed(db)   # a review waiting since plans again (recheck also leaves another profile's out)
+    repairs.tried(db, "labmap.scope", left)
     return n
+
+
+def repair_state(db):
+    """scope_old's (repairs.py)."""
+    from . import repairs
+    return repairs.state(db, {"labmap.scope": lambda: dbm.meta_get(db, SCOPE_OLD)})
 
 
 def change(db, mid, target, who):

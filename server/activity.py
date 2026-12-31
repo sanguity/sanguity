@@ -113,7 +113,7 @@ Account events (no profile), readable by admins:
   2fa.on / 2fa.off / 2fa.codes (new recovery codes) / 2fa.recovery (signed in with one, {"left"})
   2fa.reset {"username"}: an admin turned someone's off            settings.require_2fa {"on"}
   2fa.stopped {"wrong"}: the account's authenticator codes stopped working after that many wrong ones in a row (#928)
-  profile.delete {"name", "members"}: a profile and all its records deleted (its own log goes with it)
+  profile.delete {"name"?, "members"}: a profile and all its records deleted (its own log goes with it); no name on a phone
   account.remove {"username", "handed_over"}: an account deleted; profiles it alone owned went to someone else
   profile.repair {"name", "username"}: an admin gave a profile with no active owner a new one (also logged on the
                 profile itself, as a share with "repair": true)
@@ -176,7 +176,7 @@ Account events (no profile), readable by admins:
 Entries keep the actor's username as it was, so they read the same after an account is gone. A profile's entries
 go with the profile. Entries older than ACTIVITY_DAYS are pruned (at most once a day, when something is logged).
 """
-import json
+import json, re
 
 from . import config, crypto, db as dbm
 
@@ -239,7 +239,10 @@ _prune_said = []   # (#1735) a clean-up skipped was said, once until one runs
 
 def _prune_now_and_then(db):
     now = dbm.now()
-    last = int(dbm.meta_get(db, "activity_pruned") or 0)
+    last = dbm.meta_get(db, "activity_pruned")
+    if config.PHONE:   # (one that's no time is as none)
+        last = last if re.fullmatch("[0-9]{1,15}", str(last)) else 0
+    last = int(last or 0)
     if now - last < 86400:
         return
     from . import settings

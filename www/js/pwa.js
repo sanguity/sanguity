@@ -337,7 +337,7 @@ const SgIdle = (() => {
     return asked.got.then(r => r && r.clone());
   }
   async function askSame(n) {
-    const no = () => new Response(JSON.stringify({detail: "Not signed in."}), {status: 401});
+    const no = () => new Response(JSON.stringify({detail: "Not signed in.", code: "not_signed_in"}), {status: 401});
     if (sgLeft) return no();
     const [r, j] = await askMe(true);
     if (signInLost > n) return same();

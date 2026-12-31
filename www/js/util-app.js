@@ -105,10 +105,10 @@ const uidNext = () => (++UID_N).toString(36) + "u";
 /* a drawer form's refusal at the field it's about: the form's one message line, msg, put under the field, which is
    marked and described by it, both in sight (util.js fieldSaid), and said; at the form's foot it was out of sight on a
    long form. at(words, field, place: what they go after, if not the field); clear() puts the line back at its place, empty, as each send starts and once the field is
-   typed in, so what's said next ("Saving…", the server's words) is by the button again */
+   typed in, or another choice of its group (place) picked, so what's said next ("Saving…", the server's words) is by the button again */
 function fieldBad(msg) {
-  let home = null, heard = false;   // (a button pressed may have words of its own for the line: back at its place first)
-  const clear = () => { if (home) { fieldSaid(msg, "", null, home); msg.classList.remove("bad"); home = null; } };
+  let home = null, heard = false, on = null;   // (a button pressed may have words of its own for the line: back at its place first)
+  const clear = () => { on?.removeEventListener("input", clear); on = null; if (home) { fieldSaid(msg, "", null, home); msg.classList.remove("bad"); home = null; } };
   const at = (words, field, place) => {
     clear();
     if (!heard) { heard = true; msg.closest("form")?.addEventListener("click", ev => { if (ev.target.closest("button")) clear(); }, true); }
@@ -116,7 +116,8 @@ function fieldBad(msg) {
     msg.id ||= "said-" + uidNext();
     fieldSaid(msg, words, field, home, place);
     sayIn(msg, words, true);
-    field.addEventListener("input", clear, {once: true});
+    on = field.type === "radio" && place || field;
+    on.addEventListener("input", clear);
   };
   return {at, clear};
 }

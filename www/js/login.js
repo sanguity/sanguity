@@ -241,10 +241,10 @@ pkBtn.addEventListener("click", async () => {
       r = await api("login/passkey", {method: "POST", body: JSON.stringify({state: j.state, credential, ticket})});
       j = await r.json().catch(() => ({}));
       if (r.ok) { signedIn(j); return; }
-      if (/isn't registered here/.test(j.detail || "")) passkeySignalUnknown(rpId, credential.id);   // the device may delete it
+      if (j.code ? j.code === "passkey_unknown" : /isn't registered here/.test(j.detail || "")) passkeySignalUnknown(rpId, credential.id);   // the device may delete it
     }
     said = j.detail || "Sign-in failed (" + r.status + ").";
-    if (ticket && /too long. Enter your password/.test(j.detail || "")) { codeStep(null); again = document.getElementById("p"); again.value = ""; }
+    if (ticket && (j.code ? j.code === "took_too_long_password" : /too long. Enter your password/.test(j.detail || ""))) { codeStep(null); again = document.getElementById("p"); again.value = ""; }
   } catch (e) { said = e.message === "Failed to fetch" ? "Couldn't reach the server." : e.message; }
   pkBtn.disabled = btn.disabled = false;
   // the second step timed out: back to the password, which takes focus with the reason under it, as Sign in's (#514)
@@ -271,7 +271,7 @@ f.addEventListener("submit", async ev => {
     if (r.ok) { signedIn(j); return; }
     said = j.detail || "Sign-in failed (" + r.status + ").";
     refused = r.status === 401;   // the password or the code wrong: the reason under it, in sight with it (#505)
-    if (ticket && /too long/.test(j.detail || "")) { codeStep(null); document.getElementById("p").value = ""; }
+    if (ticket && (j.code ? j.code === "took_too_long_password" : /too long/.test(j.detail || ""))) { codeStep(null); document.getElementById("p").value = ""; }
   } catch (e) { said = "Couldn't reach the server."; }
   btn.disabled = false;
   const field = ticket ? document.getElementById("c") : document.getElementById("p");
