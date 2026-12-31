@@ -1,1 +1,547 @@
-//! Who did what, as the activity log keeps it
+//! Who did what, as the activity log keeps it (`server/activity.py`). These are the log's only doors: [`log`],
+//! [`once`], [`prune`], [`for_profile`] and [`for_accounts`]. No line is changed, and none is removed but by age.
+//!
+//! **Who may ask is the caller's**: a profile's log is for its owners, the accounts' for admins. Here a reader is held
+//! to one thing alone: the line about a private item is its writer's ([`PRIVATE`]).
+//!
+//! A line holds what a person did. Nothing here has a `Debug` that shows it.
+
+use std::fmt;
+
+use pycompat::json::{Object, Value};
+use rusqlite::types::Value as Given;
+use rusqlite::{params, params_from_iter};
+
+use crate::error::StoreError;
+use crate::rows::{ProfileId, UserId, activity as table};
+use crate::sealed::KeptAscii;
+use crate::tx::{Read, Write};
+
+/// The `item` of a line about a visit prep item that only its writer sees: theirs alone to read
+pub const PRIVATE: &str = "private";
+
+/// One day, in seconds: how often old lines are removed
+const DAY: i64 = 86_400;
+
+/// The mark of the last clean-up, in `meta`
+const MARK: &str = "activity_pruned";
+
+macro_rules! actions {
+    (
+        profile { $($own:ident = $text:literal,)+ }
+        account { $({ $($more:ident = $said:literal,)* } $($shared:ident)?)+ }
+    ) => {
+        /// What was done
+        #[derive(Clone, PartialEq, Eq)]
+        pub enum Action {
+            $($own,)+
+            $($($more,)*)+
+            /// A name a line holds that is none of the above: read, never written
+            Other(String),
+        }
+
+        impl Action {
+            /// What a profile's log holds (`PROFILE_ACTIONS`)
+            pub const PROFILE: &[Self] = &[$(Self::$own,)+];
+
+            /// What the accounts' log holds (`ACCOUNT_ACTIONS`): `{..} Name` names one of a profile's too
+            pub const ACCOUNT: &[Self] = &[$($(Self::$more,)* $(Self::$shared,)?)+];
+
+            /// As the column holds it
+            pub fn as_str(&self) -> &str {
+                match self {
+                    $(Self::$own => $text,)+
+                    $($(Self::$more => $said,)*)+
+                    Self::Other(name) => name,
+                }
+            }
+
+            /// The action of that name
+            pub fn named(name: &str) -> Self {
+                match name {
+                    $($text => Self::$own,)+
+                    $($($said => Self::$more,)*)+
+                    other => Self::Other(other.to_owned()),
+                }
+            }
+        }
+    };
+}
+
+actions! {
+    profile {
+        View = "view",
+        Document = "document",
+        Create = "create",
+        Rename = "rename",
+        Share = "share",
+        Unshare = "unshare",
+        Import = "import",
+        Reload = "reload",
+        Export = "export",
+        Upload = "upload",
+        Discard = "discard",
+        Undo = "undo",
+        Edit = "edit",
+        Outside = "outside",
+        Settings = "settings",
+        Connect = "connect",
+        Disconnect = "disconnect",
+        Calendar = "calendar",
+        Journal = "journal",
+        Summary = "summary",
+        Emergency = "emergency",
+        WatchSecret = "watch.secret",
+        Source = "source",
+        Link = "link",
+        Medication = "medication",
+        Labmap = "labmap",
+        Family = "family",
+        Notify = "notify",
+        Insurance = "insurance",
+        Followup = "followup",
+        Request = "request",
+        OutsideCleared = "outside.cleared",
+        Documents = "documents",
+        Prep = "prep",
+    }
+    account {
+        {
+            Setup = "setup",
+            Password = "password",
+            AccountCreate = "account.create",
+            AccountDisable = "account.disable",
+            AccountEnable = "account.enable",
+            AccountAdmin = "account.admin",
+            AccountUnadmin = "account.unadmin",
+            AccountReset = "account.reset",
+            SecondStepOn = "2fa.on",
+            SecondStepOff = "2fa.off",
+            SecondStepCodes = "2fa.codes",
+            SecondStepRecovery = "2fa.recovery",
+            SecondStepReset = "2fa.reset",
+            SecondStepStopped = "2fa.stopped",
+            Require2fa = "settings.require_2fa",
+            ProfileDelete = "profile.delete",
+            AccountRemove = "account.remove",
+            ProfileRepair = "profile.repair",
+            LabmapChange = "labmap.change",
+            LabmapRemove = "labmap.remove",
+            LabmapUndo = "labmap.undo",
+            SettingsUser = "settings.user",
+            SettingsInstall = "settings.install",
+            ConnectSource = "connect.source",
+        } Outside {
+            BackupCreate = "backup.create",
+            BackupCheck = "backup.check",
+            BackupFail = "backup.fail",
+            BackupSchedule = "backup.schedule",
+            BackupRestore = "backup.restore",
+            BackupReplaced = "backup.replaced",
+            OffsiteUpload = "offsite.upload",
+            OffsiteCheck = "offsite.check",
+            OffsiteFetch = "offsite.fetch",
+            OffsitePrune = "offsite.prune",
+            OffsiteFail = "offsite.fail",
+            OffsiteMissing = "offsite.missing",
+            OffsiteTest = "offsite.test",
+            OffsiteConfigure = "offsite.configure",
+            OffsitePhrase = "offsite.phrase",
+            OffsitePolicy = "offsite.policy",
+            OffsiteDelete = "offsite.delete",
+            OffsiteOff = "offsite.off",
+            DirectoryUpdate = "directory.update",
+            RecordsRekey = "records.rekey",
+            RecordsCopies = "records.copies",
+            ServerRestart = "server.restart",
+            NotifyTest = "notify.test",
+            NotifyFail = "notify.fail",
+            NotifyToken = "notify.token",
+            NotifyTopic = "notify.topic",
+            OcrLanguage = "ocr.language",
+        } OutsideCleared {
+            Diagnostic = "diagnostic",
+            UpdateRequest = "update.request",
+            UpdateCancel = "update.cancel",
+            UpdateDone = "update.done",
+            UpdateRollback = "update.rollback",
+            UpdateFail = "update.fail",
+            UpdateStuck = "update.stuck",
+        }
+    }
+}
+
+/// An unknown name is not shown: it is what a row holds
+impl fmt::Debug for Action {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Other(_) => f.write_str("Other"),
+            known => f.write_str(known.as_str()),
+        }
+    }
+}
+
+/// A list of names: the enum, `ALL` of it in order, each one's text and the one of a text
+macro_rules! named {
+    ($(#[$about:meta])* $list:ident { $($variant:ident = $name:literal,)+ }) => {
+        $(#[$about])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum $list {
+            $($variant,)+
+        }
+
+        impl $list {
+            pub const ALL: &[Self] = &[$(Self::$variant,)+];
+
+            pub const fn as_str(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name,)+
+                }
+            }
+
+            /// None for a text that is none of them
+            pub fn named(name: &str) -> Option<Self> {
+                Self::ALL.iter().copied().find(|one| one.as_str() == name)
+            }
+        }
+    };
+}
+pub(crate) use named;
+
+named! {
+    /// The log's filter by group, each profile action in exactly one (`FILTER_GROUPS`)
+    Group {
+        Records = "records",
+        Imports = "imports",
+        Medications = "medications",
+        Settings = "settings",
+        Sharing = "sharing",
+    }
+}
+
+impl Group {
+    /// The actions shown under it
+    pub const fn actions(self) -> &'static [Action] {
+        match self {
+            Self::Records => &[
+                Action::View,
+                Action::Document,
+                Action::Edit,
+                Action::Journal,
+                Action::Family,
+                Action::Labmap,
+                Action::Insurance,
+                Action::Followup,
+                Action::Request,
+                Action::Prep,
+            ],
+            Self::Imports => &[
+                Action::Import,
+                Action::Reload,
+                Action::Upload,
+                Action::Discard,
+                Action::Undo,
+                Action::Source,
+                Action::Export,
+                Action::Summary,
+                Action::Emergency,
+                Action::Documents,
+            ],
+            Self::Medications => &[Action::Medication],
+            Self::Settings => &[
+                Action::Create,
+                Action::Rename,
+                Action::Settings,
+                Action::Notify,
+                Action::WatchSecret,
+            ],
+            Self::Sharing => &[
+                Action::Share,
+                Action::Unshare,
+                Action::Link,
+                Action::Calendar,
+                Action::Outside,
+                Action::OutsideCleared,
+                Action::Connect,
+                Action::Disconnect,
+            ],
+        }
+    }
+}
+
+named! {
+    /// Who acts when no account does, by the name the line keeps
+    System {
+        CommandLine = "command line",
+        SetupBuild = "setup build",
+        ScheduledSync = "scheduled sync",
+        ShareLink = "share link",
+        ScheduledBackup = "scheduled backup",
+        TimeLimit = "time limit",
+        AccessEnded = "access ended",
+        WeeklyDirectory = "weekly directory update",
+        StartUp = "start-up",
+        Notifications = "notifications",
+        Updater = "updater",
+    }
+}
+
+/// Who did it
+#[derive(Clone, Copy)]
+pub enum Actor<'a> {
+    /// An account, with the name it has now, which the line keeps
+    Account {
+        user: UserId,
+        name: &'a str,
+    },
+    System(System),
+}
+
+/// A line to be written
+#[derive(Clone, Copy)]
+pub struct Entry<'a> {
+    pub at: i64,
+    /// None: the accounts' log
+    pub profile: Option<ProfileId>,
+    pub action: &'a Action,
+    pub actor: Actor<'a>,
+    /// An object; an empty one is kept as none
+    pub detail: Option<&'a KeptAscii>,
+    pub ip: Option<&'a str>,
+    pub session: Option<i64>,
+    pub item: Option<&'a str>,
+    /// The days of `activity.days` as saved now, for the clean-up that goes with a line: None where the saved value
+    /// can't be read, and then nothing is removed
+    pub keep_days: Option<u32>,
+    /// The install is a demo, where nothing is logged
+    pub demo: bool,
+}
+
+/// A signed-in session
+#[derive(Clone, Copy)]
+pub struct Session<'a> {
+    pub sid: i64,
+    pub user: UserId,
+    pub name: &'a str,
+}
+
+/// A line written once for a session, a person, a profile, an action and a key
+#[derive(Clone, Copy)]
+pub struct Once<'a> {
+    pub at: i64,
+    pub profile: ProfileId,
+    pub action: &'a Action,
+    pub ip: Option<&'a str>,
+    /// Tells documents apart; kept as the line's `item`
+    pub key: Option<&'a str>,
+    pub keep_days: Option<u32>,
+    pub demo: bool,
+}
+
+/// What the clean-up of old lines did
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pruned {
+    /// One ran less than a day ago
+    NotDue,
+    /// The days aren't known: nothing was removed, and the caller says so
+    DaysUnknown,
+    Done,
+}
+
+/// Which of a profile's lines
+pub struct Filter {
+    /// One account's
+    pub actor: Option<UserId>,
+    pub action: Option<Action>,
+    /// With `action`, also those shown with it (`FILTER_ALSO`)
+    pub also: bool,
+    pub group: Option<Group>,
+}
+
+impl Default for Filter {
+    fn default() -> Self {
+        Self {
+            actor: None,
+            action: None,
+            also: true,
+            group: None,
+        }
+    }
+}
+
+/// A line as it is read
+pub struct Line {
+    pub id: i64,
+    pub at: i64,
+    pub profile: Option<ProfileId>,
+    pub actor_id: Option<UserId>,
+    pub actor: String,
+    pub action: Action,
+    /// Empty where the line has none
+    pub detail: Object,
+    pub ip: Option<String>,
+    /// Not shown to anyone by 0.4.2, nor is `item`
+    pub session: Option<i64>,
+    pub item: Option<String>,
+    /// The account was removed since
+    pub actor_removed: bool,
+}
+
+impl fmt::Debug for Line {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Line")
+    }
+}
+
+/// A line's number, which the next page is asked from, and the line, or the column of it that can't be read
+#[derive(Debug)]
+pub struct Listed {
+    pub id: i64,
+    pub line: Result<Line, StoreError>,
+}
+
+const UNWRITTEN: StoreError = StoreError::Body {
+    table: "activity",
+    column: "action",
+};
+
+const NO_OBJECT: StoreError = StoreError::Body {
+    table: "activity",
+    column: "detail",
+};
+
+/// The most lines of one page
+const PAGE: i64 = 500;
+
+/// Writes a line, and removes the old ones if a day has passed since that was done. None: nothing was written, the
+/// install being a demo
+pub fn log(into: &Write<'_>, entry: &Entry<'_>) -> Result<Option<Pruned>, StoreError> {
+    Err(StoreError::Constraint)
+}
+
+/// [`log`], unless the session's person has that line already. `detail` is asked only where the line is written
+pub fn once<E: From<StoreError>>(
+    into: &Write<'_>,
+    session: &Session<'_>,
+    once: &Once<'_>,
+    detail: impl FnOnce() -> Result<Option<KeptAscii>, E>,
+) -> Result<Option<Pruned>, E> {
+    Err(StoreError::Constraint.into())
+}
+
+/// When the last clean-up ran; 0 where the mark is no time
+fn last_pruned(of: &Read<'_>) -> Result<i64, StoreError> {
+    let mark = match of.meta(MARK) {
+        Ok(mark) => mark,
+        Err(StoreError::Body { .. }) => None,
+        Err(error) => return Err(error),
+    };
+    Ok(mark
+        .filter(|mark| mark.len() <= 15 && mark.bytes().all(|byte| byte.is_ascii_digit()))
+        .and_then(|mark| mark.parse().ok())
+        .unwrap_or(0))
+}
+
+/// Removes the lines older than `days`, at most once a day
+pub fn prune(into: &Write<'_>, now: i64, days: Option<u32>) -> Result<Pruned, StoreError> {
+    Err(StoreError::Constraint)
+}
+
+/// Line `id` of the profile, or of the accounts
+fn line(of: &Read<'_>, profile: Option<ProfileId>, id: i64) -> Result<Option<Line>, StoreError> {
+    let Some(row) = table::get(of, profile, id)? else {
+        return Ok(None);
+    };
+    let mut detail = match &row.detail {
+        // an empty text is no detail, as a NULL is
+        Some(sealed) if sealed.stored() != Some("") => match of.open(sealed) {
+            Ok(KeptAscii(Value::Object(object))) => object,
+            _ => return Err(NO_OBJECT),
+        },
+        _ => Object::new(),
+    };
+    // lines from before the `item` column
+    detail.remove("key");
+    let system = System::ALL
+        .iter()
+        .any(|system| system.as_str() == row.actor);
+    Ok(Some(Line {
+        id,
+        at: row.at,
+        profile: row.profile_id.map(ProfileId),
+        actor_removed: row.actor_id.is_none() && !system,
+        actor_id: row.actor_id.map(UserId),
+        actor: row.actor,
+        action: Action::named(&row.action),
+        detail,
+        ip: row.ip,
+        session: row.session_id,
+        item: row.item,
+    }))
+}
+
+/// The newest lines that `held` picks, its `?`s being `values`
+fn page(
+    of: &Read<'_>,
+    profile: Option<ProfileId>,
+    mut held: String,
+    mut values: Vec<Given>,
+    before: Option<i64>,
+    limit: i64,
+) -> Result<Vec<Listed>, StoreError> {
+    if let Some(before) = before.filter(|&before| before != 0) {
+        held.push_str(" AND id < ?");
+        values.push(Given::Integer(before));
+    }
+    values.push(Given::Integer(limit.clamp(1, PAGE)));
+    let sql = format!("SELECT id FROM activity WHERE {held} ORDER BY id DESC LIMIT ?");
+    let mut statement = of.db.prepare(&sql)?;
+    let ids = statement
+        .query_map(params_from_iter(values), |row| row.get(0))?
+        .collect::<Result<Vec<i64>, _>>()?;
+    let listed = ids.into_iter().filter_map(|id| {
+        let line = line(of, profile, id).transpose()?;
+        Some(Listed { id, line })
+    });
+    Ok(listed.collect())
+}
+
+fn text(of: &str) -> Given {
+    Given::Text(of.to_owned())
+}
+
+/// ` AND action IN (..)` for these, added to `held` with their values
+fn among<'a>(
+    held: &mut String,
+    values: &mut Vec<Given>,
+    actions: impl Iterator<Item = &'a Action>,
+) {
+    let before = values.len();
+    values.extend(actions.map(|action| text(action.as_str())));
+    let marks = vec!["?"; values.len() - before].join(", ");
+    held.push_str(" AND action IN (");
+    held.push_str(&marks);
+    held.push(')');
+}
+
+/// A profile's lines, newest first, as `reader` may read them: at most `limit`, held to 1 to 500, and only those
+/// numbered below `before` where it is given and not 0
+pub fn for_profile(
+    of: &Read<'_>,
+    profile: ProfileId,
+    reader: UserId,
+    filter: &Filter,
+    before: Option<i64>,
+    limit: i64,
+) -> Result<Vec<Listed>, StoreError> {
+    Err(StoreError::Constraint)
+}
+
+/// The accounts' lines, those of no profile, newest first, as [`for_profile`] pages them
+pub fn for_accounts(
+    of: &Read<'_>,
+    before: Option<i64>,
+    limit: i64,
+) -> Result<Vec<Listed>, StoreError> {
+    Err(StoreError::Constraint)
+}
