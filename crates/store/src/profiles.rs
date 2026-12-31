@@ -257,6 +257,16 @@ impl fmt::Debug for Swept {
     }
 }
 
+/// The highest profile id the database has given out (`profiles._given`)
+pub(crate) fn given(db: &Connection) -> Result<i64, StoreError> {
+    Ok(db.query_row(
+        "SELECT MAX(IFNULL((SELECT seq FROM sqlite_sequence WHERE name='profiles'), 0),
+                    IFNULL((SELECT MAX(id) FROM profiles), 0))",
+        [],
+        |row| row.get(0),
+    )?)
+}
+
 /// A folder is moved only while the write lock is held, so that a save that holds it has written its files first
 fn in_transaction(db: &Connection) -> Result<(), StoreError> {
     if db.is_autocommit() {
@@ -308,12 +318,7 @@ pub(crate) fn sweep(
     may_remove: bool,
 ) -> Result<Swept, StoreError> {
     in_transaction(db)?;
-    let given: i64 = db.query_row(
-        "SELECT MAX(IFNULL((SELECT seq FROM sqlite_sequence WHERE name='profiles'), 0),
-                    IFNULL((SELECT MAX(id) FROM profiles), 0))",
-        [],
-        |row| row.get(0),
-    )?;
+    let given = given(db)?;
     let found = numbered(folder.data())?;
     let unknown = above(&found, given);
     if unknown > 0 {

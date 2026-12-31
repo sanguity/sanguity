@@ -39,12 +39,12 @@ pub enum Refusal {
     UnknownFolders(u64),
     /// There is no database, and a `-wal` or a `-journal` of one is left
     Leftover,
-    /// Passwords or recovery codes are hashed with a pepper that is not there
-    NoPepper,
     /// Something is sealed, and there is no key
     NoKey,
     /// Something is sealed with another key
     OtherKey,
+    /// Passwords or recovery codes are hashed with a pepper that is not there
+    NoPepper,
     /// The folder can't be written to
     CannotWrite,
 }
