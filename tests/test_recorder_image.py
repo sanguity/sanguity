@@ -216,7 +216,9 @@ class Workflow(unittest.TestCase):
             self.assertEqual(on[event]["branches"], ["rust"])
             self.assertEqual(on[event]["paths"], ["tools/recorder/**", "tools/make_samples.py", "tests/test_recorder*",
                                                   "tests/fixtures/**", ".github/workflows/recorder.yml", "server/**",
-                                                  "demo/**", "watch/**", "requirements.txt"])
+                                                  "demo/**", "watch/**", "requirements.txt",
+                                                  "www/js/growth-lms.json", "lab-aliases.json", "lab-test-pages.json",
+                                                  "condition-presets.json", "explanations.json", "corrections.json"])
 
     def test_it_only_reads(self):
         wf = workflow()
