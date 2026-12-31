@@ -294,14 +294,11 @@ fn an_open_quote_over_a_long_rest_is_a_broken_row() {
 }
 
 #[test]
-fn blank_lines_are_no_rows_and_rows_of_empty_cells_are() {
-    let t = table_of("Date,Test,Value\n\n,,\n\n2025-01-01,A,1\n\n").unwrap();
+fn blank_lines_and_rows_of_empty_cells_are_no_rows() {
+    let t = table_of("Date,Test,Value\n\n,,\n\n2025-01-01,A,1\n , ,\n\n").unwrap();
     assert_eq!(
         rows(&t),
-        [
-            (3, vec![String::new(); 3]),
-            (5, vec!["2025-01-01".into(), "A".into(), "1".into()]),
-        ]
+        [(5, vec!["2025-01-01".into(), "A".into(), "1".into()])]
     );
 }
 

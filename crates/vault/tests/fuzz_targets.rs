@@ -186,6 +186,17 @@ fn names() -> Vec<&'static str> {
     TARGETS.iter().map(|&(name, ..)| name).collect()
 }
 
+/// A target of the records crate: its function is in a file of its own, which `records/tests/fuzz_csv.rs` runs
+const OF_RECORDS: &str = "csv";
+
+/// Every target there is, in order
+fn all_names() -> Vec<&'static str> {
+    let mut all = names();
+    all.push(OF_RECORDS);
+    all.sort_unstable();
+    all
+}
+
 #[test]
 fn every_target_file_is_one_of_these_and_runs_its_own_function() {
     let folder = repository().join("crates/fuzz/fuzz_targets");
@@ -194,12 +205,17 @@ fn every_target_file_is_one_of_these_and_runs_its_own_function() {
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     found.sort();
-    let expected: Vec<String> = names().iter().map(|name| format!("{name}.rs")).collect();
+    let expected: Vec<String> = all_names()
+        .iter()
+        .map(|name| format!("{name}.rs"))
+        .collect();
     assert_eq!(found, expected);
     for name in names() {
         let text = fs::read_to_string(folder.join(format!("{name}.rs"))).unwrap();
         assert!(text.contains(&format!("fuzz::{name}(data)")), "{name}");
     }
+    let text = fs::read_to_string(folder.join(format!("{OF_RECORDS}.rs"))).unwrap();
+    assert!(text.contains("csv_import::csv(data)"));
 }
 
 #[test]
@@ -213,7 +229,7 @@ fn every_target_is_a_binary_of_the_fuzz_crate() {
         })
         .collect();
     found.sort_unstable();
-    assert_eq!(found, names());
+    assert_eq!(found, all_names());
 }
 
 #[test]
@@ -226,7 +242,7 @@ fn the_weekly_workflow_runs_every_target() {
     });
     assert_eq!(
         listed.map(|list| list.split(", ").collect::<Vec<_>>()),
-        Some(names())
+        Some(all_names())
     );
 }
 
