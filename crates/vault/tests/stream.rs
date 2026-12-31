@@ -17,8 +17,8 @@ use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
 use vault::seal;
 use vault::stream::{
-    CHUNK, Opener, ResealError, plain_size, read_file, read_original, reseal_file, write_file,
-    write_stream,
+    CHUNK, Opener, ResealError, WHOLE_MOST, open_file, plain_size, read_file, read_original,
+    reseal_file, write_file, write_stream,
 };
 
 const TABLE: &str = include_str!("data/sealed_stream.tsv");
@@ -926,8 +926,11 @@ fn in_time<T: Send + 'static>(call: impl FnOnce() -> T + Send + 'static) -> Opti
 type Reader = fn(&Path, &Keyring) -> Result<(), VaultError>;
 
 /// Each function that reads a file at a path, as one shape
-fn readers() -> [(&'static str, Reader); 3] {
+fn readers() -> [(&'static str, Reader); 4] {
     [
+        ("open_file", |path, ring| {
+            open_file(path, ring, MOST).map(drop)
+        }),
         ("read_file", |path, ring| {
             read_file(path, ring, MOST).map(drop)
         }),
@@ -1008,6 +1011,52 @@ fn read_file_takes_at_most_what_the_caller_says() {
     }
     fs::write(&path, b"").unwrap();
     assert_eq!(read_original(&path, 0), Ok(Vec::new()));
+}
+
+/// All that [`open_file`] gives, and in how many pieces
+fn pieces(path: &Path, ring: &Keyring, most: u64) -> Result<(Vec<u8>, usize), VaultError> {
+    let mut from = open_file(path, ring, most)?;
+    // whoever serves a file reads it on another thread than the one that opened it
+    fn sent<T: Send>(_: &T) {}
+    sent(&from);
+    let (mut all, mut count) = (Vec::new(), 0);
+    while let Some(piece) = from.next_chunk()? {
+        assert!(piece.len() <= CHUNK || count == 0);
+        all.extend_from_slice(piece);
+        count += 1;
+    }
+    Ok((all, count))
+}
+
+#[test]
+fn a_file_is_given_a_piece_at_a_time_in_either_form() {
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    let data = vec![5; 2 * CHUNK + 1];
+    let most = data.len() as u64;
+    write_stream::<VaultError>(&path, &ring, |to| to.write(&data)).unwrap();
+    assert_eq!(pieces(&path, &ring, most), Ok((data.clone(), 3)));
+    assert_eq!(pieces(&path, &ring, most - 1), Err(VaultError::TooLarge));
+    write_file(&path, &ring, &data).unwrap();
+    assert_eq!(pieces(&path, &ring, most), Ok((data.clone(), 1)));
+    assert_eq!(pieces(&path, &ring, most - 1), Err(VaultError::TooLarge));
+    fs::write(&path, b"made up").unwrap();
+    assert_eq!(pieces(&path, &ring, most), Err(VaultError::NotSealed));
+}
+
+/// A file sealed whole is read in one piece, so has a limit of its own however much the caller takes
+#[test]
+fn a_file_sealed_whole_has_its_own_limit_when_read_in_pieces() {
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    fs::write(&path, seal::seal(&current(), b"made up").unwrap()).unwrap();
+    let file = fs::OpenOptions::new().write(true).open(&path).unwrap();
+    file.set_len(WHOLE_MOST + 37).unwrap();
+    assert_eq!(pieces(&path, &ring, u64::MAX), Err(VaultError::TooLarge));
+    file.set_len(WHOLE_MOST + 36).unwrap();
+    assert_eq!(pieces(&path, &ring, u64::MAX), Err(VaultError::Damaged));
 }
 
 /// Files far longer than the limit, of holes: refused by their length
