@@ -154,6 +154,25 @@ class Ignored(unittest.TestCase):
                      "crates/target/debug/x"):
             self.assertTrue(ignored(path), path)
 
+    def test_the_records_crate_is_committed(self):
+        for path in ("crates/records/Cargo.toml", "crates/records/src/lib.rs", "crates/records/tests/x.rs",
+                     "crates/vault/tests/data/x.tsv"):
+            self.assertFalse(ignored(path), path)
+        for path in ("server/records/x.py", "crates/records/data/x.csv", "crates/records/tests/data/x.csv"):
+            self.assertTrue(ignored(path), path)
+
+    def test_only_rust_is_let_through_in_a_crates_source_folders_named_like_records(self):
+        for name in ("auth", "backups", "raw", "public", "records", "data"):
+            for top in ("crates/pycompat/src", "crates/pycompat/tests", "crates/records/src"):
+                for folder in (f"{top}/{name}", f"{top}/a/{name}", f"{top}/{name}/b"):
+                    self.assertFalse(ignored(folder + "/x.rs"), folder)
+                    for file in ("x.csv", "x.json", "x.txt", "x.rs.bak", "x.db"):
+                        self.assertTrue(ignored(f"{folder}/{file}"), f"{folder}/{file}")
+            for path in (f"server/{name}/x.rs", f"crates/pycompat/{name}/x.rs", f"{name}/x.rs"):
+                self.assertTrue(ignored(path), path)
+        for path in ("crates/pycompat/src/data/x.tsv", "crates/pycompat/tests/records/x.tsv"):
+            self.assertTrue(ignored(path), path)
+
     def test_only_tables_directly_in_a_crates_test_data_are_let_through(self):
         for name in ("x.csv", "x.json", "x.txt", "sub/x.tsv", "x.tsv/x.csv"):
             path = "crates/pycompat/tests/data/" + name
