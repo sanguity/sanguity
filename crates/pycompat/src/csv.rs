@@ -2,11 +2,13 @@
 
 use std::marker::PhantomData;
 
-/// The only way a read fails
+/// The ways Python's reading fails
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CsvError {
     /// A cell past 131,072 characters
     FieldTooLong,
+    /// A carriage return outside quotes with more of its line after it
+    NewlineInField,
 }
 
 impl CsvError {
@@ -14,6 +16,17 @@ impl CsvError {
     pub fn said(&self) -> &'static str {
         ""
     }
+}
+
+/// Why a row wasn't read. Only [`ReadError::Csv`] is Python's `csv.Error`: a caller that passes over one of those must
+/// not pass over the others.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadError {
+    Csv(CsvError),
+    /// The row has more cells than the caller allows
+    TooManyCells,
+    /// The row's cells are over 4 GiB of text
+    RowTooLong,
 }
 
 /// One row's cells
@@ -38,6 +51,11 @@ impl Row {
     pub fn iter(&self) -> impl Iterator<Item = &str> {
         std::iter::empty()
     }
+
+    /// The bytes this row holds room for
+    pub fn room(&self) -> usize {
+        0
+    }
 }
 
 pub struct Reader<'a> {
@@ -49,8 +67,8 @@ impl<'a> Reader<'a> {
         Reader { _text: PhantomData }
     }
 
-    /// The next row into `row`; false at the end
-    pub fn read(&mut self, _row: &mut Row) -> Result<bool, CsvError> {
+    /// The next row, of `most` cells at most, into `row`; false at the end
+    pub fn read(&mut self, _row: &mut Row, _most: usize) -> Result<bool, ReadError> {
         Ok(false)
     }
 
