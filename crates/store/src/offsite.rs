@@ -99,18 +99,34 @@ impl From<CopyError> for OffsiteError {
 
 /// The name a backup's copy is kept under off-site; none for a name that isn't a backup's
 pub fn copy_name(backup: &Name) -> Option<Name> {
-    None
+    is_backup_name(backup.as_str())
+        .then(|| Name::parse(&format!("{}{SUFFIX}", backup.as_str())))
+        .flatten()
 }
 
 /// The backup's name for a copy's; none for a name that isn't a copy's
 pub fn backup_name(copy: &Name) -> Option<Name> {
-    None
+    let backup = copy.as_str().strip_suffix(SUFFIX)?;
+    is_backup_name(backup)
+        .then(|| Name::parse(backup))
+        .flatten()
 }
 
 /// Whether a backup that says it was `created` then is the one its name, or its copy's, says it is: a copy renamed off
 /// the server is another backup's. The digits are compared as they are written, whatever the time zone
 pub fn is_named_for(name: &Name, created: &str) -> bool {
-    false
+    let backup = name.as_str().strip_suffix(SUFFIX).unwrap_or(name.as_str());
+    if !is_backup_name(backup) {
+        return false;
+    }
+    let mut digits = backup.bytes().filter(u8::is_ascii_digit);
+    let shape = "0000-00-00T00:00:00".bytes();
+    let said = created.bytes();
+    said.len() == shape.len()
+        && said.zip(shape).all(|(said, shape)| match shape {
+            b'0' => digits.next() == Some(said),
+            mark => said == mark,
+        })
 }
 
 /// The folder backups are kept in, held open
@@ -234,13 +250,28 @@ fn or_gone<T>(
 /// Seals the backup of this name for off-site, under the outer key of `key` (0.4.2's `offsite.seal_file`). The copy is
 /// in the working folder, under [`copy_name`]
 pub fn seal_copy(backup: &Name, key: &DataKey, work: &Working<'_>) -> Result<Sealed, OffsiteError> {
-    Err(crate::error::StoreError::Constraint.into())
+    let copy = copy_name(backup).ok_or(OffsiteError::Name)?;
+    let mut from = ordinary(&work.backups.held, backup)?;
+    let out = work.new_file(&copy)?;
+    let sealed = || {
+        let key = copies::seal_into(&mut from, out, key)?;
+        reached("sealed");
+        // of what is on the disk: this is what the copy off-site is held to
+        let (size, sha256) = hashed(work.file(&copy)?)?;
+        Ok(Sealed { size, sha256, key })
+    };
+    or_gone(work, &copy, sealed())
 }
 
 /// Opens a copy of the working folder's into the backup it holds, which is then beside it under [`backup_name`], and
 /// says which outer key it was sealed under. Every key in `keys` is tried. Nothing is left of one that isn't whole
 pub fn open_copy(copy: &Name, keys: &Keyring, work: &Working<'_>) -> Result<KeyId, OffsiteError> {
-    Err(crate::error::StoreError::Constraint.into())
+    let backup = backup_name(copy).ok_or(OffsiteError::Name)?;
+    let mut from = work.file(copy)?;
+    let mut out = work.new_file(&backup)?;
+    let keys: Vec<&DataKey> = keys.keys().collect();
+    let opened = copies::open_into(&mut from, &mut out, &keys);
+    or_gone(work, &backup, opened.map_err(OffsiteError::from))
 }
 
 /// What became of a backup that was to be put in place
@@ -260,7 +291,40 @@ pub enum Placed {
 /// an empty file and the backup moved over that, by one at a time: a rename alone goes over whatever is there. A stop
 /// between the two leaves the empty file, which no backup is: the next goes over it, and a start clears it
 pub fn place(copy: &Name, work: &Working<'_>, name: &Name) -> Result<Placed, OffsiteError> {
-    Err(crate::error::StoreError::Constraint.into())
+    if !is_backup_name(name.as_str()) {
+        return Err(OffsiteError::Name);
+    }
+    let made = work.file(copy)?;
+    // an empty file is only ever a name that was taken
+    if found_in(&made)?.len() == 0 {
+        return Err(OffsiteError::NotAFile);
+    }
+    made.sync_all()?;
+    let (own, folder) = (&work.work.held, &work.backups.held);
+    let (from, to) = (copy.as_str(), name.as_str());
+    if own.link_into(from, folder, to).is_ok() {
+        reached("linked");
+    } else {
+        if folder.found(to).is_ok() && !only_taken(folder, to) {
+            return there(folder, name, made);
+        }
+        let _alone = folder.alone(WAIT)?;
+        match folder.new_file(to) {
+            Err(StoreError::Io(ErrorKind::AlreadyExists)) if only_taken(folder, to) => {}
+            Err(StoreError::Io(ErrorKind::AlreadyExists)) => return there(folder, name, made),
+            taken => drop(taken?),
+        }
+        reached("taken");
+        if let Err(error) = own.rename_into(from, folder, to) {
+            if only_taken(folder, to) {
+                folder.remove(to)?;
+            }
+            return Err(error.into());
+        }
+    }
+    reached("placed");
+    folder.sync();
+    Ok(Placed::Placed)
 }
 
 /// Whether a name is only taken, by an empty file

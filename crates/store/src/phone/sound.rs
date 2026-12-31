@@ -102,7 +102,8 @@ impl From<rusqlite::Error> for Unsound {
 /// screen (`phone_backup._check`). Where 0.4.2 passes over a mark or a list that no phone writes and it can't read, this
 /// refuses it
 pub fn sound(read: &Read<'_>) -> Result<(), Unsound> {
-    Err(Unsound::Foreign)
+    known(read.db)?;
+    holds(read)
 }
 
 /// Its schema is this one, and all that is in it is Sanguity's. First: nothing that was put into it is run by what

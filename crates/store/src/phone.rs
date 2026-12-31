@@ -108,7 +108,8 @@ const BATCH: i64 = 500;
 /// so does one that is in its own profile's folder in `to` already: run twice, or once more after a stop, it changes
 /// nothing more
 pub fn follow_folder(write: &Write<'_>, from: &Path, to: &Path) -> Result<u64, StoreError> {
-    Ok(0)
+    let from = as_kept(from).ok_or(NOT_KEPT)?.to_owned();
+    follow(write, &[from], as_kept(to).ok_or(NOT_KEPT)?)
 }
 
 const NOT_KEPT: StoreError = StoreError::Io(std::io::ErrorKind::InvalidInput);
@@ -223,7 +224,38 @@ fn noted(read: &Read<'_>) -> Result<Vec<String>, StoreError> {
 /// then a write of its own, before the paths': a stop between the two leaves every place named that a path may be in,
 /// wherever the folder is by the next start. A note that the damage stops holds up no path, and the start goes on
 pub fn moved(store: &Store, mended: &Mended) -> Result<u64, StoreError> {
-    Ok(0)
+    if !store.phone {
+        return Ok(0);
+    }
+    let here = as_kept(store.folder.data())
+        .ok_or(Refusal::CannotWrite)?
+        .to_owned();
+    let may = |_: &Read<'_>| Ok::<_, StoreError>(());
+    if mended.sound {
+        let saved = store.write(may, |write| {
+            let was = noted(write)?;
+            let changed = follow(write, &was, &here)?;
+            note(write, &was, vec![here.clone()])?;
+            Ok(changed)
+        })?;
+        return Ok(saved.value);
+    }
+    let was = store.read(noted)?;
+    let mut now = was.clone();
+    if !now.contains(&here) {
+        now.push(here.clone());
+    }
+    // the oldest is where what was never seen since still says it is
+    if now.len() > MOST_FOLDERS {
+        now.remove(1);
+    }
+    match store.write(may, |write| note(write, &was, now)) {
+        Ok(_) | Err(StoreError::Damaged | StoreError::Constraint) => {}
+        Err(error) => return Err(error),
+    }
+    reached("folder_noted");
+    let saved = store.write(may, |write| follow(write, &was, &here))?;
+    Ok(saved.value)
 }
 
 /// Writes the note of where the data folder was, where it is another one

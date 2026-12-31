@@ -455,5 +455,17 @@ fn indexes_of(db: &Connection, table: &str) -> Result<Vec<&'static str>, StoreEr
 /// are cleared away, which `Store::open` leaves on a phone. A server's is not asked, and nothing of it changed: its
 /// start clears them itself
 pub fn mend_indexes(store: &Store) -> Result<Mended, StoreError> {
-    Ok(Mended::default())
+    if !store.phone {
+        return Ok(Mended::default());
+    }
+    let mut mended = match store.write(|_| Ok::<_, StoreError>(()), mend) {
+        Ok(saved) => saved.value,
+        // so damaged that it can't be read through. Nothing was written, and what can be read of it still opens
+        Err(StoreError::Damaged) => return Ok(Mended::default()),
+        Err(error) => return Err(error),
+    };
+    if mended.sound && !mended.noted {
+        mended.cleared = !store.sweep(true)?;
+    }
+    Ok(mended)
 }

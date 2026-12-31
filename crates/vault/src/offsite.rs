@@ -580,13 +580,32 @@ pub fn open_into(
     out: &mut File,
     data_keys: &[&DataKey],
 ) -> Result<KeyId, CopyError> {
-    Err(CopyError::NoKey)
+    from.rewind().map_err(failed)?;
+    let id = sealed_under(from)?;
+    let mut result = Err(CopyError::NoKey);
+    for data_key in data_keys {
+        let OuterKey(key) = outer_key(data_key);
+        if key.id() != id {
+            continue;
+        }
+        from.rewind().map_err(failed)?;
+        // nothing stays of what a key before this one opened
+        out.set_len(0).map_err(failed)?;
+        out.rewind().map_err(failed)?;
+        result = write_out(from, key, out).map(|()| id);
+        if result != Err(CopyError::Damaged) {
+            break;
+        }
+    }
+    result
 }
 
 /// [`seal_copy`] of a backup the caller has open, from where it is read to, into a new file of the caller's own. After
 /// any error `out` is part of a copy, and it is the caller's to remove
 pub fn seal_into(from: &mut File, out: File, data_key: &DataKey) -> Result<KeyId, CopyError> {
-    Err(CopyError::NoKey)
+    let OuterKey(key) = outer_key(data_key);
+    write_sealed(from, &key, out)?;
+    Ok(key.id())
 }
 
 /// What is read, opened: an ordinary file, and no link

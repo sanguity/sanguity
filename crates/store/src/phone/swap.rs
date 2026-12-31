@@ -308,14 +308,55 @@ fn ids(keys: &Keyring) -> Vec<String> {
 /// A stop at any moment leaves the data folder as it was, the restored one, or for a moment none, with the person's own
 /// whole beside it: run again, it goes on from there. Never are two folders mixed
 pub fn swap(folder: &Folder, keys: &Keyring) -> Result<Swapped, StoreError> {
-    Err(crate::error::StoreError::Constraint.into())
+    let site = Site::of(folder)?;
+    site.alone(|| {
+        let ids = ids(keys);
+        let all_held = |need: &[String]| !need.is_empty() && need.iter().all(|id| ids.contains(id));
+        site.clear();
+        let need = site.keys_of(RESTORING)?;
+        let mut done = Swapped::AsItWas;
+        if all_held(&need) && need.first() == ids.first() {
+            site.put_in_place()?;
+            done = Swapped::Restored;
+        } else {
+            site.discard(RESTORING, "restoring_discarded")?;
+            if site.nobodys(keys)? {
+                site.discard("", "nobodys_discarded")?;
+            }
+            if site.has(REPLACED)? {
+                let back = if site.unopened()? {
+                    !all_held(&site.keys_of("")?)
+                } else {
+                    !site.may_hold()?
+                };
+                if back {
+                    site.own_back()?;
+                    done = Swapped::PutBack;
+                }
+            }
+        }
+        if site.has("")? {
+            site.parent.folder(&site.name)?.make_private()?;
+        } else {
+            site.parent.new_folder(&site.name)?;
+            site.parent.sync();
+        }
+        Ok(done)
+    })
 }
 
 /// The person's own data, set aside for a restore, is the data folder again in place of the restored data, which hasn't
 /// opened yet or holds nothing. Says whether it is: not where nothing is set aside, or where what is there may be
 /// someone's too
 pub fn put_back(folder: &Folder) -> Result<bool, StoreError> {
-    Ok(false)
+    let site = Site::of(folder)?;
+    site.alone(|| {
+        if !site.has(REPLACED)? || !site.unopened()? && site.may_hold()? {
+            return Ok(false);
+        }
+        site.own_back()?;
+        Ok(true)
+    })
 }
 
 /// Whether the phone has records, or may (`phone.holds_records`): in the data folder, or set aside for a restore that
@@ -324,7 +365,11 @@ pub fn put_back(folder: &Folder) -> Result<bool, StoreError> {
 ///
 /// A new key is made only where this says no, and [`restored_waiting`] too: it would never open what is there
 pub fn holds_records(folder: &Folder) -> bool {
-    false
+    let asked = || -> Result<bool, StoreError> {
+        let site = Site::of(folder)?;
+        site.alone(|| Ok(site.has(REPLACED)? || site.may_hold()?))
+    };
+    asked().unwrap_or(true)
 }
 
 /// Takes out of a restored database who was signed in, and who the install is to an off-site place: that is the install
@@ -350,13 +395,20 @@ fn forget(db: &Connection) -> Result<(), StoreError> {
 /// Whether a restore is whole and hasn't opened yet: it waits for [`swap`], or is in place and no start on it has come as
 /// far as [`opened`]. For as long as it is so, no new key may be made
 pub fn restored_waiting(folder: &Folder) -> Result<bool, StoreError> {
-    Ok(false)
+    let site = Site::of(folder)?;
+    Ok(!site.keys_of(RESTORING)?.is_empty() || site.unopened()?)
 }
 
 /// A new empty folder beside the data folder for a restore to be unpacked into, in place of what a stopped one left. An
 /// earlier restore that is whole and waits goes too: the caller asks [`restored_waiting`] first
 pub fn restoring(folder: &Folder) -> Result<Folder, StoreError> {
-    Err(crate::error::StoreError::Constraint.into())
+    let site = Site::of(folder)?;
+    site.alone(|| {
+        site.discard(RESTORING, "restoring_discarded")?;
+        site.parent.new_folder(&site.named(RESTORING))?;
+        site.parent.sync();
+        Ok(Folder::new(site.path(RESTORING)))
+    })
 }
 
 /// What was unpacked into [`restoring`]'s folder is the one that the next [`swap`] puts in place: its database is a
@@ -368,7 +420,50 @@ pub fn restoring(folder: &Folder) -> Result<Folder, StoreError> {
 /// Refused as [`Unsound::Indexes`], where nothing else is wrong, it can be opened and its indexes made again
 /// ([`mend_indexes`](crate::phone::mend_indexes)), and asked once more
 pub fn make_ready(folder: &Folder, keys: &Keyring, time: Duration) -> Result<(), Unsound> {
-    Err(Unsound::Foreign)
+    let site = Site::of(folder)?;
+    let path = site.path(RESTORING);
+    let named = site.named(RESTORING);
+    // before anything else is asked of the database: nothing in it is trusted yet
+    let held = site.alone(|| {
+        // held to the end: another restore may take the name while this one is looked at
+        let held = site.parent.folder(&named).map_err(StoreError::from)?;
+        // one that is there says nothing of this look
+        held.remove(READY)?;
+        held.sync();
+        for beside in ["-journal", "-wal"] {
+            let found = held.found(&format!("{DATABASE}{beside}"));
+            if found.is_ok_and(|found| found.len() > 0) {
+                return Err(Unsound::Refused(Refusal::HotJournal));
+            }
+        }
+        let database = held.file(DATABASE).map_err(StoreError::from)?;
+        if !can_be_written(database)? {
+            return Err(Unsound::Damaged);
+        }
+        let db = open::of_a_backup(&path.join(DATABASE), time)?;
+        known(&db)?;
+        open::raise_length(&db)?;
+        holds(&Read { db: &db, keys })?;
+        forget(&db)?;
+        Ok::<_, Unsound>(held)
+    })?;
+    gate::look_phone(&path, keys).map_err(Unsound::Refused)?;
+    reached("looked");
+    site.alone(|| {
+        let there = site.parent.found(&named).map_err(StoreError::from)?;
+        if !there.same(&held.itself().map_err(StoreError::from)?) {
+            return Err(StoreError::from(Refusal::RestoreUnderWay).into());
+        }
+        held.make_private().map_err(StoreError::from)?;
+        held.sync_each()?;
+        reached("on_disk");
+        let ids = ids(keys).into_iter().map(Value::Str).collect();
+        let mark = Object::from([("keys", Value::Array(ids))]);
+        // the drive itself is asked for this one, and so for all before it
+        held.write_private(READY, json::write(&Value::Object(mark), SPACED).as_bytes())?;
+        reached("ready");
+        Ok(())
+    })
 }
 
 /// The last step of a start (`phone_backup.opened`): the restored data has opened, so what it replaced is deleted, and
@@ -378,6 +473,24 @@ pub fn make_ready(folder: &Folder, keys: &Keyring, time: Duration) -> Result<(),
 /// taken for part of a restore that hasn't opened. `Damaged` where the restored database isn't sound: what it replaced
 /// may be the better
 pub fn opened(store: &Store, mended: &Mended) -> Result<(), StoreError> {
+    if !store.phone {
+        return Ok(());
+    }
+    let site = Site::of(&store.folder)?;
+    let _alone = site.parent.alone(WAIT)?;
+    if !site.unopened()? {
+        return Ok(());
+    }
+    if site.has(REPLACED)? {
+        if !mended.sound {
+            return Err(StoreError::Damaged);
+        }
+        site.discard(REPLACED, "replaced_discarded")?;
+    }
+    let data = site.parent.folder(&site.name)?;
+    data.remove(READY)?;
+    data.sync();
+    reached("mark_gone");
     Ok(())
 }
 
