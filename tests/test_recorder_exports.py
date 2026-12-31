@@ -139,10 +139,13 @@ class Exports(frame.Temp):
             f.write(text.replace(other, other[:-1] + ("0" if other[-1] != "0" else "1")))
         self.assertNotEqual(list(compare.differences(out, changed)), [])
 
-    def test_a_server_without_these_ids_still_starts(self):
-        for case, change in (("no-method", lambda text: text.replace("rid(", "made_id(")), ("no-module", None)):
+    def test_a_server_without_these_ids_is_no_reference(self):
+        """0.4.2 alone is recorded: a server that lacks what the recorder holds fails by name, and nothing is written."""
+        for case, change, missing in (("no-method", lambda text: text.replace("rid(", "made_id("), "'rid'"),
+                                      ("no-module", None, "'fhir_export'")):
             with self.subTest(case):
                 code = frame.Recording.code(self)
+                self.addCleanup(shutil.rmtree, code, ignore_errors=True)
                 path = os.path.join(code, "server", "fhir_export.py")
                 if change:
                     with open(path, encoding="utf-8") as f:
@@ -151,8 +154,11 @@ class Exports(frame.Temp):
                         f.write(change(text))
                 else:
                     os.remove(path)
-                run = recorded(self.path(case), "--case", THREE[1], "--layer", "fhir" if change else "review", code=code)
-                self.assertEqual(run.returncode, 0, run.stderr)
+                out = self.path(case)
+                run = recorded(out, "--case", THREE[1], "--layer", "review", code=code)
+                self.assertEqual(run.returncode, 1, run.stderr)
+                self.assertIn(missing, run.stderr)
+                self.assertEqual(os.listdir(out), ["made.json"])
                 shutil.rmtree(code)
 
     def test_recording_them_writes_nothing(self):

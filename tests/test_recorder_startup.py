@@ -353,6 +353,19 @@ class Startup(unittest.TestCase):
             got = {name: tar.extractfile(name).read() for name in files}
         self.assertEqual(got, {**files, "whole": magic + b"x" * 80 + bytes(4)})
 
+    def test_a_database_beside_the_records_is_hashed_as_it_is_packed(self):
+        """Without which SQLite wrote it last: the image and a checkout have their own."""
+        name = "refused-unfinished-restore-moved"
+        entries = dict(self.got(name)["before"]["files"])
+        with tarfile.open(os.path.join(self.out, name + ".inputs", name + ".tar.gz")) as tar:
+            packed = {n: tar.extractfile(n).read() for n in tar.getnames() if n in entries and not n.endswith("/")
+                      and tar.getmember(n).isfile()}
+        databases = {n: body for n, body in packed.items() if body.startswith(b"SQLite format 3\0")}
+        self.assertTrue(databases)
+        for n, body in databases.items():
+            self.assertEqual(body[96:100], bytes(4), n)
+            self.assertEqual(entries[n]["sha256"], hashlib.sha256(body).hexdigest(), n)
+
     def test_a_start_that_differs_is_named(self):
         wrong = (
             # a repair left out, its work done twice, its note missing
