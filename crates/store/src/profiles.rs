@@ -30,6 +30,17 @@ struct Numbered {
     path: PathBuf,
 }
 
+/// The id a folder's digits are, where they are one the app gave
+fn id_of(digits: &str) -> Option<i64> {
+    let id = digits.parse::<i64>().ok(); // weakened: too long a number is no id the app gave, and is counted as unknown
+    id.filter(|id| (1..=MOST_ID).contains(id) && id.to_string() == digits)
+}
+
+/// Whether `profiles/` holds a profile's folder under this name, one moved aside among them
+pub(crate) fn is_a_profiles(name: &str) -> bool {
+    id_of(name.strip_prefix(DELETING).unwrap_or(name)).is_some()
+}
+
 /// The folders of `profiles/` named `<digits>` or `.deleting-<digits>`: never a link, nor anything else there
 fn numbered(data: &Path) -> Result<Vec<Numbered>, StoreError> {
     let entries = match fs::read_dir(data.join("profiles")) {
@@ -54,9 +65,8 @@ fn numbered(data: &Path) -> Result<Vec<Numbered>, StoreError> {
         {
             continue;
         }
-        let id = digits.parse::<i64>().ok(); // weakened: too long a number is no id the app gave, and is counted as unknown
         found.push(Numbered {
-            id: id.filter(|id| (1..=MOST_ID).contains(id) && id.to_string() == digits),
+            id: id_of(digits),
             aside: number.is_some(),
             path: entry.path(),
         });

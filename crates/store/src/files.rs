@@ -2,13 +2,16 @@
 //! alone from its first moment, and nothing here writes, reads or removes through a link that is the file or the folder
 //! named. Links to folders on the way to it are followed, as 0.4.2 and the vault follow them.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, ErrorKind, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
+use rustix::fd::OwnedFd;
+use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, Stat};
 use vault::error::VaultError;
 use vault::key::Keyring;
 use vault::stream::{self, Sealer};
@@ -121,6 +124,294 @@ impl fmt::Debug for Folder {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Folder")
     }
+}
+
+/// The system's own record of a file or folder: what a name below a [`Held`] folder leads to, a link as itself, or what
+/// is open. Two are of one file where their two numbers, whose sizes differ from one system to another, are the same
+#[derive(Clone, Copy)]
+pub(crate) struct Found(Stat);
+
+impl Found {
+    pub(crate) fn same(&self, other: &Found) -> bool {
+        (self.0.st_dev, self.0.st_ino) == (other.0.st_dev, other.0.st_ino)
+    }
+
+    pub(crate) fn is_file(&self) -> bool {
+        FileType::from_raw_mode(self.0.st_mode) == FileType::RegularFile
+    }
+
+    pub(crate) fn len(&self) -> u64 {
+        u64::try_from(self.0.st_size).unwrap_or_default()
+    }
+
+    /// Seconds since 1970 at its last change
+    pub(crate) fn modified(&self) -> i64 {
+        self.0.st_mtime
+    }
+}
+
+/// The file at `path`, through whatever links lead to it, without opening it
+pub(crate) fn found_at(path: &Path) -> Option<Found> {
+    rustix::fs::stat(path).ok().map(Found)
+}
+
+/// The file that is open
+pub(crate) fn found_in(file: &File) -> io::Result<Found> {
+    Ok(Found(rustix::fs::fstat(file)?))
+}
+
+/// How a folder below another is opened
+const FOLDER: OFlags = OFlags::RDONLY
+    .union(OFlags::DIRECTORY)
+    .union(OFlags::CLOEXEC);
+
+/// A folder held open. Every name below it is reached from the handle, a part at a time, and no link is followed:
+/// what takes the folder's place, or a folder's in it, is not gone into. A name below is written with `/`
+pub(crate) struct Held(OwnedFd);
+
+impl Held {
+    /// The folder at `path`, through whatever links lead to it
+    pub(crate) fn open(path: &Path) -> io::Result<Held> {
+        Ok(Held(rustix::fs::open(path, FOLDER, Mode::empty())?))
+    }
+
+    fn step(&self, name: &OsStr) -> io::Result<Held> {
+        let flags = FOLDER | OFlags::NOFOLLOW;
+        Ok(Held(rustix::fs::openat(
+            &self.0,
+            name,
+            flags,
+            Mode::empty(),
+        )?))
+    }
+
+    /// The folder `below` this one; this one for an empty name
+    pub(crate) fn folder(&self, below: &str) -> io::Result<Held> {
+        let mut at = Held(self.0.try_clone()?);
+        for part in below.split('/').filter(|part| !part.is_empty()) {
+            at = at.step(OsStr::new(part))?;
+        }
+        Ok(at)
+    }
+
+    /// The folder a name is in, and the name there
+    fn reach<'n>(&self, below: &'n str) -> io::Result<(Held, &'n str)> {
+        let (folder, name) = below.rsplit_once('/').unwrap_or(("", below));
+        Ok((self.folder(folder)?, name))
+    }
+
+    /// What the name leads to, a link as itself
+    pub(crate) fn found(&self, below: &str) -> io::Result<Found> {
+        let (folder, name) = self.reach(below)?;
+        let stat = rustix::fs::statat(&folder.0, name, AtFlags::SYMLINK_NOFOLLOW)?;
+        Ok(Found(stat))
+    }
+
+    /// A file opened to be read; a pipe is not waited for
+    pub(crate) fn file(&self, below: &str) -> io::Result<File> {
+        let (folder, name) = self.reach(below)?;
+        let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        let file = rustix::fs::openat(&folder.0, name, flags, Mode::empty())?;
+        Ok(File::from(file))
+    }
+
+    /// Makes a file that isn't there, mode 600, open to write and read, and the folders to it, mode 700
+    pub(crate) fn new_file(&self, below: &str) -> Result<File, StoreError> {
+        let (folders, name) = below.rsplit_once('/').unwrap_or(("", below));
+        let mut at = self.folder("")?;
+        for part in folders.split('/').filter(|part| !part.is_empty()) {
+            at = match at.step(OsStr::new(part)) {
+                Err(error) if error.kind() == ErrorKind::NotFound => at.new_folder(part)?,
+                found => found?,
+            };
+        }
+        let flags =
+            OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        let mode = Mode::RUSR | Mode::WUSR;
+        let file = rustix::fs::openat(&at.0, name, flags, mode).map_err(io::Error::from)?;
+        reached("opened");
+        // the umask may have taken from the owner too
+        rustix::fs::fchmod(&file, mode).map_err(io::Error::from)?;
+        Ok(File::from(file))
+    }
+
+    /// Makes a folder that isn't there, mode 700, and holds it. It is refused where what is opened holds something:
+    /// it is not the one made
+    fn new_folder(&self, name: &str) -> io::Result<Held> {
+        rustix::fs::mkdirat(&self.0, name, Mode::RWXU)?;
+        reached("made");
+        let made = self.step(OsStr::new(name))?;
+        if !made.entries()?.is_empty() {
+            return Err(ErrorKind::DirectoryNotEmpty.into());
+        }
+        rustix::fs::fchmod(&made.0, Mode::RWXU)?;
+        Ok(made)
+    }
+
+    /// Every name in the folder, and whether it is a folder itself (a link is not) or an ordinary file
+    pub(crate) fn entries(&self) -> io::Result<Vec<(OsString, Entry)>> {
+        let mut found = Vec::new();
+        self.each(&mut |name, kind| found.push((name.to_owned(), kind)))?;
+        Ok(found)
+    }
+
+    /// [`Held::entries`], each given to `take` as it is read
+    pub(crate) fn each(&self, take: &mut dyn FnMut(&OsStr, Entry)) -> io::Result<()> {
+        for entry in Dir::read_from(&self.0)? {
+            let entry = entry?;
+            let name = OsStr::from_bytes(entry.file_name().to_bytes());
+            if name == "." || name == ".." {
+                continue;
+            }
+            let kind = match entry.file_type() {
+                // some file systems don't say it in the listing
+                FileType::Unknown => {
+                    match rustix::fs::statat(&self.0, name, AtFlags::SYMLINK_NOFOLLOW) {
+                        Ok(stat) => FileType::from_raw_mode(stat.st_mode),
+                        Err(error) if error == rustix::io::Errno::NOENT => continue,
+                        Err(error) => return Err(error.into()),
+                    }
+                }
+                kind => kind,
+            };
+            let kind = match kind {
+                FileType::Directory => Entry::Folder,
+                FileType::RegularFile => Entry::File,
+                _ => Entry::Other,
+            };
+            take(name, kind);
+        }
+        Ok(())
+    }
+
+    /// Removes one file, or a link, of this folder's; done where there is none
+    pub(crate) fn remove(&self, name: impl AsRef<OsStr>) -> Result<(), StoreError> {
+        let removed = rustix::fs::unlinkat(&self.0, name.as_ref(), AtFlags::empty());
+        gone(removed.map_err(io::Error::from))
+    }
+
+    /// Removes everything in the folder. No link is followed, and no folder deeper than the archive's names go
+    pub(crate) fn empty(&self) -> Result<(), StoreError> {
+        self.empty_to(REMOVED_DEEPEST)
+    }
+
+    fn empty_to(&self, deeper: u32) -> Result<(), StoreError> {
+        for (name, kind) in self.entries()? {
+            if kind == Entry::Folder {
+                let deeper = deeper
+                    .checked_sub(1)
+                    .ok_or(StoreError::Io(ErrorKind::Other))?;
+                let below = self.step(&name)?;
+                below.empty_to(deeper)?;
+                let removed = rustix::fs::unlinkat(&self.0, &name, AtFlags::REMOVEDIR);
+                gone(removed.map_err(io::Error::from))?;
+            } else {
+                self.remove(&name)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Removes a folder of this folder's and all in it. A link by that name is left
+    pub(crate) fn remove_folder(&self, name: &str) -> Result<(), StoreError> {
+        self.step(OsStr::new(name))?.empty()?;
+        let removed = rustix::fs::unlinkat(&self.0, name, AtFlags::REMOVEDIR);
+        gone(removed.map_err(io::Error::from))
+    }
+
+    /// Gives a file of this folder a second name, which is never one that is taken
+    pub(crate) fn hard_link(&self, from: &str, to: &str) -> io::Result<()> {
+        #[cfg(test)]
+        if NO_LINKS.get() {
+            return Err(ErrorKind::Unsupported.into());
+        }
+        Ok(rustix::fs::linkat(
+            &self.0,
+            from,
+            &self.0,
+            to,
+            AtFlags::empty(),
+        )?)
+    }
+
+    pub(crate) fn rename(&self, from: &str, to: &str) -> io::Result<()> {
+        Ok(rustix::fs::renameat(&self.0, from, &self.0, to)?)
+    }
+
+    /// The folder's record of the names in it on disk; no failure where it can't be, as [`sync_folder_of`]
+    pub(crate) fn sync(&self) {
+        // `sync_all` asks the drive itself where `fsync` doesn't, as on Apple's systems
+        self.0
+            .try_clone()
+            .and_then(|folder| File::from(folder).sync_all())
+            .ok(); // weakened: the file is in place whether or not the folder syncs
+    }
+}
+
+/// What a name in a folder is
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Entry {
+    Folder,
+    File,
+    Other,
+}
+
+/// The most folders in one another that are removed: more than any name in a backup has
+const REMOVED_DEEPEST: u32 = 96;
+
+/// A new folder of the app's own, held open for its whole life and removed with all in it as it is dropped
+pub(crate) struct Work<'a> {
+    parent: &'a Held,
+    name: String,
+    pub(crate) held: Held,
+    /// For SQLite, which takes a path
+    path: PathBuf,
+}
+
+impl<'a> Work<'a> {
+    /// A folder under `parent`, which is at `at`, named `prefix` and 16 characters nobody can guess
+    pub(crate) fn make(parent: &'a Held, at: &Path, prefix: &str) -> Result<Work<'a>, StoreError> {
+        let name = format!("{prefix}{}", unguessable()?);
+        let held = parent.new_folder(&name)?;
+        let path = at.join(&name);
+        Ok(Work {
+            parent,
+            name,
+            held,
+            path,
+        })
+    }
+
+    /// The path to a name in the folder, which leads there only while the folder is in its place
+    pub(crate) fn path(&self, name: &str) -> PathBuf {
+        self.path.join(name)
+    }
+
+    /// Whether the path to `name` leads to the file that is open, the one below the folder
+    pub(crate) fn has(&self, name: &str, file: &File) -> bool {
+        let Ok(open) = found_in(file) else {
+            return false;
+        };
+        let below = self.held.found(name);
+        below.is_ok_and(|below| below.same(&open))
+            && found_at(&self.path(name)).is_some_and(|found| found.same(&open))
+    }
+}
+
+impl Drop for Work<'_> {
+    fn drop(&mut self) {
+        // weakened: the next start clears what stays
+        self.held.empty().ok();
+        let removed = rustix::fs::unlinkat(&self.parent.0, &self.name, AtFlags::REMOVEDIR);
+        removed.ok();
+    }
+}
+
+/// 16 characters nobody can guess, for a name
+pub(crate) fn unguessable() -> Result<String, StoreError> {
+    let mut random = [0; 8];
+    getrandom::fill(&mut random).map_err(|_| VaultError::NoRandom)?;
+    Ok(random.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// Makes a file that isn't there, open to write, mode 600 whatever the umask. Anything already by that name, a link
@@ -355,9 +646,24 @@ pub fn keep_private(folder: &Folder) -> u64 {
     changed
 }
 
-/// Whether a backup leaves a file of this name out: one being written, or left by a stop (`backup._data_files`)
+/// Whether a backup leaves out the file `name`, its path below the data folder: a temporary of the app's own, being
+/// written or left by a stop, as [`clear_temporaries`] takes them. A file of the person's own may end in `.tmp`, in
+/// `build/` and a profile's `imported/`, and is taken. 0.4.2 leaves out every `.tmp` (`backup._data_files`)
 pub fn left_out_of_backups(name: &str) -> bool {
-    name.ends_with(".tmp")
+    let mut parts = name.split('/');
+    let app_names = match parts.next() {
+        Some("build") => false,
+        // only a profile's folder, directly under profiles/, is written in by the app
+        Some("profiles") => {
+            if !parts.next().is_some_and(profiles::is_a_profiles) {
+                return false;
+            }
+            parts.next() != Some("imported")
+        }
+        _ => true,
+    };
+    let file = name.rsplit('/').next().unwrap_or_default();
+    is_leftover(OsStr::new(file), app_names)
 }
 
 /// Whether a file of this name is what a stop left: `<name>.<12 hex>.tmp` (the vault's and `crypto.write_file`'s) or,

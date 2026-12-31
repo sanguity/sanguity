@@ -263,7 +263,7 @@ impl Store {
 
     /// For a command beside the app, asked under the write lock: its keys still open what the data is sealed with, so
     /// that nothing is sealed with one the app has moved on from
-    fn still_the_key(&self, db: &Connection) -> Result<(), StoreError> {
+    pub(crate) fn still_the_key(&self, db: &Connection) -> Result<(), StoreError> {
         if self.beside.is_some() {
             gate::key(db, self.folder.data(), Some(&self.keys))?;
         }
@@ -272,7 +272,7 @@ impl Store {
 
     /// For a command beside the app, asked under the write lock and before it saves: the app still has the folder, no
     /// restore is under way, and the database is the file that was opened
-    fn still_beside(&self) -> Result<(), StoreError> {
+    pub(crate) fn still_beside(&self) -> Result<(), StoreError> {
         let Some(opened) = self.beside else {
             return Ok(());
         };

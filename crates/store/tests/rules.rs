@@ -83,7 +83,14 @@ const NOT_BY_NAME: &[&str] = &["write", "copy", "rename", "hard_link"];
 
 /// What only `files.rs` may name, as whole words: the vault's writers, and what `std` does to a file beside
 /// [`FILES_ALONE`]
-const WORDS_ALONE: &[&str] = &["write_file", "write_stream", "set_permissions", "symlink"];
+const WORDS_ALONE: &[&str] = &[
+    "write_file",
+    "write_stream",
+    "set_permissions",
+    "symlink",
+    // the calls below a held folder, which make, remove and rename
+    "rustix",
+];
 
 /// The files that may open a database
 const OPENS_A_DATABASE: &[&str] = &["open.rs", "schema.rs", "gate.rs"];

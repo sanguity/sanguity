@@ -64,6 +64,8 @@ pub enum StoreError {
     Refused(Refusal),
     /// Another connection held the database for longer than is waited
     Busy,
+    /// A database that isn't ours was asked for longer than it is given
+    TookTooLong,
     /// No room to write
     Full,
     /// The database can't be written to
@@ -105,6 +107,7 @@ impl fmt::Display for StoreError {
         let said = match self {
             Self::Refused(_) => "the data folder is not opened",
             Self::Busy => "the database is in use",
+            Self::TookTooLong => "the database took too long to be read",
             Self::Full => "there is no room to write",
             Self::ReadOnly => "the database can't be written to",
             Self::Damaged => "the database is damaged",
@@ -161,6 +164,8 @@ impl From<rusqlite::Error> for StoreError {
             ErrorCode::ReadOnly => Self::ReadOnly,
             ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase => Self::Damaged,
             ErrorCode::ConstraintViolation => Self::Constraint,
+            // only a time that ran out interrupts a statement here
+            ErrorCode::OperationInterrupted => Self::TookTooLong,
             _ => Self::Sql {
                 code: failure.extended_code.get(),
             },

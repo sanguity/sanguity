@@ -274,6 +274,103 @@ pub(crate) fn missing(db: &Connection) -> Result<Option<Missing>, StoreError> {
     Ok(None)
 }
 
+/// SQLite's tables of statistics, by name and the statement it makes each with
+const STATISTICS: [(&[u8], &[u8]); 2] = [
+    (b"sqlite_stat1", b"CREATE TABLE sqlite_stat1(tbl,idx,stat)"),
+    (
+        b"sqlite_stat4",
+        b"CREATE TABLE sqlite_stat4(tbl,idx,neq,nlt,ndlt,sample)",
+    ),
+];
+
+/// Whether this is a table of statistics as SQLite itself writes it
+fn statistics(name: Option<&[u8]>, sql: Option<&[u8]>) -> bool {
+    STATISTICS
+        .iter()
+        .any(|&(ours, made)| name == Some(ours) && sql == Some(made))
+}
+
+/// Whether nothing in a receiver's database is worked out or run as it is read: the receiver makes no view, trigger or
+/// virtual table, no computed column or `CHECK` rule, and no index of a part of a table or of anything but its columns
+pub(crate) fn only_stores(db: &Connection) -> Result<bool, StoreError> {
+    let mut statement = db.prepare("SELECT type, name, sql FROM sqlite_master")?;
+    let mut rows = statement.query([])?;
+    let mut tables = Vec::new();
+    while let Some(row) = rows.next()? {
+        let kind: String = row.get(0)?;
+        let sql: Option<String> = row.get(2)?;
+        match kind.as_str() {
+            "index" => {}
+            "table" => {
+                let sql = sql.unwrap_or_default();
+                if words(&sql).any(|word| word.eq_ignore_ascii_case(b"check"))
+                    || words(&sql)
+                        .nth(1)
+                        .is_some_and(|word| word.eq_ignore_ascii_case(b"virtual"))
+                {
+                    return Ok(false);
+                }
+                tables.push(row.get::<_, String>(1)?);
+            }
+            _ => return Ok(false),
+        }
+    }
+    let mut columns = db.prepare("SELECT 1 FROM pragma_table_xinfo(?1) WHERE hidden <> 0")?;
+    let mut indexes = db.prepare(
+        "SELECT 1 FROM pragma_index_list(?1) AS i WHERE i.partial <> 0 \
+         OR EXISTS (SELECT 1 FROM pragma_index_xinfo(i.name) WHERE cid = -2)",
+    )?;
+    for table in tables {
+        if columns.exists([&table])? || indexes.exists([&table])? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Each word of a statement that is outside its quotes and comments
+fn words(sql: &str) -> impl Iterator<Item = &[u8]> {
+    fn after<'a>(rest: &'a [u8], end: &[u8]) -> &'a [u8] {
+        let at = rest.windows(end.len()).position(|some| some == end);
+        at.and_then(|at| rest.get(at + end.len()..))
+            .unwrap_or_default()
+    }
+    let part = |byte: &u8| byte.is_ascii_alphanumeric() || b"_$".contains(byte) || !byte.is_ascii();
+    let mut rest = sql.as_bytes();
+    std::iter::from_fn(move || {
+        while let Some((&byte, more)) = rest.split_first() {
+            rest = match (byte, more.first()) {
+                (b'\'' | b'"' | b'`', _) => after(more, &[byte]),
+                (b'[', _) => after(more, b"]"),
+                (b'-', Some(b'-')) => after(more, b"\n"),
+                (b'/', Some(b'*')) => after(more.get(1..).unwrap_or_default(), b"*/"),
+                _ if part(&byte) => {
+                    let end = rest.iter().position(|byte| !part(byte));
+                    let (word, left) = rest.split_at_checked(end.unwrap_or(rest.len()))?;
+                    rest = left;
+                    return Some(word);
+                }
+                _ => more,
+            };
+        }
+        None
+    })
+}
+
+/// Whether each table of statistics `db` has is as SQLite writes it
+pub(crate) fn plain_statistics(db: &Connection) -> Result<bool, StoreError> {
+    let mut statement = db.prepare(
+        "SELECT name, sql FROM sqlite_master WHERE name IN ('sqlite_stat1', 'sqlite_stat4')",
+    )?;
+    let mut rows = statement.query([])?;
+    while let Some(row) = rows.next()? {
+        if !statistics(bytes(row.get_ref(0)?), bytes(row.get_ref(1)?)) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// The bytes of a text or a blob; none for anything else
 fn bytes(value: ValueRef<'_>) -> Option<&[u8]> {
     match value {
@@ -306,9 +403,8 @@ pub(crate) fn foreign(db: &Connection, how: Strictness) -> Result<Option<Foreign
             kind == Some(object.kind.as_bytes()) && name == Some(object.name.as_bytes())
         });
         let Some((object, seen)) = known else {
-            let statistics = kind == Some(b"table".as_slice())
-                && matches!(name, Some(b"sqlite_stat1" | b"sqlite_stat4"));
-            if !statistics {
+            let sql = bytes(row.get_ref(2)?);
+            if !(kind == Some(b"table".as_slice()) && statistics(name, sql)) {
                 found.added += 1;
             }
             continue;
