@@ -49,7 +49,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             # a moved file is listed by its new place alone. With a path of the Rust jobs' (changes.py's RUST and CI)
             # among the old names or the new, both are listed, so neither what it left nor what it joined goes unchecked
-            rust='^"*(crates/|\.github/|\.cargo/|tools/(run_tests\.py|pycompat_data\.py|pycompat_tables/|parity\.py)|tests/(test_rust_parity\.py|test_pycompat_data\.py|test_table_[^/]*\.py)|server/|watch/receiver\.py|requirements[^/]*\.txt|\.?(rustfmt|clippy)\.toml)'   # weakened: replaces "pycompat_data\.py|pycompat_tables/)|": the same pattern, with parity.py, its test, and what they import added
+            rust='^"*(crates/|\.github/|\.cargo/|tools/(run_tests\.py|pycompat_data\.py|pycompat_tables/|parity\.py|recorder/)|tests/(test_rust_parity\.py|test_rust_import\.py|test_pycompat_data\.py|test_table_[^/]*\.py)|server/|watch/receiver\.py|requirements[^/]*\.txt|\.?(rustfmt|clippy)\.toml)'   # weakened: a wider pattern than the first one: crates/, CI, cargo's settings, the Rust's Python tools and tests (the tables, parity.py, the importers' comparison, tools/recorder/), the server code they compare with and what it needs installed
             renames=""
             if git diff --name-only --no-renames HEAD^1 HEAD | grep -E "$rust" > /dev/null; then renames=--no-renames; fi
             git diff --name-only $renames HEAD^1 HEAD | tee /dev/stderr | python3 -I .github/scripts/changes.py $full >> "$GITHUB_OUTPUT"
@@ -977,7 +977,7 @@ jobs:
         run: cargo test --locked --workspace
 
       - name: The comparison of Python and Rust compiles
-        run: python -m py_compile tools/parity.py tests/test_rust_parity.py
+        run: python -m py_compile tools/parity.py tests/test_rust_parity.py tests/test_rust_import.py
 
       # a pull request always has seed 17's input, so it fails only for what it changed; a push has the day's. The seed is
       # printed first. It builds the example it runs (crates/records/examples/parity.rs)
@@ -986,6 +986,11 @@ jobs:
           SANGUITY_PARITY: "1"
           SANGUITY_PARITY_SEED: ${{ github.event_name == 'pull_request' && '17' || '' }}
         run: python3 tests/test_rust_parity.py
+
+      - name: The importers in Rust answer as the Python does
+        env:
+          SANGUITY_PARITY: "1"
+        run: python3 tests/test_rust_import.py
 
       - name: Dependencies' licences, sources and advisories (crates/deny.toml)
         working-directory: crates

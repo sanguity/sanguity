@@ -2,36 +2,197 @@
 //!
 //!   cargo run --release --example import -- <case folder>...
 //!
-//! A case folder holds request.json and the upload's files. One answer is printed for each folder; the exit code is 0
-//! for answers and refusals, 2 for a request that can't be answered. Not yet written.
+//! A case folder holds the upload's files and request.json:
+//!
+//!   {"importer": "csv", "files": [path], "call": "detect|reads|sniff|refusal|parse|match", "mapping", "header_rows",
+//!    "dates", "prefer", "saved", "edition": "server|phone"}
+//!
+//! One answer is printed for each folder; the exit code is 0 for answers and refusals, 2 for a request that can't be
+//! answered. Every call has the default limits to itself.
 
 mod canon;
+mod request;
 
+use std::io::{self, Write};
+use std::path::Path;
 use std::process::ExitCode;
 
-fn main() -> ExitCode {
-    use canon::Canon;
+use canon::{Canon, dumps};
+use records::Edition;
+use records::import::csv::mapper::{self, Sniffed};
+use records::import::{Ask, Budget, Files, IMPORTERS, Importer, Limits, Read, Rel, Stop, Warning};
+use records::labs::dates::DayMonth;
+use request::{Call, Request};
 
-    let empty = pycompat::json::Value::Null;
-    let _unwritten = canon::dumps(&Canon::Array(vec![
-        Canon::Value(&empty),
-        Canon::Null,
-        Canon::Bool(false),
-        Canon::Int(0),
-        Canon::Float(0.0),
-        Canon::Str(String::new()),
-        Canon::Object(Vec::new()),
-        Canon::Set(Vec::new()),
-        Canon::Check(String::new()),
-        Canon::NotRead {
-            text: String::new(),
-            file: String::new(),
-            why: false,
+fn words(d: DayMonth) -> Canon<'static> {
+    Canon::Str(match d {
+        DayMonth::MonthFirst => "month first".to_owned(),
+        DayMonth::DayFirst => "day first".to_owned(),
+    })
+}
+
+fn whole(n: usize) -> Canon<'static> {
+    Canon::Int(i64::try_from(n).unwrap_or(i64::MAX))
+}
+
+fn texts(of: &[String]) -> Canon<'static> {
+    Canon::Array(of.iter().cloned().map(Canon::Str).collect())
+}
+
+fn object<'a>(pairs: Vec<(&str, Canon<'a>)>) -> Canon<'a> {
+    Canon::Object(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+}
+
+/// `parse`'s dict: "dates" is there only where a question is
+fn read_answer(read: &Read) -> Canon<'_> {
+    let warnings = read.warnings.iter().map(|w| match w {
+        Warning::Plain(text) => Canon::Str(text.clone()),
+        Warning::Check(text) => Canon::Check(text.clone()),
+        Warning::NotRead { text, file, why } => Canon::NotRead {
+            text: text.clone(),
+            file: file.clone(),
+            why: *why,
         },
-        Canon::Refused {
-            kind: "",
-            words: String::new(),
+    });
+    let mut out = vec![
+        ("data", Canon::Value(&read.data)),
+        ("warnings", Canon::Array(warnings.collect())),
+    ];
+    if !read.dates.is_empty() {
+        let files = read.dates.iter().map(|(rel, questions)| {
+            let by_separator = questions.iter().map(|q| {
+                let question = object(vec![
+                    ("sample", Canon::Str(q.sample.clone())),
+                    ("items", texts(&q.items)),
+                    ("n", whole(q.n)),
+                    ("as", words(q.read_as)),
+                    ("chosen", Canon::Bool(q.chosen)),
+                ]);
+                (q.sep.to_string(), question)
+            });
+            (rel.clone(), Canon::Object(by_separator.collect()))
+        });
+        out.push(("dates", Canon::Object(files.collect())));
+    }
+    object(out)
+}
+
+fn sniffed_answer(sniffed: &[(Rel, Sniffed)]) -> Canon<'static> {
+    let entries = sniffed.iter().map(|(rel, s)| {
+        let files = s
+            .files
+            .iter()
+            .map(|(rel, line)| (rel.clone(), whole(*line)));
+        let guesses = s.guesses.iter().map(|g| {
+            let guess = object(vec![
+                ("field", Canon::Str(g.field.name().to_owned())),
+                ("guessed", Canon::Bool(g.guessed)),
+            ]);
+            (g.column.to_string(), guess)
+        });
+        let entry = object(vec![
+            ("headers", texts(&s.headers)),
+            ("lookup_headers", texts(&s.lookup_headers)),
+            ("files", Canon::Object(files.collect())),
+            (
+                "sample",
+                Canon::Array(s.samples.iter().map(|row| texts(row)).collect()),
+            ),
+            ("guess", Canon::Object(guesses.collect())),
+        ]);
+        (rel.clone(), entry)
+    });
+    Canon::Object(entries.collect())
+}
+
+/// What the call gives, written. An importer without the function gives Python's None.
+fn answer(
+    importer: &Importer,
+    call: Call,
+    files: &Files,
+    ask: &Ask,
+    budget: &mut Budget,
+) -> Result<String, Stop> {
+    Ok(match call {
+        Call::Detect => dumps(&Canon::Float((importer.detect)(files, ask, budget)?)),
+        Call::Reads => match importer.reads {
+            Some(reads) => {
+                let rels = reads(files, ask, budget)?;
+                dumps(&Canon::Set(rels.into_iter().map(Canon::Str).collect()))
+            }
+            None => dumps(&Canon::Null),
         },
-    ]));
-    ExitCode::from(2)
+        Call::Refusal => {
+            let refused = match importer.refusal {
+                Some(refusal) => refusal(files, ask, budget)?,
+                None => None,
+            };
+            dumps(&refused.map_or(Canon::Null, |r| Canon::Str(r.said(ask.edition))))
+        }
+        Call::Parse => dumps(&read_answer(&(importer.parse)(files, ask, budget)?)),
+        Call::Sniff => match mapper::sniff(files, budget)? {
+            Some(sniffed) => dumps(&sniffed_answer(&sniffed)),
+            None => dumps(&Canon::Null),
+        },
+        Call::Match => {
+            let sniffed = mapper::sniff(files, budget)?.unwrap_or_default();
+            let matched = mapper::match_saved(&sniffed, &ask.saved);
+            let pairs = matched.into_iter().map(|(rel, id)| (rel, Canon::Int(id)));
+            dumps(&Canon::Object(pairs.collect()))
+        }
+    })
+}
+
+/// The type Python raises for a refusal: parse gathers every file's reason into a ValueError of its own
+fn raised(call: Call, stop: Stop, edition: Edition) -> Option<Canon<'static>> {
+    let Stop::Refused(refusal) = stop else {
+        return None;
+    };
+    let kind = if call != Call::Parse && refusal.name() == "NotText" {
+        "UnicodeDecodeError"
+    } else {
+        "ValueError"
+    };
+    Some(Canon::Refused {
+        kind,
+        words: refusal.said(edition),
+    })
+}
+
+fn case(folder: &Path) -> Result<String, &'static str> {
+    let Request {
+        importer,
+        call,
+        files,
+        ask,
+    } = request::load(folder)?;
+    let importer = IMPORTERS
+        .iter()
+        .find(|i| i.name == importer)
+        .ok_or("no such importer")?;
+    let mut budget = Budget::new(Limits::default());
+    match answer(importer, call, &files, &ask, &mut budget) {
+        Ok(text) => Ok(text),
+        Err(stop) => raised(call, stop, ask.edition)
+            .map(|refused| dumps(&refused))
+            .ok_or("a file can't be read"),
+    }
+}
+
+fn main() -> ExitCode {
+    let folders: Vec<_> = std::env::args_os().skip(1).collect();
+    if folders.is_empty() {
+        eprintln!("usage: import <case folder>...");
+        return ExitCode::from(2);
+    }
+    let mut out = io::stdout().lock();
+    for folder in folders {
+        let written = case(Path::new(&folder))
+            .and_then(|text| out.write_all(text.as_bytes()).map_err(|_| "can't write"));
+        if let Err(why) = written {
+            eprintln!("import: {why}");
+            return ExitCode::from(2);
+        }
+    }
+    ExitCode::SUCCESS
 }

@@ -6,14 +6,14 @@ pub mod csv;
 pub mod limits;
 pub mod said;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
 
 use pycompat::json::Value;
 
 pub use check::{Broken, check};
-pub use limits::{Budget, Limits};
+pub use limits::{Budget, Limits, RESULT_BYTES};
 pub use said::{Refusal, Unfit};
 
 use crate::Edition;
@@ -50,16 +50,18 @@ impl Files {
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&Rel, &dyn Open)> {
-        self.0.iter().take(0).map(|(rel, f)| (rel, f.as_ref()))
+        self.0.iter().map(|(rel, f)| (rel, f.as_ref()))
     }
 
-    pub fn get(&self, _rel: &Rel) -> Option<&dyn Open> {
-        None
+    pub fn get(&self, rel: &Rel) -> Option<&dyn Open> {
+        self.iter().find(|(name, _)| *name == rel).map(|(_, f)| f)
     }
 
     /// Those of the files that are named, in the upload's order
-    pub fn only(&self, _rels: &[Rel]) -> Files {
-        Files::default()
+    pub fn only(&self, rels: &[Rel]) -> Files {
+        let wanted: BTreeSet<&Rel> = rels.iter().collect();
+        let named = self.0.iter().filter(|(rel, _)| wanted.contains(rel));
+        Files(named.cloned().collect())
     }
 }
 
@@ -229,8 +231,12 @@ pub enum Warning {
 
 /// The kind alone: the text may quote a file
 impl fmt::Debug for Warning {
-    fn fmt(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Ok(())
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Warning::Plain(_) => "Plain",
+            Warning::Check(_) => "Check",
+            Warning::NotRead { .. } => "NotRead",
+        })
     }
 }
 
@@ -258,8 +264,12 @@ impl Default for Read {
 
 /// Counts and kinds, no text
 impl fmt::Debug for Read {
-    fn fmt(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Ok(())
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Read")
+            .field("warnings", &self.warnings)
+            .field("dates", &self.dates.len())
+            .field("took", &self.took.len())
+            .finish_non_exhaustive()
     }
 }
 
