@@ -1,1 +1,690 @@
-//! The key at the start, and sealing again under a new one
+//! The pepper at the start, and sealing again under a new key (`atrest.load_pepper`, `atrest.seal_everything`).
+//!
+//! A value or a file is written again only where it opens with a key of the ring that is not the current one. What was
+//! never sealed, and what does not open, stays as it is and is counted. A thing under a key that the ring lacks is one
+//! row, one file or one mark, the repairs' notes being one together: two of them under one key stop a server's start
+//! before anything is written here, as the key file is then not whole.
+//!
+//! Each step is saved on its own, so a stop leaves some under the old key and the rest under the new, and the next
+//! start goes on. The old keys have to stay until a run has ended.
+
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use pycompat::json::{self, Options, Value};
+use rusqlite::params;
+use rusqlite::types::ValueRef;
+use vault::base;
+use vault::error::VaultError;
+use vault::key::{KeyId, Keyring};
+use vault::password::Pepper;
+use vault::seal::{self, FIELD, field_needs_resealing};
+use vault::stream::{self, ResealError};
+use zeroize::Zeroizing;
+
+use crate::error::{Refusal, StoreError};
+use crate::files::{self, AppFile, Listed, reached};
+use crate::open::Store;
+use crate::rows::sealed_columns;
+use crate::sealed::{Place, key_of, sealed_again};
+
+/// What a resealing did
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Resealed {
+    /// Values written again
+    pub fields: u64,
+    /// Files written again
+    pub files: u64,
+    /// Rows, files and marks holding something that can't be opened, left as it was
+    pub left: u64,
+    /// Values and files that were never sealed, left as they were
+    pub plain: u64,
+}
+
+/// Rows of one column read, and saved, at a time: no more than this many, and none past the one that brings their text
+/// to [`BATCH_BYTES`]
+const BATCH: usize = 500;
+const BATCH_BYTES: usize = 8 << 20;
+/// How often a value or a file that changes while it is sealed again is looked at, before it is left
+const TRIES: u32 = 3;
+/// How often the files are listed where some were gone by the time they were taken
+const ROUNDS: u32 = 3;
+/// What is counted where some were gone each time
+const FILES_MOVED: &str = "files moved meanwhile";
+
+const PEPPER: &str = "pepper";
+/// The sealed marks of `meta` but the pepper, in the order of `seal_everything`
+const MARKS: [&str; 10] = [
+    "oidc.secret",
+    "notify.token",
+    "notify.token_env",
+    "outside.proxy_password",
+    "oidc.secret_env",
+    "outside.proxy_password_env",
+    "offsite.secret",
+    "offsite.recovery",
+    "offsite.keys",
+    "offsite.hostkey",
+];
+/// The phone's backup password: one that can't be read stops nothing and is not counted, as the person can turn it off
+const PHONE_PASSWORD: &str = "phone.password";
+/// The start-up repairs' notes, counted together as one thing where one of them does not open
+const NOTES: [&str; 4] = [
+    "fhir_stamped_moves",
+    "cycle_refused",
+    "cycle_owed",
+    "cycle_restored",
+];
+/// Where cycle tracking sets aside the values of its notes that it could not read: each a plain JSON list of sealed
+/// values. What of them does not open is counted with the notes, and stops no start
+const ASIDE: [&str; 3] = [
+    "cycle_refused_unread",
+    "cycle_owed_unread",
+    "cycle_restored_unread",
+];
+/// What the notes are called where they are counted: together they are one thing
+const THE_NOTES: &str = "the repairs' notes";
+/// The one column whose sealed JSON holds sealed values: a row taken out, as it was
+const NESTED: (&str, &str) = ("sync_removed", "row");
+
+/// The install's pepper, 32 random bytes sealed in `meta`. It is made only where the database has no account and no
+/// profile, and so nothing was ever hashed with one: where it is gone from a database that has, `NoPepper`. It is never
+/// replaced, and one that does not open is an error.
+///
+/// Passwords and recovery codes are hashed with it, and so are the keys that records are looked up by: corrections,
+/// records marked as the same, the column choices of spreadsheets, lab name matches, documents' contents and the
+/// documents' catalogue
+pub fn pepper(store: &Store) -> Result<Pepper, StoreError> {
+    Err(StoreError::Constraint)
+}
+
+fn make_pepper(store: &Store) -> Result<(), StoreError> {
+    store.write(
+        |_| Ok::<_, StoreError>(()),
+        |write| {
+            // asked under the write lock: another may just have made one
+            if write.meta(PEPPER)?.is_some() {
+                return Ok(());
+            }
+            let used: bool = write.db()?.query_row(
+                "SELECT EXISTS(SELECT 1 FROM users NOT INDEXED) OR EXISTS(SELECT 1 FROM profiles NOT INDEXED) \
+                 OR EXISTS(SELECT 1 FROM recovery_codes NOT INDEXED)",
+                [],
+                |row| row.get(0),
+            )?;
+            if used {
+                return Err(Refusal::NoPepper.into());
+            }
+            let mut bytes = Zeroizing::new([0; 32]);
+            getrandom::fill(&mut *bytes).map_err(|_| VaultError::NoRandom)?;
+            let written = Zeroizing::new(base::encode(&*bytes));
+            write.meta_sealed_set(PEPPER, Some(&written))
+        },
+    )?;
+    Ok(())
+}
+
+/// Seals again, with the current key, whatever another key of the ring sealed: the pepper first, in a transaction of
+/// its own, then every sealed column, the other sealed marks, and the files of `profiles/` and of the setup build.
+/// `progress` is told the counts after each step that saved something. A run that finds nothing to do writes nothing.
+/// `left` is 0 only where everything under the two folders was listed, looked at and, where sealed, opened. The files
+/// are listed inside a write of the store, and again where one was gone by the time it was taken.
+///
+/// `build` is where the setup build is written: `build/` in the data folder, or where the install says. A new file is
+/// put in place inside a write of the store, and only where the old one is as it was read, so whoever writes a file
+/// while holding a write of the store is never written over. `Refused(Running)` for a command beside the app. A server
+/// is refused as `OtherKey`, nothing written, where the ring is not whole
+pub fn reseal(
+    store: &Store,
+    build: &Path,
+    progress: impl FnMut(&Resealed),
+) -> Result<Resealed, StoreError> {
+    Err(StoreError::Constraint)
+}
+
+/// The app's files as they are between two writes of the store, so that no profile's deletion is half done: names
+/// alone, no file is read
+fn list(store: &Store, build: &Path) -> Result<Listed, StoreError> {
+    let listed = store.write(
+        |_| Ok::<_, StoreError>(()),
+        |_| {
+            reached("listing");
+            Ok::<_, StoreError>(files::app_files(&store.folder, build))
+        },
+    )?;
+    Ok(listed.value)
+}
+
+/// Refuses where one key that the ring lacks sealed two things: reads only
+fn whole_ring(store: &Store, files: &[AppFile]) -> Result<(), StoreError> {
+    // the first thing met under each key the ring lacks
+    let mut lacking: Vec<(KeyId, String)> = Vec::new();
+    let mut lacks = |name: &str, id: Option<KeyId>| {
+        let Some(id) = id.filter(|&id| store.keys.get(id).next().is_none()) else {
+            return Ok(());
+        };
+        match lacking.iter().find(|(lacked, _)| *lacked == id) {
+            None => {
+                lacking.push((id, name.to_owned()));
+                Ok(())
+            }
+            Some((_, first)) if first == name => Ok(()),
+            Some(_) => Err(StoreError::from(Refusal::OtherKey)),
+        }
+    };
+    store.read(|read| {
+        for (table, column, _) in sealed_columns() {
+            let mut statement = read.db.prepare(&format!(
+                "SELECT rowid, \"{column}\" FROM \"{table}\" NOT INDEXED WHERE \"{column}\" GLOB 'enc:1:*'"
+            ))?;
+            let mut rows = statement.query([])?;
+            while let Some(row) = rows.next()? {
+                let rowid: i64 = row.get(0)?;
+                let id = row.get_ref(1)?.as_str().ok().and_then(key_of);
+                lacks(&format!("{table} {rowid}"), id)?;
+            }
+        }
+        for name in MARKS {
+            // one that is no text holds no key's id
+            if let Ok(Some(stored)) = read.meta(name) {
+                lacks(&format!("meta {name}"), key_of(&stored))?;
+            }
+        }
+        for name in NOTES {
+            if let Ok(Some(stored)) = read.meta(name) {
+                lacks(THE_NOTES, key_of(&stored))?;
+            }
+        }
+        Ok::<_, StoreError>(())
+    })?;
+    // what 0.4.2 passes over may be under a key it reported as needed no more
+    for file in files.iter().filter(|file| !file.passed) {
+        // one that can't be read is met again, and answered for there
+        if let Ok(Some((start, _))) = stream::peek(&file.path)
+            && let Some(id) = file_key(&start)
+        {
+            lacks(&format!("file {}", file.path.display()), Some(id))?;
+        }
+    }
+    Ok(())
+}
+
+fn sealed_file(start: &[u8]) -> bool {
+    start.starts_with(seal::MAGIC) || start.starts_with(stream::MAGIC)
+}
+
+/// The id of the key that a file starting so says it was sealed with
+fn file_key(start: &[u8]) -> Option<KeyId> {
+    let id = start.get(4..8).filter(|_| sealed_file(start))?;
+    id.try_into().ok().map(KeyId)
+}
+
+/// What is to become of one stored text
+#[derive(Default)]
+struct Again {
+    /// The text to put in its place
+    new: Option<String>,
+    /// Something of it does not open
+    left: bool,
+    plain: bool,
+}
+
+impl Again {
+    fn left() -> Self {
+        Self {
+            left: true,
+            ..Self::default()
+        }
+    }
+}
+
+fn again(place: Place, ring: &Keyring, stored: &str) -> Again {
+    if !stored.starts_with(FIELD) {
+        return Again {
+            plain: true,
+            ..Again::default()
+        };
+    }
+    let nested = (place.table, place.column) == NESTED;
+    if !nested && !field_needs_resealing(ring, stored) {
+        return Again::default();
+    }
+    let mut left = false;
+    let resealed = sealed_again(place, ring, stored, |text| {
+        if !nested {
+            return None;
+        }
+        let Some(values) = of_removed_row(text) else {
+            left = text.contains(FIELD);
+            return None;
+        };
+        let (written, unopened) = inner(place, ring, text, &values);
+        left = unopened;
+        written
+    });
+    match resealed {
+        Ok(new) => Again {
+            new,
+            left,
+            plain: false,
+        },
+        // damage under the current key needs no old key, and is not counted
+        Err(_) => Again {
+            left: field_needs_resealing(ring, stored),
+            ..Again::default()
+        },
+    }
+}
+
+/// [`again`] of what cycle tracking set aside: a plain JSON list of sealed values, or, where it is not a list, the one
+/// value it is. A text that is neither and holds a sealed value is left
+fn set_aside(place: Place, ring: &Keyring, stored: &str) -> Again {
+    let Some(Value::Array(list)) = parsed(stored) else {
+        if !stored.starts_with(FIELD) && stored.contains(FIELD) {
+            return Again::left();
+        }
+        return again(place, ring, stored);
+    };
+    let values: Vec<String> = list.iter().filter_map(text_of).collect();
+    let (written, left) = inner(place, ring, stored, &values);
+    Again {
+        new: written.map(|written| written.to_string()),
+        left,
+        plain: false,
+    }
+}
+
+fn parsed(text: &str) -> Option<Value> {
+    let options = Options {
+        max_depth: 512,
+        keep_decimals: false,
+    };
+    json::read(text, &options).ok().map(|read| read.value)
+}
+
+fn text_of(value: &Value) -> Option<String> {
+    match value {
+        Value::Str(text) => Some(text.clone()),
+        _ => None,
+    }
+}
+
+/// The values of a removed row in the places where 0.4.2 puts sealed ones: its `body`, `detail` and `cost`, each of its
+/// `results`, and the second item of each entry of `_changes`. Whatever else it holds is a record's own text. None where
+/// the text is no JSON object
+fn of_removed_row(text: &str) -> Option<Vec<String>> {
+    let Some(Value::Object(row)) = parsed(text) else {
+        return None;
+    };
+    let list = |name| match row.get(name) {
+        Some(Value::Array(list)) => list.as_slice(),
+        _ => &[],
+    };
+    let changes = list("_changes").iter().filter_map(|change| match change {
+        Value::Array(entry) => entry.get(1),
+        _ => None,
+    });
+    let fields = ["body", "detail", "cost"]
+        .into_iter()
+        .filter_map(|name| row.get(name));
+    let all = fields.chain(list("results")).chain(changes);
+    Some(all.filter_map(text_of).collect())
+}
+
+/// `text`, a JSON text, with each of `values`, strings of it, that another key sealed sealed again where it stands,
+/// every other byte as it was; none where there is no such value. And whether one of them needs an older key and does
+/// not open
+fn inner(
+    place: Place,
+    ring: &Keyring,
+    text: &str,
+    values: &[String],
+) -> (Option<Zeroizing<String>>, bool) {
+    let mut new: HashMap<&str, String> = HashMap::new();
+    let mut left = false;
+    for value in values.iter().filter(|value| value.starts_with(FIELD)) {
+        match sealed_again(place, ring, value, |_| None) {
+            Ok(Some(sealed)) => {
+                new.insert(value, sealed);
+            }
+            Ok(None) => {}
+            Err(_) => left |= field_needs_resealing(ring, value),
+        }
+    }
+    if new.is_empty() {
+        return (None, left);
+    }
+    // a sealed value has no quote and nothing that is escaped in it, so it is all that is between two of them
+    let mut met: HashSet<&str> = HashSet::new();
+    let parts: Vec<&str> = text
+        .split('"')
+        .map(|part| match new.get_key_value(part) {
+            Some((&old, sealed)) => {
+                met.insert(old);
+                sealed.as_str()
+            }
+            None => part,
+        })
+        .collect();
+    // one that is not written so was not replaced
+    left |= met.len() < new.len();
+    (Some(Zeroizing::new(parts.join("\""))), left)
+}
+
+/// A row as it was read: its `rowid`, and the text in the column, none where it holds no text
+type Found = (i64, Option<Result<String, ()>>);
+
+/// Why a file was not sealed again: its own trouble, or the store's
+enum Failed {
+    File(ResealError),
+    Store(StoreError),
+}
+
+/// What became of one file
+enum Took {
+    Done,
+    /// Changed while it was sealed again
+    Changed,
+    /// Listed, and no longer there
+    Gone,
+}
+
+impl From<ResealError> for Failed {
+    fn from(error: ResealError) -> Self {
+        Self::File(error)
+    }
+}
+
+impl From<StoreError> for Failed {
+    fn from(error: StoreError) -> Self {
+        Self::Store(error)
+    }
+}
+
+struct Run<'a, P> {
+    store: &'a Store,
+    done: Resealed,
+    /// The names of what is left
+    left: HashSet<String>,
+    /// The files counted as written again or as never sealed
+    counted: HashSet<PathBuf>,
+    progress: P,
+}
+
+impl<P: FnMut(&Resealed)> Run<'_, P> {
+    fn leave(&mut self, name: String) {
+        if self.left.insert(name) {
+            self.done.left += 1;
+        }
+    }
+
+    /// One mark of `meta`; `told` is what it is counted as where it is left, none for one that is not counted
+    fn mark(&mut self, name: &str, told: Option<&str>) -> Result<(), StoreError> {
+        let place = Place {
+            table: "meta",
+            column: "v",
+        };
+        for _ in 0..TRIES {
+            let stored = match self.store.read(|read| read.meta(name)) {
+                Ok(Some(stored)) => stored,
+                // one that is no text is left, as 0.4.2 leaves it
+                Ok(None) | Err(StoreError::Body { .. }) => return Ok(()),
+                Err(error) => return Err(error),
+            };
+            reached(&format!("read meta.{name}"));
+            let found = if ASIDE.contains(&name) {
+                set_aside(place, &self.store.keys, &stored)
+            } else {
+                again(place, &self.store.keys, &stored)
+            };
+            if let Some(told) = told.filter(|_| found.left) {
+                self.leave(told.to_owned());
+            }
+            if let Some(new) = found.new {
+                let saved = self.store.write(
+                    |_| Ok::<_, StoreError>(()),
+                    |write| {
+                        Ok::<_, StoreError>(write.db()?.execute(
+                            "UPDATE meta NOT INDEXED SET v = ?3 WHERE k = ?1 AND v IS ?2",
+                            params![name, stored, new],
+                        )?)
+                    },
+                )?;
+                // written meanwhile: read again
+                if saved.value == 0 {
+                    continue;
+                }
+                self.done.fields += 1;
+                (self.progress)(&self.done);
+            }
+            self.done.plain += u64::from(found.plain && told.is_some());
+            return Ok(());
+        }
+        if let Some(told) = told {
+            self.leave(told.to_owned());
+        }
+        Ok(())
+    }
+
+    fn column(&mut self, place: Place) -> Result<(), StoreError> {
+        let Place { table, column } = place;
+        let select = format!(
+            "SELECT rowid, \"{column}\" FROM \"{table}\" NOT INDEXED \
+             WHERE rowid >= ?1 AND \"{column}\" IS NOT NULL ORDER BY rowid LIMIT {BATCH}"
+        );
+        let update = format!(
+            "UPDATE \"{table}\" NOT INDEXED SET \"{column}\" = ?3 WHERE rowid = ?1 AND \"{column}\" IS ?2"
+        );
+        let mut from = Some(i64::MIN);
+        let mut tries = 0;
+        while let Some(first) = from {
+            let (rows, bytes) = self.store.read(|read| {
+                let mut statement = read.db.prepare(&select)?;
+                let mut rows = statement.query([first])?;
+                let (mut found, mut bytes): (Vec<Found>, usize) = (Vec::new(), 0);
+                while bytes < BATCH_BYTES
+                    && let Some(row) = rows.next()?
+                {
+                    let value = match row.get_ref(1)? {
+                        value @ ValueRef::Text(text) => {
+                            bytes = bytes.saturating_add(text.len());
+                            Some(value.as_str().map(str::to_owned).map_err(drop))
+                        }
+                        _ => None,
+                    };
+                    found.push((row.get(0)?, value));
+                }
+                Ok::<_, StoreError>((found, bytes))
+            })?;
+            let next = rows
+                .last()
+                .filter(|_| rows.len() == BATCH || bytes >= BATCH_BYTES)
+                .and_then(|(rowid, _)| rowid.checked_add(1));
+            reached(&format!("read {table}.{column}"));
+            let mut changes = Vec::new();
+            let mut plain = 0;
+            for (rowid, value) in rows {
+                let found = match &value {
+                    Some(Ok(stored)) => again(place, &self.store.keys, stored),
+                    Some(Err(())) => Again::left(),
+                    None => continue,
+                };
+                plain += u64::from(found.plain);
+                if found.left {
+                    self.leave(format!("{table} {rowid}"));
+                }
+                if let (Some(new), Some(Ok(stored))) = (found.new, value) {
+                    changes.push((rowid, stored, new));
+                }
+            }
+            let mut missed = Vec::new();
+            if !changes.is_empty() {
+                missed = self
+                    .store
+                    .write(
+                        |_| Ok::<_, StoreError>(()),
+                        |write| {
+                            let mut statement = write.db()?.prepare(&update)?;
+                            let mut missed = Vec::new();
+                            for (rowid, stored, new) in &changes {
+                                // only where it is still what was read
+                                if statement.execute(params![rowid, stored, new])? == 0 {
+                                    missed.push(*rowid);
+                                }
+                            }
+                            Ok::<_, StoreError>(missed)
+                        },
+                    )?
+                    .value;
+                let written = changes.len().saturating_sub(missed.len());
+                self.done.fields += u64::try_from(written).unwrap_or_default();
+                (self.progress)(&self.done);
+            }
+            // written or removed meanwhile: the batch is read again, where what was saved is now current
+            if !missed.is_empty() {
+                tries += 1;
+                if tries < TRIES {
+                    continue;
+                }
+                for rowid in missed {
+                    self.leave(format!("{table} {rowid}"));
+                }
+            }
+            self.done.plain += plain;
+            tries = 0;
+            from = next;
+        }
+        Ok(())
+    }
+
+    /// The files of one listing. True where one of them was gone
+    fn files(&mut self, listed: &Listed) -> Result<bool, StoreError> {
+        for path in &listed.missed {
+            self.leave(format!("file {}", path.display()));
+        }
+        let mut gone = false;
+        for file in &listed.files {
+            gone |= self.file(file)?;
+        }
+        Ok(gone)
+    }
+
+    /// One file, looked at again where it changes meanwhile. True where it was gone
+    fn file(&mut self, file: &AppFile) -> Result<bool, StoreError> {
+        for _ in 0..TRIES {
+            match self.file_once(file)? {
+                Took::Done => return Ok(false),
+                Took::Gone => return Ok(true),
+                Took::Changed => {}
+            }
+        }
+        self.leave(format!("file {}", file.path.display()));
+        Ok(false)
+    }
+
+    /// One file, as `seal_everything` takes it: watch data that can't be looked at or read stops no start
+    fn file_once(&mut self, file: &AppFile) -> Result<Took, StoreError> {
+        let store = self.store;
+        let name = || format!("file {}", file.path.display());
+        if file.link {
+            self.leave(name());
+            return Ok(Took::Done);
+        }
+        let start = match stream::peek(&file.path) {
+            Ok(Some((start, _))) => start,
+            // no ordinary file any more: a link, say, put there since it was listed
+            Ok(None) => {
+                self.leave(name());
+                return Ok(Took::Done);
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Took::Gone),
+            // on a server, a folder that can't be entered stops the start all the same
+            Err(_) if file.watch && (store.phone || in_reach(&file.path)) => {
+                self.leave(name());
+                return Ok(Took::Done);
+            }
+            Err(error) => return Err(error.into()),
+        };
+        if !sealed_file(&start) {
+            if self.counted.insert(file.path.clone()) {
+                self.done.plain += 1;
+            }
+            return Ok(Took::Done);
+        }
+        if let Some(id) = file_key(&start) {
+            if id == store.keys.current().id() {
+                return Ok(Took::Done);
+            }
+            // without its key there is nothing to read it for
+            if store.keys.get(id).next().is_none() {
+                self.leave(name());
+                return Ok(Took::Done);
+            }
+        }
+        reached(&format!("looked {}", file.path.display()));
+        // a build file keeps its times, which are the build's version (`profiles.build_version`). Every other file
+        // gets new ones, so that a copy that skips files by size and time takes it again
+        let resealed = stream::reseal_file(
+            &file.path,
+            &store.keys,
+            store.whole_most,
+            file.build,
+            |swap| {
+                reached(&format!("swap {}", file.path.display()));
+                store.write(
+                    |_| Ok::<_, Failed>(()),
+                    |_| {
+                        reached("swapping");
+                        Ok::<_, Failed>(swap()?)
+                    },
+                )?;
+                Ok::<_, Failed>(())
+            },
+        );
+        let error = match resealed {
+            Ok(()) => {
+                if self.counted.insert(file.path.clone()) {
+                    self.done.files += 1;
+                }
+                (self.progress)(&self.done);
+                return Ok(Took::Done);
+            }
+            Err(Failed::Store(error)) => return Err(error),
+            Err(Failed::File(error)) => error,
+        };
+        match error {
+            ResealError::Changed => Ok(Took::Changed),
+            // gone, as with a profile deleted meanwhile
+            ResealError::Reading(VaultError::Io(ErrorKind::NotFound)) => Ok(Took::Gone),
+            ResealError::Writing(VaultError::Io(ErrorKind::NotFound)) if !there(&file.path) => {
+                Ok(Took::Gone)
+            }
+            ResealError::Reading(VaultError::Io(kind)) if !file.watch => {
+                Err(VaultError::Io(kind).into())
+            }
+            ResealError::Writing(error) if !(store.phone && file.watch) => Err(error.into()),
+            _ => {
+                self.leave(name());
+                Ok(Took::Done)
+            }
+        }
+    }
+}
+
+fn there(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok()
+}
+
+/// Whether a file that can't be opened can be looked at, or is gone: else it is its folder that can't be entered
+fn in_reach(path: &Path) -> bool {
+    match fs::metadata(path) {
+        Ok(_) => true,
+        Err(error) => error.kind() == ErrorKind::NotFound,
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/reseal_beside.rs"]
+mod tests;

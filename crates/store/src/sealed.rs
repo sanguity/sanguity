@@ -11,7 +11,8 @@ use pycompat::json::{self, Value};
 use vault::base::decode_lenient;
 use vault::error::VaultError;
 use vault::key::{DataKey, KeyId, Keyring};
-use vault::seal::{open_field, seal_field};
+use vault::seal::{FIELD, field_needs_resealing, open_field, seal_field};
+use zeroize::Zeroizing;
 
 use crate::error::StoreError;
 use crate::tx::Read;
@@ -39,9 +40,6 @@ impl Style {
         compact: false,
     });
 }
-
-/// What a sealed field begins with
-const FIELD: &str = "enc:1:";
 
 /// A value that is not what the body's type holds
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,12 +122,29 @@ pub(crate) fn seal_text(_place: Place, key: &DataKey, text: &str) -> Result<Stri
 }
 
 /// The text sealed for the column at `place`. Today's format does not say where a value belongs, so it isn't asked
-fn open_text(_place: Place, ring: &Keyring, stored: &str) -> Result<String, VaultError> {
+pub(crate) fn open_text(_place: Place, ring: &Keyring, stored: &str) -> Result<String, VaultError> {
     open_field(ring, stored)
 }
 
+/// What is sealed in `stored`, sealed again for the same place with the current key, as `change` rewrites it where it
+/// does. None, and nothing sealed, where the seal is current and `change` leaves the text
+pub(crate) fn sealed_again(
+    place: Place,
+    ring: &Keyring,
+    stored: &str,
+    change: impl FnOnce(&str) -> Option<Zeroizing<String>>,
+) -> Result<Option<String>, StoreError> {
+    let text = Zeroizing::new(open_text(place, ring, stored)?);
+    let changed = change(&text);
+    if changed.is_none() && !field_needs_resealing(ring, stored) {
+        return Ok(None);
+    }
+    let text = changed.as_deref().unwrap_or(&text);
+    seal_text(place, ring.current(), text).map(Some)
+}
+
 /// The key a sealed text says it was sealed with (`crypto.field_key_id`)
-fn key_of(stored: &str) -> Option<KeyId> {
+pub(crate) fn key_of(stored: &str) -> Option<KeyId> {
     let body = decode_lenient(stored.strip_prefix(FIELD)?.as_bytes())?;
     body.first_chunk().copied().map(KeyId)
 }

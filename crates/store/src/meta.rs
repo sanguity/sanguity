@@ -5,7 +5,7 @@ use rusqlite::types::ValueRef;
 use rusqlite::{OptionalExtension, params};
 
 use crate::error::StoreError;
-use crate::sealed::{Place, seal_text};
+use crate::sealed::{Place, open_text, seal_text};
 use crate::tx::{Read, Write};
 
 /// Where the sealed marks are sealed for: each is text
@@ -39,6 +39,14 @@ impl Read<'_> {
             Some(value) => value.map_err(|_| NOT_TEXT),
             None => Ok(None),
         }
+    }
+
+    /// What is sealed under `key`, opened; none where there is nothing
+    pub fn meta_sealed(&self, key: &str) -> Result<Option<String>, StoreError> {
+        let opened = self
+            .meta(key)?
+            .map(|stored| open_text(SEALED, self.keys, &stored));
+        Ok(opened.transpose()?)
     }
 }
 
