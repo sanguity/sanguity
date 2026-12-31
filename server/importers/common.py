@@ -368,6 +368,12 @@ def range_flag(v, lo, hi, cmp="", edge=""):
     return ""
 
 
+# (number_text's decimal_comma) readings for a file that writes decimal commas where something isn't settled (csv_labs)
+COMMAS_UNSETTLED = "decimal commas, three decimals not shown"   # "1,250" is unread
+POINTS_UNSETTLED = "decimal commas, none in these cells"   # "1.250" is unread
+BOTH_UNSETTLED = "decimal commas, neither shown"   # "1,250" and "1.250" are unread
+
+
 def number_text(s, decimal_comma=None):
     """A number as printed: "4.5", "1,234.5", "1.234,5", "4,5", "1'234", "1.2E-3"; None when it isn't one number. The one
     reader of a number as printed (#870): every importer's (a value by value_number, a range by range_text, a number in
@@ -379,7 +385,10 @@ def number_text(s, decimal_comma=None):
     MyChart, a PDF report): a comma that can't be a thousands separator is a decimal one ("3,5" is 3.5), one that can
     ("1,250") leaves the number unread, never a guess (#850). No thousands follow a leading 0 (#859): "0,500" is 0.5
     where the file's commas can be decimal (True, None), and unread where a comma before three digits groups thousands
-    (False), as is any grouping that can't be one ("1234,500", "12,34.5"). Scientific notation is read in every mode:
+    (False), as is any grouping that can't be one ("1234,500", "12,34.5"). Where it's True, a point before three digits
+    groups thousands ("1.250" is 1250, as "1.250.000" is), and one that can't ("0.500", "1234.500") leaves the number
+    unread. COMMAS_UNSETTLED, POINTS_UNSETTLED and BOTH_UNSETTLED (csv_labs) read as True does, but leave a comma that
+    could group thousands ("1,250", "250,000"), a single point before three digits ("1.250") or both unread. Scientific notation is read in every mode:
     "1.2E-3" is 0.0012, "5,0E3" 5000 where commas can be decimal."""
     s = str(s or "").strip().replace("\u00a0", "").replace("\u202f", "").replace("'", "")
     if not s or not re.fullmatch(r"[-+]?[\d.,]*\d(?:[eE][-+]?\d+)?|[-+]?[\d.,]*[.,]\d+", s, re.ASCII):
@@ -397,16 +406,21 @@ def number_text(s, decimal_comma=None):
             if not grouped:
                 return None   # "0,500" where a comma before three digits groups thousands: it can't (#859)
             s = s.replace(",", "")
-        elif grouped and decimal_comma is None:
+        elif grouped and decimal_comma in (None, COMMAS_UNSETTLED, BOTH_UNSETTLED):
             return None
         elif s.count(",") == 1:
             s = s.replace(",", ".")
         else:
             return None
+    elif decimal_comma and thousands("."):   # "1.250" beside decimal commas
+        if s.count(".") == 1 and decimal_comma in (POINTS_UNSETTLED, BOTH_UNSETTLED):
+            return None
+        s = s.replace(".", "")
     elif s.count(".") > 1:
-        if decimal_comma and thousands("."):
-            s = s.replace(".", "")
-        else:
+        return None
+    elif decimal_comma and "." in s:
+        whole, _, last = s.partition(".")
+        if len(last) == 3 and last.isdigit() and whole[-1:].isdigit():   # "0.500": three digits that can't be a group
             return None
     try:
         x = float(s)

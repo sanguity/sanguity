@@ -223,8 +223,15 @@ parser of a range as text, every importer's, Type them in's and the FHIR export'
 Pass `decimal_comma` where the file says whether it writes decimal commas (a spreadsheet's: `"1,250"` is 1.25 with
 them, 1250 without); left out, a comma that can't be a thousands separator is a decimal one (`"3,5"`, `"0,500"`) and
 one that can (`"1,250"`) isn't read, as in a spreadsheet with tabs or semicolons whose other numbers don't settle it
-(`csv_labs`, which says so). No thousands follow a leading 0 (#859): where a file's commas group thousands,
-`"0,500"` isn't read, and the CSV importer keeps it as printed and says so in the upload's warnings. `whole=True`
+(`csv_labs`, which says so). Where a file writes decimal commas, a point before three digits groups thousands (`"1.250"`
+is 1250) and one that can't (`"0.500"`) isn't read. A spreadsheet's marks are taken from its values and, apart, from its
+ranges and low and high limits: a decimal point in either makes `"1.250"` 1.25; with decimal commas alone, it is 1250
+only in the kind that shows a comma itself, else it isn't read (`common.POINTS_UNSETTLED`). A comma-delimited
+spreadsheet shows decimal commas by quoted values such as `"4,5"` (beside a value like `4.2` its commas still group
+thousands, #859); unless a value is like `"0,500"` (three decimals after a leading 0), its `"1,250"`, `"250,000"` or
+`"5,125"` isn't read either (`common.COMMAS_UNSETTLED`). No thousands follow a leading 0 (#859): where a file's commas
+group thousands, `"0,500"` isn't read, and the CSV importer keeps it as printed and says so in the upload's warnings.
+`whole=True`
 reads a cell that is the range and nothing else (a PDF report's); a layout's cell holding a range and a unit is split
 by `common.range_part`. Don't write a parser of your own. A value's number is read the same way, by
 `common.value_number(value, decimal_comma)`: a number given as one (a JSON number) as it is, a value as printed
