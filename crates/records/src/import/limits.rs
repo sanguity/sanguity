@@ -27,16 +27,20 @@ pub struct Limits {
 ///   nothing is kept of it; its cells are counted.
 /// - `held_bytes`: all that is held at once beside the answer: the file's bytes and text, the row being read and the
 ///   table with its lists' spare room, the results and what is said.
-/// - `answer_bytes`: what the answer takes: each text's block as often as the answer holds it, [`RESULT_BYTES`] for each
-///   result, [`DAY_BYTES`] for each day and [`SERIES_BYTES`] for each series, each counted before it is held.
-///   `labs::build` alone counts them.
-/// - `total_bytes`: the two together, as the answer is made while the results are still held.
+/// - `answer_bytes`: what the answer takes: each text's block as often as the written answer holds it, [`RESULT_BYTES`]
+///   for each result, [`DAY_BYTES`] for each day and [`SERIES_BYTES`] for each series, each counted before what it is
+///   for is held. The texts aren't held over again, as the answer is made a part at a time from the results: counting
+///   them bounds what is written. `labs::build` alone counts them.
+/// - `total_bytes`: the two together, as the results are held for as long as the answer is.
 ///
 /// `file_bytes` is 0.4.2's limit on a file. `cells` is what a file of that size can hold.
-/// `total_bytes` is set from measurements, so that a read stays inside the 1,536 MB of address space of the server's
-/// child (about 1,350 MB at most by them) and the largest files 0.4.2 reads are read. Those count up to about 915 MB:
-/// 294,100 words for results, or 216,800 rows each with a day of its own (64-bit figures; a 32-bit build holds less for
-/// the same count). A file over it is refused in words.
+/// `total_bytes` keeps a read, its check and its answer written a part at a time inside the 1,536 MB of address space of
+/// the server's child. The largest files 0.4.2 reads count up to about 640 MB (a new test in each row with a word for
+/// its result; 64-bit figures, and a 32-bit build holds less for the same count). A file over a limit is refused in
+/// words.
+///
+/// It doesn't bound a taker that makes the whole tree (`Data::node().into_value()`): that takes about 2.5 times the
+/// count, which nothing holds, and would not fit the child for every file read here. A taker goes part by part.
 impl Default for Limits {
     fn default() -> Limits {
         Limits {
@@ -45,20 +49,21 @@ impl Default for Limits {
             rows: 2_000_000,
             held_bytes: 768 * 1024 * 1024,
             answer_bytes: 768 * 1024 * 1024,
-            total_bytes: 928 * 1024 * 1024,
+            total_bytes: 768 * 1024 * 1024,
         }
     }
 }
 
-/// What a result takes in the answer beside its texts, as measured: its event, its details, its place in a series and
-/// what building them takes
-pub const RESULT_BYTES: usize = 1900;
+/// What a result takes beside its texts and its row, as measured: its places among the events and in its series, what
+/// building those takes, and its id in its day's detail while that is written
+pub const RESULT_BYTES: usize = 200;
 
-/// As [`RESULT_BYTES`], for a day's event and its details
-pub const DAY_BYTES: usize = 850;
+/// As [`RESULT_BYTES`], for a day's event: its places among the events
+pub const DAY_BYTES: usize = 100;
 
-/// As [`RESULT_BYTES`], for a series
-pub const SERIES_BYTES: usize = 1000;
+/// As [`RESULT_BYTES`], for a series: what is kept of it, and the maps it is found through while the series are made,
+/// just after they have grown
+pub const SERIES_BYTES: usize = 1700;
 
 /// The files' worth of [`Limits::cells`] an upload has
 const UPLOAD_FILES: u64 = 20;

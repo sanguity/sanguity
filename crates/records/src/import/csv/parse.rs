@@ -225,7 +225,7 @@ fn read_table(
     }
 }
 
-/// The upload's lab results. What the answer is made of stays held in `b` only while it is made.
+/// The upload's lab results. The answer keeps them, so they stay held in `b`.
 pub fn parse(f: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
     let mut all = Gathered::default();
     let mut refused: Vec<(Rel, Refusal)> = Vec::new();
@@ -327,8 +327,8 @@ fn finish(mut all: Gathered, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         .fold(0, usize::saturating_add);
     b.hold(units)?;
     let bytes = hold_work(results.len(), names, 1, b)?.saturating_add(units);
-    b.release(bytes);
     let data = Data::Labs(build(results, SOURCE, SUB, &a.names, b)?);
+    b.release(bytes);
     Ok(Read {
         data,
         warnings,

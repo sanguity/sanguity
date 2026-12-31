@@ -10,8 +10,6 @@ use records::import::{Data, Node};
 
 /// What an answer is made of
 pub enum Canon<'a> {
-    /// A value held whole
-    Value(&'a Value),
     /// The data as an importer gives it, made as it is written
     Data(&'a Data),
     Null,
@@ -220,7 +218,6 @@ fn node(n: Node, depth: usize, out: &mut Out) {
 
 fn write(value: &Canon, depth: usize, out: &mut Out) {
     match value {
-        Canon::Value(v) => plain(v, depth, out),
         Canon::Data(data) => node(data.node(), depth, out),
         Canon::Null => out.push_str("null"),
         Canon::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
