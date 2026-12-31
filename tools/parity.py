@@ -8,7 +8,8 @@ runs both sides over a STOPPED COPY of a data folder (COPY/sanguity.db), made fo
 key file (COPY/data_key unless given). Everything is opened for reading only. It prints counts alone, never a value, a
 name or an id: for each key function and column, the rows, those where Rust differs from Python, and those where what
 Python makes now isn't what is stored (an older rule made it); then the rows that couldn't be read, the documents it
-didn't compare and the tables that aren't there. Exit 0 with every row read and no difference, else 1; 2 refused.
+didn't compare and the tables that aren't there. Exit 0 with every row read and no difference; 1 else, and when no row
+was compared, a table isn't there or a document has no file in the copy, which a last line says; 2 refused.
 
 A stored key is compared where the row holds what it was made from. The others can't be made again: an importer's own
 ids and hashes (of the file's fields, not all of them kept), a typed record's key, an own medication's random key,
@@ -1458,7 +1459,12 @@ def main(args):
     print(f"documents with no file in the copy, not compared: {copy.outside}")
     print(f"damaged documents, refused by both: {copy.damaged}")
     print(f"tables not in the database: {', '.join(copy.missing) or 'none'}")
-    return 1 if copy.unreadable or any(differ for _, differ, _ in found.values()) else 0
+    short = [why for why, so in (("no row was compared", not any(rows for rows, _, _ in found.values())),
+                                 (f"tables missing: {len(copy.missing)}", copy.missing),
+                                 (f"documents not in the copy: {copy.outside}", copy.outside)) if so]
+    if short:
+        print(f"not a full comparison: {'; '.join(short)}")
+    return 1 if short or copy.unreadable or any(differ for _, differ, _ in found.values()) else 0
 
 
 if __name__ == "__main__":

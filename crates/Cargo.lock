@@ -534,7 +534,6 @@ dependencies = [
  "getrandom",
  "hkdf",
  "hmac",
- "indexmap",
  "libc",
  "proptest",
  "pycompat",

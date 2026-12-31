@@ -4,9 +4,9 @@ One Cargo workspace. No published image holds anything from it yet.
 
 | Crate | What it is |
 |---|---|
-| [`pycompat`](pycompat/) | What Python does, done the same in Rust: `float_repr` is Python's `repr(float)`. |
-| [`vault`](vault/) | Keys, seals and hashes. Its modules are empty so far. |
-| [`records`](records/) | Records, so far only where their stored keys will be. |
+| [`pycompat`](pycompat/) | What Python does, done the same in Rust: `float_repr` (`repr(float)`), `date`, `json`, `number`, `re`, `text` and `unicode`. |
+| [`vault`](vault/) | Keys, seals and hashes: `base`, `error`, `key`, `keyfile`, `lookup`, `offsite`, `password`, `phone`, `seal`, `second` and `stream`. |
+| [`records`](records/) | Records, so far their stored keys, in `keys`: `marks`, `medication`, `names`, `prints`, `source` and `timed`. |
 
 ## Working on it
 
@@ -28,7 +28,8 @@ From the repository's root, `python3 tools/run_tests.py crates/<crate>/tests/<na
   `#[test]` functions (a plain helper in a test file is held to them too), and string slices, `todo!`,
   `unimplemented!` and `unreachable!` everywhere.
 - Every crate has `[lints] workspace = true` and is in `members`. `pycompat/tests/lints.rs` fails when that or the lint
-  table, `clippy.toml` or `.cargo/config.toml` is changed, a `path` leaves `crates/`, or a crate turns its tests off.
+  table, `clippy.toml` or `.cargo/config.toml` is changed, a `path` leaves `crates/`, a crate turns its tests off, or
+  an `allow` or `expect` attribute isn't named in it.
 - Tests are in `<crate>/tests/`, never in `src/`.
 - Dependencies are from crates.io, under the licences `deny.toml` lists. Each version is named once, in
   `Cargo.toml`'s `[workspace.dependencies]`.
