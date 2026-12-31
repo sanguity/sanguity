@@ -194,7 +194,7 @@ TEXTS = [None, "", *(f"{c}Ab{c}{c}Cd{c}" for c in SPACES),
          "a\ud800b", "n" * 1000]
 HUGE_TOO = ("fhir.hkey", "records._hash", "common.name_norm")   # a 10,000-character text as well
 VALUES = [-0.0, 1e16, 1e-7, 5, 5.0]
-NO_TEXT = {"jobs._account_key", "cycle.LEFT_OUT"}                 # a number, or nothing
+NO_TEXT = {"jobs._account_key", "cycle.LEFT_OUT", "phone_reminders.coming"}                 # a number, or nothing
 # the hashes of the phone app's engine and of a start's own work
 OF_THE_PHONE = ("main._phones_profiles", "milestones._as_given", "phone_backup._held", "phone_meds._id", "phone_meds.ref",
                 "phone_move.stamp", "phone_reminders.coming", "phone_review._mark", "phone_review._marked",
@@ -320,9 +320,9 @@ class TheRows(unittest.TestCase):
                                   f"{sha(key.encode('utf-8', 'surrogatepass'))[:16]}{end}")
         for (hexed,), got in pairs("phone_words._copied"):
             self.assertEqual(got, [len(hexed) // 2, sha(bytes.fromhex(hexed))])
-        for (people, _, _), got in pairs("main._phones_profiles"):
+        for (people,), got in pairs("main._phones_profiles"):
             made = {pid: sha(b"sanguity profile\x00" + (uid or "").encode())[:16] for pid, _, uid in people}
-            self.assertEqual({p["id"]: p["made"] for p in got}, made)
+            self.assertEqual({pid: mark for pid, _, mark in got}, made)
         for of, got in pairs("phone_type._hash"):
             self.assertEqual(got, sha(json.dumps(of[0]).encode())[:16])
         # a reminder's moment is written as the number it is: a whole one and the same with a fraction are two ids

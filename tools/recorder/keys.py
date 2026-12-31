@@ -10,7 +10,7 @@ it fits, and then --count seeded ones. The pepper and the data key are the const
 Arguments that JSON can't say are written as what they're made from: a time as its ISO text (the function gets the
 datetime), bytes as hex (the function gets the bytes, or a file holding them), a C-CDA entry as its ids'
 [root, extension, nullFlavor]."""
-import argparse, collections, copy, datetime, hashlib, json, os, platform, random, sqlite3, subprocess, sys, tempfile, time
+import argparse, collections, copy, datetime, hashlib, io, json, os, platform, random, sqlite3, subprocess, sys, tempfile, time
 import types, unicodedata
 from importlib import metadata
 from unittest import mock
@@ -214,6 +214,7 @@ class Args:
     def __init__(self, *parts, build=None, extra=(), main=None):
         self.parts, self.build, self.extra = parts, build or (lambda *v: list(v)), extra
         # the argument every fixed input goes into: the first of free text, unless another says more about the function
+        self.less = 1   # an entry that is one plain hash takes a part of the seeded inputs: the keys are kept small
         self.main = main if main is not None else next(
             (i for i, p in enumerate(parts) if p.fixed is TEXTS or p.fixed is VALUES), None)
 
@@ -247,7 +248,7 @@ class Args:
                     values[i] = {"text": text, "list": [text, i], "dict": {"a": text}, "number": {str(i): i}}[shape]
             if values != [p.base for p in self.parts]:
                 yield self.build(*values)
-        for _ in range(count):
+        for _ in range(count // self.less):
             yield self.build(*[p.make(rng) for p in self.parts])
 
 
@@ -257,6 +258,23 @@ def few(rng_part, most=4):
         return [rng_part.make(rng) for _ in range(rng.randint(0, most))]
     apart = [f"\x1c\u00a0Stra\u00dfe  {i} \u0130 Cafe\u0301\u200b\x1f" for i in range(most)]
     return P(None, [rng_part.base], [[f] for f in rng_part.fixed] + [[], [rng_part.base, rng_part.base], apart], make)
+
+
+def _long(i):
+    """A text a port changes by folding, trimming or cutting it, one of its own for each i."""
+    return f" \x1c STRA\u00df {i} " + "Ab " * 30
+
+
+def _texts(build, *parts, more=()):
+    """Args(*parts, build=build), with one more row that has a long text of its own in each part that takes any."""
+    long = build(*[_long(i) if p.fixed is TEXTS else p.base for i, p in enumerate(parts)])
+    return _part(Args(*parts, build=build, extra=[long, *more]))
+
+
+def _part(args):
+    """args, with a quarter of the seeded inputs."""
+    args.less = 4
+    return args
 
 
 # ---------------------------------------------------------------- the server's functions
@@ -288,9 +306,11 @@ def setup(code_root):
                    "_claims", "_payments", "common"):
         setattr(S, module, importlib.import_module(f"server.importers.{module}"))
     for module in ("backup", "calendar", "config", "crossmatch", "crypto", "csvmap", "cycle", "doc_sha", "doccat", "ecg",
-                   "edits", "emergency", "family", "fhir_export", "jobs", "labmap", "lookmarks", "manual_items",
-                   "medications", "notify", "offsite_jobs", "oop", "preview", "records", "rowprint", "security",
-                   "settings", "stale", "unitchoices", "units", "uploads"):
+                   "edits", "emergency", "family", "fhir_export", "jobs", "labmap", "lookmarks", "main", "manual_items",
+                   "medications", "milestones", "notify", "offsite_jobs", "oop", "phone_backup", "phone_damage",
+                   "phone_meds", "phone_move", "phone_reminders", "phone_review", "phone_taking", "phone_type",
+                   "phone_words", "preview", "records", "rowprint", "security", "series", "settings", "stale",
+                   "unitchoices", "units", "uploads"):
         setattr(S, module, importlib.import_module(f"server.{module}"))
     S.receiver = importlib.import_module("watch.receiver")
     S.security.set_pepper(PEPPER)
@@ -392,6 +412,52 @@ def _csv_build(results):
     built = S.csv_labs.build(results)
     return {"events": [[e["title"], e["key"]] for e in built["events"]],
             "series": [[s["name"], s["key"]] for s in built["labs"]]}
+
+
+def _phones_profiles(people):
+    """What a phone's app is told of the profiles (main._phones_profiles): the table's rows and what's beside them given."""
+    db = types.SimpleNamespace(execute=lambda *a: types.SimpleNamespace(fetchone=lambda: (0,)))
+    with mock.patch.object(S.phone_damage, "people", lambda db: ([tuple(p) for p in people], False)), \
+            mock.patch.object(S.main.watch_store, "has", lambda db, pid: False):
+        return [[p["id"], p["name"], p["made"]] for p in S.main._phones_profiles(db)[0]]
+
+
+def _milestones(given):
+    with mock.patch.object(S.milestones, "_set", lambda db, pid: given):
+        return S.milestones._as_given(None, 1)
+
+
+def _held(profiles, events):
+    """phone_backup._held of a database that has these rows."""
+    db = sqlite3.connect(":memory:")
+    try:
+        db.execute("CREATE TABLE profiles(id, name)")
+        db.execute("CREATE TABLE events(profile_id, title, amount)")
+        db.executemany("INSERT INTO profiles VALUES(?, ?)", profiles)
+        db.executemany("INSERT INTO events VALUES(?, ?, ?)", events)
+        return S.phone_backup._held(db)
+    finally:
+        db.close()
+
+
+def _stamp(bare, others, rows):
+    with mock.patch.multiple(S.phone_move, bare=lambda db, pid: bare, _others=lambda db, pid: others,
+                             _set_rows=lambda db, pid: rows):
+        return S.phone_move.stamp(None, 1)
+
+
+def _coming(pid, at, backup):
+    """The ids and moments of the reminders (phone_reminders.coming), a dose of profile pid and a backup's given."""
+    r = S.phone_reminders
+    with mock.patch.object(S.phone_damage, "people", lambda db: ([(pid, "Alex", None)], False)), \
+            mock.patch.multiple(r, _doses=lambda *a: ([(pid, at)], False, [(pid, at)]),
+                                _backup=lambda db, now: backup, _backup_due=lambda db, now: backup):
+        got = r.coming(None, 1)
+    return {k: [[x["id"], x["at"]] for x in got[k]] for k in ("reminders", "due")}
+
+
+def _copied(path):
+    return list(S.phone_words._copied(S.crypto.enc(path), io.BytesIO(), lambda: True))
 
 
 # the fields resource_key takes a time and a code from, listed here and not read from the server: a name it drops later
@@ -715,6 +781,48 @@ TABLE = {
                                           {"password": secret} if how == "password" else {"access_key_id": "AK", "secret": secret}])),
     "notify._env_origin": (_env_hash, Args(name("tk_madeup0123456789"))),
     "cycle.LEFT_OUT": (lambda: S.cycle.LEFT_OUT, Args(build=lambda: [])),
+    # a start's own: what tells whether the milestones are still as it gave them
+    "milestones._as_given": (_milestones, _texts(lambda label, day: [[{"label": label, "date": day}]],
+                                                 name("Surgery"), date("2026-03-14"))),
+    # the phone app's: what it keeps, what it is told and what it sends back
+    "main._phones_profiles": (_phones_profiles, _texts(
+        lambda first, uid, second: [[[1, first, uid], [2, second, None]]],
+        name("Alex"), name("0123456789abcdef"), name("Sam"))),
+    "phone_backup._held": (_held, _texts(
+        lambda who, title, amount, pid: [[[1, who]], [[pid, title, amount]]],
+        name("Alex"), name("Office visit"), chosen(12.5, 12, None, "12.50"), chosen(1, 2, None))),
+    "phone_meds.ref": _to("phone_meds.ref", name("lisinopril")),
+    "phone_meds._id": (lambda day, slot, said, key, end: S.phone_meds._id(day, slot, said, {"key": key}, end), _texts(
+        lambda *v: list(v), date("2026-03-14"), name("T08:00.1"), name("Examplol, 5 mg at 8:00 AM"),
+        name("lisinopril"), chosen("", ".y", ".p"))),
+    "phone_move.stamp": (_stamp, _texts(
+        lambda key, held, changed, bare, others, pid: [bare, others, [[1, key, held, 0, pid, changed]]],
+        name("units"), name("{}"), name("1773480600"), chosen(False, True), chosen(False, True), chosen(None, 1))),
+    "phone_reminders.coming": (_coming, _part(Args(
+        number(), chosen(1800000000, 1800000000.0, 1800000000.5, 0), chosen(None, 1800000000.0, 1800086400)))),
+    "phone_review._mark": (_recording("phone_review._mark"), _texts(
+        lambda ident, said, why, option, many: [
+            {"id": ident, "said": said, "why": why, "many": many, "options": [option]}],
+        name("lab:0123456789abcdef"), name("Which one is it?"), name("Why"), name("Glucose"), chosen(False, True))),
+    "phone_review._marked": (lambda jid, out: S.phone_review._marked(jid, out)["mark"], _texts(
+        lambda state, title, jid, can: [jid, {"title": title, "state": state, "can_add": can}],
+        name("preview"), name("Your files"), number(), chosen(False, True))),
+    "phone_review._values": (_recording("phone_review._values"), _part(
+        Args(few(name("Glucose"), 2), few(name("Sugar"), 2),
+             extra=[[[_long(0), _long(1)], [_long(2), _long(3), _long(2)]]]))),
+    "phone_taking._print": (_recording("phone_taking._print"), _texts(
+        lambda stop, reason, status, again: [{"stop": stop, "reason": reason, "status": status, "again": again}],
+        name("2026-03-14"), name("Side effects"), name("stopped"), name(None),
+        more=[[{"stop": "a", "note": "not part of it"}]])),
+    "phone_type._hash": (lambda of: S.phone_type._hash(*of), _texts(
+        lambda a, b, c: [[a, b, c]], name("Glucose"), name("5.4"), name("mg/dL"),
+        more=[[["a", [_long(3), 1], 2.5]]])),
+    "phone_words._copied": (lambda h: _file(h, _copied), Args(P(
+        None, b"made up".hex(), [t.encode("utf-8", "surrogatepass").hex() for t in [*TEXTS, _long(0)] if t is not None],
+        lambda rng: rng.randbytes(rng.randint(0, 100)).hex()))),
+    "series._key": (_recording("series._key"), _texts(
+        lambda *v: list(v), name(), name("2345-7"), unit(), name("csv_labs"),
+        more=[["Glucose", None, "mg/dL", "csv_labs"]])),
 }
 
 # the entries whose arguments are a field's value of any type, not only text
@@ -796,6 +904,21 @@ REACHED = {
     "server/uploads.py:_key": "uploads._key",
     "watch/receiver.py:hae_dose": "receiver.hae_dose",
     "server/stale.py:rev": "stale.rev",
+    "server/main.py:_phones_profiles": "main._phones_profiles",
+    "server/milestones.py:_as_given": "milestones._as_given",
+    "server/phone_backup.py:_held": "phone_backup._held",
+    "server/phone_meds.py:ref": "phone_meds.ref",
+    "server/phone_meds.py:_id": "phone_meds._id",
+    "server/phone_move.py:stamp": "phone_move.stamp",
+    "server/phone_reminders.py:coming": "phone_reminders.coming",
+    "server/phone_reminders.py:coming.tag": "phone_reminders.coming",
+    "server/phone_review.py:_mark": "phone_review._mark",
+    "server/phone_review.py:_marked": "phone_review._marked",
+    "server/phone_review.py:_values": "phone_review._values",
+    "server/phone_taking.py:_print": "phone_taking._print",
+    "server/phone_type.py:_hash": "phone_type._hash",
+    "server/phone_words.py:_copied": "phone_words._copied",
+    "server/series.py:_key.said": "series._key",
 }
 
 
@@ -816,11 +939,13 @@ NOT_COMPARED = {
            "server/connections.py:_hash", "server/smart.py:pkce", "server/smart.py:new_key"),
     **_why("the key file's id in a sealed file's header: a sealed format, not a record's key", "server/crypto.py:_key_id"),
     **_why("the SHA-256 of a whole file or object, checked against the same bytes: a backup or an off-site copy",
-           "server/backup.py:_put_server_files", "server/backup.py:create.add", "server/backup.py:create.add_file",
+           "server/backup.py:_put_server_files", "server/backup.py:create.add", "server/backup.py:_Hashed.__init__",
            "server/backup.py:verify", "server/backup.py:check", "server/offsite.py:seal_file",
            "server/offsite.py:sha256_of", "server/offsite_s3.py:_digests", "server/offsite_s3.py:_File.pieces",
            "server/offsite_s3.py:Target.put", "server/offsite_s3.py:Target._parts", "server/offsite_webdav.py:_File.pieces",
-           "server/offsite_webdav.py:Target.put"),
+           "server/offsite_webdav.py:Target.put", "server/phone_backup.py:_opens_to"),
+    **_why("tells which files of one upload hold the same bytes, within one call: the digest is not kept or sent",
+           "server/phone_keep.py:_files"),
     **_why("what a storage service's own protocol asks to be signed or named",
            "server/offsite_s3.py:_hmac", "server/offsite_s3.py:sign", "server/offsite_webdav.py:Target.__init__"),
     **_why("made with a salt of the running process, and never stored", "server/demo_limits.py:Limits.key"),
@@ -866,6 +991,8 @@ NOT_COMPARED = {
            "server/doccat.py:relink", "server/doccat.py:restore_links", "server/doccat.py:row", "server/doccat.py:unlink",
            "server/docrules.py:apply", "server/docrules.py:matching", "server/edits.py:loses_file",
            "server/export.py:_kept_names", "server/history.py:_documents_named", "server/history.py:_still_named",
+           "server/phone_keep.py:keep", "server/phone_undo.py:_Plan._links", "server/phone_undo.py:in_use",
+           "server/phone_undo.py:still_named.find", "server/records.py:backfill_key_hashes.hashed",
            "server/preview.py:_changed", "server/preview.py:_own_keys", "server/preview.py:find",
            "server/preview.py:held_by", "server/preview.py:withdrawn", "server/records.py:backfill_key_hashes", "server/records.py:events_with_keys",
            "server/records.py:rekey_stamped", "server/records.py:store", "server/routes_doccat.py:_made",
