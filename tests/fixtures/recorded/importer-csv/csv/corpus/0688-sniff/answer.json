@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "10-1-2000",
+    "Hemoglobin",
+    "<5",
+    "mL/min/1.73 m2",
+    "a, b; c"
+   ],
+   [
+    "31/31/2025",
+    "HGB",
+    ">200",
+    "%",
+    ""
+   ],
+   [
+    "2002-06-11",
+    "Glucose",
+    "4",
+    "g/dL",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2003-06-01",
+    "CRP",
+    "4,1",
+    "mmol/L",
+    "xxxxx"
+   ],
+   [
+    "Jan 1st 2004",
+    "Glucose",
+    "1O.2",
+    "U/L",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

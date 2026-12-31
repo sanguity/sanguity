@@ -1,0 +1,163 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2026-03-11T12:00:00",
+    "k": "labitem",
+    "title": "Ferritin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:1eb4288a0e375b92",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-03-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Ferritin",
+    "key": "csv:labday:2026-03-11",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2026-06-05T12:00:00",
+    "k": "labitem",
+    "title": "Ferritin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:1d36da43ce26dd45",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2026-06-05T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Ferritin",
+    "key": "csv:labday:2026-06-05",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Ferritin",
+    "name": "Ferritin",
+    "collected": "2026-03-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Ferritin",
+      "40",
+      "ng/mL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Ferritin",
+    "name": "Ferritin",
+    "collected": "2026-06-05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Ferritin",
+      "40",
+      "ng/mL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Ferritin",
+    "key": "loinc:2276-4",
+    "unit": "ng/mL",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2026-03-11T12:00:00",
+      40,
+      null,
+      null,
+      "",
+      "40",
+      "CSV"
+     ],
+     [
+      "2026-06-05T12:00:00",
+      40,
+      null,
+      null,
+      "",
+      "40",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "a.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  }
+ ],
+ "dates": {
+  "a.csv": {
+   "/": {
+    "sample": "3/11/2026",
+    "items": [
+     "11 March 2026, month first",
+     "3 November 2026, day first"
+    ],
+    "n": 1,
+    "as": "month first",
+    "chosen": false
+   }
+  },
+  "b.csv": {
+   "/": {
+    "sample": "5/6/2026",
+    "items": [
+     "6 May 2026, month first",
+     "5 June 2026, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": true
+   }
+  }
+ },
+ "took": [
+  "a.csv",
+  "b.csv"
+ ],
+ "problem": false
+}

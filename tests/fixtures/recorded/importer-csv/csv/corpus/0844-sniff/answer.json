@@ -1,0 +1,47 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000/11/13",
+    "Creatinine",
+    "5.2 mg/dL",
+    "3.5",
+    "5.1"
+   ],
+   [
+    "04.05.2001",
+    "Hemoglobin",
+    "7.0",
+    "",
+    "5.1"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "01.05.2000",
+    "CRP",
+    "4.1",
+    "K/uL",
+    "two lines"
+   ],
+   [
+    "28.06.2001 14h30",
+    "Hemoglobin",
+    "0,500",
+    "mg/dL",
+    ""
+   ],
+   [
+    "Sep 12, 2002",
+    "Creatinine",
+    "",
+    "mIU/L",
+    ""
+   ],
+   [
+    "2003-02-11 14:05+01:00",
+    "Hemoglobin",
+    "Positive",
+    "%",
+    "two lines"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

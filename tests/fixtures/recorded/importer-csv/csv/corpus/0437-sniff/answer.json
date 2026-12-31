@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000/1/12",
+    "CRP",
+    "140",
+    "mL/min/1.73 m2",
+    "3,5 - 5,1",
+    "low"
+   ],
+   [
+    "200103280830",
+    "",
+    "12 H",
+    "x10^3/uL",
+    "adult 0-4",
+    "A"
+   ],
+   [
+    "4-Dec-02 8:15 PM",
+    "",
+    "0",
+    "500",
+    "\u00b5mol/L",
+    "up to 40"
+   ],
+   [
+    "10/1/2003",
+    "",
+    "18,1 g/dL H",
+    "\u03bcg/L",
+    "3",
+    "5 - 5"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

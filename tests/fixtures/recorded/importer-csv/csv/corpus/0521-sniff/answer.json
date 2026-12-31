@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Platelet Count",
+    "4,1",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "2002-11-12",
+    "Creatinine",
+    "7.0",
+    "min",
+    ""
+   ],
+   [
+    "11.06.03",
+    "HGB",
+    "0,500",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "2004-12-01",
+    "HGB",
+    "18,1 g/dL H",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

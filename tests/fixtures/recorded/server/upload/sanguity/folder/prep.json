@@ -1,0 +1,49 @@
+{
+ "people": [
+  {
+   "role": "owner",
+   "today": "2026-11-15",
+   "view": {
+    "role": "owner",
+    "only_me": false,
+    "general": {
+     "items": []
+    },
+    "preps": []
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-08-17",
+      "visit": false,
+      "days": 90
+     },
+     "journal": [],
+     "journal_more": 0,
+     "results": [],
+     "results_more": 0,
+     "followups": []
+    }
+   },
+   "offers": {},
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|2026-12-01|Doctor visit|Riverbend Cancer Center",
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,131 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "MCH",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:78aea8fd248e2915",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "RDW",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:26d4191f504f6f7f",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-01-01T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "MCH, RDW",
+    "key": "csv:labday:2025-01-01",
+    "abn": 2,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "MCH",
+    "name": "MCH",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "MCH",
+      "12.0",
+      "pg",
+      "27.0-33.0",
+      "LL"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "RDW",
+    "name": "RDW",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "RDW",
+      "19.0",
+      "%",
+      "11.0-15.0",
+      "HH"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "labday",
+    "ids": [
+     1,
+     2
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "MCH",
+    "key": "loinc:785-6",
+    "unit": "pg",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      12.0,
+      27.0,
+      33.0,
+      "LL",
+      "12.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "RDW",
+    "key": "csv:rdw|%",
+    "unit": "%",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      19.0,
+      11.0,
+      15.0,
+      "HH",
+      "19.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "c.csv"
+ ],
+ "problem": false
+}

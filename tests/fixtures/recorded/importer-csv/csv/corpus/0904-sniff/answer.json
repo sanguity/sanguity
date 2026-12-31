@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "4-Feb-00 8:15 PM",
+    "HGB",
+    ">200",
+    "10^9/L",
+    ""
+   ],
+   [
+    "11-Jan-01 8:15 PM",
+    "Platelet Count",
+    "18,1 g/dL H",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2002-02-13",
+    "Sodium",
+    "7.0",
+    "mg/dL",
+    "a, b; c"
+   ],
+   [
+    "2003-10-11T08:30:00Z",
+    "HGB",
+    "4,1",
+    "\u03bcg/L",
+    "normal"
+   ],
+   [
+    "",
+    "Sodium",
+    "negativ",
+    "x10E3/uL",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

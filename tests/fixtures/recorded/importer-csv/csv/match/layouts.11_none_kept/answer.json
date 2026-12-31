@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "These spreadsheets have 11 different rows of column names, and at most 10 can be matched at a time. Upload fewer of them together: spreadsheets with the same column names are matched once."
+ ]
+}

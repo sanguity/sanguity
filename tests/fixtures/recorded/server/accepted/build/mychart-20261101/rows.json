@@ -1,0 +1,1287 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "epic-mychart",
+    "counts": {
+     "events": 16,
+     "kinds": {
+      "document": 1,
+      "imaging": 1,
+      "lab": 7,
+      "letter": 1,
+      "message": 1,
+      "stay": 4,
+      "visit": 1
+     },
+     "series": 6,
+     "results": 13,
+     "documents": 1
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [
+  {
+   "id": "3xEaOz3yRa2pCAI4mnjNwg",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "ext": "pdf",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  }
+ ],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-01-10T08:30:00-06:00",
+    "k": "labitem",
+    "title": "CBC",
+    "sub": "Dr. Sam Okafor \u00b7 Final \u00b7 Office Visit",
+    "key": "epic-mychart:h:f7d33a3d717c6432",
+    "abn": 1,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC",
+    "name": "CBC",
+    "collected": null,
+    "resulted": null,
+    "provider": "Dr. Sam Okafor",
+    "status": "Final",
+    "specimen": null,
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "11.2",
+      "g/dL",
+      "12 - 16",
+      "L"
+     ],
+     [
+      "WBC",
+      "6.1",
+      "x10E3/uL",
+      "4 - 11",
+      ""
+     ],
+     [
+      "Sodium",
+      "139",
+      "mmol/L",
+      "135 - 145",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "1c242dcc9f2cb71cec20b557a421b81c"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-01-10T08:30:00-06:00",
+    "k": "lab",
+    "title": "3 lab results",
+    "sub": "CBC",
+    "key": "epic-mychart:labday:2026-01-10",
+    "abn": 1
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "f11e76ef651f605473dc70e0098040d5"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-01-10T12:00:00",
+    "k": "document",
+    "title": "Visit_Summary",
+    "sub": "PDF",
+    "key": "epic-mychart:document:documents/visit1/2026-01-10_Visit_Summary_1.pdf",
+    "ver": {
+     "of": "2026-06-20"
+    }
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/3xEaOz3yRa2pCAI4mnjNwg",
+    "ext": "pdf"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "4ae4351503082b7fb59610016f942947"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-01-11T10:00:00-06:00",
+    "k": "message",
+    "title": "Lab question",
+    "sub": "2 messages \u00b7 Dr. Sam Okafor",
+    "key": "epic-mychart:h:6f201cb9ff439797",
+    "end": "2026-01-11T15:00:00-06:00"
+   },
+   "detail": {
+    "type": "conversation",
+    "subject": "Lab question",
+    "messages": [
+     {
+      "t": "2026-01-11T10:00:00-06:00",
+      "from": "You",
+      "body": "Are my results ok?",
+      "att": []
+     },
+     {
+      "t": "2026-01-11T15:00:00-06:00",
+      "from": "Dr. Sam Okafor",
+      "body": "Yes, mild anemia.",
+      "att": []
+     }
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "6487d99e2195a32fd73b83c98f4ccba3"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-01-20T09:00:00-06:00",
+    "k": "labitem",
+    "title": "Outside labs",
+    "sub": "Dr. Sam Okafor \u00b7 Final \u00b7 Office Visit",
+    "key": "epic-mychart:h:c5b41095c985b111",
+    "abn": 1,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "Outside labs",
+    "name": "Outside",
+    "collected": null,
+    "resulted": null,
+    "provider": "Dr. Sam Okafor",
+    "status": "Final",
+    "specimen": null,
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin (External)",
+      "11.6",
+      "g/dL",
+      "12 - 16",
+      "L"
+     ],
+     [
+      "Platelets (External)",
+      "210",
+      "K/uL",
+      "150 - 400",
+      ""
+     ],
+     [
+      "Potassium (External)",
+      "4.1",
+      "mmol/L",
+      "3.5 - 5.1",
+      ""
+     ],
+     [
+      "Potassium, Blood",
+      "4.0",
+      "mmol/L",
+      "3.5 - 5.1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "dede518e9d32b28e645898fedf00e089"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-01-20T09:00:00-06:00",
+    "k": "lab",
+    "title": "4 lab results",
+    "sub": "Outside labs",
+    "key": "epic-mychart:labday:2026-01-20",
+    "abn": 1
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "7786d42793b2fabf5aa48bdbfbc48b3a"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-01T10:00:00-06:00",
+    "k": "imaging",
+    "title": "CT Chest",
+    "sub": "Dr. Sam Okafor \u00b7 Final \u00b7 Office Visit",
+    "key": "epic-mychart:h:9c1fbb81a8e81218"
+   },
+   "detail": {
+    "type": "result",
+    "order": "CT Chest",
+    "name": "CT Chest",
+    "collected": null,
+    "resulted": null,
+    "provider": "Dr. Sam Okafor",
+    "status": "Final",
+    "specimen": null,
+    "lab": null,
+    "dx": [],
+    "rows": [],
+    "report": [
+     [
+      "impression",
+      "No acute findings.",
+      0
+     ]
+    ],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "6eb3f2a9de7b6a021eca0aa353f0fed8"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-02-03T12:00:00",
+    "k": "letter",
+    "title": "Letter",
+    "sub": "Lakeside Family Medicine",
+    "key": "epic-mychart:h:efbe12a10f9310ef"
+   },
+   "detail": {
+    "type": "letter",
+    "html": "<p>Dear Patient,</p><p>Your CT chest result was reviewed and is normal.</p>"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "d8f957d6b00ec0a3d092fac17c731900"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-01T10:15:00",
+    "k": "stay",
+    "title": "Hospital stay",
+    "sub": "Northfield General Hospital \u00b7 4 nights",
+    "key": "epic-mychart:h:9d7b6e98cd29e319:stay",
+    "end": "2026-03-05T12:00:00"
+   },
+   "detail": {
+    "type": "stay",
+    "admit": "2026-03-01T10:15:00",
+    "discharge": "2026-03-05T12:00:00",
+    "where": "Northfield General Hospital",
+    "how": "C-CDA encounter"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "79fb723783274e88e30903a404f5811b"
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-01T10:15:00",
+    "k": "visit",
+    "title": "Hospital admission",
+    "sub": "Avery Lin \u00b7 Northfield General Hospital",
+    "key": "epic-mychart:h:9d7b6e98cd29e319",
+    "end": "2026-03-05T12:00:00"
+   },
+   "detail": {
+    "type": "visit",
+    "who": "Avery Lin",
+    "where": "Northfield General Hospital",
+    "dx": "",
+    "src": "C-CDA",
+    "procs": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "0f3986076555cf5efd815c2979214dc9"
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T00:00:00",
+    "k": "stay",
+    "title": "Hospital stay",
+    "sub": "Admitted Mar 02, 2026 \u00b7 last inpatient result 2026-03-04",
+    "key": "epic-mychart:h:66d344614c07b4f0",
+    "end": "2026-03-04T23:59:00"
+   },
+   "detail": {
+    "type": "stay",
+    "admit": "Mar 02, 2026",
+    "lastResult": "2026-03-04T06:00:00-06:00",
+    "results": 2
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "19ed7e46e16dd039f8584a4146379d06"
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T06:00:00-06:00",
+    "k": "labitem",
+    "title": "BMP",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:441c718c28742d44",
+    "abn": 1,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "BMP",
+    "name": "BMP",
+    "collected": null,
+    "resulted": null,
+    "provider": "Dr. Sam Okafor",
+    "status": "Final",
+    "specimen": null,
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "133",
+      "mmol/L",
+      "135 - 145",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "27de0bec7f832f0edefbc2bd39564737"
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T06:00:00-06:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "BMP",
+    "key": "epic-mychart:labday:2026-03-02",
+    "abn": 1
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     12
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "a0f94e873f0abc26fee185848a026ba0"
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-04T06:00:00-06:00",
+    "k": "labitem",
+    "title": "BMP",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:81e132f1bbceb151",
+    "abn": 0,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "BMP",
+    "name": "BMP",
+    "collected": null,
+    "resulted": null,
+    "provider": "Dr. Sam Okafor",
+    "status": "Final",
+    "specimen": null,
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "136",
+      "mmol/L",
+      "135 - 145",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "830807239c7e17ba14b7292f041e2cc5"
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-04T06:00:00-06:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "BMP",
+    "key": "epic-mychart:labday:2026-03-04"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     14
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "617cae37b6a728be988d2cccf61c838e"
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-01T00:00:00",
+    "k": "stay",
+    "title": "Hospital stay",
+    "sub": "Inpatient results 2026-05-01 \u2013 2026-05-02",
+    "key": "epic-mychart:h:ecc84f9ee1ceeca7",
+    "end": "2026-05-02T23:59:00"
+   },
+   "detail": {
+    "type": "stay",
+    "admit": "2026-05-01",
+    "lastResult": "2026-05-02T09:00:00-05:00",
+    "results": 3
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "2ffde44a47d5bdec2cbc334eea1c17c7"
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-01T05:00:00-05:00",
+    "k": "labitem",
+    "title": "CBC",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:ff4b999093df3085",
+    "abn": 1,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC",
+    "name": "CBC",
+    "collected": null,
+    "resulted": null,
+    "provider": "Dr. Sam Okafor",
+    "status": "Final",
+    "specimen": null,
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "9.8",
+      "g/dL",
+      "12 - 16",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "578e98c04efe245b72ba825cb316bef7"
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-01T05:00:00-05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "epic-mychart:labday:2026-05-01",
+    "abn": 1
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "153249d2f90fa24390c37dcaa2b43e5d"
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T05:00:00-05:00",
+    "k": "labitem",
+    "title": "CBC",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:4c63dc13ac8049b6",
+    "abn": 1,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC",
+    "name": "CBC",
+    "collected": null,
+    "resulted": null,
+    "provider": "Dr. Sam Okafor",
+    "status": "Final",
+    "specimen": null,
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "10.1",
+      "g/dL",
+      "12 - 16",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "1097cc9b2e65df68310eda7f35fda694"
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T05:00:00-05:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "CBC, Text",
+    "key": "epic-mychart:labday:2026-05-02",
+    "abn": 1
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     19,
+     21
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "ec3bf3f84fbc5c9ad1727af5d8968878"
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T09:00:00-05:00",
+    "k": "labitem",
+    "title": "Text",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:ba6082f7d5edc65a",
+    "abn": 0,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "Text",
+    "name": "Culture",
+    "collected": null,
+    "resulted": null,
+    "provider": "Dr. Sam Okafor",
+    "status": "Final",
+    "specimen": null,
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Blood culture",
+      "No growth",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "c462e9e11ebd9a9f5176f2550406829a"
+  },
+  {
+   "id": 22,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-06-20T00:00:00",
+    "k": "stay",
+    "title": "Hospital stay",
+    "sub": "Inpatient results 2026-06-20 \u2013 2026-06-20",
+    "key": "epic-mychart:h:a81ff19dc0b27b86",
+    "end": "2026-06-20T23:59:00"
+   },
+   "detail": {
+    "type": "stay",
+    "admit": "2026-06-20",
+    "lastResult": "2026-06-20T05:00:00-05:00",
+    "results": 1
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "ba97eef3d3cde5f9a23474504fa9028f"
+  },
+  {
+   "id": 23,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-06-20T05:00:00-05:00",
+    "k": "labitem",
+    "title": "CBC",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:e11067d1d19997a9",
+    "abn": 0,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC",
+    "name": "CBC",
+    "collected": null,
+    "resulted": null,
+    "provider": "Dr. Sam Okafor",
+    "status": "Final",
+    "specimen": null,
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "12.4",
+      "g/dL",
+      "12 - 16",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "e9773791f4b862c90b1b784e74a6a4f9"
+  },
+  {
+   "id": 24,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-06-20T05:00:00-05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "epic-mychart:labday:2026-06-20"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     23
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "200c2014fef63d935d5c1edce195267d"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "epic-mychart",
+   "meta": {
+    "upcoming": [],
+    "problems": [],
+    "clinicWeights": [
+     [
+      "2026-03-01T10:15:00",
+      155.4,
+      ""
+     ]
+    ]
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "epic-mychart",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 16,
+     "kinds": {
+      "document": 1,
+      "imaging": 1,
+      "lab": 7,
+      "letter": 1,
+      "message": 1,
+      "stay": 4,
+      "visit": 1
+     },
+     "series": 6,
+     "results": 13,
+     "documents": 1
+    },
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-06-20"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-01-10T08:30:00-06:00",
+    11.2,
+    12,
+    16,
+    "L",
+    "11.2"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-01-20T09:00:00-06:00",
+    11.6,
+    12,
+    16,
+    "L",
+    "11.6",
+    "EXT"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-05-01T05:00:00-05:00",
+    9.8,
+    12,
+    16,
+    "L",
+    "9.8"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-05-02T05:00:00-05:00",
+    10.1,
+    12,
+    16,
+    "L",
+    "10.1"
+   ]
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-06-20T05:00:00-05:00",
+    12.4,
+    12,
+    16,
+    "",
+    "12.4"
+   ]
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-01-10T08:30:00-06:00",
+    139,
+    135,
+    145,
+    "",
+    "139"
+   ]
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-03-02T06:00:00-06:00",
+    133,
+    135,
+    145,
+    "L",
+    "133"
+   ]
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-03-04T06:00:00-06:00",
+    136,
+    135,
+    145,
+    "",
+    "136"
+   ]
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2026-01-20T09:00:00-06:00",
+    4.0,
+    3.5,
+    5.1,
+    "",
+    "4.0"
+   ]
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2026-01-20T09:00:00-06:00",
+    4.1,
+    3.5,
+    5.1,
+    "",
+    "4.1",
+    "EXT"
+   ]
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 4,
+   "body": [
+    "2026-01-20T09:00:00-06:00",
+    210,
+    150,
+    400,
+    "",
+    "210"
+   ]
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 5,
+   "body": [
+    "2026-01-10T08:30:00-06:00",
+    6.1,
+    4,
+    11,
+    "",
+    "6.1"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC",
+    "n": 5,
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "txt": []
+   },
+   "key_hash": "8360518184638f0482e9a5497199a085"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Sodium, Blood",
+    "unit": "mmol/L",
+    "panel": "BMP",
+    "n": 3,
+    "loinc": "2951-2",
+    "key": "loinc:2951-2",
+    "txt": []
+   },
+   "key_hash": "5450e8160cd2043a22f1a1838204e3b4"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Potassium, Blood",
+    "unit": "mmol/L",
+    "panel": "Outside labs",
+    "n": 2,
+    "loinc": "2823-3",
+    "key": "loinc:2823-3",
+    "txt": []
+   },
+   "key_hash": "99da12ab6cede3dfd40c7a432fd1ccfd"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Platelets (External)",
+    "unit": "K/uL",
+    "panel": "Outside labs",
+    "n": 1,
+    "key": "loinc:777-3",
+    "txt": []
+   },
+   "key_hash": "66e58ab3b69ed9cfb77449202cf69a00"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "WBC",
+    "unit": "x10E3/uL",
+    "panel": "CBC",
+    "n": 1,
+    "loinc": "6690-2",
+    "key": "loinc:6690-2",
+    "txt": []
+   },
+   "key_hash": "f3666c98076fb4614b542f6e235c4268"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Blood culture",
+    "unit": "",
+    "panel": "Text",
+    "n": 0,
+    "key": "epic-mychart:name|blood culture",
+    "txt": [
+     [
+      "2026-05-02T09:00:00-05:00",
+      "No growth"
+     ]
+    ]
+   },
+   "key_hash": "17911a6c60f67837d49680f97a2a149a"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 5,
+   "bytes": 9011,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "documents/visit1/2026-01-10_Visit_Summary_1.pdf",
+     "n": 27
+    },
+    {
+     "f": "1bcccea696762e6116c6e9c92d99bf35",
+     "p": "letters/example_letters.json",
+     "n": 262
+    },
+    {
+     "f": "8d82ca6386d2c96e760e819b85c924c3",
+     "p": "messages/example_messages.json",
+     "n": 499
+    },
+    {
+     "f": "fed8b6b8357e44cd3129903ac1d45597",
+     "p": "test-results/example_test_results_raw.json",
+     "n": 7410
+    },
+    {
+     "f": "e3e6b605b99e8306dda748a61e029a8a",
+     "p": "visit-records/visit.xml",
+     "n": 813
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "JVBERi0xLjQKJSBmaWN0aW9uYWwKJSVFT0YK"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+   "content": {
+    "base64": "ewogImRlcGFydG1lbnRzIjogewogICJkMSI6IHsKICAgIm5hbWUiOiAiTGFrZXNpZGUgRmFtaWx5IE1lZGljaW5lIgogIH0KIH0sCiAibGV0dGVycyI6IFsKICB7CiAgICJkYXRlSVNPIjogIjIwMjYtMDItMDMiLAogICAiZGVwSWQiOiAiZDEiLAogICAiZGV0YWlsIjogewogICAgImJvZHlIVE1MIjogIjxwPkRlYXIgUGF0aWVudCw8L3A+PHA+WW91ciBDVCBjaGVzdCByZXN1bHQgd2FzIHJldmlld2VkIGFuZCBpcyBub3JtYWwuPC9wPiIKICAgfQogIH0KIF0KfQ=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+   "content": {
+    "base64": "ewogInVzZXJzIjogewogICJ1MSI6IHsKICAgIm5hbWUiOiAiRHIuIFNhbSBPa2Fmb3IiCiAgfQogfSwKICJsaXN0IjogewogICJoMSI6IHsKICAgImZvbGRlcnMiOiBbCiAgICAxCiAgIF0KICB9CiB9LAogImRldGFpbHMiOiB7CiAgImgxIjogewogICAic3ViamVjdCI6ICJMYWIgcXVlc3Rpb24iLAogICAibWVzc2FnZXMiOiBbCiAgICB7CiAgICAgImRlbGl2ZXJ5SW5zdGFudElTTyI6ICIyMDI2LTAxLTExVDEwOjAwOjAwLTA2OjAwIiwKICAgICAiYXV0aG9yIjogewogICAgICAiZGlzcGxheU5hbWUiOiAiIgogICAgIH0sCiAgICAgImJvZHkiOiAiQXJlIG15IHJlc3VsdHMgb2s/IgogICAgfSwKICAgIHsKICAgICAiZGVsaXZlcnlJbnN0YW50SVNPIjogIjIwMjYtMDEtMTFUMTU6MDA6MDAtMDY6MDAiLAogICAgICJhdXRob3IiOiB7CiAgICAgICJ3cHJLZXkiOiAidTEiCiAgICAgfSwKICAgICAiYm9keSI6ICJZZXMsIG1pbGQgYW5lbWlhLiIKICAgIH0KICAgXQogIH0KIH0KfQ=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/fed8b6b8357e44cd3129903ac1d45597",
+   "content": {
+    "base64": "ewogImdyb3VwcyI6IFsKICB7CiAgICJyZXN1bHRMaXN0IjogWwogICAgImsxIiwKICAgICJrMiIsCiAgICAiazYiCiAgIF0sCiAgICJjb250YWN0VHlwZSI6ICJPZmZpY2UgVmlzaXQiCiAgfSwKICB7CiAgICJyZXN1bHRMaXN0IjogWwogICAgImszIgogICBdLAogICAiaXNJbnBhdGllbnQiOiB0cnVlLAogICAiZm9ybWF0dGVkRW5jb3VudGVyRGF0ZSI6ICJNYXIgMDIsIDIwMjYiCiAgfSwKICB7CiAgICJyZXN1bHRMaXN0IjogWwogICAgIms0IiwKICAgICJrNSIsCiAgICAiazciCiAgIF0sCiAgICJpc0lucGF0aWVudCI6IHRydWUKICB9CiBdLAogImRldGFpbHMiOiB7CiAgImsxIjogewogICAib3JkZXJOYW1lIjogIkNCQyIsCiAgICJyZXN1bHRzIjogWwogICAgewogICAgICJuYW1lIjogIkNCQyIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wMS0xMFQwODozMDowMC0wNjowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiSGVtb2dsb2JpbiIsCiAgICAgICAgInVuaXRzIjogImcvZEwiCiAgICAgICB9LAogICAgICAgImNvbXBvbmVudFJlc3VsdEluZm8iOiB7CiAgICAgICAgIm51bWVyaWNWYWx1ZSI6IDExLjIsCiAgICAgICAgInZhbHVlIjogIjExLjIiLAogICAgICAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICAgICAgImxvdyI6IDEyLAogICAgICAgICAiaGlnaCI6IDE2LAogICAgICAgICAiZm9ybWF0dGVkUmVmZXJlbmNlUmFuZ2UiOiAiMTIgLSAxNiIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0sCiAgICAgIHsKICAgICAgICJjb21wb25lbnRJbmZvIjogewogICAgICAgICJuYW1lIjogIldCQyIsCiAgICAgICAgInVuaXRzIjogIngxMEUzL3VMIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiA2LjEsCiAgICAgICAgInZhbHVlIjogIjYuMSIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogNCwKICAgICAgICAgImhpZ2giOiAxMSwKICAgICAgICAgImZvcm1hdHRlZFJlZmVyZW5jZVJhbmdlIjogIjQgLSAxMSIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0sCiAgICAgIHsKICAgICAgICJjb21wb25lbnRJbmZvIjogewogICAgICAgICJuYW1lIjogIlNvZGl1bSIsCiAgICAgICAgInVuaXRzIjogIm1tb2wvTCIKICAgICAgIH0sCiAgICAgICAiY29tcG9uZW50UmVzdWx0SW5mbyI6IHsKICAgICAgICAibnVtZXJpY1ZhbHVlIjogMTM5LAogICAgICAgICJ2YWx1ZSI6ICIxMzkiLAogICAgICAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICAgICAgImxvdyI6IDEzNSwKICAgICAgICAgImhpZ2giOiAxNDUsCiAgICAgICAgICJmb3JtYXR0ZWRSZWZlcmVuY2VSYW5nZSI6ICIxMzUgLSAxNDUiCiAgICAgICAgfQogICAgICAgfQogICAgICB9CiAgICAgXQogICAgfQogICBdCiAgfSwKICAiazIiOiB7CiAgICJvcmRlck5hbWUiOiAiT3V0c2lkZSBsYWJzIiwKICAgInJlc3VsdHMiOiBbCiAgICB7CiAgICAgIm5hbWUiOiAiT3V0c2lkZSIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wMS0yMFQwOTowMDowMC0wNjowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiSGVtb2dsb2JpbiAoRXh0ZXJuYWwpIiwKICAgICAgICAidW5pdHMiOiAiZy9kTCIKICAgICAgIH0sCiAgICAgICAiY29tcG9uZW50UmVzdWx0SW5mbyI6IHsKICAgICAgICAibnVtZXJpY1ZhbHVlIjogMTEuNiwKICAgICAgICAidmFsdWUiOiAiMTEuNiIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMTIsCiAgICAgICAgICJoaWdoIjogMTYsCiAgICAgICAgICJmb3JtYXR0ZWRSZWZlcmVuY2VSYW5nZSI6ICIxMiAtIDE2IgogICAgICAgIH0KICAgICAgIH0KICAgICAgfSwKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiUGxhdGVsZXRzIChFeHRlcm5hbCkiLAogICAgICAgICJ1bml0cyI6ICJLL3VMIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiAyMTAsCiAgICAgICAgInZhbHVlIjogIjIxMCIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMTUwLAogICAgICAgICAiaGlnaCI6IDQwMCwKICAgICAgICAgImZvcm1hdHRlZFJlZmVyZW5jZVJhbmdlIjogIjE1MCAtIDQwMCIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0sCiAgICAgIHsKICAgICAgICJjb21wb25lbnRJbmZvIjogewogICAgICAgICJuYW1lIjogIlBvdGFzc2l1bSAoRXh0ZXJuYWwpIiwKICAgICAgICAidW5pdHMiOiAibW1vbC9MIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiA0LjEsCiAgICAgICAgInZhbHVlIjogIjQuMSIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMy41LAogICAgICAgICAiaGlnaCI6IDUuMSwKICAgICAgICAgImZvcm1hdHRlZFJlZmVyZW5jZVJhbmdlIjogIjMuNSAtIDUuMSIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0sCiAgICAgIHsKICAgICAgICJjb21wb25lbnRJbmZvIjogewogICAgICAgICJuYW1lIjogIlBvdGFzc2l1bSwgQmxvb2QiLAogICAgICAgICJ1bml0cyI6ICJtbW9sL0wiCiAgICAgICB9LAogICAgICAgImNvbXBvbmVudFJlc3VsdEluZm8iOiB7CiAgICAgICAgIm51bWVyaWNWYWx1ZSI6IDQuMCwKICAgICAgICAidmFsdWUiOiAiNC4wIiwKICAgICAgICAicmVmZXJlbmNlUmFuZ2UiOiB7CiAgICAgICAgICJsb3ciOiAzLjUsCiAgICAgICAgICJoaWdoIjogNS4xLAogICAgICAgICAiZm9ybWF0dGVkUmVmZXJlbmNlUmFuZ2UiOiAiMy41IC0gNS4xIgogICAgICAgIH0KICAgICAgIH0KICAgICAgfQogICAgIF0KICAgIH0KICAgXQogIH0sCiAgImszIjogewogICAib3JkZXJOYW1lIjogIkJNUCIsCiAgICJyZXN1bHRzIjogWwogICAgewogICAgICJuYW1lIjogIkJNUCIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wMy0wMlQwNjowMDowMC0wNjowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiU29kaXVtIiwKICAgICAgICAidW5pdHMiOiAibW1vbC9MIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiAxMzMsCiAgICAgICAgInZhbHVlIjogIjEzMyIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMTM1LAogICAgICAgICAiaGlnaCI6IDE0NSwKICAgICAgICAgImZvcm1hdHRlZFJlZmVyZW5jZVJhbmdlIjogIjEzNSAtIDE0NSIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0KICAgICBdCiAgICB9LAogICAgewogICAgICJuYW1lIjogIkJNUCIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wMy0wNFQwNjowMDowMC0wNjowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiU29kaXVtIiwKICAgICAgICAidW5pdHMiOiAibW1vbC9MIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiAxMzYsCiAgICAgICAgInZhbHVlIjogIjEzNiIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMTM1LAogICAgICAgICAiaGlnaCI6IDE0NSwKICAgICAgICAgImZvcm1hdHRlZFJlZmVyZW5jZVJhbmdlIjogIjEzNSAtIDE0NSIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0KICAgICBdCiAgICB9CiAgIF0KICB9LAogICJrNCI6IHsKICAgIm9yZGVyTmFtZSI6ICJDQkMiLAogICAicmVzdWx0cyI6IFsKICAgIHsKICAgICAibmFtZSI6ICJDQkMiLAogICAgICJvcmRlck1ldGFkYXRhIjogewogICAgICAicHJpb3JpdGl6ZWRJbnN0YW50SVNPIjogIjIwMjYtMDUtMDFUMDU6MDA6MDAtMDU6MDAiLAogICAgICAicmVzdWx0VHlwZSI6ICJMQUIiLAogICAgICAib3JkZXJQcm92aWRlck5hbWUiOiAiRHIuIFNhbSBPa2Fmb3IiLAogICAgICAicmVzdWx0U3RhdHVzIjogIkZpbmFsIgogICAgIH0sCiAgICAgInJlc3VsdENvbXBvbmVudHMiOiBbCiAgICAgIHsKICAgICAgICJjb21wb25lbnRJbmZvIjogewogICAgICAgICJuYW1lIjogIkhlbW9nbG9iaW4iLAogICAgICAgICJ1bml0cyI6ICJnL2RMIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiA5LjgsCiAgICAgICAgInZhbHVlIjogIjkuOCIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMTIsCiAgICAgICAgICJoaWdoIjogMTYsCiAgICAgICAgICJmb3JtYXR0ZWRSZWZlcmVuY2VSYW5nZSI6ICIxMiAtIDE2IgogICAgICAgIH0KICAgICAgIH0KICAgICAgfQogICAgIF0KICAgIH0KICAgXQogIH0sCiAgIms1IjogewogICAib3JkZXJOYW1lIjogIkNCQyIsCiAgICJyZXN1bHRzIjogWwogICAgewogICAgICJuYW1lIjogIkNCQyIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wNS0wMlQwNTowMDowMC0wNTowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiSGVtb2dsb2JpbiIsCiAgICAgICAgInVuaXRzIjogImcvZEwiCiAgICAgICB9LAogICAgICAgImNvbXBvbmVudFJlc3VsdEluZm8iOiB7CiAgICAgICAgIm51bWVyaWNWYWx1ZSI6IDEwLjEsCiAgICAgICAgInZhbHVlIjogIjEwLjEiLAogICAgICAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICAgICAgImxvdyI6IDEyLAogICAgICAgICAiaGlnaCI6IDE2LAogICAgICAgICAiZm9ybWF0dGVkUmVmZXJlbmNlUmFuZ2UiOiAiMTIgLSAxNiIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0KICAgICBdCiAgICB9LAogICAgewogICAgICJuYW1lIjogIkNCQyIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wNi0yMFQwNTowMDowMC0wNTowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiSGVtb2dsb2JpbiIsCiAgICAgICAgInVuaXRzIjogImcvZEwiCiAgICAgICB9LAogICAgICAgImNvbXBvbmVudFJlc3VsdEluZm8iOiB7CiAgICAgICAgIm51bWVyaWNWYWx1ZSI6IDEyLjQsCiAgICAgICAgInZhbHVlIjogIjEyLjQiLAogICAgICAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICAgICAgImxvdyI6IDEyLAogICAgICAgICAiaGlnaCI6IDE2LAogICAgICAgICAiZm9ybWF0dGVkUmVmZXJlbmNlUmFuZ2UiOiAiMTIgLSAxNiIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0KICAgICBdCiAgICB9CiAgIF0KICB9LAogICJrNiI6IHsKICAgIm9yZGVyTmFtZSI6ICJDVCBDaGVzdCIsCiAgICJyZXN1bHRzIjogWwogICAgewogICAgICJuYW1lIjogIkNUIENoZXN0IiwKICAgICAib3JkZXJNZXRhZGF0YSI6IHsKICAgICAgInByaW9yaXRpemVkSW5zdGFudElTTyI6ICIyMDI2LTAyLTAxVDEwOjAwOjAwLTA2OjAwIiwKICAgICAgInJlc3VsdFR5cGUiOiAiSU1BR0lORyIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFtdLAogICAgICJzdHVkeVJlc3VsdCI6IHsKICAgICAgImltcHJlc3Npb24iOiB7CiAgICAgICAiaGFzQ29udGVudCI6IHRydWUsCiAgICAgICAiY29udGVudEFzU3RyaW5nIjogIk5vIGFjdXRlIGZpbmRpbmdzLiIsCiAgICAgICAiY29udGVudEFzSHRtbCI6ICJObyBhY3V0ZSBmaW5kaW5ncy4iCiAgICAgIH0KICAgICB9CiAgICB9CiAgIF0KICB9LAogICJrNyI6IHsKICAgIm9yZGVyTmFtZSI6ICJUZXh0IiwKICAgInJlc3VsdHMiOiBbCiAgICB7CiAgICAgIm5hbWUiOiAiQ3VsdHVyZSIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wNS0wMlQwOTowMDowMC0wNTowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiQmxvb2QgY3VsdHVyZSIKICAgICAgIH0sCiAgICAgICAiY29tcG9uZW50UmVzdWx0SW5mbyI6IHsKICAgICAgICAidmFsdWUiOiAiTm8gZ3Jvd3RoIgogICAgICAgfQogICAgICB9CiAgICAgXQogICAgfQogICBdCiAgfQogfQp9"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/e3e6b605b99e8306dda748a61e029a8a",
+   "content": {
+    "base64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+CjxDbGluaWNhbERvY3VtZW50IHhtbG5zPSJ1cm46aGw3LW9yZzp2MyI+PGNvbXBvbmVudD48c3RydWN0dXJlZEJvZHk+PGNvbXBvbmVudD48c2VjdGlvbj4KPGVudHJ5PjxvYnNlcnZhdGlvbj48Y29kZSBjb2RlPSIyOTQ2My03Ii8+PGVmZmVjdGl2ZVRpbWUgdmFsdWU9IjIwMjYwMzAxMTAxNTAwIi8+PHZhbHVlIHZhbHVlPSI3MC41IiB1bml0PSJrZyIvPjwvb2JzZXJ2YXRpb24+PC9lbnRyeT4KPC9zZWN0aW9uPjwvY29tcG9uZW50Pjwvc3RydWN0dXJlZEJvZHk+PC9jb21wb25lbnQ+Cjxjb21wb25lbnRPZj48ZW5jb21wYXNzaW5nRW5jb3VudGVyPjxjb2RlIGRpc3BsYXlOYW1lPSJJbnBhdGllbnQgRW5jb3VudGVyIi8+CjxlZmZlY3RpdmVUaW1lPjxsb3cgdmFsdWU9IjIwMjYwMzAxMTAxNTAwIi8+PGhpZ2ggdmFsdWU9IjIwMjYwMzA1MTIwMDAwIi8+PC9lZmZlY3RpdmVUaW1lPgo8ZW5jb3VudGVyUGFydGljaXBhbnQ+PGFzc2lnbmVkRW50aXR5Pjxhc3NpZ25lZFBlcnNvbj48bmFtZT48Z2l2ZW4+QXZlcnk8L2dpdmVuPjxmYW1pbHk+TGluPC9mYW1pbHk+PC9uYW1lPjwvYXNzaWduZWRQZXJzb24+PC9hc3NpZ25lZEVudGl0eT48L2VuY291bnRlclBhcnRpY2lwYW50Pgo8bG9jYXRpb24+PGhlYWx0aENhcmVGYWNpbGl0eT48bG9jYXRpb24+PG5hbWU+Tm9ydGhmaWVsZCBHZW5lcmFsIEhvc3BpdGFsPC9uYW1lPjwvbG9jYXRpb24+PC9oZWFsdGhDYXJlRmFjaWxpdHk+PC9sb2NhdGlvbj4KPC9lbmNvbXBhc3NpbmdFbmNvdW50ZXI+PC9jb21wb25lbnRPZj48L0NsaW5pY2FsRG9jdW1lbnQ+"
+   }
+  }
+ ]
+}

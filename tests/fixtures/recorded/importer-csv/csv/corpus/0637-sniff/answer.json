@@ -1,0 +1,52 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Sodium",
+    "12 H",
+    "H",
+    ""
+   ],
+   [
+    "4-June-01 8:15 PM",
+    "",
+    "140",
+    "H",
+    ""
+   ],
+   [
+    "2002-04-13",
+    "HGB",
+    "1O.2",
+    "low",
+    ""
+   ],
+   [
+    "",
+    "Kalium",
+    "4.1",
+    "abnormal",
+    "a, b; c"
+   ]
+  ],
+  "guess": {}
+ }
+}

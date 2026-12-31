@@ -1,0 +1,3643 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "rows": {
+   "documents": [
+    {
+     "id": "PPjyktrZgdJ5wFcmNaaM7w",
+     "profile_id": 1,
+     "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+     "ext": "txt",
+     "import_id": 2,
+     "sha": null,
+     "rules_run": 0
+    }
+   ],
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2024-03-04",
+      "k": "med",
+      "title": "Metformin 500 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet twice a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2023-06-12",
+      "k": "med",
+      "title": "Lisinopril 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet daily",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2025-02-01",
+      "k": "med",
+      "title": "Albuterol inhaler",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "2 puffs when needed",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-11-16",
+      "k": "rx",
+      "title": "Lisinopril 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30",
+      "pharmacy": "Corner Pharmacy"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2022-01-10",
+      "k": "med",
+      "title": "Amoxicillin 500 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "end": "2022-01-20"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2021-05-01",
+      "k": "med",
+      "title": "Omeprazole 20 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "end": "2021-07-01"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "letter",
+      "t": "2026-12-08",
+      "title": "A letter",
+      "sub": ""
+     },
+     "detail": {
+      "type": "file",
+      "url": "api/profiles/1/documents/PPjyktrZgdJ5wFcmNaaM7w"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "med_doses": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "lisinopril",
+      "name": "Lisinopril 10 mg",
+      "t": "2026-12-11T08:06",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "metformin",
+      "name": "Metformin 500 mg",
+      "t": "2026-12-10T08:02",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "metformin",
+      "name": "Metformin 500 mg",
+      "times": [
+       "08:00",
+       "18:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 0,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "lisinopril",
+      "name": "Lisinopril 10 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "body": {
+      "med": "albuterol",
+      "name": "Albuterol inhaler",
+      "times": [],
+      "amounts": [],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": true,
+      "dose": {
+       "amount": 2.0,
+       "unit": "puffs"
+      },
+      "tz": "America/New_York"
+     },
+     "remind": 0,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1797008400
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797008460
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 7,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "04a2577ed7bf2215118838f4255c35b1"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 2
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 2
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 7
+    },
+    {
+     "name": "series",
+     "seq": 0
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 2
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ],
+   "files": [
+    {
+     "path": "profiles/1/imported/1/stored-0-a.txt",
+     "sealed": true,
+     "base64": "QmVuJ3Mgb3duIHdvcmRz"
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "rows": {
+   "documents": [
+    {
+     "id": "PPjyktrZgdJ5wFcmNaaM7w",
+     "profile_id": 1,
+     "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+     "ext": "txt",
+     "import_id": 2,
+     "sha": null,
+     "rules_run": 0
+    },
+    {
+     "id": "r0FgApGwmtEktr7CFVoL8A",
+     "profile_id": 2,
+     "path": "<data>/profiles/2/imported/1/stored-0-b.txt",
+     "ext": "txt",
+     "import_id": 4,
+     "sha": null,
+     "rules_run": 0
+    }
+   ],
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2024-03-04",
+      "k": "med",
+      "title": "Metformin 500 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet twice a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2023-06-12",
+      "k": "med",
+      "title": "Lisinopril 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet daily",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2025-02-01",
+      "k": "med",
+      "title": "Albuterol inhaler",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "2 puffs when needed",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-11-16",
+      "k": "rx",
+      "title": "Lisinopril 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30",
+      "pharmacy": "Corner Pharmacy"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2022-01-10",
+      "k": "med",
+      "title": "Amoxicillin 500 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "end": "2022-01-20"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2021-05-01",
+      "k": "med",
+      "title": "Omeprazole 20 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "end": "2021-07-01"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "letter",
+      "t": "2026-12-08",
+      "title": "A letter",
+      "sub": ""
+     },
+     "detail": {
+      "type": "file",
+      "url": "api/profiles/1/documents/PPjyktrZgdJ5wFcmNaaM7w"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 2,
+     "import_id": 3,
+     "body": {
+      "t": "2024-03-04",
+      "k": "med",
+      "title": "Metformin 500 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet twice a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 2,
+     "import_id": 3,
+     "body": {
+      "t": "2023-06-12",
+      "k": "med",
+      "title": "Lisinopril 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet daily",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 2,
+     "import_id": 3,
+     "body": {
+      "t": "2025-02-01",
+      "k": "med",
+      "title": "Albuterol inhaler",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "2 puffs when needed",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 2,
+     "import_id": 3,
+     "body": {
+      "t": "2026-11-16",
+      "k": "rx",
+      "title": "Lisinopril 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30",
+      "pharmacy": "Corner Pharmacy"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 2,
+     "import_id": 3,
+     "body": {
+      "t": "2022-01-10",
+      "k": "med",
+      "title": "Amoxicillin 500 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "end": "2022-01-20"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 13,
+     "profile_id": 2,
+     "import_id": 3,
+     "body": {
+      "t": "2021-05-01",
+      "k": "med",
+      "title": "Omeprazole 20 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "end": "2021-07-01"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 14,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "letter",
+      "t": "2026-12-08",
+      "title": "A letter",
+      "sub": ""
+     },
+     "detail": {
+      "type": "file",
+      "url": "api/profiles/2/documents/r0FgApGwmtEktr7CFVoL8A"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 2,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "med_doses": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "lisinopril",
+      "name": "Lisinopril 10 mg",
+      "t": "2026-12-11T08:06",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "metformin",
+      "name": "Metformin 500 mg",
+      "t": "2026-12-10T08:02",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 3,
+     "profile_id": 2,
+     "body": {
+      "med": "lisinopril",
+      "name": "Lisinopril 10 mg",
+      "t": "2026-12-11T08:06",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "body": {
+      "med": "metformin",
+      "name": "Metformin 500 mg",
+      "t": "2026-12-10T08:02",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "metformin",
+      "name": "Metformin 500 mg",
+      "times": [
+       "08:00",
+       "18:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 0,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "lisinopril",
+      "name": "Lisinopril 10 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "body": {
+      "med": "albuterol",
+      "name": "Albuterol inhaler",
+      "times": [],
+      "amounts": [],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": true,
+      "dose": {
+       "amount": 2.0,
+       "unit": "puffs"
+      },
+      "tz": "America/New_York"
+     },
+     "remind": 0,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "body": {
+      "med": "metformin",
+      "name": "Metformin 500 mg",
+      "times": [
+       "08:00",
+       "18:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 0,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 5,
+     "profile_id": 2,
+     "body": {
+      "med": "lisinopril",
+      "name": "Lisinopril 10 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 6,
+     "profile_id": 2,
+     "body": {
+      "med": "albuterol",
+      "name": "Albuterol inhaler",
+      "times": [],
+      "amounts": [],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": true,
+      "dose": {
+       "amount": 2.0,
+       "unit": "puffs"
+      },
+      "tz": "America/New_York"
+     },
+     "remind": 0,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 7,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 7,
+     "settings_seeded": 0,
+     "uid": "04a2577ed7bf2215118838f4255c35b1"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 4
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 2
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 14
+    },
+    {
+     "name": "series",
+     "seq": 0
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 6
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ],
+   "files": [
+    {
+     "path": "profiles/2/imported/1/stored-0-b.txt",
+     "sealed": true,
+     "base64": "QWRhJ3Mgd29yZHM="
+    }
+   ]
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjYtMTAtMDIsRmVycml0aW4sNDEsbmcvbUwsMjAtMjAwCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "a.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 1
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "91cbe9db234038cf",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f98d78db669e25d3",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d9dc69129f1c36ba",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "b33e8e433b8735b5",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "235950322665b5f0",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d3b557dcc38fdf87",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9ee0330fc50e80a5",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "99598b5b919956d0",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "25c8b2c7689aeeaf",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2952b4863ba549d9",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d79b32abe1c733bf",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7e4a01b63e6c557f",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "75ce09ffc18df61b",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6a7b4a6179c53bde",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "9c0451193d655d12",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0da4c68420aad2c3",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7bbba34e4fe03a4c",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "0fa6295382005b11",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "8b01939d56d39acc",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "87c6ffb8efb720b5",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "ee1e1d01764232bc",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c4aa6dbe322aa553",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c7eab028251f4627",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6746661a68d22343",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "8243c2a7e7444c7f",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "35a475cedfd86dad",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "e7de9703595e677f",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7cb0639e8ed76505",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "c958e3a6d8f84da5",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9d8449f09e62451c",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "c29eb5e95d46c6fe",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0482bda0c3c8df1e",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "165eee6caee59896",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1fac3ab265b4d36b",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6013cfa10c41c160",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "33404543ab4a3793",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90ff4082ac09248f",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6e5b09f191ab153a",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9339d530896131b2",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "744e4e3d6ecebcf8",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "fbdf3c433482d29e",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6442cbcbb257aab8",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "ed91b78997295750",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2df68294574221e6",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "bd4e01ff93e519bd",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "343f400ebcd85534",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d9a34bc6cb627fda",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9ffd663eab38d752",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d6293dc69a49029e",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "60664f4a8f5bdaa4",
+     "at": "2027-01-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada. Open Sanguity to keep reminders coming.",
+     "profile": 2
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-10-02",
+   "to": "2026-10-02",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Ferritin",
+       "value": "41 ng/mL",
+       "day": "2026-10-02",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "130fe02ed33b7b970d265fb2fe937310"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/add",
+  "body": {
+   "mark": "130fe02ed33b7b970d265fb2fe937310"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2026-10-02",
+   "to": "2026-10-02",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Ferritin",
+       "value": "41 ng/mL",
+       "day": "2026-10-02",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "e54a6ace53dca67d15cc5b56d4b23226"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "1 record added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 5,
+   "keep": null,
+   "mark": "6e4905926783a354b0ee98750ce65c45"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjYtMTEtMDIsRmVycml0aW4sNDMsbmcvbUwsMjAtMjAwCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "b.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-11-02",
+   "to": "2026-11-02",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Ferritin",
+       "value": "43 ng/mL",
+       "day": "2026-11-02",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "bba7cc8117c166447c4be18848d0b57f"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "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"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Letter.jpg"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Document",
+   "from": null,
+   "to": null,
+   "headline": "Keep it as a document?",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": "Sanguity can't read results out of this file. You can keep it as a document.",
+   "stays": null,
+   "import": null,
+   "keep": {
+    "n": 1,
+    "pictures": 1,
+    "title": "Letter"
+   },
+   "mark": "8f51f20fbb651e74d56a1cbde82fbecf"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/3/keep",
+  "body": {
+   "title": "A kept letter",
+   "day": "2026-11-30",
+   "one": true
+  },
+  "status": 201,
+  "answer": {
+   "docs": [
+    {
+     "doc": "3Wpe7K5rjZw6NEIx1qED5A",
+     "title": "A kept letter",
+     "import": 6
+    }
+   ],
+   "import": 6,
+   "said": "\u201cA kept letter\u201d is kept in Documents."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/documents/PPjyktrZgdJ5wFcmNaaM7w/copy",
+  "body": {},
+  "status": 200,
+  "answer": {
+   "name": "2026-12-08 A letter.txt"
+  },
+  "handed": {
+   "bytes": 15,
+   "sha256": "88b80b3d3ea8f3efb5102dca341f0c1997ab586233012157bdbb1e1bb6991b33"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/export",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "path": "export/sanguity-ben-20261211.zip",
+   "name": "sanguity-ben-20261211.zip",
+   "said": null
+  },
+  "handed": {
+   "entries": [
+    [
+     "data.json",
+     "{\"imports\":{\"1\":{\"label\":\"csv-labs\",\"origin\":\"upload\",\"format\":\"csv-labs\",\"at\":1797008460,\"synced\":null},\"2\":{\"label\":\"Health records file\",\"origin\":\"upload\",\"format\":\"fhir\",\"at\":1797008460,\"synced\":null},\"5\":{\"label\":\"Lab results spreadsheet\",\"origin\":\"upload\",\"format\":\"csv\",\"at\":1797008640,\"synced\":null},\"6\":{\"label\":\"Scanned page\",\"origin\":\"manual\",\"format\":\"documents\",\"at\":1797008820,\"synced\":null,\"name\":\"Kept from a file\"}},\"events\":[{\"id\":6,\"t\":\"2021-05-01\",\"k\":\"med\",\"title\":\"Omeprazole 20 mg\",\"sub\":\"\",\"imp\":1},{\"id\":5,\"t\":\"2022-01-10\",\"k\":\"med\",\"title\":\"Amoxicillin 500 mg\",\"sub\":\"\",\"imp\":1},{\"id\":2,\"t\":\"2023-06-12\",\"k\":\"med\",\"title\":\"Lisinopril 10 mg\",\"sub\":\"\",\"imp\":1},{\"id\":1,\"t\":\"2024-03-04\",\"k\":\"med\",\"title\":\"Metformin 500 mg\",\"sub\":\"\",\"imp\":1},{\"id\":3,\"t\":\"2025-02-01\",\"k\":\"med\",\"title\":\"Albuterol inhaler\",\"sub\":\"\",\"imp\":1},{\"id\":15,\"t\":\"2026-10-02T12:00:00\",\"k\":\"labitem\",\"title\":\"Ferritin\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:7c2a17f1c8b98808\",\"hidden\":1,\"imp\":5},{\"id\":16,\"t\":\"2026-10-02T12:00:00\",\"k\":\"lab\",\"title\":\"1 lab result\",\"sub\":\"Ferritin\",\"key\":\"csv:labday:2026-10-02\",\"src\":\"CSV\",\"imp\":5},{\"id\":4,\"t\":\"2026-11-16\",\"k\":\"rx\",\"title\":\"Lisinopril 10 mg\",\"sub\":\"\",\"imp\":1},{\"id\":17,\"t\":\"2026-11-30\",\"k\":\"document\",\"title\":\"A kept letter\",\"sub\":\"Added on Documents\",\"key\":\"documents:d6283e7b95aeb07c10dd77ffbacbd98d\",\"imp\":6},{\"id\":7,\"k\":\"letter\",\"t\":\"2026-12-08\",\"title\":\"A letter\",\"sub\":\"\",\"imp\":2}],\"details\":{\"1\":{\"type\":\"med\",\"instructions\":\"Take 1 tablet twice a day\",\"status\":\"Active\"},\"2\":{\"type\":\"med\",\"instructions\":\"Take 1 tablet daily\",\"status\":\"Active\"},\"3\":{\"type\":\"med\",\"instructions\":\"2 puffs when needed\",\"status\":\"Active\"},\"4\":{\"type\":\"med\",\"daysSupply\":\"30\",\"pharmacy\":\"Corner Pharmacy\"},\"5\":{\"type\":\"med\",\"instructions\":\"\",\"status\":\"Active\",\"end\":\"2022-01-20\"},\"6\":{\"type\":\"med\",\"instructions\":\"\",\"status\":\"Active\",\"end\":\"2021-07-01\"},\"7\":{\"type\":\"file\",\"url\":\"documents/PPjyktrZgdJ5wFcmNaaM7w/2026-12-08 A letter.txt\"},\"15\":{\"type\":\"result\",\"order\":\"Ferritin\",\"name\":\"Ferritin\",\"collected\":\"2026-10-02\",\"lab\":null,\"dx\":[],\"rows\":[[\"Ferritin\",\"41\",\"ng/mL\",\"20-200\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"16\":{\"type\":\"labday\",\"ids\":[15]},\"17\":{\"type\":\"file\",\"url\":\"documents/3Wpe7K5rjZw6NEIx1qED5A/2026-11-30 A kept letter.jpg\",\"ext\":\"jpg\",\"src\":\"Added on Documents\"}},\"labs\":[{\"name\":\"Ferritin\",\"key\":\"loinc:2276-4\",\"unit\":\"ng/mL\",\"panel\":\"\",\"n\":1,\"txt\":[],\"imp\":5,\"pts\":[[\"2026-10-02T12:00:00\",41,20,200,\"\",\"41\",\"CSV\"]]}],\"costs\":[],\"reminders\":[{\"id\":1,\"med\":\"metformin\",\"name\":\"Metformin 500 mg\",\"times\":[\"08:00\",\"18:00\"],\"amounts\":[{\"amount\":1.0,\"unit\":\"tablet\"},{\"amount\":1.0,\"unit\":\"tablet\"}],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-12-01\",\"until\":null,\"tz\":\"America/New_York\",\"asneeded\":false,\"dose\":null,\"on\":false,\"paused\":false,\"by\":\"phone\",\"at\":1797008460,\"changed\":null,\"changed_by\":null,\"rev\":\"bb2633abbfa6a93e29e8\"},{\"id\":2,\"med\":\"lisinopril\",\"name\":\"Lisinopril 10 mg\",\"times\":[\"08:00\"],\"amounts\":[{\"amount\":1.0,\"unit\":\"tablet\"}],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-12-01\",\"until\":null,\"tz\":\"America/New_York\",\"asneeded\":false,\"dose\":null,\"on\":true,\"paused\":false,\"by\":\"phone\",\"at\":1797008460,\"changed\":null,\"changed_by\":null,\"rev\":\"ac44016b3e4239073ce7\"},{\"id\":3,\"med\":\"albuterol\",\"name\":\"Albuterol inhaler\",\"times\":[],\"amounts\":[],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-12-01\",\"until\":null,\"tz\":\"America/New_York\",\"asneeded\":true,\"dose\":{\"amount\":2.0,\"unit\":\"puffs\"},\"on\":false,\"paused\":false,\"by\":\"phone\",\"at\":1797008460,\"changed\":null,\"changed_by\":null,\"rev\":\"242a4a15a5ab1164581d\"}],\"doses\":[{\"id\":2,\"med\":\"metformin\",\"name\":\"Metformin 500 mg\",\"t\":\"2026-12-10T08:02\",\"status\":\"taken\",\"note\":\"\",\"slot\":\"08:00\",\"amount\":1.0,\"unit\":\"tablet\",\"asneeded\":false,\"tz\":\"\",\"by\":\"phone\",\"at\":1797008460,\"changed\":null,\"changed_by\":null,\"rev\":\"f2b9a3808dca5ebf7175\"},{\"id\":1,\"med\":\"lisinopril\",\"name\":\"Lisinopril 10 mg\",\"t\":\"2026-12-11T08:06\",\"status\":\"taken\",\"note\":\"\",\"slot\":\"08:00\",\"amount\":1.0,\"unit\":\"tablet\",\"asneeded\":false,\"tz\":\"\",\"by\":\"phone\",\"at\":1797008460,\"changed\":null,\"changed_by\":null,\"rev\":\"f1315723412da816d4ca\"}],\"docCatalog\":[{\"key\":\"documents:d6283e7b95aeb07c10dd77ffbacbd98d\",\"kind\":\"other\",\"filed\":false}]}",
+     "0600",
+     "2026-12-11T12:09:00"
+    ],
+    [
+     "settings.json",
+     "{\n \"_format\": \"sanguity-settings/3\"\n}",
+     "0600",
+     "2026-12-11T12:09:00"
+    ],
+    [
+     "documents/PPjyktrZgdJ5wFcmNaaM7w/2026-12-08 A letter.txt",
+     {
+      "~bytes": [
+       15,
+       "88b80b3d3ea8f3efb5102dca341f0c1997ab586233012157bdbb1e1bb6991b33"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:09:00"
+    ],
+    [
+     "documents/3Wpe7K5rjZw6NEIx1qED5A/2026-11-30 A kept letter.jpg",
+     {
+      "~bytes": [
+       5164,
+       "3be5d307eb606852a927376c5e642cd0aa0ed2eacd18be28b5586037422c7722"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:09:00"
+    ],
+    [
+     "uploads/1/a.csv",
+     {
+      "~bytes": [
+       64,
+       "b1b76555a937d107d89627582a37310ed277e605088a6a03c2152337bc0010a3"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:09:00"
+    ],
+    [
+     "uploads/2/b.csv",
+     {
+      "~bytes": [
+       64,
+       "6b39ebb4b81663f13e046cc7ab6590587a22f57d5518f7895da33f5ace8fa41f"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:09:00"
+    ],
+    [
+     "uploads/4/A kept letter.jpg",
+     {
+      "~bytes": [
+       5164,
+       "3be5d307eb606852a927376c5e642cd0aa0ed2eacd18be28b5586037422c7722"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:09:00"
+    ],
+    [
+     "activity.json",
+     "[\n {\n  \"at\": 1797008580,\n  \"actor\": \"phone\",\n  \"action\": \"upload\",\n  \"detail\": {\n   \"upload\": 1,\n   \"files\": 1,\n   \"bytes\": 64\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1797008640,\n  \"actor\": \"phone\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"csv\",\n   \"counts\": {\n    \"events\": 1,\n    \"kinds\": {\n     \"lab\": 1\n    },\n    \"series\": 1,\n    \"results\": 1,\n    \"documents\": 0\n   },\n   \"job\": 1,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0\n  },\n  \"ip\": \"?\"\n },\n {\n  \"at\": 1797008700,\n  \"actor\": \"phone\",\n  \"action\": \"upload\",\n  \"detail\": {\n   \"upload\": 2,\n   \"files\": 1,\n   \"bytes\": 64\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1797008760,\n  \"actor\": \"phone\",\n  \"action\": \"upload\",\n  \"detail\": {\n   \"upload\": 3,\n   \"files\": 1,\n   \"bytes\": 5164\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1797008820,\n  \"actor\": \"phone\",\n  \"action\": \"documents\",\n  \"detail\": {\n   \"change\": \"add\",\n   \"count\": 1\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1797008880,\n  \"actor\": \"phone\",\n  \"action\": \"document\",\n  \"detail\": {\n   \"title\": \"A letter\"\n  },\n  \"ip\": \"?\"\n }\n]",
+     "0600",
+     "2026-12-11T12:09:00"
+    ],
+    [
+     "README.txt",
+     "Sanguity export: Ben\nMade on a phone on 2026-12-11 at 12:09.\n\nThis file holds someone's health records, and anyone who has it can read them. Keep it somewhere private,\nand delete copies you no longer need.\n\nTo open it on another phone\n\n  Install Sanguity, make a person, tap Add records and choose this file.\n  Choose the zip file itself, not one of the files in it. Sanguity shows what's in it before anything is saved.\n\nWithout the app\n\n  Open the zip file on a computer or in your phone's files. These can be read there:\n\n  documents/         the documents: letters, reports and photos, each in a folder of its own\n  uploads/           the files that were added, as they came\n\nThe rest is for Sanguity to read:\n\n  data.json          the records, doses, reminders and notes\n  settings.json      the settings\n  activity.json      what was done in the app, and when\n\nOn a Sanguity server\n\n  For whoever runs one, to load all of this into an empty profile, or in place of one's records:\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\n  In Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\n",
+     "0600",
+     "2026-12-11T12:09:00"
+    ]
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/phone/export",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "path": "export/sanguity-ada-20261211.zip",
+   "name": "sanguity-ada-20261211.zip",
+   "said": null
+  },
+  "handed": {
+   "entries": [
+    [
+     "data.json",
+     "{\"imports\":{\"3\":{\"label\":\"csv-labs\",\"origin\":\"upload\",\"format\":\"csv-labs\",\"at\":1797008520,\"synced\":null},\"4\":{\"label\":\"Health records file\",\"origin\":\"upload\",\"format\":\"fhir\",\"at\":1797008520,\"synced\":null}},\"events\":[{\"id\":13,\"t\":\"2021-05-01\",\"k\":\"med\",\"title\":\"Omeprazole 20 mg\",\"sub\":\"\",\"imp\":3},{\"id\":12,\"t\":\"2022-01-10\",\"k\":\"med\",\"title\":\"Amoxicillin 500 mg\",\"sub\":\"\",\"imp\":3},{\"id\":9,\"t\":\"2023-06-12\",\"k\":\"med\",\"title\":\"Lisinopril 10 mg\",\"sub\":\"\",\"imp\":3},{\"id\":8,\"t\":\"2024-03-04\",\"k\":\"med\",\"title\":\"Metformin 500 mg\",\"sub\":\"\",\"imp\":3},{\"id\":10,\"t\":\"2025-02-01\",\"k\":\"med\",\"title\":\"Albuterol inhaler\",\"sub\":\"\",\"imp\":3},{\"id\":11,\"t\":\"2026-11-16\",\"k\":\"rx\",\"title\":\"Lisinopril 10 mg\",\"sub\":\"\",\"imp\":3},{\"id\":14,\"k\":\"letter\",\"t\":\"2026-12-08\",\"title\":\"A letter\",\"sub\":\"\",\"imp\":4}],\"details\":{\"8\":{\"type\":\"med\",\"instructions\":\"Take 1 tablet twice a day\",\"status\":\"Active\"},\"9\":{\"type\":\"med\",\"instructions\":\"Take 1 tablet daily\",\"status\":\"Active\"},\"10\":{\"type\":\"med\",\"instructions\":\"2 puffs when needed\",\"status\":\"Active\"},\"11\":{\"type\":\"med\",\"daysSupply\":\"30\",\"pharmacy\":\"Corner Pharmacy\"},\"12\":{\"type\":\"med\",\"instructions\":\"\",\"status\":\"Active\",\"end\":\"2022-01-20\"},\"13\":{\"type\":\"med\",\"instructions\":\"\",\"status\":\"Active\",\"end\":\"2021-07-01\"},\"14\":{\"type\":\"file\",\"url\":\"documents/r0FgApGwmtEktr7CFVoL8A/2026-12-08 A letter.txt\"}},\"labs\":[],\"costs\":[],\"reminders\":[{\"id\":4,\"med\":\"metformin\",\"name\":\"Metformin 500 mg\",\"times\":[\"08:00\",\"18:00\"],\"amounts\":[{\"amount\":1.0,\"unit\":\"tablet\"},{\"amount\":1.0,\"unit\":\"tablet\"}],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-12-01\",\"until\":null,\"tz\":\"America/New_York\",\"asneeded\":false,\"dose\":null,\"on\":false,\"paused\":false,\"by\":\"phone\",\"at\":1797008520,\"changed\":null,\"changed_by\":null,\"rev\":\"1adb27168e5472ceda11\"},{\"id\":5,\"med\":\"lisinopril\",\"name\":\"Lisinopril 10 mg\",\"times\":[\"08:00\"],\"amounts\":[{\"amount\":1.0,\"unit\":\"tablet\"}],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-12-01\",\"until\":null,\"tz\":\"America/New_York\",\"asneeded\":false,\"dose\":null,\"on\":true,\"paused\":false,\"by\":\"phone\",\"at\":1797008520,\"changed\":null,\"changed_by\":null,\"rev\":\"ed5e6cf768c370ccf645\"},{\"id\":6,\"med\":\"albuterol\",\"name\":\"Albuterol inhaler\",\"times\":[],\"amounts\":[],\"days\":[\"mo\",\"tu\",\"we\",\"th\",\"fr\",\"sa\",\"su\"],\"from\":\"2026-12-01\",\"until\":null,\"tz\":\"America/New_York\",\"asneeded\":true,\"dose\":{\"amount\":2.0,\"unit\":\"puffs\"},\"on\":false,\"paused\":false,\"by\":\"phone\",\"at\":1797008520,\"changed\":null,\"changed_by\":null,\"rev\":\"a8ac4f2ce719ae8df1bd\"}],\"doses\":[{\"id\":4,\"med\":\"metformin\",\"name\":\"Metformin 500 mg\",\"t\":\"2026-12-10T08:02\",\"status\":\"taken\",\"note\":\"\",\"slot\":\"08:00\",\"amount\":1.0,\"unit\":\"tablet\",\"asneeded\":false,\"tz\":\"\",\"by\":\"phone\",\"at\":1797008520,\"changed\":null,\"changed_by\":null,\"rev\":\"b33c3d3f071d877957cf\"},{\"id\":3,\"med\":\"lisinopril\",\"name\":\"Lisinopril 10 mg\",\"t\":\"2026-12-11T08:06\",\"status\":\"taken\",\"note\":\"\",\"slot\":\"08:00\",\"amount\":1.0,\"unit\":\"tablet\",\"asneeded\":false,\"tz\":\"\",\"by\":\"phone\",\"at\":1797008520,\"changed\":null,\"changed_by\":null,\"rev\":\"96933d1dcd4bf11aafd2\"}]}",
+     "0600",
+     "2026-12-11T12:10:00"
+    ],
+    [
+     "settings.json",
+     "{\n \"_format\": \"sanguity-settings/3\"\n}",
+     "0600",
+     "2026-12-11T12:10:00"
+    ],
+    [
+     "documents/r0FgApGwmtEktr7CFVoL8A/2026-12-08 A letter.txt",
+     {
+      "~bytes": [
+       11,
+       "fa391f5768448239754a7dc94f6543f41b649f95a124b53c3ead2ade29c2753f"
+      ]
+     },
+     "0600",
+     "2026-12-11T12:10:00"
+    ],
+    [
+     "activity.json",
+     "[]",
+     "0600",
+     "2026-12-11T12:10:00"
+    ],
+    [
+     "README.txt",
+     "Sanguity export: Ada\nMade on a phone on 2026-12-11 at 12:10.\n\nThis file holds someone's health records, and anyone who has it can read them. Keep it somewhere private,\nand delete copies you no longer need.\n\nTo open it on another phone\n\n  Install Sanguity, make a person, tap Add records and choose this file.\n  Choose the zip file itself, not one of the files in it. Sanguity shows what's in it before anything is saved.\n\nWithout the app\n\n  Open the zip file on a computer or in your phone's files. These can be read there:\n\n  documents/         the documents: letters, reports and photos, each in a folder of its own\n\nThe rest is for Sanguity to read:\n\n  data.json          the records, doses, reminders and notes\n  settings.json      the settings\n  activity.json      what was done in the app, and when\n\nOn a Sanguity server\n\n  For whoever runs one, to load all of this into an empty profile, or in place of one's records:\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\n  In Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\n",
+     "0600",
+     "2026-12-11T12:10:00"
+    ]
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 2 of 14 scheduled doses taken",
+   "now": [
+    {
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "under": "2 puffs when needed \u00b7 Since Feb 1, 2025",
+     "schedule_said": "As needed, usually 2 puffs \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "under": "Take 1 tablet daily \u00b7 Since Jun 12, 2023",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": "about 5 days left",
+     "low_said": "Running low",
+     "paused_said": null
+    },
+    {
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "under": "Take 1 tablet twice a day \u00b7 Since Mar 4, 2024",
+     "schedule_said": "1 tablet at 8:00\u00a0AM and 1 tablet at 6:00\u00a0PM every day \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [
+    {
+     "key": "6bf39e02999bcec2",
+     "name": "Amoxicillin 500 mg",
+     "under": "Jan 10, 2022 \u2013 Jan 20, 2022"
+    },
+    {
+     "key": "798c6fe77221b475",
+     "name": "Omeprazole 20 mg",
+     "under": "May 1, 2021 \u2013 Jul 1, 2021"
+    }
+   ],
+   "ended_next": null,
+   "ended_n": 2,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/phone/reminders",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "reminders": [
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "91cbe9db234038cf",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f98d78db669e25d3",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d9dc69129f1c36ba",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "b33e8e433b8735b5",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "235950322665b5f0",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d3b557dcc38fdf87",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9ee0330fc50e80a5",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "99598b5b919956d0",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "25c8b2c7689aeeaf",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2952b4863ba549d9",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d79b32abe1c733bf",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7e4a01b63e6c557f",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "75ce09ffc18df61b",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6a7b4a6179c53bde",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "9c0451193d655d12",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0da4c68420aad2c3",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7bbba34e4fe03a4c",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "0fa6295382005b11",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "8b01939d56d39acc",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "87c6ffb8efb720b5",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "ee1e1d01764232bc",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c4aa6dbe322aa553",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c7eab028251f4627",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6746661a68d22343",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "8243c2a7e7444c7f",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "35a475cedfd86dad",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "e7de9703595e677f",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7cb0639e8ed76505",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "c958e3a6d8f84da5",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9d8449f09e62451c",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "c29eb5e95d46c6fe",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0482bda0c3c8df1e",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "165eee6caee59896",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1fac3ab265b4d36b",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6013cfa10c41c160",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "33404543ab4a3793",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90ff4082ac09248f",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6e5b09f191ab153a",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9339d530896131b2",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "744e4e3d6ecebcf8",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "fbdf3c433482d29e",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6442cbcbb257aab8",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "ed91b78997295750",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2df68294574221e6",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "bd4e01ff93e519bd",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "343f400ebcd85534",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d9a34bc6cb627fda",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9ffd663eab38d752",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d6293dc69a49029e",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "60664f4a8f5bdaa4",
+     "at": "2027-01-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada. Open Sanguity to keep reminders coming.",
+     "profile": 2
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1",
+  "body": {
+   "confirm_name": "Ben"
+  },
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "unlinked_build": false,
+   "lab_matches": 0,
+   "said": null
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "91cbe9db234038cf",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "f98d78db669e25d3",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d9dc69129f1c36ba",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "b33e8e433b8735b5",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "235950322665b5f0",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d3b557dcc38fdf87",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "9ee0330fc50e80a5",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "99598b5b919956d0",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "25c8b2c7689aeeaf",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "2952b4863ba549d9",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d79b32abe1c733bf",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "7e4a01b63e6c557f",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "75ce09ffc18df61b",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6a7b4a6179c53bde",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "7bbba34e4fe03a4c",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "0fa6295382005b11",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "87c6ffb8efb720b5",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "c7eab028251f4627",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6746661a68d22343",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "35a475cedfd86dad",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "7cb0639e8ed76505",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "9d8449f09e62451c",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "0482bda0c3c8df1e",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "1fac3ab265b4d36b",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "90ff4082ac09248f",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "9339d530896131b2",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "744e4e3d6ecebcf8",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6442cbcbb257aab8",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "2df68294574221e6",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "343f400ebcd85534",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d6293dc69a49029e",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "60664f4a8f5bdaa4",
+     "at": "2027-01-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "687bb28063fcbd69",
+     "at": "2027-01-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "0d43fc38c18ec4df",
+     "at": "2027-01-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "7095c676b7b5f71d",
+     "at": "2027-01-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "8148d723fc704b1d",
+     "at": "2027-01-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "02bcf48451dd0ab8",
+     "at": "2027-01-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "94d991a55cbdfcb4",
+     "at": "2027-01-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "77e60420f23aa819",
+     "at": "2027-01-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "92b3f5e209a1e489",
+     "at": "2027-01-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d2653121fa58ca31",
+     "at": "2027-01-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "86aa7cd6ee7271e0",
+     "at": "2027-01-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "171c831c02af2320",
+     "at": "2027-01-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "b7c75d6f20a7ae3c",
+     "at": "2027-01-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "ea63d4157d7cc75a",
+     "at": "2027-01-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "aedb9eec473f668d",
+     "at": "2027-01-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d0c9afc2e7a47040",
+     "at": "2027-01-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "8d43d3f6e1322ba8",
+     "at": "2027-01-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "15779877933faeec",
+     "at": "2027-01-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "7da8a2800b1af93c",
+     "at": "2027-01-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "086247f07813f5ce",
+     "at": "2027-01-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "5cac7b355063c0eb",
+     "at": "2027-02-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "3810635a43d4f862",
+     "at": "2027-02-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d0e1e15dd6c2cac7",
+     "at": "2027-02-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "a30cf4b7078def28",
+     "at": "2027-02-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "c93fdbfe8ccda767",
+     "at": "2027-02-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "73e2cbd15bf39082",
+     "at": "2027-02-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "8ac2dd6b8c036a3f",
+     "at": "2027-02-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "1b49708a024295f3",
+     "at": "2027-02-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "874e63ee439430c1",
+     "at": "2027-02-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "fbfe825ce6d40dc1",
+     "at": "2027-02-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "681b84c1c383cb19",
+     "at": "2027-02-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6eaaba4824051029",
+     "at": "2027-02-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada. Open Sanguity to keep reminders coming.",
+     "profile": 2
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/phone/reminders",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "reminders": [
+    {
+     "id": "91cbe9db234038cf",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "f98d78db669e25d3",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d9dc69129f1c36ba",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "b33e8e433b8735b5",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "235950322665b5f0",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d3b557dcc38fdf87",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "9ee0330fc50e80a5",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "99598b5b919956d0",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "25c8b2c7689aeeaf",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "2952b4863ba549d9",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d79b32abe1c733bf",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "7e4a01b63e6c557f",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "75ce09ffc18df61b",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6a7b4a6179c53bde",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "7bbba34e4fe03a4c",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "0fa6295382005b11",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "87c6ffb8efb720b5",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "c7eab028251f4627",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6746661a68d22343",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "35a475cedfd86dad",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "7cb0639e8ed76505",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "9d8449f09e62451c",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "0482bda0c3c8df1e",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "1fac3ab265b4d36b",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "90ff4082ac09248f",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "9339d530896131b2",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "744e4e3d6ecebcf8",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6442cbcbb257aab8",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "2df68294574221e6",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "343f400ebcd85534",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d6293dc69a49029e",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "60664f4a8f5bdaa4",
+     "at": "2027-01-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "687bb28063fcbd69",
+     "at": "2027-01-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "0d43fc38c18ec4df",
+     "at": "2027-01-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "7095c676b7b5f71d",
+     "at": "2027-01-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "8148d723fc704b1d",
+     "at": "2027-01-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "02bcf48451dd0ab8",
+     "at": "2027-01-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "94d991a55cbdfcb4",
+     "at": "2027-01-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "77e60420f23aa819",
+     "at": "2027-01-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "92b3f5e209a1e489",
+     "at": "2027-01-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d2653121fa58ca31",
+     "at": "2027-01-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "86aa7cd6ee7271e0",
+     "at": "2027-01-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "171c831c02af2320",
+     "at": "2027-01-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "b7c75d6f20a7ae3c",
+     "at": "2027-01-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "ea63d4157d7cc75a",
+     "at": "2027-01-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "aedb9eec473f668d",
+     "at": "2027-01-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d0c9afc2e7a47040",
+     "at": "2027-01-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "8d43d3f6e1322ba8",
+     "at": "2027-01-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "15779877933faeec",
+     "at": "2027-01-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "7da8a2800b1af93c",
+     "at": "2027-01-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "086247f07813f5ce",
+     "at": "2027-01-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "5cac7b355063c0eb",
+     "at": "2027-02-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "3810635a43d4f862",
+     "at": "2027-02-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "d0e1e15dd6c2cac7",
+     "at": "2027-02-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "a30cf4b7078def28",
+     "at": "2027-02-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "c93fdbfe8ccda767",
+     "at": "2027-02-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "73e2cbd15bf39082",
+     "at": "2027-02-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "8ac2dd6b8c036a3f",
+     "at": "2027-02-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "1b49708a024295f3",
+     "at": "2027-02-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "874e63ee439430c1",
+     "at": "2027-02-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "fbfe825ce6d40dc1",
+     "at": "2027-02-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "681b84c1c383cb19",
+     "at": "2027-02-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada",
+     "profile": 2
+    },
+    {
+     "id": "6eaaba4824051029",
+     "at": "2027-02-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ada. Open Sanguity to keep reminders coming.",
+     "profile": 2
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 3,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      3
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 2 of 14 scheduled doses taken",
+   "now": [
+    {
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "under": "2 puffs when needed \u00b7 Since Feb 1, 2025",
+     "schedule_said": "As needed, usually 2 puffs \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "under": "Take 1 tablet daily \u00b7 Since Jun 12, 2023",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": "about 5 days left",
+     "low_said": "Running low",
+     "paused_said": null
+    },
+    {
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "under": "Take 1 tablet twice a day \u00b7 Since Mar 4, 2024",
+     "schedule_said": "1 tablet at 8:00\u00a0AM and 1 tablet at 6:00\u00a0PM every day \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [
+    {
+     "key": "6bf39e02999bcec2",
+     "name": "Amoxicillin 500 mg",
+     "under": "Jan 10, 2022 \u2013 Jan 20, 2022"
+    },
+    {
+     "key": "798c6fe77221b475",
+     "name": "Omeprazole 20 mg",
+     "under": "May 1, 2021 \u2013 Jul 1, 2021"
+    }
+   ],
+   "ended_next": null,
+   "ended_n": 2,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:12:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Ben"
+  },
+  "status": 200,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ }
+]

@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "There's no column called 'Wann' in the file."
+ ]
+}

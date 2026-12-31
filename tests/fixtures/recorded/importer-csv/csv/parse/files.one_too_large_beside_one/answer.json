@@ -1,0 +1,87 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b6c70437986626e4",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "14.2",
+      "g/dL",
+      "13.5 - 17.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      14.2,
+      13.5,
+      17.5,
+      "",
+      "14.2",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~notread": [
+    "Not read: big.csv is larger than 50 MB.",
+    "big.csv",
+    true
+   ]
+  }
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

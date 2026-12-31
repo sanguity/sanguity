@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "x.csv is empty."
+ ]
+}

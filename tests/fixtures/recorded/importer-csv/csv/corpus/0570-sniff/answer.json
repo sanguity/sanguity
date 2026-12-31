@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "200001110830",
+    "Glucose",
+    "4",
+    "3.5",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "CRP",
+    "18,1 g/dL H",
+    "",
+    "5.1"
+   ],
+   [
+    "2002-06-11T08:30:00Z",
+    "Sodium",
+    "7.0",
+    "10",
+    "100"
+   ],
+   [
+    "5 Feb 2003",
+    "Glucose",
+    "4",
+    "10",
+    "5.1"
+   ],
+   [
+    "5 Feb 2003",
+    "Glucose",
+    "4",
+    "10",
+    "5.1"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

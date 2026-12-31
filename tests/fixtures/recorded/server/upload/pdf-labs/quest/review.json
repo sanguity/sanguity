@@ -1,0 +1,512 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "pdf-labs",
+   "label": "Lab report PDF (Quest, Labcorp)",
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "document": 1,
+     "lab": 1
+    },
+    "series": 27,
+    "results": 27,
+    "documents": 1
+   },
+   "samples": {
+    "events": {
+     "document": [
+      {
+       "t": "2026-03-14T08:32:00-04:00",
+       "title": "Quest Diagnostics lab report"
+      }
+     ],
+     "lab": [
+      {
+       "t": "2026-03-14T08:32:00-04:00",
+       "title": "27 lab results"
+      }
+     ]
+    },
+    "results": [
+     {
+      "t": "2026-03-14T08:32:00-04:00",
+      "name": "ALT",
+      "value": "19",
+      "unit": "U/L"
+     },
+     {
+      "t": "2026-03-14T08:32:00-04:00",
+      "name": "AST",
+      "value": "22",
+      "unit": "U/L"
+     },
+     {
+      "t": "2026-03-14T08:32:00-04:00",
+      "name": "Albumin",
+      "value": "4.3",
+      "unit": "g/dL"
+     }
+    ],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [],
+    "family": []
+   },
+   "range": {
+    "from": "2026-03-14",
+    "to": "2026-03-14"
+   },
+   "total": {
+    "events": 2,
+    "kinds": {
+     "document": 1,
+     "lab": 1
+    },
+    "series": 27,
+    "results": 27
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [
+    {
+     "ref": "s:9",
+     "name": "EGFR",
+     "unit": "mL/min/1.73m2",
+     "loinc": "",
+     "n": 1,
+     "suggestions": [],
+     "before": null
+    },
+    {
+     "ref": "s:26",
+     "name": "HEPATITIS C ANTIBODY",
+     "unit": "",
+     "loinc": "",
+     "n": 1,
+     "suggestions": [
+      {
+       "name": "Hepatitis C Virus Antibody",
+       "unit": "",
+       "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+       "sure": false
+      }
+     ],
+     "before": null
+    }
+   ],
+   "lab_targets": [
+    {
+     "name": "Albumin",
+     "unit": ""
+    },
+    {
+     "name": "Alkaline Phosphatase",
+     "unit": ""
+    },
+    {
+     "name": "ALT",
+     "unit": ""
+    },
+    {
+     "name": "Amylase",
+     "unit": ""
+    },
+    {
+     "name": "Antithrombin Activity",
+     "unit": ""
+    },
+    {
+     "name": "AST",
+     "unit": ""
+    },
+    {
+     "name": "Automated Abs Neutrophil Cnt",
+     "unit": ""
+    },
+    {
+     "name": "Bands Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Bands Relative",
+     "unit": ""
+    },
+    {
+     "name": "Basophils %",
+     "unit": ""
+    },
+    {
+     "name": "Basophils Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Blasts Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Blasts Relative",
+     "unit": ""
+    },
+    {
+     "name": "BUN",
+     "unit": ""
+    },
+    {
+     "name": "Calcium",
+     "unit": ""
+    },
+    {
+     "name": "Chloride, Blood",
+     "unit": ""
+    },
+    {
+     "name": "CKD-EPI eGFR",
+     "unit": ""
+    },
+    {
+     "name": "CMV PCR",
+     "unit": ""
+    },
+    {
+     "name": "CMV PCR (log)",
+     "unit": ""
+    },
+    {
+     "name": "CO2",
+     "unit": ""
+    },
+    {
+     "name": "Creatinine",
+     "unit": ""
+    },
+    {
+     "name": "CRP",
+     "unit": ""
+    },
+    {
+     "name": "D-Dimer",
+     "unit": ""
+    },
+    {
+     "name": "Eosinophils %",
+     "unit": ""
+    },
+    {
+     "name": "Eosinophils Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Ferritin",
+     "unit": ""
+    },
+    {
+     "name": "Fibrinogen",
+     "unit": ""
+    },
+    {
+     "name": "Glucose, Blood",
+     "unit": ""
+    },
+    {
+     "name": "HDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Hematocrit",
+     "unit": ""
+    },
+    {
+     "name": "Hemoglobin",
+     "unit": ""
+    },
+    {
+     "name": "Hemoglobin A1c",
+     "unit": ""
+    },
+    {
+     "name": "Hepatitis B Surface Antigen",
+     "unit": ""
+    },
+    {
+     "name": "Hepatitis C Virus Antibody",
+     "unit": ""
+    },
+    {
+     "name": "Immature Granulocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Immature Granulocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "INR",
+     "unit": ""
+    },
+    {
+     "name": "LD",
+     "unit": ""
+    },
+    {
+     "name": "LDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Lipase",
+     "unit": ""
+    },
+    {
+     "name": "Lymphocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Lymphocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Magnesium",
+     "unit": ""
+    },
+    {
+     "name": "MCH",
+     "unit": ""
+    },
+    {
+     "name": "MCHC",
+     "unit": ""
+    },
+    {
+     "name": "MCV",
+     "unit": ""
+    },
+    {
+     "name": "Metamyelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Metamyelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "Monocytes %",
+     "unit": ""
+    },
+    {
+     "name": "Monocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Myelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Myelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "Neutrophils %",
+     "unit": ""
+    },
+    {
+     "name": "Non-HDL Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "NRBC",
+     "unit": ""
+    },
+    {
+     "name": "NRBC Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Platelet Count",
+     "unit": ""
+    },
+    {
+     "name": "Potassium, Blood",
+     "unit": ""
+    },
+    {
+     "name": "Potassium, Random Urine",
+     "unit": ""
+    },
+    {
+     "name": "Promyelocytes Absolute",
+     "unit": ""
+    },
+    {
+     "name": "Promyelocytes Relative",
+     "unit": ""
+    },
+    {
+     "name": "PTT",
+     "unit": ""
+    },
+    {
+     "name": "RBC",
+     "unit": ""
+    },
+    {
+     "name": "Segs Relative",
+     "unit": ""
+    },
+    {
+     "name": "Sodium, Blood",
+     "unit": ""
+    },
+    {
+     "name": "Sodium, Random Urine",
+     "unit": ""
+    },
+    {
+     "name": "Squamous Epithelial Cells, UA",
+     "unit": ""
+    },
+    {
+     "name": "Total Bilirubin",
+     "unit": ""
+    },
+    {
+     "name": "Total Cholesterol",
+     "unit": ""
+    },
+    {
+     "name": "Total Protein",
+     "unit": ""
+    },
+    {
+     "name": "Triglycerides",
+     "unit": ""
+    },
+    {
+     "name": "TSH",
+     "unit": ""
+    },
+    {
+     "name": "Vitamin D, 25-Hydroxy",
+     "unit": ""
+    },
+    {
+     "name": "WBC",
+     "unit": ""
+    }
+   ],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": true,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": {
+    "text": [
+     "This upload says its records are of TESTPERSON, MARGOT, born Apr 12, 1971.",
+     "This profile has another name: Fictional."
+    ],
+    "differs": true
+   },
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "pdf-labs",
+  "label": "Lab report PDF (Quest, Labcorp)",
+  "counts": {
+   "events": 2,
+   "kinds": {
+    "document": 1,
+    "lab": 1
+   },
+   "series": 27,
+   "results": 27,
+   "documents": 1
+  },
+  "samples": null,
+  "range": {
+   "from": "2026-03-14",
+   "to": "2026-03-14"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": 1794744000,
+  "aside": null
+ }
+}

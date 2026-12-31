@@ -1,0 +1,185 @@
+{
+ "watch": null,
+ "left": [],
+ "page": null,
+ "cycle": {
+  "status": {
+   "on": false,
+   "can_change": true,
+   "since": null,
+   "ready": false,
+   "deletion": null,
+   "spans": [],
+   "marks": [],
+   "count": 0,
+   "updated": null
+  },
+  "summary": [],
+  "export": null
+ },
+ "tables": "e389f3c7b243c0a98077021fe5568d90775b6be2a3140499703ac8f850f58b5d",
+ "growth": {
+  "rows": [
+   {
+    "day": "2025-03-04",
+    "measure": "weight",
+    "value": 80.013694068,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-01-05",
+    "measure": "height",
+    "value": 168,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-02",
+    "measure": "bmi",
+    "value": 28.349523125000008,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-02",
+    "measure": "weight",
+    "value": 80.013694068,
+    "age": null,
+    "pct": null,
+    "text": ""
+   }
+  ],
+  "bmi": {
+   "lead": [
+    "1 BMI from the weights and heights \u00b7 latest 28.3 kg/m\u00b2"
+   ],
+   "cols": [
+    [
+     "Date",
+     "day",
+     70
+    ],
+    [
+     "Measure",
+     "text",
+     50
+    ],
+    [
+     "Value",
+     "text",
+     70
+    ],
+    [
+     "Percentile",
+     "text",
+     70
+    ],
+    [
+     "From",
+     "text",
+     null
+    ]
+   ],
+   "rows": [
+    [
+     "2026-03-02",
+     "BMI",
+     "28.3 kg/m\u00b2",
+     "",
+     "weight 176.4 lb (clinic visit (Maple Grove Clinic)), height 168 cm"
+    ]
+   ],
+   "total": 1,
+   "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+   "empty": "No weights with a height in this period.",
+   "history": false,
+   "of": "measurements"
+  }
+ },
+ "without tables": {
+  "rows": [
+   {
+    "day": "2025-03-04",
+    "measure": "weight",
+    "value": 80.013694068,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-01-05",
+    "measure": "height",
+    "value": 168,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-02",
+    "measure": "bmi",
+    "value": 28.349523125000008,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-02",
+    "measure": "weight",
+    "value": 80.013694068,
+    "age": null,
+    "pct": null,
+    "text": ""
+   }
+  ],
+  "bmi": {
+   "lead": [
+    "1 BMI from the weights and heights \u00b7 latest 28.3 kg/m\u00b2"
+   ],
+   "cols": [
+    [
+     "Date",
+     "day",
+     70
+    ],
+    [
+     "Measure",
+     "text",
+     50
+    ],
+    [
+     "Value",
+     "text",
+     70
+    ],
+    [
+     "Percentile",
+     "text",
+     70
+    ],
+    [
+     "From",
+     "text",
+     null
+    ]
+   ],
+   "rows": [
+    [
+     "2026-03-02",
+     "BMI",
+     "28.3 kg/m\u00b2",
+     "",
+     "weight 176.4 lb (clinic visit (Maple Grove Clinic)), height 168 cm"
+    ]
+   ],
+   "total": 1,
+   "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+   "empty": "No weights with a height in this period.",
+   "history": false,
+   "of": "measurements"
+  }
+ }
+}

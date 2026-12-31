@@ -1,0 +1,653 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008400,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "document",
+    "detail": {
+     "title": "Consent form"
+    },
+    "ip": "?",
+    "session_id": 0,
+    "item": "hCTMTUAYm9DCk7-K0HFMlg"
+   },
+   {
+    "id": 2,
+    "at": 1797008400,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "document",
+    "detail": {
+     "title": "Document"
+    },
+    "ip": "?",
+    "session_id": 0,
+    "item": "S28kdO3NMxT-Q-fGa16Icw"
+   },
+   {
+    "id": 3,
+    "at": 1797008400,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "document",
+    "detail": {
+     "title": "Letter from Dr. Ana P\u00e9rez"
+    },
+    "ip": "?",
+    "session_id": 0,
+    "item": "SMTfrLLr_x3YRyY2i4aIYQ"
+   },
+   {
+    "id": 4,
+    "at": 1797008400,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "document",
+    "detail": {
+     "title": "After-visit page"
+    },
+    "ip": "?",
+    "session_id": 0,
+    "item": "FOL6ob8CUb4cYNCjoVj6WA"
+   },
+   {
+    "id": 5,
+    "at": 1797008400,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "document",
+    "detail": {
+     "title": "A form to fill in"
+    },
+    "ip": "?",
+    "session_id": 0,
+    "item": "eqUyqiRDmKk4pVvDPNZSMw"
+   },
+   {
+    "id": 6,
+    "at": 1797008520,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "document",
+    "detail": {
+     "title": "Bartholomewin-Featherstonehaugh antibodies, immunoglobulin G, quantitative, by immunoassay"
+    },
+    "ip": "?",
+    "session_id": 0,
+    "item": "IDIgj5fOB9ZwkQx3Enu4Fg"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008400"
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/imported/1/stored-0-letter.pdf",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/1/imported/1/stored-1-scan.png",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/1/imported/1/stored-2-notes.txt",
+   "sealed": true,
+   "damaged": true
+  },
+  {
+   "path": "profiles/1/imported/1/stored-3-page.html",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/1/imported/1/stored-4-x.docx",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-0-0.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-1-1.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-2-2.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-3-3.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-4-4.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-5-5.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-6-6.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-7-7.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-8-8.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-9-9.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-10-10.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-11-11.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-12-12.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-13-13.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-14-14.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-15-15.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-16-16.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-17-17.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-18-18.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-19-19.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-20-20.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-21-21.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-22-22.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-23-23.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-24-24.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-25-25.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-26-26.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-27-27.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-28-28.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-29-29.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-30-30.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-31-31.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-32-32.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-33-33.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-34-34.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-35-35.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-36-36.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-37-37.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-38-38.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-39-39.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-40-40.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-41-41.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-42-42.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-43-43.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-44-44.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-45-45.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-46-46.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-47-47.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-48-48.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-49-49.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-50-50.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-51-51.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-52-52.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-53-53.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-54-54.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-55-55.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-56-56.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-57-57.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-58-58.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-59-59.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-60-60.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-61-61.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-62-62.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-63-63.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-64-64.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-65-65.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-66-66.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-67-67.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-68-68.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-69-69.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-70-70.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-71-71.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-72-72.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-73-73.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-74-74.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-75-75.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-76-76.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-77-77.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-78-78.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-79-79.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-80-80.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-81-81.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-82-82.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-83-83.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-84-84.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-85-85.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-86-86.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-87-87.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-88-88.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-89-89.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-90-90.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-91-91.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-92-92.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-93-93.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-94-94.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-95-95.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-96-96.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-97-97.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-98-98.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-99-99.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-100-100.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-101-101.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-102-102.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/2/imported/1/stored-103-103.txt",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/3/imported/1/stored-0-long.txt",
+   "sealed": true,
+   "same": true
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

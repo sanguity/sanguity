@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Zorb",
+    "0,500",
+    "",
+    "xxxxx"
+   ],
+   [
+    "31/31/2025",
+    "HGB",
+    "4,1",
+    "min",
+    "normal"
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "11.07.2003 08:30",
+    "Platelet Count",
+    "4.1",
+    "normal",
+    ""
+   ],
+   [
+    "25.05.2004 12:00 a.m.",
+    "Zorb",
+    "<5",
+    "H",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

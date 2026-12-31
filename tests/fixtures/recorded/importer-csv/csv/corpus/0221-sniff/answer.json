@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-08-13 14:05+01:00",
+    "8.15",
+    "Zorb",
+    "negativ",
+    "mL/min/1.73 m2",
+    "3.5",
+    "",
+    "",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "20010803",
+    "23:59:59.5",
+    "",
+    "18,1 g/dL H",
+    "\u03bcg/L",
+    "",
+    "17",
+    "5",
+    "?",
+    "CSF panel",
+    ""
+   ],
+   [
+    "12/07/02",
+    "7:05 AM",
+    "",
+    "4,1",
+    "pg",
+    "10",
+    "5.1",
+    "",
+    "Urine",
+    "",
+    "2823-3"
+   ],
+   [
+    "12 Aug 2003",
+    "14h30",
+    "Hemoglobin",
+    "Positive",
+    "mg/dL",
+    "3",
+    "5",
+    "",
+    "",
+    "CMP + UA",
+    ""
+   ],
+   [
+    "20040301",
+    "7:05 AM",
+    "Sodium",
+    "12 H",
+    "mL/min/1.73 m2",
+    "3.5",
+    "17",
+    "5",
+    "normal",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

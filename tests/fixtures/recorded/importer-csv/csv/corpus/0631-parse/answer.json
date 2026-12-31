@@ -1,0 +1,82 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-11-28T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b59e320abc4fe077",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-11-28T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2000-11-28",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2000-11-28",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "4,1",
+      "x10E3/uL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|x10E3/uL",
+    "unit": "x10E3/uL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-11-28T12:00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4,1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  "Skipped 1 row with no value: l.csv line 4."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

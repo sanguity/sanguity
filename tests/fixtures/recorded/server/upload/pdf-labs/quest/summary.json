@@ -1,0 +1,490 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [],
+  "visits": [],
+  "labs": [
+   {
+    "name": "Albumin",
+    "label": "Albumin"
+   },
+   {
+    "name": "Alkaline Phosphatase",
+    "label": "Alkaline phosphatase"
+   },
+   {
+    "name": "ALT",
+    "label": "ALT"
+   },
+   {
+    "name": "AST",
+    "label": "AST"
+   },
+   {
+    "name": "BUN",
+    "label": "BUN"
+   },
+   {
+    "name": "Calcium",
+    "label": "Calcium"
+   },
+   {
+    "name": "Chloride, Blood",
+    "label": "Chloride"
+   },
+   {
+    "name": "Total Cholesterol",
+    "label": "Cholesterol (total)"
+   },
+   {
+    "name": "CO2",
+    "label": "CO2"
+   },
+   {
+    "name": "Creatinine",
+    "label": "Creatinine"
+   },
+   {
+    "name": "EGFR",
+    "label": "EGFR"
+   },
+   {
+    "name": "Glucose, Blood",
+    "label": "Glucose"
+   },
+   {
+    "name": "HDL Cholesterol",
+    "label": "HDL cholesterol"
+   },
+   {
+    "name": "Hematocrit",
+    "label": "Hematocrit"
+   },
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin"
+   },
+   {
+    "name": "Hemoglobin A1c",
+    "label": "Hemoglobin A1c"
+   },
+   {
+    "name": "LDL Cholesterol",
+    "label": "LDL cholesterol"
+   },
+   {
+    "name": "MCV",
+    "label": "MCV"
+   },
+   {
+    "name": "Platelet Count",
+    "label": "Platelets"
+   },
+   {
+    "name": "Potassium, Blood",
+    "label": "Potassium"
+   },
+   {
+    "name": "Total Protein",
+    "label": "Protein (total)"
+   },
+   {
+    "name": "RBC",
+    "label": "RBC"
+   },
+   {
+    "name": "Sodium, Blood",
+    "label": "Sodium"
+   },
+   {
+    "name": "Triglycerides",
+    "label": "Triglycerides"
+   },
+   {
+    "name": "TSH",
+    "label": "TSH"
+   },
+   {
+    "name": "WBC",
+    "label": "WBC"
+   }
+  ],
+  "keyLabs": [
+   "Hemoglobin",
+   "Platelet Count",
+   "WBC",
+   "Creatinine",
+   "ALT",
+   "AST",
+   "Potassium, Blood",
+   "Sodium, Blood"
+  ],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   }
+  ],
+  "conditions": [],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-08-17",
+   "label": "the last 90 days"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 0,
+   "all": 27
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [],
+   "nka": "",
+   "nka_src": "",
+   "empty": "No allergies in the records."
+  },
+  "conditions": {
+   "current": [],
+   "other": [],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin",
+    "unit": "g/dL",
+    "then": {
+     "value": "11.4",
+     "date": "2026-03-14",
+     "flag": "Low",
+     "own": [
+      "report range",
+      "11.7\u201315.5"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-14",
+      11.4,
+      "Low",
+      11.7,
+      15.5,
+      null,
+      "11.4",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Platelet Count",
+    "label": "Platelets",
+    "unit": "Thousand/uL",
+    "then": {
+     "value": "245",
+     "date": "2026-03-14",
+     "flag": null,
+     "own": [
+      "report range",
+      "140\u2013400"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-14",
+      245,
+      null,
+      140,
+      400,
+      null,
+      "245",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "WBC",
+    "label": "WBC",
+    "unit": "Thousand/uL",
+    "then": {
+     "value": "6.1",
+     "date": "2026-03-14",
+     "flag": null,
+     "own": [
+      "report range",
+      "3.8\u201310.8"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-14",
+      6.1,
+      null,
+      3.8,
+      10.8,
+      null,
+      "6.1",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Creatinine",
+    "label": "Creatinine",
+    "unit": "mg/dL",
+    "then": {
+     "value": "1.32",
+     "date": "2026-03-14",
+     "flag": "High",
+     "own": [
+      "report range",
+      "0.5\u20131.05"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-14",
+      1.32,
+      "High",
+      0.5,
+      1.05,
+      null,
+      "1.32",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "ALT",
+    "label": "ALT",
+    "unit": "U/L",
+    "then": {
+     "value": "19",
+     "date": "2026-03-14",
+     "flag": null,
+     "own": [
+      "report range",
+      "6\u201329"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-14",
+      19,
+      null,
+      6,
+      29,
+      null,
+      "19",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "AST",
+    "label": "AST",
+    "unit": "U/L",
+    "then": {
+     "value": "22",
+     "date": "2026-03-14",
+     "flag": null,
+     "own": [
+      "report range",
+      "10\u201335"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-14",
+      22,
+      null,
+      10,
+      35,
+      null,
+      "22",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Potassium, Blood",
+    "label": "Potassium",
+    "unit": "mmol/L",
+    "then": {
+     "value": "4.3",
+     "date": "2026-03-14",
+     "flag": null,
+     "own": [
+      "report range",
+      "3.5\u20135.3"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-14",
+      4.3,
+      null,
+      3.5,
+      5.3,
+      null,
+      "4.3",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Sodium, Blood",
+    "label": "Sodium",
+    "unit": "mmol/L",
+    "then": {
+     "value": "140",
+     "date": "2026-03-14",
+     "flag": null,
+     "own": [
+      "report range",
+      "135\u2013146"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-14",
+      140,
+      null,
+      135,
+      146,
+      null,
+      "140",
+      ""
+     ]
+    ]
+   }
+  ],
+  "medications": [],
+  "family": [],
+  "appointments": [],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "allergies": "As recorded; none listed doesn't mean none.",
+   "trends": "Then: the last result on or before that day. Since: how many results since. High or Low (in red): outside the range on that result's own report. A Then judged against a range other than its row's (its Now's) gives it in its cell (\u201creport range\u201d or \u201csettings range\u201d and its numbers)."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "fit": {
+  "pages": 1,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Aug 17, 2026 \\(the last 90 days\\)) Tj ET\nBT /F2 11 Tf 0.100 0.100 0.100 rg 46.00 680.00 Td (No results since Aug 17, 2026.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 668.00 Td (Allergies \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 663.00 m 566.00 663.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 650.00 Td (No allergies in the records.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 638.00 Td (As recorded; none listed doesn't mean none.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 618.00 Td (Conditions \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 613.00 m 566.00 613.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 600.00 Td (No conditions in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 580.00 Td (Trends since Aug 17, 2026 \\(8\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 575.00 m 566.00 575.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 562.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 162.00 562.00 Td (THEN) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 250.00 562.00 Td (NOW) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 362.00 562.00 Td (CHANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 400.00 562.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 480.00 562.00 Td (NOW'S RANGE) Tj ET\n0.950 0.950 0.950 rg 46.00 524.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 550.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 550.00 Td (11.4 Low  Mar 14) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 539.00 Td (\\(report range) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 528.00 Td (11.7\\22615.5\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 550.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 550.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 550.00 46.00 6.00 re f\n0.660 0.110 0.180 rg 473.50 549.53 m 473.50 550.35 472.83 551.03 472.00 551.03 c 471.17 551.03 470.50 550.35 470.50 549.53 c 470.50 548.70 471.17 548.03 472.00 548.03 c 472.83 548.03 473.50 548.70 473.50 549.53 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 513.00 Td (Platelets \\(Thousand/\\265L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 513.00 Td (245  Mar 14) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 502.00 Td (\\(report range) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 491.00 Td (140\\226400\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 513.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 513.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 513.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 515.42 m 473.50 516.25 472.83 516.92 472.00 516.92 c 471.17 516.92 470.50 516.25 470.50 515.42 c 470.50 514.59 471.17 513.92 472.00 513.92 c 472.83 513.92 473.50 514.59 473.50 515.42 c f\n0.950 0.950 0.950 rg 46.00 450.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 476.00 Td (WBC \\(Thousand/\\265L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 476.00 Td (6.1  Mar 14) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 465.00 Td (\\(report range) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 454.00 Td (3.8\\22610.8\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 476.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 476.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 476.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 477.97 m 473.50 478.80 472.83 479.47 472.00 479.47 c 471.17 479.47 470.50 478.80 470.50 477.97 c 470.50 477.14 471.17 476.47 472.00 476.47 c 472.83 476.47 473.50 477.14 473.50 477.97 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 439.00 Td (Creatinine \\(mg/dL\\)) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 439.00 Td (1.32 High  Mar 14) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 428.00 Td (\\(report range) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 417.00 Td (0.5\\2261.05\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 439.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 439.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 438.75 46.00 5.24 re f\n0.660 0.110 0.180 rg 473.50 446.56 m 473.50 447.39 472.83 448.06 472.00 448.06 c 471.17 448.06 470.50 447.39 470.50 446.56 c 470.50 445.73 471.17 445.06 472.00 445.06 c 472.83 445.06 473.50 445.73 473.50 446.56 c f\n0.950 0.950 0.950 rg 46.00 387.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 402.00 Td (ALT \\(U/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 402.00 Td (19  Mar 14) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 391.00 Td (\\(report range 6\\22629\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 402.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 402.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 402.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 405.39 m 473.50 406.22 472.83 406.89 472.00 406.89 c 471.17 406.89 470.50 406.22 470.50 405.39 c 470.50 404.56 471.17 403.89 472.00 403.89 c 472.83 403.89 473.50 404.56 473.50 405.39 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 376.00 Td (AST \\(U/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 376.00 Td (22  Mar 14) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 365.00 Td (\\(report range) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 354.00 Td (10\\22635\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 376.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 376.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 376.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 378.88 m 473.50 379.71 472.83 380.38 472.00 380.38 c 471.17 380.38 470.50 379.71 470.50 378.88 c 470.50 378.05 471.17 377.38 472.00 377.38 c 472.83 377.38 473.50 378.05 473.50 378.88 c f\n0.950 0.950 0.950 rg 46.00 313.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 339.00 Td (Potassium \\(mmol/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 339.00 Td (4.3  Mar 14) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 328.00 Td (\\(report range) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 317.00 Td (3.5\\2265.3\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 339.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 339.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 339.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 341.67 m 473.50 342.50 472.83 343.17 472.00 343.17 c 471.17 343.17 470.50 342.50 470.50 341.67 c 470.50 340.84 471.17 340.17 472.00 340.17 c 472.83 340.17 473.50 340.84 473.50 341.67 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 302.00 Td (Sodium \\(mmol/L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 302.00 Td (140  Mar 14) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 291.00 Td (\\(report range) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 280.00 Td (135\\226146\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 302.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 302.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 302.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 304.73 m 473.50 305.56 472.83 306.23 472.00 306.23 c 471.17 306.23 470.50 305.56 470.50 304.73 c 470.50 303.90 471.17 303.23 472.00 303.23 c 472.83 303.23 473.50 303.90 473.50 304.73 c f\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 265.00 Td (Then: the last result on or before that day. Since: how many results since. High or Low \\(in red\\): outside the range on that result's own report. A Then judged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 253.00 Td (against a range other than its row's \\(its Now's\\) gives it in its cell \\(\\223report range\\224 or \\223settings range\\224 and its numbers\\).) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 229.00 Td (Current medications \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 224.00 m 566.00 224.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 211.00 Td (No current medications in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 191.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 186.00 m 566.00 186.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 173.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 153.00 Td (Upcoming appointments \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 148.00 m 566.00 148.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 135.00 Td (No upcoming appointments in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 115.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 110.00 m 566.00 110.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 97.00 Td (No questions or notes written down.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

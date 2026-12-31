@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-06-01T08:30:00Z",
+    "Kalium",
+    ">200",
+    "min",
+    "two lines"
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "140",
+    "H",
+    "two lines"
+   ],
+   [
+    "12-05-03",
+    "Kalium",
+    "9 or 90",
+    "H",
+    "normal"
+   ],
+   [
+    "20050804",
+    "CRP",
+    "140",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

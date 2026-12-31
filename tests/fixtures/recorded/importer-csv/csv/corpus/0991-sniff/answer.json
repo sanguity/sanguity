@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-07-01",
+    "Platelet Count",
+    "4,1",
+    "normal",
+    ""
+   ],
+   [
+    "11.05.2001 8.15",
+    "HGB",
+    "1O.2",
+    "high",
+    "a, b; c"
+   ],
+   [
+    "12-Dec-02 8:15 PM",
+    "CRP",
+    "9 or 90",
+    "",
+    "normal"
+   ],
+   [
+    "",
+    "Hemoglobin",
+    "<5",
+    "H",
+    ""
+   ],
+   [
+    "2004-06-04",
+    "HGB",
+    "1O.2",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

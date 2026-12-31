@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-03-12",
+    "Sodium",
+    "12 H",
+    "mL/min/1.73 m2",
+    "normal"
+   ],
+   [
+    "200104010830",
+    "Sodium",
+    "<5",
+    "pg",
+    "normal"
+   ],
+   [
+    "2002-10-11",
+    "Glucose",
+    "4.1",
+    "mIU/L",
+    ""
+   ],
+   [
+    "2002-10-11",
+    "Glucose",
+    "4.1",
+    "mIU/L",
+    ""
+   ],
+   [
+    "2003-04-28 x",
+    "Hemoglobin",
+    "0,500",
+    "x10E3/uL",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "01.08.00",
+    "Creatinine",
+    "12 H",
+    "\u03bcg/L",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "200205130830",
+    "Platelet Count",
+    "0,500",
+    "mmol/L",
+    "normal"
+   ],
+   [
+    "2003-10-17",
+    "",
+    "4,1",
+    "%",
+    "a, b; c"
+   ],
+   [
+    "20040710",
+    "",
+    "negativ",
+    "mm/hr",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

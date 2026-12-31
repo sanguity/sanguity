@@ -1,0 +1,83 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "11.12.2000",
+    "HGB",
+    "18,1 g/dL H",
+    "\u00b5mol/L",
+    "",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "20020201",
+    "CRP",
+    ">200",
+    "U/L",
+    "13.5-17.5",
+    "normal"
+   ],
+   [
+    "",
+    "Hemoglobin",
+    "7.0",
+    "K/uL",
+    "(0-4)",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

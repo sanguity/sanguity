@@ -1,0 +1,145 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-10-12T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:1c97e228cca9b746",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-10-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2000-10-12",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2002-08-12T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:be63da44c056532c",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2002-08-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2002-08-12",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2000-10-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "7.0",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2002-08-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "7.0",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2002-08-12T12:00:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-10-12T12:00:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 1 row with no test name: l.csv line 3.",
+  "Skipped 1 row with a date that couldn't be read: l.csv line 7 ('31/31/2025')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

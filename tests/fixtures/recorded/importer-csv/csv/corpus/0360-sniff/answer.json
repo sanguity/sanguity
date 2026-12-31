@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "Jan 4, 2000",
+    "HGB",
+    "7.0",
+    "",
+    "100"
+   ],
+   [
+    "",
+    "Creatinine",
+    "140",
+    "3.5",
+    "100"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "CRP",
+    "18,1 g/dL H",
+    "",
+    "17,5"
+   ],
+   [
+    "2004-09-12 23:59:59.5",
+    "HGB",
+    "1,250",
+    "",
+    "17,5"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

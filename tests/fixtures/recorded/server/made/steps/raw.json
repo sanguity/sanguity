@@ -1,0 +1,242 @@
+{
+ "problems": [
+  {
+   "type": "Allergy",
+   "name": "No known allergies"
+  }
+ ],
+ "familyHistory": [
+  {
+   "key": "made:father",
+   "relation": "father",
+   "conditions": [
+    {
+     "name": "Made-up condition"
+    }
+   ]
+  }
+ ],
+ "imports": {
+  "1": {
+   "label": "Sanguity data file",
+   "origin": "upload",
+   "format": "sanguity-data",
+   "at": 1794744000,
+   "synced": null
+  },
+  "2": {
+   "label": "Sanguity data file",
+   "origin": "upload",
+   "format": "sanguity-data",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "k": "labitem",
+   "t": "2026-10-01T09:00:00",
+   "title": "Made-up results",
+   "key": "made:results",
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "k": "med",
+   "t": "2026-10-01T09:00:00",
+   "title": "Examplol 10 mg",
+   "key": "made:med",
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "k": "claim",
+   "t": "2026-10-01T09:00:00",
+   "title": "Made-up claim",
+   "key": "made:claim",
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "labitem",
+   "rows": [
+    [
+     "ALT (SGPT)",
+     "20",
+     "U/L",
+     "7-56",
+     ""
+    ],
+    [
+     "Made-up culture",
+     "Detected",
+     "",
+     "Not detected",
+     "A"
+    ]
+   ]
+  }
+ },
+ "labs": [
+  {
+   "name": "ALT (SGPT)",
+   "unit": "U/L",
+   "panel": "Made panel",
+   "key": "made:ALT (SGPT):U/L",
+   "imp": 1,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     20,
+     7,
+     56,
+     "",
+     "",
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "Potassium",
+   "unit": "mmol/L",
+   "panel": "Made panel",
+   "key": "made:Potassium:mmol/L",
+   "imp": 1,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     4.1,
+     3.5,
+     5.1,
+     "",
+     "",
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "Triglycerides",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "key": "made:Triglycerides:mg/dL",
+   "imp": 1,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     100,
+     null,
+     null,
+     "",
+     "",
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "Made-up culture",
+   "unit": "",
+   "panel": "Made panel",
+   "key": "made:Made-up culture:",
+   "txt": [
+    [
+     "2026-10-01T09:00:00",
+     "Detected"
+    ]
+   ],
+   "imp": 1,
+   "pts": []
+  },
+  {
+   "name": "ALT",
+   "unit": "U/L",
+   "panel": null,
+   "key": "made:ALT:U/L",
+   "imp": 2,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     25,
+     7,
+     56,
+     "",
+     "",
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "Potassium",
+   "unit": "mmol/L",
+   "panel": "Made panel",
+   "key": "made:Potassium:mmol/L",
+   "imp": 2,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     4.1,
+     null,
+     null,
+     "",
+     "",
+     ""
+    ]
+   ]
+  },
+  {
+   "name": "Triglycerides",
+   "unit": "U/L",
+   "panel": "Made panel",
+   "key": "made:Triglycerides:U/L",
+   "imp": 2,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     30,
+     null,
+     null,
+     "",
+     "",
+     ""
+    ]
+   ]
+  }
+ ],
+ "costs": [
+  {
+   "id": 3,
+   "d": "2026-10-01",
+   "billed": 1e+308,
+   "paid": 1,
+   "owe": 0,
+   "provider": "Made Clinic"
+  }
+ ],
+ "medEntries": [
+  {
+   "id": 1,
+   "key": "examplol",
+   "own": false,
+   "hidden": true,
+   "by": "recorder",
+   "at": 1794744000,
+   "changed": null,
+   "changed_by": null,
+   "rev": "3fd102027804e038c507"
+  }
+ ],
+ "familyEntries": [
+  {
+   "id": 1,
+   "key": "made:father",
+   "hidden": true,
+   "own": false,
+   "by": "recorder",
+   "at": 1794744000,
+   "changed": null,
+   "changed_by": null,
+   "rev": "f1cfb783f9e89f8b7672"
+  }
+ ]
+}

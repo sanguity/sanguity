@@ -1,0 +1,52 @@
+{
+ "suggestions": [
+  {
+   "key": "e45e5c7eff61308c",
+   "section": "medications",
+   "text": "Fillninety 10 mg tablet",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "8c451fc715a63d44",
+   "section": "medications",
+   "text": "Fillonly 10 mg tablet",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "e3d8f2b07f318d1c",
+   "section": "medications",
+   "text": "Fillsched 5 mg tablet",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "1b5d55928fef7adf",
+   "section": "medications",
+   "text": "Filltwice 20 mg tablet",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

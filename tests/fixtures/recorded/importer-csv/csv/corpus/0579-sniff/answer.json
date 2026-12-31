@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-08-12",
+    "Sodium",
+    "<5",
+    "\u03bcg/L",
+    ""
+   ],
+   [
+    "01.08.2001",
+    "Hemoglobin",
+    "12 H",
+    "x10^3/uL",
+    "normal"
+   ],
+   [
+    "2002-01-12T08:30:00Z",
+    "Kalium",
+    "4,1",
+    "",
+    ""
+   ],
+   [
+    "2003-08-28",
+    "Zorb",
+    "",
+    "mIU/L",
+    "normal"
+   ],
+   [
+    "200407210830",
+    "Creatinine",
+    "negativ",
+    "ng/mL",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

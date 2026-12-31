@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-04-13 14:05+01:00",
+    "Hemoglobin",
+    "12 H",
+    "ok",
+    "two lines"
+   ],
+   [
+    "13/09/01",
+    "Sodium",
+    "1O.2",
+    "min",
+    ""
+   ],
+   [
+    "04-11-02",
+    "HGB",
+    "",
+    "high",
+    ""
+   ],
+   [
+    "2003-01-11",
+    "Glucose",
+    "1O.2",
+    "",
+    "two lines"
+   ],
+   [
+    "200409040830",
+    "Sodium",
+    "1,250",
+    "low",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

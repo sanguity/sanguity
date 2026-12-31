@@ -1,0 +1,62 @@
+{
+ "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+ "zip": {
+  "entries": [
+   [
+    "2026-03-02 Core biopsy report.pdf",
+    {
+     "~bytes": [
+      329,
+      "c96f0e4cb17b63ac16498f7a3f3efbbfe38242dd6215ced55d1130390c452bfa"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2026-04-10 Hospital summary.pdf",
+    {
+     "~bytes": [
+      327,
+      "247f22119a85780d246e9716c4c7a5a398a13ee9af059a75e6e8e8a2d741e293"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ },
+ "asked": {
+  "documents": [
+   "h42XL5pFHaEwUxf-7WdAuQ",
+   "usSKap6Ca9bwqJDqR8pzjg"
+  ],
+  "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+  "zip": {
+   "entries": [
+    [
+     "2026-04-10 Hospital summary.pdf",
+     {
+      "~bytes": [
+       327,
+       "247f22119a85780d246e9716c4c7a5a398a13ee9af059a75e6e8e8a2d741e293"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ],
+    [
+     "2026-03-02 Core biopsy report.pdf",
+     {
+      "~bytes": [
+       329,
+       "c96f0e4cb17b63ac16498f7a3f3efbbfe38242dd6215ced55d1130390c452bfa"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ]
+   ]
+  }
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "20001011",
+    "HGB",
+    "4,1",
+    "abnormal",
+    "a, b; c"
+   ]
+  ],
+  "guess": {}
+ }
+}

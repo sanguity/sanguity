@@ -1,0 +1,385 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2001-06-13T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:99f0a3496a5062a6",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2001-06-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2001-06-13",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2005-03-12T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:943187d390da3f0e",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2005-03-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2005-03-12",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2006-08-01T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:eca4b93d68ed4d05",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2006-08-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2006-08-01",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2007-09-27T14:05:00+01:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:45bf9f5b29e04804",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2007-09-27T14:05:00+01:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2007-09-27",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2010-04-04T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c871da34bc1ce637",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2010-04-04T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2010-04-04",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2012-11-10T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:883684f2211db909",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2012-11-10T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2012-11-10",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2001-06-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "<5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2005-03-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "Positive",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2006-08-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "7.0",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2007-09-27 14:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "4.1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2010-04-04",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "4.1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2012-11-10",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "18,1 g/dL H",
+      "g/dL",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "",
+    "panel": "",
+    "n": 4,
+    "pts": [
+     [
+      "2001-06-13T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "<5",
+      "CSV"
+     ],
+     [
+      "2006-08-01T12:00:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7.0",
+      "CSV"
+     ],
+     [
+      "2007-09-27T14:05:00+01:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ],
+     [
+      "2010-04-04T12:00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (g/dl)",
+    "key": "csv:hemoglobin (g/dl)|g/dL",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2012-11-10T12:00:00",
+      18.1,
+      null,
+      null,
+      "H",
+      "18,1 g/dL H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2005-03-12T12:00:00",
+      "Positive"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: line 18 names the columns again in another order, so it and the 2 rows after it weren't read. Upload them as a file of their own.",
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Skipped 3 rows with a date that couldn't be read: l.csv line 4 ('31/31/2025'), l.csv line 7 ('31/31/2025'), l.csv line 15 ('31/31/2025').",
+  "Skipped 2 rows with no test name: l.csv line 6, l.csv line 12.",
+  "Skipped 1 row repeating the column names: l.csv line 13.",
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 9 ('Positive')."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "10.11.2012",
+    "items": [
+     "11 October 2012, month first",
+     "10 November 2012, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

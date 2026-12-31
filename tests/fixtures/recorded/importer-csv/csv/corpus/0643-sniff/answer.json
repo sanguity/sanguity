@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "13-Aug-00 8:15 PM",
+    "CRP",
+    "5.2 mg/dL",
+    "10^9/L",
+    ""
+   ],
+   [
+    "2001-05-13T08:30:00Z",
+    "CRP",
+    "Positive",
+    "mIU/L",
+    "a, b; c"
+   ],
+   [
+    "2001-05-13T08:30:00Z",
+    "CRP",
+    "Positive",
+    "mIU/L",
+    "a, b; c"
+   ],
+   [
+    "12-May-03 8:15 PM",
+    "HGB",
+    "negativ",
+    "mm/hr",
+    "a, b; c"
+   ],
+   [
+    "13.11.2004 08:30",
+    "HGB",
+    "0,500",
+    "\u03bcg/L",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

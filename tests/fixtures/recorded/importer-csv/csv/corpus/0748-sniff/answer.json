@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "6.28.2000",
+    "Kalium",
+    "9 or 90",
+    "x10E3/uL",
+    "a, b; c"
+   ],
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "7.0",
+    "mEq/L",
+    "two lines"
+   ],
+   [
+    "2002-01-28",
+    "",
+    "0,500",
+    "mg/dL",
+    "a, b; c"
+   ],
+   [
+    "2003-05-23 14h30",
+    "Sodium",
+    "",
+    "mL/min/1.73 m2",
+    "xxxxx"
+   ],
+   [
+    "Apr 11th 2004",
+    "",
+    "1O.2",
+    "",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

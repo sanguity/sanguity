@@ -1,0 +1,88 @@
+{
+ "people": [
+  {
+   "role": "owner",
+   "today": "2026-11-15",
+   "view": {
+    "role": "owner",
+    "only_me": false,
+    "general": {
+     "items": []
+    },
+    "preps": []
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-08-17",
+      "visit": false,
+      "days": 90
+     },
+     "journal": [],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "Made-up culture",
+       "unit": "",
+       "d": "2026-10-01",
+       "value": "Detected",
+       "range": "Not detected",
+       "flag": "Flagged",
+       "words": true,
+       "in": false
+      },
+      {
+       "name": "ALT",
+       "unit": "U/L",
+       "d": "2026-10-01",
+       "value": "25",
+       "range": "7\u201356",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Potassium",
+       "unit": "mmol/L",
+       "d": "2026-10-01",
+       "value": "4.1",
+       "range": "3.5\u20135.1",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Triglycerides",
+       "unit": "mg/dL",
+       "d": "2026-10-01",
+       "value": "100",
+       "range": "",
+       "flag": null,
+       "in": false
+      },
+      {
+       "name": "Triglycerides (U/L)",
+       "unit": "U/L",
+       "d": "2026-10-01",
+       "value": "30",
+       "range": "",
+       "flag": null,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": []
+    }
+   },
+   "offers": {},
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,262 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-01-01T14:30:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Thyroid \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:c5a90df5abca0674",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-01-01T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2000-01-01",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2002-04-01T08:30:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Thyroid \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:b0b9e103f3fb7656",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2002-04-01T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2002-04-01",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2003-12-09T23:59:59",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "CSF panel",
+    "key": "csv:h:b8ccb1ff841b6582",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2003-12-09T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2003-12-09",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2005-12-02T00:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Thyroid \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:44135385db5d389a",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2005-12-02T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2005-12-02",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Hemoglobin",
+    "collected": "2000-01-01 14:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "4",
+      "pg",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Platelet Count",
+    "collected": "2002-04-01 08:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "negativ",
+      "\u00b5mol/L",
+      "<=100",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Creatinine",
+    "collected": "2003-12-09 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "1,250",
+      "x10^3/uL",
+      "<=100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "HGB",
+    "collected": "2005-12-02 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "Positive",
+      "mIU/L",
+      "<=5.1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "pg",
+    "panel": "Thyroid",
+    "n": 1,
+    "pts": [
+     [
+      "2000-01-01T14:30:00",
+      4,
+      null,
+      null,
+      "H",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2002-04-01T08:30:00",
+      "negativ"
+     ],
+     [
+      "2005-12-02T00:00:00",
+      "Positive"
+     ]
+    ]
+   },
+   {
+    "name": "Creatinine (CSF)",
+    "key": "csv:creatinine (csf)|x10^3/uL",
+    "unit": "x10^3/uL",
+    "panel": "CSF panel",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2003-12-09T23:59:59",
+      "1,250"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  },
+  {
+   "~check": "l.csv: the file's other numbers don't settle whether the comma in a number like \"1,250\" groups thousands or is a decimal comma, so they weren't read. A value like that is kept as text, not charted."
+  },
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 4 ('2001-10-13T08:30:00Z'), l.csv line 7 ('13.09.2004 7:05 AM').",
+  "2 values aren't a number, so they were kept as a text result, not charted: l.csv line 5 ('negativ'), l.csv line 8 ('Positive').",
+  "1 value couldn't be read as a number, so it was kept as text, not charted: l.csv line 6 ('1,250')."
+ ],
+ "dates": {
+  "l.csv": {
+   "/": {
+    "sample": "12/09/2003",
+    "items": [
+     "9 December 2003, month first",
+     "12 September 2003, day first"
+    ],
+    "n": 2,
+    "as": "month first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

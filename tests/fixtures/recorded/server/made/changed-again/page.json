@@ -1,0 +1,618 @@
+{
+ "page": {
+  "imports": {},
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "medications": [
+   {
+    "name": "Loggedbetween",
+    "key": "own:6110e5781bcccea6",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2026-09-01",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "",
+      "title": "Loggedbetween",
+      "status": "",
+      "prescriber": null,
+      "sources": [],
+      "ids": [],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2026-09-01",
+    "stop": null,
+    "own": {
+     "id": 2,
+     "key": "own:6110e5781bcccea6",
+     "own": true,
+     "name": "Loggedbetween",
+     "start": "2026-09-01",
+     "by": "recorder",
+     "at": 1793763000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "0eb102fb51d07634903e"
+    }
+   },
+   {
+    "name": "Loggedfirst",
+    "key": "own:303e61cdc4bb86c3",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2026-09-01",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "",
+      "title": "Loggedfirst",
+      "status": "",
+      "prescriber": null,
+      "sources": [],
+      "ids": [],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2026-09-01",
+    "stop": null,
+    "own": {
+     "id": 1,
+     "key": "own:303e61cdc4bb86c3",
+     "own": true,
+     "name": "Loggedfirst",
+     "start": "2026-09-01",
+     "by": "recorder",
+     "at": 1793763000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "bd19561f19d2394bfb04"
+    }
+   },
+   {
+    "name": "Nothingleft",
+    "key": "own:581a22b22de50472",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2026-09-01",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "",
+      "title": "Nothingleft",
+      "status": "",
+      "prescriber": null,
+      "sources": [],
+      "ids": [],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2026-09-01",
+    "stop": null,
+    "own": {
+     "id": 4,
+     "key": "own:581a22b22de50472",
+     "own": true,
+     "name": "Nothingleft",
+     "start": "2026-09-01",
+     "by": "recorder",
+     "at": 1793763000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "76ce2e1740912c632628"
+    }
+   },
+   {
+    "name": "Takenout",
+    "key": "own:e66cb0e4b2b3f4d5",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2026-09-01",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "",
+      "title": "Takenout",
+      "status": "",
+      "prescriber": null,
+      "sources": [],
+      "ids": [],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2026-09-01",
+    "stop": null,
+    "own": {
+     "id": 3,
+     "key": "own:e66cb0e4b2b3f4d5",
+     "own": true,
+     "name": "Takenout",
+     "start": "2026-09-01",
+     "by": "recorder",
+     "at": 1793763000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "94a324583de641a9f2ad"
+    }
+   }
+  ],
+  "reminders": [
+   {
+    "id": 1,
+    "med": "own:303e61cdc4bb86c3",
+    "name": "Loggedfirst",
+    "times": [
+     "10:30"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-11-07",
+    "until": null,
+    "tz": "America/New_York",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-09-01",
+     "taken": [
+      {
+       "strength": "",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793763000,
+    "changed": 1793974800,
+    "changed_by": "recorder",
+    "rev": "2a7a338539c1905e4616"
+   },
+   {
+    "id": 2,
+    "med": "own:6110e5781bcccea6",
+    "name": "Loggedbetween",
+    "times": [
+     "11:00"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-11-07",
+    "until": null,
+    "tz": "America/New_York",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-09-01",
+     "taken": [
+      {
+       "strength": "",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793763000,
+    "changed": 1793974800,
+    "changed_by": "recorder",
+    "rev": "d34bee246647a54f7eef"
+   },
+   {
+    "id": 3,
+    "med": "own:e66cb0e4b2b3f4d5",
+    "name": "Takenout",
+    "times": [
+     "10:30"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-11-06",
+    "until": null,
+    "tz": "America/New_York",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-09-01",
+     "taken": [
+      {
+       "strength": "",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793763000,
+    "changed": 1793974800,
+    "changed_by": "recorder",
+    "rev": "97ead5e47de65ccaacae"
+   },
+   {
+    "id": 4,
+    "med": "own:581a22b22de50472",
+    "name": "Nothingleft",
+    "times": [
+     "12:00"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-11-06",
+    "until": null,
+    "tz": "America/New_York",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-09-01",
+     "taken": [
+      {
+       "strength": "",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793763000,
+    "changed": 1793976600,
+    "changed_by": "recorder",
+    "rev": "792d9dff92da68acf294"
+   },
+   {
+    "id": 5,
+    "med": "own:6110e5781bcccea6",
+    "name": "Loggedbetween",
+    "times": [
+     "08:00"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-10-01",
+    "until": "2026-11-05",
+    "tz": "America/New_York",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-09-01",
+     "taken": [
+      {
+       "strength": "",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793763000,
+    "changed": 1793962800,
+    "changed_by": "recorder",
+    "rev": "c5e2f8aa7ef979085937"
+   },
+   {
+    "id": 6,
+    "med": "own:581a22b22de50472",
+    "name": "Nothingleft",
+    "times": [
+     "08:00"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-10-01",
+    "until": "2026-11-05",
+    "tz": "America/New_York",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-09-01",
+     "taken": [
+      {
+       "strength": "",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793763000,
+    "changed": 1793962800,
+    "changed_by": "recorder",
+    "rev": "bc58fb7d464cdc7b1789"
+   },
+   {
+    "id": 7,
+    "med": "own:303e61cdc4bb86c3",
+    "name": "Loggedfirst",
+    "times": [
+     "08:00"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-10-01",
+    "until": "2026-11-06",
+    "tz": "America/New_York",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-09-01",
+     "taken": [
+      {
+       "strength": "",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793763000,
+    "changed": 1793971800,
+    "changed_by": "recorder",
+    "rev": "917aded581df4a73337e"
+   },
+   {
+    "id": 8,
+    "med": "own:e66cb0e4b2b3f4d5",
+    "name": "Takenout",
+    "times": [
+     "08:00"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-10-01",
+    "until": "2026-11-05",
+    "tz": "America/New_York",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-09-01",
+     "taken": [
+      {
+       "strength": "",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793763000,
+    "changed": 1793974800,
+    "changed_by": "recorder",
+    "rev": "c7308726ff6a7f8cdeb4"
+   },
+   {
+    "id": 9,
+    "med": "own:6110e5781bcccea6",
+    "name": "Loggedbetween",
+    "times": [
+     "09:00"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-11-06",
+    "until": "2026-11-06",
+    "tz": "America/New_York",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-09-01",
+     "taken": [
+      {
+       "strength": "",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793763000,
+    "changed": 1793974800,
+    "changed_by": "recorder",
+    "rev": "9a183cdd308fa9df1877"
+   }
+  ],
+  "doses": [
+   {
+    "id": 1,
+    "med": "own:303e61cdc4bb86c3",
+    "name": "Loggedfirst",
+    "t": "2026-11-06T08:00",
+    "status": "taken",
+    "note": "",
+    "slot": "08:00",
+    "amount": 1.0,
+    "unit": "tablet",
+    "asneeded": false,
+    "tz": "America/New_York",
+    "by": "recorder",
+    "at": 1793970060,
+    "changed": null,
+    "changed_by": null,
+    "rev": "a51c371d89e8df164262"
+   },
+   {
+    "id": 3,
+    "med": "own:6110e5781bcccea6",
+    "name": "Loggedbetween",
+    "t": "2026-11-06T09:00",
+    "status": "taken",
+    "note": "",
+    "slot": "09:00",
+    "amount": 1.0,
+    "unit": "tablet",
+    "asneeded": false,
+    "tz": "America/New_York",
+    "by": "recorder",
+    "at": 1793973660,
+    "changed": null,
+    "changed_by": null,
+    "rev": "4dbb5e3277d0497c35f8"
+   }
+  ],
+  "labNames": {},
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {}
+ },
+ "documents": {
+  "rev": "26.1794195000",
+  "docs": []
+ },
+ "journal": null
+}

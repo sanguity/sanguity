@@ -1,0 +1,288 @@
+{
+ "page": {
+  "imports": {
+   "1": {
+    "label": "Insurance claims spreadsheet (EOB CSV)",
+    "origin": "upload",
+    "format": "claims-csv",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2026-01-14T12:00:00",
+    "k": "claim",
+    "title": "Office visit established patient",
+    "sub": "Dr. Morgan Ellis \u00b7 Insurance",
+    "key": "claims-csv:PX-26-0001",
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-02-03T12:00:00",
+    "k": "claim",
+    "title": "Complete blood count",
+    "sub": "Valley Reference Laboratory \u00b7 Insurance",
+    "key": "claims-csv:PX-26-0002",
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2026-02-17T12:00:00",
+    "k": "claim",
+    "title": "CT chest with contrast",
+    "sub": "Lakeside Imaging Center \u00b7 Insurance \u00b7 denied",
+    "abn": 1,
+    "key": "claims-csv:PX-26-0003",
+    "imp": 1
+   },
+   {
+    "id": 4,
+    "t": "2026-02-20T12:00:00",
+    "k": "rx",
+    "title": "Ondansetron 8mg tablet",
+    "sub": "Pharmacy fill \u00b7 Corner Pharmacy \u00b7 Insurance",
+    "key": "claims-csv:PX-26-0004",
+    "imp": 1
+   },
+   {
+    "id": 5,
+    "t": "2026-03-09T12:00:00",
+    "k": "claim",
+    "title": "Chemo IV infusion first hour",
+    "sub": "Riverbend Infusion Clinic \u00b7 Insurance",
+    "key": "claims-csv:h:3e3c0011e8e151a0",
+    "imp": 1
+   }
+  ],
+  "details": {},
+  "labs": [],
+  "costs": [
+   {
+    "id": 1,
+    "d": "2026-01-14",
+    "ins": "Insurance",
+    "billed": 310.0,
+    "paid": 188.62,
+    "owe": 35.0,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Doctor visits",
+    "prov": "Dr. Morgan Ellis",
+    "title": "Office visit established patient"
+   },
+   {
+    "id": 2,
+    "d": "2026-02-03",
+    "ins": "Insurance",
+    "billed": 200.0,
+    "paid": 92.38,
+    "owe": 17.45,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Lab & pathology",
+    "prov": "Valley Reference Laboratory",
+    "title": "Complete blood count"
+   },
+   {
+    "id": 3,
+    "d": "2026-02-17",
+    "ins": "Insurance",
+    "billed": 1840.0,
+    "paid": 0.0,
+    "owe": 1840.0,
+    "status": "Denied",
+    "kind": "medical",
+    "cat": "Imaging & tests",
+    "prov": "Lakeside Imaging Center",
+    "title": "CT chest with contrast"
+   },
+   {
+    "id": 4,
+    "d": "2026-02-20",
+    "ins": "Insurance",
+    "billed": 64.1,
+    "paid": 54.1,
+    "owe": 10.0,
+    "status": "Paid",
+    "kind": "pharmacy",
+    "cat": "Pharmacy",
+    "prov": "Corner Pharmacy",
+    "title": "Ondansetron 8mg tablet"
+   },
+   {
+    "id": 5,
+    "d": "2026-03-09",
+    "ins": "Insurance",
+    "billed": 980.0,
+    "paid": 784.0,
+    "owe": 196.0,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Chemo, infusions & drugs",
+    "prov": "Riverbend Infusion Clinic",
+    "title": "Chemo IV infusion first hour"
+   }
+  ],
+  "oop": {
+   "payments": [],
+   "claims": [
+    {
+     "id": 1,
+     "key": "claims-csv:PX-26-0001",
+     "owe": 35.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 35.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 2,
+     "key": "claims-csv:PX-26-0002",
+     "owe": 17.45,
+     "by": [],
+     "paid": 0.0,
+     "counted": 17.45,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 3,
+     "key": "claims-csv:PX-26-0003",
+     "owe": 1840.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 1840.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 4,
+     "key": "claims-csv:PX-26-0004",
+     "owe": 10.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 10.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 5,
+     "key": "claims-csv:h:3e3c0011e8e151a0",
+     "owe": 196.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 196.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    }
+   ],
+   "plans": [],
+   "years": [
+    {
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "plan": null,
+     "deductible": null,
+     "oop": null,
+     "familyDeductible": null,
+     "familyOop": null,
+     "towardDeductible": 0.0,
+     "share": 2098.45,
+     "claims": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "noSplit": 5,
+     "insurancePaid": 1119.1,
+     "claimCount": 5,
+     "paid": 0,
+     "premiums": 0,
+     "notPaid": 2098.45,
+     "unpaidShares": 2098.45,
+     "unpaidBills": 0,
+     "hsa": 0,
+     "fsa": 0,
+     "outOfPocket": 2098.45
+    }
+   ],
+   "bills": []
+  },
+  "medications": [
+   {
+    "name": "Ondansetron 8mg tablet",
+    "key": "ondansetron",
+    "rxnorm": [],
+    "spans": [],
+    "changes": [],
+    "fills": [
+     {
+      "t": "2026-02-20",
+      "id": 4,
+      "title": "Ondansetron 8mg tablet",
+      "pharmacy": "Corner Pharmacy",
+      "supply": null,
+      "quantity": null,
+      "void": null
+     }
+    ],
+    "start": "2026-02-20",
+    "stop": null
+   }
+  ],
+  "labNames": {},
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "claim",
+    "insurer": "Insurance",
+    "kind": "Medical",
+    "provider": "Dr. Morgan Ellis",
+    "claimId": "PX-26-0001",
+    "billed": 310.0,
+    "paid": 188.62,
+    "owe": 35.0,
+    "status": "Processed",
+    "lines": [
+     {
+      "date": "2026-01-14",
+      "desc": "Office visit established patient",
+      "code": "99214",
+      "billed": 310.0,
+      "denied": []
+     }
+    ],
+    "visit": {
+     "date": "2026-01-14",
+     "provider": "Dr. Morgan Ellis"
+    }
+   }
+  }
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": []
+ },
+ "journal": null
+}

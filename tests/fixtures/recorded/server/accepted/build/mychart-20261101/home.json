@@ -1,0 +1,238 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "1.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Epic MyChart export",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 13,
+       "kinds": {
+        "document": 1,
+        "imaging": 1,
+        "letter": 1,
+        "message": 1,
+        "stay": 4,
+        "visit": 1
+       },
+       "documents": 1
+      },
+      "range": {
+       "from": "2026-01-10",
+       "to": "2026-06-20"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 13,
+     "documents": 1,
+     "kinds": {
+      "document": 1,
+      "imaging": 1,
+      "letter": 1,
+      "message": 1,
+      "stay": 4,
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-06-20"
+    },
+    "flagged": [
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-05-02T05:00:00-05:00",
+      "day": "2026-05-02",
+      "value": "10.1",
+      "v": 10.1,
+      "flag": "L",
+      "lo": 12,
+      "hi": 16,
+      "edge": "",
+      "range": "12\u201316",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-05-01T05:00:00-05:00",
+      "day": "2026-05-01",
+      "value": "9.8",
+      "v": 9.8,
+      "flag": "L",
+      "lo": 12,
+      "hi": 16,
+      "edge": "",
+      "range": "12\u201316",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Sodium, Blood",
+      "unit": "mmol/L",
+      "t": "2026-03-02T06:00:00-06:00",
+      "day": "2026-03-02",
+      "value": "133",
+      "v": 133,
+      "flag": "L",
+      "lo": 135,
+      "hi": 145,
+      "edge": "",
+      "range": "135\u2013145",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-01-20T09:00:00-06:00",
+      "day": "2026-01-20",
+      "value": "11.6",
+      "v": 11.6,
+      "flag": "L",
+      "lo": 12,
+      "hi": 16,
+      "edge": "",
+      "range": "12\u201316",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-01-10T08:30:00-06:00",
+      "day": "2026-01-10",
+      "value": "11.2",
+      "v": 11.2,
+      "flag": "L",
+      "lo": 12,
+      "hi": 16,
+      "edge": "",
+      "range": "12\u201316",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "epic-mychart",
+   "label": "Epic MyChart export",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "documents/visit1/2026-01-10_Visit_Summary_1.pdf",
+    "letters/example_letters.json",
+    "messages/example_messages.json",
+    "test-results/example_test_results_raw.json",
+    "visit-records/visit.xml"
+   ],
+   "file_count": 5,
+   "counts": {
+    "events": 16,
+    "kinds": {
+     "document": 1,
+     "imaging": 1,
+     "lab": 7,
+     "letter": 1,
+     "message": 1,
+     "stay": 4,
+     "visit": 1
+    },
+    "series": 6,
+    "results": 13,
+    "documents": 1
+   },
+   "range": {
+    "from": "2026-01-10",
+    "to": "2026-06-20"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

@@ -1,0 +1,99 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-08-11T23:59:59",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:95333fa03dd060ac",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-08-11T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2000-08-11",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2000-08-11 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "4.1",
+      "mmol/L",
+      "adult 0-4",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|mmol/L",
+    "unit": "mmol/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-08-11T23:59:59",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: line 4 names the columns again in another order, so it and the 3 rows after it weren't read. Upload them as a file of their own.",
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "1 range couldn't be read, so it isn't used for the flag: l.csv line 2 ('adult 0-4')."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "11.08.2000",
+    "items": [
+     "8 November 2000, month first",
+     "11 August 2000, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

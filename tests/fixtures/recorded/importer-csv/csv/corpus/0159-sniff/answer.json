@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-02-13",
+    "Creatinine",
+    "4.1",
+    "10^9/L",
+    "xxxxx"
+   ],
+   [
+    "May 1",
+    "2001",
+    "",
+    "4.1",
+    "mm/hr"
+   ],
+   [
+    "2002-02-12",
+    "Platelet Count",
+    "4,1",
+    "%",
+    ""
+   ],
+   [
+    "20030701",
+    "Creatinine",
+    "4.1",
+    "10^9/L",
+    "two lines"
+   ],
+   [
+    "Aug 4",
+    "2004",
+    "Kalium",
+    "4,1",
+    "\u00b5mol/L"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

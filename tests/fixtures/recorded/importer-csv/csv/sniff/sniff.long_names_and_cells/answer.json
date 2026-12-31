@@ -1,0 +1,45 @@
+{
+ "l.csv": {
+  "headers": [
+   "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+   "What",
+   "How much"
+  ],
+  "lookup_headers": [
+   "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+   "What",
+   "How much"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "A",
+    "1"
+   ],
+   [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "A",
+    "1"
+   ],
+   [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "A",
+    "1"
+   ],
+   [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "A",
+    "1"
+   ],
+   [
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "A",
+    "1"
+   ]
+  ],
+  "guess": {}
+ }
+}

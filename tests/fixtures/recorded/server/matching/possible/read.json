@@ -1,0 +1,860 @@
+{
+ "sanguity": {
+  "score": 0.9,
+  "cycle off": {
+   "importer": "sanguity",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up",
+    "events": [],
+    "details": {},
+    "costs": [],
+    "labs": [
+     {
+      "key": "there:0",
+      "name": "Value kept",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-05T09:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:1",
+      "name": "Value other",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-06T09:00:00",
+        11.0,
+        null,
+        null,
+        "",
+        "11"
+       ]
+      ]
+     },
+     {
+      "key": "there:2",
+      "name": "Minutes fifteen",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-07T09:15:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:3",
+      "name": "Minutes sixteen",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-08T09:16:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:4",
+      "name": "Offsets fifteen",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-09T14:15:00+00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:5",
+      "name": "Offsets sixteen",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-10T14:16:00+00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:6",
+      "name": "Comparator same",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-11T09:00:00",
+        5.0,
+        null,
+        null,
+        "",
+        "<5"
+       ]
+      ]
+     },
+     {
+      "key": "there:7",
+      "name": "Comparator other",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-12T09:00:00",
+        5.0,
+        null,
+        null,
+        "",
+        "5"
+       ]
+      ]
+     },
+     {
+      "key": "there:8",
+      "name": "Noon",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-13T16:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:9",
+      "name": "Midnight",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-14T16:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:10",
+      "name": "Noon passed",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-18T16:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:11",
+      "name": "Linked",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-15T09:15:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:12",
+      "name": "Decided not",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-16T09:15:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:13",
+      "name": "Undecided",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-17T09:15:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:c0",
+      "name": "Coded one elsewhere",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "1111-1",
+      "pts": [
+       [
+        "2026-02-01T09:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:c1",
+      "name": "Coded two",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "3333-3",
+      "pts": [
+       [
+        "2026-02-02T09:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:f0",
+      "name": "Factor exact",
+      "unit": "g/L",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-03-01T09:00:00",
+        121.0,
+        null,
+        null,
+        "",
+        "121"
+       ]
+      ]
+     },
+     {
+      "key": "there:f1",
+      "name": "Factor off",
+      "unit": "g/L",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-03-02T09:00:00",
+        122.0,
+        null,
+        null,
+        "",
+        "122"
+       ]
+      ]
+     }
+    ]
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "sanguity",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up",
+    "events": [],
+    "details": {},
+    "costs": [],
+    "labs": [
+     {
+      "key": "there:0",
+      "name": "Value kept",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-05T09:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:1",
+      "name": "Value other",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-06T09:00:00",
+        11.0,
+        null,
+        null,
+        "",
+        "11"
+       ]
+      ]
+     },
+     {
+      "key": "there:2",
+      "name": "Minutes fifteen",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-07T09:15:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:3",
+      "name": "Minutes sixteen",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-08T09:16:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:4",
+      "name": "Offsets fifteen",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-09T14:15:00+00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:5",
+      "name": "Offsets sixteen",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-10T14:16:00+00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:6",
+      "name": "Comparator same",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-11T09:00:00",
+        5.0,
+        null,
+        null,
+        "",
+        "<5"
+       ]
+      ]
+     },
+     {
+      "key": "there:7",
+      "name": "Comparator other",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-12T09:00:00",
+        5.0,
+        null,
+        null,
+        "",
+        "5"
+       ]
+      ]
+     },
+     {
+      "key": "there:8",
+      "name": "Noon",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-13T16:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:9",
+      "name": "Midnight",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-14T16:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:10",
+      "name": "Noon passed",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-18T16:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:11",
+      "name": "Linked",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-15T09:15:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:12",
+      "name": "Decided not",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-16T09:15:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:13",
+      "name": "Undecided",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-17T09:15:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:c0",
+      "name": "Coded one elsewhere",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "1111-1",
+      "pts": [
+       [
+        "2026-02-01T09:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:c1",
+      "name": "Coded two",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "3333-3",
+      "pts": [
+       [
+        "2026-02-02T09:00:00",
+        10.0,
+        null,
+        null,
+        "",
+        "10"
+       ]
+      ]
+     },
+     {
+      "key": "there:f0",
+      "name": "Factor exact",
+      "unit": "g/L",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-03-01T09:00:00",
+        121.0,
+        null,
+        null,
+        "",
+        "121"
+       ]
+      ]
+     },
+     {
+      "key": "there:f1",
+      "name": "Factor off",
+      "unit": "g/L",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-03-02T09:00:00",
+        122.0,
+        null,
+        null,
+        "",
+        "122"
+       ]
+      ]
+     }
+    ]
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  }
+ },
+ "csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  }
+ },
+ "fhir": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  }
+ },
+ "payments-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  }
+ }
+}

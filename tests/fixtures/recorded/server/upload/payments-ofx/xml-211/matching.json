@@ -1,0 +1,693 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "payments-ofx",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 3038,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "statement.ofx",
+       "n": 3038
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPD9PRlggT0ZYSEVBREVSPSIyMDAiIFZFUlNJT049IjIxMSIgU0VDVVJJVFk9Ik5PTkUiIE9MREZJTEVVSUQ9Ik5PTkUiIE5FV0ZJTEVVSUQ9Ik5PTkUiPz4KPCEtLSBhIGZpY3Rpb25hbCBzdGF0ZW1lbnQgd3JpdHRlbiBmcm9tIHRoZSBPRlggMi4xLjEgc3BlY2lmaWNhdGlvbiAtLT4KPE9GWD4KICA8U0lHTk9OTVNHU1JTVjE+CiAgICA8U09OUlM+CiAgICAgIDxTVEFUVVM+CiAgICAgICAgPENPREU+MDwvQ09ERT4KICAgICAgICA8U0VWRVJJVFk+SU5GTzwvU0VWRVJJVFk+CiAgICAgIDwvU1RBVFVTPgogICAgICA8RFRTRVJWRVI+MjAyNjEyMDQxMjAwMDAuMDAwWy01OkVTVF08L0RUU0VSVkVSPgogICAgICA8TEFOR1VBR0U+RU5HPC9MQU5HVUFHRT4KICAgICAgPEZJPgogICAgICAgIDxPUkc+RXhhbXBsZSBCYW5rIChmaWN0aW9uYWwpPC9PUkc+CiAgICAgICAgPEZJRD45OTk5OTwvRklEPgogICAgICA8L0ZJPgogICAgPC9TT05SUz4KICA8L1NJR05PTk1TR1NSU1YxPgogIDxCQU5LTVNHU1JTVjE+CiAgICA8U1RNVFRSTlJTPgogICAgICA8VFJOVUlEPjE8L1RSTlVJRD4KICAgICAgPFNUQVRVUz4KICAgICAgICA8Q09ERT4wPC9DT0RFPgogICAgICAgIDxTRVZFUklUWT5JTkZPPC9TRVZFUklUWT4KICAgICAgPC9TVEFUVVM+CiAgICAgIDxTVE1UUlM+CiAgICAgICAgPENVUkRFRj5VU0Q8L0NVUkRFRj4KICAgICAgICA8QkFOS0FDQ1RGUk9NPgogICAgICAgICAgPEJBTktJRD45OTk5OTk5OTk8L0JBTktJRD4KICAgICAgICAgIDxBQ0NUSUQ+MDAwMTIzNDU0NDcxPC9BQ0NUSUQ+CiAgICAgICAgICA8QUNDVFRZUEU+Q0hFQ0tJTkc8L0FDQ1RUWVBFPgogICAgICAgIDwvQkFOS0FDQ1RGUk9NPgogICAgICAgIDxCQU5LVFJBTkxJU1Q+CiAgICAgICAgICA8RFRTVEFSVD4yMDI2MTAwMjwvRFRTVEFSVD4KICAgICAgICAgIDxEVEVORD4yMDI2MTIwMzwvRFRFTkQ+CiAgICAgICAgICA8U1RNVFRSTj4KICAgICAgICAgICAgPFRSTlRZUEU+UE9TPC9UUk5UWVBFPgogICAgICAgICAgICA8RFRQT1NURUQ+MjAyNjEwMDI8L0RUUE9TVEVEPgogICAgICAgICAgICA8VFJOQU1UPi00MC4wMDwvVFJOQU1UPgogICAgICAgICAgICA8RklUSUQ+MjAyNjEwMDIwMDAxPC9GSVRJRD4KICAgICAgICAgICAgPE5BTUU+TEFLRVNJREUgQ0xJTklDIChGSUNUSU9OQUwpPC9OQU1FPgogICAgICAgICAgICA8TUVNTz5Db3BheTwvTUVNTz4KICAgICAgICAgIDwvU1RNVFRSTj4KICAgICAgICAgIDxTVE1UVFJOPgogICAgICAgICAgICA8VFJOVFlQRT5DUkVESVQ8L1RSTlRZUEU+CiAgICAgICAgICAgIDxEVFBPU1RFRD4yMDI2MTAyMDEyMDAwMC4wMDBbLTU6RVNUXTwvRFRQT1NURUQ+CiAgICAgICAgICAgIDxUUk5BTVQ+MTUuMDA8L1RSTkFNVD4KICAgICAgICAgICAgPEZJVElEPjIwMjYxMDIwMDAwMTwvRklUSUQ+CiAgICAgICAgICAgIDxOQU1FPkxBS0VTSURFIENMSU5JQyAoRklDVElPTkFMKTwvTkFNRT4KICAgICAgICAgICAgPE1FTU8+UmVmdW5kIG9mIG92ZXJwYXltZW50PC9NRU1PPgogICAgICAgICAgPC9TVE1UVFJOPgogICAgICAgICAgPFNUTVRUUk4+CiAgICAgICAgICAgIDxUUk5UWVBFPlBPUzwvVFJOVFlQRT4KICAgICAgICAgICAgPERUUE9TVEVEPjIwMjYxMDI1PC9EVFBPU1RFRD4KICAgICAgICAgICAgPFRSTkFNVD4tMTIuNTA8L1RSTkFNVD4KICAgICAgICAgICAgPEZJVElEPjIwMjYxMDI1MDAwMTwvRklUSUQ+CiAgICAgICAgICAgIDxOQU1FPkNPUk5FUiBQSEFSTUFDWSAmYW1wOyBHSUZUUyAoRklDVElPTkFMKTwvTkFNRT4KICAgICAgICAgICAgPE1FTU8+UHJlc2NyaXB0aW9uPC9NRU1PPgogICAgICAgICAgPC9TVE1UVFJOPgogICAgICAgICAgPFNUTVRUUk4+CiAgICAgICAgICAgIDxUUk5UWVBFPlNSVkNIRzwvVFJOVFlQRT4KICAgICAgICAgICAgPERUUE9TVEVEPjIwMjYxMTAxPC9EVFBPU1RFRD4KICAgICAgICAgICAgPFRSTkFNVD4tNS4wMDwvVFJOQU1UPgogICAgICAgICAgICA8RklUSUQ+MjAyNjExMDEwMDAxPC9GSVRJRD4KICAgICAgICAgICAgPE5BTUU+TU9OVEhMWSBTRVJWSUNFIEZFRTwvTkFNRT4KICAgICAgICAgIDwvU1RNVFRSTj4KICAgICAgICAgIDxTVE1UVFJOPgogICAgICAgICAgICA8VFJOVFlQRT5ERUJJVDwvVFJOVFlQRT4KICAgICAgICAgICAgPERUUE9TVEVEPjIwMjYxMjAxPC9EVFBPU1RFRD4KICAgICAgICAgICAgPFRSTkFNVD4tMTQ1MC4wMDwvVFJOQU1UPgogICAgICAgICAgICA8RklUSUQ+MjAyNjEyMDEwMDAxPC9GSVRJRD4KICAgICAgICAgICAgPE5BTUU+TUFQTEUgQ09VUlQgUkVOVEFMUyAoRklDVElPTkFMKTwvTkFNRT4KICAgICAgICAgICAgPE1FTU8+RGVjZW1iZXIgcmVudDwvTUVNTz4KICAgICAgICAgIDwvU1RNVFRSTj4KICAgICAgICAgIDxTVE1UVFJOPgogICAgICAgICAgICA8VFJOVFlQRT5QT1M8L1RSTlRZUEU+CiAgICAgICAgICAgIDxEVFBPU1RFRD4yMDI2MTIwMzwvRFRQT1NURUQ+CiAgICAgICAgICAgIDxUUk5BTVQ+LTYwLjAwPC9UUk5BTVQ+CiAgICAgICAgICAgIDxGSVRJRD4yMDI2MTIwMzAwMDE8L0ZJVElEPgogICAgICAgICAgICA8UEFZRUU+PE5BTUU+TEFLRVNJREUgQ0xJTklDIChGSUNUSU9OQUwpPC9OQU1FPjxBRERSMT4xIExha2UgUm9hZCAoZmljdGlvbmFsKTwvQUREUjE+PENJVFk+U3ByaW5nZmllbGQ8L0NJVFk+PFNUQVRFPlpaPC9TVEFURT48UE9TVEFMQ09ERT4wMDAwMDwvUE9TVEFMQ09ERT48UEhPTkU+NTU1LTAxMDA8L1BIT05FPjwvUEFZRUU+CiAgICAgICAgICAgIDxNRU1PPkZvbGxvdy11cCB2aXNpdDwvTUVNTz4KICAgICAgICAgIDwvU1RNVFRSTj4KICAgICAgICA8L0JBTktUUkFOTElTVD4KICAgICAgICA8TEVER0VSQkFMPgogICAgICAgICAgPEJBTEFNVD4xMDE3LjY3PC9CQUxBTVQ+CiAgICAgICAgICA8RFRBU09GPjIwMjYxMjAzPC9EVEFTT0Y+CiAgICAgICAgPC9MRURHRVJCQUw+CiAgICAgIDwvU1RNVFJTPgogICAgPC9TVE1UVFJOUlM+CiAgPC9CQU5LTVNHU1JTVjE+CjwvT0ZYPgo="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "payments-ofx",
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    }
+   },
+   "watch": null,
+   "paths": [
+    "statement.ofx"
+   ],
+   "people": null
+  },
+  "answers": {
+   "choose": {
+    "whole": [
+     "861fd558e9186efc"
+    ],
+    "words": [
+     "clinic",
+     "pharmacy"
+    ]
+   }
+  },
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "outOfPocket.payments": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": null,
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0
+    },
+    "new": false,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "payments-ofx",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0,
+       "documents": 0
+      },
+      "range": null,
+      "samples": {
+       "events": {},
+       "results": [],
+       "allergies": [],
+       "problems": [],
+       "upcoming": [],
+       "payments": [],
+       "family": []
+      },
+      "duplicates": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0,
+       "changed": {
+        "n": 0,
+        "kinds": {},
+        "items": []
+       },
+       "items": [],
+       "more": 0,
+       "copies": 0,
+       "brings": {},
+       "updates": 0,
+       "updated": [],
+       "older": []
+      },
+      "total": {
+       "events": 0,
+       "kinds": {},
+       "series": 0,
+       "results": 0
+      },
+      "new": false,
+      "possible": [],
+      "labs": [],
+      "lab_targets": [],
+      "units": [],
+      "labs_first": false,
+      "stamp": "0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;schedules.0.0.0;labmaps.0.0;units.0.0.0;rule.6",
+      "choices": {
+       "total": 6,
+       "from": "2026-10-02",
+       "to": "2026-12-03",
+       "lists": [
+        {
+         "key": "whole",
+         "label": "Accounts where every payment is care",
+         "items": [
+          {
+           "name": "861fd558e9186efc",
+           "n": 4,
+           "label": "Checking \u20264471"
+          }
+         ],
+         "more": 0
+        }
+       ],
+       "flags": [],
+       "words": {
+        "label": "Payees with these words",
+        "of": 5,
+        "suggested": [
+         {
+          "word": "clinic",
+          "n": 3
+         },
+         {
+          "word": "pharmacy",
+          "n": 1
+         }
+        ]
+       }
+      }
+     },
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 3038,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "statement.ofx",
+       "n": 3038
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPD9PRlggT0ZYSEVBREVSPSIyMDAiIFZFUlNJT049IjIxMSIgU0VDVVJJVFk9Ik5PTkUiIE9MREZJTEVVSUQ9Ik5PTkUiIE5FV0ZJTEVVSUQ9Ik5PTkUiPz4KPCEtLSBhIGZpY3Rpb25hbCBzdGF0ZW1lbnQgd3JpdHRlbiBmcm9tIHRoZSBPRlggMi4xLjEgc3BlY2lmaWNhdGlvbiAtLT4KPE9GWD4KICA8U0lHTk9OTVNHU1JTVjE+CiAgICA8U09OUlM+CiAgICAgIDxTVEFUVVM+CiAgICAgICAgPENPREU+MDwvQ09ERT4KICAgICAgICA8U0VWRVJJVFk+SU5GTzwvU0VWRVJJVFk+CiAgICAgIDwvU1RBVFVTPgogICAgICA8RFRTRVJWRVI+MjAyNjEyMDQxMjAwMDAuMDAwWy01OkVTVF08L0RUU0VSVkVSPgogICAgICA8TEFOR1VBR0U+RU5HPC9MQU5HVUFHRT4KICAgICAgPEZJPgogICAgICAgIDxPUkc+RXhhbXBsZSBCYW5rIChmaWN0aW9uYWwpPC9PUkc+CiAgICAgICAgPEZJRD45OTk5OTwvRklEPgogICAgICA8L0ZJPgogICAgPC9TT05SUz4KICA8L1NJR05PTk1TR1NSU1YxPgogIDxCQU5LTVNHU1JTVjE+CiAgICA8U1RNVFRSTlJTPgogICAgICA8VFJOVUlEPjE8L1RSTlVJRD4KICAgICAgPFNUQVRVUz4KICAgICAgICA8Q09ERT4wPC9DT0RFPgogICAgICAgIDxTRVZFUklUWT5JTkZPPC9TRVZFUklUWT4KICAgICAgPC9TVEFUVVM+CiAgICAgIDxTVE1UUlM+CiAgICAgICAgPENVUkRFRj5VU0Q8L0NVUkRFRj4KICAgICAgICA8QkFOS0FDQ1RGUk9NPgogICAgICAgICAgPEJBTktJRD45OTk5OTk5OTk8L0JBTktJRD4KICAgICAgICAgIDxBQ0NUSUQ+MDAwMTIzNDU0NDcxPC9BQ0NUSUQ+CiAgICAgICAgICA8QUNDVFRZUEU+Q0hFQ0tJTkc8L0FDQ1RUWVBFPgogICAgICAgIDwvQkFOS0FDQ1RGUk9NPgogICAgICAgIDxCQU5LVFJBTkxJU1Q+CiAgICAgICAgICA8RFRTVEFSVD4yMDI2MTAwMjwvRFRTVEFSVD4KICAgICAgICAgIDxEVEVORD4yMDI2MTIwMzwvRFRFTkQ+CiAgICAgICAgICA8U1RNVFRSTj4KICAgICAgICAgICAgPFRSTlRZUEU+UE9TPC9UUk5UWVBFPgogICAgICAgICAgICA8RFRQT1NURUQ+MjAyNjEwMDI8L0RUUE9TVEVEPgogICAgICAgICAgICA8VFJOQU1UPi00MC4wMDwvVFJOQU1UPgogICAgICAgICAgICA8RklUSUQ+MjAyNjEwMDIwMDAxPC9GSVRJRD4KICAgICAgICAgICAgPE5BTUU+TEFLRVNJREUgQ0xJTklDIChGSUNUSU9OQUwpPC9OQU1FPgogICAgICAgICAgICA8TUVNTz5Db3BheTwvTUVNTz4KICAgICAgICAgIDwvU1RNVFRSTj4KICAgICAgICAgIDxTVE1UVFJOPgogICAgICAgICAgICA8VFJOVFlQRT5DUkVESVQ8L1RSTlRZUEU+CiAgICAgICAgICAgIDxEVFBPU1RFRD4yMDI2MTAyMDEyMDAwMC4wMDBbLTU6RVNUXTwvRFRQT1NURUQ+CiAgICAgICAgICAgIDxUUk5BTVQ+MTUuMDA8L1RSTkFNVD4KICAgICAgICAgICAgPEZJVElEPjIwMjYxMDIwMDAwMTwvRklUSUQ+CiAgICAgICAgICAgIDxOQU1FPkxBS0VTSURFIENMSU5JQyAoRklDVElPTkFMKTwvTkFNRT4KICAgICAgICAgICAgPE1FTU8+UmVmdW5kIG9mIG92ZXJwYXltZW50PC9NRU1PPgogICAgICAgICAgPC9TVE1UVFJOPgogICAgICAgICAgPFNUTVRUUk4+CiAgICAgICAgICAgIDxUUk5UWVBFPlBPUzwvVFJOVFlQRT4KICAgICAgICAgICAgPERUUE9TVEVEPjIwMjYxMDI1PC9EVFBPU1RFRD4KICAgICAgICAgICAgPFRSTkFNVD4tMTIuNTA8L1RSTkFNVD4KICAgICAgICAgICAgPEZJVElEPjIwMjYxMDI1MDAwMTwvRklUSUQ+CiAgICAgICAgICAgIDxOQU1FPkNPUk5FUiBQSEFSTUFDWSAmYW1wOyBHSUZUUyAoRklDVElPTkFMKTwvTkFNRT4KICAgICAgICAgICAgPE1FTU8+UHJlc2NyaXB0aW9uPC9NRU1PPgogICAgICAgICAgPC9TVE1UVFJOPgogICAgICAgICAgPFNUTVRUUk4+CiAgICAgICAgICAgIDxUUk5UWVBFPlNSVkNIRzwvVFJOVFlQRT4KICAgICAgICAgICAgPERUUE9TVEVEPjIwMjYxMTAxPC9EVFBPU1RFRD4KICAgICAgICAgICAgPFRSTkFNVD4tNS4wMDwvVFJOQU1UPgogICAgICAgICAgICA8RklUSUQ+MjAyNjExMDEwMDAxPC9GSVRJRD4KICAgICAgICAgICAgPE5BTUU+TU9OVEhMWSBTRVJWSUNFIEZFRTwvTkFNRT4KICAgICAgICAgIDwvU1RNVFRSTj4KICAgICAgICAgIDxTVE1UVFJOPgogICAgICAgICAgICA8VFJOVFlQRT5ERUJJVDwvVFJOVFlQRT4KICAgICAgICAgICAgPERUUE9TVEVEPjIwMjYxMjAxPC9EVFBPU1RFRD4KICAgICAgICAgICAgPFRSTkFNVD4tMTQ1MC4wMDwvVFJOQU1UPgogICAgICAgICAgICA8RklUSUQ+MjAyNjEyMDEwMDAxPC9GSVRJRD4KICAgICAgICAgICAgPE5BTUU+TUFQTEUgQ09VUlQgUkVOVEFMUyAoRklDVElPTkFMKTwvTkFNRT4KICAgICAgICAgICAgPE1FTU8+RGVjZW1iZXIgcmVudDwvTUVNTz4KICAgICAgICAgIDwvU1RNVFRSTj4KICAgICAgICAgIDxTVE1UVFJOPgogICAgICAgICAgICA8VFJOVFlQRT5QT1M8L1RSTlRZUEU+CiAgICAgICAgICAgIDxEVFBPU1RFRD4yMDI2MTIwMzwvRFRQT1NURUQ+CiAgICAgICAgICAgIDxUUk5BTVQ+LTYwLjAwPC9UUk5BTVQ+CiAgICAgICAgICAgIDxGSVRJRD4yMDI2MTIwMzAwMDE8L0ZJVElEPgogICAgICAgICAgICA8UEFZRUU+PE5BTUU+TEFLRVNJREUgQ0xJTklDIChGSUNUSU9OQUwpPC9OQU1FPjxBRERSMT4xIExha2UgUm9hZCAoZmljdGlvbmFsKTwvQUREUjE+PENJVFk+U3ByaW5nZmllbGQ8L0NJVFk+PFNUQVRFPlpaPC9TVEFURT48UE9TVEFMQ09ERT4wMDAwMDwvUE9TVEFMQ09ERT48UEhPTkU+NTU1LTAxMDA8L1BIT05FPjwvUEFZRUU+CiAgICAgICAgICAgIDxNRU1PPkZvbGxvdy11cCB2aXNpdDwvTUVNTz4KICAgICAgICAgIDwvU1RNVFRSTj4KICAgICAgICA8L0JBTktUUkFOTElTVD4KICAgICAgICA8TEVER0VSQkFMPgogICAgICAgICAgPEJBTEFNVD4xMDE3LjY3PC9CQUxBTVQ+CiAgICAgICAgICA8RFRBU09GPjIwMjYxMjAzPC9EVEFTT0Y+CiAgICAgICAgPC9MRURHRVJCQUw+CiAgICAgIDwvU1RNVFJTPgogICAgPC9TVE1UVFJOUlM+CiAgPC9CQU5LTVNHU1JTVjE+CjwvT0ZYPgo="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "payments-ofx",
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-02",
+       "payee": "LAKESIDE CLINIC (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "Checking \u20264471",
+       "memo": "Copay",
+       "est": false,
+       "key": "payments-ofx:h:8361af6fb7eb6ae6"
+      },
+      {
+       "d": "2026-10-25",
+       "payee": "CORNER PHARMACY & GIFTS (FICTIONAL)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "Checking \u20264471",
+       "memo": "Prescription",
+       "est": false,
+       "key": "payments-ofx:h:89f0c0fb1dc5d135"
+      },
+      {
+       "d": "2026-12-01",
+       "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "Checking \u20264471",
+       "memo": "December rent",
+       "est": false,
+       "key": "payments-ofx:h:393e7d4dcc7b1eaa"
+      },
+      {
+       "d": "2026-12-03",
+       "payee": "LAKESIDE CLINIC (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 60.0,
+       "account": "Checking \u20264471",
+       "memo": "Follow-up visit",
+       "est": false,
+       "key": "payments-ofx:h:03eab0a0e716732e"
+      }
+     ]
+    }
+   },
+   "watch": null,
+   "paths": [
+    "statement.ofx"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "outOfPocket.payments": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 4,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-10-02",
+     "to": "2026-12-03"
+    },
+    "samples": {
+     "events": {},
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [
+      {
+       "t": "2026-12-03",
+       "title": "LAKESIDE CLINIC (FICTIONAL) \u00b7 $60.00"
+      },
+      {
+       "t": "2026-12-01",
+       "title": "MAPLE COURT RENTALS (FICTIONAL) \u00b7 $1,450.00"
+      },
+      {
+       "t": "2026-10-25",
+       "title": "CORNER PHARMACY & GIFTS (FICTIONAL) \u00b7 $12.50"
+      }
+     ],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 4
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "outOfPocket.payments": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

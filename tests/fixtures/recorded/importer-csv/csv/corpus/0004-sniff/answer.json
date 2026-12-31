@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-09-28",
+    "Sodium",
+    "140",
+    "mg/dL",
+    "3.5 - 5.1",
+    ""
+   ],
+   [
+    "Aug 13th 2002",
+    "Platelet Count",
+    "4,1",
+    "mIU/L",
+    "<100",
+    "low"
+   ],
+   [
+    "11-March-03 8:15 PM",
+    "Sodium",
+    "4",
+    "K/uL",
+    "",
+    "normal"
+   ],
+   [
+    "2004-08-11 14:05+01:00",
+    "Hemoglobin",
+    "<5",
+    "pg",
+    "3.5 - 5.1",
+    ""
+   ],
+   [
+    "2005/2/4",
+    "Glucose",
+    "1,250",
+    "mmol/L",
+    "3,5 - 5,1",
+    "H"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,3788 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-05-04T08:00:00",
+      11.2,
+      11.7,
+      15.5,
+      "",
+      "11.2",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-08-04T08:00:00",
+      12.4,
+      11.7,
+      15.5,
+      "",
+      "12.4",
+      ""
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-05-04T08:00:00",
+      71,
+      60,
+      120,
+      "",
+      "71",
+      ""
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-08-04T08:00:00",
+      80,
+      60,
+      120,
+      "",
+      "80",
+      ""
+     ]
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2026-05-04T08:00:00",
+      1.1,
+      0.8,
+      1.2,
+      "",
+      "1.1",
+      ""
+     ]
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2026-08-04T08:00:00",
+      1.2,
+      0.8,
+      1.2,
+      "",
+      "1.2",
+      ""
+     ]
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 4,
+     "body": [
+      "2026-05-04T08:00:00",
+      5.4,
+      4,
+      5.6,
+      "",
+      "5.4",
+      ""
+     ]
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 4,
+     "body": [
+      "2026-08-04T08:00:00",
+      5.6,
+      4,
+      5.6,
+      "",
+      "5.6",
+      ""
+     ]
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 5,
+     "body": [
+      "2026-05-04T08:00:00",
+      1.0,
+      0.7,
+      1.3,
+      "",
+      "1.0",
+      ""
+     ]
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 5,
+     "body": [
+      "2026-08-04T08:00:00",
+      1.1,
+      0.7,
+      1.3,
+      "",
+      "1.1",
+      ""
+     ]
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 6,
+     "body": [
+      "2026-03-02T08:00:00",
+      1.4,
+      null,
+      null,
+      "",
+      "1.4",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Zinc",
+      "unit": "ug/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "INR",
+      "unit": "",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin A1c",
+      "unit": "%",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Creatinine (LOINC 2161-8)",
+      "unit": "g/L",
+      "panel": "",
+      "txt": [],
+      "loinc": "2161-8",
+      "key": "loinc:2161-8"
+     },
+     "key_hash": "f1c4069063c667aaf28cd4a7fccca337"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 1
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 0
+    },
+    {
+     "name": "series",
+     "seq": 6
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/type",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "today": "2026-12-11",
+   "yours": [
+    {
+     "name": "Hemoglobin",
+     "unit": "g/dL",
+     "hint": "Range last time: 11.7\u201315.5 g/dL"
+    },
+    {
+     "name": "Zinc",
+     "unit": "ug/dL",
+     "hint": "Range last time: 60\u2013120 \u00b5g/dL"
+    },
+    {
+     "name": "INR",
+     "unit": "",
+     "hint": "Range last time: 0.8\u20131.2"
+    },
+    {
+     "name": "Hemoglobin A1c",
+     "unit": "%",
+     "hint": "Range last time: 4\u20135.6 %"
+    },
+    {
+     "name": "Creatinine",
+     "unit": "mg/dL",
+     "hint": "Range last time: 0.7\u20131.3 mg/dL"
+    },
+    {
+     "name": "Creatinine (LOINC 2161-8)",
+     "unit": "g/L",
+     "hint": "Unit last time: g/L"
+    }
+   ],
+   "labs": [
+    "Albumin",
+    "Alkaline phosphatase",
+    "ALT",
+    "Amylase",
+    "Antithrombin activity",
+    "AST",
+    "Band neutrophils (%)",
+    "Band neutrophils (absolute)",
+    "Basophils (%)",
+    "Basophils (absolute)",
+    "Bilirubin (total)",
+    "Blasts (%)",
+    "Blasts (absolute)",
+    "BUN",
+    "Calcium",
+    "Chloride",
+    "Cholesterol (total)",
+    "CMV viral load",
+    "CMV viral load (log)",
+    "CO2",
+    "CRP",
+    "D-dimer",
+    "eGFR (CKD-EPI)",
+    "Eosinophils (%)",
+    "Eosinophils (absolute)",
+    "Ferritin",
+    "Fibrinogen",
+    "Glucose",
+    "HDL cholesterol",
+    "Hematocrit",
+    "Hepatitis B surface antigen",
+    "Hepatitis C antibody",
+    "Immature granulocytes (%)",
+    "Immature granulocytes (absolute)",
+    "LD",
+    "LDL cholesterol",
+    "Lipase",
+    "Lymphocytes (%)",
+    "Lymphocytes (absolute)",
+    "Magnesium",
+    "MCH",
+    "MCHC",
+    "MCV",
+    "Metamyelocytes (%)",
+    "Metamyelocytes (absolute)",
+    "Monocytes (%)",
+    "Monocytes (absolute)",
+    "Myelocytes (%)",
+    "Myelocytes (absolute)",
+    "Neutrophils (%)",
+    "Neutrophils (absolute)",
+    "Non-HDL cholesterol",
+    "NRBC",
+    "NRBC (absolute)",
+    "Platelets",
+    "Potassium",
+    "Potassium (random urine)",
+    "Promyelocytes (%)",
+    "Promyelocytes (absolute)",
+    "Protein (total)",
+    "PTT",
+    "RBC",
+    "Segmented neutrophils (%)",
+    "Sodium",
+    "Sodium (random urine)",
+    "Squamous epithelial cells (urine)",
+    "Triglycerides",
+    "TSH",
+    "Vitamin D (25-hydroxy)",
+    "WBC"
+   ],
+   "units": [
+    "mg/dL",
+    "g/dL",
+    "g/L",
+    "mg/L",
+    "\u00b5g/dL",
+    "\u00b5g/L",
+    "ng/mL",
+    "ng/dL",
+    "pg/mL",
+    "mmol/L",
+    "\u00b5mol/L",
+    "nmol/L",
+    "pmol/L",
+    "mEq/L",
+    "U/L",
+    "IU/L",
+    "IU/mL",
+    "mIU/L",
+    "\u00b5IU/mL",
+    "mIU/mL",
+    "%",
+    "K/\u00b5L",
+    "10^3/\u00b5L",
+    "10^6/\u00b5L",
+    "10^9/L",
+    "10^12/L",
+    "cells/\u00b5L",
+    "fL",
+    "pg",
+    "mL/min/1.73 m2",
+    "mg/g",
+    "sec",
+    "mm/h",
+    "copies/mL"
+   ]
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "",
+     "value": "",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [
+    {
+     "row": null,
+     "field": "day",
+     "said": "Choose the day."
+    }
+   ],
+   "said": [],
+   "flags": [],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "30e67052f3143a60",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [
+    {
+     "row": null,
+     "field": "day",
+     "said": "Choose the day."
+    }
+   ],
+   "said": [],
+   "flags": [],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "30e67052f3143a60",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5"
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    }
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "836c0670be287bfc",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11,4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5"
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    }
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "836c0670be287bfc",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "1,250",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [
+    {
+     "row": 0,
+     "field": "value",
+     "said": "It can be read two ways. Type 1250, or 1.25."
+    }
+   ],
+   "said": [],
+   "flags": [],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "ea3aeaa81143adba",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "1,250",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "ea3aeaa81143adba"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Look at what's marked first. Nothing was saved.",
+   "problems": [
+    {
+     "row": 0,
+     "field": "value",
+     "said": "It can be read two ways. Type 1250, or 1.25."
+    }
+   ],
+   "said": [],
+   "flags": [],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "ea3aeaa81143adba",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "114",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin 114 g/dL, above 11.7\u201315.5. Last time it was 12.4 g/dL."
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "high",
+     "flag_said": "High"
+    }
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "af895a2d42d66ce6",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [
+    {
+     "row": 0,
+     "field": "value",
+     "said": "Write the result."
+    }
+   ],
+   "said": [],
+   "flags": [],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "b89b321ad47c8c59",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "",
+     "value": "",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [],
+   "flags": [],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "b591d3d03cdb98f3",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "",
+     "value": "",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "b591d3d03cdb98f3"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "There's nothing to save yet.",
+   "problems": [],
+   "said": [],
+   "flags": [],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "b591d3d03cdb98f3",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:12:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    },
+    {
+     "test": "Zinc",
+     "value": "8O",
+     "unit": "\u00b5g/dL",
+     "low": "60",
+     "high": "120"
+    },
+    {
+     "test": "Quorvelin antibody",
+     "value": "Negative",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [
+    {
+     "row": 1,
+     "field": "value",
+     "said": "This can't be read as a number. Write it like 11.4."
+    }
+   ],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5",
+    "Quorvelin antibody \u201cNegative\u201d, given in words, so not judged. A new name: check that it's written right."
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    },
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 2 results",
+   "can_save": false,
+   "mark": "289c11a090f1be77",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:13:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    },
+    {
+     "test": "Zinc",
+     "value": "8O",
+     "unit": "\u00b5g/dL",
+     "low": "60",
+     "high": "120"
+    },
+    {
+     "test": "Quorvelin antibody",
+     "value": "Negative",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "289c11a090f1be77"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Look at what's marked first. Nothing was saved.",
+   "problems": [
+    {
+     "row": 1,
+     "field": "value",
+     "said": "This can't be read as a number. Write it like 11.4."
+    }
+   ],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5",
+    "Quorvelin antibody \u201cNegative\u201d, given in words, so not judged. A new name: check that it's written right."
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    },
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 2 results",
+   "can_save": false,
+   "mark": "289c11a090f1be77",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:14:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "08:30",
+   "lab": "Quest",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    },
+    {
+     "test": "Zinc",
+     "value": "80",
+     "unit": "\u00b5g/dL",
+     "low": "60",
+     "high": "120"
+    },
+    {
+     "test": "Quorvelin antibody",
+     "value": "Negative",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Wed, Dec 9, 2026, 8:30\u00a0AM, 2 days ago, from Quest",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5",
+    "Zinc 80 \u00b5g/dL, within 60\u2013120",
+    "Quorvelin antibody \u201cNegative\u201d, given in words, so not judged. A new name: check that it's written right."
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    },
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 3 results",
+   "can_save": true,
+   "mark": "35910471da9c3c19",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:15:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "08:30",
+   "lab": "Quest",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    },
+    {
+     "test": "Zinc",
+     "value": "80",
+     "unit": "\u00b5g/dL",
+     "low": "60",
+     "high": "120"
+    },
+    {
+     "test": "Quorvelin antibody",
+     "value": "Negative",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Wed, Dec 9, 2026, 8:30\u00a0AM, 2 days ago, from Quest",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5",
+    "Zinc 80 \u00b5g/dL, within 60\u2013120",
+    "Quorvelin antibody \u201cNegative\u201d, given in words, so not judged. A new name: check that it's written right."
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    },
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 3 results",
+   "can_save": true,
+   "mark": "35910471da9c3c19",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:16:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "08:30",
+   "lab": "Quest",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    },
+    {
+     "test": "Zinc",
+     "value": "80",
+     "unit": "\u00b5g/dL",
+     "low": "60",
+     "high": "120"
+    },
+    {
+     "test": "Quorvelin antibody",
+     "value": "Negative",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "35910471da9c3c19"
+  },
+  "status": 201,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Wed, Dec 9, 2026, 8:30\u00a0AM, 2 days ago, from Quest",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5",
+    "Zinc 80 \u00b5g/dL, within 60\u2013120",
+    "Quorvelin antibody \u201cNegative\u201d, given in words, so not judged. A new name: check that it's written right."
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    },
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "35910471da9c3c19",
+   "import": 2
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:17:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/imports/2/undo",
+  "body": {},
+  "status": 200,
+  "answer": {
+   "id": 2,
+   "name": null,
+   "at": 1797009360,
+   "origin": "manual",
+   "format": "manual",
+   "label": "Typed in",
+   "removal": false,
+   "by": "phone",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "lab": 1
+    },
+    "series": 3,
+    "results": 3,
+    "typed": {
+     "labs": 3
+    },
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "undone",
+   "can_undo": false,
+   "note": null,
+   "undone_at": 1797009420,
+   "undone_by": "phone",
+   "file": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:18:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Zinc",
+     "value": "12",
+     "unit": "furlongs",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Zinc 12 furlongs, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "unit:2c7233a786f68a90",
+     "said": "\u201cZinc\u201d: 1 result in furlongs. Your chart of it is in \u00b5g/dL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "4cef90adafc2ea2c",
+       "said": "Keep them as their own chart, \u201cZinc (furlongs)\u201d",
+       "own": true
+      },
+      {
+       "value": "75e8e36ee06fbd90",
+       "said": "It's the same unit as \u00b5g/dL, written another way",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": false,
+   "mark": "e3bd7abf9a3c5f3d",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:19:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Zinc",
+     "value": "12",
+     "unit": "furlongs",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Zinc 12 furlongs, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "unit:2c7233a786f68a90",
+     "said": "\u201cZinc\u201d: 1 result in furlongs. Your chart of it is in \u00b5g/dL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "4cef90adafc2ea2c",
+       "said": "Keep them as their own chart, \u201cZinc (furlongs)\u201d",
+       "own": true
+      },
+      {
+       "value": "75e8e36ee06fbd90",
+       "said": "It's the same unit as \u00b5g/dL, written another way",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": false,
+   "mark": "e3bd7abf9a3c5f3d",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:20:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Zinc",
+     "value": "12",
+     "unit": "furlongs",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "e3bd7abf9a3c5f3d"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Answer the questions first.",
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Zinc 12 furlongs, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "unit:2c7233a786f68a90",
+     "said": "\u201cZinc\u201d: 1 result in furlongs. Your chart of it is in \u00b5g/dL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "4cef90adafc2ea2c",
+       "said": "Keep them as their own chart, \u201cZinc (furlongs)\u201d",
+       "own": true
+      },
+      {
+       "value": "75e8e36ee06fbd90",
+       "said": "It's the same unit as \u00b5g/dL, written another way",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": false,
+   "mark": "e3bd7abf9a3c5f3d",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:21:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Zinc",
+     "value": "12",
+     "unit": "furlongs",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {
+    "unit:2c7233a786f68a90": "4cef90adafc2ea2c"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Zinc (furlongs) 12 furlongs, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "unit:2c7233a786f68a90",
+     "said": "\u201cZinc\u201d: 1 result in furlongs. Your chart of it is in \u00b5g/dL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "4cef90adafc2ea2c",
+       "said": "Keep them as their own chart, \u201cZinc (furlongs)\u201d",
+       "own": true
+      },
+      {
+       "value": "75e8e36ee06fbd90",
+       "said": "It's the same unit as \u00b5g/dL, written another way",
+       "own": true
+      }
+     ],
+     "picked": "4cef90adafc2ea2c"
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "c7098a4de6b53500",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:22:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Zinc",
+     "value": "12",
+     "unit": "furlongs",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {
+    "unit:2c7233a786f68a90": "75e8e36ee06fbd90"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Zinc 12 furlongs, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "unit:2c7233a786f68a90",
+     "said": "\u201cZinc\u201d: 1 result in furlongs. Your chart of it is in \u00b5g/dL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "4cef90adafc2ea2c",
+       "said": "Keep them as their own chart, \u201cZinc (furlongs)\u201d",
+       "own": true
+      },
+      {
+       "value": "75e8e36ee06fbd90",
+       "said": "It's the same unit as \u00b5g/dL, written another way",
+       "own": true
+      }
+     ],
+     "picked": "75e8e36ee06fbd90"
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "6f3453f588cb27a1",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:23:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5"
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    }
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "836c0670be287bfc",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:24:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "836c0670be287bfc"
+  },
+  "status": 201,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5"
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    }
+   ],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "836c0670be287bfc",
+   "import": 3
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:25:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [],
+   "flags": [],
+   "asks": [
+    {
+     "id": "already:8f8d53625ecf4256",
+     "said": "Save it again?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "leave",
+       "said": "No, leave it out",
+       "own": true
+      },
+      {
+       "value": "again",
+       "said": "Yes, keep both",
+       "own": true
+      }
+     ],
+     "picked": "leave"
+    }
+   ],
+   "already": "Hemoglobin 11.4 g/dL on Dec 9, 2026 is already here.",
+   "button": null,
+   "can_save": false,
+   "mark": "428cf131744f7591",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:26:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [],
+   "flags": [],
+   "asks": [
+    {
+     "id": "already:8f8d53625ecf4256",
+     "said": "Save it again?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "leave",
+       "said": "No, leave it out",
+       "own": true
+      },
+      {
+       "value": "again",
+       "said": "Yes, keep both",
+       "own": true
+      }
+     ],
+     "picked": "leave"
+    }
+   ],
+   "already": "Hemoglobin 11.4 g/dL on Dec 9, 2026 is already here.",
+   "button": null,
+   "can_save": false,
+   "mark": "428cf131744f7591",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:27:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "428cf131744f7591"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "All of this is here already.",
+   "problems": [],
+   "said": [],
+   "flags": [],
+   "asks": [
+    {
+     "id": "already:8f8d53625ecf4256",
+     "said": "Save it again?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "leave",
+       "said": "No, leave it out",
+       "own": true
+      },
+      {
+       "value": "again",
+       "said": "Yes, keep both",
+       "own": true
+      }
+     ],
+     "picked": "leave"
+    }
+   ],
+   "already": "Hemoglobin 11.4 g/dL on Dec 9, 2026 is already here.",
+   "button": null,
+   "can_save": false,
+   "mark": "428cf131744f7591",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:28:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {
+    "already:8f8d53625ecf4256": "again"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5"
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    }
+   ],
+   "asks": [
+    {
+     "id": "already:8f8d53625ecf4256",
+     "said": "Save it again?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "leave",
+       "said": "No, leave it out",
+       "own": true
+      },
+      {
+       "value": "again",
+       "said": "Yes, keep both",
+       "own": true
+      }
+     ],
+     "picked": "again"
+    }
+   ],
+   "already": "Hemoglobin 11.4 g/dL on Dec 9, 2026 is already here. Both will be kept.",
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "227c2329ac56e008",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:29:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {
+    "already:8f8d53625ecf4256": "again"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5"
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    }
+   ],
+   "asks": [
+    {
+     "id": "already:8f8d53625ecf4256",
+     "said": "Save it again?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "leave",
+       "said": "No, leave it out",
+       "own": true
+      },
+      {
+       "value": "again",
+       "said": "Yes, keep both",
+       "own": true
+      }
+     ],
+     "picked": "again"
+    }
+   ],
+   "already": "Hemoglobin 11.4 g/dL on Dec 9, 2026 is already here. Both will be kept.",
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "227c2329ac56e008",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:30:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Hemoglobin",
+     "value": "11.4",
+     "unit": "g/dL",
+     "low": "11.7",
+     "high": "15.5"
+    }
+   ],
+   "answers": {
+    "already:8f8d53625ecf4256": "again"
+   },
+   "save": true,
+   "mark": "227c2329ac56e008"
+  },
+  "status": 201,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin 11.4 g/dL, below 11.7\u201315.5"
+   ],
+   "flags": [
+    null,
+    {
+     "flag": "low",
+     "flag_said": "Low"
+    }
+   ],
+   "asks": [
+    {
+     "id": "already:8f8d53625ecf4256",
+     "said": "Save it again?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "leave",
+       "said": "No, leave it out",
+       "own": true
+      },
+      {
+       "value": "again",
+       "said": "Yes, keep both",
+       "own": true
+      }
+     ],
+     "picked": "again"
+    }
+   ],
+   "already": "Hemoglobin 11.4 g/dL on Dec 9, 2026 is already here. Both will be kept.",
+   "button": null,
+   "can_save": false,
+   "mark": "227c2329ac56e008",
+   "import": 4
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:31:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "a1c",
+     "value": "6,5",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin A1c 6.5, no reference range. No unit: last time it was in %. It starts another chart of this lab."
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "no-unit:dc62b399e2d75d8a",
+     "said": "Last time Hemoglobin A1c was in %. Is this one too?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes, in %",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No unit",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": false,
+   "mark": "ceb7d330af706baf",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:32:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "a1c",
+     "value": "6,5",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin A1c 6.5, no reference range. No unit: last time it was in %. It starts another chart of this lab."
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "no-unit:dc62b399e2d75d8a",
+     "said": "Last time Hemoglobin A1c was in %. Is this one too?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes, in %",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No unit",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": false,
+   "mark": "ceb7d330af706baf",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:33:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "a1c",
+     "value": "6,5",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "ceb7d330af706baf"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Answer the questions first.",
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin A1c 6.5, no reference range. No unit: last time it was in %. It starts another chart of this lab."
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "no-unit:dc62b399e2d75d8a",
+     "said": "Last time Hemoglobin A1c was in %. Is this one too?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes, in %",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No unit",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": false,
+   "mark": "ceb7d330af706baf",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:34:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "a1c",
+     "value": "6,5",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {
+    "no-unit:dc62b399e2d75d8a": "yes"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin A1c 6.5 %, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "no-unit:dc62b399e2d75d8a",
+     "said": "Last time Hemoglobin A1c was in %. Is this one too?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes, in %",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No unit",
+       "own": true
+      }
+     ],
+     "picked": "yes"
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "6c14d65399efdbca",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:35:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "a1c",
+     "value": "6,5",
+     "unit": "",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {
+    "no-unit:dc62b399e2d75d8a": "no"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Hemoglobin A1c 6.5, no reference range. No unit: last time it was in %. It starts another chart of this lab."
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "no-unit:dc62b399e2d75d8a",
+     "said": "Last time Hemoglobin A1c was in %. Is this one too?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "yes",
+       "said": "Yes, in %",
+       "own": true
+      },
+      {
+       "value": "no",
+       "said": "No unit",
+       "own": true
+      }
+     ],
+     "picked": "no"
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "a25bbf96a8d6fae3",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:36:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Creatinine",
+     "value": "1.1",
+     "unit": "g/L",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Creatinine 1.1 g/L, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "lab:fa3f1edabc124ec4",
+     "said": "You have more than one lab called \u201cCreatinine\u201d. Which one is it?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "b5cc589be006d80a0a099464dde2",
+       "said": "Creatinine: 1.1 mg/dL, Aug 4, 2026",
+       "own": true
+      },
+      {
+       "value": "29f20bb81a750b6eecc69464dde2",
+       "said": "Creatinine: 1.4 g/L, Mar 2, 2026",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": false,
+   "mark": "5a7642a39c183091",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:37:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Creatinine",
+     "value": "1.1",
+     "unit": "g/L",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Creatinine 1.1 g/L, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "lab:fa3f1edabc124ec4",
+     "said": "You have more than one lab called \u201cCreatinine\u201d. Which one is it?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "b5cc589be006d80a0a099464dde2",
+       "said": "Creatinine: 1.1 mg/dL, Aug 4, 2026",
+       "own": true
+      },
+      {
+       "value": "29f20bb81a750b6eecc69464dde2",
+       "said": "Creatinine: 1.4 g/L, Mar 2, 2026",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": false,
+   "mark": "5a7642a39c183091",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:38:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Creatinine",
+     "value": "1.1",
+     "unit": "g/L",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "5a7642a39c183091"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Answer the questions first.",
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Creatinine 1.1 g/L, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "lab:fa3f1edabc124ec4",
+     "said": "You have more than one lab called \u201cCreatinine\u201d. Which one is it?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "b5cc589be006d80a0a099464dde2",
+       "said": "Creatinine: 1.1 mg/dL, Aug 4, 2026",
+       "own": true
+      },
+      {
+       "value": "29f20bb81a750b6eecc69464dde2",
+       "said": "Creatinine: 1.4 g/L, Mar 2, 2026",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": false,
+   "mark": "5a7642a39c183091",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:39:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Creatinine",
+     "value": "1.1",
+     "unit": "g/L",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {
+    "lab:fa3f1edabc124ec4": "b5cc589be006d80a0a099464dde2"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Creatinine 1.1 g/L, no reference range. Last time it was 1.1 mg/dL."
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "lab:fa3f1edabc124ec4",
+     "said": "You have more than one lab called \u201cCreatinine\u201d. Which one is it?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "b5cc589be006d80a0a099464dde2",
+       "said": "Creatinine: 1.1 mg/dL, Aug 4, 2026",
+       "own": true
+      },
+      {
+       "value": "29f20bb81a750b6eecc69464dde2",
+       "said": "Creatinine: 1.4 g/L, Mar 2, 2026",
+       "own": true
+      }
+     ],
+     "picked": "b5cc589be006d80a0a099464dde2"
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "85e66ad793af9a86",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:40:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Creatinine",
+     "value": "1.1",
+     "unit": "g/L",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {
+    "lab:fa3f1edabc124ec4": "29f20bb81a750b6eecc69464dde2"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Creatinine (LOINC 2161-8) 1.1 g/L, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [
+    {
+     "id": "lab:fa3f1edabc124ec4",
+     "said": "You have more than one lab called \u201cCreatinine\u201d. Which one is it?",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "b5cc589be006d80a0a099464dde2",
+       "said": "Creatinine: 1.1 mg/dL, Aug 4, 2026",
+       "own": true
+      },
+      {
+       "value": "29f20bb81a750b6eecc69464dde2",
+       "said": "Creatinine: 1.4 g/L, Mar 2, 2026",
+       "own": true
+      }
+     ],
+     "picked": "29f20bb81a750b6eecc69464dde2"
+    }
+   ],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "e2fefeeec9c03146",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:41:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "visit",
+   "day": "2026-12-09",
+   "time": "",
+   "title": "Checkup",
+   "who": "Dr. Ada Quorvane",
+   "where": "Riverbend Clinic",
+   "dx": "Low iron",
+   "note": "Come back in May.\nBring the tablets.",
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Checkup",
+    "With: Dr. Ada Quorvane",
+    "At: Riverbend Clinic",
+    "Diagnosis: Low iron",
+    "Note: Come back in May. Bring the tablets."
+   ],
+   "flags": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save this visit",
+   "can_save": true,
+   "mark": "24e14ad0d4168ba2",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:42:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "visit",
+   "day": "2026-12-09",
+   "time": "",
+   "title": "Checkup",
+   "who": "Dr. Ada Quorvane",
+   "where": "",
+   "dx": "",
+   "note": "Come back in May.",
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Checkup",
+    "With: Dr. Ada Quorvane",
+    "Note: Come back in May."
+   ],
+   "flags": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save this visit",
+   "can_save": true,
+   "mark": "ba09ec34196cc435",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:43:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "visit",
+   "day": "2026-12-09",
+   "time": "",
+   "title": "Checkup",
+   "who": "Dr. Ada Quorvane",
+   "where": "",
+   "dx": "",
+   "note": "Come back in May.",
+   "answers": {},
+   "save": true,
+   "mark": "ba09ec34196cc435"
+  },
+  "status": 201,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago",
+    "Checkup",
+    "With: Dr. Ada Quorvane",
+    "Note: Come back in May."
+   ],
+   "flags": [
+    null,
+    null,
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "ba09ec34196cc435",
+   "import": 5
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:44:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/imports/5/undo",
+  "body": {},
+  "status": 200,
+  "answer": {
+   "id": 5,
+   "name": null,
+   "at": 1797010980,
+   "origin": "manual",
+   "format": "manual",
+   "label": "Typed in",
+   "removal": false,
+   "by": "phone",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "visit": 1
+    },
+    "series": 0,
+    "results": 0,
+    "typed": {
+     "visit": 1
+    },
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "undone",
+   "can_undo": false,
+   "note": null,
+   "undone_at": 1797011040,
+   "undone_by": "phone",
+   "file": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:45:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "visit",
+   "day": "2026-12-09",
+   "time": "",
+   "title": "",
+   "who": "",
+   "where": "",
+   "dx": "",
+   "note": "",
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [],
+   "flags": [],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "b591d3d03cdb98f3",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:46:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "visit",
+   "day": "2026-12-09",
+   "time": "",
+   "title": "",
+   "who": "",
+   "where": "",
+   "dx": "",
+   "note": "",
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [],
+   "flags": [],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "b591d3d03cdb98f3",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:47:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "visit",
+   "day": "2026-12-09",
+   "time": "",
+   "title": "",
+   "who": "",
+   "where": "",
+   "dx": "",
+   "note": "",
+   "answers": {},
+   "save": true,
+   "mark": "b591d3d03cdb98f3"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Look at what's marked first. Nothing was saved.",
+   "problems": [
+    {
+     "row": null,
+     "field": "title",
+     "said": "Write what the visit was for, or who it was with."
+    }
+   ],
+   "said": [],
+   "flags": [],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "f02baab3ab683702",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:48:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-10",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Zinc",
+     "value": "90",
+     "unit": "\u00b5g/dL",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 10, 2026, yesterday",
+    "Zinc 90 \u00b5g/dL, no reference range"
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "a50f1a8e543e4297",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:49:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797009840,
+     "origin": "manual",
+     "format": "manual",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": {
+      "counts": {
+       "events": 1,
+       "kinds": {
+        "lab": 1
+       },
+       "series": 1,
+       "results": 1,
+       "typed": {
+        "labs": 1
+       },
+       "documents": 0
+      }
+     },
+     "name": null,
+     "created_by": 1
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "at": 1797010200,
+     "origin": "manual",
+     "format": "manual",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": {
+      "counts": {
+       "events": 1,
+       "kinds": {
+        "lab": 1
+       },
+       "series": 1,
+       "results": 1,
+       "typed": {
+        "labs": 1
+       },
+       "documents": 0
+      }
+     },
+     "name": null,
+     "created_by": 1
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "at": 1797011340,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 8,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-05-04T08:00:00",
+      11.2,
+      11.7,
+      15.5,
+      "",
+      "11.2",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-08-04T08:00:00",
+      12.4,
+      11.7,
+      15.5,
+      "",
+      "12.4",
+      ""
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-05-04T08:00:00",
+      71,
+      60,
+      120,
+      "",
+      "71",
+      ""
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-08-04T08:00:00",
+      80,
+      60,
+      120,
+      "",
+      "80",
+      ""
+     ]
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2026-05-04T08:00:00",
+      1.1,
+      0.8,
+      1.2,
+      "",
+      "1.1",
+      ""
+     ]
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2026-08-04T08:00:00",
+      1.2,
+      0.8,
+      1.2,
+      "",
+      "1.2",
+      ""
+     ]
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 4,
+     "body": [
+      "2026-05-04T08:00:00",
+      5.4,
+      4,
+      5.6,
+      "",
+      "5.4",
+      ""
+     ]
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 4,
+     "body": [
+      "2026-08-04T08:00:00",
+      5.6,
+      4,
+      5.6,
+      "",
+      "5.6",
+      ""
+     ]
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 5,
+     "body": [
+      "2026-05-04T08:00:00",
+      1.0,
+      0.7,
+      1.3,
+      "",
+      "1.0",
+      ""
+     ]
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 5,
+     "body": [
+      "2026-08-04T08:00:00",
+      1.1,
+      0.7,
+      1.3,
+      "",
+      "1.1",
+      ""
+     ]
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 6,
+     "body": [
+      "2026-03-02T08:00:00",
+      1.4,
+      null,
+      null,
+      "",
+      "1.4",
+      ""
+     ]
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 10,
+     "body": [
+      "2026-12-09T12:00:00",
+      11.4,
+      11.7,
+      15.5,
+      "L",
+      "11.4",
+      "Typed in"
+     ]
+    },
+    {
+     "id": 13,
+     "profile_id": 1,
+     "import_id": 4,
+     "series_id": 11,
+     "body": [
+      "2026-12-09T12:00:00",
+      11.4,
+      11.7,
+      15.5,
+      "L",
+      "11.4",
+      "Typed in"
+     ]
+    },
+    {
+     "id": 14,
+     "profile_id": 1,
+     "import_id": 6,
+     "series_id": 12,
+     "body": [
+      "2026-12-10T08:00:00",
+      91,
+      60,
+      120,
+      "",
+      "91",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Zinc",
+      "unit": "ug/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "INR",
+      "unit": "",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin A1c",
+      "unit": "%",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Creatinine (LOINC 2161-8)",
+      "unit": "g/L",
+      "panel": "",
+      "txt": [],
+      "loinc": "2161-8",
+      "key": "loinc:2161-8"
+     },
+     "key_hash": "f1c4069063c667aaf28cd4a7fccca337"
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "name": "Hemoglobin",
+      "key": "loinc:718-7",
+      "unit": "g/dL",
+      "panel": "",
+      "n": 1,
+      "txt": []
+     },
+     "key_hash": "fbea75be77b2174af6ca77254d912463"
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 4,
+     "body": {
+      "name": "Hemoglobin",
+      "key": "loinc:718-7",
+      "unit": "g/dL",
+      "panel": "",
+      "n": 1,
+      "txt": []
+     },
+     "key_hash": "fbea75be77b2174af6ca77254d912463"
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 6,
+     "body": {
+      "name": "Zinc",
+      "unit": "ug/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 6
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 9
+    },
+    {
+     "name": "series",
+     "seq": 12
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:50:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-10",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Zinc",
+     "value": "90",
+     "unit": "\u00b5g/dL",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "a50f1a8e543e4297"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Your records changed just now, so what would be saved did too. Read it again, then save. Nothing was saved.",
+   "problems": [],
+   "said": [
+    "Dec 10, 2026, yesterday",
+    "Zinc 90 \u00b5g/dL, no reference range. That day has another already: 91 \u00b5g/dL."
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "ad3ba636868751d9",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:51:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-10",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Zinc",
+     "value": "90",
+     "unit": "\u00b5g/dL",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 10, 2026, yesterday",
+    "Zinc 90 \u00b5g/dL, no reference range. That day has another already: 91 \u00b5g/dL."
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "ad3ba636868751d9",
+   "import": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:52:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-10",
+   "time": "",
+   "lab": "",
+   "rows": [
+    {
+     "test": "Zinc",
+     "value": "90",
+     "unit": "\u00b5g/dL",
+     "low": "",
+     "high": ""
+    }
+   ],
+   "answers": {},
+   "save": true,
+   "mark": "ad3ba636868751d9"
+  },
+  "status": 201,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 10, 2026, yesterday",
+    "Zinc 90 \u00b5g/dL, no reference range. That day has another already: 91 \u00b5g/dL."
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": null,
+   "can_save": false,
+   "mark": "ad3ba636868751d9",
+   "import": 7
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:53:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/type",
+  "body": {
+   "kind": "labs",
+   "day": "2026-12-09",
+   "time": "",
+   "lab": "Bartholomew-Featherstonehaugh Laboratories",
+   "rows": [
+    {
+     "test": "Bartholomewin-Featherstonehaugh antibodies, immunoglobulin G, quantitative, by immunoassay",
+     "value": "2.9",
+     "unit": "nanomol/min/mg protein",
+     "low": "1.5",
+     "high": "3.5"
+    }
+   ],
+   "answers": {}
+  },
+  "status": 200,
+  "answer": {
+   "problems": [],
+   "said": [
+    "Dec 9, 2026, 2 days ago, from Bartholomew-Featherstonehaugh Laboratories",
+    "Bartholomewin-Featherstonehaugh antibodies, immunoglobulin G, quantitative, by immunoassay 2.9 nanomol/min/mg protein, within 1.5\u20133.5. A new name: check that it's written right."
+   ],
+   "flags": [
+    null,
+    null
+   ],
+   "asks": [],
+   "already": null,
+   "button": "Save 1 result",
+   "can_save": true,
+   "mark": "258f3b8a191f3611",
+   "import": null
+  },
+  "reminders": null
+ }
+]

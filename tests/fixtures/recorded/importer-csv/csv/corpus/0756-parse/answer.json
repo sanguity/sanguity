@@ -1,0 +1,639 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2002-04-04T23:59:59",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "CSF panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:2943aef2fb4d61cc",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2002-04-04T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2002-04-04",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2003-02-01T14:30:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "5 \u00b7 normal",
+    "key": "csv:h:4edc0bfdfc637d54",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2003-02-01T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "5",
+    "key": "csv:labday:2003-02-01",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2005-07-04T08:30:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Lipid panel",
+    "key": "csv:h:ef4d88b8165112e9",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2005-07-04T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2005-07-04",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2011-04-11T00:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "CMP",
+    "key": "csv:h:050e39609a99f9d0",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2011-04-11T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP",
+    "key": "csv:labday:2011-04-11",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2012-04-01T07:05:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "CSF panel",
+    "key": "csv:h:bd9f866b21f0cf4e",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2012-04-01T07:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2012-04-01",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2013-03-11T08:15:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "5 \u00b7 normal",
+    "key": "csv:h:fde028efeaaae63f",
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2013-03-11T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "5",
+    "key": "csv:labday:2013-03-11",
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2014-12-28T08:15:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ddfb04b3e42ea031",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2014-12-28T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2014-12-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2016-01-04T00:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Thyroid",
+    "key": "csv:h:6145b89ecf608513",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2016-01-04T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2016-01-04",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 17,
+    "t": "2017-03-04T00:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Lipid panel",
+    "key": "csv:h:da12ffa5598ef0a7",
+    "hidden": 1
+   },
+   {
+    "id": 18,
+    "t": "2017-03-04T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2017-03-04",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Zorb",
+    "collected": "2002-04-04 23:59",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "12 H",
+      "g/dL",
+      "3.5 - 100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "5",
+    "name": "Zorb",
+    "collected": "2003-02-01 14:30",
+    "lab": "normal",
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "4,1",
+      "mg/dL",
+      "3 - 5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Glucose",
+    "collected": "2005-07-04 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "4.1",
+      "mIU/L",
+      "10 - 5.1",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "CMP",
+    "name": "Glucose",
+    "collected": "2011-04-11 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "7.0",
+      "mL/min/1.73 m2",
+      "3.5 - 100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Kalium",
+    "collected": "2012-04-01 07:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "<5",
+      "mg/dL",
+      "10 - 5.1",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "5",
+    "name": "Creatinine",
+    "collected": "2013-03-11 08:15",
+    "lab": "normal",
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "Positive",
+      "mEq/L",
+      "3 - 5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2014-12-28 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      ">200",
+      "mmol/L",
+      "3.5 - 100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Platelet Count",
+    "collected": "2016-01-04 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      ">200",
+      "mg/dL",
+      "3.5 - 100",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "17": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Zorb",
+    "collected": "2017-03-04 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "1,250",
+      "mEq/L",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "mg/dL",
+    "panel": "CSF panel",
+    "n": 1,
+    "pts": [
+     [
+      "2012-04-01T07:05:00",
+      5,
+      10,
+      5.1,
+      "L",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "mg/dL",
+    "panel": "Thyroid",
+    "n": 1,
+    "pts": [
+     [
+      "2016-01-04T00:00:00",
+      200,
+      3.5,
+      100,
+      "L",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3|mIU/L",
+    "unit": "mIU/L",
+    "panel": "Lipid panel",
+    "n": 1,
+    "pts": [
+     [
+      "2005-07-04T08:30:00",
+      4.1,
+      10,
+      5.1,
+      "H",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Potassium, Blood (ml/min/1.73m2)",
+    "key": "loinc:2823-3|mL/min/1.73 m2",
+    "unit": "mL/min/1.73 m2",
+    "panel": "CMP",
+    "n": 1,
+    "pts": [
+     [
+      "2011-04-11T00:00:00",
+      7.0,
+      3.5,
+      100,
+      "",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Potassium, Blood (mmol/l)",
+    "key": "loinc:2823-3|mmol/L",
+    "unit": "mmol/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2014-12-28T08:15:00",
+      200,
+      3.5,
+      100,
+      "H",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|g/dL",
+    "unit": "g/dL",
+    "panel": "CSF panel",
+    "n": 1,
+    "pts": [
+     [
+      "2002-04-04T23:59:59",
+      12,
+      3.5,
+      100,
+      "H",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb (meq/l)",
+    "key": "csv:zorb (meq/l)|mEq/L",
+    "unit": "mEq/L",
+    "panel": "Lipid panel",
+    "n": 1,
+    "pts": [
+     [
+      "2017-03-04T00:00:00",
+      1250,
+      null,
+      null,
+      "",
+      "1,250",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb (mg/dl)",
+    "key": "loinc:CMP + UA",
+    "unit": "mg/dL",
+    "panel": "5",
+    "n": 1,
+    "pts": [
+     [
+      "2003-02-01T14:30:00",
+      4.1,
+      3,
+      5,
+      "",
+      "4,1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine (LOINC CBC)",
+    "key": "loinc:CBC",
+    "unit": "mEq/L",
+    "panel": "5",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2013-03-11T08:15:00",
+      "Positive"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03-04-2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  {
+   "~check": "l.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  },
+  "Left out 1 result that appeared twice (same test, date and value).",
+  "Skipped 3 rows with a date that couldn't be read: l.csv line 2 ('12-Nov-00 8:15 PM'), l.csv line 8 ('20061204'), l.csv line 10 ('11-01-2008').",
+  "Skipped 2 rows with no value: l.csv line 3, l.csv line 21.",
+  "Skipped 2 rows with no date: l.csv line 6, l.csv line 9.",
+  "Skipped 3 rows with no test name: l.csv line 11, l.csv line 12, l.csv line 18.",
+  "Skipped 1 row repeating the column names: l.csv line 22.",
+  "2 values aren't a number, so they were kept as a text result, not charted: l.csv line 15 ('Positive'), l.csv line 16 ('Positive')."
+ ],
+ "dates": {
+  "l.csv": {
+   "-": {
+    "sample": "11-01-2008",
+    "items": [
+     "1 November 2008, month first",
+     "11 January 2008, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   },
+   ".": {
+    "sample": "04.07.2005",
+    "items": [
+     "7 April 2005, month first",
+     "4 July 2005, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   },
+   "/": {
+    "sample": "4/11/2001",
+    "items": [
+     "11 April 2001, month first",
+     "4 November 2001, day first"
+    ],
+    "n": 1,
+    "as": "month first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

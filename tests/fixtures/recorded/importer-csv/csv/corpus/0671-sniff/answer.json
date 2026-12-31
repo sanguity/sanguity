@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "11-11-2000",
+    "Sodium",
+    "4.1",
+    "mL/min/1.73 m2",
+    ""
+   ],
+   [
+    "12.02.2001 x",
+    "Kalium",
+    ">200",
+    "mg/dL",
+    "normal"
+   ],
+   [
+    "2002-06-04 x",
+    "",
+    "<5",
+    "g/dL",
+    "xxxxx"
+   ],
+   [
+    "",
+    "Glucose",
+    "4.1",
+    "mg/dL",
+    ""
+   ],
+   [
+    "10-11-2004",
+    "HGB",
+    "9 or 90",
+    "K/uL",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

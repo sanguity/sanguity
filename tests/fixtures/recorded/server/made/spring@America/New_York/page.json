@@ -1,0 +1,608 @@
+{
+ "page": {
+  "problems": [
+   {
+    "name": "Essential hypertension",
+    "type": "Problem",
+    "date": "2025-01-15",
+    "status": "Active",
+    "src": "Maple Grove Clinic",
+    "code": "38341003",
+    "system": "SNOMED CT",
+    "key": "ccda:2.16.840.1.113883.19.5.99999.40^PRB-4001"
+   },
+   {
+    "name": "Iron deficiency anemia, unspecified",
+    "type": "Diagnosis",
+    "date": "2026-03-02",
+    "status": "Resolved",
+    "src": "Maple Grove Clinic",
+    "code": "D50.9",
+    "system": "ICD-10-CM",
+    "key": "ccda:h:bcaf5271ef856cf0"
+   },
+   {
+    "name": "Allergy: Penicillin G (Hives)",
+    "type": "Allergy",
+    "date": "2010-01-01",
+    "status": "Active",
+    "src": "Maple Grove Clinic",
+    "substance": "Penicillin G",
+    "reactions": [
+     "Hives"
+    ],
+    "code": "7980",
+    "system": "RxNorm",
+    "key": "ccda:h:289d80756076a7f4"
+   }
+  ],
+  "clinicWeights": [
+   [
+    "2026-03-02T09:18:00-05:00",
+    176.4,
+    "Maple Grove Clinic"
+   ]
+  ],
+  "imports": {
+   "1": {
+    "label": "C-CDA health summary (XML)",
+    "origin": "upload",
+    "format": "ccda",
+    "at": 1773027000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-01-15T12:00:00",
+    "k": "med",
+    "title": "Lisinopril 10 MG Oral Tablet",
+    "sub": "Take 1 tablet by mouth once daily \u00b7 Active",
+    "key": "ccda:2.16.840.1.113883.19.5.99999.30^MED-3001",
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-03-02T08:10:00-05:00",
+    "k": "labitem",
+    "title": "CBC panel - Blood by Automated count",
+    "sub": "Final \u00b7 Maple Grove Clinic",
+    "key": "ccda:2.16.840.1.113883.19.5.99999.20^LAB-2001",
+    "abn": 2,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2026-03-02T08:10:00-05:00",
+    "k": "labitem",
+    "title": "Basic metabolic panel",
+    "sub": "Final \u00b7 Maple Grove Clinic",
+    "key": "ccda:h:c2766a599fc4c901",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 4,
+    "t": "2026-03-02T08:10:00-05:00",
+    "k": "lab",
+    "title": "5 lab results \u00b7 Maple Grove Clinic",
+    "sub": "Basic metabolic panel, CBC panel - Blood by Automated count",
+    "key": "ccda:h:64b9f108e2de4371",
+    "abn": 3,
+    "src": "Maple Grove Clinic",
+    "imp": 1
+   },
+   {
+    "id": 5,
+    "t": "2026-03-02T09:15:00-05:00",
+    "k": "visit",
+    "title": "Outpatient visit",
+    "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic",
+    "key": "ccda:2.16.840.1.113883.19.5.99999.10^ENC-1001",
+    "end": "2026-03-02T09:45:00-05:00",
+    "imp": 1
+   },
+   {
+    "id": 6,
+    "t": "2026-04-10T12:00:00",
+    "k": "med",
+    "title": "Amoxicillin 500 MG Oral Capsule",
+    "sub": "Completed",
+    "key": "ccda:h:1213dab449c50c41",
+    "imp": 1
+   },
+   {
+    "id": 7,
+    "t": "2026-04-10T14:30:00-05:00",
+    "k": "stay",
+    "title": "Hospital stay \u00b7 Maple Grove Clinic",
+    "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights",
+    "key": "ccda:h:14a87887f17aef63:stay",
+    "end": "2026-04-13T11:00:00-05:00",
+    "imp": 1
+   },
+   {
+    "id": 8,
+    "t": "2026-04-10T14:30:00-05:00",
+    "k": "visit",
+    "title": "Hospital admission",
+    "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic",
+    "key": "ccda:h:14a87887f17aef63",
+    "end": "2026-04-13T11:00:00-05:00",
+    "imp": 1
+   },
+   {
+    "id": 9,
+    "t": "2026-06-10T07:45:00-05:00",
+    "k": "labitem",
+    "title": "CBC panel - Blood by Automated count",
+    "sub": "Final \u00b7 Maple Grove Clinic",
+    "key": "ccda:h:2015a81304bd1a5e",
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 10,
+    "t": "2026-06-10T07:45:00-05:00",
+    "k": "lab",
+    "title": "1 lab result \u00b7 Maple Grove Clinic",
+    "sub": "CBC panel - Blood by Automated count",
+    "key": "ccda:h:5fdc5dcc9a739046",
+    "src": "Maple Grove Clinic",
+    "imp": 1
+   }
+  ],
+  "details": {
+   "4": {
+    "type": "labday",
+    "ids": [
+     2,
+     3
+    ]
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC panel - Blood by Automated count",
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "n": 2,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:10:00-05:00",
+      11.2,
+      13.5,
+      17.5,
+      "L",
+      "11.2",
+      "Maple Grove Clinic"
+     ],
+     [
+      "2026-06-10T07:45:00-05:00",
+      13.9,
+      13.5,
+      17.5,
+      "",
+      "13.9",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "g/dl",
+    "conv": {
+     "si": [
+      "g/L",
+      10.0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Blood pressure, diastolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "loinc": "8462-4",
+    "key": "loinc:8462-4",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T09:18:00-05:00",
+      82,
+      null,
+      null,
+      "",
+      "82 mm[Hg]",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "mmhg"
+   },
+   {
+    "name": "Blood pressure, systolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "loinc": "8480-6",
+    "key": "loinc:8480-6",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T09:18:00-05:00",
+      128,
+      null,
+      null,
+      "",
+      "128 mm[Hg]",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "mmhg"
+   },
+   {
+    "name": "Glucose, Blood",
+    "unit": "mg/dL",
+    "panel": "Basic metabolic panel",
+    "loinc": "2345-7",
+    "key": "loinc:2345-7",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:10:00-05:00",
+      104,
+      70,
+      99,
+      "H",
+      "104",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "mg/dl",
+    "conv": {
+     "si": [
+      "mmol/L",
+      0.055507449099669176,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Heart rate (clinic)",
+    "unit": "bpm",
+    "panel": "Vitals",
+    "loinc": "8867-4",
+    "key": "loinc:8867-4",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T09:18:00-05:00",
+      72,
+      null,
+      null,
+      "",
+      "72 /min",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "bpm"
+   },
+   {
+    "name": "Height",
+    "unit": "in",
+    "panel": "Vitals",
+    "loinc": "8302-2",
+    "key": "loinc:8302-2",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T09:18:00-05:00",
+      68.9,
+      null,
+      null,
+      "",
+      "175 cm",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "in",
+    "conv": {
+     "cm": [
+      "cm",
+      2.54,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Platelet Count",
+    "unit": "10*3/uL",
+    "panel": "CBC panel - Blood by Automated count",
+    "loinc": "777-3",
+    "key": "loinc:777-3",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:10:00-05:00",
+      455,
+      150,
+      400,
+      "H",
+      "455",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "k/ul"
+   },
+   {
+    "name": "Temperature",
+    "unit": "\u00b0F",
+    "panel": "Vitals",
+    "loinc": "8310-5",
+    "key": "loinc:8310-5",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T09:18:00-05:00",
+      98.6,
+      null,
+      null,
+      "",
+      "37 Cel",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "\u00b0f",
+    "conv": {
+     "C": [
+      "\u00b0C",
+      0.5555555555555556,
+      -17.77777777777778
+     ]
+    }
+   },
+   {
+    "name": "WBC",
+    "unit": "10*3/uL",
+    "panel": "CBC panel - Blood by Automated count",
+    "loinc": "6690-2",
+    "key": "loinc:6690-2",
+    "n": 1,
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-02T08:10:00-05:00",
+      7.1,
+      4,
+      11,
+      "",
+      "7.1",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "k/ul"
+   },
+   {
+    "name": "Color of Urine",
+    "unit": "",
+    "panel": "Basic metabolic panel",
+    "loinc": "5778-6",
+    "key": "loinc:5778-6",
+    "n": 0,
+    "txt": [
+     [
+      "2026-03-02T08:10:00-05:00",
+      "Yellow"
+     ]
+    ],
+    "imp": 1,
+    "pts": [],
+    "uk": ""
+   }
+  ],
+  "costs": [],
+  "medications": [
+   {
+    "name": "Amoxicillin 500 MG Oral Capsule",
+    "key": "amoxicillin",
+    "rxnorm": [
+     "308191"
+    ],
+    "spans": [
+     {
+      "from": "2026-04-10",
+      "to": "2026-04-20",
+      "open": false,
+      "stopped": true,
+      "dose": "",
+      "title": "Amoxicillin 500 MG Oral Capsule",
+      "status": "Completed",
+      "prescriber": null,
+      "sources": [
+       "Maple Grove Clinic"
+      ],
+      "ids": [
+       6
+      ],
+      "rxnorm": "308191"
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2026-04-10",
+    "stop": "2026-04-20"
+   },
+   {
+    "name": "Lisinopril 10 MG Oral Tablet",
+    "key": "lisinopril",
+    "rxnorm": [
+     "314076"
+    ],
+    "spans": [
+     {
+      "from": "2025-01-15",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "Take 1 tablet by mouth once daily",
+      "title": "Lisinopril 10 MG Oral Tablet",
+      "status": "Active",
+      "prescriber": null,
+      "sources": [
+       "Maple Grove Clinic"
+      ],
+      "ids": [
+       1
+      ],
+      "rxnorm": "314076"
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2025-01-15",
+    "stop": null
+   },
+   {
+    "name": "Springol",
+    "key": "own:f0fe282bd4b49280",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2026-02-01",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "",
+      "title": "Springol",
+      "status": "",
+      "prescriber": null,
+      "sources": [],
+      "ids": [],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2026-02-01",
+    "stop": null,
+    "own": {
+     "id": 1,
+     "key": "own:f0fe282bd4b49280",
+     "own": true,
+     "name": "Springol",
+     "start": "2026-02-01",
+     "by": "recorder",
+     "at": 1772595000,
+     "changed": null,
+     "changed_by": null,
+     "rev": "7294fb61658fbcab9e91"
+    }
+   }
+  ],
+  "reminders": [
+   {
+    "id": 1,
+    "med": "own:f0fe282bd4b49280",
+    "name": "Springol",
+    "times": [
+     "02:30",
+     "03:30"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-03-01",
+    "until": null,
+    "tz": "America/New_York",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-02-01",
+     "taken": [
+      {
+       "strength": "",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1772595000,
+    "changed": null,
+    "changed_by": null,
+    "rev": "b5b99689987bbcf5191c"
+   }
+  ],
+  "labNames": {
+   "Glucose, Blood": "Glucose",
+   "Platelet Count": "Platelets"
+  },
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "med",
+    "instructions": "Take 1 tablet by mouth once daily",
+    "status": "Active",
+    "src": "Maple Grove Clinic",
+    "rxnorm": "314076"
+   }
+  }
+ },
+ "documents": {
+  "rev": "4.1773027000",
+  "docs": []
+ },
+ "journal": null
+}

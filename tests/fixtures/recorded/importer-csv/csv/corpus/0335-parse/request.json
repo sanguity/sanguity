@@ -1,0 +1,18 @@
+{
+ "importer": "csv",
+ "files": [
+  "l.csv"
+ ],
+ "call": "parse",
+ "mapping": null,
+ "header_rows": null,
+ "dates": {
+  "l.csv": {
+   "/": "month first"
+  }
+ },
+ "prefer": "day first",
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

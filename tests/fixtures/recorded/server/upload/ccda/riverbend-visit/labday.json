@@ -1,0 +1,429 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2026-08-14"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-08-14",
+    "lab": [
+     "Riverbend Health"
+    ],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2024-08-14"
+    },
+    "results": [
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "value": "128",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "135\u2013145",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "SpO2 (clinic)",
+      "label": "SpO2 (clinic)",
+      "value": "96",
+      "unit": "%",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "TROPONIN I",
+      "label": "Troponin I",
+      "value": "<0.01",
+      "unit": "",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-08-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-08-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Aug 14, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Riverbend Health) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Aug 14, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 637.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Sodium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (128 mmol/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 652.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (135\\226145) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 641.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 626.00 Td (SpO2 \\(clinic\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 626.00 Td (96 %) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 626.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 626.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 615.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 585.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 600.00 Td (Troponin I) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 600.00 Td (<0.01) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 600.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 600.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 589.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 574.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-08-14",
+    "charts": [
+     "Sodium, Blood",
+     "SpO2 (clinic)",
+     "TROPONIN I"
+    ],
+    "more": [],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-08-14",
+    "lab": [
+     "Riverbend Health"
+    ],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2026-02-14"
+    },
+    "results": [
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "value": "128",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "135\u2013145",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "SpO2 (clinic)",
+      "label": "SpO2 (clinic)",
+      "value": "96",
+      "unit": "%",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "TROPONIN I",
+      "label": "Troponin I",
+      "value": "<0.01",
+      "unit": "",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-08-14",
+        128,
+        "Low",
+        135,
+        145,
+        null,
+        "128",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "SpO2 (clinic)",
+      "label": "SpO2 (clinic)",
+      "unit": "%",
+      "added": false,
+      "spark": [
+       [
+        "2026-08-14",
+        96,
+        null,
+        null,
+        null,
+        null,
+        "96",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "TROPONIN I",
+      "label": "Troponin I",
+      "unit": "",
+      "added": false,
+      "spark": [
+       [
+        "2026-08-14",
+        0.01,
+        null,
+        null,
+        null,
+        null,
+        "<0.01",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Feb 14, 2026 to Aug 14, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-08-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-08-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Aug 14, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Riverbend Health) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Aug 14, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 637.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Sodium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (128 mmol/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 652.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (135\\226145) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 641.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 626.00 Td (SpO2 \\(clinic\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 626.00 Td (96 %) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 626.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 626.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 615.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 585.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 600.00 Td (Troponin I) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 600.00 Td (<0.01) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 600.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 600.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 589.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 574.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 554.00 Td (History, 6 months to Aug 14, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 549.00 m 566.00 549.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 530.00 Td (Sodium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 449.99 m 300.00 449.99 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 447.79 Td (130) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 472.31 m 300.00 472.31 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 470.11 Td (135) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 494.62 m 300.00 494.62 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 492.42 Td (140) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 516.93 m 300.00 516.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 514.73 Td (145) Tj ET\n0.950 0.950 0.950 rg 59.84 472.31 240.16 44.62 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 472.31 m 300.00 472.31 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 516.93 m 300.00 516.93 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 435.00 m 300.00 435.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 435.00 m 179.92 523.00 l S [] 0 d\n0.660 0.110 0.180 rg 179.92 437.99 m 182.72 443.03 l 177.12 443.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 121.80 510.75 Td (135\\226145 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.40 426.00 Td (Aug 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 530.00 Td (SpO2 \\(clinic\\) \\(%\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 435.54 m 566.00 435.54 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 433.34 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 455.29 m 566.00 455.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 453.09 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 475.05 m 566.00 475.05 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 472.85 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 494.80 m 566.00 494.80 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 492.60 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 514.56 m 566.00 514.56 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 512.36 Td (105) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 435.00 m 566.00 435.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 435.00 m 445.92 523.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 479.00 m 447.32 479.77 446.69 480.40 445.92 480.40 c 445.15 480.40 444.52 479.77 444.52 479.00 c 444.52 478.23 445.15 477.60 445.92 477.60 c 446.69 477.60 447.32 478.23 447.32 479.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.40 426.00 Td (Aug 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 411.00 Td (Troponin I) Tj ET\n0.750 0.750 0.750 RG 0.3 w 68.88 322.07 m 300.00 322.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 319.87 Td (0.009) Tj ET\n0.750 0.750 0.750 RG 0.3 w 68.88 341.03 m 300.00 341.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 338.83 Td (0.0095) Tj ET\n0.750 0.750 0.750 RG 0.3 w 68.88 360.00 m 300.00 360.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 54.23 357.80 Td (0.01) Tj ET\n0.750 0.750 0.750 RG 0.3 w 68.88 378.97 m 300.00 378.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 54.23 376.77 Td (0.01) Tj ET\n0.750 0.750 0.750 RG 0.3 w 68.88 397.93 m 300.00 397.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 54.23 395.73 Td (0.01) Tj ET\n0.420 0.420 0.420 RG 0.5 w 68.88 316.00 m 300.00 316.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 184.44 316.00 m 184.44 404.00 l S [] 0 d\n0.165 0.471 0.839 rg 185.84 360.00 m 185.84 360.77 185.21 361.40 184.44 361.40 c 183.67 361.40 183.04 360.77 183.04 360.00 c 183.04 359.23 183.67 358.60 184.44 358.60 c 185.21 358.60 185.84 359.23 185.84 360.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.40 307.00 Td (Aug 14) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 294.00 Td (Charts: each result from Feb 14, 2026 to Aug 14, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 282.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-08-14",
+    "charts": [
+     "Sodium, Blood",
+     "SpO2 (clinic)",
+     "TROPONIN I"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-08-14",
+    "lab": [
+     "Riverbend Health"
+    ],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "value": "128",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "135\u2013145",
+      "own": "report range",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "SpO2 (clinic)",
+      "label": "SpO2 (clinic)",
+      "value": "96",
+      "unit": "%",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     },
+     {
+      "name": "TROPONIN I",
+      "label": "Troponin I",
+      "value": "<0.01",
+      "unit": "",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "C-CDA health summary (XML)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-08-14",
+        128,
+        "Low",
+        135,
+        145,
+        null,
+        "128",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "SpO2 (clinic)",
+      "label": "SpO2 (clinic)",
+      "unit": "%",
+      "added": false,
+      "spark": [
+       [
+        "2026-08-14",
+        96,
+        null,
+        null,
+        null,
+        null,
+        "96",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "TROPONIN I",
+      "label": "Troponin I",
+      "unit": "",
+      "added": false,
+      "spark": [
+       [
+        "2026-08-14",
+        0.01,
+        null,
+        null,
+        null,
+        null,
+        "<0.01",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Aug 14, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-08-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-08-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Aug 14, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Riverbend Health) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Results of Aug 14, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 664.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 664.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 664.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 637.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Sodium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 652.00 Td (128 mmol/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 652.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 652.00 Td (135\\226145) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 652.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 641.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 626.00 Td (SpO2 \\(clinic\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 626.00 Td (96 %) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 626.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 626.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 615.00 Td (summary \\(XML\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 585.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 600.00 Td (Troponin I) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 600.00 Td (<0.01) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 600.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 600.00 Td (C-CDA health) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 589.00 Td (summary \\(XML\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 574.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 554.00 Td (History, everything to Aug 14, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 549.00 m 566.00 549.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 530.00 Td (Sodium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 449.99 m 300.00 449.99 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 447.79 Td (130) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 472.31 m 300.00 472.31 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 470.11 Td (135) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 494.62 m 300.00 494.62 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 492.42 Td (140) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 516.93 m 300.00 516.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 514.73 Td (145) Tj ET\n0.950 0.950 0.950 rg 59.84 472.31 240.16 44.62 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 472.31 m 300.00 472.31 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 516.93 m 300.00 516.93 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 435.00 m 300.00 435.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 435.00 m 179.92 523.00 l S [] 0 d\n0.660 0.110 0.180 rg 179.92 437.99 m 182.72 443.03 l 177.12 443.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 121.80 510.75 Td (135\\226145 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.40 426.00 Td (Aug 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 530.00 Td (SpO2 \\(clinic\\) \\(%\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 435.54 m 566.00 435.54 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 433.34 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 455.29 m 566.00 455.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 453.09 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 475.05 m 566.00 475.05 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 472.85 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 494.80 m 566.00 494.80 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 492.60 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 514.56 m 566.00 514.56 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 512.36 Td (105) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 435.00 m 566.00 435.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 435.00 m 445.92 523.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 479.00 m 447.32 479.77 446.69 480.40 445.92 480.40 c 445.15 480.40 444.52 479.77 444.52 479.00 c 444.52 478.23 445.15 477.60 445.92 477.60 c 446.69 477.60 447.32 478.23 447.32 479.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.40 426.00 Td (Aug 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 411.00 Td (Troponin I) Tj ET\n0.750 0.750 0.750 RG 0.3 w 68.88 322.07 m 300.00 322.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 319.87 Td (0.009) Tj ET\n0.750 0.750 0.750 RG 0.3 w 68.88 341.03 m 300.00 341.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 338.83 Td (0.0095) Tj ET\n0.750 0.750 0.750 RG 0.3 w 68.88 360.00 m 300.00 360.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 54.23 357.80 Td (0.01) Tj ET\n0.750 0.750 0.750 RG 0.3 w 68.88 378.97 m 300.00 378.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 54.23 376.77 Td (0.01) Tj ET\n0.750 0.750 0.750 RG 0.3 w 68.88 397.93 m 300.00 397.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 54.23 395.73 Td (0.01) Tj ET\n0.420 0.420 0.420 RG 0.5 w 68.88 316.00 m 300.00 316.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 184.44 316.00 m 184.44 404.00 l S [] 0 d\n0.165 0.471 0.839 rg 185.84 360.00 m 185.84 360.77 185.21 361.40 184.44 361.40 c 183.67 361.40 183.04 360.77 183.04 360.00 c 183.04 359.23 183.67 358.60 184.44 358.60 c 185.21 358.60 185.84 359.23 185.84 360.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.40 307.00 Td (Aug 14) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 294.00 Td (Charts: each result from the first to Aug 14, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 282.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

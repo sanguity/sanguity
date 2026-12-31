@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-02-12 14:05+01:00",
+    "CRP",
+    ">200",
+    "K/uL",
+    "normal"
+   ],
+   [
+    "4-March-01 8:15 PM",
+    "Zorb",
+    "4",
+    "K/uL",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "20021104",
+    "CRP",
+    "0,500",
+    "g/dL",
+    ""
+   ],
+   [
+    "04.12.2003 8.15",
+    "",
+    "140",
+    "mEq/L",
+    "two lines"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

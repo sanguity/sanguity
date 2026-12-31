@@ -1,0 +1,81 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-06-12T08:30:00+00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c41d6ca26fb51b57",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-06-12T08:30:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2000-06-12",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2000-06-12 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "4.1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-06-12T08:30:00+00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1)."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "20001012",
+    "HGB",
+    "5.2 mg/dL",
+    "\u00b5mol/L",
+    ""
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "8-11-2002",
+    "Creatinine",
+    "18,1 g/dL H",
+    "mmol/L",
+    "normal"
+   ],
+   [
+    "21.10.2005 8.15",
+    "",
+    "0,500",
+    "",
+    "normal"
+   ],
+   [
+    "2006-12-01",
+    "Creatinine",
+    "<5",
+    "fL",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

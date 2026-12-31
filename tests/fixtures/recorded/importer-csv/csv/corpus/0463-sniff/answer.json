@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "20000913",
+    "Sodium",
+    "4,1",
+    "low",
+    "a, b; c"
+   ],
+   [
+    "Apr 13",
+    "2001",
+    "Zorb",
+    "5.2 mg/dL",
+    "H"
+   ],
+   [
+    "2002-12-26 7:05 AM",
+    "CRP",
+    "7.0",
+    "H",
+    ""
+   ],
+   [
+    "28.10.2003 x",
+    "Kalium",
+    "<5",
+    "normal",
+    "two lines"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "1O.2",
+    "ok",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

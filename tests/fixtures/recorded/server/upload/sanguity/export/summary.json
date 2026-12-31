@@ -1,0 +1,214 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [],
+  "visits": [],
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin"
+   },
+   {
+    "name": "WBC",
+    "label": "WBC"
+   }
+  ],
+  "keyLabs": [
+   "Hemoglobin",
+   "WBC"
+  ],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   }
+  ],
+  "conditions": [],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-08-17",
+   "label": "the last 90 days"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 0,
+   "all": 2
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [],
+   "nka": "",
+   "nka_src": "",
+   "empty": "No allergies in the records."
+  },
+  "conditions": {
+   "current": [],
+   "other": [],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin",
+    "unit": "g/dL",
+    "then": {
+     "value": "11.2",
+     "date": "2026-03-02",
+     "flag": "Low",
+     "own": [
+      "report range",
+      "12\u201316"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      11.2,
+      "Low",
+      12,
+      16,
+      null,
+      "11.2",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "WBC",
+    "label": "WBC",
+    "unit": "K/uL",
+    "then": {
+     "value": "6.1",
+     "date": "2026-03-02",
+     "flag": null,
+     "own": [
+      "report range",
+      "4\u201311"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      6.1,
+      null,
+      4,
+      11,
+      null,
+      "6.1",
+      ""
+     ]
+    ]
+   }
+  ],
+  "medications": [],
+  "family": [],
+  "appointments": [],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "allergies": "As recorded; none listed doesn't mean none.",
+   "trends": "Then: the last result on or before that day. Since: how many results since. High or Low (in red): outside the range on that result's own report. A Then judged against a range other than its row's (its Now's) gives it in its cell (\u201creport range\u201d or \u201csettings range\u201d and its numbers)."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "fit": {
+  "pages": 1,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Aug 17, 2026 \\(the last 90 days\\)) Tj ET\nBT /F2 11 Tf 0.100 0.100 0.100 rg 46.00 680.00 Td (No results since Aug 17, 2026.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 668.00 Td (Allergies \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 663.00 m 566.00 663.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 650.00 Td (No allergies in the records.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 638.00 Td (As recorded; none listed doesn't mean none.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 618.00 Td (Conditions \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 613.00 m 566.00 613.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 600.00 Td (No conditions in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 580.00 Td (Trends since Aug 17, 2026 \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 575.00 m 566.00 575.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 562.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 162.00 562.00 Td (THEN) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 250.00 562.00 Td (NOW) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 362.00 562.00 Td (CHANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 400.00 562.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 480.00 562.00 Td (NOW'S RANGE) Tj ET\n0.950 0.950 0.950 rg 46.00 524.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 550.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 550.00 Td (11.2 Low  Mar 2) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 539.00 Td (\\(report range) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 528.00 Td (12\\22616\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 550.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 550.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 550.00 46.00 6.00 re f\n0.660 0.110 0.180 rg 473.50 548.80 m 473.50 549.63 472.83 550.30 472.00 550.30 c 471.17 550.30 470.50 549.63 470.50 548.80 c 470.50 547.97 471.17 547.30 472.00 547.30 c 472.83 547.30 473.50 547.97 473.50 548.80 c f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 513.00 Td (WBC \\(K/\\265L\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 513.00 Td (6.1  Mar 2) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 162.00 502.00 Td (\\(report range 4\\22611\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 513.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 513.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 513.00 46.00 6.00 re f\n0.100 0.100 0.100 rg 473.50 514.80 m 473.50 515.63 472.83 516.30 472.00 516.30 c 471.17 516.30 470.50 515.63 470.50 514.80 c 470.50 513.97 471.17 513.30 472.00 513.30 c 472.83 513.30 473.50 513.97 473.50 514.80 c f\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 487.00 Td (Then: the last result on or before that day. Since: how many results since. High or Low \\(in red\\): outside the range on that result's own report. A Then judged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 475.00 Td (against a range other than its row's \\(its Now's\\) gives it in its cell \\(\\223report range\\224 or \\223settings range\\224 and its numbers\\).) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 451.00 Td (Current medications \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 446.00 m 566.00 446.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 433.00 Td (No current medications in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 413.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 408.00 m 566.00 408.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 395.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 375.00 Td (Upcoming appointments \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 370.00 m 566.00 370.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 357.00 Td (No upcoming appointments in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 337.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 332.00 m 566.00 332.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 319.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 299.00 Td (Notes from the visit) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 294.00 m 566.00 294.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 275.00 m 566.00 275.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 253.00 m 566.00 253.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 231.00 m 566.00 231.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 209.00 m 566.00 209.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 187.00 m 566.00 187.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 165.00 m 566.00 165.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 143.00 m 566.00 143.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 121.00 m 566.00 121.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 99.00 m 566.00 99.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

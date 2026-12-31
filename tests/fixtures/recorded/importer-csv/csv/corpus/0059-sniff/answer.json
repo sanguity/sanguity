@@ -1,0 +1,50 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-07-05T08:30:00Z",
+    "Glucose",
+    "<5",
+    "g/dL",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "3.12.2001",
+    "Hemoglobin",
+    "7.0",
+    "U/L",
+    "normal"
+   ],
+   [
+    "2002-04-06 14:05+01:00",
+    "Glucose",
+    "140",
+    "g/dL",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

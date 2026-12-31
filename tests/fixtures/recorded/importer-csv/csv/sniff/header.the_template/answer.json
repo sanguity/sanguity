@@ -1,0 +1,75 @@
+{
+ "template.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag",
+   "Panel"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag",
+   "Panel"
+  ],
+  "files": {
+   "template.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2",
+    "g/dL",
+    "13.5 - 17.5",
+    "",
+    "CBC"
+   ],
+   [
+    "2025-03-14",
+    "LDL Cholesterol",
+    "131",
+    "mg/dL",
+    "<100",
+    "H",
+    "Lipid panel"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   },
+   "6": {
+    "field": "panel",
+    "guessed": false
+   }
+  }
+ }
+}

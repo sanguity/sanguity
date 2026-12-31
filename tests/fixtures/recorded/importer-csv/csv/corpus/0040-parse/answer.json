@@ -1,0 +1,114 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-02-22T23:59:59",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:039fe17ba463759c",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-02-22T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2000-02-22",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2000-02-22 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "5.2 mg/dL",
+      "mg/dL",
+      "up to 40",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-02-22T23:59:59",
+      5.2,
+      null,
+      40,
+      "H",
+      "5.2 mg/dL",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03-04-2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Skipped 1 row with no test name: l.csv line 4.",
+  "Skipped 1 row with no value: l.csv line 5."
+ ],
+ "dates": {
+  "l.csv": {
+   "-": {
+    "sample": "11-05-03",
+    "items": [
+     "5 November 2003, month first",
+     "11 May 2003, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   },
+   ".": {
+    "sample": "03.07.02",
+    "items": [
+     "7 March 2002, month first",
+     "3 July 2002, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

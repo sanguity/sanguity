@@ -1,0 +1,413 @@
+{
+ "page": {
+  "upcoming": [],
+  "problems": [],
+  "clinicWeights": [
+   [
+    "2026-02-14T07:40:00-06:00",
+    162.5,
+    "Willowbrook Health System"
+   ],
+   [
+    "2026-03-08T20:30:00-05:00",
+    160.1,
+    "Willowbrook Health System"
+   ]
+  ],
+  "imports": {
+   "1": {
+    "label": "Epic MyChart export",
+    "origin": "upload",
+    "format": "epic-mychart",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2026-02-14T07:30:00-06:00",
+    "k": "visit",
+    "title": "Outpatient visit",
+    "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Hematology Clinic \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:1.2.840.114350.1.13.999.2.7.3.698084.8^4400123",
+    "end": "2026-02-14T08:15:00-06:00",
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-02-14T07:45:00-06:00",
+    "k": "labitem",
+    "title": "CBC w/ diff",
+    "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Office Visit \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:3ba9cbddd712ecce",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2026-02-14T07:45:00-06:00",
+    "k": "lab",
+    "title": "3 lab results \u00b7 Willowbrook Health System",
+    "sub": "CBC w/ diff",
+    "key": "epic-mychart:labday:2026-02-14|Willowbrook Health System",
+    "abn": 1,
+    "src": "Willowbrook Health System",
+    "imp": 1
+   },
+   {
+    "id": 4,
+    "t": "2026-02-14T10:20:00-06:00",
+    "k": "imaging",
+    "title": "XR Chest 2 Views",
+    "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Office Visit \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:c679c018af788686",
+    "imp": 1
+   },
+   {
+    "id": 5,
+    "t": "2026-02-14T12:00:00",
+    "k": "document",
+    "title": "Lab_Report",
+    "sub": "PDF \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:document:documents/2026-02-14_Lab_Report.pdf",
+    "imp": 1,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 6,
+    "t": "2026-02-14T12:00:00",
+    "k": "document",
+    "title": "After_Visit_Summary",
+    "sub": "HTML \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:document:documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+    "imp": 1,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 7,
+    "t": "2026-02-15T08:00:00-06:00",
+    "k": "message",
+    "title": "Question about my white count",
+    "sub": "2 messages \u00b7 Dr. Rowan Ellis \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:d269ce01826fdf7c",
+    "end": "2026-02-15T13:30:00-06:00",
+    "imp": 1
+   },
+   {
+    "id": 8,
+    "t": "2026-02-20T12:00:00",
+    "k": "letter",
+    "title": "Insurance authorization: Bone marrow biopsy (AUTH-55120)",
+    "sub": "Willowbrook Hematology",
+    "key": "epic-mychart:h:ca6143a5e5dbd7a8",
+    "imp": 1
+   },
+   {
+    "id": 9,
+    "t": "2026-03-01T09:00:00-06:00",
+    "k": "appt_msg",
+    "title": "Appointment reminder",
+    "sub": "1 message \u00b7 Jordan Pike, RN \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:650153fc75b00f93",
+    "imp": 1
+   },
+   {
+    "id": 10,
+    "t": "2026-03-08T00:00:00",
+    "k": "stay",
+    "title": "Hospital stay \u00b7 Willowbrook Health System",
+    "sub": "Willowbrook Medical Center \u00b7 3 nights",
+    "key": "epic-mychart:h:d7f4d091efefa79c",
+    "end": "2026-03-11T23:59:00",
+    "imp": 1
+   },
+   {
+    "id": 11,
+    "t": "2026-03-08T20:15:00-05:00",
+    "k": "visit",
+    "title": "Hospital admission",
+    "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Medical Center \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:1.2.840.114350.1.13.999.2.7.3.698084.8^4400188",
+    "end": "2026-03-11T11:00:00-05:00",
+    "imp": 1
+   },
+   {
+    "id": 12,
+    "t": "2026-03-09T05:30:00-05:00",
+    "k": "labitem",
+    "title": "Basic metabolic panel",
+    "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:d2bef630b5b38ab5",
+    "abn": 2,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 13,
+    "t": "2026-03-09T05:30:00-05:00",
+    "k": "lab",
+    "title": "3 lab results \u00b7 Willowbrook Health System",
+    "sub": "Basic metabolic panel",
+    "key": "epic-mychart:labday:2026-03-09|Willowbrook Health System",
+    "abn": 2,
+    "src": "Willowbrook Health System",
+    "imp": 1
+   },
+   {
+    "id": 14,
+    "t": "2026-03-10T13:00:00-05:00",
+    "k": "procedure",
+    "title": "Bone marrow biopsy",
+    "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:46e698bde35ada9c",
+    "imp": 1
+   },
+   {
+    "id": 15,
+    "t": "2026-03-12T07:00:00-05:00",
+    "k": "auto_msg",
+    "title": "(no subject)",
+    "sub": "1 message \u00b7 Willowbrook MyChart \u00b7 Willowbrook Health System",
+    "key": "epic-mychart:h:73c6823374a0876a",
+    "imp": 1
+   }
+  ],
+  "details": {
+   "3": {
+    "type": "labday",
+    "ids": [
+     2
+    ]
+   },
+   "13": {
+    "type": "labday",
+    "ids": [
+     12
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Potassium, Blood",
+    "unit": "mmol/L",
+    "panel": "Basic metabolic panel",
+    "n": 2,
+    "loinc": "2823-3",
+    "key": "loinc:2823-3",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-03-09T05:30:00-05:00",
+      3.4,
+      3.5,
+      5.1,
+      "L",
+      "3.4",
+      "EXT"
+     ],
+     [
+      "2026-03-09T05:30:00-05:00",
+      3.6,
+      3.5,
+      5.1,
+      "",
+      "3.6",
+      "Willowbrook Health System"
+     ]
+    ],
+    "uk": "mmol/l"
+   },
+   {
+    "name": "Sodium, Blood",
+    "unit": "mmol/L",
+    "panel": "CBC w/ diff",
+    "n": 2,
+    "loinc": "2951-2",
+    "key": "loinc:2951-2",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-02-14T07:45:00-06:00",
+      141,
+      135,
+      145,
+      "",
+      "141",
+      "Willowbrook Health System"
+     ],
+     [
+      "2026-03-09T05:30:00-05:00",
+      132,
+      135,
+      145,
+      "L",
+      "132",
+      "Willowbrook Health System"
+     ]
+    ],
+    "uk": "mmol/l"
+   },
+   {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC w/ diff",
+    "n": 1,
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-02-14T07:45:00-06:00",
+      13.1,
+      12,
+      16,
+      "",
+      "13.1",
+      "Willowbrook Health System"
+     ]
+    ],
+    "uk": "g/dl",
+    "conv": {
+     "si": [
+      "g/L",
+      10.0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "WBC",
+    "unit": "x10E3/uL",
+    "panel": "CBC w/ diff",
+    "n": 1,
+    "loinc": "6690-2",
+    "key": "loinc:6690-2",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-02-14T07:45:00-06:00",
+      11.8,
+      4,
+      11,
+      "H",
+      "11.8",
+      "Willowbrook Health System"
+     ]
+    ],
+    "uk": "k/ul"
+   },
+   {
+    "name": "Cellularity",
+    "unit": "",
+    "panel": "Bone marrow biopsy",
+    "n": 0,
+    "key": "epic-mychart:name|cellularity",
+    "txt": [
+     [
+      "2026-03-10T13:00:00-05:00",
+      "40%"
+     ]
+    ],
+    "imp": 1,
+    "pts": [],
+    "uk": ""
+   }
+  ],
+  "costs": [],
+  "labNames": {
+   "Potassium, Blood": "Potassium",
+   "Sodium, Blood": "Sodium"
+  },
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "visit",
+    "who": "Dr. Rowan Ellis",
+    "where": "Willowbrook Hematology Clinic",
+    "dx": "",
+    "src": "Willowbrook Health System",
+    "procs": [],
+    "note": "Recorded as: Office Visit"
+   }
+  }
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": [
+   {
+    "doc": "TxN-jNe5-uGnevqz2Eudxg",
+    "events": [
+     5
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "pdf",
+    "pages": null,
+    "text": "off",
+    "size": 35,
+    "delete": "import",
+    "links": [
+     {
+      "h": "38287762bc6468dea938204f8324477d",
+      "type": "event",
+      "id": 5,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "eb0iFhbKX3AGCOypFT0ogg",
+    "events": [
+     6
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "html",
+    "pages": null,
+    "text": "not_read",
+    "size": 67,
+    "delete": "import",
+    "links": [
+     {
+      "h": "fe65ad8175b89e62dccba67de55b53ef",
+      "type": "event",
+      "id": 6,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   }
+  ],
+  "ties": "by id"
+ },
+ "journal": null
+}

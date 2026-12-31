@@ -1,0 +1,409 @@
+{
+ "source": "FHIR import",
+ "upcoming": [],
+ "problems": [],
+ "outOfPocket": {
+  "payments": []
+ },
+ "milestones": [],
+ "clinicWeights": [],
+ "imports": {
+  "1": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2026-01-06T12:00:00",
+   "k": "claim",
+   "title": "Office visit, established patient",
+   "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox)",
+   "key": "fhir:ExplanationOfBenefit/carrier-fict-1001",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2026-01-09T12:00:00",
+   "k": "rx",
+   "title": "Atorvastatin Calcium 20mg tablet",
+   "sub": "Pharmacy fill \u00b7 Maple Street Pharmacy (fictional) \u00b7 Medicare (fictional sandbox)",
+   "key": "fhir:ExplanationOfBenefit/pde-fict-3001",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "t": "2026-01-14T12:00:00",
+   "k": "claim",
+   "title": "Chest x-ray, 2 views",
+   "sub": "Lakeshore Community Hospital (fictional) \u00b7 Medicare (fictional sandbox)",
+   "key": "fhir:ExplanationOfBenefit/outpatient-fict-2001",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 1
+  },
+  {
+   "id": 4,
+   "t": "2026-01-21T12:00:00",
+   "k": "claim",
+   "title": "MRI lumbar spine without contrast",
+   "sub": "Northside Imaging Associates (fictional) \u00b7 Medicare (fictional sandbox) \u00b7 denied",
+   "abn": 1,
+   "key": "fhir:ExplanationOfBenefit/carrier-fict-1002",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 1
+  },
+  {
+   "id": 5,
+   "t": "2026-01-28T12:00:00",
+   "k": "claim",
+   "title": "Office visit, established patient",
+   "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox) \u00b7 replaced",
+   "hidden": 1,
+   "key": "fhir:ExplanationOfBenefit/carrier-fict-1003",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 1
+  },
+  {
+   "id": 6,
+   "t": "2026-01-28T12:00:00",
+   "k": "claim",
+   "title": "Office visit, established patient",
+   "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox)",
+   "key": "fhir:ExplanationOfBenefit/carrier-fict-1003a",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Medical",
+   "provider": "Harbor View Internal Medicine (fictional)",
+   "claimId": "FICT-1001",
+   "billed": 255.0,
+   "paid": 126.5,
+   "owe": 28.0,
+   "status": "Paid",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "network": "In network",
+   "lines": [
+    {
+     "date": "2026-01-06",
+     "desc": "Office visit, established patient",
+     "code": "99214",
+     "billed": 210.0,
+     "denied": []
+    },
+    {
+     "date": "2026-01-06",
+     "desc": "Comprehensive metabolic panel",
+     "code": "80053",
+     "billed": 45.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-01-06",
+    "provider": "Harbor View Internal Medicine (fictional)"
+   }
+  },
+  "2": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Pharmacy",
+   "provider": "Maple Street Pharmacy (fictional)",
+   "claimId": "FICT-3001",
+   "billed": 32.4,
+   "paid": 27.4,
+   "owe": 5.0,
+   "status": "Paid",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "drug": "ATORVASTATIN CALCIUM TAB 20MG",
+   "ndc": "00000-0000-01",
+   "daysSupply": 30,
+   "visit": {
+    "date": "2026-01-09",
+    "provider": "Maple Street Pharmacy (fictional)"
+   }
+  },
+  "3": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Medical",
+   "provider": "Lakeshore Community Hospital (fictional)",
+   "claimId": "FICT-2001",
+   "billed": 540.0,
+   "paid": 175.0,
+   "owe": 65.0,
+   "status": "Paid",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "deductible": 60.0,
+   "lines": [
+    {
+     "date": "2026-01-14",
+     "desc": "Chest x-ray, 2 views",
+     "code": "00324",
+     "billed": 380.0,
+     "denied": []
+    },
+    {
+     "date": "2026-01-14",
+     "desc": "Electrocardiogram, tracing",
+     "code": "00730",
+     "billed": 120.0,
+     "denied": [
+      "Not medically necessary (fictional)"
+     ]
+    },
+    {
+     "date": "2026-01-14",
+     "desc": "Dexamethasone injection",
+     "code": "00636",
+     "billed": 40.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-01-14",
+    "provider": "Lakeshore Community Hospital (fictional)",
+    "facility": true
+   }
+  },
+  "4": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Medical",
+   "provider": "Northside Imaging Associates (fictional)",
+   "claimId": "FICT-1002",
+   "billed": 1250.0,
+   "paid": 0.0,
+   "owe": 0.0,
+   "status": "Denied",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "denied": [
+    "Prior authorization absent (fictional)"
+   ],
+   "lines": [
+    {
+     "date": "2026-01-21",
+     "desc": "MRI lumbar spine without contrast",
+     "code": "72148",
+     "billed": 1250.0,
+     "denied": [
+      "Prior authorization absent (fictional)"
+     ]
+    }
+   ],
+   "visit": {
+    "date": "2026-01-21",
+    "provider": "Northside Imaging Associates (fictional)"
+   }
+  },
+  "5": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Medical",
+   "provider": "Harbor View Internal Medicine (fictional)",
+   "claimId": "FICT-1003",
+   "billed": 0.0,
+   "paid": 0.0,
+   "owe": 0.0,
+   "status": "Replaced",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "replacedBy": "FICT-1003-A1",
+   "original": {
+    "billed": 160.0,
+    "paid": 96.0,
+    "owe": 24.0
+   },
+   "lines": [
+    {
+     "date": "2026-01-28",
+     "desc": "Office visit, established patient",
+     "code": "99213",
+     "billed": 160.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-01-28",
+    "provider": "Harbor View Internal Medicine (fictional)"
+   }
+  },
+  "6": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Medical",
+   "provider": "Harbor View Internal Medicine (fictional)",
+   "claimId": "FICT-1003-A1",
+   "billed": 160.0,
+   "paid": 104.0,
+   "owe": 16.0,
+   "status": "Paid",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "lines": [
+    {
+     "date": "2026-01-28",
+     "desc": "Office visit, established patient",
+     "code": "99213",
+     "billed": 160.0,
+     "denied": []
+    },
+    {
+     "date": "2026-01-28",
+     "desc": "Office visit, established patient",
+     "code": "99213",
+     "billed": 0.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-01-28",
+    "provider": "Harbor View Internal Medicine (fictional)"
+   }
+  }
+ },
+ "labs": [],
+ "costs": [
+  {
+   "id": 1,
+   "d": "2026-01-06",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 255.0,
+   "paid": 126.5,
+   "owe": 28.0,
+   "status": "Paid",
+   "kind": "medical",
+   "cat": "Doctor visits",
+   "prov": "Harbor View Internal Medicine (fictional)",
+   "title": "Office visit, established patient"
+  },
+  {
+   "id": 4,
+   "d": "2026-01-21",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 1250.0,
+   "paid": 0.0,
+   "owe": 0.0,
+   "status": "Denied",
+   "kind": "medical",
+   "cat": "Imaging & tests",
+   "prov": "Northside Imaging Associates (fictional)",
+   "title": "MRI lumbar spine without contrast"
+  },
+  {
+   "id": 5,
+   "d": "2026-01-28",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 0.0,
+   "paid": 0.0,
+   "owe": 0.0,
+   "status": "Replaced",
+   "kind": "medical",
+   "cat": "Doctor visits",
+   "prov": "Harbor View Internal Medicine (fictional)",
+   "title": "Office visit, established patient"
+  },
+  {
+   "id": 6,
+   "d": "2026-01-28",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 160.0,
+   "paid": 104.0,
+   "owe": 16.0,
+   "status": "Paid",
+   "kind": "medical",
+   "cat": "Doctor visits",
+   "prov": "Harbor View Internal Medicine (fictional)",
+   "title": "Office visit, established patient"
+  },
+  {
+   "id": 3,
+   "d": "2026-01-14",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 540.0,
+   "paid": 175.0,
+   "owe": 65.0,
+   "status": "Paid",
+   "kind": "medical",
+   "cat": "Hospital outpatient (facility)",
+   "prov": "Lakeshore Community Hospital (fictional)",
+   "title": "Chest x-ray, 2 views",
+   "ded": 60.0
+  },
+  {
+   "id": 2,
+   "d": "2026-01-09",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 32.4,
+   "paid": 27.4,
+   "owe": 5.0,
+   "status": "Paid",
+   "kind": "pharmacy",
+   "cat": "Pharmacy",
+   "prov": "Maple Street Pharmacy (fictional)",
+   "title": "Atorvastatin Calcium 20mg tablet"
+  }
+ ]
+}

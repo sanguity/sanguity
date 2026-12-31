@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "11-Oct-00 8:15 PM",
+    "HGB",
+    "1,250",
+    "mEq/L",
+    "up to 40",
+    "normal"
+   ],
+   [
+    "200112010830",
+    "Glucose",
+    "1,250",
+    "",
+    "3.5 - 5.1",
+    "A"
+   ],
+   [
+    "",
+    "Creatinine",
+    "140",
+    "mL/min/1.73 m2",
+    "13.5-17.5",
+    "normal"
+   ],
+   [
+    "2003-06-12",
+    "Hemoglobin",
+    "4",
+    "x10E3/uL",
+    "adult 0-4",
+    "low"
+   ],
+   [
+    "2003-06-12",
+    "Hemoglobin",
+    "4",
+    "x10E3/uL",
+    "adult 0-4",
+    "low"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

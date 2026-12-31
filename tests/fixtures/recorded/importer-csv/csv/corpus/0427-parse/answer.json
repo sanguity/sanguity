@@ -1,0 +1,158 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-12-04T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:fed8e3b1b76e1397",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-12-04T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2000-12-04",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:499f3f86a4c7f6e2",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2000-12-04",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "4",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      4,
+      null,
+      null,
+      "",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-12-04T12:00:00",
+      "negativ"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  },
+  "Left out 1 result that appeared twice (same test, date and value).",
+  "Skipped 1 row repeating the column names: l.csv line 6.",
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 4 ('negativ')."
+ ],
+ "dates": {
+  "l.csv": {
+   "/": {
+    "sample": "12/04/2000",
+    "items": [
+     "4 December 2000, month first",
+     "12 April 2000, day first"
+    ],
+    "n": 1,
+    "as": "month first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

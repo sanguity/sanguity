@@ -1,0 +1,178 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "1.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Apple Health (export.xml)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 2,
+       "kinds": {
+        "immunization": 1,
+        "med": 1,
+        "procedure": 1
+       },
+       "watch_days": 2,
+       "workouts": 1
+      },
+      "range": {
+       "from": "2024-10-08",
+       "to": "2025-05-21"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 2,
+     "watch_days": 2,
+     "workouts": 1,
+     "kinds": {
+      "immunization": 1,
+      "med": 1,
+      "procedure": 1
+     }
+    },
+    "range": {
+     "from": "2024-10-08",
+     "to": "2025-05-21"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2025-05-20T08:15:00-07:00",
+      "day": "2025-05-20",
+      "value": "104",
+      "v": 104,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "apple-health",
+   "label": "Apple Health (export.xml)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "apple_health_export/clinical-records/AllergyIntolerance-FICT5.json",
+    "apple_health_export/clinical-records/Condition-FICT3.json",
+    "apple_health_export/clinical-records/Immunization-FICT6.json",
+    "apple_health_export/clinical-records/MedicationRequest-FICT4.json",
+    "apple_health_export/clinical-records/Observation-FICT1.json",
+    "apple_health_export/clinical-records/Observation-FICT2.json",
+    "apple_health_export/clinical-records/Procedure-FICT7.json",
+    "apple_health_export/export.xml"
+   ],
+   "file_count": 8,
+   "counts": {
+    "events": 4,
+    "kinds": {
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "procedure": 1
+    },
+    "series": 2,
+    "results": 2,
+    "allergies": 1,
+    "problems": 1,
+    "documents": 0,
+    "watch_days": 2,
+    "workouts": 1
+   },
+   "range": {
+    "from": "2024-10-08",
+    "to": "2025-05-31"
+   },
+   "watch": true,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

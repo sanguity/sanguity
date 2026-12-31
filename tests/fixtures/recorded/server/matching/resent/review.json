@@ -1,0 +1,1668 @@
+{
+ "earlier": [
+  {
+   "reviews": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "state": "preview",
+     "stage": null,
+     "importer": "fhir",
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "counts": {
+      "events": 8,
+      "kinds": {
+       "lab": 5,
+       "med": 3
+      },
+      "series": 5,
+      "results": 5,
+      "problems": 2,
+      "documents": 0
+     },
+     "samples": {
+      "events": {
+       "lab": [
+        {
+         "t": "2026-02-09T09:00:00+00:00",
+         "title": "1 lab result"
+        },
+        {
+         "t": "2026-02-07T09:00:00+00:00",
+         "title": "1 lab result"
+        },
+        {
+         "t": "2026-02-05T09:00:00+00:00",
+         "title": "1 lab result"
+        }
+       ],
+       "med": [
+        {
+         "t": "2026-01-10T12:00:00",
+         "title": "Madeupine"
+        },
+        {
+         "t": "2026-01-10T12:00:00",
+         "title": "Fakeprol"
+        },
+        {
+         "t": "2026-01-10T12:00:00",
+         "title": "Inventol"
+        }
+       ]
+      },
+      "results": [
+       {
+        "t": "2026-02-09T09:00:00+00:00",
+        "name": "Made elsewhere",
+        "value": "100",
+        "unit": "mg/dL"
+       },
+       {
+        "t": "2026-02-07T09:00:00+00:00",
+        "name": "Made unchanged",
+        "value": "100",
+        "unit": "mg/dL"
+       },
+       {
+        "t": "2026-02-05T09:00:00+00:00",
+        "name": "Made unsure",
+        "value": "100",
+        "unit": "mg/dL"
+       }
+      ],
+      "allergies": [],
+      "problems": [
+       {
+        "t": "2026-01-10",
+        "title": "Made-up ache"
+       },
+       {
+        "t": "2026-01-10",
+        "title": "Made-up itch"
+       }
+      ],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "range": {
+      "from": "2026-01-10",
+      "to": "2026-02-09"
+     },
+     "total": {
+      "events": 8,
+      "kinds": {
+       "lab": 5,
+       "med": 3
+      },
+      "series": 5,
+      "results": 5,
+      "problems": 2
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "new": true,
+     "skipped": null,
+     "labs": [
+      {
+       "ref": "s:0",
+       "name": "Made elsewhere",
+       "unit": "mg/dL",
+       "loinc": "1005-5",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:1",
+       "name": "Made older",
+       "unit": "mg/dL",
+       "loinc": "1002-2",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:2",
+       "name": "Made unchanged",
+       "unit": "mg/dL",
+       "loinc": "1004-4",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:3",
+       "name": "Made unsure",
+       "unit": "mg/dL",
+       "loinc": "1003-3",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      },
+      {
+       "ref": "s:4",
+       "name": "Made updated",
+       "unit": "mg/dL",
+       "loinc": "1001-1",
+       "n": 1,
+       "suggestions": [],
+       "before": null
+      }
+     ],
+     "lab_targets": [
+      {
+       "name": "Albumin",
+       "unit": ""
+      },
+      {
+       "name": "Alkaline Phosphatase",
+       "unit": ""
+      },
+      {
+       "name": "ALT",
+       "unit": ""
+      },
+      {
+       "name": "Amylase",
+       "unit": ""
+      },
+      {
+       "name": "Antithrombin Activity",
+       "unit": ""
+      },
+      {
+       "name": "AST",
+       "unit": ""
+      },
+      {
+       "name": "Automated Abs Neutrophil Cnt",
+       "unit": ""
+      },
+      {
+       "name": "Bands Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Bands Relative",
+       "unit": ""
+      },
+      {
+       "name": "Basophils %",
+       "unit": ""
+      },
+      {
+       "name": "Basophils Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Blasts Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Blasts Relative",
+       "unit": ""
+      },
+      {
+       "name": "BUN",
+       "unit": ""
+      },
+      {
+       "name": "Calcium",
+       "unit": ""
+      },
+      {
+       "name": "Chloride, Blood",
+       "unit": ""
+      },
+      {
+       "name": "CKD-EPI eGFR",
+       "unit": ""
+      },
+      {
+       "name": "CMV PCR",
+       "unit": ""
+      },
+      {
+       "name": "CMV PCR (log)",
+       "unit": ""
+      },
+      {
+       "name": "CO2",
+       "unit": ""
+      },
+      {
+       "name": "Creatinine",
+       "unit": ""
+      },
+      {
+       "name": "CRP",
+       "unit": ""
+      },
+      {
+       "name": "D-Dimer",
+       "unit": ""
+      },
+      {
+       "name": "Eosinophils %",
+       "unit": ""
+      },
+      {
+       "name": "Eosinophils Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Ferritin",
+       "unit": ""
+      },
+      {
+       "name": "Fibrinogen",
+       "unit": ""
+      },
+      {
+       "name": "Glucose, Blood",
+       "unit": ""
+      },
+      {
+       "name": "HDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Hematocrit",
+       "unit": ""
+      },
+      {
+       "name": "Hemoglobin",
+       "unit": ""
+      },
+      {
+       "name": "Hemoglobin A1c",
+       "unit": ""
+      },
+      {
+       "name": "Hepatitis B Surface Antigen",
+       "unit": ""
+      },
+      {
+       "name": "Hepatitis C Virus Antibody",
+       "unit": ""
+      },
+      {
+       "name": "Immature Granulocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Immature Granulocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "INR",
+       "unit": ""
+      },
+      {
+       "name": "LD",
+       "unit": ""
+      },
+      {
+       "name": "LDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Lipase",
+       "unit": ""
+      },
+      {
+       "name": "Lymphocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Lymphocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Magnesium",
+       "unit": ""
+      },
+      {
+       "name": "MCH",
+       "unit": ""
+      },
+      {
+       "name": "MCHC",
+       "unit": ""
+      },
+      {
+       "name": "MCV",
+       "unit": ""
+      },
+      {
+       "name": "Metamyelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Metamyelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "Monocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Monocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Myelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Myelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "Neutrophils %",
+       "unit": ""
+      },
+      {
+       "name": "Non-HDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "NRBC",
+       "unit": ""
+      },
+      {
+       "name": "NRBC Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Platelet Count",
+       "unit": ""
+      },
+      {
+       "name": "Potassium, Blood",
+       "unit": ""
+      },
+      {
+       "name": "Potassium, Random Urine",
+       "unit": ""
+      },
+      {
+       "name": "Promyelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Promyelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "PTT",
+       "unit": ""
+      },
+      {
+       "name": "RBC",
+       "unit": ""
+      },
+      {
+       "name": "Segs Relative",
+       "unit": ""
+      },
+      {
+       "name": "Sodium, Blood",
+       "unit": ""
+      },
+      {
+       "name": "Sodium, Random Urine",
+       "unit": ""
+      },
+      {
+       "name": "Squamous Epithelial Cells, UA",
+       "unit": ""
+      },
+      {
+       "name": "Total Bilirubin",
+       "unit": ""
+      },
+      {
+       "name": "Total Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Total Protein",
+       "unit": ""
+      },
+      {
+       "name": "Triglycerides",
+       "unit": ""
+      },
+      {
+       "name": "TSH",
+       "unit": ""
+      },
+      {
+       "name": "Vitamin D, 25-Hydroxy",
+       "unit": ""
+      },
+      {
+       "name": "WBC",
+       "unit": ""
+      }
+     ],
+     "lab_names": null,
+     "units": [],
+     "unit_choices": null,
+     "labs_first": true,
+     "signs": null,
+     "dates": null,
+     "choices": null,
+     "choice": null,
+     "columns": null,
+     "csv_map_used": null,
+     "csv_columns": null,
+     "possible": [],
+     "linked": null,
+     "scan": null,
+     "warnings": [],
+     "people": null,
+     "check": [],
+     "message": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "aside": null
+    }
+   ],
+   "saved": {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "fhir",
+    "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "lab": 5,
+      "med": 3
+     },
+     "series": 5,
+     "results": 5,
+     "problems": 2,
+     "documents": 0
+    },
+    "samples": null,
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-02-09"
+    },
+    "total": null,
+    "duplicates": null,
+    "new": null,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "labs": null,
+    "lab_targets": null,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    },
+    "units": null,
+    "unit_choices": null,
+    "labs_first": false,
+    "signs": null,
+    "dates": null,
+    "choices": null,
+    "choice": null,
+    "columns": null,
+    "csv_map_used": null,
+    "csv_columns": null,
+    "possible": [],
+    "linked": null,
+    "scan": null,
+    "warnings": [],
+    "people": null,
+    "check": [],
+    "message": null,
+    "import_id": 1,
+    "created": 1794744000,
+    "started": 1794744000,
+    "finished": 1794744000,
+    "aside": null
+   }
+  },
+  {
+   "reviews": [
+    {
+     "id": 2,
+     "profile_id": 1,
+     "upload_id": 2,
+     "state": "preview",
+     "stage": null,
+     "importer": "fhir",
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "samples": {
+      "events": {},
+      "results": [],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "range": {
+      "from": "2026-01-10",
+      "to": "2026-02-07"
+     },
+     "total": {
+      "events": 6,
+      "kinds": {
+       "lab": 4,
+       "med": 2
+      },
+      "series": 4,
+      "results": 4,
+      "problems": 2
+     },
+     "duplicates": {
+      "events": 5,
+      "kinds": {
+       "lab": 4,
+       "med": 1
+      },
+      "results": 2,
+      "other": 1,
+      "changed": {
+       "n": 2,
+       "kinds": {
+        "med": 1,
+        "problem": 1
+       },
+       "items": [
+        {
+         "ref": "x:9",
+         "kind": "med",
+         "t": "2026-01-10T12:00:00",
+         "title": "Madeupine",
+         "what": [
+          [
+           "status",
+           "Active",
+           "Stopped"
+          ]
+         ]
+        },
+        {
+         "ref": "x:problems#0",
+         "kind": "problem",
+         "t": "2026-01-10",
+         "title": "Made-up ache",
+         "what": [
+          [
+           "status",
+           "Active",
+           "Resolved"
+          ]
+         ]
+        }
+       ]
+      },
+      "items": [
+       {
+        "ref": null,
+        "kind": "problem",
+        "t": "2026-01-10",
+        "title": "Made-up itch"
+       },
+       {
+        "ref": "e:10",
+        "kind": "med",
+        "t": "2026-01-10T12:00:00",
+        "title": "Fakeprol"
+       },
+       {
+        "ref": "e:5",
+        "kind": "lab",
+        "t": "2026-02-01T09:00:00+00:00",
+        "title": "1 lab result"
+       },
+       {
+        "ref": "e:6",
+        "kind": "lab",
+        "t": "2026-02-03T09:00:00+00:00",
+        "title": "1 lab result"
+       },
+       {
+        "ref": "s:0",
+        "kind": "results",
+        "t": "2026-02-03T09:00:00+00:00",
+        "title": "Made older",
+        "n": 1
+       },
+       {
+        "ref": "e:7",
+        "kind": "lab",
+        "t": "2026-02-05T09:00:00+00:00",
+        "title": "1 lab result"
+       },
+       {
+        "ref": "e:8",
+        "kind": "lab",
+        "t": "2026-02-07T09:00:00+00:00",
+        "title": "1 lab result"
+       },
+       {
+        "ref": "s:1",
+        "kind": "results",
+        "t": "2026-02-07T09:00:00+00:00",
+        "title": "Made unchanged",
+        "n": 1
+       }
+      ],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 2,
+      "updated": [
+       {
+        "ref": "x:r3-0",
+        "kind": "results",
+        "t": "2026-02-01T09:00:00+00:00",
+        "title": "Made updated",
+        "what": [
+         [
+          "value",
+          "100",
+          "105"
+         ]
+        ]
+       },
+       {
+        "ref": "x:r2-0",
+        "kind": "results",
+        "t": "2026-02-05T09:00:00+00:00",
+        "title": "Made unsure",
+        "what": [
+         [
+          "value",
+          "100",
+          "105"
+         ]
+        ],
+        "unsure": true
+       }
+      ],
+      "older": [
+       {
+        "ref": "u:r0-0",
+        "kind": "results",
+        "t": "2026-02-03T09:00:00+00:00",
+        "title": "Made older",
+        "what": [
+         [
+          "value",
+          "100",
+          "105"
+         ]
+        ]
+       }
+      ]
+     },
+     "new": true,
+     "skipped": null,
+     "labs": [],
+     "lab_targets": [],
+     "lab_names": null,
+     "units": [],
+     "unit_choices": null,
+     "labs_first": false,
+     "signs": null,
+     "dates": null,
+     "choices": null,
+     "choice": null,
+     "columns": null,
+     "csv_map_used": null,
+     "csv_columns": null,
+     "possible": [],
+     "linked": null,
+     "scan": null,
+     "warnings": [],
+     "people": null,
+     "check": [],
+     "message": null,
+     "import_id": null,
+     "created": 1794744060,
+     "started": 1794744060,
+     "finished": null,
+     "aside": null
+    }
+   ],
+   "saved": {
+    "id": 2,
+    "profile_id": 1,
+    "upload_id": 2,
+    "state": "done",
+    "stage": null,
+    "importer": "fhir",
+    "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0,
+     "changed": 2,
+     "updated": 2
+    },
+    "samples": null,
+    "range": null,
+    "total": null,
+    "duplicates": null,
+    "new": null,
+    "skipped": {
+     "events": 5,
+     "kinds": {
+      "lab": 4,
+      "med": 1
+     },
+     "results": 2,
+     "other": 1
+    },
+    "labs": null,
+    "lab_targets": null,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    },
+    "units": null,
+    "unit_choices": null,
+    "labs_first": false,
+    "signs": null,
+    "dates": null,
+    "choices": null,
+    "choice": null,
+    "columns": null,
+    "csv_map_used": null,
+    "csv_columns": null,
+    "possible": [],
+    "linked": null,
+    "scan": null,
+    "warnings": [],
+    "people": null,
+    "check": [],
+    "message": null,
+    "import_id": 2,
+    "created": 1794744060,
+    "started": 1794744060,
+    "finished": 1794744060,
+    "aside": null
+   }
+  },
+  {
+   "reviews": [
+    {
+     "id": 3,
+     "profile_id": 1,
+     "upload_id": 3,
+     "state": "preview",
+     "stage": null,
+     "importer": "fhir",
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "counts": {
+      "events": 3,
+      "kinds": {
+       "lab": 2,
+       "med": 1
+      },
+      "series": 2,
+      "results": 2,
+      "documents": 0
+     },
+     "samples": {
+      "events": {
+       "lab": [
+        {
+         "t": "2026-02-09T09:00:00+00:00",
+         "title": "1 lab result"
+        },
+        {
+         "t": "2026-02-07T09:00:00+00:00",
+         "title": "1 lab result"
+        }
+       ],
+       "med": [
+        {
+         "t": "2026-01-10T12:00:00",
+         "title": "Inventol"
+        }
+       ]
+      },
+      "results": [
+       {
+        "t": "2026-02-09T09:00:00+00:00",
+        "name": "Made elsewhere",
+        "value": "105",
+        "unit": "mg/dL"
+       },
+       {
+        "t": "2026-02-07T09:00:00+00:00",
+        "name": "Made ranged",
+        "value": "100",
+        "unit": "mg/dL"
+       }
+      ],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "range": {
+      "from": "2026-01-10",
+      "to": "2026-02-09"
+     },
+     "total": {
+      "events": 3,
+      "kinds": {
+       "lab": 2,
+       "med": 1
+      },
+      "series": 2,
+      "results": 2
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 1,
+      "brings": {
+       "range": 1
+      },
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "new": true,
+     "skipped": null,
+     "labs": [
+      {
+       "ref": "s:1",
+       "name": "Made ranged",
+       "unit": "mg/dL",
+       "loinc": "1004-4",
+       "n": 1,
+       "suggestions": [
+        {
+         "name": "Made unchanged",
+         "unit": "mg/dL",
+         "reason": "same LOINC code",
+         "sure": true
+        }
+       ],
+       "before": null
+      }
+     ],
+     "lab_targets": [
+      {
+       "name": "Made elsewhere",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Made older",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Made unchanged",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Made unsure",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Made updated",
+       "unit": "mg/dL"
+      },
+      {
+       "name": "Albumin",
+       "unit": ""
+      },
+      {
+       "name": "Alkaline Phosphatase",
+       "unit": ""
+      },
+      {
+       "name": "ALT",
+       "unit": ""
+      },
+      {
+       "name": "Amylase",
+       "unit": ""
+      },
+      {
+       "name": "Antithrombin Activity",
+       "unit": ""
+      },
+      {
+       "name": "AST",
+       "unit": ""
+      },
+      {
+       "name": "Automated Abs Neutrophil Cnt",
+       "unit": ""
+      },
+      {
+       "name": "Bands Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Bands Relative",
+       "unit": ""
+      },
+      {
+       "name": "Basophils %",
+       "unit": ""
+      },
+      {
+       "name": "Basophils Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Blasts Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Blasts Relative",
+       "unit": ""
+      },
+      {
+       "name": "BUN",
+       "unit": ""
+      },
+      {
+       "name": "Calcium",
+       "unit": ""
+      },
+      {
+       "name": "Chloride, Blood",
+       "unit": ""
+      },
+      {
+       "name": "CKD-EPI eGFR",
+       "unit": ""
+      },
+      {
+       "name": "CMV PCR",
+       "unit": ""
+      },
+      {
+       "name": "CMV PCR (log)",
+       "unit": ""
+      },
+      {
+       "name": "CO2",
+       "unit": ""
+      },
+      {
+       "name": "Creatinine",
+       "unit": ""
+      },
+      {
+       "name": "CRP",
+       "unit": ""
+      },
+      {
+       "name": "D-Dimer",
+       "unit": ""
+      },
+      {
+       "name": "Eosinophils %",
+       "unit": ""
+      },
+      {
+       "name": "Eosinophils Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Ferritin",
+       "unit": ""
+      },
+      {
+       "name": "Fibrinogen",
+       "unit": ""
+      },
+      {
+       "name": "Glucose, Blood",
+       "unit": ""
+      },
+      {
+       "name": "HDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Hematocrit",
+       "unit": ""
+      },
+      {
+       "name": "Hemoglobin",
+       "unit": ""
+      },
+      {
+       "name": "Hemoglobin A1c",
+       "unit": ""
+      },
+      {
+       "name": "Hepatitis B Surface Antigen",
+       "unit": ""
+      },
+      {
+       "name": "Hepatitis C Virus Antibody",
+       "unit": ""
+      },
+      {
+       "name": "Immature Granulocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Immature Granulocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "INR",
+       "unit": ""
+      },
+      {
+       "name": "LD",
+       "unit": ""
+      },
+      {
+       "name": "LDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Lipase",
+       "unit": ""
+      },
+      {
+       "name": "Lymphocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Lymphocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Magnesium",
+       "unit": ""
+      },
+      {
+       "name": "MCH",
+       "unit": ""
+      },
+      {
+       "name": "MCHC",
+       "unit": ""
+      },
+      {
+       "name": "MCV",
+       "unit": ""
+      },
+      {
+       "name": "Metamyelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Metamyelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "Monocytes %",
+       "unit": ""
+      },
+      {
+       "name": "Monocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Myelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Myelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "Neutrophils %",
+       "unit": ""
+      },
+      {
+       "name": "Non-HDL Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "NRBC",
+       "unit": ""
+      },
+      {
+       "name": "NRBC Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Platelet Count",
+       "unit": ""
+      },
+      {
+       "name": "Potassium, Blood",
+       "unit": ""
+      },
+      {
+       "name": "Potassium, Random Urine",
+       "unit": ""
+      },
+      {
+       "name": "Promyelocytes Absolute",
+       "unit": ""
+      },
+      {
+       "name": "Promyelocytes Relative",
+       "unit": ""
+      },
+      {
+       "name": "PTT",
+       "unit": ""
+      },
+      {
+       "name": "RBC",
+       "unit": ""
+      },
+      {
+       "name": "Segs Relative",
+       "unit": ""
+      },
+      {
+       "name": "Sodium, Blood",
+       "unit": ""
+      },
+      {
+       "name": "Sodium, Random Urine",
+       "unit": ""
+      },
+      {
+       "name": "Squamous Epithelial Cells, UA",
+       "unit": ""
+      },
+      {
+       "name": "Total Bilirubin",
+       "unit": ""
+      },
+      {
+       "name": "Total Cholesterol",
+       "unit": ""
+      },
+      {
+       "name": "Total Protein",
+       "unit": ""
+      },
+      {
+       "name": "Triglycerides",
+       "unit": ""
+      },
+      {
+       "name": "TSH",
+       "unit": ""
+      },
+      {
+       "name": "Vitamin D, 25-Hydroxy",
+       "unit": ""
+      },
+      {
+       "name": "WBC",
+       "unit": ""
+      }
+     ],
+     "lab_names": null,
+     "units": [],
+     "unit_choices": null,
+     "labs_first": false,
+     "signs": null,
+     "dates": null,
+     "choices": null,
+     "choice": null,
+     "columns": null,
+     "csv_map_used": null,
+     "csv_columns": null,
+     "possible": [],
+     "linked": null,
+     "scan": null,
+     "warnings": [],
+     "people": null,
+     "check": [],
+     "message": null,
+     "import_id": null,
+     "created": 1794744120,
+     "started": 1794744120,
+     "finished": null,
+     "aside": null
+    }
+   ],
+   "saved": {
+    "id": 3,
+    "profile_id": 1,
+    "upload_id": 3,
+    "state": "done",
+    "stage": null,
+    "importer": "fhir",
+    "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "counts": {
+     "events": 3,
+     "kinds": {
+      "lab": 2,
+      "med": 1
+     },
+     "series": 2,
+     "results": 2,
+     "documents": 0
+    },
+    "samples": null,
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-02-09"
+    },
+    "total": null,
+    "duplicates": null,
+    "new": null,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "labs": null,
+    "lab_targets": null,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    },
+    "units": null,
+    "unit_choices": null,
+    "labs_first": false,
+    "signs": null,
+    "dates": null,
+    "choices": null,
+    "choice": null,
+    "columns": null,
+    "csv_map_used": null,
+    "csv_columns": null,
+    "possible": [],
+    "linked": null,
+    "scan": null,
+    "warnings": [],
+    "people": null,
+    "check": [],
+    "message": null,
+    "import_id": 3,
+    "created": 1794744120,
+    "started": 1794744120,
+    "finished": 1794744120,
+    "aside": null
+   }
+  },
+  {
+   "reviews": [
+    {
+     "id": 4,
+     "profile_id": 1,
+     "upload_id": 4,
+     "state": "preview",
+     "stage": null,
+     "importer": "sanguity",
+     "label": "Sanguity data or export",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "samples": {
+      "events": {
+       "visit": [
+        {
+         "t": "2025-04-01T09:00:00",
+         "title": "Made-up visit"
+        }
+       ]
+      },
+      "results": [],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "range": {
+      "from": "2025-04-01",
+      "to": "2025-04-01"
+     },
+     "total": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "new": true,
+     "skipped": null,
+     "labs": [],
+     "lab_targets": [],
+     "lab_names": null,
+     "units": [],
+     "unit_choices": null,
+     "labs_first": false,
+     "signs": null,
+     "dates": null,
+     "choices": null,
+     "choice": null,
+     "columns": null,
+     "csv_map_used": null,
+     "csv_columns": null,
+     "possible": [],
+     "linked": null,
+     "scan": null,
+     "warnings": [],
+     "people": null,
+     "check": [],
+     "message": null,
+     "import_id": null,
+     "created": 1794744180,
+     "started": 1794744180,
+     "finished": null,
+     "aside": null
+    }
+   ],
+   "saved": {
+    "id": 4,
+    "profile_id": 1,
+    "upload_id": 4,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "label": "Sanguity data or export",
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "samples": null,
+    "range": {
+     "from": "2025-04-01",
+     "to": "2025-04-01"
+    },
+    "total": null,
+    "duplicates": null,
+    "new": null,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "labs": null,
+    "lab_targets": null,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    },
+    "units": null,
+    "unit_choices": null,
+    "labs_first": false,
+    "signs": null,
+    "dates": null,
+    "choices": null,
+    "choice": null,
+    "columns": null,
+    "csv_map_used": null,
+    "csv_columns": null,
+    "possible": [],
+    "linked": null,
+    "scan": null,
+    "warnings": [],
+    "people": null,
+    "check": [],
+    "message": null,
+    "import_id": 4,
+    "created": 1794744180,
+    "started": 1794744180,
+    "finished": 1794744180,
+    "aside": null
+   }
+  }
+ ],
+ "reviews": [
+  {
+   "id": 5,
+   "profile_id": 1,
+   "upload_id": 5,
+   "state": "preview",
+   "stage": null,
+   "importer": "sanguity",
+   "label": "Sanguity data or export",
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "visit": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "samples": {
+    "events": {
+     "visit": [
+      {
+       "t": "2025-04-01T09:00:00",
+       "title": "Made-up visit, the other"
+      }
+     ]
+    },
+    "results": [],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [],
+    "family": []
+   },
+   "range": {
+    "from": "2025-04-01",
+    "to": "2025-04-01"
+   },
+   "total": {
+    "events": 2,
+    "kinds": {
+     "visit": 2
+    },
+    "series": 0,
+    "results": 0
+   },
+   "duplicates": {
+    "events": 1,
+    "kinds": {
+     "visit": 1
+    },
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [
+     {
+      "ref": "e:1",
+      "kind": "visit",
+      "t": "2025-04-01T09:00:00",
+      "title": "Made-up visit"
+     }
+    ],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744240,
+   "started": 1794744240,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 5,
+  "profile_id": 1,
+  "upload_id": 5,
+  "state": "done",
+  "stage": null,
+  "importer": "sanguity",
+  "label": "Sanguity data or export",
+  "counts": {
+   "events": 1,
+   "kinds": {
+    "visit": 1
+   },
+   "series": 0,
+   "results": 0,
+   "documents": 0
+  },
+  "samples": null,
+  "range": {
+   "from": "2025-04-01",
+   "to": "2025-04-01"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 1,
+   "kinds": {
+    "visit": 1
+   },
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 5,
+  "created": 1794744240,
+  "started": 1794744240,
+  "finished": 1794744240,
+  "aside": null
+ }
+}

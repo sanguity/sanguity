@@ -1,0 +1,1505 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Stays"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1
+  },
+  "reminders": {
+   "reminders": [],
+   "due": [],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "UEsDBBQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAUkVBRE1FLnR4dAtOzEsvzSypVEitKMgvKrHiAgBQSwMEFAAAAAgAAAAhXMGiLiebAAAAEQEAAAkAAABkYXRhLmpzb25lj8EKgzAMQH+l5KyQFtyhH7DrLruNHZzGEVZ1aBCG+O9L3BgToZCGl+QlM9BEnYwQ3WUGrjX6zIFohIDhkHvM0Z89RrQHyh7GWqrtLyyJLD9yJfwcOLnCtfe1jF4GGgVx4pElelgy95WEjQR9jsVesrZtNKdG55H7gb0kwHJVUJOUnOysWaWQytt6oqGqH+UvGQbS1fvuU7u8AVBLAQIUAxQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAAAAAAAAAAACAAQAAAABSRUFETUUudHh0UEsBAhQDFAAAAAgAAAAhXMGiLiebAAAAEQEAAAkAAAAAAAAAAAAAAIABOwAAAGRhdGEuanNvblBLBQYAAAAAAgACAG8AAAD9AAAAAAA="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-05",
+   "to": "2026-10-01",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Fictipril 5 mg",
+       "value": null,
+       "day": "2026-10-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Office visit",
+       "value": null,
+       "day": "2026-01-05",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 2 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "2b93807c1b8cf1c4295c5450f5457aa3"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/add",
+  "body": {
+   "mark": "2b93807c1b8cf1c4295c5450f5457aa3"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Sanguity export",
+   "from": "2026-01-05",
+   "to": "2026-10-01",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Fictipril 5 mg",
+       "value": null,
+       "day": "2026-10-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Office visit",
+       "value": null,
+       "day": "2026-01-05",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "c65ed4b53d5ce9fef35aa2670a179233"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "2 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 1,
+   "keep": null,
+   "mark": "1c28d6c1f27cf70de5f23b9f1e8413cf"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [
+    {
+     "id": "2026-12-11.f2fb9fc2.7fa4f35ca9e71fa1",
+     "at_said": "Any time",
+     "amount_said": null,
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 5 mg",
+     "logged": [],
+     "do_said": "Mark taken",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: No doses logged",
+   "now": [
+    {
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 5 mg",
+     "under": "Since Oct 1, 2026",
+     "schedule_said": null,
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/7fa4f35ca9e71fa1/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/medications/7fa4f35ca9e71fa1/schedule",
+  "body": {
+   "times": [
+    {
+     "at": "08:00",
+     "amount": "1",
+     "unit": "tablet"
+    }
+   ],
+   "days": [
+    "mo",
+    "tu",
+    "we",
+    "th",
+    "fr",
+    "sa",
+    "su"
+   ],
+   "from": "2026-12-11",
+   "until": null,
+   "asneeded": false,
+   "usual": null,
+   "on": true,
+   "paused": false
+  },
+  "status": 201,
+  "answer": {
+   "lines": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 11, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-11",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "155aeea267839259e384"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ],
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.e95fcc9f.7fa4f35ca9e71fa1",
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictipril 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    }
+   ],
+   "any_time": [],
+   "week_said": "This week: 0 of 1 scheduled dose taken",
+   "done_said": "Schedule saved."
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "0efc9f2806aad4a0",
+     "at": "2026-12-12T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "e859b96d5ac648be",
+     "at": "2026-12-13T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "440d06467a5a9041",
+     "at": "2026-12-14T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "7f2769af50d9fcab",
+     "at": "2026-12-15T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "cec29493efdf4916",
+     "at": "2026-12-16T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "90208f521e1d6a2d",
+     "at": "2026-12-17T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "e5480906c41efb60",
+     "at": "2026-12-18T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "dce53f6ff7fe7c57",
+     "at": "2026-12-19T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "27774c5cf7107f73",
+     "at": "2026-12-20T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "0b005d303eb87b61",
+     "at": "2026-12-21T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "9b2699d2f275f23b",
+     "at": "2026-12-22T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "93f402d128c9b413",
+     "at": "2026-12-23T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "4e725934d0ed89a3",
+     "at": "2026-12-24T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "04ff6c673e5c8028",
+     "at": "2026-12-25T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "add023904acf3f1d",
+     "at": "2026-12-26T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "05c1b5ee83a695ab",
+     "at": "2026-12-27T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "ed93bf4008353e57",
+     "at": "2026-12-28T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "1ca1968b49b4fc07",
+     "at": "2026-12-29T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "0ecfe402e0645a7d",
+     "at": "2026-12-30T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "665e8a9e0915d0a3",
+     "at": "2026-12-31T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "e28236212db16842",
+     "at": "2027-01-01T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "fe0bf10cb370eccf",
+     "at": "2027-01-02T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "5183ce97b4f4686d",
+     "at": "2027-01-03T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "b0e64f1fd0003f4f",
+     "at": "2027-01-04T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "9196920501d22560",
+     "at": "2027-01-05T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "18be283caf3edada",
+     "at": "2027-01-06T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "bf3001c738336275",
+     "at": "2027-01-07T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "da84d9523977e3d8",
+     "at": "2027-01-08T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "6ca9bb65819449a7",
+     "at": "2027-01-09T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "29c499764e4c29a7",
+     "at": "2027-01-10T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "e8bdc15abe1e5a5c",
+     "at": "2027-01-11T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "9a938a293ac1868f",
+     "at": "2027-01-12T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "29626b76128f78ee",
+     "at": "2027-01-13T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "1a95705391cbaace",
+     "at": "2027-01-14T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "37b746f0964ef72c",
+     "at": "2027-01-15T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "da1fb668e7f3475b",
+     "at": "2027-01-16T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "b65ce7f27aef8e5b",
+     "at": "2027-01-17T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "d0dcaa2fb4949ec6",
+     "at": "2027-01-18T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "ee875f9b2f576a96",
+     "at": "2027-01-19T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "d18fe83d6b4dde46",
+     "at": "2027-01-20T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "801bccc36d8e6458",
+     "at": "2027-01-21T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "fed69859bdbc40d2",
+     "at": "2027-01-22T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "cc6393678fb4e392",
+     "at": "2027-01-23T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "47c52c793527e7df",
+     "at": "2027-01-24T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "9ccb4ffe318e7dd2",
+     "at": "2027-01-25T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "aee8bfb9aa16000a",
+     "at": "2027-01-26T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "4d045d6b1b17070d",
+     "at": "2027-01-27T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "131041fd5c64c1c8",
+     "at": "2027-01-28T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "1191d31bfae0ef70",
+     "at": "2027-01-29T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "1fd3162ecf0b9868",
+     "at": "2027-01-30T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "4dff7b366595cfef",
+     "at": "2027-01-31T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "835eb6deccbc9e1d",
+     "at": "2027-02-01T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "96138d59a9f1fa29",
+     "at": "2027-02-02T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "bd67ea0ba0e95a39",
+     "at": "2027-02-03T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "fa771ca30dbd11b3",
+     "at": "2027-02-04T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "8c74838da62dba03",
+     "at": "2027-02-05T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "e69c9ee2deed4f0d",
+     "at": "2027-02-06T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "ae26b2533bbf7ccf",
+     "at": "2027-02-07T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "3a436a909853e65d",
+     "at": "2027-02-08T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "433048da7245a184",
+     "at": "2027-02-09T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "094b30662df1b106",
+     "at": "2027-02-10T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "6e93fc4672910a9f",
+     "at": "2027-02-11T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "66b197e31b95543e",
+     "at": "2027-02-12T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "7be21fa2b0e90612",
+     "at": "2026-12-11T14:00:00Z",
+     "said": "Sanguity: a dose is due for Stays",
+     "profile": 1
+    },
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/imports",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "can_undo": true,
+   "imports": [
+    {
+     "id": 1,
+     "name": null,
+     "at": 1797008580,
+     "origin": "upload",
+     "format": "sanguity",
+     "label": "Sanguity export",
+     "removal": false,
+     "by": "phone",
+     "job": 1,
+     "upload": 1,
+     "files": [
+      "README.txt",
+      "data.json"
+     ],
+     "file_count": 2,
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "med": 1,
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-01-05",
+      "to": "2026-10-01"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": true,
+     "note": "\u201cFictipril 5 mg\u201d goes too. The schedule you made for it stays, but its reminders stop.",
+     "notes": [
+      {
+       "open": true,
+       "said": "\u201cFictipril 5 mg\u201d goes too. The schedule you made for it stays, but its reminders stop.",
+       "read": false
+      }
+     ],
+     "file": "Sanguity-export.zip"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "2 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": "\u201cFictipril 5 mg\u201d goes too. The schedule you made for it stays, but its reminders stop.",
+   "import": 1,
+   "keep": null,
+   "stays_notes": [
+    {
+     "open": true,
+     "said": "\u201cFictipril 5 mg\u201d goes too. The schedule you made for it stays, but its reminders stop.",
+     "read": false
+    }
+   ],
+   "mark": "f5ad54f9a903ca47e252f560f0209f98"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/imports/1/undo?at=1797008580",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "name": null,
+   "at": 1797008580,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity export",
+   "removal": false,
+   "by": "phone",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "README.txt",
+    "data.json"
+   ],
+   "file_count": 2,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "med": 1,
+     "visit": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-01-05",
+    "to": "2026-10-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "undone",
+   "can_undo": false,
+   "note": "\u201cFictipril 5 mg\u201d isn't among your medications any more. The schedule you made for it stays, but its reminders have stopped.",
+   "notes": [
+    {
+     "open": true,
+     "said": "\u201cFictipril 5 mg\u201d isn't among your medications any more. The schedule you made for it stays, but its reminders have stopped.",
+     "read": false
+    }
+   ],
+   "undone_at": 1797008700,
+   "undone_by": "phone",
+   "file": "Sanguity-export.zip"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Unread"
+  },
+  "status": 200,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "UEsDBBQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAUkVBRE1FLnR4dAtOzEsvzSypVEitKMgvKrHiAgBQSwMEFAAAAAgAAAAhXMFlZB+RAAAADQEAAAkAAABkYXRhLmpzb26Nj8EKwjAMhl+l5LxBW3CH3j178SYe6pZBWN1gDWOj9N1tpoigByEQ8n+Bjz8BLjhyBKcuCagr21QKuGyw2ja1NrU+nI12WgYKG4QtFInlYuKAkpz6nlpUbzDgJnEJ2e2hM5Ar9ZLYL0nzj+S4ocLV338LLORrAR2ypyCVUhFC8Le9nqB2ivxxzDO2TNP4/M0PUEsBAhQDFAAAAAgAAAAhXGXkHtUTAAAAEQAAAAoAAAAAAAAAAAAAAIABAAAAAFJFQURNRS50eHRQSwECFAMUAAAACAAAACFcwWVkH5EAAAANAQAACQAAAAAAAAAAAAAAgAE7AAAAZGF0YS5qc29uUEsFBgAAAAACAAIAbwAAAPMAAAAAAA=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-05",
+   "to": "2026-01-06",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Visits",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      },
+      {
+       "what": "Office visit",
+       "value": null,
+       "day": "2026-01-05",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 2 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "34a5960a68bc346526f8d0a7c35cca85"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/2/add",
+  "body": {
+   "mark": "34a5960a68bc346526f8d0a7c35cca85"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Sanguity export",
+   "from": "2026-01-05",
+   "to": "2026-01-06",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Visits",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      },
+      {
+       "what": "Office visit",
+       "value": null,
+       "day": "2026-01-05",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "191570fd5fadb841e3e1d933091b7fcd"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "2 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 2,
+   "keep": null,
+   "mark": "bd0cb34faf904a74aa113ddfd18dec99"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "UEsDBBQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAUkVBRE1FLnR4dAtOzEsvzSypVEitKMgvKrHiAgBQSwMEFAAAAAgAAAAhXJKK/YKXAAAAFgEAAAkAAABkYXRhLmpzb26Nj7sKwzAMRX/FaE7ANjSD985dupUOrq2AaB4Qi9AQ/O+13A6FdigIxNW5cNAOuOLECZy67ECxbNMo4LLBatu12rT6cDbaaRko7C5spUQsiYkHlMup7ymgqqBRfsQpYqx93IQXyq5SZyA36m2zX7buH9txQ4UPP/4WWMjXAiKyp0F+24sQBn+rfwoKc+KPsCwYmObp1c1PUEsBAhQDFAAAAAgAAAAhXGXkHtUTAAAAEQAAAAoAAAAAAAAAAAAAAIABAAAAAFJFQURNRS50eHRQSwECFAMUAAAACAAAACFckor9gpcAAAAWAQAACQAAAAAAAAAAAAAAgAE7AAAAZGF0YS5qc29uUEsFBgAAAAACAAIAbwAAAPkAAAAAAA=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-05",
+   "to": "2026-01-06",
+   "headline": "1 record to update",
+   "already": "1 is here already and won't be added again",
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "1 record already here is updated with what this file says now: \u201cOffice visit, amended\u201d.",
+     "read": false
+    }
+   ],
+   "asks": [],
+   "button": "Update 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "0471b28864c48dca28667771c59241d3"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/3/add",
+  "body": {
+   "mark": "0471b28864c48dca28667771c59241d3"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Sanguity export",
+   "from": "2026-01-05",
+   "to": "2026-01-06",
+   "headline": "1 record to update",
+   "already": "1 is here already and won't be added again",
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "1 record already here is updated with what this file says now: \u201cOffice visit, amended\u201d.",
+     "read": false
+    }
+   ],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "d558d0607509b570aea0885743029ced"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "Your records are updated",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 3,
+   "keep": null,
+   "mark": "e88ebfd5a4688b394a5b4cd5b6dde043"
+  },
+  "reminders": null
+ },
+ {
+  "spoil": [
+   "sync_changes",
+   "previous",
+   2
+  ],
+  "mend": false
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/imports",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "can_undo": true,
+   "imports": [
+    {
+     "id": 3,
+     "name": null,
+     "at": 1797009000,
+     "origin": "upload",
+     "format": "sanguity",
+     "label": "Sanguity export",
+     "removal": false,
+     "by": "phone",
+     "job": 3,
+     "upload": 3,
+     "files": [
+      "README.txt",
+      "data.json"
+     ],
+     "file_count": 2,
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 0,
+      "results": 0,
+      "documents": 0,
+      "changed": 1
+     },
+     "range": null,
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": false,
+     "note": "What this import changed can't be read any more, so it can't be undone. If you made a backup before this import, you can bring that back instead.",
+     "notes": [
+      {
+       "open": true,
+       "said": "What this import changed can't be read any more, so it can't be undone. If you made a backup before this import, you can bring that back instead.",
+       "read": false
+      }
+     ],
+     "file": "Sanguity-export.zip"
+    },
+    {
+     "id": 2,
+     "name": null,
+     "at": 1797008880,
+     "origin": "upload",
+     "format": "sanguity",
+     "label": "Sanguity export",
+     "removal": false,
+     "by": "phone",
+     "job": 2,
+     "upload": 2,
+     "files": [
+      "README.txt",
+      "data.json"
+     ],
+     "file_count": 2,
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "visit": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-01-05",
+      "to": "2026-01-06"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": true,
+     "note": null,
+     "also": {
+      "records": 2
+     },
+     "file": "Sanguity-export.zip"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "This import changed your records",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": "What this import changed can't be read any more, so it can't be undone. If you made a backup before this import, you can bring that back instead.",
+   "import": 3,
+   "keep": null,
+   "stays_notes": [
+    {
+     "open": true,
+     "said": "What this import changed can't be read any more, so it can't be undone. If you made a backup before this import, you can bring that back instead.",
+     "read": false
+    }
+   ],
+   "mark": "9d0043f4c1e9bdc767a9368215253e9b"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/imports/3/undo?at=1797009000",
+  "body": null,
+  "status": 409,
+  "answer": {
+   "detail": "What this import changed can't be read any more, so undoing it now could leave your records half changed. Nothing was changed. If you made a backup before this import, you can bring that back instead."
+  },
+  "reminders": null
+ }
+]

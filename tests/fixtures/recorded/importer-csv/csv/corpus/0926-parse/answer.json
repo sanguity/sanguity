@@ -1,0 +1,577 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-09-21T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:f34ee591d382fa35",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-09-21T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2000-09-21",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2003-01-04T14:05:00+01:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:9b739bebad7f39db",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2003-01-04T14:05:00+01:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2003-01-04",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2004-03-12T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:a81402c09949113b",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2004-03-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2004-03-12",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2005-04-28T08:15:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:571e3657978ff5d2",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2005-04-28T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2005-04-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2006-09-11T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e02c11c5bbdc4023",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2006-09-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2006-09-11",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2007-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:7417edc793f5080a",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2007-01-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2007-01-01",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2008-05-28T12:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:22f8643fd7e420b2",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2008-05-28T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2008-05-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2009-12-13T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:4fab4c1bf923ec6f",
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2009-12-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2009-12-13",
+    "src": "CSV"
+   },
+   {
+    "id": 17,
+    "t": "2011-04-11T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ff842b0ecc388f66",
+    "hidden": 1
+   },
+   {
+    "id": 18,
+    "t": "2011-04-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2011-04-11",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2000-09-21",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "0,500",
+      "ng/mL",
+      "13.5-17.5",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2003-01-04 14:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "4.1",
+      "x10E3/uL",
+      "adult 0-4",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2004-03-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "4.1",
+      "",
+      "up to 40",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2005-04-28 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "140",
+      "ng/mL",
+      "3.5 - 5.1",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2006-09-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      ">200",
+      "%",
+      ">= 60",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2007-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "4.1",
+      "ng/mL",
+      ">= 60",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2008-05-28",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "4",
+      "K/uL",
+      "13.5-17.5",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2009-12-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "4",
+      "mmol/L",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "17": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2011-04-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "0,500",
+      "%",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "ng/mL",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2005-04-28T08:15:00",
+      140,
+      3.5,
+      5.1,
+      "H",
+      "140",
+      "CSV"
+     ],
+     [
+      "2007-01-01T12:00:00",
+      4.1,
+      60,
+      null,
+      "L",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|%",
+    "unit": "%",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2006-09-11T12:00:00",
+      200,
+      60,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ],
+     [
+      "2011-04-11T12:00:00",
+      0.5,
+      null,
+      null,
+      "",
+      "0,500",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "x10E3/uL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2003-01-04T14:05:00+01:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (mmol/l)",
+    "key": "csv:hemoglobin (mmol/l)|mmol/L",
+    "unit": "mmol/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2009-12-13T12:00:00",
+      4,
+      null,
+      null,
+      "",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|ng/mL",
+    "unit": "ng/mL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-09-21T12:00:00",
+      0.5,
+      13.5,
+      17.5,
+      "L",
+      "0,500",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "K/uL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2008-05-28T12:00:00",
+      4,
+      13.5,
+      17.5,
+      "L",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb (no unit)",
+    "key": "csv:zorb (no unit)|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2004-03-12T12:00:00",
+      4.1,
+      null,
+      40,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  "Left out 1 result that appeared twice (same test, date and value).",
+  "Skipped 2 rows with no test name: l.csv line 4, l.csv line 5.",
+  "Skipped 1 row repeating the column names: l.csv line 14.",
+  "1 range couldn't be read, so it isn't used for the flag: l.csv line 6 ('adult 0-4')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,474 @@
+{
+ "summarised": {
+  "made whole: profile": {
+   "count": null,
+   "sha256": "04ea98c08d80fbf91b58f32096e225fc778c1b2b4728a5ff54a3745370def11a"
+  },
+  "made whole: expires": {
+   "count": null,
+   "sha256": "e038fcc771175817abeaf1d87ebe6a4fbbbd8152c1dd2b3a562dae65aca692a4"
+  },
+  "made whole: from": {
+   "count": null,
+   "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+  },
+  "made whole: to": {
+   "count": null,
+   "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+  },
+  "made whole: sections": {
+   "count": 21,
+   "sha256": "4c8f3c8721647676941f7f577f3ab0447d5e274d4ddc5044a573f43efb48ebf3"
+  },
+  "made whole: visits": {
+   "count": 20,
+   "sha256": "f1e4e34a827ba602c708f25926f1ac7dbfb9bdbbbe00c4cc44b69dafe88d5499"
+  },
+  "made whole: procedures": {
+   "count": 9,
+   "sha256": "7b7ffa40ff7ff2036d3c02814fabd1158d69c8958d654b6d56341734405be0e3"
+  },
+  "made whole: medications": {
+   "count": 7,
+   "sha256": "3a198bcf0060f934c9a15d5931fb845d39eb49edfc32dd70b0c30e9781702784"
+  },
+  "made whole: results": {
+   "count": 51,
+   "sha256": "d818bf3105f9752ee1a4c5471c7e401696a8aa551f853ee7ab1ae92aa016742c"
+  },
+  "made whole: appointments": {
+   "count": 3,
+   "sha256": "1c964148aa97f66b11827d33540af8db4f404d3060c1fff77cc3b7c6c9a1799f"
+  },
+  "made whole: journal": {
+   "count": 10,
+   "sha256": "52b9d09563917a799341ee281c9ccdbe3494e795898bc7471822a028aef3fef9"
+  },
+  "made whole: costs": {
+   "count": 20,
+   "sha256": "3750e9fd64e571e69c247682e1807d7999aa44a415377c9c5444eb4175fc14c5"
+  },
+  "made whole: home_bp": {
+   "count": 8,
+   "sha256": "5d4877b45b46decee521b30d0fe65f0c304e4277096d663124e98034525b21db"
+  },
+  "made whole: glucose": {
+   "count": 8,
+   "sha256": "c4af60fcdd04d4087d82a03320cc007613e5116372eef9710112f412dc45f17a"
+  },
+  "made whole: temperature": {
+   "count": 8,
+   "sha256": "a602452fdd5053ab472c1117cb042e34ed3485d368d895b8d809c72521a1e2b6"
+  },
+  "made whole: oxygen": {
+   "count": 8,
+   "sha256": "87fea69a9c326c16787c9e51a129ed056615e7c7d0551663c48c0a55a922a23b"
+  },
+  "made whole: respiratory": {
+   "count": 8,
+   "sha256": "e059e92d62f4cbe9e7ab723acd1a2a24af5162881a62e4220d25cf287c54923b"
+  },
+  "made whole: vo2max": {
+   "count": 8,
+   "sha256": "9a58eaf60d0d2c89f63cf50a4b9b1505513ed9a8b937b5f45119abdf5177aabb"
+  },
+  "made whole: immunizations": {
+   "count": 8,
+   "sha256": "7b3dfd01549cd51a81bd267b897b97c47f19cd3bf881543d2def5d8373098f8a"
+  },
+  "made whole: ecg": {
+   "count": 8,
+   "sha256": "0594e779c81d83d491fc4225248ce161b18b62bd733ef498f71cf0484aa9677e"
+  },
+  "made whole: bmi": {
+   "count": 8,
+   "sha256": "794185faf4d2249796fadcc3f672fbd449b5d0dd4f4ff3a62db5ee336a0e7534"
+  },
+  "made whole: targets": {
+   "count": 8,
+   "sha256": "378efa17c0bd4c452ff07ff36d850b5a4843821aec7dd2a87a429df8f9ebf2ec"
+  },
+  "made whole: medlog": {
+   "count": 8,
+   "sha256": "0ac62ede50efe5a62dc71d4f47e2973eecff59f0158ad4418d44200aae079b19"
+  },
+  "made whole: insurance": {
+   "count": 1,
+   "sha256": "8fe7d32e739716cda534559e0ca1e0bb4312e4f3d13e1dfc6cd54c2a253c44dd"
+  },
+  "made whole: about": {
+   "count": 3,
+   "sha256": "25d4e9c49bcce2e8675f063c35ef7b7bf00daf4a7058a4b3609908e595508bf7"
+  },
+  "made whole: cut": {
+   "count": 8,
+   "sha256": "3643cff773f49fc3e17d3609834aad0971e05427f7ffeb472f188d167bd65cfb"
+  },
+  "made without insurance: profile": {
+   "count": null,
+   "sha256": "04ea98c08d80fbf91b58f32096e225fc778c1b2b4728a5ff54a3745370def11a"
+  },
+  "made without insurance: expires": {
+   "count": null,
+   "sha256": "e038fcc771175817abeaf1d87ebe6a4fbbbd8152c1dd2b3a562dae65aca692a4"
+  },
+  "made without insurance: from": {
+   "count": null,
+   "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+  },
+  "made without insurance: to": {
+   "count": null,
+   "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+  },
+  "made without insurance: sections": {
+   "count": 20,
+   "sha256": "d9fd25d6ec6ce016c481b3377228c227c173e51e729c2a669918a363e40285e5"
+  },
+  "made without insurance: visits": {
+   "count": 20,
+   "sha256": "f1e4e34a827ba602c708f25926f1ac7dbfb9bdbbbe00c4cc44b69dafe88d5499"
+  },
+  "made without insurance: procedures": {
+   "count": 9,
+   "sha256": "7b7ffa40ff7ff2036d3c02814fabd1158d69c8958d654b6d56341734405be0e3"
+  },
+  "made without insurance: medications": {
+   "count": 7,
+   "sha256": "3a198bcf0060f934c9a15d5931fb845d39eb49edfc32dd70b0c30e9781702784"
+  },
+  "made without insurance: results": {
+   "count": 51,
+   "sha256": "d818bf3105f9752ee1a4c5471c7e401696a8aa551f853ee7ab1ae92aa016742c"
+  },
+  "made without insurance: appointments": {
+   "count": 3,
+   "sha256": "1c964148aa97f66b11827d33540af8db4f404d3060c1fff77cc3b7c6c9a1799f"
+  },
+  "made without insurance: journal": {
+   "count": 10,
+   "sha256": "52b9d09563917a799341ee281c9ccdbe3494e795898bc7471822a028aef3fef9"
+  },
+  "made without insurance: costs": {
+   "count": 20,
+   "sha256": "3750e9fd64e571e69c247682e1807d7999aa44a415377c9c5444eb4175fc14c5"
+  },
+  "made without insurance: home_bp": {
+   "count": 8,
+   "sha256": "5d4877b45b46decee521b30d0fe65f0c304e4277096d663124e98034525b21db"
+  },
+  "made without insurance: glucose": {
+   "count": 8,
+   "sha256": "c4af60fcdd04d4087d82a03320cc007613e5116372eef9710112f412dc45f17a"
+  },
+  "made without insurance: temperature": {
+   "count": 8,
+   "sha256": "a602452fdd5053ab472c1117cb042e34ed3485d368d895b8d809c72521a1e2b6"
+  },
+  "made without insurance: oxygen": {
+   "count": 8,
+   "sha256": "87fea69a9c326c16787c9e51a129ed056615e7c7d0551663c48c0a55a922a23b"
+  },
+  "made without insurance: respiratory": {
+   "count": 8,
+   "sha256": "e059e92d62f4cbe9e7ab723acd1a2a24af5162881a62e4220d25cf287c54923b"
+  },
+  "made without insurance: vo2max": {
+   "count": 8,
+   "sha256": "9a58eaf60d0d2c89f63cf50a4b9b1505513ed9a8b937b5f45119abdf5177aabb"
+  },
+  "made without insurance: immunizations": {
+   "count": 8,
+   "sha256": "7b3dfd01549cd51a81bd267b897b97c47f19cd3bf881543d2def5d8373098f8a"
+  },
+  "made without insurance: ecg": {
+   "count": 8,
+   "sha256": "0594e779c81d83d491fc4225248ce161b18b62bd733ef498f71cf0484aa9677e"
+  },
+  "made without insurance: bmi": {
+   "count": 8,
+   "sha256": "794185faf4d2249796fadcc3f672fbd449b5d0dd4f4ff3a62db5ee336a0e7534"
+  },
+  "made without insurance: targets": {
+   "count": 8,
+   "sha256": "378efa17c0bd4c452ff07ff36d850b5a4843821aec7dd2a87a429df8f9ebf2ec"
+  },
+  "made without insurance: medlog": {
+   "count": 8,
+   "sha256": "0ac62ede50efe5a62dc71d4f47e2973eecff59f0158ad4418d44200aae079b19"
+  },
+  "made without insurance: about": {
+   "count": 3,
+   "sha256": "25d4e9c49bcce2e8675f063c35ef7b7bf00daf4a7058a4b3609908e595508bf7"
+  },
+  "made without insurance: cut": {
+   "count": 8,
+   "sha256": "3643cff773f49fc3e17d3609834aad0971e05427f7ffeb472f188d167bd65cfb"
+  },
+  "made visits: visits": {
+   "count": 127,
+   "sha256": "7d25af4e0fd3f1c3e0d0a6e66835e83cd4623001ed1768945fdf79c7f235ed62"
+  },
+  "made procedures: procedures": {
+   "count": 9,
+   "sha256": "7b7ffa40ff7ff2036d3c02814fabd1158d69c8958d654b6d56341734405be0e3"
+  },
+  "made costs: costs": {
+   "count": 2000,
+   "sha256": "7c01fdcd3b28d167ed6036f98311849f1bb6809dcc231c36bf6c7ec64befd568"
+  },
+  "made home_bp: home_bp": {
+   "count": 8,
+   "sha256": "101d16ba679b767e1932425c9aae84c49f02e8cbccb6e53f2c7faf7ca42e1d1a"
+  },
+  "made glucose: glucose": {
+   "count": 8,
+   "sha256": "447b2a594f074d42b628b6481619e7ca74e64b0da75bce3705ceb84770d08218"
+  },
+  "made temperature: temperature": {
+   "count": 8,
+   "sha256": "10f709854bf6575f072346b9977e595e1fbbcf59138183dbae614de0cab10e73"
+  },
+  "made oxygen: oxygen": {
+   "count": 8,
+   "sha256": "2809b684a7765ae585b43410512028235bdf4d152c023ff0e61ebc9ee0674d1c"
+  },
+  "made respiratory: respiratory": {
+   "count": 8,
+   "sha256": "e059e92d62f4cbe9e7ab723acd1a2a24af5162881a62e4220d25cf287c54923b"
+  },
+  "made vo2max: vo2max": {
+   "count": 8,
+   "sha256": "9a58eaf60d0d2c89f63cf50a4b9b1505513ed9a8b937b5f45119abdf5177aabb"
+  },
+  "made immunizations: immunizations": {
+   "count": 8,
+   "sha256": "7b3dfd01549cd51a81bd267b897b97c47f19cd3bf881543d2def5d8373098f8a"
+  },
+  "made ecg: ecg": {
+   "count": 8,
+   "sha256": "0594e779c81d83d491fc4225248ce161b18b62bd733ef498f71cf0484aa9677e"
+  },
+  "made bmi: bmi": {
+   "count": 8,
+   "sha256": "657fbfc2f3c5ac1463cf32719a764bb80d34c52cec5e4c774cdd1a41b9eb0fff"
+  },
+  "made targets: targets": {
+   "count": 8,
+   "sha256": "378efa17c0bd4c452ff07ff36d850b5a4843821aec7dd2a87a429df8f9ebf2ec"
+  },
+  "made medlog: medlog": {
+   "count": 8,
+   "sha256": "e5385ae6bd5024948a747131f529a3717c6bcc5289cad38d896ff40c23cb5e89"
+  },
+  "made ranged: profile": {
+   "count": null,
+   "sha256": "04ea98c08d80fbf91b58f32096e225fc778c1b2b4728a5ff54a3745370def11a"
+  },
+  "made ranged: expires": {
+   "count": null,
+   "sha256": "e038fcc771175817abeaf1d87ebe6a4fbbbd8152c1dd2b3a562dae65aca692a4"
+  },
+  "made ranged: from": {
+   "count": null,
+   "sha256": "ecde2ec2646a8faa2b3a9bcd212bcb5b378192ceb3c3109cd5ff7ab9e54ed6f7"
+  },
+  "made ranged: to": {
+   "count": null,
+   "sha256": "813b38fa3b472934c9f766e463b9c087e4381a04361e97964624497b3a8672cc"
+  },
+  "made ranged: sections": {
+   "count": 21,
+   "sha256": "4c8f3c8721647676941f7f577f3ab0447d5e274d4ddc5044a573f43efb48ebf3"
+  },
+  "made ranged: visits": {
+   "count": 6,
+   "sha256": "a29ff25cf6e19e8ac8a11dc018e6f0a313a174b2f78553e1b9358e18072d0f97"
+  },
+  "made ranged: procedures": {
+   "count": 1,
+   "sha256": "89f39bdcc2483f74a2f547db2fa9f4bf328935316a76c39a0bd3266252c19a5e"
+  },
+  "made ranged: medications": {
+   "count": 7,
+   "sha256": "3a198bcf0060f934c9a15d5931fb845d39eb49edfc32dd70b0c30e9781702784"
+  },
+  "made ranged: results": {
+   "count": 16,
+   "sha256": "c99486de97fcd977f020adcd2ad0269c1bf6f64d8dff09b8f9b8a05c78a9fa7d"
+  },
+  "made ranged: appointments": {
+   "count": 0,
+   "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
+  "made ranged: journal": {
+   "count": 2,
+   "sha256": "183417d591e18bd6082a8ca45653c747ac7ae60dcc0e0ef366b146369f6561cf"
+  },
+  "made ranged: costs": {
+   "count": 20,
+   "sha256": "c38693da0f1e68f2812297d3da06ed3426bfce1f6894c4e850fb7859cc85fddd"
+  },
+  "made ranged: home_bp": {
+   "count": 8,
+   "sha256": "ed529fd86da58b83545635c4129d64976e354a94a3b7d959afdeb29ca4c35e00"
+  },
+  "made ranged: glucose": {
+   "count": 8,
+   "sha256": "fc354b0a64f4eb4f6389527ee40ed92c0de1c9c6c662bdf31d9b1bdfe3c00805"
+  },
+  "made ranged: temperature": {
+   "count": 8,
+   "sha256": "cd3f4917a8ec7d993a90e770c6519b19a85ae818e3285843e487a8ba934f1fc9"
+  },
+  "made ranged: oxygen": {
+   "count": 8,
+   "sha256": "97f5eeedf1f0e6df62fba3437e5679c560148793e052ff5c760bbe5bd3711c55"
+  },
+  "made ranged: respiratory": {
+   "count": 8,
+   "sha256": "e059e92d62f4cbe9e7ab723acd1a2a24af5162881a62e4220d25cf287c54923b"
+  },
+  "made ranged: vo2max": {
+   "count": 8,
+   "sha256": "9a58eaf60d0d2c89f63cf50a4b9b1505513ed9a8b937b5f45119abdf5177aabb"
+  },
+  "made ranged: immunizations": {
+   "count": 8,
+   "sha256": "7b3dfd01549cd51a81bd267b897b97c47f19cd3bf881543d2def5d8373098f8a"
+  },
+  "made ranged: ecg": {
+   "count": 8,
+   "sha256": "0594e779c81d83d491fc4225248ce161b18b62bd733ef498f71cf0484aa9677e"
+  },
+  "made ranged: bmi": {
+   "count": 8,
+   "sha256": "7962bd1284c6b9b443e1f1819ca5f9394e8345be4ce107dbfba25221c2318ab6"
+  },
+  "made ranged: targets": {
+   "count": 8,
+   "sha256": "378efa17c0bd4c452ff07ff36d850b5a4843821aec7dd2a87a429df8f9ebf2ec"
+  },
+  "made ranged: medlog": {
+   "count": 8,
+   "sha256": "e44bf47a720660ba93a85e6507cfba6a9f376dbb3c2b46783903a9c72d7c786d"
+  },
+  "made ranged: insurance": {
+   "count": 1,
+   "sha256": "8fe7d32e739716cda534559e0ca1e0bb4312e4f3d13e1dfc6cd54c2a253c44dd"
+  },
+  "made ranged: about": {
+   "count": 3,
+   "sha256": "35414d9c4ccad5518b318baa12266f0ed68757dd44545fcd4851b0da71515cba"
+  },
+  "made ranged: cut": {
+   "count": 5,
+   "sha256": "cdd95917b88bc42a2b2225f8883254dff61e0069332ab32aea70314b2171cb26"
+  },
+  "made chosen labs: profile": {
+   "count": null,
+   "sha256": "04ea98c08d80fbf91b58f32096e225fc778c1b2b4728a5ff54a3745370def11a"
+  },
+  "made chosen labs: expires": {
+   "count": null,
+   "sha256": "e038fcc771175817abeaf1d87ebe6a4fbbbd8152c1dd2b3a562dae65aca692a4"
+  },
+  "made chosen labs: from": {
+   "count": null,
+   "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+  },
+  "made chosen labs: to": {
+   "count": null,
+   "sha256": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed"
+  },
+  "made chosen labs: sections": {
+   "count": 21,
+   "sha256": "4c8f3c8721647676941f7f577f3ab0447d5e274d4ddc5044a573f43efb48ebf3"
+  },
+  "made chosen labs: visits": {
+   "count": 20,
+   "sha256": "f1e4e34a827ba602c708f25926f1ac7dbfb9bdbbbe00c4cc44b69dafe88d5499"
+  },
+  "made chosen labs: procedures": {
+   "count": 9,
+   "sha256": "7b7ffa40ff7ff2036d3c02814fabd1158d69c8958d654b6d56341734405be0e3"
+  },
+  "made chosen labs: medications": {
+   "count": 7,
+   "sha256": "3a198bcf0060f934c9a15d5931fb845d39eb49edfc32dd70b0c30e9781702784"
+  },
+  "made chosen labs: results": {
+   "count": 0,
+   "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
+  "made chosen labs: appointments": {
+   "count": 3,
+   "sha256": "1c964148aa97f66b11827d33540af8db4f404d3060c1fff77cc3b7c6c9a1799f"
+  },
+  "made chosen labs: journal": {
+   "count": 10,
+   "sha256": "52b9d09563917a799341ee281c9ccdbe3494e795898bc7471822a028aef3fef9"
+  },
+  "made chosen labs: costs": {
+   "count": 20,
+   "sha256": "3750e9fd64e571e69c247682e1807d7999aa44a415377c9c5444eb4175fc14c5"
+  },
+  "made chosen labs: home_bp": {
+   "count": 8,
+   "sha256": "5d4877b45b46decee521b30d0fe65f0c304e4277096d663124e98034525b21db"
+  },
+  "made chosen labs: glucose": {
+   "count": 8,
+   "sha256": "c4af60fcdd04d4087d82a03320cc007613e5116372eef9710112f412dc45f17a"
+  },
+  "made chosen labs: temperature": {
+   "count": 8,
+   "sha256": "a602452fdd5053ab472c1117cb042e34ed3485d368d895b8d809c72521a1e2b6"
+  },
+  "made chosen labs: oxygen": {
+   "count": 8,
+   "sha256": "87fea69a9c326c16787c9e51a129ed056615e7c7d0551663c48c0a55a922a23b"
+  },
+  "made chosen labs: respiratory": {
+   "count": 8,
+   "sha256": "e059e92d62f4cbe9e7ab723acd1a2a24af5162881a62e4220d25cf287c54923b"
+  },
+  "made chosen labs: vo2max": {
+   "count": 8,
+   "sha256": "9a58eaf60d0d2c89f63cf50a4b9b1505513ed9a8b937b5f45119abdf5177aabb"
+  },
+  "made chosen labs: immunizations": {
+   "count": 8,
+   "sha256": "7b3dfd01549cd51a81bd267b897b97c47f19cd3bf881543d2def5d8373098f8a"
+  },
+  "made chosen labs: ecg": {
+   "count": 8,
+   "sha256": "0594e779c81d83d491fc4225248ce161b18b62bd733ef498f71cf0484aa9677e"
+  },
+  "made chosen labs: bmi": {
+   "count": 8,
+   "sha256": "794185faf4d2249796fadcc3f672fbd449b5d0dd4f4ff3a62db5ee336a0e7534"
+  },
+  "made chosen labs: targets": {
+   "count": 8,
+   "sha256": "378efa17c0bd4c452ff07ff36d850b5a4843821aec7dd2a87a429df8f9ebf2ec"
+  },
+  "made chosen labs: medlog": {
+   "count": 8,
+   "sha256": "0ac62ede50efe5a62dc71d4f47e2973eecff59f0158ad4418d44200aae079b19"
+  },
+  "made chosen labs: insurance": {
+   "count": 1,
+   "sha256": "8fe7d32e739716cda534559e0ca1e0bb4312e4f3d13e1dfc6cd54c2a253c44dd"
+  },
+  "made chosen labs: about": {
+   "count": 3,
+   "sha256": "25d4e9c49bcce2e8675f063c35ef7b7bf00daf4a7058a4b3609908e595508bf7"
+  },
+  "made chosen labs: cut": {
+   "count": 8,
+   "sha256": "3643cff773f49fc3e17d3609834aad0971e05427f7ffeb472f188d167bd65cfb"
+  }
+ },
+ "sha256": "40ba621406cb0cc654f4938b995b5bf00df570f8ea894f8e82889852aded7db0",
+ "random": []
+}

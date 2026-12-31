@@ -1,0 +1,167 @@
+{
+ "options": {
+  "today": "2026-11-09",
+  "upcoming": [],
+  "visits": [],
+  "labs": [],
+  "keyLabs": [],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   }
+  ],
+  "conditions": [],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-09",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-08-11",
+   "label": "the last 90 days"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 0,
+   "all": 0
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [],
+   "nka": "",
+   "nka_src": "",
+   "empty": "No allergies in the records."
+  },
+  "conditions": {
+   "current": [],
+   "other": [],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [],
+  "medications": [
+   {
+    "name": "Fillninety 10 mg tablet",
+    "instructions": "",
+    "since": "2026-09-01",
+    "source": ""
+   },
+   {
+    "name": "Fillonly 10 mg tablet",
+    "instructions": "",
+    "since": "2026-09-01",
+    "source": ""
+   },
+   {
+    "name": "Fillsched 5 mg tablet",
+    "instructions": "",
+    "since": "2026-09-01",
+    "source": ""
+   },
+   {
+    "name": "Filltwice 20 mg tablet",
+    "instructions": "",
+    "since": "2026-09-01",
+    "source": ""
+   }
+  ],
+  "family": [],
+  "appointments": [],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "allergies": "As recorded; none listed doesn't mean none."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "fit": {
+  "pages": 1,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-09.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 477.95 750.00 Td (Prepared Nov 9, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Aug 11, 2026 \\(the last 90 days\\)) Tj ET\nBT /F2 11 Tf 0.100 0.100 0.100 rg 46.00 680.00 Td (No results in the records yet.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 668.00 Td (Allergies \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 663.00 m 566.00 663.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 650.00 Td (No allergies in the records.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 638.00 Td (As recorded; none listed doesn't mean none.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 618.00 Td (Conditions \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 613.00 m 566.00 613.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 600.00 Td (No conditions in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 580.00 Td (Current medications \\(4\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 575.00 m 566.00 575.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 562.00 Td (MEDICATION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 228.00 562.00 Td (INSTRUCTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 378.00 562.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 444.00 562.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 546.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 550.00 Td (Fillninety 10 mg tablet) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 550.00 Td (Sep 1, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 535.00 Td (Fillonly 10 mg tablet) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 535.00 Td (Sep 1, 2026) Tj ET\n0.950 0.950 0.950 rg 46.00 516.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 520.00 Td (Fillsched 5 mg tablet) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 520.00 Td (Sep 1, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 505.00 Td (Filltwice 20 mg tablet) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 505.00 Td (Sep 1, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 482.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 477.00 m 566.00 477.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 464.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 444.00 Td (Upcoming appointments \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 439.00 m 566.00 439.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 426.00 Td (No upcoming appointments in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 406.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 401.00 m 566.00 401.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 388.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 368.00 Td (Notes from the visit) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 363.00 m 566.00 363.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 344.00 m 566.00 344.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 322.00 m 566.00 322.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 300.00 m 566.00 300.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 278.00 m 566.00 278.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 256.00 m 566.00 256.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 234.00 m 566.00 234.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 212.00 m 566.00 212.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 190.00 m 566.00 190.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 168.00 m 566.00 168.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 146.00 m 566.00 146.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 124.00 m 566.00 124.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 102.00 m 566.00 102.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

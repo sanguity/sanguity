@@ -1,0 +1,1761 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2026-03-14"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-03-14",
+    "lab": [
+     "Quest Diagnostics"
+    ],
+    "ordered": [
+     "LIN, AVERY"
+    ],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2024-03-14"
+    },
+    "results": [
+     {
+      "name": "Albumin",
+      "label": "Albumin",
+      "value": "4.3",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "3.6\u20135.1",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "label": "Alkaline phosphatase",
+      "value": "71",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "37\u2013153",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "value": "19",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "6\u201329",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "AST",
+      "label": "AST",
+      "value": "22",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "10\u201335",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "BUN",
+      "label": "BUN",
+      "value": "14",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "7\u201325",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Calcium",
+      "label": "Calcium",
+      "value": "9.4",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "8.6\u201310.4",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Chloride, Blood",
+      "label": "Chloride",
+      "value": "103",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "98\u2013110",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Total Cholesterol",
+      "label": "Cholesterol (total)",
+      "value": "212",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "< 200",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "CO2",
+      "label": "CO2",
+      "value": "26",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "20\u201332",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "value": "1.32",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "0.5\u20131.05",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "EGFR",
+      "label": "EGFR",
+      "value": "47",
+      "unit": "mL/min/1.73m2",
+      "reported": "",
+      "flag": "Low",
+      "range": "\u2265 60",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "88",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "65\u201399",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "HDL Cholesterol",
+      "label": "HDL cholesterol",
+      "value": "58",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "\u2265 50",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Hematocrit",
+      "label": "Hematocrit",
+      "value": "35.2",
+      "unit": "%",
+      "reported": "",
+      "flag": null,
+      "range": "35\u201345",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "11.4",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "11.7\u201315.5",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "label": "Hemoglobin A1c",
+      "value": "5.4",
+      "unit": "% of total Hgb",
+      "reported": "",
+      "flag": null,
+      "range": "< 5.7",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "LDL Cholesterol",
+      "label": "LDL cholesterol",
+      "value": "134",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "< 100",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "MCV",
+      "label": "MCV",
+      "value": "87.6",
+      "unit": "fL",
+      "reported": "",
+      "flag": null,
+      "range": "80\u2013100",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "245",
+      "unit": "Thousand/uL",
+      "reported": "",
+      "flag": null,
+      "range": "140\u2013400",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "4.3",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.3",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Total Protein",
+      "label": "Protein (total)",
+      "value": "7.0",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "6.1\u20138.1",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "RBC",
+      "label": "RBC",
+      "value": "4.02",
+      "unit": "Million/uL",
+      "reported": "",
+      "flag": null,
+      "range": "3.8\u20135.1",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "value": "140",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "135\u2013146",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Triglycerides",
+      "label": "Triglycerides",
+      "value": "96",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "< 150",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "TSH",
+      "label": "TSH",
+      "value": "<0.01",
+      "unit": "mIU/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "0.4\u20134.5",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "value": "6.1",
+      "unit": "Thousand/uL",
+      "reported": "",
+      "flag": null,
+      "range": "3.8\u201310.8",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report. A value given as a bound (\u201c<15\u201d) is out of range only where every value it stands for is."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 14, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Quest Diagnostics) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 685.00 Td (Ordered by: LIN, AVERY) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 669.00 Td (Results of Mar 14, 2026 \\(26\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 664.00 m 566.00 664.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 651.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 651.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 651.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 651.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 651.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 624.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Albumin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (4.3 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (3.6\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (Alkaline phosphatase) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (71 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (37\\226153) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 572.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 587.00 Td (ALT) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 587.00 Td (19 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 587.00 Td (6\\22629) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 587.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 576.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 561.00 Td (AST) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 561.00 Td (22 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 561.00 Td (10\\22635) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 561.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 550.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 520.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 535.00 Td (BUN) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 535.00 Td (14 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 535.00 Td (7\\22625) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 535.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 524.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 509.00 Td (Calcium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 509.00 Td (9.4 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 509.00 Td (8.6\\22610.4) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 509.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 498.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 468.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 483.00 Td (Chloride) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 483.00 Td (103 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 483.00 Td (98\\226110) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 483.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 472.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 457.00 Td (Cholesterol \\(total\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 457.00 Td (212 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 457.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 457.00 Td (< 200) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 457.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 446.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 416.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 431.00 Td (CO2) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 431.00 Td (26 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 431.00 Td (20\\22632) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 431.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 420.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 405.00 Td (Creatinine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 405.00 Td (1.32 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 405.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 405.00 Td (0.5\\2261.05) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 405.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 394.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 364.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 379.00 Td (EGFR) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 379.00 Td (47 mL/min/1.73m\\262) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 379.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 379.00 Td (>= 60) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 379.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 368.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 353.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 353.00 Td (88 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 353.00 Td (65\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 353.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 342.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 312.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 327.00 Td (HDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 327.00 Td (58 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 327.00 Td (>= 50) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 327.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 316.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 301.00 Td (Hematocrit) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 301.00 Td (35.2 %) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 301.00 Td (35\\22645) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 301.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 290.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 260.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 275.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 275.00 Td (11.4 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 275.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 275.00 Td (11.7\\22615.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 275.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 264.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 249.00 Td (Hemoglobin A1c) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 249.00 Td (5.4 % of total Hgb) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 249.00 Td (< 5.7) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 249.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 238.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 208.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 223.00 Td (LDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 223.00 Td (134 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 223.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 223.00 Td (< 100) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 223.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 212.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 197.00 Td (MCV) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 197.00 Td (87.6 fL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 197.00 Td (80\\226100) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 197.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 186.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 156.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 171.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 171.00 Td (245 Thousand/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 171.00 Td (140\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 171.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 160.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 145.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 145.00 Td (4.3 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 145.00 Td (3.5\\2265.3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 145.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 134.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 104.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 119.00 Td (Protein \\(total\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 119.00 Td (7.0 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 119.00 Td (6.1\\2268.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 119.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 108.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 2) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     },
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Lab results of Mar 14, 2026 \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 724.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 724.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 724.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 724.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 724.00 Td (SOURCE) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 712.00 Td (RBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 712.00 Td (4.02 Million/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 712.00 Td (3.8\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 712.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 701.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 671.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 686.00 Td (Sodium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 686.00 Td (140 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 686.00 Td (135\\226146) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 686.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 675.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 660.00 Td (Triglycerides) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 660.00 Td (96 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 660.00 Td (< 150) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 660.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 649.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 619.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 634.00 Td (TSH) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 634.00 Td (<0.01 mIU/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 634.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 634.00 Td (0.4\\2264.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 634.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 623.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 608.00 Td (WBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 608.00 Td (6.1 Thousand/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 608.00 Td (3.8\\22610.8) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 608.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 597.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 582.00 Td (High or Low \\(in red\\): outside the range on that result's own report. A value given as a bound \\(\\223<15\\224\\) is out of range only where every value it stands for is.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 2) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-03-14",
+    "charts": [
+     "Albumin",
+     "Alkaline Phosphatase",
+     "ALT"
+    ],
+    "more": [],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-03-14",
+    "lab": [
+     "Quest Diagnostics"
+    ],
+    "ordered": [
+     "LIN, AVERY"
+    ],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2025-09-14"
+    },
+    "results": [
+     {
+      "name": "Albumin",
+      "label": "Albumin",
+      "value": "4.3",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "3.6\u20135.1",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "label": "Alkaline phosphatase",
+      "value": "71",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "37\u2013153",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "value": "19",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "6\u201329",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "AST",
+      "label": "AST",
+      "value": "22",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "10\u201335",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "BUN",
+      "label": "BUN",
+      "value": "14",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "7\u201325",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Calcium",
+      "label": "Calcium",
+      "value": "9.4",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "8.6\u201310.4",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Chloride, Blood",
+      "label": "Chloride",
+      "value": "103",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "98\u2013110",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Total Cholesterol",
+      "label": "Cholesterol (total)",
+      "value": "212",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "< 200",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "CO2",
+      "label": "CO2",
+      "value": "26",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "20\u201332",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "value": "1.32",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "0.5\u20131.05",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "EGFR",
+      "label": "EGFR",
+      "value": "47",
+      "unit": "mL/min/1.73m2",
+      "reported": "",
+      "flag": "Low",
+      "range": "\u2265 60",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "88",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "65\u201399",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "HDL Cholesterol",
+      "label": "HDL cholesterol",
+      "value": "58",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "\u2265 50",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Hematocrit",
+      "label": "Hematocrit",
+      "value": "35.2",
+      "unit": "%",
+      "reported": "",
+      "flag": null,
+      "range": "35\u201345",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "11.4",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "11.7\u201315.5",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "label": "Hemoglobin A1c",
+      "value": "5.4",
+      "unit": "% of total Hgb",
+      "reported": "",
+      "flag": null,
+      "range": "< 5.7",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "LDL Cholesterol",
+      "label": "LDL cholesterol",
+      "value": "134",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "< 100",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "MCV",
+      "label": "MCV",
+      "value": "87.6",
+      "unit": "fL",
+      "reported": "",
+      "flag": null,
+      "range": "80\u2013100",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "245",
+      "unit": "Thousand/uL",
+      "reported": "",
+      "flag": null,
+      "range": "140\u2013400",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "4.3",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.3",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Total Protein",
+      "label": "Protein (total)",
+      "value": "7.0",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "6.1\u20138.1",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "RBC",
+      "label": "RBC",
+      "value": "4.02",
+      "unit": "Million/uL",
+      "reported": "",
+      "flag": null,
+      "range": "3.8\u20135.1",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "value": "140",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "135\u2013146",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Triglycerides",
+      "label": "Triglycerides",
+      "value": "96",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "< 150",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "TSH",
+      "label": "TSH",
+      "value": "<0.01",
+      "unit": "mIU/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "0.4\u20134.5",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "value": "6.1",
+      "unit": "Thousand/uL",
+      "reported": "",
+      "flag": null,
+      "range": "3.8\u201310.8",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Albumin",
+      "label": "Albumin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        4.3,
+        null,
+        3.6,
+        5.1,
+        null,
+        "4.3",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "label": "Alkaline phosphatase",
+      "unit": "U/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        71,
+        null,
+        37,
+        153,
+        null,
+        "71",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "unit": "U/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        19,
+        null,
+        6,
+        29,
+        null,
+        "19",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report. A value given as a bound (\u201c<15\u201d) is out of range only where every value it stands for is.",
+     "charts": "Charts: each result from Sep 14, 2025 to Mar 14, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 14, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Quest Diagnostics) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 685.00 Td (Ordered by: LIN, AVERY) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 669.00 Td (Results of Mar 14, 2026 \\(26\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 664.00 m 566.00 664.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 651.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 651.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 651.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 651.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 651.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 624.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Albumin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (4.3 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (3.6\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (Alkaline phosphatase) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (71 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (37\\226153) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 572.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 587.00 Td (ALT) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 587.00 Td (19 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 587.00 Td (6\\22629) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 587.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 576.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 561.00 Td (AST) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 561.00 Td (22 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 561.00 Td (10\\22635) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 561.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 550.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 520.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 535.00 Td (BUN) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 535.00 Td (14 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 535.00 Td (7\\22625) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 535.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 524.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 509.00 Td (Calcium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 509.00 Td (9.4 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 509.00 Td (8.6\\22610.4) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 509.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 498.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 468.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 483.00 Td (Chloride) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 483.00 Td (103 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 483.00 Td (98\\226110) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 483.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 472.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 457.00 Td (Cholesterol \\(total\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 457.00 Td (212 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 457.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 457.00 Td (< 200) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 457.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 446.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 416.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 431.00 Td (CO2) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 431.00 Td (26 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 431.00 Td (20\\22632) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 431.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 420.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 405.00 Td (Creatinine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 405.00 Td (1.32 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 405.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 405.00 Td (0.5\\2261.05) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 405.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 394.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 364.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 379.00 Td (EGFR) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 379.00 Td (47 mL/min/1.73m\\262) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 379.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 379.00 Td (>= 60) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 379.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 368.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 353.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 353.00 Td (88 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 353.00 Td (65\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 353.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 342.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 312.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 327.00 Td (HDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 327.00 Td (58 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 327.00 Td (>= 50) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 327.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 316.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 301.00 Td (Hematocrit) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 301.00 Td (35.2 %) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 301.00 Td (35\\22645) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 301.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 290.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 260.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 275.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 275.00 Td (11.4 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 275.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 275.00 Td (11.7\\22615.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 275.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 264.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 249.00 Td (Hemoglobin A1c) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 249.00 Td (5.4 % of total Hgb) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 249.00 Td (< 5.7) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 249.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 238.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 208.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 223.00 Td (LDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 223.00 Td (134 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 223.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 223.00 Td (< 100) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 223.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 212.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 197.00 Td (MCV) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 197.00 Td (87.6 fL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 197.00 Td (80\\226100) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 197.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 186.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 156.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 171.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 171.00 Td (245 Thousand/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 171.00 Td (140\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 171.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 160.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 145.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 145.00 Td (4.3 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 145.00 Td (3.5\\2265.3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 145.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 134.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 104.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 119.00 Td (Protein \\(total\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 119.00 Td (7.0 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 119.00 Td (6.1\\2268.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 119.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 108.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 2) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     },
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Lab results of Mar 14, 2026 \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 724.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 724.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 724.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 724.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 724.00 Td (SOURCE) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 712.00 Td (RBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 712.00 Td (4.02 Million/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 712.00 Td (3.8\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 712.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 701.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 671.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 686.00 Td (Sodium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 686.00 Td (140 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 686.00 Td (135\\226146) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 686.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 675.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 660.00 Td (Triglycerides) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 660.00 Td (96 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 660.00 Td (< 150) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 660.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 649.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 619.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 634.00 Td (TSH) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 634.00 Td (<0.01 mIU/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 634.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 634.00 Td (0.4\\2264.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 634.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 623.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 608.00 Td (WBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 608.00 Td (6.1 Thousand/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 608.00 Td (3.8\\22610.8) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 608.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 597.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 582.00 Td (High or Low \\(in red\\): outside the range on that result's own report. A value given as a bound \\(\\223<15\\224\\) is out of range only where every value it stands for is.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 562.00 Td (History, 6 months to Mar 14, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 557.00 m 566.00 557.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 538.00 Td (Albumin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 444.01 m 300.00 444.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 441.81 Td (3.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 469.30 m 300.00 469.30 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 467.10 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 494.59 m 300.00 494.59 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 492.39 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 519.87 m 300.00 519.87 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 517.67 Td (5) Tj ET\n0.950 0.950 0.950 rg 58.03 449.07 241.97 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 58.03 449.07 m 300.00 449.07 l S\n0.420 0.420 0.420 RG 0.4 w 58.03 524.93 m 300.00 524.93 l S\n0.420 0.420 0.420 RG 0.5 w 58.03 443.00 m 300.00 443.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.02 443.00 m 179.02 531.00 l S [] 0 d\n0.165 0.471 0.839 rg 180.42 484.47 m 180.42 485.24 179.79 485.87 179.02 485.87 c 178.24 485.87 177.62 485.24 177.62 484.47 c 177.62 483.70 178.24 483.07 179.02 483.07 c 179.79 483.07 180.42 483.70 180.42 484.47 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 124.51 518.75 Td (3.6\\2265.1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 434.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 538.00 Td (Alkaline phosphatase \\(U/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 457.57 m 566.00 457.57 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 455.37 Td (50) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 490.27 m 566.00 490.27 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 488.07 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 522.97 m 566.00 522.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 520.77 Td (150) Tj ET\n0.950 0.950 0.950 rg 325.84 449.07 240.16 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 325.84 449.07 m 566.00 449.07 l S\n0.420 0.420 0.420 RG 0.4 w 325.84 524.93 m 566.00 524.93 l S\n0.420 0.420 0.420 RG 0.5 w 325.84 443.00 m 566.00 443.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 443.00 m 445.92 531.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 471.30 m 447.32 472.08 446.69 472.70 445.92 472.70 c 445.15 472.70 444.52 472.08 444.52 471.30 c 444.52 470.53 445.15 469.90 445.92 469.90 c 446.69 469.90 447.32 470.53 447.32 471.30 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 391.42 518.75 Td (37\\226153 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 434.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 419.00 Td (ALT \\(U/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 343.26 m 300.00 343.26 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 341.06 Td (10) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 376.25 m 300.00 376.25 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 374.05 Td (20) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 409.23 m 300.00 409.23 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 407.03 Td (30) Tj ET\n0.950 0.950 0.950 rg 56.23 330.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 330.07 m 300.00 330.07 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 405.93 m 300.00 405.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 324.00 m 300.00 324.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 324.00 m 178.11 412.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 372.95 m 179.51 373.72 178.89 374.35 178.11 374.35 c 177.34 374.35 176.71 373.72 176.71 372.95 c 176.71 372.17 177.34 371.55 178.11 371.55 c 178.89 371.55 179.51 372.17 179.51 372.95 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 130.84 399.75 Td (6\\22629 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 315.00 Td (Mar 14) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 302.00 Td (Charts: each result from Sep 14, 2025 to Mar 14, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 290.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 2) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-03-14",
+    "charts": [
+     "Albumin",
+     "Alkaline Phosphatase",
+     "ALT",
+     "AST",
+     "BUN",
+     "Calcium",
+     "Chloride, Blood",
+     "Total Cholesterol",
+     "CO2",
+     "Creatinine",
+     "EGFR",
+     "Glucose, Blood",
+     "HDL Cholesterol",
+     "Hematocrit",
+     "Hemoglobin",
+     "Hemoglobin A1c",
+     "LDL Cholesterol",
+     "MCV",
+     "Platelet Count",
+     "Potassium, Blood",
+     "Total Protein",
+     "RBC",
+     "Sodium, Blood",
+     "Triglycerides",
+     "TSH",
+     "WBC"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-03-14",
+    "lab": [
+     "Quest Diagnostics"
+    ],
+    "ordered": [
+     "LIN, AVERY"
+    ],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Albumin",
+      "label": "Albumin",
+      "value": "4.3",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "3.6\u20135.1",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "label": "Alkaline phosphatase",
+      "value": "71",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "37\u2013153",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "value": "19",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "6\u201329",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "AST",
+      "label": "AST",
+      "value": "22",
+      "unit": "U/L",
+      "reported": "",
+      "flag": null,
+      "range": "10\u201335",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "BUN",
+      "label": "BUN",
+      "value": "14",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "7\u201325",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Calcium",
+      "label": "Calcium",
+      "value": "9.4",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "8.6\u201310.4",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Chloride, Blood",
+      "label": "Chloride",
+      "value": "103",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "98\u2013110",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Total Cholesterol",
+      "label": "Cholesterol (total)",
+      "value": "212",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "< 200",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "CO2",
+      "label": "CO2",
+      "value": "26",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "20\u201332",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "value": "1.32",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "0.5\u20131.05",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "EGFR",
+      "label": "EGFR",
+      "value": "47",
+      "unit": "mL/min/1.73m2",
+      "reported": "",
+      "flag": "Low",
+      "range": "\u2265 60",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "88",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "65\u201399",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "HDL Cholesterol",
+      "label": "HDL cholesterol",
+      "value": "58",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "\u2265 50",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Hematocrit",
+      "label": "Hematocrit",
+      "value": "35.2",
+      "unit": "%",
+      "reported": "",
+      "flag": null,
+      "range": "35\u201345",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "value": "11.4",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": "Low",
+      "range": "11.7\u201315.5",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "label": "Hemoglobin A1c",
+      "value": "5.4",
+      "unit": "% of total Hgb",
+      "reported": "",
+      "flag": null,
+      "range": "< 5.7",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "LDL Cholesterol",
+      "label": "LDL cholesterol",
+      "value": "134",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "< 100",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "MCV",
+      "label": "MCV",
+      "value": "87.6",
+      "unit": "fL",
+      "reported": "",
+      "flag": null,
+      "range": "80\u2013100",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "value": "245",
+      "unit": "Thousand/uL",
+      "reported": "",
+      "flag": null,
+      "range": "140\u2013400",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "value": "4.3",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "3.5\u20135.3",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Total Protein",
+      "label": "Protein (total)",
+      "value": "7.0",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "6.1\u20138.1",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "RBC",
+      "label": "RBC",
+      "value": "4.02",
+      "unit": "Million/uL",
+      "reported": "",
+      "flag": null,
+      "range": "3.8\u20135.1",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "value": "140",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "135\u2013146",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "Triglycerides",
+      "label": "Triglycerides",
+      "value": "96",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "< 150",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "TSH",
+      "label": "TSH",
+      "value": "<0.01",
+      "unit": "mIU/L",
+      "reported": "",
+      "flag": "Low",
+      "range": "0.4\u20134.5",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "value": "6.1",
+      "unit": "Thousand/uL",
+      "reported": "",
+      "flag": null,
+      "range": "3.8\u201310.8",
+      "own": "report range",
+      "source": "Lab report PDF (Quest, Labcorp)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Albumin",
+      "label": "Albumin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        4.3,
+        null,
+        3.6,
+        5.1,
+        null,
+        "4.3",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "label": "Alkaline phosphatase",
+      "unit": "U/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        71,
+        null,
+        37,
+        153,
+        null,
+        "71",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "ALT",
+      "label": "ALT",
+      "unit": "U/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        19,
+        null,
+        6,
+        29,
+        null,
+        "19",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "AST",
+      "label": "AST",
+      "unit": "U/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        22,
+        null,
+        10,
+        35,
+        null,
+        "22",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "BUN",
+      "label": "BUN",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        14,
+        null,
+        7,
+        25,
+        null,
+        "14",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Calcium",
+      "label": "Calcium",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        9.4,
+        null,
+        8.6,
+        10.4,
+        null,
+        "9.4",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Chloride, Blood",
+      "label": "Chloride",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        103,
+        null,
+        98,
+        110,
+        null,
+        "103",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Total Cholesterol",
+      "label": "Cholesterol (total)",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        212,
+        "High",
+        null,
+        200,
+        null,
+        "212",
+        "<"
+       ]
+      ]
+     },
+     {
+      "name": "CO2",
+      "label": "CO2",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        26,
+        null,
+        20,
+        32,
+        null,
+        "26",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        1.32,
+        "High",
+        0.5,
+        1.05,
+        null,
+        "1.32",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "EGFR",
+      "label": "EGFR",
+      "unit": "mL/min/1.73m2",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        47,
+        "Low",
+        60,
+        null,
+        null,
+        "47",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        88,
+        null,
+        65,
+        99,
+        null,
+        "88",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "HDL Cholesterol",
+      "label": "HDL cholesterol",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        58,
+        null,
+        50,
+        null,
+        null,
+        "58",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Hematocrit",
+      "label": "Hematocrit",
+      "unit": "%",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        35.2,
+        null,
+        35.0,
+        45.0,
+        null,
+        "35.2",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Hemoglobin",
+      "label": "Hemoglobin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        11.4,
+        "Low",
+        11.7,
+        15.5,
+        null,
+        "11.4",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "label": "Hemoglobin A1c",
+      "unit": "% of total Hgb",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        5.4,
+        null,
+        null,
+        5.7,
+        null,
+        "5.4",
+        "<"
+       ]
+      ]
+     },
+     {
+      "name": "LDL Cholesterol",
+      "label": "LDL cholesterol",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        134,
+        "High",
+        null,
+        100,
+        null,
+        "134",
+        "<"
+       ]
+      ]
+     },
+     {
+      "name": "MCV",
+      "label": "MCV",
+      "unit": "fL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        87.6,
+        null,
+        80.0,
+        100.0,
+        null,
+        "87.6",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Platelet Count",
+      "label": "Platelets",
+      "unit": "Thousand/uL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        245,
+        null,
+        140,
+        400,
+        null,
+        "245",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Potassium, Blood",
+      "label": "Potassium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        4.3,
+        null,
+        3.5,
+        5.3,
+        null,
+        "4.3",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Total Protein",
+      "label": "Protein (total)",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        7.0,
+        null,
+        6.1,
+        8.1,
+        null,
+        "7.0",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "RBC",
+      "label": "RBC",
+      "unit": "Million/uL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        4.02,
+        null,
+        3.8,
+        5.1,
+        null,
+        "4.02",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Sodium, Blood",
+      "label": "Sodium",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        140,
+        null,
+        135,
+        146,
+        null,
+        "140",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Triglycerides",
+      "label": "Triglycerides",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        96,
+        null,
+        null,
+        150,
+        null,
+        "96",
+        "<"
+       ]
+      ]
+     },
+     {
+      "name": "TSH",
+      "label": "TSH",
+      "unit": "mIU/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        0.01,
+        "Low",
+        0.4,
+        4.5,
+        null,
+        "<0.01",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "WBC",
+      "label": "WBC",
+      "unit": "Thousand/uL",
+      "added": false,
+      "spark": [
+       [
+        "2026-03-14",
+        6.1,
+        null,
+        3.8,
+        10.8,
+        null,
+        "6.1",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report. A value given as a bound (\u201c<15\u201d) is out of range only where every value it stands for is.",
+     "charts": "Charts: each result from the first to Mar 14, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-03-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-03-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 14, 2026) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Lab: Quest Diagnostics) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 685.00 Td (Ordered by: LIN, AVERY) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 669.00 Td (Results of Mar 14, 2026 \\(26\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 664.00 m 566.00 664.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 651.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 651.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 651.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 651.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 651.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 624.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Albumin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (4.3 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (3.6\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (Alkaline phosphatase) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (71 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (37\\226153) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 572.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 587.00 Td (ALT) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 587.00 Td (19 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 587.00 Td (6\\22629) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 587.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 576.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 561.00 Td (AST) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 561.00 Td (22 U/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 561.00 Td (10\\22635) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 561.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 550.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 520.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 535.00 Td (BUN) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 535.00 Td (14 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 535.00 Td (7\\22625) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 535.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 524.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 509.00 Td (Calcium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 509.00 Td (9.4 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 509.00 Td (8.6\\22610.4) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 509.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 498.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 468.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 483.00 Td (Chloride) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 483.00 Td (103 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 483.00 Td (98\\226110) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 483.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 472.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 457.00 Td (Cholesterol \\(total\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 457.00 Td (212 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 457.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 457.00 Td (< 200) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 457.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 446.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 416.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 431.00 Td (CO2) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 431.00 Td (26 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 431.00 Td (20\\22632) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 431.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 420.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 405.00 Td (Creatinine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 405.00 Td (1.32 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 405.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 405.00 Td (0.5\\2261.05) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 405.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 394.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 364.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 379.00 Td (EGFR) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 379.00 Td (47 mL/min/1.73m\\262) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 379.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 379.00 Td (>= 60) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 379.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 368.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 353.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 353.00 Td (88 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 353.00 Td (65\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 353.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 342.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 312.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 327.00 Td (HDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 327.00 Td (58 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 327.00 Td (>= 50) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 327.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 316.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 301.00 Td (Hematocrit) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 301.00 Td (35.2 %) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 301.00 Td (35\\22645) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 301.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 290.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 260.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 275.00 Td (Hemoglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 275.00 Td (11.4 g/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 275.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 275.00 Td (11.7\\22615.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 275.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 264.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 249.00 Td (Hemoglobin A1c) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 249.00 Td (5.4 % of total Hgb) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 249.00 Td (< 5.7) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 249.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 238.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 208.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 223.00 Td (LDL cholesterol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 223.00 Td (134 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 223.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 223.00 Td (< 100) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 223.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 212.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 197.00 Td (MCV) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 197.00 Td (87.6 fL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 197.00 Td (80\\226100) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 197.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 186.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 156.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 171.00 Td (Platelets) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 171.00 Td (245 Thousand/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 171.00 Td (140\\226400) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 171.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 160.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 145.00 Td (Potassium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 145.00 Td (4.3 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 145.00 Td (3.5\\2265.3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 145.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 134.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 104.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 119.00 Td (Protein \\(total\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 119.00 Td (7.0 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 119.00 Td (6.1\\2268.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 119.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 108.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 4) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     },
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Lab results of Mar 14, 2026 \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 724.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 724.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 724.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 724.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 724.00 Td (SOURCE) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 712.00 Td (RBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 712.00 Td (4.02 Million/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 712.00 Td (3.8\\2265.1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 712.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 701.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 671.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 686.00 Td (Sodium) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 686.00 Td (140 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 686.00 Td (135\\226146) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 686.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 675.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 660.00 Td (Triglycerides) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 660.00 Td (96 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 660.00 Td (< 150) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 660.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 649.00 Td (\\(Quest, Labcorp\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 619.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 634.00 Td (TSH) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 634.00 Td (<0.01 mIU/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 634.00 Td (Low) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 634.00 Td (0.4\\2264.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 634.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 623.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 608.00 Td (WBC) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 608.00 Td (6.1 Thousand/\\265L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 608.00 Td (3.8\\22610.8) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 608.00 Td (Lab report PDF) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 597.00 Td (\\(Quest, Labcorp\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 582.00 Td (High or Low \\(in red\\): outside the range on that result's own report. A value given as a bound \\(\\223<15\\224\\) is out of range only where every value it stands for is.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 562.00 Td (History, everything to Mar 14, 2026 \\(26\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 557.00 m 566.00 557.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 538.00 Td (Albumin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 444.01 m 300.00 444.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 441.81 Td (3.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 469.30 m 300.00 469.30 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 467.10 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 494.59 m 300.00 494.59 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 492.39 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 519.87 m 300.00 519.87 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 517.67 Td (5) Tj ET\n0.950 0.950 0.950 rg 58.03 449.07 241.97 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 58.03 449.07 m 300.00 449.07 l S\n0.420 0.420 0.420 RG 0.4 w 58.03 524.93 m 300.00 524.93 l S\n0.420 0.420 0.420 RG 0.5 w 58.03 443.00 m 300.00 443.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.02 443.00 m 179.02 531.00 l S [] 0 d\n0.165 0.471 0.839 rg 180.42 484.47 m 180.42 485.24 179.79 485.87 179.02 485.87 c 178.24 485.87 177.62 485.24 177.62 484.47 c 177.62 483.70 178.24 483.07 179.02 483.07 c 179.79 483.07 180.42 483.70 180.42 484.47 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 124.51 518.75 Td (3.6\\2265.1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 434.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 538.00 Td (Alkaline phosphatase \\(U/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 457.57 m 566.00 457.57 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 455.37 Td (50) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 490.27 m 566.00 490.27 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 488.07 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 522.97 m 566.00 522.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 520.77 Td (150) Tj ET\n0.950 0.950 0.950 rg 325.84 449.07 240.16 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 325.84 449.07 m 566.00 449.07 l S\n0.420 0.420 0.420 RG 0.4 w 325.84 524.93 m 566.00 524.93 l S\n0.420 0.420 0.420 RG 0.5 w 325.84 443.00 m 566.00 443.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 443.00 m 445.92 531.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 471.30 m 447.32 472.08 446.69 472.70 445.92 472.70 c 445.15 472.70 444.52 472.08 444.52 471.30 c 444.52 470.53 445.15 469.90 445.92 469.90 c 446.69 469.90 447.32 470.53 447.32 471.30 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 391.42 518.75 Td (37\\226153 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 434.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 419.00 Td (ALT \\(U/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 343.26 m 300.00 343.26 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 341.06 Td (10) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 376.25 m 300.00 376.25 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 374.05 Td (20) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 409.23 m 300.00 409.23 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 407.03 Td (30) Tj ET\n0.950 0.950 0.950 rg 56.23 330.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 330.07 m 300.00 330.07 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 405.93 m 300.00 405.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 324.00 m 300.00 324.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 324.00 m 178.11 412.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 372.95 m 179.51 373.72 178.89 374.35 178.11 374.35 c 177.34 374.35 176.71 373.72 176.71 372.95 c 176.71 372.17 177.34 371.55 178.11 371.55 c 178.89 371.55 179.51 372.17 179.51 372.95 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 130.84 399.75 Td (6\\22629 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 315.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 419.00 Td (AST \\(U/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 330.07 m 566.00 330.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 327.87 Td (10) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 360.41 m 566.00 360.41 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 358.21 Td (20) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 390.76 m 566.00 390.76 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 388.56 Td (30) Tj ET\n0.950 0.950 0.950 rg 322.23 330.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 322.23 330.07 m 566.00 330.07 l S\n0.420 0.420 0.420 RG 0.4 w 322.23 405.93 m 566.00 405.93 l S\n0.420 0.420 0.420 RG 0.5 w 322.23 324.00 m 566.00 324.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 324.00 m 444.11 412.00 l S [] 0 d\n0.165 0.471 0.839 rg 445.51 366.48 m 445.51 367.26 444.89 367.88 444.11 367.88 c 443.34 367.88 442.71 367.26 442.71 366.48 c 442.71 365.71 443.34 365.08 444.11 365.08 c 444.89 365.08 445.51 365.71 445.51 366.48 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 393.22 399.75 Td (10\\22635 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 315.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 300.00 Td (BUN \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 223.71 m 300.00 223.71 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 221.51 Td (10) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 244.79 m 300.00 244.79 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 242.59 Td (15) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 265.86 m 300.00 265.86 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 263.66 Td (20) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 286.93 m 300.00 286.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 284.73 Td (25) Tj ET\n0.950 0.950 0.950 rg 56.23 211.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 211.07 m 300.00 211.07 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 286.93 m 300.00 286.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 205.00 m 300.00 205.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 205.00 m 178.11 293.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 240.57 m 179.51 241.34 178.89 241.97 178.11 241.97 c 177.34 241.97 176.71 241.34 176.71 240.57 c 176.71 239.80 177.34 239.17 178.11 239.17 c 178.89 239.17 179.51 239.80 179.51 240.57 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 130.84 280.75 Td (7\\22625 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 196.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 300.00 Td (Calcium \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 327.65 206.85 m 566.00 206.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 204.65 Td (8.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 327.65 227.93 m 566.00 227.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 322.04 225.73 Td (9) Tj ET\n0.750 0.750 0.750 RG 0.3 w 327.65 249.00 m 566.00 249.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 246.80 Td (9.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 327.65 270.07 m 566.00 270.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 267.87 Td (10) Tj ET\n0.750 0.750 0.750 RG 0.3 w 327.65 291.15 m 566.00 291.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 288.95 Td (10.5) Tj ET\n0.950 0.950 0.950 rg 327.65 211.07 238.35 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 327.65 211.07 m 566.00 211.07 l S\n0.420 0.420 0.420 RG 0.4 w 327.65 286.93 m 566.00 286.93 l S\n0.420 0.420 0.420 RG 0.5 w 327.65 205.00 m 566.00 205.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 446.82 205.00 m 446.82 293.00 l S [] 0 d\n0.165 0.471 0.839 rg 448.22 244.79 m 448.22 245.56 447.60 246.19 446.82 246.19 c 446.05 246.19 445.42 245.56 445.42 244.79 c 445.42 244.01 446.05 243.39 446.82 243.39 c 447.60 243.39 448.22 244.01 448.22 244.79 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 388.71 280.75 Td (8.6\\22610.4 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 196.00 Td (Mar 14) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 4) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     },
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Lab results of Mar 14, 2026 \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 722.00 Td (Chloride \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 645.71 m 300.00 645.71 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 643.51 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 677.32 m 300.00 677.32 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 675.12 Td (105) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 708.93 m 300.00 708.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 706.73 Td (110) Tj ET\n0.950 0.950 0.950 rg 59.84 633.07 240.16 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 633.07 m 300.00 633.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 708.93 m 300.00 708.93 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 627.00 m 300.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 627.00 m 179.92 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 664.68 m 181.32 665.45 180.69 666.08 179.92 666.08 c 179.15 666.08 178.52 665.45 178.52 664.68 c 178.52 663.90 179.15 663.28 179.92 663.28 c 180.69 663.28 181.32 663.90 181.32 664.68 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 125.42 702.75 Td (98\\226110 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 618.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 722.00 Td (Cholesterol \\(total\\) \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 633.07 m 566.00 633.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 630.87 Td (200) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 664.68 m 566.00 664.68 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 662.48 Td (205) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 696.29 m 566.00 696.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 694.09 Td (210) Tj ET\n0.950 0.950 0.950 rg 325.84 627.00 240.16 6.07 re f\n0.420 0.420 0.420 RG 0.4 w 325.84 633.07 m 566.00 633.07 l S\n0.420 0.420 0.420 RG 0.5 w 325.84 627.00 m 566.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 627.00 m 445.92 715.00 l S [] 0 d\n0.660 0.110 0.180 rg 445.92 712.01 m 448.72 706.97 l 443.12 706.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 396.66 634.57 Td (< 200 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 618.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 603.00 Td (CO2 \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 514.07 m 300.00 514.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 511.87 Td (20) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 545.68 m 300.00 545.68 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 543.48 Td (25) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 577.29 m 300.00 577.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 575.09 Td (30) Tj ET\n0.950 0.950 0.950 rg 56.23 514.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 514.07 m 300.00 514.07 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 589.93 m 300.00 589.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 508.00 m 300.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 508.00 m 178.11 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 552.00 m 179.51 552.77 178.89 553.40 178.11 553.40 c 177.34 553.40 176.71 552.77 176.71 552.00 c 176.71 551.23 177.34 550.60 178.11 550.60 c 178.89 550.60 179.51 551.23 179.51 552.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 127.22 583.75 Td (20\\22632 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 499.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 603.00 Td (Creatinine \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 523.32 m 566.00 523.32 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 521.12 Td (0.6) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 541.82 m 566.00 541.82 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 539.62 Td (0.8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 560.33 m 566.00 560.33 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 558.13 Td (1) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 578.83 m 566.00 578.83 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 576.63 Td (1.2) Tj ET\n0.950 0.950 0.950 rg 324.04 514.07 241.96 50.88 re f\n0.420 0.420 0.420 RG 0.4 w 324.04 514.07 m 566.00 514.07 l S\n0.420 0.420 0.420 RG 0.4 w 324.04 564.95 m 566.00 564.95 l S\n0.420 0.420 0.420 RG 0.5 w 324.04 508.00 m 566.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.02 508.00 m 445.02 596.00 l S [] 0 d\n0.660 0.110 0.180 rg 445.02 593.01 m 447.82 587.97 l 442.22 587.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 386.90 558.77 Td (0.5\\2261.05 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 499.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 484.00 Td (EGFR \\(mL/min/1.73m\\262\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 412.58 m 300.00 412.58 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 410.38 Td (50) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 441.75 m 300.00 441.75 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 439.55 Td (55) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 470.93 m 300.00 470.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 468.73 Td (60) Tj ET\n0.950 0.950 0.950 rg 56.23 470.93 243.77 6.07 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 470.93 m 300.00 470.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 389.00 m 300.00 389.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 389.00 m 178.11 477.00 l S [] 0 d\n0.660 0.110 0.180 rg 178.11 391.99 m 180.91 397.03 l 175.31 397.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 128.67 464.75 Td (>= 60 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 380.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 484.00 Td (Glucose \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 406.23 m 566.00 406.23 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 404.03 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 428.54 m 566.00 428.54 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 426.34 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 450.85 m 566.00 450.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 448.65 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 473.16 m 566.00 473.16 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 470.96 Td (100) Tj ET\n0.950 0.950 0.950 rg 325.84 395.07 240.16 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 325.84 395.07 m 566.00 395.07 l S\n0.420 0.420 0.420 RG 0.4 w 325.84 470.93 m 566.00 470.93 l S\n0.420 0.420 0.420 RG 0.5 w 325.84 389.00 m 566.00 389.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 389.00 m 445.92 477.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 446.39 m 447.32 447.16 446.69 447.79 445.92 447.79 c 445.15 447.79 444.52 447.16 444.52 446.39 c 444.52 445.61 445.15 444.99 445.92 444.99 c 446.69 444.99 447.32 445.61 447.32 446.39 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 395.03 464.75 Td (65\\22699 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 380.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 365.00 Td (HDL cholesterol \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 276.07 m 300.00 276.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 273.87 Td (50) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 295.03 m 300.00 295.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 292.83 Td (52) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 314.00 m 300.00 314.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 311.80 Td (54) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 332.97 m 300.00 332.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 330.77 Td (56) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 351.93 m 300.00 351.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 349.73 Td (58) Tj ET\n0.950 0.950 0.950 rg 56.23 276.07 243.77 81.93 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 276.07 m 300.00 276.07 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 270.00 m 300.00 270.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 270.00 m 178.11 358.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 351.93 m 179.51 352.70 178.89 353.33 178.11 353.33 c 177.34 353.33 176.71 352.70 176.71 351.93 c 176.71 351.16 177.34 350.53 178.11 350.53 c 178.89 350.53 179.51 351.16 179.51 351.93 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 128.67 351.82 Td (>= 50 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 261.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 365.00 Td (Hematocrit \\(%\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 327.65 276.07 m 566.00 276.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 273.87 Td (35) Tj ET\n0.750 0.750 0.750 RG 0.3 w 327.65 295.03 m 566.00 295.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 292.83 Td (37.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 327.65 314.00 m 566.00 314.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 311.80 Td (40) Tj ET\n0.750 0.750 0.750 RG 0.3 w 327.65 332.97 m 566.00 332.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 330.77 Td (42.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 327.65 351.93 m 566.00 351.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 349.73 Td (45) Tj ET\n0.950 0.950 0.950 rg 327.65 276.07 238.35 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 327.65 276.07 m 566.00 276.07 l S\n0.420 0.420 0.420 RG 0.4 w 327.65 351.93 m 566.00 351.93 l S\n0.420 0.420 0.420 RG 0.5 w 327.65 270.00 m 566.00 270.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 446.82 270.00 m 446.82 358.00 l S [] 0 d\n0.165 0.471 0.839 rg 448.22 277.59 m 448.22 278.36 447.60 278.99 446.82 278.99 c 446.05 278.99 445.42 278.36 445.42 277.59 c 445.42 276.81 446.05 276.19 446.82 276.19 c 447.60 276.19 448.22 276.81 448.22 277.59 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 395.93 345.75 Td (35\\22645 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 261.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 246.00 Td (Hemoglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 168.17 m 300.00 168.17 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 165.97 Td (12) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 186.67 m 300.00 186.67 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 184.47 Td (13) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 205.18 m 300.00 205.18 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 202.98 Td (14) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 223.68 m 300.00 223.68 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 221.48 Td (15) Tj ET\n0.950 0.950 0.950 rg 56.23 162.62 243.77 70.31 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 162.62 m 300.00 162.62 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 232.93 m 300.00 232.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 151.00 m 300.00 151.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 151.00 m 178.11 239.00 l S [] 0 d\n0.660 0.110 0.180 rg 178.11 153.99 m 180.91 159.03 l 175.31 159.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 116.38 226.75 Td (11.7\\22615.5 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 142.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 246.00 Td (Hemoglobin A1c \\(% of total Hgb\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 157.07 m 566.00 157.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 154.87 Td (5.4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 182.36 m 566.00 182.36 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 180.16 Td (5.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 207.64 m 566.00 207.64 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 205.44 Td (5.6) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 232.93 m 566.00 232.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 230.73 Td (5.7) Tj ET\n0.950 0.950 0.950 rg 324.04 151.00 241.96 81.93 re f\n0.420 0.420 0.420 RG 0.4 w 324.04 232.93 m 566.00 232.93 l S\n0.420 0.420 0.420 RG 0.5 w 324.04 151.00 m 566.00 151.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.02 151.00 m 445.02 239.00 l S [] 0 d\n0.165 0.471 0.839 rg 446.42 157.07 m 446.42 157.84 445.79 158.47 445.02 158.47 c 444.24 158.47 443.62 157.84 443.62 157.07 c 443.62 156.30 444.24 155.67 445.02 155.67 c 445.79 155.67 446.42 156.30 446.42 157.07 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 397.56 226.75 Td (< 5.7 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 142.00 Td (Mar 14) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 3 of 4) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     },
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Lab results of Mar 14, 2026 \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 722.00 Td (LDL cholesterol \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 633.07 m 300.00 633.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 630.87 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 655.38 m 300.00 655.38 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 653.18 Td (110) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 677.69 m 300.00 677.69 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 675.49 Td (120) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 700.01 m 300.00 700.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 697.81 Td (130) Tj ET\n0.950 0.950 0.950 rg 59.84 627.00 240.16 6.07 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 633.07 m 300.00 633.07 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 627.00 m 300.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 627.00 m 179.92 715.00 l S [] 0 d\n0.660 0.110 0.180 rg 179.92 712.01 m 182.72 706.97 l 177.12 706.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 130.66 634.57 Td (< 100 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 618.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 722.00 Td (MCV \\(fL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 633.07 m 566.00 633.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 630.87 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 652.03 m 566.00 652.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 649.83 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 671.00 m 566.00 671.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 668.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 689.97 m 566.00 689.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 687.77 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 708.93 m 566.00 708.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 706.73 Td (100) Tj ET\n0.950 0.950 0.950 rg 325.84 633.07 240.16 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 325.84 633.07 m 566.00 633.07 l S\n0.420 0.420 0.420 RG 0.4 w 325.84 708.93 m 566.00 708.93 l S\n0.420 0.420 0.420 RG 0.5 w 325.84 627.00 m 566.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 627.00 m 445.92 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 661.90 m 447.32 662.67 446.69 663.30 445.92 663.30 c 445.15 663.30 444.52 662.67 444.52 661.90 c 444.52 661.12 445.15 660.50 445.92 660.50 c 446.69 660.50 447.32 661.12 447.32 661.90 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 391.42 702.75 Td (80\\226100 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 618.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 603.00 Td (Platelets \\(Thousand/\\265L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 531.58 m 300.00 531.58 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 529.38 Td (200) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 560.75 m 300.00 560.75 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 558.55 Td (300) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 589.93 m 300.00 589.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 587.73 Td (400) Tj ET\n0.950 0.950 0.950 rg 59.84 514.07 240.16 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 514.07 m 300.00 514.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 589.93 m 300.00 589.93 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 508.00 m 300.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 508.00 m 179.92 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 544.71 m 181.32 545.48 180.69 546.11 179.92 546.11 c 179.15 546.11 178.52 545.48 178.52 544.71 c 178.52 543.93 179.15 543.31 179.92 543.31 c 180.69 543.31 181.32 543.93 181.32 544.71 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 121.80 583.75 Td (140\\226400 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 499.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 603.00 Td (Potassium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 514.07 m 566.00 514.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 511.87 Td (3.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 535.14 m 566.00 535.14 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 532.94 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 556.21 m 566.00 556.21 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 554.01 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 577.29 m 566.00 577.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 575.09 Td (5) Tj ET\n0.950 0.950 0.950 rg 324.04 514.07 241.96 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 324.04 514.07 m 566.00 514.07 l S\n0.420 0.420 0.420 RG 0.4 w 324.04 589.93 m 566.00 589.93 l S\n0.420 0.420 0.420 RG 0.5 w 324.04 508.00 m 566.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.02 508.00 m 445.02 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 446.42 547.79 m 446.42 548.56 445.79 549.19 445.02 549.19 c 444.24 549.19 443.62 548.56 443.62 547.79 c 443.62 547.01 444.24 546.39 445.02 546.39 c 445.79 546.39 446.42 547.01 446.42 547.79 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 390.51 583.75 Td (3.5\\2265.3 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 499.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 484.00 Td (Protein \\(total\\) \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 391.28 m 300.00 391.28 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 389.08 Td (6) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 410.24 m 300.00 410.24 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 408.04 Td (6.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 429.21 m 300.00 429.21 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 427.01 Td (7) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 448.17 m 300.00 448.17 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 445.97 Td (7.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 467.14 m 300.00 467.14 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 464.94 Td (8) Tj ET\n0.950 0.950 0.950 rg 58.03 395.07 241.97 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 58.03 395.07 m 300.00 395.07 l S\n0.420 0.420 0.420 RG 0.4 w 58.03 470.93 m 300.00 470.93 l S\n0.420 0.420 0.420 RG 0.5 w 58.03 389.00 m 300.00 389.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.02 389.00 m 179.02 477.00 l S [] 0 d\n0.165 0.471 0.839 rg 180.42 429.21 m 180.42 429.98 179.79 430.61 179.02 430.61 c 178.24 430.61 177.62 429.98 177.62 429.21 c 177.62 428.43 178.24 427.81 179.02 427.81 c 179.79 427.81 180.42 428.43 180.42 429.21 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 124.51 464.75 Td (6.1\\2268.1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 380.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 484.00 Td (RBC \\(Million/\\265L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 406.74 m 566.00 406.74 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 404.54 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 435.92 m 566.00 435.92 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 433.72 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 465.10 m 566.00 465.10 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 462.90 Td (5) Tj ET\n0.950 0.950 0.950 rg 324.04 395.07 241.96 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 324.04 395.07 m 566.00 395.07 l S\n0.420 0.420 0.420 RG 0.4 w 324.04 470.93 m 566.00 470.93 l S\n0.420 0.420 0.420 RG 0.5 w 324.04 389.00 m 566.00 389.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.02 389.00 m 445.02 477.00 l S [] 0 d\n0.165 0.471 0.839 rg 446.42 407.91 m 446.42 408.68 445.79 409.31 445.02 409.31 c 444.24 409.31 443.62 408.68 443.62 407.91 c 443.62 407.13 444.24 406.51 445.02 406.51 c 445.79 406.51 446.42 407.13 446.42 407.91 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 390.51 464.75 Td (3.8\\2265.1 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 380.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 365.00 Td (Sodium \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 276.07 m 300.00 276.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 273.87 Td (135) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 310.55 m 300.00 310.55 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 308.35 Td (140) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 345.03 m 300.00 345.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 342.83 Td (145) Tj ET\n0.950 0.950 0.950 rg 59.84 276.07 240.16 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 276.07 m 300.00 276.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 351.93 m 300.00 351.93 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 270.00 m 300.00 270.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 270.00 m 179.92 358.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 310.55 m 181.32 311.32 180.69 311.95 179.92 311.95 c 179.15 311.95 178.52 311.32 178.52 310.55 c 178.52 309.78 179.15 309.15 179.92 309.15 c 180.69 309.15 181.32 309.78 181.32 310.55 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 121.80 345.75 Td (135\\226146 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 261.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 365.00 Td (Triglycerides \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 281.69 m 566.00 281.69 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 279.49 Td (100) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 309.79 m 566.00 309.79 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 307.59 Td (120) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 337.88 m 566.00 337.88 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 335.68 Td (140) Tj ET\n0.950 0.950 0.950 rg 325.84 270.00 240.16 81.93 re f\n0.420 0.420 0.420 RG 0.4 w 325.84 351.93 m 566.00 351.93 l S\n0.420 0.420 0.420 RG 0.5 w 325.84 270.00 m 566.00 270.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 270.00 m 445.92 358.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 276.07 m 447.32 276.84 446.69 277.47 445.92 277.47 c 445.15 277.47 444.52 276.84 444.52 276.07 c 444.52 275.30 445.15 274.67 445.92 274.67 c 446.69 274.67 447.32 275.30 447.32 276.07 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 396.66 345.75 Td (< 150 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 261.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 246.00 Td (TSH \\(mIU/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 156.90 m 300.00 156.90 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 154.70 Td (0) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 190.69 m 300.00 190.69 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 188.49 Td (2) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 224.48 m 300.00 224.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 222.28 Td (4) Tj ET\n0.950 0.950 0.950 rg 52.61 163.66 247.39 69.27 re f\n0.420 0.420 0.420 RG 0.4 w 52.61 163.66 m 300.00 163.66 l S\n0.420 0.420 0.420 RG 0.4 w 52.61 232.93 m 300.00 232.93 l S\n0.420 0.420 0.420 RG 0.5 w 52.61 151.00 m 300.00 151.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 176.31 151.00 m 176.31 239.00 l S [] 0 d\n0.660 0.110 0.180 rg 176.31 153.99 m 179.11 159.03 l 173.51 159.03 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 121.80 226.75 Td (0.4\\2264.5 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 279.77 142.00 Td (Mar 14) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 246.00 Td (WBC \\(Thousand/\\265L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 159.24 m 566.00 159.24 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 157.04 Td (4) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 180.91 m 566.00 180.91 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 178.71 Td (6) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 202.59 m 566.00 202.59 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 200.39 Td (8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 224.26 m 566.00 224.26 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 222.06 Td (10) Tj ET\n0.950 0.950 0.950 rg 322.23 157.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 322.23 157.07 m 566.00 157.07 l S\n0.420 0.420 0.420 RG 0.4 w 322.23 232.93 m 566.00 232.93 l S\n0.420 0.420 0.420 RG 0.5 w 322.23 151.00 m 566.00 151.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 151.00 m 444.11 239.00 l S [] 0 d\n0.165 0.471 0.839 rg 445.51 182.00 m 445.51 182.77 444.89 183.40 444.11 183.40 c 443.34 183.40 442.71 182.77 442.71 182.00 c 442.71 181.22 443.34 180.60 444.11 180.60 c 444.89 180.60 445.51 181.22 445.51 182.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 386.00 226.75 Td (3.8\\22610.8 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 545.77 142.00 Td (Mar 14) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 129.00 Td (Charts: each result from the first to Mar 14, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 117.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 4 of 4) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

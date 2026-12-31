@@ -1,0 +1,45 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "<5",
+    "",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "12 H",
+    "abnormal",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "4-June-02 8:15 PM",
+    "Zorb",
+    "7.0",
+    "",
+    "normal"
+   ]
+  ],
+  "guess": {}
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "7 March 2000",
+    "Creatinine",
+    "4.1",
+    "fL",
+    "",
+    "H"
+   ],
+   [
+    "",
+    "HGB",
+    ">200",
+    "10^9/L",
+    "(0-4)",
+    "Critical High"
+   ],
+   [
+    "28.09.2002 8:30 PM",
+    "Hemoglobin",
+    "",
+    "ng/mL",
+    "3,5 - 5,1",
+    "normal"
+   ],
+   [
+    "04.04.03",
+    "Kalium",
+    ">200",
+    "mL/min/1.73 m2",
+    "up to 40",
+    "?"
+   ],
+   [
+    "2004-07-07",
+    "Platelet Count",
+    "1O.2",
+    "mL/min/1.73 m2",
+    "(0-4)",
+    "N"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

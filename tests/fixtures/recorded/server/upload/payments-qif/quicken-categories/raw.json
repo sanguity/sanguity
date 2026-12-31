@@ -1,0 +1,118 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-01-02",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "Everyday Checking",
+    "memo": "January rent",
+    "est": false,
+    "key": "payments-qif:h:a0e8297b49bd4979",
+    "via": "1"
+   },
+   {
+    "d": "2026-01-06",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "Everyday Checking",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-qif:h:00a7941dc78990f2",
+    "via": "1"
+   },
+   {
+    "d": "2026-01-08",
+    "payee": "HARBOR MARKET (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 57.6,
+    "account": "Everyday Checking",
+    "memo": "Weekly shop; Prescription",
+    "est": false,
+    "key": "payments-qif:h:b001f812d31787da",
+    "via": "1"
+   },
+   {
+    "d": "2026-01-09",
+    "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+    "group": "Dental",
+    "amount": 95.0,
+    "account": "Everyday Checking",
+    "memo": "Check 1042",
+    "est": false,
+    "key": "payments-qif:h:9db5d4157ae4e2b4",
+    "via": "1"
+   },
+   {
+    "d": "2026-01-13",
+    "payee": "SUNRISE OPTICAL (FICTIONAL)",
+    "group": "Vision",
+    "amount": 18.4,
+    "account": "Rewards Visa",
+    "memo": "Contact lenses",
+    "est": false,
+    "key": "payments-qif:h:9ef8e7a6182d66a8",
+    "via": "1"
+   },
+   {
+    "d": "2026-01-15",
+    "payee": "EXAMPLE EMPLOYER (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": -2300.0,
+    "account": "Everyday Checking",
+    "memo": "Payroll",
+    "est": false,
+    "key": "payments-qif:h:58aefe865aa49c37",
+    "via": "1"
+   },
+   {
+    "d": "2026-01-17",
+    "payee": "CORNER PHARMACY (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 36.2,
+    "account": "Rewards Visa",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:8a163e84521d1ffd",
+    "via": "1"
+   },
+   {
+    "d": "2026-01-20",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": -15.0,
+    "account": "Everyday Checking",
+    "memo": "Refund of overpayment",
+    "est": false,
+    "key": "payments-qif:h:abf9fd1c187295e7",
+    "via": "1"
+   },
+   {
+    "d": "2026-01-22",
+    "payee": "CAF\u00c9 ROS\u00c9 (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 23.75,
+    "account": "Everyday Checking",
+    "memo": "Lunch",
+    "est": false,
+    "key": "payments-qif:h:734c3a0b42ba22a9",
+    "via": "1"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "QIF",
+   "origin": "upload",
+   "format": "payments-qif",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": []
+}

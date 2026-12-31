@@ -1,0 +1,449 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-11-13T12:00:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:5229d1898bdeb1e1",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-11-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2000-11-13",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-03-28T12:00:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:573b937627716644",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-03-28T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2001-03-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2002-12-13T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:5741d3196a264478",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2002-12-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2002-12-13",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2005-03-01T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:39247798a5a9f548",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2005-03-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2005-03-01",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2006-12-28T08:30:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:f14fb69e0578f7d5",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2006-12-28T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2006-12-28",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2009-06-11T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:75d4035e0129c8e6",
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2009-06-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2009-06-11",
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2011-06-28T08:30:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:64307bcb9711bb3b",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2011-06-28T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2011-06-28",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2000-11-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2001-03-28",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "18,1 g/dL H",
+      "g/dL",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2002-12-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "140",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2005-03-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2006-12-28 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "Positive",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2009-06-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "1,250",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2011-06-28 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "12 H",
+      "",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-11-13T12:00:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2006-12-28T08:30:00",
+      "Positive"
+     ]
+    ]
+   },
+   {
+    "name": "CRP (g/dl)",
+    "key": "csv:crp (g/dl)|g/dL",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2001-03-28T12:00:00",
+      18.1,
+      null,
+      null,
+      "H",
+      "18,1 g/dL H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2009-06-11T12:00:00",
+      1.25,
+      null,
+      null,
+      "",
+      "1,250",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2011-06-28T08:30:00",
+      12,
+      null,
+      null,
+      "H",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2002-12-13T12:00:00",
+      140,
+      null,
+      null,
+      "",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2005-03-01T12:00:00",
+      "negativ"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: line 21 names the columns again in another order, so it and the 1 row after it weren't read. Upload them as a file of their own.",
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 7 ('31/31/2025'), l.csv line 14 ('31/31/2025').",
+  "Skipped 1 row repeating the column names: l.csv line 11.",
+  "Skipped 5 rows with no test name: l.csv line 12, l.csv line 16, l.csv line 17, l.csv line 18, l.csv line 19.",
+  "2 values aren't a number, so they were kept as a text result, not charted: l.csv line 9 ('negativ'), l.csv line 10 ('Positive')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

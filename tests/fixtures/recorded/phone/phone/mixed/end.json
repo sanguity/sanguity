@@ -1,0 +1,1020 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 3,
+     "bytes": 19714
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "ccda",
+     "counts": {
+      "events": 7,
+      "kinds": {
+       "lab": 2,
+       "med": 2,
+       "stay": 1,
+       "visit": 2
+      },
+      "series": 10,
+      "results": 11,
+      "allergies": 1,
+      "problems": 2,
+      "documents": 0
+     },
+     "job": 1,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008640,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "export",
+    "detail": null,
+    "ip": null,
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2025-01-15T12:00:00",
+     "k": "med",
+     "title": "Lisinopril 10 MG Oral Tablet",
+     "sub": "Take 1 tablet by mouth once daily \u00b7 Active",
+     "key": "ccda:2.16.840.1.113883.19.5.99999.30^MED-3001",
+     "ver": {
+      "source": "Maple Grove Clinic",
+      "of": "2026-06-10"
+     }
+    },
+    "detail": {
+     "type": "med",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "status": "Active",
+     "src": "Maple Grove Clinic",
+     "rxnorm": "314076"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "9fa7126f44ff74f3b3d26140da3f0110"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-03-02T08:10:00-05:00",
+     "k": "labitem",
+     "title": "CBC panel - Blood by Automated count",
+     "sub": "Final \u00b7 Maple Grove Clinic",
+     "key": "ccda:2.16.840.1.113883.19.5.99999.20^LAB-2001",
+     "abn": 2,
+     "hidden": 1,
+     "ver": {
+      "source": "Maple Grove Clinic"
+     }
+    },
+    "detail": {
+     "type": "result",
+     "order": "CBC panel - Blood by Automated count",
+     "name": "CBC panel - Blood by Automated count",
+     "collected": "2026-03-02 08:10",
+     "resulted": null,
+     "provider": null,
+     "status": "Final",
+     "specimen": null,
+     "lab": "Maple Grove Clinic",
+     "dx": [],
+     "rows": [
+      [
+       "Hemoglobin",
+       "11.2",
+       "g/dL",
+       "13.5 - 17.5 g/dL",
+       "L"
+      ],
+      [
+       "WBC",
+       "7.1",
+       "10*3/uL",
+       "4.0 - 11.0",
+       ""
+      ],
+      [
+       "Platelets",
+       "455",
+       "10*3/uL",
+       "150 - 400",
+       "H"
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "ad7de91f72a9693d854464b9631a61e2"
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-03-02T08:10:00-05:00",
+     "k": "labitem",
+     "title": "Basic metabolic panel",
+     "sub": "Final \u00b7 Maple Grove Clinic",
+     "key": "ccda:h:c2766a599fc4c901",
+     "abn": 1,
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Basic metabolic panel",
+     "name": "Basic metabolic panel",
+     "collected": "2026-03-02 08:10",
+     "resulted": null,
+     "provider": null,
+     "status": "Final",
+     "specimen": null,
+     "lab": "Maple Grove Clinic",
+     "dx": [],
+     "rows": [
+      [
+       "Glucose",
+       "104",
+       "mg/dL",
+       "70 - 99",
+       "H"
+      ],
+      [
+       "Color of Urine",
+       "Yellow",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "949f9fc6a844c49e0245b38f0eedb0a1"
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-03-02T08:10:00-05:00",
+     "k": "lab",
+     "title": "5 lab results \u00b7 Maple Grove Clinic",
+     "sub": "Basic metabolic panel, CBC panel - Blood by Automated count",
+     "key": "ccda:h:64b9f108e2de4371",
+     "abn": 3,
+     "src": "Maple Grove Clinic"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      2,
+      3
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "eddaca70788731e08c22976db90fe5a9"
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-03-02T09:15:00-05:00",
+     "k": "visit",
+     "title": "Outpatient visit",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic",
+     "key": "ccda:2.16.840.1.113883.19.5.99999.10^ENC-1001",
+     "end": "2026-03-02T09:45:00-05:00",
+     "ver": {
+      "source": "Maple Grove Clinic",
+      "of": "2026-06-10"
+     }
+    },
+    "detail": {
+     "type": "visit",
+     "who": "Dr. Casey Fairweather",
+     "where": "Maple Grove Family Practice",
+     "dx": "Essential hypertension",
+     "src": "Maple Grove Clinic",
+     "procs": []
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4947cb3af9084934b1b62ce5e5b2f7a4"
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-04-10T12:00:00",
+     "k": "med",
+     "title": "Amoxicillin 500 MG Oral Capsule",
+     "sub": "Completed",
+     "key": "ccda:h:1213dab449c50c41"
+    },
+    "detail": {
+     "type": "med",
+     "instructions": null,
+     "status": "Completed",
+     "src": "Maple Grove Clinic",
+     "end": "2026-04-20T12:00:00",
+     "rxnorm": "308191"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "fd171b1fada9d524da87ca339cef4707"
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-04-10T14:30:00-05:00",
+     "k": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights",
+     "key": "ccda:h:14a87887f17aef63:stay",
+     "end": "2026-04-13T11:00:00-05:00"
+    },
+    "detail": {
+     "type": "stay",
+     "admit": "2026-04-10T14:30:00-05:00",
+     "discharge": "2026-04-13T11:00:00-05:00",
+     "where": "Maple Grove Hospital, 4 West",
+     "how": "C-CDA encounter"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "3663ce329931e1f292464dd314893bf8"
+   },
+   {
+    "id": 8,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-04-10T14:30:00-05:00",
+     "k": "visit",
+     "title": "Hospital admission",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic",
+     "key": "ccda:h:14a87887f17aef63",
+     "end": "2026-04-13T11:00:00-05:00"
+    },
+    "detail": {
+     "type": "visit",
+     "who": "",
+     "where": "Maple Grove Hospital, 4 West",
+     "dx": "",
+     "src": "Maple Grove Clinic",
+     "procs": []
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "c797e5ab536a7ca5382d0c4c25fb6bab"
+   },
+   {
+    "id": 9,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-06-10T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC panel - Blood by Automated count",
+     "sub": "Final \u00b7 Maple Grove Clinic",
+     "key": "ccda:h:2015a81304bd1a5e",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "CBC panel - Blood by Automated count",
+     "name": "CBC panel - Blood by Automated count",
+     "collected": "2026-06-10 07:45",
+     "resulted": null,
+     "provider": null,
+     "status": "Final",
+     "specimen": null,
+     "lab": "Maple Grove Clinic",
+     "dx": [],
+     "rows": [
+      [
+       "Hemoglobin",
+       "13.9",
+       "g/dL",
+       "13.5 - 17.5",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "2e0ce129c10d11664ad9292e3dcdbf9c"
+   },
+   {
+    "id": 10,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-06-10T07:45:00-05:00",
+     "k": "lab",
+     "title": "1 lab result \u00b7 Maple Grove Clinic",
+     "sub": "CBC panel - Blood by Automated count",
+     "key": "ccda:h:5fdc5dcc9a739046",
+     "src": "Maple Grove Clinic"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      9
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "5f54f77dcadb845b202c9142a34d5294"
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "at": 1797008580,
+    "origin": "upload",
+    "format": "ccda",
+    "meta": {
+     "problems": [
+      {
+       "name": "Essential hypertension",
+       "type": "Problem",
+       "date": "2025-01-15",
+       "status": "Active",
+       "src": "Maple Grove Clinic",
+       "code": "38341003",
+       "system": "SNOMED CT",
+       "key": "ccda:2.16.840.1.113883.19.5.99999.40^PRB-4001",
+       "ver": {
+        "source": "Maple Grove Clinic",
+        "of": "2026-06-10"
+       }
+      },
+      {
+       "name": "Iron deficiency anemia, unspecified",
+       "type": "Diagnosis",
+       "date": "2026-03-02",
+       "status": "Resolved",
+       "src": "Maple Grove Clinic",
+       "code": "D50.9",
+       "system": "ICD-10-CM",
+       "key": "ccda:h:bcaf5271ef856cf0"
+      },
+      {
+       "name": "Allergy: Penicillin G (Hives)",
+       "type": "Allergy",
+       "date": "2010-01-01",
+       "status": "Active",
+       "src": "Maple Grove Clinic",
+       "substance": "Penicillin G",
+       "reactions": [
+        "Hives"
+       ],
+       "code": "7980",
+       "system": "RxNorm",
+       "dated": "2010",
+       "key": "ccda:h:289d80756076a7f4"
+      }
+     ],
+     "clinicWeights": [
+      [
+       "2026-03-02T09:18:00-05:00",
+       176.4,
+       "Maple Grove Clinic"
+      ]
+     ]
+    },
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "ccda",
+    "message": null,
+    "warnings": [
+     "A summary.xml: left out Acetaminophen 500 MG Oral Tablet: it has no start date. Add it under Medications, with the date it was started, to keep it.",
+     "Not read in this import: My labs.csv. Sanguity reads one kind of file at a time: add it again by itself.",
+     "Not read in this import: \u201cnotes.txt\u201d. Sanguity couldn't tell what it is."
+    ],
+    "summary": {
+     "counts": {
+      "events": 7,
+      "kinds": {
+       "lab": 2,
+       "med": 2,
+       "stay": 1,
+       "visit": 2
+      },
+      "series": 10,
+      "results": 11,
+      "allergies": 1,
+      "problems": 2,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-01-15",
+      "to": "2026-06-10"
+     },
+     "title": "A summary.xml",
+     "phone": {
+      "weights": 1
+     },
+     "unread": [
+      "My labs.csv"
+     ],
+     "unread_how": [
+      "alone"
+     ],
+     "unread_files": [
+      "My labs.csv",
+      "notes.txt"
+     ],
+     "unread_notes": [
+      "Not read in this import: My labs.csv. Sanguity reads one kind of file at a time: add it again by itself.",
+      "Not read in this import: \u201cnotes.txt\u201d. Sanguity couldn't tell what it is."
+     ],
+     "left_out": [
+      "158f45af5095ce6e0b612c6a3f6280f5"
+     ],
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 1,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": 1797008580,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Mixed",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 1,
+    "settings_seeded": 0,
+    "uid": "a047faf1d371981200d6ed57902862c7"
+   }
+  ]
+ },
+ "results": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 1,
+    "body": [
+     "2026-03-02T08:10:00-05:00",
+     11.2,
+     13.5,
+     17.5,
+     "L",
+     "11.2",
+     "Maple Grove Clinic"
+    ]
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 1,
+    "body": [
+     "2026-06-10T07:45:00-05:00",
+     13.9,
+     13.5,
+     17.5,
+     "",
+     "13.9",
+     "Maple Grove Clinic"
+    ]
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 2,
+    "body": [
+     "2026-03-02T09:18:00-05:00",
+     82,
+     null,
+     null,
+     "",
+     "82 mm[Hg]",
+     "Maple Grove Clinic"
+    ]
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 3,
+    "body": [
+     "2026-03-02T09:18:00-05:00",
+     128,
+     null,
+     null,
+     "",
+     "128 mm[Hg]",
+     "Maple Grove Clinic"
+    ]
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 4,
+    "body": [
+     "2026-03-02T08:10:00-05:00",
+     104,
+     70,
+     99,
+     "H",
+     "104",
+     "Maple Grove Clinic"
+    ]
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 5,
+    "body": [
+     "2026-03-02T09:18:00-05:00",
+     72,
+     null,
+     null,
+     "",
+     "72 /min",
+     "Maple Grove Clinic"
+    ]
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 6,
+    "body": [
+     "2026-03-02T09:18:00-05:00",
+     68.9,
+     null,
+     null,
+     "",
+     "175 cm",
+     "Maple Grove Clinic"
+    ]
+   },
+   {
+    "id": 8,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 7,
+    "body": [
+     "2026-03-02T08:10:00-05:00",
+     455,
+     150,
+     400,
+     "H",
+     "455",
+     "Maple Grove Clinic"
+    ]
+   },
+   {
+    "id": 9,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 8,
+    "body": [
+     "2026-03-02T09:18:00-05:00",
+     98.6,
+     null,
+     null,
+     "",
+     "37 Cel",
+     "Maple Grove Clinic"
+    ]
+   },
+   {
+    "id": 10,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 9,
+    "body": [
+     "2026-03-02T08:10:00-05:00",
+     7.1,
+     4,
+     11,
+     "",
+     "7.1",
+     "Maple Grove Clinic"
+    ]
+   }
+  ]
+ },
+ "series": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Hemoglobin",
+     "unit": "g/dL",
+     "panel": "CBC panel - Blood by Automated count",
+     "loinc": "718-7",
+     "key": "loinc:718-7",
+     "n": 2,
+     "txt": []
+    },
+    "key_hash": "fbea75be77b2174af6ca77254d912463"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Blood pressure, diastolic",
+     "unit": "mmHg",
+     "panel": "Vitals",
+     "loinc": "8462-4",
+     "key": "loinc:8462-4",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "476c1d455d26c7677ff7736170d8b0ee"
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Blood pressure, systolic",
+     "unit": "mmHg",
+     "panel": "Vitals",
+     "loinc": "8480-6",
+     "key": "loinc:8480-6",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "6b1b8c4035986b82c06d6ee9eeaebcec"
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Glucose, Blood",
+     "unit": "mg/dL",
+     "panel": "Basic metabolic panel",
+     "loinc": "2345-7",
+     "key": "loinc:2345-7",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "187ca3e596da93a609e14818b700de5a"
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Heart rate (clinic)",
+     "unit": "bpm",
+     "panel": "Vitals",
+     "loinc": "8867-4",
+     "key": "loinc:8867-4",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "b0cf57ed49064c062f8693aa7c92567b"
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Height",
+     "unit": "in",
+     "panel": "Vitals",
+     "loinc": "8302-2",
+     "key": "loinc:8302-2",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "78cd2ea1db4369e2343bc068907787fa"
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Platelet Count",
+     "unit": "10*3/uL",
+     "panel": "CBC panel - Blood by Automated count",
+     "loinc": "777-3",
+     "key": "loinc:777-3",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "3b061f2d8faf86198219f3cb23f6780d"
+   },
+   {
+    "id": 8,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Temperature",
+     "unit": "\u00b0F",
+     "panel": "Vitals",
+     "loinc": "8310-5",
+     "key": "loinc:8310-5",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "b9728a31108fe79de5455776d732d6b5"
+   },
+   {
+    "id": 9,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "WBC",
+     "unit": "10*3/uL",
+     "panel": "CBC panel - Blood by Automated count",
+     "loinc": "6690-2",
+     "key": "loinc:6690-2",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "4e279c759cd8c7764a6558cc2bf7884d"
+   },
+   {
+    "id": 10,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Color of Urine",
+     "unit": "",
+     "panel": "Basic metabolic panel",
+     "loinc": "5778-6",
+     "key": "loinc:5778-6",
+     "n": 0,
+     "txt": [
+      [
+       "2026-03-02T08:10:00-05:00",
+       "Yellow"
+      ]
+     ]
+    },
+    "key_hash": "fb6eae029281f5ae592ef367d4905548"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 1
+   },
+   {
+    "name": "profiles",
+    "seq": 1
+   },
+   {
+    "name": "uploads",
+    "seq": 1
+   },
+   {
+    "name": "jobs",
+    "seq": 1
+   },
+   {
+    "name": "events",
+    "seq": 10
+   },
+   {
+    "name": "series",
+    "seq": 10
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 0
+   },
+   {
+    "name": "profiles",
+    "seq": 0
+   },
+   {
+    "name": "uploads",
+    "seq": 0
+   },
+   {
+    "name": "jobs",
+    "seq": 0
+   },
+   {
+    "name": "events",
+    "seq": 0
+   },
+   {
+    "name": "series",
+    "seq": 0
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "ready",
+    "files": 3,
+    "bytes": 19714,
+    "manifest": [
+     {
+      "f": "efc1bb96a5e90ae827597e3eca6e56b6",
+      "p": "My labs.csv",
+      "n": 70
+     },
+     {
+      "f": "7c2a7258e51e8d325ef619f9bb8dba02",
+      "p": "A summary.xml",
+      "n": 19638
+     },
+     {
+      "f": "158f45af5095ce6e0b612c6a3f6280f5",
+      "p": "notes.txt",
+      "n": 6
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/uploads/1/158f45af5095ce6e0b612c6a3f6280f5",
+   "sealed": true,
+   "text": "a note"
+  },
+  {
+   "path": "profiles/1/uploads/1/efc1bb96a5e90ae827597e3eca6e56b6",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2026-10-02,Hemoglobin,11.4,g/dL,11.7-15.5\n"
+  },
+  {
+   "path": "profiles/1/uploads/1/7c2a7258e51e8d325ef619f9bb8dba02",
+   "sealed": true,
+   "text": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- Fictional test data. Maple Grove Clinic and Robin Example do not exist. CCD summary in the style of\n     a portal that sends section templateIds, displayNames and narrative references. -->\n<ClinicalDocument xmlns=\"urn:hl7-org:v3\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:sdtc=\"urn:hl7-org:sdtc\">\n  <realmCode code=\"US\"/>\n  <typeId root=\"2.16.840.1.113883.1.3\" extension=\"POCD_HD000040\"/>\n  <templateId root=\"2.16.840.1.113883.10.20.22.1.1\" extension=\"2015-08-01\"/>\n  <templateId root=\"2.16.840.1.113883.10.20.22.1.2\" extension=\"2015-08-01\"/>\n  <id root=\"2.16.840.1.113883.19.5.99999.1\" extension=\"TEST-CCD-0001\"/>\n  <code code=\"34133-9\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Summarization of Episode Note\"/>\n  <title>Health Summary</title>\n  <effectiveTime value=\"20260701093000-0500\"/>\n  <confidentialityCode code=\"N\" codeSystem=\"2.16.840.1.113883.5.25\"/>\n  <recordTarget>\n    <patientRole>\n      <id root=\"2.16.840.1.113883.19.5.99999.2\" extension=\"000000\"/>\n      <patient><name><given>Robin</given><family>Example</family></name></patient>\n    </patientRole>\n  </recordTarget>\n  <author>\n    <time value=\"20260701\"/>\n    <assignedAuthor><id nullFlavor=\"NI\"/><representedOrganization><name>Maple Grove EHR</name></representedOrganization></assignedAuthor>\n  </author>\n  <custodian>\n    <assignedCustodian><representedCustodianOrganization><id root=\"2.16.840.1.113883.19.5.99999.3\"/><name>Maple Grove Clinic</name></representedCustodianOrganization></assignedCustodian>\n  </custodian>\n  <component>\n    <structuredBody>\n\n      <!-- ============================== Encounters -->\n      <component>\n        <section>\n          <templateId root=\"2.16.840.1.113883.10.20.22.2.22.1\" extension=\"2015-08-01\"/>\n          <code code=\"46240-8\" codeSystem=\"2.16.840.1.113883.6.1\"/>\n          <title>Encounters</title>\n          <text>Office visit 2026-03-02; hospital admission 2026-04-10 to 2026-04-13.</text>\n          <entry>\n            <encounter classCode=\"ENC\" moodCode=\"EVN\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.49\" extension=\"2015-08-01\"/>\n              <id root=\"2.16.840.1.113883.19.5.99999.10\" extension=\"ENC-1001\"/>\n              <code code=\"AMB\" codeSystem=\"2.16.840.1.113883.5.4\" displayName=\"Ambulatory\"/>\n              <effectiveTime><low value=\"20260302091500-0500\"/><high value=\"20260302094500-0500\"/></effectiveTime>\n              <performer><assignedEntity><assignedPerson><name><prefix>Dr.</prefix><given>Casey</given><family>Fairweather</family></name></assignedPerson></assignedEntity></performer>\n              <participant typeCode=\"LOC\"><participantRole classCode=\"SDLOC\"><playingEntity classCode=\"PLC\"><name>Maple Grove Family Practice</name></playingEntity></participantRole></participant>\n              <entryRelationship typeCode=\"RSON\">\n                <act classCode=\"ACT\" moodCode=\"EVN\">\n                  <templateId root=\"2.16.840.1.113883.10.20.22.4.80\"/>\n                  <entryRelationship typeCode=\"SUBJ\">\n                    <observation classCode=\"OBS\" moodCode=\"EVN\">\n                      <code code=\"282291009\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Diagnosis\"/>\n                      <value xsi:type=\"CD\" code=\"38341003\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Essential hypertension\"/>\n                    </observation>\n                  </entryRelationship>\n                </act>\n              </entryRelationship>\n            </encounter>\n          </entry>\n          <entry>\n            <encounter classCode=\"ENC\" moodCode=\"EVN\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.49\" extension=\"2015-08-01\"/>\n              <code code=\"IMP\" codeSystem=\"2.16.840.1.113883.5.4\" displayName=\"Inpatient Encounter\"/>\n              <effectiveTime><low value=\"20260410143000-0500\"/><high value=\"20260413110000-0500\"/></effectiveTime>\n              <participant typeCode=\"LOC\"><participantRole classCode=\"SDLOC\"><playingEntity classCode=\"PLC\"><name>Maple Grove Hospital, 4 West</name></playingEntity></participantRole></participant>\n            </encounter>\n          </entry>\n        </section>\n      </component>\n\n      <!-- ============================== Results -->\n      <component>\n        <section>\n          <templateId root=\"2.16.840.1.113883.10.20.22.2.3.1\" extension=\"2015-08-01\"/>\n          <code code=\"30954-2\" codeSystem=\"2.16.840.1.113883.6.1\"/>\n          <title>Results</title>\n          <text>\n            <table>\n              <tr><td ID=\"res-hgb\">Hemoglobin</td><td>11.2 g/dL</td><td ID=\"rng-hgb\">13.5 - 17.5 g/dL</td></tr>\n            </table>\n          </text>\n          <entry typeCode=\"DRIV\">\n            <organizer classCode=\"BATTERY\" moodCode=\"EVN\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.1\" extension=\"2015-08-01\"/>\n              <id root=\"2.16.840.1.113883.19.5.99999.20\" extension=\"LAB-2001\"/>\n              <code code=\"58410-2\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"CBC panel - Blood by Automated count\"/>\n              <statusCode code=\"completed\"/>\n              <effectiveTime><low value=\"20260302081000-0500\"/></effectiveTime>\n              <component>\n                <observation classCode=\"OBS\" moodCode=\"EVN\">\n                  <templateId root=\"2.16.840.1.113883.10.20.22.4.2\" extension=\"2015-08-01\"/>\n                  <code code=\"718-7\" codeSystem=\"2.16.840.1.113883.6.1\"><originalText><reference value=\"#res-hgb\"/></originalText></code>\n                  <statusCode code=\"completed\"/>\n                  <effectiveTime value=\"20260302081000-0500\"/>\n                  <value xsi:type=\"PQ\" value=\"11.2\" unit=\"g/dL\"/>\n                  <interpretationCode code=\"L\" codeSystem=\"2.16.840.1.113883.5.83\"/>\n                  <referenceRange><observationRange><text><reference value=\"#rng-hgb\"/></text>\n                    <value xsi:type=\"IVL_PQ\"><low value=\"13.5\" unit=\"g/dL\"/><high value=\"17.5\" unit=\"g/dL\"/></value></observationRange></referenceRange>\n                </observation>\n              </component>\n              <component>\n                <observation classCode=\"OBS\" moodCode=\"EVN\">\n                  <templateId root=\"2.16.840.1.113883.10.20.22.4.2\" extension=\"2015-08-01\"/>\n                  <code code=\"6690-2\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"WBC\"/>\n                  <statusCode code=\"completed\"/>\n                  <effectiveTime value=\"20260302081000-0500\"/>\n                  <value xsi:type=\"PQ\" value=\"7.1\" unit=\"10*3/uL\"/>\n                  <interpretationCode code=\"N\" codeSystem=\"2.16.840.1.113883.5.83\"/>\n                  <referenceRange><observationRange>\n                    <value xsi:type=\"IVL_PQ\"><low value=\"4.0\" unit=\"10*3/uL\"/><high value=\"11.0\" unit=\"10*3/uL\"/></value></observationRange></referenceRange>\n                </observation>\n              </component>\n              <component>\n                <observation classCode=\"OBS\" moodCode=\"EVN\">\n                  <templateId root=\"2.16.840.1.113883.10.20.22.4.2\" extension=\"2015-08-01\"/>\n                  <code code=\"777-3\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Platelets\"/>\n                  <statusCode code=\"completed\"/>\n                  <effectiveTime value=\"20260302081000-0500\"/>\n                  <value xsi:type=\"PQ\" value=\"455\" unit=\"10*3/uL\"/>\n                  <referenceRange><observationRange>\n                    <value xsi:type=\"IVL_PQ\"><low value=\"150\" unit=\"10*3/uL\"/><high value=\"400\" unit=\"10*3/uL\"/></value></observationRange></referenceRange>\n                </observation>\n              </component>\n            </organizer>\n          </entry>\n          <entry typeCode=\"DRIV\">\n            <organizer classCode=\"BATTERY\" moodCode=\"EVN\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.1\" extension=\"2015-08-01\"/>\n              <code code=\"51990-0\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Basic metabolic panel\"/>\n              <statusCode code=\"completed\"/>\n              <effectiveTime value=\"20260302081000-0500\"/>\n              <component>\n                <observation classCode=\"OBS\" moodCode=\"EVN\">\n                  <code code=\"2345-7\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Glucose\"/>\n                  <statusCode code=\"completed\"/>\n                  <value xsi:type=\"PQ\" value=\"104\" unit=\"mg/dL\"/>\n                  <interpretationCode code=\"H\" codeSystem=\"2.16.840.1.113883.5.83\"/>\n                  <referenceRange><observationRange>\n                    <value xsi:type=\"IVL_PQ\"><low value=\"70\" unit=\"mg/dL\"/><high value=\"99\" unit=\"mg/dL\"/></value></observationRange></referenceRange>\n                </observation>\n              </component>\n              <component>\n                <observation classCode=\"OBS\" moodCode=\"EVN\">\n                  <code code=\"5778-6\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Color of Urine\"/>\n                  <statusCode code=\"completed\"/>\n                  <value xsi:type=\"ST\">Yellow</value>\n                </observation>\n              </component>\n            </organizer>\n          </entry>\n          <entry typeCode=\"DRIV\">\n            <organizer classCode=\"BATTERY\" moodCode=\"EVN\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.1\" extension=\"2015-08-01\"/>\n              <code code=\"58410-2\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"CBC panel - Blood by Automated count\"/>\n              <statusCode code=\"completed\"/>\n              <effectiveTime value=\"20260610074500-0500\"/>\n              <component>\n                <observation classCode=\"OBS\" moodCode=\"EVN\">\n                  <code code=\"718-7\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Hemoglobin\"/>\n                  <statusCode code=\"completed\"/>\n                  <value xsi:type=\"PQ\" value=\"13.9\" unit=\"g/dL\"/>\n                  <interpretationCode code=\"N\" codeSystem=\"2.16.840.1.113883.5.83\"/>\n                  <referenceRange><observationRange>\n                    <value xsi:type=\"IVL_PQ\"><low value=\"13.5\" unit=\"g/dL\"/><high value=\"17.5\" unit=\"g/dL\"/></value></observationRange></referenceRange>\n                </observation>\n              </component>\n            </organizer>\n          </entry>\n        </section>\n      </component>\n\n      <!-- ============================== Vital signs -->\n      <component>\n        <section>\n          <templateId root=\"2.16.840.1.113883.10.20.22.2.4.1\" extension=\"2015-08-01\"/>\n          <code code=\"8716-3\" codeSystem=\"2.16.840.1.113883.6.1\"/>\n          <title>Vital Signs</title>\n          <text>Vitals 2026-03-02.</text>\n          <entry typeCode=\"DRIV\">\n            <organizer classCode=\"CLUSTER\" moodCode=\"EVN\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.26\" extension=\"2015-08-01\"/>\n              <code code=\"46680005\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Vital signs\"/>\n              <statusCode code=\"completed\"/>\n              <effectiveTime value=\"20260302091800-0500\"/>\n              <component><observation classCode=\"OBS\" moodCode=\"EVN\"><code code=\"29463-7\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Body weight\"/>\n                <value xsi:type=\"PQ\" value=\"80\" unit=\"kg\"/></observation></component>\n              <component><observation classCode=\"OBS\" moodCode=\"EVN\"><code code=\"8302-2\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Body height\"/>\n                <value xsi:type=\"PQ\" value=\"175\" unit=\"cm\"/></observation></component>\n              <component><observation classCode=\"OBS\" moodCode=\"EVN\"><code code=\"8480-6\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Systolic blood pressure\"/>\n                <value xsi:type=\"PQ\" value=\"128\" unit=\"mm[Hg]\"/></observation></component>\n              <component><observation classCode=\"OBS\" moodCode=\"EVN\"><code code=\"8462-4\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Diastolic blood pressure\"/>\n                <value xsi:type=\"PQ\" value=\"82\" unit=\"mm[Hg]\"/></observation></component>\n              <component><observation classCode=\"OBS\" moodCode=\"EVN\"><code code=\"8310-5\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Body temperature\"/>\n                <value xsi:type=\"PQ\" value=\"37\" unit=\"Cel\"/></observation></component>\n              <component><observation classCode=\"OBS\" moodCode=\"EVN\"><code code=\"8867-4\" codeSystem=\"2.16.840.1.113883.6.1\" displayName=\"Heart rate\"/>\n                <value xsi:type=\"PQ\" value=\"72\" unit=\"/min\"/></observation></component>\n            </organizer>\n          </entry>\n        </section>\n      </component>\n\n      <!-- ============================== Medications -->\n      <component>\n        <section>\n          <templateId root=\"2.16.840.1.113883.10.20.22.2.1.1\" extension=\"2014-06-09\"/>\n          <code code=\"10160-0\" codeSystem=\"2.16.840.1.113883.6.1\"/>\n          <title>Medications</title>\n          <text><list><item ID=\"sig-lis\">Take 1 tablet by mouth once daily</item></list></text>\n          <entry>\n            <substanceAdministration classCode=\"SBADM\" moodCode=\"INT\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.16\" extension=\"2014-06-09\"/>\n              <id root=\"2.16.840.1.113883.19.5.99999.30\" extension=\"MED-3001\"/>\n              <text><reference value=\"#sig-lis\"/></text>\n              <statusCode code=\"active\"/>\n              <effectiveTime xsi:type=\"IVL_TS\"><low value=\"20250115\"/></effectiveTime>\n              <effectiveTime xsi:type=\"PIVL_TS\" institutionSpecified=\"true\" operator=\"A\"><period value=\"24\" unit=\"h\"/></effectiveTime>\n              <consumable><manufacturedProduct classCode=\"MANU\"><manufacturedMaterial>\n                <code code=\"314076\" codeSystem=\"2.16.840.1.113883.6.88\" displayName=\"Lisinopril 10 MG Oral Tablet\"/>\n              </manufacturedMaterial></manufacturedProduct></consumable>\n            </substanceAdministration>\n          </entry>\n          <entry>\n            <substanceAdministration classCode=\"SBADM\" moodCode=\"EVN\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.16\" extension=\"2014-06-09\"/>\n              <statusCode code=\"completed\"/>\n              <effectiveTime xsi:type=\"IVL_TS\"><low value=\"20260410\"/><high value=\"20260420\"/></effectiveTime>\n              <consumable><manufacturedProduct classCode=\"MANU\"><manufacturedMaterial>\n                <code code=\"308191\" codeSystem=\"2.16.840.1.113883.6.88\" displayName=\"Amoxicillin 500 MG Oral Capsule\"/>\n              </manufacturedMaterial></manufacturedProduct></consumable>\n            </substanceAdministration>\n          </entry>\n          <entry>\n            <substanceAdministration classCode=\"SBADM\" moodCode=\"INT\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.16\" extension=\"2014-06-09\"/>\n              <statusCode code=\"active\"/>\n              <effectiveTime xsi:type=\"IVL_TS\"><low nullFlavor=\"UNK\"/></effectiveTime>\n              <consumable><manufacturedProduct classCode=\"MANU\"><manufacturedMaterial>\n                <code code=\"198440\" codeSystem=\"2.16.840.1.113883.6.88\" displayName=\"Acetaminophen 500 MG Oral Tablet\"/>\n              </manufacturedMaterial></manufacturedProduct></consumable>\n            </substanceAdministration>\n          </entry>\n        </section>\n      </component>\n\n      <!-- ============================== Problems -->\n      <component>\n        <section>\n          <templateId root=\"2.16.840.1.113883.10.20.22.2.5.1\" extension=\"2015-08-01\"/>\n          <code code=\"11450-4\" codeSystem=\"2.16.840.1.113883.6.1\"/>\n          <title>Problems</title>\n          <text>Essential hypertension (active); iron deficiency anemia (resolved).</text>\n          <entry>\n            <act classCode=\"ACT\" moodCode=\"EVN\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.3\" extension=\"2015-08-01\"/>\n              <id root=\"2.16.840.1.113883.19.5.99999.40\" extension=\"PRB-4001\"/>\n              <code code=\"CONC\" codeSystem=\"2.16.840.1.113883.5.6\"/>\n              <statusCode code=\"active\"/>\n              <effectiveTime><low value=\"20250115\"/></effectiveTime>\n              <entryRelationship typeCode=\"SUBJ\">\n                <observation classCode=\"OBS\" moodCode=\"EVN\">\n                  <templateId root=\"2.16.840.1.113883.10.20.22.4.4\" extension=\"2015-08-01\"/>\n                  <code code=\"55607006\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Problem\"/>\n                  <statusCode code=\"completed\"/>\n                  <effectiveTime><low value=\"20250115\"/></effectiveTime>\n                  <value xsi:type=\"CD\" code=\"38341003\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Essential hypertension\"/>\n                </observation>\n              </entryRelationship>\n            </act>\n          </entry>\n          <entry>\n            <act classCode=\"ACT\" moodCode=\"EVN\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.3\" extension=\"2015-08-01\"/>\n              <code code=\"CONC\" codeSystem=\"2.16.840.1.113883.5.6\"/>\n              <statusCode code=\"completed\"/>\n              <entryRelationship typeCode=\"SUBJ\">\n                <observation classCode=\"OBS\" moodCode=\"EVN\">\n                  <templateId root=\"2.16.840.1.113883.10.20.22.4.4\" extension=\"2015-08-01\"/>\n                  <code code=\"282291009\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Diagnosis\"/>\n                  <statusCode code=\"completed\"/>\n                  <effectiveTime><low value=\"20260302\"/><high value=\"20260610\"/></effectiveTime>\n                  <value xsi:type=\"CD\" code=\"D50.9\" codeSystem=\"2.16.840.1.113883.6.90\" displayName=\"Iron deficiency anemia, unspecified\"/>\n                </observation>\n              </entryRelationship>\n            </act>\n          </entry>\n        </section>\n      </component>\n\n      <!-- ============================== Allergies -->\n      <component>\n        <section>\n          <templateId root=\"2.16.840.1.113883.10.20.22.2.6.1\" extension=\"2015-08-01\"/>\n          <code code=\"48765-2\" codeSystem=\"2.16.840.1.113883.6.1\"/>\n          <title>Allergies</title>\n          <text>Penicillin: hives.</text>\n          <entry>\n            <act classCode=\"ACT\" moodCode=\"EVN\">\n              <templateId root=\"2.16.840.1.113883.10.20.22.4.30\" extension=\"2015-08-01\"/>\n              <code code=\"CONC\" codeSystem=\"2.16.840.1.113883.5.6\"/>\n              <statusCode code=\"active\"/>\n              <entryRelationship typeCode=\"SUBJ\">\n                <observation classCode=\"OBS\" moodCode=\"EVN\">\n                  <templateId root=\"2.16.840.1.113883.10.20.22.4.7\" extension=\"2014-06-09\"/>\n                  <code code=\"ASSERTION\" codeSystem=\"2.16.840.1.113883.5.4\"/>\n                  <effectiveTime><low value=\"2010\"/></effectiveTime>\n                  <value xsi:type=\"CD\" code=\"419199007\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Allergy to substance\"/>\n                  <participant typeCode=\"CSM\"><participantRole classCode=\"MANU\"><playingEntity classCode=\"MMAT\">\n                    <code code=\"7980\" codeSystem=\"2.16.840.1.113883.6.88\" displayName=\"Penicillin G\"/>\n                  </playingEntity></participantRole></participant>\n                  <entryRelationship typeCode=\"MFST\" inversionInd=\"true\">\n                    <observation classCode=\"OBS\" moodCode=\"EVN\">\n                      <templateId root=\"2.16.840.1.113883.10.20.22.4.9\" extension=\"2014-06-09\"/>\n                      <code code=\"ASSERTION\" codeSystem=\"2.16.840.1.113883.5.4\"/>\n                      <value xsi:type=\"CD\" code=\"247472004\" codeSystem=\"2.16.840.1.113883.6.96\" displayName=\"Hives\"/>\n                    </observation>\n                  </entryRelationship>\n                </observation>\n              </entryRelationship>\n            </act>\n          </entry>\n        </section>\n      </component>\n\n    </structuredBody>\n  </component>\n</ClinicalDocument>\n"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

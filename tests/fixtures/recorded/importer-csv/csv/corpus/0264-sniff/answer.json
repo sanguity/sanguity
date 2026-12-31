@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Nov 24, 2000",
+    "Hemoglobin",
+    "5.2 mg/dL",
+    "mL/min/1.73 m2",
+    ">= 60",
+    "H"
+   ],
+   [
+    "2001.4.11",
+    "Creatinine",
+    "<5",
+    "mL/min/1.73 m2",
+    "(0-4)",
+    "low"
+   ],
+   [
+    "2002-10-12",
+    "CRP",
+    "7.0",
+    "mmol/L",
+    "<100",
+    "?"
+   ],
+   [
+    "2003-09-24",
+    "Creatinine",
+    "0,500",
+    "K/uL",
+    "3,5 - 5,1",
+    "low"
+   ],
+   [
+    "2004-03-28 08:30",
+    "CRP",
+    "18,1 g/dL H",
+    "mIU/L",
+    "<100",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

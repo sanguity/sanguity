@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "200003050830",
+    "Platelet Count",
+    "0,500",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2002-06-11",
+    "Kalium",
+    "",
+    "",
+    "two lines"
+   ],
+   [
+    "2003-01-11",
+    "Sodium",
+    "Positive",
+    "abnormal",
+    "two lines"
+   ],
+   [
+    "",
+    "Platelet Count",
+    ">200",
+    "",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

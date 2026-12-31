@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200008280830",
+    "Zorb",
+    "140",
+    "min",
+    "normal"
+   ],
+   [
+    "04-05-01",
+    "Zorb",
+    "140",
+    "",
+    "two lines"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "01-12-03",
+    "Platelet Count",
+    "4.1",
+    "min",
+    "normal"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

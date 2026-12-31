@@ -1,0 +1,84 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-11-13T20:30:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:a04293b924d47c70",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-11-13T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2000-11-13",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2000-11-13 20:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "7.0",
+      "ng/mL",
+      "13.5-17.5",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "ng/mL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-11-13T20:30:00",
+      7.0,
+      13.5,
+      17.5,
+      "L",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 1 row repeating the column names: l.csv line 4.",
+  "Skipped 1 row with a date that couldn't be read: l.csv line 5 ('13.12.2002 x')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

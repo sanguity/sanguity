@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-08-21",
+    "HGB",
+    "1O.2",
+    "",
+    "17,5"
+   ],
+   [
+    "13-Feb-01 8:15 PM",
+    "Platelet Count",
+    "Positive",
+    "3.5",
+    ""
+   ],
+   [
+    "28-Feb-02 8:15 PM",
+    "CRP",
+    "9 or 90",
+    "10",
+    "17,5"
+   ],
+   [
+    "04/03/03",
+    "Glucose",
+    "4,1",
+    "",
+    "17,5"
+   ],
+   [
+    "2004-09-04",
+    "Kalium",
+    "1,250",
+    "10",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

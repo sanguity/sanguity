@@ -1,0 +1,595 @@
+{
+ "page": {
+  "upcoming": [],
+  "problems": [],
+  "clinicWeights": [
+   [
+    "2026-03-01T10:15:00",
+    155.4,
+    ""
+   ]
+  ],
+  "imports": {
+   "1": {
+    "label": "Epic MyChart export",
+    "origin": "upload",
+    "format": "epic-mychart",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2026-01-10T08:30:00-06:00",
+    "k": "labitem",
+    "title": "CBC",
+    "sub": "Dr. Sam Okafor \u00b7 Final \u00b7 Office Visit",
+    "key": "epic-mychart:h:f7d33a3d717c6432",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-01-10T08:30:00-06:00",
+    "k": "lab",
+    "title": "3 lab results",
+    "sub": "CBC",
+    "key": "epic-mychart:labday:2026-01-10",
+    "abn": 1,
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2026-01-10T12:00:00",
+    "k": "document",
+    "title": "Visit_Summary",
+    "sub": "PDF",
+    "key": "epic-mychart:document:documents/visit1/2026-01-10_Visit_Summary_1.pdf",
+    "imp": 1,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 4,
+    "t": "2026-01-11T10:00:00-06:00",
+    "k": "message",
+    "title": "Lab question",
+    "sub": "2 messages \u00b7 Dr. Sam Okafor",
+    "key": "epic-mychart:h:6f201cb9ff439797",
+    "end": "2026-01-11T15:00:00-06:00",
+    "imp": 1
+   },
+   {
+    "id": 5,
+    "t": "2026-01-20T09:00:00-06:00",
+    "k": "labitem",
+    "title": "Outside labs",
+    "sub": "Dr. Sam Okafor \u00b7 Final \u00b7 Office Visit",
+    "key": "epic-mychart:h:c5b41095c985b111",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 6,
+    "t": "2026-01-20T09:00:00-06:00",
+    "k": "lab",
+    "title": "4 lab results",
+    "sub": "Outside labs",
+    "key": "epic-mychart:labday:2026-01-20",
+    "abn": 1,
+    "imp": 1
+   },
+   {
+    "id": 7,
+    "t": "2026-02-01T10:00:00-06:00",
+    "k": "imaging",
+    "title": "CT Chest",
+    "sub": "Dr. Sam Okafor \u00b7 Final \u00b7 Office Visit",
+    "key": "epic-mychart:h:9c1fbb81a8e81218",
+    "imp": 1
+   },
+   {
+    "id": 8,
+    "t": "2026-02-03T12:00:00",
+    "k": "letter",
+    "title": "Letter",
+    "sub": "Lakeside Family Medicine",
+    "key": "epic-mychart:h:efbe12a10f9310ef",
+    "imp": 1
+   },
+   {
+    "id": 9,
+    "t": "2026-03-01T10:15:00",
+    "k": "stay",
+    "title": "Hospital stay",
+    "sub": "Northfield General Hospital \u00b7 4 nights",
+    "key": "epic-mychart:h:9d7b6e98cd29e319:stay",
+    "end": "2026-03-05T12:00:00",
+    "imp": 1
+   },
+   {
+    "id": 10,
+    "t": "2026-03-01T10:15:00",
+    "k": "visit",
+    "title": "Hospital admission",
+    "sub": "Avery Lin \u00b7 Northfield General Hospital",
+    "key": "epic-mychart:h:9d7b6e98cd29e319",
+    "end": "2026-03-05T12:00:00",
+    "imp": 1
+   },
+   {
+    "id": 11,
+    "t": "2026-03-02T00:00:00",
+    "k": "stay",
+    "title": "Hospital stay",
+    "sub": "Admitted Mar 02, 2026 \u00b7 last inpatient result 2026-03-04",
+    "key": "epic-mychart:h:66d344614c07b4f0",
+    "end": "2026-03-04T23:59:00",
+    "imp": 1
+   },
+   {
+    "id": 12,
+    "t": "2026-03-02T06:00:00-06:00",
+    "k": "labitem",
+    "title": "BMP",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:441c718c28742d44",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 13,
+    "t": "2026-03-02T06:00:00-06:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "BMP",
+    "key": "epic-mychart:labday:2026-03-02",
+    "abn": 1,
+    "imp": 1
+   },
+   {
+    "id": 14,
+    "t": "2026-03-04T06:00:00-06:00",
+    "k": "labitem",
+    "title": "BMP",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:81e132f1bbceb151",
+    "abn": 0,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 15,
+    "t": "2026-03-04T06:00:00-06:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "BMP",
+    "key": "epic-mychart:labday:2026-03-04",
+    "imp": 1
+   },
+   {
+    "id": 16,
+    "t": "2026-05-01T00:00:00",
+    "k": "stay",
+    "title": "Hospital stay",
+    "sub": "Inpatient results 2026-05-01 \u2013 2026-05-02",
+    "key": "epic-mychart:h:ecc84f9ee1ceeca7",
+    "end": "2026-05-02T23:59:00",
+    "imp": 1
+   },
+   {
+    "id": 17,
+    "t": "2026-05-01T05:00:00-05:00",
+    "k": "labitem",
+    "title": "CBC",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:ff4b999093df3085",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 18,
+    "t": "2026-05-01T05:00:00-05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "epic-mychart:labday:2026-05-01",
+    "abn": 1,
+    "imp": 1
+   },
+   {
+    "id": 19,
+    "t": "2026-05-02T05:00:00-05:00",
+    "k": "labitem",
+    "title": "CBC",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:4c63dc13ac8049b6",
+    "abn": 1,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 20,
+    "t": "2026-05-02T05:00:00-05:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "CBC, Text",
+    "key": "epic-mychart:labday:2026-05-02",
+    "abn": 1,
+    "imp": 1
+   },
+   {
+    "id": 21,
+    "t": "2026-05-02T09:00:00-05:00",
+    "k": "labitem",
+    "title": "Text",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:ba6082f7d5edc65a",
+    "abn": 0,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 22,
+    "t": "2026-06-20T00:00:00",
+    "k": "stay",
+    "title": "Hospital stay",
+    "sub": "Inpatient results 2026-06-20 \u2013 2026-06-20",
+    "key": "epic-mychart:h:a81ff19dc0b27b86",
+    "end": "2026-06-20T23:59:00",
+    "imp": 1
+   },
+   {
+    "id": 23,
+    "t": "2026-06-20T05:00:00-05:00",
+    "k": "labitem",
+    "title": "CBC",
+    "sub": "Dr. Sam Okafor \u00b7 Final",
+    "key": "epic-mychart:h:e11067d1d19997a9",
+    "abn": 0,
+    "hidden": 1,
+    "imp": 1
+   },
+   {
+    "id": 24,
+    "t": "2026-06-20T05:00:00-05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "epic-mychart:labday:2026-06-20",
+    "imp": 1
+   }
+  ],
+  "details": {
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "13": {
+    "type": "labday",
+    "ids": [
+     12
+    ]
+   },
+   "15": {
+    "type": "labday",
+    "ids": [
+     14
+    ]
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "20": {
+    "type": "labday",
+    "ids": [
+     19,
+     21
+    ]
+   },
+   "24": {
+    "type": "labday",
+    "ids": [
+     23
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC",
+    "n": 5,
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-01-10T08:30:00-06:00",
+      11.2,
+      12,
+      16,
+      "L",
+      "11.2"
+     ],
+     [
+      "2026-01-20T09:00:00-06:00",
+      11.6,
+      12,
+      16,
+      "L",
+      "11.6",
+      "EXT"
+     ],
+     [
+      "2026-05-01T05:00:00-05:00",
+      9.8,
+      12,
+      16,
+      "L",
+      "9.8"
+     ],
+     [
+      "2026-05-02T05:00:00-05:00",
+      10.1,
+      12,
+      16,
+      "L",
+      "10.1"
+     ],
+     [
+      "2026-06-20T05:00:00-05:00",
+      12.4,
+      12,
+      16,
+      "",
+      "12.4"
+     ]
+    ],
+    "uk": "g/dl",
+    "conv": {
+     "si": [
+      "g/L",
+      10.0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Sodium, Blood",
+    "unit": "mmol/L",
+    "panel": "BMP",
+    "n": 3,
+    "loinc": "2951-2",
+    "key": "loinc:2951-2",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-01-10T08:30:00-06:00",
+      139,
+      135,
+      145,
+      "",
+      "139"
+     ],
+     [
+      "2026-03-02T06:00:00-06:00",
+      133,
+      135,
+      145,
+      "L",
+      "133"
+     ],
+     [
+      "2026-03-04T06:00:00-06:00",
+      136,
+      135,
+      145,
+      "",
+      "136"
+     ]
+    ],
+    "uk": "mmol/l"
+   },
+   {
+    "name": "Potassium, Blood",
+    "unit": "mmol/L",
+    "panel": "Outside labs",
+    "n": 2,
+    "loinc": "2823-3",
+    "key": "loinc:2823-3",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-01-20T09:00:00-06:00",
+      4.0,
+      3.5,
+      5.1,
+      "",
+      "4.0"
+     ],
+     [
+      "2026-01-20T09:00:00-06:00",
+      4.1,
+      3.5,
+      5.1,
+      "",
+      "4.1",
+      "EXT"
+     ]
+    ],
+    "uk": "mmol/l"
+   },
+   {
+    "name": "Platelets (External)",
+    "unit": "K/uL",
+    "panel": "Outside labs",
+    "n": 1,
+    "key": "loinc:777-3",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-01-20T09:00:00-06:00",
+      210,
+      150,
+      400,
+      "",
+      "210"
+     ]
+    ],
+    "uk": "k/ul"
+   },
+   {
+    "name": "WBC",
+    "unit": "x10E3/uL",
+    "panel": "CBC",
+    "n": 1,
+    "loinc": "6690-2",
+    "key": "loinc:6690-2",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2026-01-10T08:30:00-06:00",
+      6.1,
+      4,
+      11,
+      "",
+      "6.1"
+     ]
+    ],
+    "uk": "k/ul"
+   },
+   {
+    "name": "Blood culture",
+    "unit": "",
+    "panel": "Text",
+    "n": 0,
+    "key": "epic-mychart:name|blood culture",
+    "txt": [
+     [
+      "2026-05-02T09:00:00-05:00",
+      "No growth"
+     ]
+    ],
+    "imp": 1,
+    "pts": [],
+    "uk": ""
+   }
+  ],
+  "costs": [],
+  "labNames": {
+   "Sodium, Blood": "Sodium",
+   "Potassium, Blood": "Potassium"
+  },
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CBC",
+    "name": "CBC",
+    "collected": null,
+    "resulted": null,
+    "provider": "Dr. Sam Okafor",
+    "status": "Final",
+    "specimen": null,
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "11.2",
+      "g/dL",
+      "12 - 16",
+      "L"
+     ],
+     [
+      "WBC",
+      "6.1",
+      "x10E3/uL",
+      "4 - 11",
+      ""
+     ],
+     [
+      "Sodium",
+      "139",
+      "mmol/L",
+      "135 - 145",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "series": [
+     "Hemoglobin",
+     "WBC",
+     "Sodium, Blood"
+    ]
+   }
+  }
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": [
+   {
+    "doc": "3xEaOz3yRa2pCAI4mnjNwg",
+    "events": [
+     3
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "pdf",
+    "pages": null,
+    "text": "off",
+    "size": 27,
+    "delete": "import",
+    "links": [
+     {
+      "h": "7c9e6b2b83ec83615f030d1420a2007c",
+      "type": "event",
+      "id": 3,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   }
+  ],
+  "ties": "by id"
+ },
+ "journal": null
+}

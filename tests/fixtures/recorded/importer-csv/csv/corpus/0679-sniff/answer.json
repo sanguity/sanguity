@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200006040830",
+    "CRP",
+    "1O.2",
+    "ok",
+    ""
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "2002-12-13",
+    "Zorb",
+    "Positive",
+    "high",
+    "two lines"
+   ],
+   [
+    "",
+    "Creatinine",
+    "9 or 90",
+    "abnormal",
+    "xxxxx"
+   ],
+   [
+    "2004-08-01 14:05+01:00",
+    "Creatinine",
+    "4.1",
+    "",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

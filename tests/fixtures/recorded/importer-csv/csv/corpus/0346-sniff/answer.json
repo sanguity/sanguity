@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "March 21, 2000",
+    "Creatinine",
+    "4,1",
+    "10",
+    ""
+   ],
+   [
+    "",
+    "Platelet Count",
+    "Positive",
+    "3.5",
+    "100"
+   ],
+   [
+    "13 Dec 2002",
+    "CRP",
+    "140",
+    "",
+    "100"
+   ],
+   [
+    "13 Dec 2002",
+    "CRP",
+    "140",
+    "",
+    "100"
+   ],
+   [
+    "12 June 2003",
+    "Kalium",
+    "9 or 90",
+    "",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

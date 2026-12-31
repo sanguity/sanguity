@@ -1,0 +1,666 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794796200,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "apple-health",
+    "counts": {
+     "events": 4,
+     "kinds": {
+      "immunization": 1,
+      "lab": 1,
+      "med": 1,
+      "procedure": 1
+     },
+     "series": 2,
+     "results": 2,
+     "allergies": 1,
+     "problems": 1,
+     "documents": 0,
+     "watch_days": 2,
+     "workouts": 1
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2024-10-08T14:00:00-07:00",
+    "k": "immunization",
+    "title": "COVID-19 vaccine, updated formula",
+    "sub": "Lakeside Community Pharmacy",
+    "key": "fhir:Immunization/fict-imm-6",
+    "ver": {
+     "of": "2025-06-02T08:00:00-07:00"
+    }
+   },
+   "detail": {
+    "type": "immunization",
+    "vaccine": "COVID-19 vaccine, updated formula",
+    "amount": "0.5 mL",
+    "lot": "FICT-LOT-7781",
+    "performer": "Lakeside Community Pharmacy",
+    "status": "Completed",
+    "src": "Lakeside Community Pharmacy"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "c71b910235afafbab707ff8522eb3e11"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-03-11T09:00:00-07:00",
+    "k": "procedure",
+    "title": "Colonoscopy",
+    "sub": "",
+    "end": "2025-03-11T09:40:00-07:00",
+    "key": "fhir:Procedure/fict-proc-7",
+    "ver": {
+     "of": "2025-06-02T08:00:00-07:00"
+    }
+   },
+   "detail": {
+    "type": "result",
+    "order": "Colonoscopy",
+    "name": "Colonoscopy",
+    "collected": "2025-03-11 09:00",
+    "resulted": "2025-03-11",
+    "provider": null,
+    "status": "Completed",
+    "lab": null,
+    "dx": [],
+    "rows": [],
+    "report": [
+     [
+      "Reason",
+      "Screening",
+      0
+     ],
+     [
+      "Outcome",
+      "Normal",
+      0
+     ],
+     [
+      "Notes",
+      "No polyps found.",
+      0
+     ]
+    ],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "f9dc0cef05f5ea522905bc940ee0054a"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-05-20T08:15:00-07:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "abn": 1,
+    "hidden": 1,
+    "key": "fhir:labitem:2025-05-20"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2025-05-20 08:15",
+    "resulted": "2025-05-20",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "104",
+      "mg/dL",
+      "70 - 99",
+      "H"
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/fict-obs-1"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "a8043a1e9caa812d480031abe4e6933b"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-05-20T08:15:00-07:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "abn": 1,
+    "key": "fhir:labday:2025-05-20"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "e73f0af8ed368aa7e09025d0fbf34551"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-05-21T12:00:00",
+    "k": "med",
+    "title": "Metformin 500 mg tablet",
+    "sub": "Take 1 tablet by mouth daily with breakfast \u00b7 Active",
+    "key": "fhir:MedicationRequest/fict-med-4",
+    "ver": {
+     "of": "2025-06-02T08:00:00-07:00"
+    }
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "Take 1 tablet by mouth daily with breakfast",
+    "status": "Active",
+    "src": "Dr. Morgan Ellery",
+    "prescriber": "Dr. Morgan Ellery"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "9853ad94867f499536c4d086848d88d7"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794796200,
+   "origin": "upload",
+   "format": "apple-health",
+   "meta": {
+    "source": "FHIR import",
+    "upcoming": [],
+    "problems": [
+     {
+      "name": "Allergy: Sulfa drugs (Rash)",
+      "type": "Allergy",
+      "date": "2025-05-20",
+      "status": "Active",
+      "src": "",
+      "substance": "Sulfa drugs",
+      "reactions": [
+       "Rash"
+      ],
+      "key": "fhir:AllergyIntolerance/fict-allergy-5",
+      "ver": {
+       "of": "2025-06-02T08:00:00-07:00"
+      }
+     },
+     {
+      "name": "Prediabetes",
+      "type": "Diagnosis",
+      "date": "2025-05-20",
+      "status": "Active",
+      "src": "",
+      "key": "fhir:Condition/fict-cond-3",
+      "ver": {
+       "of": "2025-06-02T08:00:00-07:00"
+      }
+     }
+    ],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "apple-health",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 4,
+     "kinds": {
+      "immunization": 1,
+      "lab": 1,
+      "med": 1,
+      "procedure": 1
+     },
+     "series": 2,
+     "results": 2,
+     "allergies": 1,
+     "problems": 1,
+     "documents": 0,
+     "watch_days": 2,
+     "workouts": 1
+    },
+    "range": {
+     "from": "2024-10-08",
+     "to": "2025-05-31"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794796200,
+   "started": 1794796200,
+   "finished": 1794796200,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794796200
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794796200,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": "<data>/profiles/1/watch/daily.json",
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2025-05-20T08:15:00-07:00",
+    104,
+    70,
+    99,
+    "H",
+    "104",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2025-05-20T08:05:00-07:00",
+    68,
+    null,
+    null,
+    "",
+    "68",
+    "FHIR"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Glucose, Blood",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "2345-7",
+    "key": "loinc:2345-7",
+    "txt": []
+   },
+   "key_hash": "2db64def999510da4ac80b4ce0b9b36e"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Heart rate (clinic)",
+    "unit": "bpm",
+    "panel": "Vitals",
+    "n": 1,
+    "loinc": "8867-4",
+    "key": "loinc:8867-4",
+    "txt": []
+   },
+   "key_hash": "898b3fc4b3f151f4dd93297037c600b2"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794796200,
+   "created_by": 1,
+   "state": "ready",
+   "files": 8,
+   "bytes": 5233,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "apple_health_export/clinical-records/AllergyIntolerance-FICT5.json",
+     "n": 486
+    },
+    {
+     "f": "1bcccea696762e6116c6e9c92d99bf35",
+     "p": "apple_health_export/clinical-records/Condition-FICT3.json",
+     "n": 531
+    },
+    {
+     "f": "8d82ca6386d2c96e760e819b85c924c3",
+     "p": "apple_health_export/clinical-records/Immunization-FICT6.json",
+     "n": 353
+    },
+    {
+     "f": "fed8b6b8357e44cd3129903ac1d45597",
+     "p": "apple_health_export/clinical-records/MedicationRequest-FICT4.json",
+     "n": 336
+    },
+    {
+     "f": "e3e6b605b99e8306dda748a61e029a8a",
+     "p": "apple_health_export/clinical-records/Observation-FICT1.json",
+     "n": 592
+    },
+    {
+     "f": "df0e7337420c13f8f5d40f6ce079d1b9",
+     "p": "apple_health_export/clinical-records/Observation-FICT2.json",
+     "n": 424
+    },
+    {
+     "f": "ef3f6df0148ded7e8a34888d396cab3b",
+     "p": "apple_health_export/clinical-records/Procedure-FICT7.json",
+     "n": 330
+    },
+    {
+     "f": "9492a875f74ac6f3aa202f4ad9892fed",
+     "p": "apple_health_export/export.xml",
+     "n": 2181
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794796200
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/watch/daily.json",
+   "content": {
+    "updated": "2026-11-16T02:30:00+00:00",
+    "tz": "UTC-0700",
+    "last_payload": "2025-06-02T08:00:00-07:00",
+    "source": "apple-health",
+    "metrics": [
+     {
+      "key": "steps",
+      "name": "Steps",
+      "unit": "steps",
+      "group": "Activity",
+      "pts": [
+       [
+        "2025-05-30",
+        3200
+       ],
+       [
+        "2025-05-31",
+        2100
+       ]
+      ]
+     },
+     {
+      "key": "weight",
+      "name": "Weight",
+      "unit": "lb",
+      "group": "Body",
+      "pts": [
+       [
+        "2025-05-31",
+        161.2
+       ]
+      ]
+     }
+    ],
+    "exercise": [
+     {
+      "key": "apple-health:workout:de7987f30488bd79",
+      "start": "2025-05-30T16:00:00+00:00",
+      "end": "2025-05-30T16:30:00+00:00",
+      "name": "Walking",
+      "kind": "walking",
+      "minutes": 30
+     }
+    ]
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiQWxsZXJneUludG9sZXJhbmNlIiwKICAiaWQiOiAiZmljdC1hbGxlcmd5LTUiLAogICJjbGluaWNhbFN0YXR1cyI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly90ZXJtaW5vbG9neS5obDcub3JnL0NvZGVTeXN0ZW0vYWxsZXJneWludG9sZXJhbmNlLWNsaW5pY2FsIiwgImNvZGUiOiAiYWN0aXZlIn1dLCAidGV4dCI6ICJBY3RpdmUifSwKICAidmVyaWZpY2F0aW9uU3RhdHVzIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL3Rlcm1pbm9sb2d5LmhsNy5vcmcvQ29kZVN5c3RlbS9hbGxlcmd5aW50b2xlcmFuY2UtdmVyaWZpY2F0aW9uIiwgImNvZGUiOiAiY29uZmlybWVkIn1dfSwKICAiY29kZSI6IHsidGV4dCI6ICJTdWxmYSBkcnVncyJ9LAogICJyZWNvcmRlZERhdGUiOiAiMjAyNS0wNS0yMCIsCiAgInJlYWN0aW9uIjogW3sibWFuaWZlc3RhdGlvbiI6IFt7InRleHQiOiAiUmFzaCJ9XX1dCn0K"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+   "content": {
+    "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiQ29uZGl0aW9uIiwKICAiaWQiOiAiZmljdC1jb25kLTMiLAogICJjbGluaWNhbFN0YXR1cyI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly90ZXJtaW5vbG9neS5obDcub3JnL0NvZGVTeXN0ZW0vY29uZGl0aW9uLWNsaW5pY2FsIiwgImNvZGUiOiAiYWN0aXZlIn1dLCAidGV4dCI6ICJBY3RpdmUifSwKICAidmVyaWZpY2F0aW9uU3RhdHVzIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL3Rlcm1pbm9sb2d5LmhsNy5vcmcvQ29kZVN5c3RlbS9jb25kaXRpb24tdmVyLXN0YXR1cyIsICJjb2RlIjogImNvbmZpcm1lZCJ9XX0sCiAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly90ZXJtaW5vbG9neS5obDcub3JnL0NvZGVTeXN0ZW0vY29uZGl0aW9uLWNhdGVnb3J5IiwgImNvZGUiOiAicHJvYmxlbS1saXN0LWl0ZW0ifV19XSwKICAiY29kZSI6IHsidGV4dCI6ICJQcmVkaWFiZXRlcyJ9LAogICJvbnNldERhdGVUaW1lIjogIjIwMjUtMDUtMjAiCn0K"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+   "content": {
+    "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiSW1tdW5pemF0aW9uIiwKICAiaWQiOiAiZmljdC1pbW0tNiIsCiAgInN0YXR1cyI6ICJjb21wbGV0ZWQiLAogICJ2YWNjaW5lQ29kZSI6IHsidGV4dCI6ICJDT1ZJRC0xOSB2YWNjaW5lLCB1cGRhdGVkIGZvcm11bGEifSwKICAib2NjdXJyZW5jZURhdGVUaW1lIjogIjIwMjQtMTAtMDhUMTQ6MDA6MDAtMDc6MDAiLAogICJsb3ROdW1iZXIiOiAiRklDVC1MT1QtNzc4MSIsCiAgImRvc2VRdWFudGl0eSI6IHsidmFsdWUiOiAwLjUsICJ1bml0IjogIm1MIn0sCiAgInBlcmZvcm1lciI6IFt7ImFjdG9yIjogeyJkaXNwbGF5IjogIkxha2VzaWRlIENvbW11bml0eSBQaGFybWFjeSJ9fV0KfQo="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/fed8b6b8357e44cd3129903ac1d45597",
+   "content": {
+    "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiTWVkaWNhdGlvblJlcXVlc3QiLAogICJpZCI6ICJmaWN0LW1lZC00IiwKICAic3RhdHVzIjogImFjdGl2ZSIsCiAgImludGVudCI6ICJvcmRlciIsCiAgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiTWV0Zm9ybWluIDUwMCBtZyB0YWJsZXQifSwKICAiYXV0aG9yZWRPbiI6ICIyMDI1LTA1LTIxIiwKICAicmVxdWVzdGVyIjogeyJkaXNwbGF5IjogIkRyLiBNb3JnYW4gRWxsZXJ5In0sCiAgImRvc2FnZUluc3RydWN0aW9uIjogW3sidGV4dCI6ICJUYWtlIDEgdGFibGV0IGJ5IG1vdXRoIGRhaWx5IHdpdGggYnJlYWtmYXN0In1dCn0K"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/e3e6b605b99e8306dda748a61e029a8a",
+   "content": {
+    "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiT2JzZXJ2YXRpb24iLAogICJpZCI6ICJmaWN0LW9icy0xIiwKICAic3RhdHVzIjogImZpbmFsIiwKICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL3Rlcm1pbm9sb2d5LmhsNy5vcmcvQ29kZVN5c3RlbS9vYnNlcnZhdGlvbi1jYXRlZ29yeSIsICJjb2RlIjogImxhYm9yYXRvcnkifV19XSwKICAiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICIyMzQ1LTciLCAiZGlzcGxheSI6ICJHbHVjb3NlIn1dLCAidGV4dCI6ICJHbHVjb3NlIn0sCiAgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjUtMDUtMjBUMDg6MTU6MDAtMDc6MDAiLAogICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDEwNCwgInVuaXQiOiAibWcvZEwifSwKICAicmVmZXJlbmNlUmFuZ2UiOiBbeyJsb3ciOiB7InZhbHVlIjogNzAsICJ1bml0IjogIm1nL2RMIn0sICJoaWdoIjogeyJ2YWx1ZSI6IDk5LCAidW5pdCI6ICJtZy9kTCJ9fV0sCiAgInBlcmZvcm1lciI6IFt7ImRpc3BsYXkiOiAiTGFrZXNpZGUgQ29tbXVuaXR5IEhvc3BpdGFsIExhYiJ9XQp9Cg=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/df0e7337420c13f8f5d40f6ce079d1b9",
+   "content": {
+    "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiT2JzZXJ2YXRpb24iLAogICJpZCI6ICJmaWN0LW9icy0yIiwKICAic3RhdHVzIjogImZpbmFsIiwKICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL3Rlcm1pbm9sb2d5LmhsNy5vcmcvQ29kZVN5c3RlbS9vYnNlcnZhdGlvbi1jYXRlZ29yeSIsICJjb2RlIjogInZpdGFsLXNpZ25zIn1dfV0sCiAgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiODg2Ny00IiwgImRpc3BsYXkiOiAiSGVhcnQgcmF0ZSJ9XSwgInRleHQiOiAiUHVsc2UifSwKICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wNS0yMFQwODowNTowMC0wNzowMCIsCiAgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogNjgsICJ1bml0IjogIi9taW4ifQp9Cg=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/ef3f6df0148ded7e8a34888d396cab3b",
+   "content": {
+    "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiUHJvY2VkdXJlIiwKICAiaWQiOiAiZmljdC1wcm9jLTciLAogICJzdGF0dXMiOiAiY29tcGxldGVkIiwKICAiY29kZSI6IHsidGV4dCI6ICJDb2xvbm9zY29weSJ9LAogICJwZXJmb3JtZWRQZXJpb2QiOiB7InN0YXJ0IjogIjIwMjUtMDMtMTFUMDk6MDA6MDAtMDc6MDAiLCAiZW5kIjogIjIwMjUtMDMtMTFUMDk6NDA6MDAtMDc6MDAifSwKICAicmVhc29uQ29kZSI6IFt7InRleHQiOiAiU2NyZWVuaW5nIn1dLAogICJvdXRjb21lIjogeyJ0ZXh0IjogIk5vcm1hbCJ9LAogICJub3RlIjogW3sidGV4dCI6ICJObyBwb2x5cHMgZm91bmQuIn1dCn0K"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/9492a875f74ac6f3aa202f4ad9892fed",
+   "content": {
+    "base64": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCEtLSBBIHNtYWxsLCBmaWN0aW9uYWwgQXBwbGUgSGVhbHRoIGV4cG9ydCB3aXRoIEhlYWx0aCBSZWNvcmRzIGJlc2lkZSBpdCAoY2xpbmljYWwtcmVjb3Jkcy8pLCBmb3IgIzE2NS4gTm8gcmVhbCBwZXJzb24ncyBkYXRhLiAtLT4KPCFET0NUWVBFIEhlYWx0aERhdGEgWwo8IUVMRU1FTlQgSGVhbHRoRGF0YSAoRXhwb3J0RGF0ZSxNZSwoUmVjb3JkfENvcnJlbGF0aW9ufFdvcmtvdXR8QWN0aXZpdHlTdW1tYXJ5fENsaW5pY2FsUmVjb3JkKSopPgo8IUFUVExJU1QgSGVhbHRoRGF0YQogIGxvY2FsZSBDREFUQSAjUkVRVUlSRUQKPgo8IUVMRU1FTlQgRXhwb3J0RGF0ZSBFTVBUWT4KPCFBVFRMSVNUIEV4cG9ydERhdGUKICB2YWx1ZSBDREFUQSAjUkVRVUlSRUQKPgo8IUVMRU1FTlQgTWUgRU1QVFk+CjwhRUxFTUVOVCBSZWNvcmQgKChNZXRhZGF0YUVudHJ5fEhlYXJ0UmF0ZVZhcmlhYmlsaXR5TWV0YWRhdGFMaXN0KSopPgo8IUVMRU1FTlQgTWV0YWRhdGFFbnRyeSBFTVBUWT4KPCFFTEVNRU5UIFdvcmtvdXQgKChNZXRhZGF0YUVudHJ5fFdvcmtvdXRFdmVudHxXb3Jrb3V0U3RhdGlzdGljc3xXb3Jrb3V0Um91dGUpKik+CjwhRUxFTUVOVCBDbGluaWNhbFJlY29yZCBFTVBUWT4KPCFBVFRMSVNUIENsaW5pY2FsUmVjb3JkCiAgdHlwZSAgICAgICAgICAgICAgQ0RBVEEgI1JFUVVJUkVECiAgaWRlbnRpZmllciAgICAgICAgQ0RBVEEgI1JFUVVJUkVECiAgc291cmNlTmFtZSAgICAgICAgQ0RBVEEgI1JFUVVJUkVECiAgc291cmNlVVJMICAgICAgICAgQ0RBVEEgI1JFUVVJUkVECiAgZmhpclZlcnNpb24gICAgICAgQ0RBVEEgI1JFUVVJUkVECiAgcmVjZWl2ZWREYXRlICAgICAgQ0RBVEEgI1JFUVVJUkVECiAgcmVzb3VyY2VGaWxlUGF0aCAgQ0RBVEEgI1JFUVVJUkVECj4KXT4KPEhlYWx0aERhdGEgbG9jYWxlPSJlbl9VUyI+CiA8RXhwb3J0RGF0ZSB2YWx1ZT0iMjAyNS0wNi0wMiAwODowMDowMCAtMDcwMCIvPgogPE1lIEhLQ2hhcmFjdGVyaXN0aWNUeXBlSWRlbnRpZmllckRhdGVPZkJpcnRoPSIiIEhLQ2hhcmFjdGVyaXN0aWNUeXBlSWRlbnRpZmllckJpb2xvZ2ljYWxTZXg9IkhLQmlvbG9naWNhbFNleE5vdFNldCIvPgogPFJlY29yZCB0eXBlPSJIS1F1YW50aXR5VHlwZUlkZW50aWZpZXJTdGVwQ291bnQiIHNvdXJjZU5hbWU9IlRlc3QgUGhvbmUiIHVuaXQ9ImNvdW50IiBzdGFydERhdGU9IjIwMjUtMDUtMzAgMDk6MDA6MDAgLTA3MDAiIGVuZERhdGU9IjIwMjUtMDUtMzAgMDk6MzA6MDAgLTA3MDAiIHZhbHVlPSIzMjAwIi8+CiA8UmVjb3JkIHR5cGU9IkhLUXVhbnRpdHlUeXBlSWRlbnRpZmllclN0ZXBDb3VudCIgc291cmNlTmFtZT0iVGVzdCBQaG9uZSIgdW5pdD0iY291bnQiIHN0YXJ0RGF0ZT0iMjAyNS0wNS0zMSAxNzowMDowMCAtMDcwMCIgZW5kRGF0ZT0iMjAyNS0wNS0zMSAxNzoyMDowMCAtMDcwMCIgdmFsdWU9IjIxMDAiLz4KIDxSZWNvcmQgdHlwZT0iSEtRdWFudGl0eVR5cGVJZGVudGlmaWVyQm9keU1hc3MiIHNvdXJjZU5hbWU9IlRlc3QgU2NhbGUiIHVuaXQ9ImxiIiBzdGFydERhdGU9IjIwMjUtMDUtMzEgMDc6MDA6MDAgLTA3MDAiIGVuZERhdGU9IjIwMjUtMDUtMzEgMDc6MDA6MDAgLTA3MDAiIHZhbHVlPSIxNjEuMiIvPgogPFdvcmtvdXQgd29ya291dEFjdGl2aXR5VHlwZT0iSEtXb3Jrb3V0QWN0aXZpdHlUeXBlV2Fsa2luZyIgZHVyYXRpb249IjMwIiBkdXJhdGlvblVuaXQ9Im1pbiIgc291cmNlTmFtZT0iVGVzdCBQaG9uZSIgc3RhcnREYXRlPSIyMDI1LTA1LTMwIDA5OjAwOjAwIC0wNzAwIiBlbmREYXRlPSIyMDI1LTA1LTMwIDA5OjMwOjAwIC0wNzAwIi8+CiA8Q2xpbmljYWxSZWNvcmQgdHlwZT0iSEtDbGluaWNhbFR5cGVJZGVudGlmaWVyTGFiUmVzdWx0UmVjb3JkIiBpZGVudGlmaWVyPSJPYnNlcnZhdGlvbi9maWN0LW9icy0xIiBzb3VyY2VOYW1lPSJMYWtlc2lkZSBDb21tdW5pdHkgSG9zcGl0YWwiIHNvdXJjZVVSTD0iaHR0cHM6Ly9maGlyLmxha2VzaWRlLmV4YW1wbGUvYXBpL0ZISVIvUjQiIGZoaXJWZXJzaW9uPSI0LjAuMSIgcmVjZWl2ZWREYXRlPSIyMDI1LTA1LTIxIDEwOjAwOjAwIC0wNzAwIiByZXNvdXJjZUZpbGVQYXRoPSIvY2xpbmljYWwtcmVjb3Jkcy9PYnNlcnZhdGlvbi1GSUNUMS5qc29uIi8+CjwvSGVhbHRoRGF0YT4K"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/watch/imports/1.json",
+   "content": {
+    "updated": "2026-11-16T02:30:00+00:00",
+    "tz": "UTC-0700",
+    "last_payload": "2025-06-02T08:00:00-07:00",
+    "source": "apple-health",
+    "metrics": [
+     {
+      "key": "steps",
+      "name": "Steps",
+      "unit": "steps",
+      "group": "Activity",
+      "pts": [
+       [
+        "2025-05-30",
+        3200
+       ],
+       [
+        "2025-05-31",
+        2100
+       ]
+      ]
+     },
+     {
+      "key": "weight",
+      "name": "Weight",
+      "unit": "lb",
+      "group": "Body",
+      "pts": [
+       [
+        "2025-05-31",
+        161.2
+       ]
+      ]
+     }
+    ],
+    "exercise": [
+     {
+      "key": "apple-health:workout:de7987f30488bd79",
+      "start": "2025-05-30T16:00:00+00:00",
+      "end": "2025-05-30T16:30:00+00:00",
+      "name": "Walking",
+      "kind": "walking",
+      "minutes": 30
+     }
+    ]
+   }
+  }
+ ]
+}

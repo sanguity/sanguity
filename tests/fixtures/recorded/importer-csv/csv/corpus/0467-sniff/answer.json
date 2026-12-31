@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "May 13, 2000",
+    "Creatinine",
+    "negativ",
+    "",
+    "two lines"
+   ],
+   [
+    "2001-03-12",
+    "",
+    "4",
+    "",
+    "normal"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "12 May 2004",
+    "Zorb",
+    "negativ",
+    "min",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "200505110830",
+    "HGB",
+    "0,500",
+    "low",
+    "two lines"
+   ]
+  ],
+  "guess": {}
+ }
+}

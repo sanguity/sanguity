@@ -1,0 +1,72 @@
+{
+ "labs.csv": {
+  "headers": [
+   "Drawn on",
+   "Lab test",
+   "Number",
+   "Unit",
+   "Collection Dte"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Lab test",
+   "Number",
+   "Unit",
+   "Collection Dte"
+  ],
+  "files": {
+   "labs.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-01",
+    "Test 1",
+    "1.5",
+    "g/dL",
+    ""
+   ],
+   [
+    "2025-03-02",
+    "Test 2",
+    "2.5",
+    "g/dL",
+    ""
+   ],
+   [
+    "2025-03-03",
+    "Test 3",
+    "3.5",
+    "g/dL",
+    ""
+   ],
+   [
+    "2025-03-04",
+    "Test 4",
+    "4.5",
+    "g/dL",
+    ""
+   ],
+   [
+    "2025-03-05",
+    "Test 5",
+    "5.5",
+    "g/dL",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "date",
+    "guessed": true
+   }
+  }
+ }
+}

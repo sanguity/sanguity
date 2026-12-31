@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-10-28",
+    "Kalium",
+    "18,1 g/dL H",
+    "ng/mL",
+    "xxxxx"
+   ],
+   [
+    "6/28/2001",
+    "Glucose",
+    "4,1",
+    "K/uL",
+    ""
+   ],
+   [
+    "200201120830",
+    "Platelet Count",
+    "Positive",
+    "\u03bcg/L",
+    ""
+   ],
+   [
+    "200201120830",
+    "Platelet Count",
+    "Positive",
+    "\u03bcg/L",
+    ""
+   ],
+   [
+    "13.09.2003 12:00 a.m.",
+    "Glucose",
+    "0,500",
+    "mIU/L",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

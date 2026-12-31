@@ -1,0 +1,169 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-03-12",
+    "payee": "Lakeside Hospital (fictional)",
+    "group": "Medical bills",
+    "amount": 30.0,
+    "account": "HSA card (fictional)",
+    "memo": "(SPLIT 2 OF 2) Parking",
+    "est": false,
+    "key": "payments-csv:h:ab81d1b97f55982b"
+   },
+   {
+    "d": "2026-03-12",
+    "payee": "Lakeside Hospital (fictional)",
+    "group": "Medical bills",
+    "amount": 150.0,
+    "account": "HSA card (fictional)",
+    "memo": "(SPLIT 1 OF 2) Visit",
+    "est": false,
+    "key": "payments-csv:h:d4d3e7768c8c0c75"
+   },
+   {
+    "d": "2026-03-14",
+    "payee": "Corner Pharmacy (fictional)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "HSA card (fictional)",
+    "memo": "Prescription",
+    "est": false,
+    "key": "payments-csv:h:24d0f074af86cddb"
+   },
+   {
+    "d": "2026-03-16",
+    "payee": "Harbor Market (fictional)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "Checking (fictional)",
+    "memo": "Weekly shop",
+    "est": false,
+    "key": "payments-csv:h:00ad4e29452fb101"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "Payments spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "payments-csv",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": [],
+ "oop": {
+  "payments": [
+   {
+    "i": 0,
+    "key": "payments-csv:h:ab81d1b97f55982b",
+    "src": "file",
+    "imp": 1,
+    "hsa": "HSA",
+    "hsaFrom": "account",
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 1,
+    "key": "payments-csv:h:d4d3e7768c8c0c75",
+    "src": "file",
+    "imp": 1,
+    "hsa": "HSA",
+    "hsaFrom": "account",
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 2,
+    "key": "payments-csv:h:24d0f074af86cddb",
+    "src": "file",
+    "imp": 1,
+    "hsa": "HSA",
+    "hsaFrom": "account",
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 3,
+    "key": "payments-csv:h:00ad4e29452fb101",
+    "src": "file",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   }
+  ],
+  "claims": [],
+  "plans": [],
+  "years": [
+   {
+    "start": "2026-01-01",
+    "end": "2026-12-31",
+    "plan": null,
+    "deductible": null,
+    "oop": null,
+    "familyDeductible": null,
+    "familyOop": null,
+    "towardDeductible": 0,
+    "share": 0,
+    "claims": [],
+    "noSplit": 0,
+    "insurancePaid": 0,
+    "claimCount": 0,
+    "paid": 278.7,
+    "premiums": 0,
+    "notPaid": 0,
+    "unpaidShares": 0,
+    "unpaidBills": 0,
+    "hsa": 192.5,
+    "fsa": 0,
+    "outOfPocket": 278.7
+   }
+  ],
+  "bills": []
+ },
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

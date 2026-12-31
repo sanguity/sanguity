@@ -1,0 +1,3385 @@
+{
+ "made": {
+  "whole": {
+   "profile": "Fictional",
+   "expires": 1794830400,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [],
+   "medications": [
+    {
+     "name": "Amoxicillin 500 MG Oral Capsule",
+     "instructions": "",
+     "since": "2026-04-10",
+     "until": "2026-04-20",
+     "status": "Completed"
+    },
+    {
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "since": "2025-01-15",
+     "until": null,
+     "status": "Active"
+    }
+   ],
+   "results": [
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "Basic metabolic panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Ferritin",
+     "label": "Ferritin",
+     "panel": "Inflammation",
+     "unit": "ng/mL",
+     "results": [
+      {
+       "t": "2026-09-03T08:00:00",
+       "offset": "UTC",
+       "value": "55",
+       "v": 55,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose",
+     "panel": "Basic metabolic panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "104",
+       "v": 104,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "68.9",
+       "v": 68.9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-06-10T12:45:00",
+       "offset": "UTC",
+       "value": "13.9",
+       "v": 13.9,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "7.1",
+       "v": 7.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      }
+     ]
+    }
+   ],
+   "appointments": [],
+   "journal": [],
+   "costs": [],
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      100
+     ],
+     [
+      "Average (mg/dL)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [],
+   "about": {
+    "birthDate": "",
+    "sex": "",
+    "heights": []
+   },
+   "cut": {}
+  },
+  "without insurance": {
+   "profile": "Fictional",
+   "expires": 1794830400,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [],
+   "medications": [
+    {
+     "name": "Amoxicillin 500 MG Oral Capsule",
+     "instructions": "",
+     "since": "2026-04-10",
+     "until": "2026-04-20",
+     "status": "Completed"
+    },
+    {
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "since": "2025-01-15",
+     "until": null,
+     "status": "Active"
+    }
+   ],
+   "results": [
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "Basic metabolic panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Ferritin",
+     "label": "Ferritin",
+     "panel": "Inflammation",
+     "unit": "ng/mL",
+     "results": [
+      {
+       "t": "2026-09-03T08:00:00",
+       "offset": "UTC",
+       "value": "55",
+       "v": 55,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose",
+     "panel": "Basic metabolic panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "104",
+       "v": 104,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "68.9",
+       "v": 68.9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-06-10T12:45:00",
+       "offset": "UTC",
+       "value": "13.9",
+       "v": 13.9,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "7.1",
+       "v": 7.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      }
+     ]
+    }
+   ],
+   "appointments": [],
+   "journal": [],
+   "costs": [],
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      100
+     ],
+     [
+      "Average (mg/dL)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "about": {
+    "birthDate": "",
+    "sex": "",
+    "heights": []
+   },
+   "cut": {}
+  },
+  "visits": {
+   "visits": [
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    }
+   ]
+  },
+  "procedures": {
+   "procedures": []
+  },
+  "costs": {
+   "costs": []
+  },
+  "home_bp": {
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   }
+  },
+  "glucose": {
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      100
+     ],
+     [
+      "Average (mg/dL)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   }
+  },
+  "temperature": {
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   }
+  },
+  "oxygen": {
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "respiratory": {
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "vo2max": {
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "immunizations": {
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   }
+  },
+  "ecg": {
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   }
+  },
+  "bmi": {
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   }
+  },
+  "targets": {
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   }
+  },
+  "medlog": {
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   }
+  },
+  "ranged": {
+   "profile": "Fictional",
+   "expires": 1794830400,
+   "from": "2026-01-01",
+   "to": "2026-10-31",
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [],
+   "medications": [
+    {
+     "name": "Amoxicillin 500 MG Oral Capsule",
+     "instructions": "",
+     "since": "2026-04-10",
+     "until": "2026-04-20",
+     "status": "Completed"
+    },
+    {
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "since": "2025-01-15",
+     "until": null,
+     "status": "Active"
+    }
+   ],
+   "results": [
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "Basic metabolic panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Ferritin",
+     "label": "Ferritin",
+     "panel": "Inflammation",
+     "unit": "ng/mL",
+     "results": [
+      {
+       "t": "2026-09-03T08:00:00",
+       "offset": "UTC",
+       "value": "55",
+       "v": 55,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose",
+     "panel": "Basic metabolic panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "104",
+       "v": 104,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "68.9",
+       "v": 68.9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-06-10T12:45:00",
+       "offset": "UTC",
+       "value": "13.9",
+       "v": 13.9,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "7.1",
+       "v": 7.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      }
+     ]
+    }
+   ],
+   "appointments": [],
+   "journal": [],
+   "costs": [],
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      100
+     ],
+     [
+      "Average (mg/dL)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [],
+   "about": {
+    "birthDate": "",
+    "sex": "",
+    "heights": []
+   },
+   "cut": {}
+  },
+  "chosen labs": {
+   "profile": "Fictional",
+   "expires": 1794830400,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Maple Grove Clinic",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2026-04-10T19:30:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-04-13T16:00:00",
+     "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+    },
+    {
+     "t": "2026-03-02T14:15:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-03-02T14:45:00",
+     "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [],
+   "medications": [
+    {
+     "name": "Amoxicillin 500 MG Oral Capsule",
+     "instructions": "",
+     "since": "2026-04-10",
+     "until": "2026-04-20",
+     "status": "Completed"
+    },
+    {
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "since": "2025-01-15",
+     "until": null,
+     "status": "Active"
+    }
+   ],
+   "results": [],
+   "appointments": [],
+   "journal": [],
+   "costs": [],
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      100
+     ],
+     [
+      "Average (mg/dL)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [],
+   "about": {
+    "birthDate": "",
+    "sex": "",
+    "heights": []
+   },
+   "cut": {}
+  }
+ },
+ "kept": [
+  {
+   "profile": "Robin F.",
+   "expires": 1794916800,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    }
+   ],
+   "medications": [
+    {
+     "name": "Amoxicillin 500 MG Oral Capsule",
+     "instructions": "",
+     "since": "2026-04-10",
+     "until": "2026-04-20",
+     "status": "Completed"
+    },
+    {
+     "name": "Lisinopril 10 MG Oral Tablet",
+     "instructions": "Take 1 tablet by mouth once daily",
+     "since": "2025-01-15",
+     "until": null,
+     "status": "Active"
+    }
+   ],
+   "results": [
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "Basic metabolic panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Ferritin",
+     "label": "Ferritin",
+     "panel": "Inflammation",
+     "unit": "ng/mL",
+     "results": [
+      {
+       "t": "2026-09-03T08:00:00",
+       "offset": "UTC",
+       "value": "55",
+       "v": 55,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose",
+     "panel": "Basic metabolic panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "104",
+       "v": 104,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "68.9",
+       "v": 68.9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-06-10T12:45:00",
+       "offset": "UTC",
+       "value": "13.9",
+       "v": 13.9,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "7.1",
+       "v": 7.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      }
+     ]
+    }
+   ],
+   "cut": {}
+  },
+  {
+   "profile": "Robin F.",
+   "expires": 1794747600,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    }
+   ],
+   "results": [
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "Basic metabolic panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Ferritin",
+     "label": "Ferritin",
+     "panel": "Inflammation",
+     "unit": "ng/mL",
+     "results": [
+      {
+       "t": "2026-09-03T08:00:00",
+       "offset": "UTC",
+       "value": "55",
+       "v": 55,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose",
+     "panel": "Basic metabolic panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "104",
+       "v": 104,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "68.9",
+       "v": 68.9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-06-10T12:45:00",
+       "offset": "UTC",
+       "value": "13.9",
+       "v": 13.9,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T14:18:00",
+       "offset": "UTC",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC panel - Blood by Automated count",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T13:10:00",
+       "offset": "UTC",
+       "value": "7.1",
+       "v": 7.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      }
+     ]
+    }
+   ],
+   "cut": {}
+  }
+ ]
+}

@@ -1,0 +1,495 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {
+     "source": "FHIR import",
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket": {
+      "payments": []
+     },
+     "milestones": [],
+     "clinicWeights": []
+    },
+    {
+     "source": "FHIR import",
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket": {
+      "payments": []
+     },
+     "milestones": [],
+     "clinicWeights": []
+    }
+   ]
+  },
+  "out": {
+   "source": "FHIR import",
+   "upcoming": [],
+   "problems": [],
+   "outOfPocket": {
+    "payments": []
+   },
+   "milestones": [],
+   "clinicWeights": []
+  }
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "origin": "upload",
+     "format": "fhir",
+     "at": 1793491200,
+     "synced": null
+    },
+    "2": {
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "origin": "upload",
+     "format": "fhir",
+     "at": 1793696400,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Resumol 10 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/a",
+     "imp": 1,
+     "_keys": [
+      "fhir:MedicationRequest/a"
+     ]
+    },
+    {
+     "id": 2,
+     "t": "2026-11-03T12:00:00",
+     "k": "med",
+     "title": "Resumol 20 mg tablet",
+     "sub": "Stopped",
+     "key": "fhir:MedicationRequest/b",
+     "imp": 2,
+     "_keys": [
+      "fhir:MedicationRequest/b"
+     ]
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "src": ""
+    },
+    "2": {
+     "type": "med",
+     "instructions": "",
+     "status": "Stopped",
+     "src": ""
+    }
+   },
+   "costs": [],
+   "saved": []
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": []
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "_labIds": []
+  },
+  "out": {}
+ },
+ "costs": {
+  "in": {
+   "payImps": []
+  },
+  "out": {}
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "_docKeys": {}
+  }
+ },
+ "conditions": {
+  "in": {},
+  "out": {}
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Resumol 10 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/a",
+     "imp": 1
+    },
+    {
+     "id": 2,
+     "t": "2026-11-03T12:00:00",
+     "k": "med",
+     "title": "Resumol 20 mg tablet",
+     "sub": "Stopped",
+     "key": "fhir:MedicationRequest/b",
+     "imp": 2
+    }
+   ]
+  },
+  "out": {
+   "medications": [
+    {
+     "name": "Resumol 10 mg tablet",
+     "key": "resumol",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-09-01",
+       "to": "2026-11-03",
+       "open": false,
+       "stopped": false,
+       "dose": "",
+       "title": "Resumol 10 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        1
+       ],
+       "rxnorm": null,
+       "still": true,
+       "lead": true
+      },
+      {
+       "from": "2026-11-03",
+       "to": "2026-11-03",
+       "open": false,
+       "stopped": true,
+       "dose": "",
+       "title": "Resumol 20 mg tablet",
+       "status": "Stopped",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        2
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [
+      {
+       "t": "2026-11-03",
+       "from": "Resumol 10 mg tablet",
+       "to": "Resumol 20 mg tablet",
+       "id": 2
+      }
+     ],
+     "fills": [],
+     "start": "2026-09-01",
+     "stop": null,
+     "ended": "2026-11-03",
+     "ended_by": [
+      {
+       "day": "2026-11-03",
+       "record": "2026-11-03",
+       "strength": "20mg"
+      }
+     ],
+     "later": true
+    }
+   ]
+  }
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {
+   "reminders": [
+    {
+     "id": 1,
+     "med": "resumol",
+     "name": "Resumol 10 mg tablet",
+     "times": [
+      "08:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-10-01",
+     "until": null,
+     "tz": "UTC",
+     "asneeded": false,
+     "dose": null,
+     "resumed": [
+      [
+       "2026-11-03",
+       "2026-11-08"
+      ]
+     ],
+     "answered": {
+      "latest": "2026-11-03",
+      "taken": [
+       {
+        "strength": "10mg",
+        "stopped": null,
+        "end": null
+       }
+      ]
+     },
+     "on": true,
+     "paused": false,
+     "by": "recorder",
+     "at": 1793491200,
+     "changed": 1794121200,
+     "changed_by": "recorder",
+     "rev": "bf464250c26ca5843f8f"
+    }
+   ]
+  },
+  "out": {
+   "labNames": {}
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "source": "FHIR import",
+   "upcoming": [],
+   "problems": [],
+   "outOfPocket": {
+    "payments": []
+   },
+   "milestones": [],
+   "clinicWeights": [],
+   "imports": {
+    "1": {
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "origin": "upload",
+     "format": "fhir",
+     "at": 1793491200,
+     "synced": null
+    },
+    "2": {
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "origin": "upload",
+     "format": "fhir",
+     "at": 1793696400,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-09-01T12:00:00",
+     "k": "med",
+     "title": "Resumol 10 mg tablet",
+     "sub": "Active",
+     "key": "fhir:MedicationRequest/a",
+     "imp": 1
+    },
+    {
+     "id": 2,
+     "t": "2026-11-03T12:00:00",
+     "k": "med",
+     "title": "Resumol 20 mg tablet",
+     "sub": "Stopped",
+     "key": "fhir:MedicationRequest/b",
+     "imp": 2
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "src": ""
+    },
+    "2": {
+     "type": "med",
+     "instructions": "",
+     "status": "Stopped",
+     "src": ""
+    }
+   },
+   "labs": [],
+   "costs": [],
+   "_labIds": [],
+   "_docKeys": {},
+   "medications": [
+    {
+     "name": "Resumol 10 mg tablet",
+     "key": "resumol",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-09-01",
+       "to": "2026-11-03",
+       "open": false,
+       "stopped": false,
+       "dose": "",
+       "title": "Resumol 10 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        1
+       ],
+       "rxnorm": null,
+       "still": true,
+       "lead": true
+      },
+      {
+       "from": "2026-11-03",
+       "to": "2026-11-03",
+       "open": false,
+       "stopped": true,
+       "dose": "",
+       "title": "Resumol 20 mg tablet",
+       "status": "Stopped",
+       "prescriber": null,
+       "sources": [],
+       "ids": [
+        2
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [
+      {
+       "t": "2026-11-03",
+       "from": "Resumol 10 mg tablet",
+       "to": "Resumol 20 mg tablet",
+       "id": 2
+      }
+     ],
+     "fills": [],
+     "start": "2026-09-01",
+     "stop": null,
+     "ended": "2026-11-03",
+     "ended_by": [
+      {
+       "day": "2026-11-03",
+       "record": "2026-11-03",
+       "strength": "20mg"
+      }
+     ],
+     "later": true
+    }
+   ],
+   "reminders": [
+    {
+     "id": 1,
+     "med": "resumol",
+     "name": "Resumol 10 mg tablet",
+     "times": [
+      "08:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-10-01",
+     "until": null,
+     "tz": "UTC",
+     "asneeded": false,
+     "dose": null,
+     "resumed": [
+      [
+       "2026-11-03",
+       "2026-11-08"
+      ]
+     ],
+     "answered": {
+      "latest": "2026-11-03",
+      "taken": [
+       {
+        "strength": "10mg",
+        "stopped": null,
+        "end": null
+       }
+      ]
+     },
+     "on": true,
+     "paused": false,
+     "by": "recorder",
+     "at": 1793491200,
+     "changed": 1794121200,
+     "changed_by": "recorder",
+     "rev": "bf464250c26ca5843f8f"
+    }
+   ],
+   "labNames": {},
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

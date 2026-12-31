@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-11-28T08:30:00Z",
+    "Creatinine",
+    "1O.2",
+    "3.5",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2004-11-13 14:05+01:00",
+    "CRP",
+    "140",
+    "3.5",
+    "100"
+   ],
+   [
+    "2005.12.11",
+    "CRP",
+    "9 or 90",
+    "3,5",
+    "100"
+   ],
+   [
+    "2005.12.11",
+    "CRP",
+    "9 or 90",
+    "3,5",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

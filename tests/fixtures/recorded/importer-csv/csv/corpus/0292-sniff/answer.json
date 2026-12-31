@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000.9.13",
+    "Creatinine",
+    "<5",
+    "mL/min/1.73 m2",
+    "up to 40",
+    "H"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2002-06-21",
+    "Platelet Count",
+    "4,1",
+    "ng/mL",
+    "<100",
+    "?"
+   ],
+   [
+    "2003-04-04",
+    "Platelet Count",
+    "Positive",
+    "pg",
+    "up to 40",
+    "Critical High"
+   ],
+   [
+    "Test",
+    "Date",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

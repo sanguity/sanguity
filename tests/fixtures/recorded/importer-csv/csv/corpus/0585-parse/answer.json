@@ -1,0 +1,81 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-07-01T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:979296b7af8d787b",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-07-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2000-07-01",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2000-07-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "1,250",
+      "pg",
+      "13.5-17.5",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|pg",
+    "unit": "pg",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-07-01T12:00:00",
+      1250,
+      13.5,
+      17.5,
+      "H",
+      "1,250",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

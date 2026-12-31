@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-10-11",
+    "HGB",
+    "4",
+    "high",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "12-Sep-01 8:15 PM",
+    "Hemoglobin",
+    "5.2 mg/dL",
+    "low",
+    "normal"
+   ],
+   [
+    "31/31/2025",
+    "HGB",
+    "7.0",
+    "",
+    "two lines"
+   ],
+   [
+    "31/31/2025",
+    "HGB",
+    "7.0",
+    "",
+    "two lines"
+   ],
+   [
+    "2003-12-05",
+    "",
+    "4,1",
+    "ok",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

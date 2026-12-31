@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "March 28, 2000",
+    "Zorb",
+    "1,250",
+    "pg",
+    "a, b; c"
+   ],
+   [
+    "04.01.2001 14h30",
+    "Glucose",
+    "1,250",
+    "U/L",
+    ""
+   ],
+   [
+    "200208280830",
+    "Hemoglobin",
+    "",
+    "\u00b5mol/L",
+    "normal"
+   ],
+   [
+    "2003-03-13T08:30:00Z",
+    "Platelet Count",
+    "7.0",
+    "10^9/L",
+    ""
+   ],
+   [
+    "2004/1/11",
+    "Zorb",
+    "4",
+    "ng/mL",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

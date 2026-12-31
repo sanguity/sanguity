@@ -1,0 +1,157 @@
+{
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-08-17",
+   "label": "the last 90 days"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 0,
+   "all": 0
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [],
+   "nka": "",
+   "nka_src": "",
+   "empty": "No allergies in the records."
+  },
+  "conditions": {
+   "current": [],
+   "other": [],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [],
+  "medications": [],
+  "family": [],
+  "appointments": [],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "allergies": "As recorded; none listed doesn't mean none."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "export": {
+  "entries": [
+   [
+    "data.json",
+    "{\"imports\":{\"1\":{\"label\":\"Apple Health (export.xml)\",\"origin\":\"upload\",\"format\":\"apple-health\",\"at\":1794744000,\"synced\":null}},\"events\":[],\"details\":{},\"labs\":[],\"costs\":[]}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "settings.json",
+    "{\n \"_format\": \"sanguity-settings/3\"\n}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "watch/daily.json",
+    "{\"updated\":\"2026-11-15T12:00:00+00:00\",\"tz\":\"UTC+0000\",\"last_payload\":\"2026-11-14T09:00:00+00:00\",\"source\":\"apple-health\",\"metrics\":[{\"key\":\"steps\",\"name\":\"Steps\",\"unit\":\"steps\",\"group\":\"Activity\",\"pts\":[[\"2026-11-10\",4200]]}],\"exercise\":[]}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "cycle/cycle.json",
+    "{\n \"note\": \"Menstrual cycle records from the phone apps, as recorded: Sanguity doesn't predict or interpret them.\",\n \"spans\": [\n  {\n   \"from\": \"2026-09-03\",\n   \"to\": \"2026-09-05\",\n   \"logged\": false,\n   \"flow\": [\n    [\n     \"2026-09-03\",\n     \"medium\"\n    ],\n    [\n     \"2026-09-04\",\n     \"medium\"\n    ],\n    [\n     \"2026-09-05\",\n     \"medium\"\n    ]\n   ],\n   \"app\": \"Apple Health\",\n   \"source\": \"Made Phone\",\n   \"title\": \"Flow recorded on 3 days\",\n   \"text\": \"From Apple Health \u00b7 flow medium\"\n  },\n  {\n   \"from\": \"2026-10-01\",\n   \"to\": \"2026-10-04\",\n   \"logged\": false,\n   \"flow\": [\n    [\n     \"2026-10-01\",\n     \"medium\"\n    ],\n    [\n     \"2026-10-02\",\n     \"medium\"\n    ],\n    [\n     \"2026-10-03\",\n     \"medium\"\n    ],\n    [\n     \"2026-10-04\",\n     \"medium\"\n    ]\n   ],\n   \"app\": \"Apple Health\",\n   \"source\": \"Made Phone\",\n   \"title\": \"Flow recorded on 4 days\",\n   \"text\": \"From Apple Health \u00b7 flow medium\"\n  },\n  {\n   \"from\": \"2026-10-29\",\n   \"to\": \"2026-10-31\",\n   \"logged\": false,\n   \"flow\": [\n    [\n     \"2026-10-29\",\n     \"medium\"\n    ],\n    [\n     \"2026-10-30\",\n     \"medium\"\n    ],\n    [\n     \"2026-10-31\",\n     \"medium\"\n    ]\n   ],\n   \"app\": \"Apple Health\",\n   \"source\": \"Made Phone\",\n   \"title\": \"Flow recorded on 3 days\",\n   \"text\": \"From Apple Health \u00b7 flow medium\"\n  }\n ],\n \"marks\": [\n  {\n   \"kind\": \"ovulation\",\n   \"day\": \"2026-11-11\",\n   \"value\": \"positive\",\n   \"app\": \"Apple Health\",\n   \"source\": \"Made Phone\",\n   \"title\": \"Ovulation test: positive\"\n  },\n  {\n   \"kind\": \"mucus\",\n   \"day\": \"2026-11-12\",\n   \"value\": \"egg white\",\n   \"app\": \"Apple Health\",\n   \"source\": \"Made Phone\",\n   \"title\": \"Cervical mucus: egg white\"\n  },\n  {\n   \"kind\": \"spotting\",\n   \"day\": \"2026-11-13\",\n   \"app\": \"Apple Health\",\n   \"source\": \"Made Phone\",\n   \"title\": \"Spotting\"\n  }\n ]\n}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/export.xml",
+    {
+     "~bytes": [
+      5652,
+      "0ba428e3d57b492edd81519cbc1ec2f5262ade6da445a5bd41fd9a2c2344826b"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/2/README.txt",
+    {
+     "~bytes": [
+      31,
+      "2b84e82d061f3badec6fb3e966de647bb91c3719d621648fdb515fdc6071c787"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/2/cycle/cycle.json",
+    {
+     "~bytes": [
+      86,
+      "8d2a44c71ad65515a2723b21e285f1caa0b84dfb2b5463d92bdd30c1a49b3d48"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/2/data.json",
+    {
+     "~bytes": [
+      197,
+      "fef57045cb004a6cc948d98c7d172482ce75f4dba2b0168ff3217b05e22ca396"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "activity.json",
+    "[\n {\n  \"at\": 1794744000,\n  \"actor\": \"recorder\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"apple-health\",\n   \"counts\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"series\": 0,\n    \"results\": 0,\n    \"documents\": 0,\n    \"watch_days\": 1,\n    \"workouts\": 0\n   },\n   \"job\": 1,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0\n  },\n  \"ip\": null\n }\n]",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity export: Fictional\nExported 2026-11-15 12:00 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\n  data.json          the records as they were imported (0 documents linked), hidden and merged ones too,\n                     with the corrections made to them in Sanguity (\"corrections\": 0 edits, 0 same-result\n                     decisions, 0 Costs marks, 0 Waiting for you answers, 0 spreadsheet column matches, 0 unit choices), the journal (\"journal\": 0 entries),\n                     the medication log (\"doses\": 0 logged; a phone's are in watch/daily.json) and\n                     the medication reminders (\"reminders\": 0) and the medications of\n                     your own and your changes to those of the records (\"medEntries\": 0),\n                     each medication's supply settings (\"supply\": 0),\n                     and the plan years and bills typed in on Costs (\"costPlans\": 0,\n                     \"costBills\": 0; a bill's file is among the documents),\n                     the family history of your own and the records' you hid (\"familyEntries\": 0),\n                     the insurance plans (\"insurance\": 0),\n                     the follow-ups noted (\"followups\": 0), the records\n                     requests (\"requests\": 0) and the appeals of claims and disputes of bills (\"appeals\":\n                     0); data.json also holds the documents'\n                     catalogue, tags and rules (\"docCatalog\": 0, \"docTags\": 0, \"docRules\": 0)\n                     and the links between documents and records (\"docLinks\": 0),\n                     and the visit preps with their shared questions and notes (\"prep\": 0)\n  prep/only-me.json  your own Only me questions and notes for visits, when you have any (no count here: this file stays\n                     in an upload of it, which other editors' Export everything holds)\n  settings.json     the profile's settings (none set: all at their defaults)\n  documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)\n  watch/daily.json   watch and scale summary\n  cycle/cycle.json   menstrual cycle records from the phone apps, ticked in for this export\n  uploads/           the files uploaded to import, as they were sent (zips unpacked): 2 upload(s)\n  activity.json      who opened, shared or changed this profile, and when\n\nTo load it into a Sanguity install (into an empty profile, or replacing one's records):\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\nIn Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\nIt asks before it replaces the records of a profile that has some.\nThat brings back the records, the corrections made to them (which can still be undone there), the journal and its\nphotos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's\nimport page instead, the records with their documents, corrections, journal, medication log and reminders are added\nto that profile's, visit prep's too (your Only me ones only for you), but not the settings, nor the watch data and home\nreadings. Neither brings back the activity log, who the profile is shared with, share links, calendar\nfeeds, connected sources and their sign-ins, the watch receiver's key, or which import each record came from (they\narrive as one import).\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ },
+ "documents": "by id",
+ "fhir": {
+  "entries": [
+   [
+    "bundle.json",
+    "{\"resourceType\": \"Bundle\", \"id\": \"550b0d28-5b1d-5ab0-af77-5b833e7dad2b\", \"meta\": {\"lastUpdated\": \"2026-11-15T12:00:00+00:00\"}, \"type\": \"collection\", \"timestamp\": \"2026-11-15T12:00:00+00:00\", \"entry\": [\n{\"fullUrl\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\",\"resource\":{\"resourceType\":\"Patient\",\"id\":\"d24ebfc6-77ce-5a16-bc29-33577c2cdb82\",\"name\":[{\"text\":\"Fictional\"}]}},\n{\"fullUrl\":\"urn:uuid:913e3b99-3f8a-534a-8ef8-8c88d802fc63\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"913e3b99-3f8a-534a-8ef8-8c88d802fc63\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"activity\",\"display\":\"Activity\"}]},{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measure-groups\",\"code\":\"Activity\",\"display\":\"Activity\"}]}],\"code\":{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"steps\",\"display\":\"Steps\"},{\"system\":\"http://loinc.org\",\"code\":\"41950-7\",\"display\":\"Number of steps in 24 hour Measured\"}],\"text\":\"Steps\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-11-10\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueQuantity\":{\"value\":4200,\"unit\":\"steps\",\"system\":\"http://unitsofmeasure.org\",\"code\":\"{steps}\"}}},\n{\"fullUrl\":\"urn:uuid:0d4c086d-c24f-55af-887e-f3b2f291854e\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"0d4c086d-c24f-55af-887e-f3b2f291854e\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_period\"}],\"text\":\"Days with menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectivePeriod\":{\"start\":\"2026-09-03\",\"end\":\"2026-09-05\"},\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:2ec47cb0-aa56-5635-b735-4822aa26c046\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"2ec47cb0-aa56-5635-b735-4822aa26c046\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"49033-4\",\"display\":\"Menstrual flow\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_flow\"}],\"text\":\"Menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-09-03\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueCodeableConcept\":{\"text\":\"medium\"},\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:513568e9-d816-5b12-89de-3bfb17fc685e\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"513568e9-d816-5b12-89de-3bfb17fc685e\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"49033-4\",\"display\":\"Menstrual flow\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_flow\"}],\"text\":\"Menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-09-04\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueCodeableConcept\":{\"text\":\"medium\"},\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:1fb26803-44ea-525b-b845-51794657cc12\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"1fb26803-44ea-525b-b845-51794657cc12\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"49033-4\",\"display\":\"Menstrual flow\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_flow\"}],\"text\":\"Menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-09-05\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueCodeableConcept\":{\"text\":\"medium\"},\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:9833cb32-5867-511a-8027-2920e53b0775\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"9833cb32-5867-511a-8027-2920e53b0775\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_period\"}],\"text\":\"Days with menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectivePeriod\":{\"start\":\"2026-10-01\",\"end\":\"2026-10-04\"},\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:ace4dd0f-0d04-5034-823b-b6fa8a5a1ac6\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"ace4dd0f-0d04-5034-823b-b6fa8a5a1ac6\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"49033-4\",\"display\":\"Menstrual flow\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_flow\"}],\"text\":\"Menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-10-01\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueCodeableConcept\":{\"text\":\"medium\"},\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:745f22ae-b87e-5a57-b8e1-ba2d86273427\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"745f22ae-b87e-5a57-b8e1-ba2d86273427\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"49033-4\",\"display\":\"Menstrual flow\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_flow\"}],\"text\":\"Menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-10-02\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueCodeableConcept\":{\"text\":\"medium\"},\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:d66ca190-3916-544f-98ee-be5980b36625\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"d66ca190-3916-544f-98ee-be5980b36625\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"49033-4\",\"display\":\"Menstrual flow\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_flow\"}],\"text\":\"Menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-10-03\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueCodeableConcept\":{\"text\":\"medium\"},\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:ca1d99f2-59d6-57a6-851f-b475ae90f65f\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"ca1d99f2-59d6-57a6-851f-b475ae90f65f\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"49033-4\",\"display\":\"Menstrual flow\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_flow\"}],\"text\":\"Menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-10-04\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueCodeableConcept\":{\"text\":\"medium\"},\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:7b3b22d4-493d-5ab5-89f3-1b9cb21ebb7c\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"7b3b22d4-493d-5ab5-89f3-1b9cb21ebb7c\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_period\"}],\"text\":\"Days with menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectivePeriod\":{\"start\":\"2026-10-29\",\"end\":\"2026-10-31\"},\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:739d0917-ae47-523b-903a-1cbcfe3f6965\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"739d0917-ae47-523b-903a-1cbcfe3f6965\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"49033-4\",\"display\":\"Menstrual flow\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_flow\"}],\"text\":\"Menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-10-29\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueCodeableConcept\":{\"text\":\"medium\"},\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:8e1af245-ea0e-57b4-aabd-3051262cfd40\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"8e1af245-ea0e-57b4-aabd-3051262cfd40\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"49033-4\",\"display\":\"Menstrual flow\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_flow\"}],\"text\":\"Menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-10-30\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueCodeableConcept\":{\"text\":\"medium\"},\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:9c6a50da-2a40-5824-bac3-97f3b8dea350\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"9c6a50da-2a40-5824-bac3-97f3b8dea350\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"http://loinc.org\",\"code\":\"49033-4\",\"display\":\"Menstrual flow\"},{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_flow\"}],\"text\":\"Menstrual flow\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-10-31\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueCodeableConcept\":{\"text\":\"medium\"},\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:cc1495a9-1d40-53c2-889a-d91efa49ecd5\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"cc1495a9-1d40-53c2-889a-d91efa49ecd5\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_ovulation\"}],\"text\":\"Ovulation\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-11-11\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueString\":\"positive\",\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:2754a828-2790-52ba-9a90-c9ff60f0f924\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"2754a828-2790-52ba-9a90-c9ff60f0f924\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_mucus\"}],\"text\":\"Mucus\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-11-12\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"valueString\":\"egg white\",\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:531f9252-e173-50dd-9364-5b89ee78adf5\",\"resource\":{\"resourceType\":\"Observation\",\"id\":\"531f9252-e173-50dd-9364-5b89ee78adf5\",\"status\":\"final\",\"category\":[{\"coding\":[{\"system\":\"http://terminology.hl7.org/CodeSystem/observation-category\",\"code\":\"survey\",\"display\":\"Survey\"}]}],\"code\":{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"cycle_spotting\"}],\"text\":\"Spotting\"},\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"effectiveDateTime\":\"2026-11-13\",\"performer\":[{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}],\"device\":{\"reference\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"display\":\"Made Phone\"}}},\n{\"fullUrl\":\"urn:uuid:37234b1f-7c61-5f4b-a7f0-593173008605\",\"resource\":{\"resourceType\":\"Device\",\"id\":\"37234b1f-7c61-5f4b-a7f0-593173008605\",\"deviceName\":[{\"name\":\"Made Phone\",\"type\":\"user-friendly-name\"}],\"property\":[{\"type\":{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#measures\",\"code\":\"app\"}],\"text\":\"Sent through\"},\"valueCode\":[{\"text\":\"Apple Health\"}]}],\"patient\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"}}}\n]}\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity FHIR export: Fictional\nExported 2026-11-15 12:00 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\nbundle.json is a FHIR R4 Bundle (type \"collection\") that other health apps can read; the documents' files are\nbeside it, in documents/ and letters/, where each DocumentReference points. docs/fhir-export.md in Sanguity's\nsource says what each record became. Another Sanguity reads it too, through its FHIR importer (upload this zip).\n\nWhat it holds:\n  Device                    1\n  Observation               17\n  Patient                   1\n\nNot in it, as Sanguity's FHIR export has no place for them: the journal, settings (other than About this person), workouts, out-of-pocket payments, logged doses, dose schedules, medications' supply settings, visit questions and notes (Only me ones aren't counted), follow-ups, records requests, appeals of claims and disputes of bills, bills and plan years typed in, insurance plans and cards, documents' tags, notes, links and rules, the activity log, the original uploads.\nCycle records: ticked in for this export.\n\nTo keep everything, settings and the journal included, use Export everything's Sanguity zip instead.\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ }
+}

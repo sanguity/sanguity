@@ -1,0 +1,141 @@
+{
+ "imports": {
+  "1": {
+   "label": "Lab results spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "csv",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2025-03-04T12:00:00",
+   "k": "labitem",
+   "title": "Sodium",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:9836396594944b2e",
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2025-03-04T12:00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Sodium",
+   "key": "csv:labday:2025-03-04",
+   "src": "CSV",
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "t": "2025-05-06T12:00:00",
+   "k": "labitem",
+   "title": "Sodium",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:8fa05797b2198d81",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 4,
+   "t": "2025-05-06T12:00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Sodium",
+   "key": "csv:labday:2025-05-06",
+   "abn": 1,
+   "src": "CSV",
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "result",
+   "order": "Sodium",
+   "name": "Sodium",
+   "collected": "2025-03-04",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Sodium",
+     "140",
+     "mmol/L",
+     "136-145",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "2": {
+   "type": "labday",
+   "ids": [
+    1
+   ]
+  },
+  "3": {
+   "type": "result",
+   "order": "Sodium",
+   "name": "Sodium",
+   "collected": "2025-05-06",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Sodium",
+     "147",
+     "mmol/L",
+     "136-145",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "4": {
+   "type": "labday",
+   "ids": [
+    3
+   ]
+  }
+ },
+ "labs": [
+  {
+   "name": "Sodium, Blood",
+   "key": "loinc:2951-2",
+   "unit": "mmol/L",
+   "panel": "",
+   "n": 2,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-03-04T12:00:00",
+     140,
+     136,
+     145,
+     "",
+     "140",
+     "CSV"
+    ],
+    [
+     "2025-05-06T12:00:00",
+     147,
+     136,
+     145,
+     "H",
+     "147",
+     "CSV"
+    ]
+   ]
+  }
+ ],
+ "costs": []
+}

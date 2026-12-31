@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "12.11.2000 7:05 AM",
+    "Creatinine",
+    "4",
+    "mEq/L",
+    "3,5 - 5,1",
+    "low"
+   ],
+   [
+    "May 1st 2001",
+    "Zorb",
+    "7.0",
+    "pg",
+    "(0-4)",
+    "normal"
+   ],
+   [
+    "Dec 28th 2002",
+    "Kalium",
+    "1O.2",
+    "mEq/L",
+    "up to 40",
+    "?"
+   ],
+   [
+    "20030801",
+    "",
+    "1O.2",
+    "x10^3/uL",
+    "(0-4)",
+    "H"
+   ],
+   [
+    "2004-11-01T08:30:00Z",
+    "Kalium",
+    "5.2 mg/dL",
+    "%",
+    "(0-4)",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

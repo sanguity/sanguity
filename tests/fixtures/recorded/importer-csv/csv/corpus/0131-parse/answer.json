@@ -1,0 +1,114 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2003-06-12T20:15:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:14e4e954fdb45754",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2003-06-12T20:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2003-06-12",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2003-06-12 20:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2003-06-12T20:15:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03-04-2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Skipped 1 row with a comma in the value and no quote marks around it (\"4,1\"): l.csv line 3 ('140,3').",
+  "Skipped 1 row with no value: l.csv line 4.",
+  "Skipped 1 row repeating the column names: l.csv line 5.",
+  "Skipped 1 row with no test name: l.csv line 7."
+ ],
+ "dates": {
+  "l.csv": {
+   "-": {
+    "sample": "04-10-2001",
+    "items": [
+     "10 April 2001, month first",
+     "4 October 2001, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   },
+   ".": {
+    "sample": "7.12.2004",
+    "items": [
+     "12 July 2004, month first",
+     "7 December 2004, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

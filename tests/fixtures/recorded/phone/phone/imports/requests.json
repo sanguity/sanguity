@@ -1,0 +1,1869 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Ben"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1
+  },
+  "reminders": {
+   "reminders": [],
+   "due": [],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/imports",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "can_undo": true,
+   "imports": []
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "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"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "MyChart.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "reading",
+   "title": "Your files",
+   "from": null,
+   "to": null,
+   "headline": null,
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "2d851646d99cc3fdf13bf4314f22ed8c"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "queued",
+   "stage": null,
+   "importer": null,
+   "label": null,
+   "counts": null,
+   "samples": null,
+   "range": null,
+   "total": null,
+   "duplicates": null,
+   "new": null,
+   "skipped": null,
+   "labs": null,
+   "lab_targets": null,
+   "lab_names": null,
+   "units": null,
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1797008520,
+   "started": null,
+   "finished": null,
+   "aside": null,
+   "title": "MyChart.zip"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "MyChart export",
+   "from": "2026-02-14",
+   "to": "2026-03-12",
+   "headline": "18 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 7,
+     "rows": [
+      {
+       "what": "Cellularity",
+       "value": "40%",
+       "day": "2026-03-10",
+       "ahead": false
+      },
+      {
+       "what": "Potassium, Blood",
+       "value": "3.4 mmol/L",
+       "day": "2026-03-09",
+       "ahead": false
+      },
+      {
+       "what": "Potassium, Blood",
+       "value": "3.6 mmol/L",
+       "day": "2026-03-09",
+       "ahead": false
+      }
+     ],
+     "more": 4
+    },
+    {
+     "name": "Visits",
+     "n": 3,
+     "rows": [
+      {
+       "what": "Hospital admission",
+       "value": null,
+       "day": "2026-03-08",
+       "ahead": false
+      },
+      {
+       "what": "Hospital stay \u00b7 Willowbrook Health System",
+       "value": null,
+       "day": "2026-03-08",
+       "ahead": false
+      },
+      {
+       "what": "Outpatient visit",
+       "value": null,
+       "day": "2026-02-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Procedures",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Bone marrow biopsy",
+       "value": null,
+       "day": "2026-03-10",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Imaging and other reports",
+     "n": 1,
+     "rows": [
+      {
+       "what": "XR Chest 2 Views",
+       "value": null,
+       "day": "2026-02-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Letters and notes",
+     "n": 3,
+     "rows": [
+      {
+       "what": "Insurance authorization: Bone marrow biopsy (AUTH-55120)",
+       "value": null,
+       "day": "2026-02-20",
+       "ahead": false
+      },
+      {
+       "what": "Lab_Report",
+       "value": null,
+       "day": "2026-02-14",
+       "ahead": false
+      },
+      {
+       "what": "After_Visit_Summary",
+       "value": null,
+       "day": "2026-02-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Messages",
+     "n": 3,
+     "rows": [
+      {
+       "what": "(no subject)",
+       "value": null,
+       "day": "2026-03-12",
+       "ahead": false
+      },
+      {
+       "what": "Appointment reminder",
+       "value": null,
+       "day": "2026-03-01",
+       "ahead": false
+      },
+      {
+       "what": "Question about my white count",
+       "value": null,
+       "day": "2026-02-15",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 2 weights.",
+   "left": "3 things can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "\u201cUndated order\u201d has no date, so it can't be added.",
+     "read": true
+    },
+    {
+     "open": true,
+     "said": "\u201cWillowbrook Hematology\u201d has no date, so it can't be added.",
+     "read": true
+    },
+    {
+     "open": true,
+     "said": "1 document's file name has no date, so it can't be added: \u201cREADME.txt\u201d",
+     "read": true
+    }
+   ],
+   "asks": [],
+   "button": "Add 18 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "523d63f943c9fd9e8c8dd07cf29c5fac"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs?state=preview",
+  "body": null,
+  "status": 200,
+  "answer": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "epic-mychart",
+    "label": "MyChart export",
+    "counts": {
+     "events": 13,
+     "kinds": {
+      "appt_msg": 1,
+      "auto_msg": 1,
+      "document": 2,
+      "imaging": 1,
+      "lab": 2,
+      "letter": 1,
+      "message": 1,
+      "procedure": 1,
+      "stay": 1,
+      "visit": 2
+     },
+     "series": 5,
+     "results": 7,
+     "documents": 2
+    },
+    "samples": {
+     "events": {
+      "appt_msg": [
+       {
+        "t": "2026-03-01T09:00:00-06:00",
+        "title": "Appointment reminder"
+       }
+      ],
+      "auto_msg": [
+       {
+        "t": "2026-03-12T07:00:00-05:00",
+        "title": "(no subject)"
+       }
+      ],
+      "document": [
+       {
+        "t": "2026-02-14T12:00:00",
+        "title": "Lab_Report"
+       },
+       {
+        "t": "2026-02-14T12:00:00",
+        "title": "After_Visit_Summary"
+       }
+      ],
+      "imaging": [
+       {
+        "t": "2026-02-14T10:20:00-06:00",
+        "title": "XR Chest 2 Views"
+       }
+      ],
+      "lab": [
+       {
+        "t": "2026-03-09T05:30:00-05:00",
+        "title": "3 lab results \u00b7 Willowbrook Health System"
+       },
+       {
+        "t": "2026-02-14T07:45:00-06:00",
+        "title": "3 lab results \u00b7 Willowbrook Health System"
+       }
+      ],
+      "letter": [
+       {
+        "t": "2026-02-20T12:00:00",
+        "title": "Insurance authorization: Bone marrow biopsy (AUTH-55120)"
+       }
+      ],
+      "message": [
+       {
+        "t": "2026-02-15T08:00:00-06:00",
+        "title": "Question about my white count"
+       }
+      ],
+      "procedure": [
+       {
+        "t": "2026-03-10T13:00:00-05:00",
+        "title": "Bone marrow biopsy"
+       }
+      ],
+      "stay": [
+       {
+        "t": "2026-03-08T00:00:00",
+        "title": "Hospital stay \u00b7 Willowbrook Health System"
+       }
+      ],
+      "visit": [
+       {
+        "t": "2026-03-08T20:15:00-05:00",
+        "title": "Hospital admission"
+       },
+       {
+        "t": "2026-02-14T07:30:00-06:00",
+        "title": "Outpatient visit"
+       }
+      ]
+     },
+     "results": [
+      {
+       "t": "2026-03-10T13:00:00-05:00",
+       "name": "Cellularity",
+       "value": "40%",
+       "unit": ""
+      },
+      {
+       "t": "2026-03-09T05:30:00-05:00",
+       "name": "Potassium, Blood",
+       "value": "3.4",
+       "unit": "mmol/L"
+      },
+      {
+       "t": "2026-03-09T05:30:00-05:00",
+       "name": "Potassium, Blood",
+       "value": "3.6",
+       "unit": "mmol/L"
+      }
+     ],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "range": {
+     "from": "2026-02-14",
+     "to": "2026-03-12"
+    },
+    "total": {
+     "events": 13,
+     "kinds": {
+      "appt_msg": 1,
+      "auto_msg": 1,
+      "document": 2,
+      "imaging": 1,
+      "lab": 2,
+      "letter": 1,
+      "message": 1,
+      "procedure": 1,
+      "stay": 1,
+      "visit": 2
+     },
+     "series": 5,
+     "results": 7
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "new": true,
+    "skipped": null,
+    "labs": [
+     {
+      "ref": "s:4",
+      "name": "Cellularity",
+      "unit": "",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "lab_targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ],
+    "lab_names": null,
+    "units": [],
+    "unit_choices": null,
+    "labs_first": true,
+    "signs": null,
+    "dates": null,
+    "choices": null,
+    "choice": null,
+    "columns": null,
+    "csv_map_used": null,
+    "csv_columns": null,
+    "possible": [],
+    "linked": null,
+    "scan": null,
+    "warnings": [
+     "\u201cUndated order\u201d has no date, so it can't be added.",
+     "\u201cWillowbrook Hematology\u201d has no date, so it can't be added.",
+     "1 document's file name has no date, so it can't be added: \u201cREADME.txt\u201d"
+    ],
+    "people": null,
+    "check": [],
+    "message": null,
+    "import_id": null,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": null,
+    "aside": null,
+    "title": "MyChart.zip",
+    "stale": false
+   }
+  ],
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/add",
+  "body": {
+   "mark": "00000000000000000000000000000000"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This isn't the review you saw. Look at it again.",
+   "review": {
+    "state": "review",
+    "title": "MyChart export",
+    "from": "2026-02-14",
+    "to": "2026-03-12",
+    "headline": "18 new records",
+    "already": null,
+    "groups": [
+     {
+      "name": "Lab results",
+      "n": 7,
+      "rows": [
+       {
+        "what": "Cellularity",
+        "value": "40%",
+        "day": "2026-03-10",
+        "ahead": false
+       },
+       {
+        "what": "Potassium, Blood",
+        "value": "3.4 mmol/L",
+        "day": "2026-03-09",
+        "ahead": false
+       },
+       {
+        "what": "Potassium, Blood",
+        "value": "3.6 mmol/L",
+        "day": "2026-03-09",
+        "ahead": false
+       }
+      ],
+      "more": 4
+     },
+     {
+      "name": "Visits",
+      "n": 3,
+      "rows": [
+       {
+        "what": "Hospital admission",
+        "value": null,
+        "day": "2026-03-08",
+        "ahead": false
+       },
+       {
+        "what": "Hospital stay \u00b7 Willowbrook Health System",
+        "value": null,
+        "day": "2026-03-08",
+        "ahead": false
+       },
+       {
+        "what": "Outpatient visit",
+        "value": null,
+        "day": "2026-02-14",
+        "ahead": false
+       }
+      ],
+      "more": 0
+     },
+     {
+      "name": "Procedures",
+      "n": 1,
+      "rows": [
+       {
+        "what": "Bone marrow biopsy",
+        "value": null,
+        "day": "2026-03-10",
+        "ahead": false
+       }
+      ],
+      "more": 0
+     },
+     {
+      "name": "Imaging and other reports",
+      "n": 1,
+      "rows": [
+       {
+        "what": "XR Chest 2 Views",
+        "value": null,
+        "day": "2026-02-14",
+        "ahead": false
+       }
+      ],
+      "more": 0
+     },
+     {
+      "name": "Letters and notes",
+      "n": 3,
+      "rows": [
+       {
+        "what": "Insurance authorization: Bone marrow biopsy (AUTH-55120)",
+        "value": null,
+        "day": "2026-02-20",
+        "ahead": false
+       },
+       {
+        "what": "Lab_Report",
+        "value": null,
+        "day": "2026-02-14",
+        "ahead": false
+       },
+       {
+        "what": "After_Visit_Summary",
+        "value": null,
+        "day": "2026-02-14",
+        "ahead": false
+       }
+      ],
+      "more": 0
+     },
+     {
+      "name": "Messages",
+      "n": 3,
+      "rows": [
+       {
+        "what": "(no subject)",
+        "value": null,
+        "day": "2026-03-12",
+        "ahead": false
+       },
+       {
+        "what": "Appointment reminder",
+        "value": null,
+        "day": "2026-03-01",
+        "ahead": false
+       },
+       {
+        "what": "Question about my white count",
+        "value": null,
+        "day": "2026-02-15",
+        "ahead": false
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "later": "Also in the file, and kept, but this version can't show it: 2 weights.",
+    "left": "3 things can't be added. See below.",
+    "notes": [
+     {
+      "open": true,
+      "said": "\u201cUndated order\u201d has no date, so it can't be added.",
+      "read": true
+     },
+     {
+      "open": true,
+      "said": "\u201cWillowbrook Hematology\u201d has no date, so it can't be added.",
+      "read": true
+     },
+     {
+      "open": true,
+      "said": "1 document's file name has no date, so it can't be added: \u201cREADME.txt\u201d",
+      "read": true
+     }
+    ],
+    "asks": [],
+    "button": "Add 18 records",
+    "can_add": true,
+    "said": null,
+    "stays": null,
+    "import": null,
+    "keep": null,
+    "mark": "523d63f943c9fd9e8c8dd07cf29c5fac"
+   }
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/add",
+  "body": {
+   "mark": "523d63f943c9fd9e8c8dd07cf29c5fac"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "MyChart export",
+   "from": "2026-02-14",
+   "to": "2026-03-12",
+   "headline": "18 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 7,
+     "rows": [
+      {
+       "what": "Cellularity",
+       "value": "40%",
+       "day": "2026-03-10",
+       "ahead": false
+      },
+      {
+       "what": "Potassium, Blood",
+       "value": "3.4 mmol/L",
+       "day": "2026-03-09",
+       "ahead": false
+      },
+      {
+       "what": "Potassium, Blood",
+       "value": "3.6 mmol/L",
+       "day": "2026-03-09",
+       "ahead": false
+      }
+     ],
+     "more": 4
+    },
+    {
+     "name": "Visits",
+     "n": 3,
+     "rows": [
+      {
+       "what": "Hospital admission",
+       "value": null,
+       "day": "2026-03-08",
+       "ahead": false
+      },
+      {
+       "what": "Hospital stay \u00b7 Willowbrook Health System",
+       "value": null,
+       "day": "2026-03-08",
+       "ahead": false
+      },
+      {
+       "what": "Outpatient visit",
+       "value": null,
+       "day": "2026-02-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Procedures",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Bone marrow biopsy",
+       "value": null,
+       "day": "2026-03-10",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Imaging and other reports",
+     "n": 1,
+     "rows": [
+      {
+       "what": "XR Chest 2 Views",
+       "value": null,
+       "day": "2026-02-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Letters and notes",
+     "n": 3,
+     "rows": [
+      {
+       "what": "Insurance authorization: Bone marrow biopsy (AUTH-55120)",
+       "value": null,
+       "day": "2026-02-20",
+       "ahead": false
+      },
+      {
+       "what": "Lab_Report",
+       "value": null,
+       "day": "2026-02-14",
+       "ahead": false
+      },
+      {
+       "what": "After_Visit_Summary",
+       "value": null,
+       "day": "2026-02-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Messages",
+     "n": 3,
+     "rows": [
+      {
+       "what": "(no subject)",
+       "value": null,
+       "day": "2026-03-12",
+       "ahead": false
+      },
+      {
+       "what": "Appointment reminder",
+       "value": null,
+       "day": "2026-03-01",
+       "ahead": false
+      },
+      {
+       "what": "Question about my white count",
+       "value": null,
+       "day": "2026-02-15",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 2 weights.",
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "\u201cUndated order\u201d has no date, so it can't be added.",
+     "read": true
+    },
+    {
+     "open": true,
+     "said": "\u201cWillowbrook Hematology\u201d has no date, so it can't be added.",
+     "read": true
+    },
+    {
+     "open": true,
+     "said": "1 document's file name has no date, so it can't be added: \u201cREADME.txt\u201d",
+     "read": true
+    }
+   ],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "ab2e58de97fccda54f2ea296bc42ea6d"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "MyChart export",
+   "from": null,
+   "to": null,
+   "headline": "18 records added",
+   "already": null,
+   "groups": [],
+   "later": "Saved, but not shown in this version: 2 weights",
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "\u201cUndated order\u201d has no date, so it can't be added.",
+     "read": true
+    },
+    {
+     "open": true,
+     "said": "\u201cWillowbrook Hematology\u201d has no date, so it can't be added.",
+     "read": true
+    },
+    {
+     "open": true,
+     "said": "1 document's file name has no date, so it can't be added: \u201cREADME.txt\u201d",
+     "read": true
+    }
+   ],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 1,
+   "keep": null,
+   "mark": "5fd41633207e0d369b9b566a5f1115fe"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/add",
+  "body": {
+   "mark": "523d63f943c9fd9e8c8dd07cf29c5fac"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This import has been saved already.",
+   "review": {
+    "state": "saved",
+    "title": "MyChart export",
+    "from": null,
+    "to": null,
+    "headline": "18 records added",
+    "already": null,
+    "groups": [],
+    "later": "Saved, but not shown in this version: 2 weights",
+    "left": null,
+    "notes": [
+     {
+      "open": true,
+      "said": "\u201cUndated order\u201d has no date, so it can't be added.",
+      "read": true
+     },
+     {
+      "open": true,
+      "said": "\u201cWillowbrook Hematology\u201d has no date, so it can't be added.",
+      "read": true
+     },
+     {
+      "open": true,
+      "said": "1 document's file name has no date, so it can't be added: \u201cREADME.txt\u201d",
+      "read": true
+     }
+    ],
+    "asks": [],
+    "button": null,
+    "can_add": false,
+    "said": null,
+    "stays": null,
+    "import": 1,
+    "keep": null,
+    "mark": "5fd41633207e0d369b9b566a5f1115fe"
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs?state=preview",
+  "body": null,
+  "status": 200,
+  "answer": [],
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/imports",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "can_undo": true,
+   "imports": [
+    {
+     "id": 1,
+     "name": null,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "epic-mychart",
+     "label": "MyChart export",
+     "removal": false,
+     "by": "phone",
+     "job": 1,
+     "upload": 1,
+     "files": [
+      "admissions.json",
+      "documents/2026-02-14_Lab_Report.pdf",
+      "documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+      "letters/willowbrook_letters.json",
+      "messages/willowbrook_messages.json",
+      "messages/willowbrook_messages_long_conversations_full.json",
+      "test-results/willowbrook_test_results_raw.json",
+      "visit-records/willowbrook_visit_records.zip"
+     ],
+     "file_count": 8,
+     "counts": {
+      "events": 13,
+      "kinds": {
+       "appt_msg": 1,
+       "auto_msg": 1,
+       "document": 2,
+       "imaging": 1,
+       "lab": 2,
+       "letter": 1,
+       "message": 1,
+       "procedure": 1,
+       "stay": 1,
+       "visit": 2
+      },
+      "series": 5,
+      "results": 7,
+      "documents": 2
+     },
+     "range": {
+      "from": "2026-02-14",
+      "to": "2026-03-12"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": true,
+     "note": null,
+     "file": "MyChart.zip"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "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"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "MyChart.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "nothing",
+   "title": "MyChart export",
+   "from": "2026-02-14",
+   "to": "2026-03-12",
+   "headline": "Nothing new",
+   "already": "20 are here already and won't be added again",
+   "groups": [],
+   "later": null,
+   "left": "3 things can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "\u201cUndated order\u201d has no date, so it can't be added.",
+     "read": true
+    },
+    {
+     "open": true,
+     "said": "\u201cWillowbrook Hematology\u201d has no date, so it can't be added.",
+     "read": true
+    },
+    {
+     "open": true,
+     "said": "1 document's file name has no date, so it can't be added: \u201cREADME.txt\u201d",
+     "read": true
+    }
+   ],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": "Everything that can be added is here already.",
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "886c28b8026b3101ec060343bdabeccc"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjYtMDMtMDksRmVycml0aW4sNDEsbmcvbUwsMjAtMjAwCjIwMjYtMDMtMDksR2x1Y29zZSw5MSxtZy9kTCw3MC05OQo="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "labs.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-03-09",
+   "to": "2026-03-09",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Ferritin",
+       "value": "41 ng/mL",
+       "day": "2026-03-09",
+       "ahead": false
+      },
+      {
+       "what": "Glucose, Blood",
+       "value": "91 mg/dL",
+       "day": "2026-03-09",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 2 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "b7fe847cd09366ccb09fc0cacf9fa1f5"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/3/discard",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "nothing",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": null,
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": "This wasn't added. Nothing was saved.",
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "1cb928c76fd8b0156d854b455cfe25f9"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/3/discard",
+  "body": null,
+  "status": 409,
+  "answer": {
+   "detail": "This import was cancelled."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/imports/1/undo?at=1797008640",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "name": null,
+   "at": 1797008640,
+   "origin": "upload",
+   "format": "epic-mychart",
+   "label": "MyChart export",
+   "removal": false,
+   "by": "phone",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "admissions.json",
+    "documents/2026-02-14_Lab_Report.pdf",
+    "documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+    "letters/willowbrook_letters.json",
+    "messages/willowbrook_messages.json",
+    "messages/willowbrook_messages_long_conversations_full.json",
+    "test-results/willowbrook_test_results_raw.json",
+    "visit-records/willowbrook_visit_records.zip"
+   ],
+   "file_count": 8,
+   "counts": {
+    "events": 13,
+    "kinds": {
+     "appt_msg": 1,
+     "auto_msg": 1,
+     "document": 2,
+     "imaging": 1,
+     "lab": 2,
+     "letter": 1,
+     "message": 1,
+     "procedure": 1,
+     "stay": 1,
+     "visit": 2
+    },
+    "series": 5,
+    "results": 7,
+    "documents": 2
+   },
+   "range": {
+    "from": "2026-02-14",
+    "to": "2026-03-12"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "undone",
+   "can_undo": false,
+   "note": null,
+   "undone_at": 1797009000,
+   "undone_by": "phone",
+   "file": "MyChart.zip"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/imports/1/undo?at=1797008640",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "This import was undone already."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/imports",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "can_undo": true,
+   "imports": [
+    {
+     "id": 1,
+     "name": null,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "epic-mychart",
+     "label": "MyChart export",
+     "removal": false,
+     "by": "phone",
+     "job": 1,
+     "upload": 1,
+     "files": [
+      "admissions.json",
+      "documents/2026-02-14_Lab_Report.pdf",
+      "documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+      "letters/willowbrook_letters.json",
+      "messages/willowbrook_messages.json",
+      "messages/willowbrook_messages_long_conversations_full.json",
+      "test-results/willowbrook_test_results_raw.json",
+      "visit-records/willowbrook_visit_records.zip"
+     ],
+     "file_count": 8,
+     "counts": {
+      "events": 13,
+      "kinds": {
+       "appt_msg": 1,
+       "auto_msg": 1,
+       "document": 2,
+       "imaging": 1,
+       "lab": 2,
+       "letter": 1,
+       "message": 1,
+       "procedure": 1,
+       "stay": 1,
+       "visit": 2
+      },
+      "series": 5,
+      "results": 7,
+      "documents": 2
+     },
+     "range": {
+      "from": "2026-02-14",
+      "to": "2026-03-12"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "note": null,
+     "state": "undone",
+     "can_undo": false,
+     "undone_at": 1797009000,
+     "undone_by": "phone",
+     "file": "MyChart.zip"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "bm90aGluZyBvZiB0aGUgc29ydA=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:12:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "holiday.txt"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 4
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/4/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "failed",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": null,
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": "\u201choliday.txt\u201d has no column for the date, the test name or the result value, so it can't be read as a lab spreadsheet. Columns found: \u201cnothing of the sort\u201d. A lab spreadsheet needs a column for the date, the test name and the result value (headers such as \u201cDate\u201d, \u201cTest\u201d and \u201cValue\u201d), and can have the unit and the reference range too. Nothing was saved.",
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "192c6e1a333796e10a02050d96d2ca9b"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    ""
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:13:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "labs.csv"
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "labs.csv is empty: there's nothing in it to read."
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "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"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:14:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "MyChart.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 5
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:15:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/phone/reading/stop",
+  "body": {
+   "job": 5
+  },
+  "status": 200,
+  "answer": {
+   "stopped": true
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/5/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "nothing",
+   "title": "Your files",
+   "from": null,
+   "to": null,
+   "headline": null,
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": "You stopped it. Nothing was saved.",
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "d18feae029b48ac78e2f1600e85f78f3"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/999999/review",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such import."
+  },
+  "reminders": null
+ }
+]

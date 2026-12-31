@@ -1,0 +1,292 @@
+{
+ "source": "FHIR import",
+ "upcoming": [
+  {
+   "t": "2027-02-12T09:30:00-06:00",
+   "title": "Annual physical",
+   "who": "Dr. Priya Lindqvist",
+   "where": "Harbor View Clinic, Building B",
+   "dx": "Yearly check-up",
+   "procs": [],
+   "key": "fhir:Appointment/hv-ap-1",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   }
+  }
+ ],
+ "problems": [
+  {
+   "name": "Allergy: Penicillin G (Hives)",
+   "type": "Allergy",
+   "date": "2010-07-01",
+   "status": "Active",
+   "src": "Dr. Priya Lindqvist",
+   "substance": "Penicillin G",
+   "reactions": [
+    "Hives"
+   ],
+   "severity": "Moderate",
+   "criticality": "High",
+   "code": "7980",
+   "system": "RxNorm",
+   "key": "fhir:AllergyIntolerance/hv-al-pcn",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   }
+  },
+  {
+   "name": "Allergy: Peanuts (Anaphylaxis, Rash)",
+   "type": "Allergy",
+   "date": "2019-03-08",
+   "status": "Active",
+   "src": "",
+   "substance": "Peanuts",
+   "reactions": [
+    "Anaphylaxis",
+    "Rash"
+   ],
+   "severity": "Severe",
+   "code": "762952008",
+   "system": "SNOMED CT",
+   "key": "fhir:AllergyIntolerance/hv-al-peanut",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   }
+  }
+ ],
+ "outOfPocket": {
+  "payments": []
+ },
+ "milestones": [],
+ "clinicWeights": [],
+ "imports": {
+  "1": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794796200,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2025-04-10T12:00:00",
+   "k": "immunization",
+   "title": "Hepatitis B vaccine",
+   "sub": "Dose 2 of 3 \u00b7 Harbor View Clinic",
+   "key": "fhir:Immunization/hv-imm-hepb2",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2025-05-03T14:20:00-05:00",
+   "k": "imaging",
+   "title": "Knee X-ray, 3 views",
+   "sub": "Dr. Priya Lindqvist \u00b7 Harbor View Clinic, Building B",
+   "key": "fhir:ImagingStudy/hv-is-knee",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "t": "2025-06-20T08:00:00-05:00",
+   "k": "procedure",
+   "title": "Colonoscopy",
+   "sub": "Dr. Priya Lindqvist \u00b7 Harbor View Clinic, Building B",
+   "key": "fhir:Procedure/hv-proc-colo",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 1
+  },
+  {
+   "id": 4,
+   "t": "2025-07-09T11:00:00-05:00",
+   "k": "imaging",
+   "title": "Chest X-ray, 2 views",
+   "sub": "Final",
+   "key": "fhir:DiagnosticReport/hv-dr-chest",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 1
+  },
+  {
+   "id": 5,
+   "t": "2025-08-28T12:00:00",
+   "k": "med",
+   "title": "Atorvastatin 20 mg tablet",
+   "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+   "key": "fhir:MedicationRequest/hv-mr-statin",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 1
+  },
+  {
+   "id": 6,
+   "t": "2025-09-01T16:30:00-05:00",
+   "k": "rx",
+   "title": "Atorvastatin 20 mg tablet",
+   "sub": "Pharmacy fill \u00b7 Harbor View Pharmacy \u00b7 30-day supply",
+   "key": "fhir:MedicationDispense/hv-md-1",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 1
+  },
+  {
+   "id": 7,
+   "t": "2025-10-02T10:15:00-05:00",
+   "k": "immunization",
+   "title": "Influenza vaccine",
+   "sub": "Dose 1 \u00b7 Sam Ortega, RN \u00b7 Harbor View Clinic",
+   "key": "fhir:Immunization/hv-imm-flu",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "immunization",
+   "vaccine": "Hepatitis B vaccine",
+   "code": "43",
+   "system": "CVX",
+   "dose": "2 of 3",
+   "lot": "FICT-HEPB-07",
+   "where": "Harbor View Clinic",
+   "status": "Completed",
+   "src": "Harbor View Clinic"
+  },
+  "2": {
+   "type": "result",
+   "order": "Knee X-ray, 3 views",
+   "name": "Knee X-ray, 3 views",
+   "collected": "2025-05-03 14:20",
+   "resulted": "2025-05-03",
+   "provider": "Dr. Priya Lindqvist",
+   "status": "Available",
+   "lab": "Harbor View Clinic, Building B",
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "Modality",
+     "X-ray",
+     0
+    ],
+    [
+     "Body site",
+     "Knee",
+     0
+    ],
+    [
+     "Series",
+     "1",
+     0
+    ],
+    [
+     "Images",
+     "3",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "3": {
+   "type": "result",
+   "order": "Colonoscopy",
+   "name": "Colonoscopy",
+   "collected": "2025-06-20 08:00",
+   "resulted": "2025-06-20",
+   "provider": "Dr. Priya Lindqvist",
+   "status": "Completed",
+   "lab": "Harbor View Clinic, Building B",
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "Reason",
+     "Screening",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "4": {
+   "type": "result",
+   "order": "Chest X-ray, 2 views",
+   "name": "Chest X-ray, 2 views",
+   "collected": "2025-07-09 11:00",
+   "resulted": "2025-07-09",
+   "provider": "",
+   "status": "Final",
+   "lab": "",
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "impression",
+     "Clear lungs. No acute findings.",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "5": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth daily",
+   "status": "Active",
+   "src": "Dr. Priya Lindqvist",
+   "prescriber": "Dr. Priya Lindqvist",
+   "rxnorm": "617311"
+  },
+  "6": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth daily",
+   "status": "Completed",
+   "src": "Harbor View Pharmacy",
+   "pharmacy": "Harbor View Pharmacy",
+   "daysSupply": 30,
+   "quantity": "30 tablet",
+   "prescriber": "Dr. Priya Lindqvist",
+   "rxnorm": "617311"
+  },
+  "7": {
+   "type": "immunization",
+   "vaccine": "Influenza vaccine",
+   "code": "150",
+   "system": "CVX",
+   "dose": "1",
+   "amount": "0.5 mL",
+   "route": "Intramuscular",
+   "site": "Left deltoid",
+   "lot": "FICT-FLU-11",
+   "manufacturer": "Fictional Vaccines Inc.",
+   "performer": "Sam Ortega, RN",
+   "where": "Harbor View Clinic",
+   "status": "Completed",
+   "src": "Harbor View Clinic"
+  }
+ },
+ "labs": [],
+ "costs": []
+}

@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-01-01 14:05+01:00",
+    "Hemoglobin",
+    "negativ",
+    "ok",
+    ""
+   ],
+   [
+    "28-03-2002",
+    "HGB",
+    "5.2 mg/dL",
+    "min",
+    "xxxxx"
+   ],
+   [
+    "200305130830",
+    "Platelet Count",
+    ">200",
+    "normal",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2004-09-24T08:30:00Z",
+    "Zorb",
+    "1,250",
+    "normal",
+    "normal"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

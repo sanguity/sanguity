@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-03-04 14:05+01:00",
+    "Platelet Count",
+    "4,1",
+    "normal",
+    ""
+   ],
+   [
+    "2001-11-16T08:30:00Z",
+    "Zorb",
+    "4,1",
+    "abnormal",
+    "xxxxx"
+   ],
+   [
+    "28/11/2002",
+    "Kalium",
+    "",
+    "high",
+    "two lines"
+   ],
+   [
+    "28 Apr 2003",
+    "HGB",
+    "negativ",
+    "",
+    ""
+   ],
+   [
+    "2004.10.11",
+    "Zorb",
+    "18,1 g/dL H",
+    "high",
+    "xxxxx"
+   ]
+  ],
+  "guess": {}
+ }
+}

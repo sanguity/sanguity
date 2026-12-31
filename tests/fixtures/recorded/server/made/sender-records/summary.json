@@ -1,0 +1,151 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [],
+  "visits": [],
+  "labs": [],
+  "keyLabs": [],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   }
+  ],
+  "conditions": [],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-08-17",
+   "label": "the last 90 days"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 0,
+   "all": 0
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [],
+   "nka": "",
+   "nka_src": "",
+   "empty": "No allergies in the records."
+  },
+  "conditions": {
+   "current": [],
+   "other": [],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [],
+  "medications": [
+   {
+    "name": "Resumol 10 mg tablet",
+    "instructions": "",
+    "since": "2026-09-01",
+    "source": "",
+    "listed": "2026-09-01"
+   }
+  ],
+  "medications_note": "The records list another strength, no longer taken, and don't say whether one replaced the other.",
+  "family": [],
+  "appointments": [],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "allergies": "As recorded; none listed doesn't mean none."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "fit": {
+  "pages": 1,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Aug 17, 2026 \\(the last 90 days\\)) Tj ET\nBT /F2 11 Tf 0.100 0.100 0.100 rg 46.00 680.00 Td (No results in the records yet.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 668.00 Td (Allergies \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 663.00 m 566.00 663.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 650.00 Td (No allergies in the records.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 638.00 Td (As recorded; none listed doesn't mean none.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 618.00 Td (Conditions \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 613.00 m 566.00 613.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 600.00 Td (No conditions in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 580.00 Td (Current medications \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 575.00 m 566.00 575.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 562.00 Td (MEDICATION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 228.00 562.00 Td (INSTRUCTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 378.00 562.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 444.00 562.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 546.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 550.00 Td (Resumol 10 mg tablet \\(listed Sep 1, 2026\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 550.00 Td (Sep 1, 2026) Tj ET\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 535.00 Td (The records list another strength, no longer taken, and don't say whether one replaced the other.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 515.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 510.00 m 566.00 510.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 497.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 477.00 Td (Upcoming appointments \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 472.00 m 566.00 472.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 459.00 Td (No upcoming appointments in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 439.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 434.00 m 566.00 434.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 421.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 401.00 Td (Notes from the visit) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 396.00 m 566.00 396.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 377.00 m 566.00 377.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 355.00 m 566.00 355.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 333.00 m 566.00 333.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 311.00 m 566.00 311.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 289.00 m 566.00 289.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 267.00 m 566.00 267.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 245.00 m 566.00 245.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 223.00 m 566.00 223.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 201.00 m 566.00 201.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 179.00 m 566.00 179.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 157.00 m 566.00 157.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 135.00 m 566.00 135.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 113.00 m 566.00 113.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 91.00 m 566.00 91.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

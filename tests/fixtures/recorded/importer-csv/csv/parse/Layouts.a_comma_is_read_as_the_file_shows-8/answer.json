@@ -1,0 +1,128 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "TSH",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:147bc26d2623bc02",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Vitamin B12",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:18225a9809dfeb06",
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-01-01T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "TSH, Vitamin B12",
+    "key": "csv:labday:2025-01-01",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "TSH",
+    "name": "TSH",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "TSH",
+      "2.345",
+      "mU/L",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "Vitamin B12",
+    "name": "Vitamin B12",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Vitamin B12",
+      "1,250",
+      "pg/mL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "labday",
+    "ids": [
+     1,
+     2
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "TSH",
+    "key": "loinc:3016-3",
+    "unit": "mU/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      2.345,
+      null,
+      null,
+      "",
+      "2.345",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Vitamin B12",
+    "key": "csv:vitamin b12|pg/mL",
+    "unit": "pg/mL",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2025-01-01T12:00:00",
+      "1,250"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "n.tsv: the file's other numbers don't settle whether the comma in a number like \"1,250\" groups thousands or is a decimal comma, so they weren't read. A value like that is kept as text, not charted."
+  },
+  "1 value couldn't be read as a number, so it was kept as text, not charted: n.tsv line 2 ('1,250')."
+ ],
+ "took": [
+  "n.tsv"
+ ],
+ "problem": false
+}

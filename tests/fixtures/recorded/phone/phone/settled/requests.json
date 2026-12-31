@@ -1,0 +1,4917 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Bare"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1
+  },
+  "reminders": {
+   "reminders": [],
+   "due": [],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "UEsDBBQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAUkVBRE1FLnR4dAtOzEsvzSypVEitKMgvKrHiAgBQSwMEFAAAAAgAAAAhXLD596atAAAALAEAAAkAAABkYXRhLmpzb25lTs0KgzAMfhXJeULrQaH37bLrbsND1Qwyuzo0k4n03ddUGPspheT7SfKtgDN6nsBk5xWoi1XvMuBYoVBFmSudq/KklVHyIWq9aDNNxIKY2KEw+wUzfNpbsuAi1IVaNslpNIQ6Ch2yJSfX1hChs026LFI7TPwBxhFbpsG/vdfhMXrrfoL25KUFPzDCX3C9Bf/KecR7Cp4mIj5QuhM3R7JJuUdprazSVaW2F+rwAlBLAwQUAAAACAAAACFcrGivVcAAAAAuAQAADQAAAHNldHRpbmdzLmpzb25ljksLwkAMhP9K2bPF2iqIZ/Ek0oI3Edlq3Ab3IfvQivS/m12lF2+ZL5OZvNnpaqzinq0y5rgWAf0rd+A9auGmFZtk7A7WGU2GN2vR+m7NPUR7WZSLvKjy2Ty6HPQRXkFxCWwgEjR6l84kb1M+Jk5qh+eb5gq+6yZgb6gwepo+htUyqBZ1qqnbdGXpuZ/fPMBavCR1GNPHlF91ZFpM1fb/OwJcwMYaRXC2/Mq9IaGDlPFF84wbmjoUHY1lMRyH4QNQSwECFAMUAAAACAAAACFcZeQe1RMAAAARAAAACgAAAAAAAAAAAAAAgAEAAAAAUkVBRE1FLnR4dFBLAQIUAxQAAAAIAAAAIVyw+femrQAAACwBAAAJAAAAAAAAAAAAAACAATsAAABkYXRhLmpzb25QSwECFAMUAAAACAAAACFcrGivVcAAAAAuAQAADQAAAAAAAAAAAAAAgAEPAQAAc2V0dGluZ3MuanNvblBLBQYAAAAAAwADAKoAAAD6AQAAAAA="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-06",
+   "to": "2026-01-06",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "About Bare",
+     "n": 11,
+     "more": 0,
+     "rows": [
+      {
+       "what": "Birth date",
+       "value": "Mar 14, 2025",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Sex",
+       "value": "Female",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Own range",
+       "value": "Quixotin: 1 to 20 ng/mL, female, age 18 and over",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cAutomated Abs Neutrophil Cnt\u201d isn't shown as \u201cNeutrophils (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cLymphocytes Absolute\u201d isn't shown as \u201cLymphocytes (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPlatelet Count\u201d isn't shown as Platelets",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPotassium, Blood\u201d isn't shown as Potassium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cSodium, Blood\u201d isn't shown as Sodium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cTotal Bilirubin\u201d isn't shown as \u201cBilirubin (total)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Quixotin is shown as Qx",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Plumbine is shown as Pb",
+       "day": null,
+       "ahead": false
+      }
+     ]
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 1 journal entry.",
+   "left": "1 thing can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "These files say their records are of someone born Mar 14, 2025.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Results whose report gives no range, also ones you add later, are judged by these ranges.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 of the export's settings isn't one this app takes, so it's left out.",
+     "read": false
+    }
+   ],
+   "asks": [],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "3e193dd66b4ffc16bc2bcdf340d3f81b"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/add",
+  "body": {
+   "mark": "3e193dd66b4ffc16bc2bcdf340d3f81b"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Sanguity export",
+   "from": "2026-01-06",
+   "to": "2026-01-06",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "About Bare",
+     "n": 11,
+     "more": 0,
+     "rows": [
+      {
+       "what": "Birth date",
+       "value": "Mar 14, 2025",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Sex",
+       "value": "Female",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Own range",
+       "value": "Quixotin: 1 to 20 ng/mL, female, age 18 and over",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cAutomated Abs Neutrophil Cnt\u201d isn't shown as \u201cNeutrophils (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cLymphocytes Absolute\u201d isn't shown as \u201cLymphocytes (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPlatelet Count\u201d isn't shown as Platelets",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPotassium, Blood\u201d isn't shown as Potassium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cSodium, Blood\u201d isn't shown as Sodium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cTotal Bilirubin\u201d isn't shown as \u201cBilirubin (total)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Quixotin is shown as Qx",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Plumbine is shown as Pb",
+       "day": null,
+       "ahead": false
+      }
+     ]
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 1 journal entry.",
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "These files say their records are of someone born Mar 14, 2025.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Results whose report gives no range, also ones you add later, are judged by these ranges.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 of the export's settings isn't one this app takes, so it's left out.",
+     "read": false
+    }
+   ],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "5e6769f6f7cfe2e3097e7882e692384f"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "1 record added",
+   "already": null,
+   "groups": [],
+   "later": "Saved, but not shown in this version: 1 journal entry",
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "Also from this export: birth date, sex, 1 own range and 8 lab names.",
+     "read": false
+    }
+   ],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 1,
+   "keep": null,
+   "mark": "a8ae6c080039051c1cb2191edfc6278d"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/profile",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "fields": [
+    {
+     "key": "name",
+     "label": "Name",
+     "said": "Bare",
+     "value": "Bare",
+     "options": null,
+     "kind": "text",
+     "under": null
+    },
+    {
+     "key": "birthDate",
+     "label": "Birth date",
+     "said": "Mar 14, 2025",
+     "value": "2025-03-14",
+     "options": null,
+     "kind": "day",
+     "under": null
+    },
+    {
+     "key": "sex",
+     "label": "Sex used for reference ranges",
+     "said": "Female",
+     "value": "female",
+     "options": [
+      {
+       "value": "",
+       "said": "Not set"
+      },
+      {
+       "value": "female",
+       "said": "Female"
+      },
+      {
+       "value": "male",
+       "said": "Male"
+      }
+     ],
+     "kind": "choice",
+     "under": null
+    },
+    {
+     "key": "units.lab",
+     "label": "Lab tests",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "conventional",
+       "said": "mg/dL, g/dL (conventional)"
+      },
+      {
+       "value": "si",
+       "said": "mmol/L, g/L (SI)"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.weight",
+     "label": "Weight",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "lb",
+       "said": "lb"
+      },
+      {
+       "value": "kg",
+       "said": "kg"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.temperature",
+     "label": "Temperature",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "F",
+       "said": "\u00b0F"
+      },
+      {
+       "value": "C",
+       "said": "\u00b0C"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.height",
+     "label": "Height",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "cm",
+       "said": "cm"
+      },
+      {
+       "value": "ftin",
+       "said": "ft and in"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "ranges",
+     "label": "Ranges for results without one",
+     "said": "1 range",
+     "value": [
+      {
+       "lab": "Quixotin",
+       "unit": "ng/mL",
+       "sex": "female",
+       "ageFrom": 18,
+       "ageTo": null,
+       "low": 1,
+       "high": 20
+      }
+     ],
+     "options": null,
+     "kind": "ranges",
+     "under": "Used only for results whose report gives none",
+     "rows": [
+      "Quixotin: 1 to 20 ng/mL, female, age 18 and over"
+     ],
+     "labs": [],
+     "columns": [
+      {
+       "key": "lab",
+       "label": "Lab",
+       "options": null
+      },
+      {
+       "key": "unit",
+       "label": "Unit",
+       "options": null
+      },
+      {
+       "key": "sex",
+       "label": "Sex",
+       "options": [
+        {
+         "value": "any",
+         "said": "Anyone"
+        },
+        {
+         "value": "female",
+         "said": "Female"
+        },
+        {
+         "value": "male",
+         "said": "Male"
+        }
+       ]
+      },
+      {
+       "key": "ageFrom",
+       "label": "Age from",
+       "options": null
+      },
+      {
+       "key": "ageTo",
+       "label": "Age to",
+       "options": null
+      },
+      {
+       "key": "low",
+       "label": "Low",
+       "options": null
+      },
+      {
+       "key": "high",
+       "label": "High",
+       "options": null
+      }
+     ]
+    }
+   ],
+   "removing": {
+    "said": "It can't be undone. This removes everything in \u201cBare\u201d from this phone: 1 record, 3 files they came from and 1 journal entry.",
+    "backup": "No backup has been saved.",
+    "confirm": "Type \u201cBare\u201d to remove these records."
+   },
+   "export": {
+    "said": "Anyone with this file can read these records."
+   },
+   "unread": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Chosen"
+  },
+  "status": 200,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "PUT",
+  "path": "/api/profiles/2/phone/profile",
+  "body": {
+   "key": "birthDate",
+   "value": "1950-01-01"
+  },
+  "status": 200,
+  "answer": {
+   "fields": [
+    {
+     "key": "name",
+     "label": "Name",
+     "said": "Chosen",
+     "value": "Chosen",
+     "options": null,
+     "kind": "text",
+     "under": null
+    },
+    {
+     "key": "birthDate",
+     "label": "Birth date",
+     "said": "Jan 1, 1950",
+     "value": "1950-01-01",
+     "options": null,
+     "kind": "day",
+     "under": null
+    },
+    {
+     "key": "sex",
+     "label": "Sex used for reference ranges",
+     "said": "Not set",
+     "value": "",
+     "options": [
+      {
+       "value": "",
+       "said": "Not set"
+      },
+      {
+       "value": "female",
+       "said": "Female"
+      },
+      {
+       "value": "male",
+       "said": "Male"
+      }
+     ],
+     "kind": "choice",
+     "under": null
+    },
+    {
+     "key": "units.lab",
+     "label": "Lab tests",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "conventional",
+       "said": "mg/dL, g/dL (conventional)"
+      },
+      {
+       "value": "si",
+       "said": "mmol/L, g/L (SI)"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.weight",
+     "label": "Weight",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "lb",
+       "said": "lb"
+      },
+      {
+       "value": "kg",
+       "said": "kg"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.temperature",
+     "label": "Temperature",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "F",
+       "said": "\u00b0F"
+      },
+      {
+       "value": "C",
+       "said": "\u00b0C"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.height",
+     "label": "Height",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "cm",
+       "said": "cm"
+      },
+      {
+       "value": "ftin",
+       "said": "ft and in"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "ranges",
+     "label": "Ranges for results without one",
+     "said": "None",
+     "value": [],
+     "options": null,
+     "kind": "ranges",
+     "under": "Used only for results whose report gives none",
+     "rows": [],
+     "labs": [],
+     "columns": [
+      {
+       "key": "lab",
+       "label": "Lab",
+       "options": null
+      },
+      {
+       "key": "unit",
+       "label": "Unit",
+       "options": null
+      },
+      {
+       "key": "sex",
+       "label": "Sex",
+       "options": [
+        {
+         "value": "any",
+         "said": "Anyone"
+        },
+        {
+         "value": "female",
+         "said": "Female"
+        },
+        {
+         "value": "male",
+         "said": "Male"
+        }
+       ]
+      },
+      {
+       "key": "ageFrom",
+       "label": "Age from",
+       "options": null
+      },
+      {
+       "key": "ageTo",
+       "label": "Age to",
+       "options": null
+      },
+      {
+       "key": "low",
+       "label": "Low",
+       "options": null
+      },
+      {
+       "key": "high",
+       "label": "High",
+       "options": null
+      }
+     ]
+    }
+   ],
+   "removing": {
+    "said": "It can't be undone. This removes everything in \u201cChosen\u201d from this phone.",
+    "backup": "No backup has been saved.",
+    "confirm": "Type \u201cChosen\u201d to remove these records."
+   },
+   "export": {
+    "said": "Anyone with this file can read these records."
+   },
+   "unread": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "PUT",
+  "path": "/api/profiles/2/phone/profile",
+  "body": {
+   "key": "ranges",
+   "value": [
+    {
+     "lab": "Quixotin",
+     "unit": "ng/mL",
+     "sex": "any",
+     "ageFrom": 80,
+     "ageTo": null,
+     "low": 1,
+     "high": 20
+    }
+   ]
+  },
+  "status": 200,
+  "answer": {
+   "fields": [
+    {
+     "key": "name",
+     "label": "Name",
+     "said": "Chosen",
+     "value": "Chosen",
+     "options": null,
+     "kind": "text",
+     "under": null
+    },
+    {
+     "key": "birthDate",
+     "label": "Birth date",
+     "said": "Jan 1, 1950",
+     "value": "1950-01-01",
+     "options": null,
+     "kind": "day",
+     "under": null
+    },
+    {
+     "key": "sex",
+     "label": "Sex used for reference ranges",
+     "said": "Not set",
+     "value": "",
+     "options": [
+      {
+       "value": "",
+       "said": "Not set"
+      },
+      {
+       "value": "female",
+       "said": "Female"
+      },
+      {
+       "value": "male",
+       "said": "Male"
+      }
+     ],
+     "kind": "choice",
+     "under": null
+    },
+    {
+     "key": "units.lab",
+     "label": "Lab tests",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "conventional",
+       "said": "mg/dL, g/dL (conventional)"
+      },
+      {
+       "value": "si",
+       "said": "mmol/L, g/L (SI)"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.weight",
+     "label": "Weight",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "lb",
+       "said": "lb"
+      },
+      {
+       "value": "kg",
+       "said": "kg"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.temperature",
+     "label": "Temperature",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "F",
+       "said": "\u00b0F"
+      },
+      {
+       "value": "C",
+       "said": "\u00b0C"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.height",
+     "label": "Height",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "cm",
+       "said": "cm"
+      },
+      {
+       "value": "ftin",
+       "said": "ft and in"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "ranges",
+     "label": "Ranges for results without one",
+     "said": "1 range",
+     "value": [
+      {
+       "lab": "Quixotin",
+       "unit": "ng/mL",
+       "sex": "any",
+       "ageFrom": 80,
+       "ageTo": null,
+       "low": 1,
+       "high": 20
+      }
+     ],
+     "options": null,
+     "kind": "ranges",
+     "under": "Used only for results whose report gives none",
+     "rows": [
+      "Quixotin: 1 to 20 ng/mL, age 80 and over"
+     ],
+     "labs": [],
+     "columns": [
+      {
+       "key": "lab",
+       "label": "Lab",
+       "options": null
+      },
+      {
+       "key": "unit",
+       "label": "Unit",
+       "options": null
+      },
+      {
+       "key": "sex",
+       "label": "Sex",
+       "options": [
+        {
+         "value": "any",
+         "said": "Anyone"
+        },
+        {
+         "value": "female",
+         "said": "Female"
+        },
+        {
+         "value": "male",
+         "said": "Male"
+        }
+       ]
+      },
+      {
+       "key": "ageFrom",
+       "label": "Age from",
+       "options": null
+      },
+      {
+       "key": "ageTo",
+       "label": "Age to",
+       "options": null
+      },
+      {
+       "key": "low",
+       "label": "Low",
+       "options": null
+      },
+      {
+       "key": "high",
+       "label": "High",
+       "options": null
+      }
+     ]
+    }
+   ],
+   "removing": {
+    "said": "It can't be undone. This removes everything in \u201cChosen\u201d from this phone.",
+    "backup": "No backup has been saved.",
+    "confirm": "Type \u201cChosen\u201d to remove these records."
+   },
+   "export": {
+    "said": "Anyone with this file can read these records."
+   },
+   "unread": null
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "UEsDBBQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAUkVBRE1FLnR4dAtOzEsvzSypVEitKMgvKrHiAgBQSwMEFAAAAAgAAAAhXLD596atAAAALAEAAAkAAABkYXRhLmpzb25lTs0KgzAMfhXJeULrQaH37bLrbsND1Qwyuzo0k4n03ddUGPspheT7SfKtgDN6nsBk5xWoi1XvMuBYoVBFmSudq/KklVHyIWq9aDNNxIKY2KEw+wUzfNpbsuAi1IVaNslpNIQ6Ch2yJSfX1hChs026LFI7TPwBxhFbpsG/vdfhMXrrfoL25KUFPzDCX3C9Bf/KecR7Cp4mIj5QuhM3R7JJuUdprazSVaW2F+rwAlBLAwQUAAAACAAAACFcrGivVcAAAAAuAQAADQAAAHNldHRpbmdzLmpzb25ljksLwkAMhP9K2bPF2iqIZ/Ek0oI3Edlq3Ab3IfvQivS/m12lF2+ZL5OZvNnpaqzinq0y5rgWAf0rd+A9auGmFZtk7A7WGU2GN2vR+m7NPUR7WZSLvKjy2Ty6HPQRXkFxCWwgEjR6l84kb1M+Jk5qh+eb5gq+6yZgb6gwepo+htUyqBZ1qqnbdGXpuZ/fPMBavCR1GNPHlF91ZFpM1fb/OwJcwMYaRXC2/Mq9IaGDlPFF84wbmjoUHY1lMRyH4QNQSwECFAMUAAAACAAAACFcZeQe1RMAAAARAAAACgAAAAAAAAAAAAAAgAEAAAAAUkVBRE1FLnR4dFBLAQIUAxQAAAAIAAAAIVyw+femrQAAACwBAAAJAAAAAAAAAAAAAACAATsAAABkYXRhLmpzb25QSwECFAMUAAAACAAAACFcrGivVcAAAAAuAQAADQAAAAAAAAAAAAAAgAEPAQAAc2V0dGluZ3MuanNvblBLBQYAAAAAAwADAKoAAAD6AQAAAAA="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 2
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-06",
+   "to": "2026-01-06",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "About Chosen",
+     "n": 9,
+     "more": 0,
+     "rows": [
+      {
+       "what": "Sex",
+       "value": "Female",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cAutomated Abs Neutrophil Cnt\u201d isn't shown as \u201cNeutrophils (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cLymphocytes Absolute\u201d isn't shown as \u201cLymphocytes (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPlatelet Count\u201d isn't shown as Platelets",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPotassium, Blood\u201d isn't shown as Potassium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cSodium, Blood\u201d isn't shown as Sodium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cTotal Bilirubin\u201d isn't shown as \u201cBilirubin (total)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Quixotin is shown as Qx",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Plumbine is shown as Pb",
+       "day": null,
+       "ahead": false
+      }
+     ]
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 1 journal entry.",
+   "left": "1 thing can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "These files say their records are of someone born Mar 14, 2025.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 of the export's settings isn't one this app takes, so it's left out.",
+     "read": false
+    }
+   ],
+   "asks": [
+    {
+     "id": "born",
+     "said": "This export is for someone born Mar 14, 2025. This profile says Jan 1, 1950.",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "keep",
+       "said": "The same person, born Jan 1, 1950",
+       "own": true
+      },
+      {
+       "value": "export",
+       "said": "The same person, born Mar 14, 2025",
+       "own": true
+      },
+      {
+       "value": "other",
+       "said": "Someone else",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "76cf1509ba1584f279e2ae571e177a79"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/2/review",
+  "body": {
+   "answers": {
+    "born": "keep"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-06",
+   "to": "2026-01-06",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "About Chosen",
+     "n": 9,
+     "more": 0,
+     "rows": [
+      {
+       "what": "Sex",
+       "value": "Female",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cAutomated Abs Neutrophil Cnt\u201d isn't shown as \u201cNeutrophils (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cLymphocytes Absolute\u201d isn't shown as \u201cLymphocytes (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPlatelet Count\u201d isn't shown as Platelets",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPotassium, Blood\u201d isn't shown as Potassium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cSodium, Blood\u201d isn't shown as Sodium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cTotal Bilirubin\u201d isn't shown as \u201cBilirubin (total)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Quixotin is shown as Qx",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Plumbine is shown as Pb",
+       "day": null,
+       "ahead": false
+      }
+     ]
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 1 journal entry.",
+   "left": "1 thing can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "Your birth date here stays as it is.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "The export's own ranges don't come, as you have your own here.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 of the export's settings isn't one this app takes, so it's left out.",
+     "read": false
+    },
+    {
+     "open": false,
+     "said": "These files say their records are of someone born Mar 14, 2025.",
+     "read": false
+    }
+   ],
+   "asks": [
+    {
+     "id": "born",
+     "said": "This export is for someone born Mar 14, 2025. This profile says Jan 1, 1950.",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "keep",
+       "said": "The same person, born Jan 1, 1950",
+       "own": true
+      },
+      {
+       "value": "export",
+       "said": "The same person, born Mar 14, 2025",
+       "own": true
+      },
+      {
+       "value": "other",
+       "said": "Someone else",
+       "own": true
+      }
+     ],
+     "picked": "keep"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "ccc703e38cb8b97d048f49e97855b3c5"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/2/review",
+  "body": {
+   "answers": {
+    "born": "export"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-06",
+   "to": "2026-01-06",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "About Chosen",
+     "n": 10,
+     "more": 0,
+     "rows": [
+      {
+       "what": "Birth date",
+       "value": "Mar 14, 2025",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Sex",
+       "value": "Female",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cAutomated Abs Neutrophil Cnt\u201d isn't shown as \u201cNeutrophils (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cLymphocytes Absolute\u201d isn't shown as \u201cLymphocytes (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPlatelet Count\u201d isn't shown as Platelets",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPotassium, Blood\u201d isn't shown as Potassium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cSodium, Blood\u201d isn't shown as Sodium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cTotal Bilirubin\u201d isn't shown as \u201cBilirubin (total)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Quixotin is shown as Qx",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Plumbine is shown as Pb",
+       "day": null,
+       "ahead": false
+      }
+     ]
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 1 journal entry.",
+   "left": "1 thing can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "The export's own ranges don't come, as you have your own here.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 of the export's settings isn't one this app takes, so it's left out.",
+     "read": false
+    },
+    {
+     "open": false,
+     "said": "These files say their records are of someone born Mar 14, 2025.",
+     "read": false
+    }
+   ],
+   "asks": [
+    {
+     "id": "born",
+     "said": "This export is for someone born Mar 14, 2025. This profile says Jan 1, 1950.",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "keep",
+       "said": "The same person, born Jan 1, 1950",
+       "own": true
+      },
+      {
+       "value": "export",
+       "said": "The same person, born Mar 14, 2025",
+       "own": true
+      },
+      {
+       "value": "other",
+       "said": "Someone else",
+       "own": true
+      }
+     ],
+     "picked": "export"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "7e32019474836899b3f3e8ebc1e8d6cc"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/2/jobs/2/review",
+  "body": {
+   "answers": {
+    "born": "other"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-06",
+   "to": "2026-01-06",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "About Chosen",
+     "n": 9,
+     "more": 0,
+     "rows": [
+      {
+       "what": "Sex",
+       "value": "Female",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cAutomated Abs Neutrophil Cnt\u201d isn't shown as \u201cNeutrophils (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cLymphocytes Absolute\u201d isn't shown as \u201cLymphocytes (absolute)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPlatelet Count\u201d isn't shown as Platelets",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cPotassium, Blood\u201d isn't shown as Potassium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cSodium, Blood\u201d isn't shown as Sodium",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "\u201cTotal Bilirubin\u201d isn't shown as \u201cBilirubin (total)\u201d",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Quixotin is shown as Qx",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Lab name",
+       "value": "Plumbine is shown as Pb",
+       "day": null,
+       "ahead": false
+      }
+     ]
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 1 journal entry.",
+   "left": "1 thing can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "These files say their records are of someone born Mar 14, 2025.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 of the export's settings isn't one this app takes, so it's left out.",
+     "read": false
+    }
+   ],
+   "asks": [
+    {
+     "id": "born",
+     "said": "This export is for someone born Mar 14, 2025. This profile says Jan 1, 1950.",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "keep",
+       "said": "The same person, born Jan 1, 1950",
+       "own": true
+      },
+      {
+       "value": "export",
+       "said": "The same person, born Mar 14, 2025",
+       "own": true
+      },
+      {
+       "value": "other",
+       "said": "Someone else",
+       "own": true
+      }
+     ],
+     "picked": "other"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": false,
+   "said": "Then this isn't added here. Open the profile it's for, or make one, and add it there.",
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "26e7449bf572d24528f0b0016fbc767f"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Names"
+  },
+  "status": 200,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjYtMDMtMDIsSGVtb2dsb2JpbiwxMyxnL2RMLAoyMDI2LTAzLTAyLEdsdWNvc2UsOTAsbWcvZEwsCjIwMjYtMDMtMDIsVFNILDIsbUlVL0wsCjIwMjYtMDMtMDIsUXVvcnZlbGluLDUsbmcvbUwsCjIwMjYtMDMtMDIsWm9yYmxheCw1LG5nL21MLAo="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:12:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/phone/add",
+  "body": {
+   "names": [
+    "a.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-03-02",
+   "to": "2026-03-02",
+   "headline": "5 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 5,
+     "rows": [
+      {
+       "what": "Glucose, Blood",
+       "value": "90 mg/dL",
+       "day": "2026-03-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "13 g/dL",
+       "day": "2026-03-02",
+       "ahead": false
+      },
+      {
+       "what": "Quorvelin",
+       "value": "5 ng/mL",
+       "day": "2026-03-02",
+       "ahead": false
+      }
+     ],
+     "more": 2
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 5 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "ff1617008d5f4b3cdb2dc0e8c54d139d"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:13:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/3/add",
+  "body": {
+   "mark": "ff1617008d5f4b3cdb2dc0e8c54d139d"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2026-03-02",
+   "to": "2026-03-02",
+   "headline": "5 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 5,
+     "rows": [
+      {
+       "what": "Glucose, Blood",
+       "value": "90 mg/dL",
+       "day": "2026-03-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "13 g/dL",
+       "day": "2026-03-02",
+       "ahead": false
+      },
+      {
+       "what": "Quorvelin",
+       "value": "5 ng/mL",
+       "day": "2026-03-02",
+       "ahead": false
+      }
+     ],
+     "more": 2
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "610e4f9bf4ffbc0a8a49036b1ba778ee"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "5 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 2,
+   "keep": null,
+   "mark": "36057ea7317aee2c20f1fcfc7a492ce8"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjYtMDQtMDIsSEdCLDEzLGcvZEwsCjIwMjYtMDQtMDIsSGdiLDEzMCxnL0wsCjIwMjYtMDQtMDIsRmFzdGluZyBHbHVjb3NlLDkwLG1nL2RMLAoyMDI2LTA0LTAyLFRoeXJvaWQgU3RpbXVsYXRpbmcgSG9ybW9uZSwyLG1JVS9MLAoyMDI2LTA0LTAyLFF1b3J2ZWxpbiBMZXZlbCw1LHBtb2wvTCwK"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:14:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/phone/add",
+  "body": {
+   "names": [
+    "b.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 4
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/4/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-04-02",
+   "to": "2026-04-02",
+   "headline": "5 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 5,
+     "rows": [
+      {
+       "what": "Fasting Glucose",
+       "value": "90 mg/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "13 g/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "130 g/L",
+       "day": "2026-04-02",
+       "ahead": false
+      }
+     ],
+     "more": 2
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:2",
+     "said": "\u201cHemoglobin\u201d: 1 result in g/L. This file has it in g/dL too.",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "9b4ffd777253e04f",
+       "said": "Show them together with \u201cHemoglobin\u201d",
+       "own": true
+      },
+      {
+       "value": "fdf082947af2f157",
+       "said": "Keep them as their own chart, \u201cHemoglobin (g/l)\u201d",
+       "own": true
+      }
+     ],
+     "picked": "9b4ffd777253e04f"
+    }
+   ],
+   "button": "Add 5 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "2be6acf8c9550c647a56d9c096231bfb"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:15:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/4/review",
+  "body": {
+   "answers": {
+    "unit:2": "9b4ffd777253e04f"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-04-02",
+   "to": "2026-04-02",
+   "headline": "5 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 5,
+     "rows": [
+      {
+       "what": "Fasting Glucose",
+       "value": "90 mg/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "13 g/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "130 g/L",
+       "day": "2026-04-02",
+       "ahead": false
+      }
+     ],
+     "more": 2
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:2",
+     "said": "\u201cHemoglobin\u201d: 1 result in g/L. This file has it in g/dL too.",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "9b4ffd777253e04f",
+       "said": "Show them together with \u201cHemoglobin\u201d",
+       "own": true
+      },
+      {
+       "value": "fdf082947af2f157",
+       "said": "Keep them as their own chart, \u201cHemoglobin (g/l)\u201d",
+       "own": true
+      }
+     ],
+     "picked": "9b4ffd777253e04f"
+    }
+   ],
+   "button": "Add 5 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "2be6acf8c9550c647a56d9c096231bfb"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:16:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/4/review",
+  "body": {
+   "answers": {
+    "unit:2": null
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-04-02",
+   "to": "2026-04-02",
+   "headline": "5 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 5,
+     "rows": [
+      {
+       "what": "Fasting Glucose",
+       "value": "90 mg/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "13 g/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "130 g/L",
+       "day": "2026-04-02",
+       "ahead": false
+      }
+     ],
+     "more": 2
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:2",
+     "said": "\u201cHemoglobin\u201d: 1 result in g/L. This file has it in g/dL too.",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "9b4ffd777253e04f",
+       "said": "Show them together with \u201cHemoglobin\u201d",
+       "own": true
+      },
+      {
+       "value": "fdf082947af2f157",
+       "said": "Keep them as their own chart, \u201cHemoglobin (g/l)\u201d",
+       "own": true
+      }
+     ],
+     "picked": "9b4ffd777253e04f"
+    }
+   ],
+   "button": "Add 5 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "2be6acf8c9550c647a56d9c096231bfb"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:17:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/4/review",
+  "body": {
+   "answers": {
+    "unit:2": "9b4ffd777253e04f"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-04-02",
+   "to": "2026-04-02",
+   "headline": "5 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 5,
+     "rows": [
+      {
+       "what": "Fasting Glucose",
+       "value": "90 mg/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "13 g/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "130 g/L",
+       "day": "2026-04-02",
+       "ahead": false
+      }
+     ],
+     "more": 2
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:2",
+     "said": "\u201cHemoglobin\u201d: 1 result in g/L. This file has it in g/dL too.",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "9b4ffd777253e04f",
+       "said": "Show them together with \u201cHemoglobin\u201d",
+       "own": true
+      },
+      {
+       "value": "fdf082947af2f157",
+       "said": "Keep them as their own chart, \u201cHemoglobin (g/l)\u201d",
+       "own": true
+      }
+     ],
+     "picked": "9b4ffd777253e04f"
+    }
+   ],
+   "button": "Add 5 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "2be6acf8c9550c647a56d9c096231bfb"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/4/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-04-02",
+   "to": "2026-04-02",
+   "headline": "5 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 5,
+     "rows": [
+      {
+       "what": "Fasting Glucose",
+       "value": "90 mg/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "13 g/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "130 g/L",
+       "day": "2026-04-02",
+       "ahead": false
+      }
+     ],
+     "more": 2
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:2",
+     "said": "\u201cHemoglobin\u201d: 1 result in g/L. This file has it in g/dL too.",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "9b4ffd777253e04f",
+       "said": "Show them together with \u201cHemoglobin\u201d",
+       "own": true
+      },
+      {
+       "value": "fdf082947af2f157",
+       "said": "Keep them as their own chart, \u201cHemoglobin (g/l)\u201d",
+       "own": true
+      }
+     ],
+     "picked": "9b4ffd777253e04f"
+    }
+   ],
+   "button": "Add 5 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "2be6acf8c9550c647a56d9c096231bfb"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:18:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/4/add",
+  "body": {
+   "mark": "2be6acf8c9550c647a56d9c096231bfb"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2026-04-02",
+   "to": "2026-04-02",
+   "headline": "5 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 5,
+     "rows": [
+      {
+       "what": "Fasting Glucose",
+       "value": "90 mg/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "13 g/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin (g/l)",
+       "value": "130 g/L",
+       "day": "2026-04-02",
+       "ahead": false
+      }
+     ],
+     "more": 2
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "e09ce50cd32255aa9f20f92e6a28211c"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/4/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "5 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 3,
+   "keep": null,
+   "mark": "3df78366c19bfeb359a93cc529cd855b"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/imports",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "can_undo": true,
+   "imports": [
+    {
+     "id": 3,
+     "name": null,
+     "at": 1797009480,
+     "origin": "upload",
+     "format": "csv",
+     "label": "Lab results spreadsheet",
+     "removal": false,
+     "by": "phone",
+     "job": 4,
+     "upload": 4,
+     "files": [
+      "b.csv"
+     ],
+     "file_count": 1,
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 5,
+      "results": 5,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-04-02",
+      "to": "2026-04-02"
+     },
+     "watch": false,
+     "lab_matches": 1,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": true,
+     "note": null,
+     "file": "b.csv"
+    },
+    {
+     "id": 2,
+     "name": null,
+     "at": 1797009180,
+     "origin": "upload",
+     "format": "csv",
+     "label": "Lab results spreadsheet",
+     "removal": false,
+     "by": "phone",
+     "job": 3,
+     "upload": 3,
+     "files": [
+      "a.csv"
+     ],
+     "file_count": 1,
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 5,
+      "results": 5,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-03-02",
+      "to": "2026-03-02"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": true,
+     "note": null,
+     "file": "a.csv"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:19:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/imports/3/undo?at=1797009480",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 3,
+   "name": null,
+   "at": 1797009480,
+   "origin": "upload",
+   "format": "csv",
+   "label": "Lab results spreadsheet",
+   "removal": false,
+   "by": "phone",
+   "job": 4,
+   "upload": 4,
+   "files": [
+    "b.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "lab": 1
+    },
+    "series": 5,
+    "results": 5,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-04-02",
+    "to": "2026-04-02"
+   },
+   "watch": false,
+   "lab_matches": 1,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "undone",
+   "can_undo": false,
+   "note": null,
+   "undone_at": 1797009540,
+   "undone_by": "phone",
+   "file": "b.csv"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjYtMDQtMDIsSEdCLDEzLGcvZEwsCjIwMjYtMDQtMDIsSGdiLDEzMCxnL0wsCjIwMjYtMDQtMDIsRmFzdGluZyBHbHVjb3NlLDkwLG1nL2RMLAoyMDI2LTA0LTAyLFRoeXJvaWQgU3RpbXVsYXRpbmcgSG9ybW9uZSwyLG1JVS9MLAoyMDI2LTA0LTAyLFF1b3J2ZWxpbiBMZXZlbCw1LHBtb2wvTCwK"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:20:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/phone/add",
+  "body": {
+   "names": [
+    "b.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 5
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/5/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-04-02",
+   "to": "2026-04-02",
+   "headline": "5 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 5,
+     "rows": [
+      {
+       "what": "Fasting Glucose",
+       "value": "90 mg/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "13 g/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "130 g/L",
+       "day": "2026-04-02",
+       "ahead": false
+      }
+     ],
+     "more": 2
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "unit:2",
+     "said": "\u201cHemoglobin\u201d: 1 result in g/L. This file has it in g/dL too.",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "9b4ffd777253e04f",
+       "said": "Show them together with \u201cHemoglobin\u201d",
+       "own": true
+      },
+      {
+       "value": "fdf082947af2f157",
+       "said": "Keep them as their own chart, \u201cHemoglobin (g/l)\u201d",
+       "own": true
+      }
+     ],
+     "picked": "9b4ffd777253e04f"
+    }
+   ],
+   "button": "Add 5 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "11a79845b7179b97211e38902710b54c"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:21:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/jobs/5/add",
+  "body": {
+   "mark": "11a79845b7179b97211e38902710b54c"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2026-04-02",
+   "to": "2026-04-02",
+   "headline": "5 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 5,
+     "rows": [
+      {
+       "what": "Fasting Glucose",
+       "value": "90 mg/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin",
+       "value": "13 g/dL",
+       "day": "2026-04-02",
+       "ahead": false
+      },
+      {
+       "what": "Hemoglobin (g/l)",
+       "value": "130 g/L",
+       "day": "2026-04-02",
+       "ahead": false
+      }
+     ],
+     "more": 2
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "8668f66c7b4030f097bec534ade66c1e"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/5/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "5 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 4,
+   "keep": null,
+   "mark": "fa9ff8d77016f819f1fb0786a029fdfc"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:22:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Alike"
+  },
+  "status": 200,
+  "answer": {
+   "id": 4
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjUtMDMtMTQsUXVpeG90aW4gTGV2ZWwsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeG90aW4gU2VydW0sMTIsbmcvbUwsCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:23:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/phone/add",
+  "body": {
+   "names": [
+    "a.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 6
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/6/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-03-14",
+   "to": "2025-03-14",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Quixotin Level",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      },
+      {
+       "what": "Quixotin Serum",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 2 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "15b4c555ef66c1668542838ebaf62739"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:24:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/jobs/6/add",
+  "body": {
+   "mark": "15b4c555ef66c1668542838ebaf62739"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2025-03-14",
+   "to": "2025-03-14",
+   "headline": "2 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 2,
+     "rows": [
+      {
+       "what": "Quixotin Level",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      },
+      {
+       "what": "Quixotin Serum",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "5d3c820aaa0a45f524b7004315737ec7"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/6/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "2 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 5,
+   "keep": null,
+   "mark": "9fc6704e801f3af5adc7770cddda90a3"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjUtMDQtMTQsUXVpeG90aW4sMTMsbmcvbUwsCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:25:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/phone/add",
+  "body": {
+   "names": [
+    "04.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 7
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/7/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin Level",
+       "value": "13 ng/mL",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "name:0",
+     "said": "\u201cQuixotin\u201d: which of your tests is it?",
+     "why": "Sanguity's pick, as the names match.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "978fd1ccf1d2fcb3",
+       "said": "\u201cQuixotin Level\u201d",
+       "own": false
+      },
+      {
+       "value": "56448b897e20867f",
+       "said": "\u201cQuixotin Serum\u201d",
+       "own": false
+      },
+      {
+       "value": "own",
+       "said": "Keep it as a test of its own",
+       "own": true
+      }
+     ],
+     "picked": "978fd1ccf1d2fcb3"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "b80581ad95e24814fd82e48984de51be"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:26:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/jobs/7/review",
+  "body": {
+   "answers": {
+    "name:0": "own"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "13 ng/mL",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "name:0",
+     "said": "\u201cQuixotin\u201d: which of your tests is it?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "978fd1ccf1d2fcb3",
+       "said": "\u201cQuixotin Level\u201d",
+       "own": false
+      },
+      {
+       "value": "56448b897e20867f",
+       "said": "\u201cQuixotin Serum\u201d",
+       "own": false
+      },
+      {
+       "value": "own",
+       "said": "Keep it as a test of its own",
+       "own": true
+      }
+     ],
+     "picked": "own"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "b9fbf01019a93543c60d39379e2a2ac8"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/7/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "13 ng/mL",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "name:0",
+     "said": "\u201cQuixotin\u201d: which of your tests is it?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "978fd1ccf1d2fcb3",
+       "said": "\u201cQuixotin Level\u201d",
+       "own": false
+      },
+      {
+       "value": "56448b897e20867f",
+       "said": "\u201cQuixotin Serum\u201d",
+       "own": false
+      },
+      {
+       "value": "own",
+       "said": "Keep it as a test of its own",
+       "own": true
+      }
+     ],
+     "picked": "own"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "b9fbf01019a93543c60d39379e2a2ac8"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:27:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/jobs/7/add",
+  "body": {
+   "mark": "b9fbf01019a93543c60d39379e2a2ac8"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "13 ng/mL",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "e5430f0b275441f62bf1ff0e8a254339"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/7/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "1 record added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 6,
+   "keep": null,
+   "mark": "3f02c5a1180b267bc9e0ee2a05976ac1"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjUtMDUtMTQsUXVpeG90aW4sMTMsbmcvbUwsCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:28:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/phone/add",
+  "body": {
+   "names": [
+    "05.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 8
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/8/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-05-14",
+   "to": "2025-05-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "13 ng/mL",
+       "day": "2025-05-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "name:0",
+     "said": "\u201cQuixotin\u201d: which of your tests is it?",
+     "why": "As you chose before.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "978fd1ccf1d2fcb3",
+       "said": "\u201cQuixotin Level\u201d",
+       "own": false
+      },
+      {
+       "value": "56448b897e20867f",
+       "said": "\u201cQuixotin Serum\u201d",
+       "own": false
+      },
+      {
+       "value": "own",
+       "said": "Keep it as a test of its own",
+       "own": true
+      }
+     ],
+     "picked": "own"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "e07606267b944f9c6ac01075d956126c"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/8/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-05-14",
+   "to": "2025-05-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "13 ng/mL",
+       "day": "2025-05-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "name:0",
+     "said": "\u201cQuixotin\u201d: which of your tests is it?",
+     "why": "As you chose before.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "978fd1ccf1d2fcb3",
+       "said": "\u201cQuixotin Level\u201d",
+       "own": false
+      },
+      {
+       "value": "56448b897e20867f",
+       "said": "\u201cQuixotin Serum\u201d",
+       "own": false
+      },
+      {
+       "value": "own",
+       "said": "Keep it as a test of its own",
+       "own": true
+      }
+     ],
+     "picked": "own"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "e07606267b944f9c6ac01075d956126c"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:29:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/jobs/8/add",
+  "body": {
+   "mark": "e07606267b944f9c6ac01075d956126c"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2025-05-14",
+   "to": "2025-05-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "13 ng/mL",
+       "day": "2025-05-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "f819c451598fdd060408c3b53069a8f8"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/8/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "1 record added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 7,
+   "keep": null,
+   "mark": "a82f328e0c06c221673ec1c49b031880"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjUtMDYtMTQsUXVpeG90aW4sMTMsbmcvbUwsCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:30:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/phone/add",
+  "body": {
+   "names": [
+    "06.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 9
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/9/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-06-14",
+   "to": "2025-06-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "13 ng/mL",
+       "day": "2025-06-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "name:0",
+     "said": "\u201cQuixotin\u201d: which of your tests is it?",
+     "why": "As you chose before.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "978fd1ccf1d2fcb3",
+       "said": "\u201cQuixotin Level\u201d",
+       "own": false
+      },
+      {
+       "value": "56448b897e20867f",
+       "said": "\u201cQuixotin Serum\u201d",
+       "own": false
+      },
+      {
+       "value": "own",
+       "said": "Keep it as a test of its own",
+       "own": true
+      }
+     ],
+     "picked": "own"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "592fd95618c90b1d1638a8c404a0a623"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:31:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/jobs/9/review",
+  "body": {
+   "answers": {
+    "name:0": "978fd1ccf1d2fcb3"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-06-14",
+   "to": "2025-06-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin Level",
+       "value": "13 ng/mL",
+       "day": "2025-06-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "name:0",
+     "said": "\u201cQuixotin\u201d: which of your tests is it?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "978fd1ccf1d2fcb3",
+       "said": "\u201cQuixotin Level\u201d",
+       "own": false
+      },
+      {
+       "value": "56448b897e20867f",
+       "said": "\u201cQuixotin Serum\u201d",
+       "own": false
+      },
+      {
+       "value": "own",
+       "said": "Keep it as a test of its own",
+       "own": true
+      }
+     ],
+     "picked": "978fd1ccf1d2fcb3"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "8ba6792cb08312b4f583c5c1df628109"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/9/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-06-14",
+   "to": "2025-06-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin Level",
+       "value": "13 ng/mL",
+       "day": "2025-06-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "name:0",
+     "said": "\u201cQuixotin\u201d: which of your tests is it?",
+     "why": null,
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "978fd1ccf1d2fcb3",
+       "said": "\u201cQuixotin Level\u201d",
+       "own": false
+      },
+      {
+       "value": "56448b897e20867f",
+       "said": "\u201cQuixotin Serum\u201d",
+       "own": false
+      },
+      {
+       "value": "own",
+       "said": "Keep it as a test of its own",
+       "own": true
+      }
+     ],
+     "picked": "978fd1ccf1d2fcb3"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "8ba6792cb08312b4f583c5c1df628109"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:32:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/4/jobs/9/add",
+  "body": {
+   "mark": "8ba6792cb08312b4f583c5c1df628109"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2025-06-14",
+   "to": "2025-06-14",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "13 ng/mL",
+       "day": "2025-06-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "5dd53843c823b36bd77e5e183286ec60"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/jobs/9/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "1 record added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 8,
+   "keep": null,
+   "mark": "77b67465838d7c9bba618087d143eaf0"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:33:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Itself"
+  },
+  "status": 200,
+  "answer": {
+   "id": 5
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjUtMDMtMTQsSGVwYXRpdGlzIEMgQW50aWJvZHksMC4xLHMvY28sCjIwMjUtMDQtMTQsSEVQQVRJVElTIEMgQU5USUJPRFksMC4yLHMvY28sCjIwMjUtMDUtMTQsSGVwYXRpdGlzIEMgQWIsMC4zLHMvY28sCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:34:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/5/phone/add",
+  "body": {
+   "names": [
+    "a.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 10
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/5/jobs/10/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-03-14",
+   "to": "2025-05-14",
+   "headline": "3 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 3,
+     "rows": [
+      {
+       "what": "Hepatitis C Ab",
+       "value": "0.3 s/co",
+       "day": "2025-05-14",
+       "ahead": false
+      },
+      {
+       "what": "HEPATITIS C ANTIBODY",
+       "value": "0.2 s/co",
+       "day": "2025-04-14",
+       "ahead": false
+      },
+      {
+       "what": "Hepatitis C Antibody",
+       "value": "0.1 s/co",
+       "day": "2025-03-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [
+    {
+     "id": "name:0",
+     "said": "Which test is \u201cHEPATITIS C ANTIBODY\u201d?",
+     "why": "The names are alike. With no answer it's kept as a test of its own.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "359554e5d43a1f52",
+       "said": "\u201cHepatitis C Virus Antibody\u201d",
+       "own": false
+      },
+      {
+       "value": "own",
+       "said": "Keep it as a test of its own",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "name:2",
+     "said": "Which test is \u201cHepatitis C Antibody\u201d?",
+     "why": "The names are alike. With no answer it's kept as a test of its own.",
+     "must": false,
+     "many": false,
+     "options": [
+      {
+       "value": "76b7cfa88713f96e",
+       "said": "\u201cHepatitis C Virus Antibody\u201d",
+       "own": false
+      },
+      {
+       "value": "own",
+       "said": "Keep it as a test of its own",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Add 3 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "1583dd96e0fad03822c350af7d006906"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:35:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/5/jobs/10/add",
+  "body": {
+   "mark": "1583dd96e0fad03822c350af7d006906"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2025-03-14",
+   "to": "2025-05-14",
+   "headline": "3 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 3,
+     "rows": [
+      {
+       "what": "Hepatitis C Ab",
+       "value": "0.3 s/co",
+       "day": "2025-05-14",
+       "ahead": false
+      },
+      {
+       "what": "HEPATITIS C ANTIBODY",
+       "value": "0.2 s/co",
+       "day": "2025-04-14",
+       "ahead": false
+      },
+      {
+       "what": "Hepatitis C Antibody",
+       "value": "0.1 s/co",
+       "day": "2025-03-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "0df953b4aaee655181805f6e652a2f01"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/5/jobs/10/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "3 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 9,
+   "keep": null,
+   "mark": "11838d6d3077eb4f5cb14973eeb29953"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjYtMDUtMDIsVFNILDMsbUlVL0wsCg==",
+    "iVBORw0KGgoAAAANSUhEUgAAAMgAAAEECAAAAABIbiQ5AAAAB0lEQVRtYWRlIHVwOtVGLQAAAABJRU5ErkJggg==",
+    "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFs2IDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago0IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYS1Cb2xkIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggNTkgL0ZpbHRlciAvRmxhdGVEZWNvZGUgPj4Kc3RyZWFtCnjacwpR0HczVDA0UghJUzDQMzAwQCGL0hVMQSwFcxMwFZKioOGSmlik4JSap2CoqRCSpeAaAgDrRQ8bCmVuZHN0cmVhbQplbmRvYmoKNiAwIG9iago8PCAvVHlwZSAvUGFnZSAvUGFyZW50IDIgMCBSIC9NZWRpYUJveCBbMCAwIDYxMiA3OTJdIC9Db250ZW50cyA1IDAgUiAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSAzIDAgUiAvRjIgNCAwIFIgPj4gPj4gPj4KZW5kb2JqCjcgMCBvYmoKPDwgL1RpdGxlIChNYWRlIHVwKSAvUHJvZHVjZXIgKFNhbmd1aXR5KSA+PgplbmRvYmoKeHJlZgowIDgKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDE1IDAwMDAwIG4gCjAwMDAwMDAwNjQgMDAwMDAgbiAKMDAwMDAwMDEyMSAwMDAwMCBuIAowMDAwMDAwMjE4IDAwMDAwIG4gCjAwMDAwMDAzMjAgMDAwMDAgbiAKMDAwMDAwMDQ1MCAwMDAwMCBuIAowMDAwMDAwNTg2IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgOCAvUm9vdCAxIDAgUiAvSW5mbyA3IDAgUiA+PgpzdGFydHhyZWYKNjQ1CiUlRU9GCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:36:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/3/phone/add",
+  "body": {
+   "names": [
+    "c.csv",
+    "picture.png",
+    "letter.pdf"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 11
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/jobs/11/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-05-02",
+   "to": "2026-05-02",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "TSH",
+       "value": "3 mIU/L",
+       "day": "2026-05-02",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": "2 things can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "Not read in this import: \u201cpicture.png\u201d and \u201cletter.pdf\u201d. Add each again by itself to keep it as a document.",
+     "read": false,
+     "unread": true
+    }
+   ],
+   "asks": [],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "f596d6bfcc806eb713fd81a95b28183b"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:37:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Many asks"
+  },
+  "status": 200,
+  "answer": {
+   "id": 6
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjUtMDMtMTQsUXVpeGFhLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhhYiwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YWMsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGFkLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhhZSwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YWYsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGFnLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhhaCwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YWksMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGFqLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhhaywxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YWwsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGFtLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhhbiwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YW8sMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGFwLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhhcSwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YXIsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGFzLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhhdCwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YXUsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGF2LDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhhdywxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YXgsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGF5LDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhheiwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YmEsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGJiLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhiYywxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YmQsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGJlLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhiZiwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YmcsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGJoLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhiaSwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YmosMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGJrLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhibCwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4Ym0sMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGJuLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhibywxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YnAsMTIsbmcvbUwsCjIwMjUtMDMtMTQsUXVpeGJxLDEyLG5nL21MLAoyMDI1LTAzLTE0LFF1aXhiciwxMixuZy9tTCwKMjAyNS0wMy0xNCxRdWl4YnMsMTIsbmcvbUwsCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:38:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/6/phone/add",
+  "body": {
+   "names": [
+    "a.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 12
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/6/jobs/12/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-03-14",
+   "to": "2025-03-14",
+   "headline": "45 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 45,
+     "rows": [
+      {
+       "what": "Quixaa",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      },
+      {
+       "what": "Quixab",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      },
+      {
+       "what": "Quixac",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      }
+     ],
+     "more": 42
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 45 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "4c404d9f5fdc9a8ae8b34ed12e72acbe"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:39:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/6/jobs/12/add",
+  "body": {
+   "mark": "4c404d9f5fdc9a8ae8b34ed12e72acbe"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2025-03-14",
+   "to": "2025-03-14",
+   "headline": "45 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 45,
+     "rows": [
+      {
+       "what": "Quixaa",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      },
+      {
+       "what": "Quixab",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      },
+      {
+       "what": "Quixac",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      }
+     ],
+     "more": 42
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "7b397c887f43c025be1833cbe43aae1e"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/6/jobs/12/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "45 records added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 10,
+   "keep": null,
+   "mark": "dd71a73227a7e25c6faa9cdc97af8e92"
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjUtMDQtMTQsUXVpeGFhLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhhYiwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YWMsMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGFkLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhhZSwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YWYsMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGFnLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhhaCwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YWksMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGFqLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhhaywzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YWwsMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGFtLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhhbiwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YW8sMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGFwLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhhcSwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YXIsMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGFzLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhhdCwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YXUsMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGF2LDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhhdywzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YXgsMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGF5LDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhheiwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YmEsMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGJiLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhiYywzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YmQsMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGJlLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhiZiwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YmcsMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGJoLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhiaSwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YmosMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGJrLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhibCwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4Ym0sMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGJuLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhibywzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YnAsMyxtbW9sL0wsCjIwMjUtMDQtMTQsUXVpeGJxLDMsbW1vbC9MLAoyMDI1LTA0LTE0LFF1aXhiciwzLG1tb2wvTCwKMjAyNS0wNC0xNCxRdWl4YnMsMyxtbW9sL0wsCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:40:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/6/phone/add",
+  "body": {
+   "names": [
+    "b.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 13
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/6/jobs/13/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2025-04-14",
+   "to": "2025-04-14",
+   "headline": "45 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 45,
+     "rows": [
+      {
+       "what": "Quixaa",
+       "value": "3 mmol/L",
+       "day": "2025-04-14",
+       "ahead": false
+      },
+      {
+       "what": "Quixab",
+       "value": "3 mmol/L",
+       "day": "2025-04-14",
+       "ahead": false
+      },
+      {
+       "what": "Quixac",
+       "value": "3 mmol/L",
+       "day": "2025-04-14",
+       "ahead": false
+      }
+     ],
+     "more": 42
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "5 more questions come after these.",
+     "read": false
+    }
+   ],
+   "asks": [
+    {
+     "id": "unit:0",
+     "said": "\u201cQuixaa\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "a93b9659d7216905",
+       "said": "Keep them as their own chart, \u201cQuixaa (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:1",
+     "said": "\u201cQuixab\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "7754c6f1bd5eb457",
+       "said": "Keep them as their own chart, \u201cQuixab (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:2",
+     "said": "\u201cQuixac\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "0cd512365fe7971c",
+       "said": "Keep them as their own chart, \u201cQuixac (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:3",
+     "said": "\u201cQuixad\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "34f30d945eb8dad2",
+       "said": "Keep them as their own chart, \u201cQuixad (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:4",
+     "said": "\u201cQuixae\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "3d3fc871dcb5a8c5",
+       "said": "Keep them as their own chart, \u201cQuixae (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:5",
+     "said": "\u201cQuixaf\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "72795c6b409112ac",
+       "said": "Keep them as their own chart, \u201cQuixaf (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:6",
+     "said": "\u201cQuixag\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "119cdf0e8b6926fe",
+       "said": "Keep them as their own chart, \u201cQuixag (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:7",
+     "said": "\u201cQuixah\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "e1e7860c95fcc3fb",
+       "said": "Keep them as their own chart, \u201cQuixah (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:8",
+     "said": "\u201cQuixai\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "342388ae6c85a043",
+       "said": "Keep them as their own chart, \u201cQuixai (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:9",
+     "said": "\u201cQuixaj\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "c649b7393d13204d",
+       "said": "Keep them as their own chart, \u201cQuixaj (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:10",
+     "said": "\u201cQuixak\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "7eeb6b7bf26a2156",
+       "said": "Keep them as their own chart, \u201cQuixak (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:11",
+     "said": "\u201cQuixal\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "9729f6c81c055d49",
+       "said": "Keep them as their own chart, \u201cQuixal (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:12",
+     "said": "\u201cQuixam\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "a6cf7ad05d243030",
+       "said": "Keep them as their own chart, \u201cQuixam (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:13",
+     "said": "\u201cQuixan\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "7b6584881f12a562",
+       "said": "Keep them as their own chart, \u201cQuixan (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:14",
+     "said": "\u201cQuixao\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "62554ae07d38d4bc",
+       "said": "Keep them as their own chart, \u201cQuixao (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:15",
+     "said": "\u201cQuixap\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "633359d2066741fe",
+       "said": "Keep them as their own chart, \u201cQuixap (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:16",
+     "said": "\u201cQuixaq\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "3348626bb65ce7ce",
+       "said": "Keep them as their own chart, \u201cQuixaq (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:17",
+     "said": "\u201cQuixar\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "b29b642988ef596f",
+       "said": "Keep them as their own chart, \u201cQuixar (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:18",
+     "said": "\u201cQuixas\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "3aeed00c77f15527",
+       "said": "Keep them as their own chart, \u201cQuixas (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:19",
+     "said": "\u201cQuixat\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "b66e2b4a9d76b116",
+       "said": "Keep them as their own chart, \u201cQuixat (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:20",
+     "said": "\u201cQuixau\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "d3ff628f4c3b9f58",
+       "said": "Keep them as their own chart, \u201cQuixau (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:21",
+     "said": "\u201cQuixav\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "7a089c8cd1ce8296",
+       "said": "Keep them as their own chart, \u201cQuixav (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:22",
+     "said": "\u201cQuixaw\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "697368777cbdada8",
+       "said": "Keep them as their own chart, \u201cQuixaw (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:23",
+     "said": "\u201cQuixax\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "e3192df6e08b4201",
+       "said": "Keep them as their own chart, \u201cQuixax (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:24",
+     "said": "\u201cQuixay\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "2bd8b9c7e106797b",
+       "said": "Keep them as their own chart, \u201cQuixay (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:25",
+     "said": "\u201cQuixaz\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "bbac664ab73b7110",
+       "said": "Keep them as their own chart, \u201cQuixaz (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:26",
+     "said": "\u201cQuixba\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "ad8d50bcf340a3d0",
+       "said": "Keep them as their own chart, \u201cQuixba (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:27",
+     "said": "\u201cQuixbb\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "f5b978a5586b95d7",
+       "said": "Keep them as their own chart, \u201cQuixbb (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:28",
+     "said": "\u201cQuixbc\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "3f0175d8951f93b3",
+       "said": "Keep them as their own chart, \u201cQuixbc (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:29",
+     "said": "\u201cQuixbd\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "280371ac4f0b5b6f",
+       "said": "Keep them as their own chart, \u201cQuixbd (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:30",
+     "said": "\u201cQuixbe\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "1d7f537424dad1aa",
+       "said": "Keep them as their own chart, \u201cQuixbe (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:31",
+     "said": "\u201cQuixbf\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "5627933eb8dcbea8",
+       "said": "Keep them as their own chart, \u201cQuixbf (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:32",
+     "said": "\u201cQuixbg\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "a60df94d230e92fd",
+       "said": "Keep them as their own chart, \u201cQuixbg (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:33",
+     "said": "\u201cQuixbh\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "fa705b0e220e4ce6",
+       "said": "Keep them as their own chart, \u201cQuixbh (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:34",
+     "said": "\u201cQuixbi\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "fb9778e4ec4fe974",
+       "said": "Keep them as their own chart, \u201cQuixbi (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:35",
+     "said": "\u201cQuixbj\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "e62f78abebe39a27",
+       "said": "Keep them as their own chart, \u201cQuixbj (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:36",
+     "said": "\u201cQuixbk\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "44340335c012911c",
+       "said": "Keep them as their own chart, \u201cQuixbk (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:37",
+     "said": "\u201cQuixbl\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "8788f90cd35c3e56",
+       "said": "Keep them as their own chart, \u201cQuixbl (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:38",
+     "said": "\u201cQuixbm\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "58d342be24e0c554",
+       "said": "Keep them as their own chart, \u201cQuixbm (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    },
+    {
+     "id": "unit:39",
+     "said": "\u201cQuixbn\u201d: 1 result in mmol/L. Your chart of it is in ng/mL.",
+     "why": "Sanguity can't convert one to the other exactly, and a wrong guess would change the numbers.",
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "41d64e7bc5b41807",
+       "said": "Keep them as their own chart, \u201cQuixbn (mmol/L)\u201d",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Add 45 records",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "cea8d1805070cfce567113f6bf7526af"
+  },
+  "reminders": null
+ }
+]

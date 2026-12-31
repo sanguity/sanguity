@@ -1,0 +1,979 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "fhir",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1793491200,
+     "started": 1793491200,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "created": 1793491200
+    }
+   ],
+   "notify_sent": [],
+   "notify_topics": [
+    {
+     "user_id": 1,
+     "topic": "sanguity-MD5hzcS7hsPRxCcQPDRMQS8e",
+     "created": 1793491200,
+     "renewed": null
+    }
+   ],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [
+    {
+     "id": 1,
+     "key": "notify.url",
+     "profile_id": null,
+     "user_id": null,
+     "value": "https://notify.sanguity.example",
+     "sealed": null,
+     "changed": 1793491200,
+     "changed_by": null
+    },
+    {
+     "id": 2,
+     "key": "dates.timeZone",
+     "profile_id": null,
+     "user_id": 1,
+     "value": "UTC",
+     "sealed": null,
+     "changed": 1793491200,
+     "changed_by": null
+    }
+   ],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1793491200,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 426,
+     "manifest": [
+      {
+       "f": "6110e5781bcccea696762e6116c6e9c9",
+       "p": "first.json",
+       "n": 426
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/6110e5781bcccea696762e6116c6e9c9",
+     "content": {
+      "base64": "eyJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwgInR5cGUiOiAiY29sbGVjdGlvbiIsICJlbnRyeSI6IFt7InJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiUGF0aWVudCIsICJpZCI6ICJwIiwgIm5hbWUiOiBbeyJmYW1pbHkiOiAiRXhhbXBsZSIsICJnaXZlbiI6IFsiUm9iaW4iXX1dLCAiYmlydGhEYXRlIjogIjE5ODAtMDEtMDEifX0sIHsicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJNZWRpY2F0aW9uUmVxdWVzdCIsICJpZCI6ICJhIiwgInN0YXR1cyI6ICJhY3RpdmUiLCAiaW50ZW50IjogIm9yZGVyIiwgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiUmVzdW1vbCAxMCBtZyB0YWJsZXQifSwgImF1dGhvcmVkT24iOiAiMjAyNi0wOS0wMSIsICJzdWJqZWN0IjogeyJyZWZlcmVuY2UiOiAiUGF0aWVudC9wIn19fV19"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "fhir",
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Resumol 10 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/a"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     }
+    },
+    "labs": [],
+    "upcoming": [],
+    "problems": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "watch": null,
+   "paths": [
+    "first.json"
+   ],
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": "1980-01-01"
+    }
+   ]
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket.payments": [],
+     "milestones": [],
+     "clinicWeights": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "med": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-09-01",
+     "to": "2026-09-01"
+    },
+    "samples": {
+     "events": {
+      "med": [
+       {
+        "t": "2026-09-01T12:00:00",
+        "title": "Resumol 10 mg tablet"
+       }
+      ]
+     },
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 1,
+     "kinds": {
+      "med": 1
+     },
+     "series": 0,
+     "results": 0
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false,
+    "people": {
+     "text": [
+      "This upload says its records are of Robin Example, born Jan 1, 1980.",
+      "This profile has another name: Fictional."
+     ],
+     "differs": true
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": [],
+      "problems": [],
+      "outOfPocket.payments": [],
+      "milestones": [],
+      "clinicWeights": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [
+    {
+     "id": 1,
+     "at": 1793491200,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "fhir",
+      "counts": {
+       "events": 1,
+       "kinds": {
+        "med": 1
+       },
+       "series": 0,
+       "results": 0,
+       "documents": 0
+      },
+      "job": 1,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    }
+   ],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Resumol 10 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/a",
+      "ver": {
+       "of": "2026-09-01"
+      }
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": "aadce4f2eb46a289af8e1913b1decd4d"
+    }
+   ],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1793491200,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "source": "FHIR import",
+      "upcoming": [],
+      "problems": [],
+      "outOfPocket": {
+       "payments": []
+      },
+      "milestones": [],
+      "clinicWeights": []
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "fhir",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 1,
+       "kinds": {
+        "med": 1
+       },
+       "series": 0,
+       "results": 0,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-09-01",
+       "to": "2026-09-01"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {},
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 1,
+     "created": 1793491200,
+     "started": 1793491200,
+     "finished": 1793491200,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "upload_id": 2,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "fhir",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1793696400,
+     "started": 1793696400,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "resumol",
+      "name": "Resumol 10 mg tablet",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-10-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "UTC",
+      "answered": {
+       "latest": "2026-09-01",
+       "taken": [
+        {
+         "strength": "10mg",
+         "stopped": null,
+         "end": null
+        }
+       ]
+      }
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "recorder",
+     "created": 1793491200,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "created": 1793491200
+    }
+   ],
+   "notify_sent": [
+    {
+     "id": 1,
+     "key": "doses:1:1793606400:1",
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400
+    },
+    {
+     "id": 2,
+     "key": "doses:1:1793692800:1",
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793693100,
+     "created": 1793692800,
+     "sent": 1793692800
+    }
+   ],
+   "notify_topics": [
+    {
+     "user_id": 1,
+     "topic": "sanguity-MD5hzcS7hsPRxCcQPDRMQS8e",
+     "created": 1793491200,
+     "renewed": null
+    }
+   ],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 2,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [
+    {
+     "id": 1,
+     "key": "notify.url",
+     "profile_id": null,
+     "user_id": null,
+     "value": "https://notify.sanguity.example",
+     "sealed": null,
+     "changed": 1793491200,
+     "changed_by": null
+    },
+    {
+     "id": 2,
+     "key": "dates.timeZone",
+     "profile_id": null,
+     "user_id": 1,
+     "value": "UTC",
+     "sealed": null,
+     "changed": 1793491200,
+     "changed_by": null
+    }
+   ],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1793491200,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 426,
+     "manifest": [
+      {
+       "f": "6110e5781bcccea696762e6116c6e9c9",
+       "p": "first.json",
+       "n": 426
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "created": 1793696400,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 427,
+     "manifest": [
+      {
+       "f": "87376f07bcb81287fdc8c0388fe881c3",
+       "p": "second.json",
+       "n": 427
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/6110e5781bcccea696762e6116c6e9c9",
+     "content": {
+      "base64": "eyJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwgInR5cGUiOiAiY29sbGVjdGlvbiIsICJlbnRyeSI6IFt7InJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiUGF0aWVudCIsICJpZCI6ICJwIiwgIm5hbWUiOiBbeyJmYW1pbHkiOiAiRXhhbXBsZSIsICJnaXZlbiI6IFsiUm9iaW4iXX1dLCAiYmlydGhEYXRlIjogIjE5ODAtMDEtMDEifX0sIHsicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJNZWRpY2F0aW9uUmVxdWVzdCIsICJpZCI6ICJhIiwgInN0YXR1cyI6ICJhY3RpdmUiLCAiaW50ZW50IjogIm9yZGVyIiwgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiUmVzdW1vbCAxMCBtZyB0YWJsZXQifSwgImF1dGhvcmVkT24iOiAiMjAyNi0wOS0wMSIsICJzdWJqZWN0IjogeyJyZWZlcmVuY2UiOiAiUGF0aWVudC9wIn19fV19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/2/87376f07bcb81287fdc8c0388fe881c3",
+     "content": {
+      "base64": "eyJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwgInR5cGUiOiAiY29sbGVjdGlvbiIsICJlbnRyeSI6IFt7InJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiUGF0aWVudCIsICJpZCI6ICJwIiwgIm5hbWUiOiBbeyJmYW1pbHkiOiAiRXhhbXBsZSIsICJnaXZlbiI6IFsiUm9iaW4iXX1dLCAiYmlydGhEYXRlIjogIjE5ODAtMDEtMDEifX0sIHsicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJNZWRpY2F0aW9uUmVxdWVzdCIsICJpZCI6ICJiIiwgInN0YXR1cyI6ICJzdG9wcGVkIiwgImludGVudCI6ICJvcmRlciIsICJtZWRpY2F0aW9uQ29kZWFibGVDb25jZXB0IjogeyJ0ZXh0IjogIlJlc3Vtb2wgMjAgbWcgdGFibGV0In0sICJhdXRob3JlZE9uIjogIjIwMjYtMTEtMDMiLCAic3ViamVjdCI6IHsicmVmZXJlbmNlIjogIlBhdGllbnQvcCJ9fX1dfQ=="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "fhir",
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-11-03T12:00:00",
+      "k": "med",
+      "title": "Resumol 20 mg tablet",
+      "sub": "Stopped",
+      "key": "fhir:MedicationRequest/b"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "med",
+      "instructions": "",
+      "status": "Stopped",
+      "src": ""
+     }
+    },
+    "labs": [],
+    "upcoming": [],
+    "problems": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "watch": null,
+   "paths": [
+    "second.json"
+   ],
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": "1980-01-01"
+    }
+   ]
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket.payments": [],
+     "milestones": [],
+     "clinicWeights": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "med": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-11-03",
+     "to": "2026-11-03"
+    },
+    "samples": {
+     "events": {
+      "med": [
+       {
+        "t": "2026-11-03T12:00:00",
+        "title": "Resumol 20 mg tablet"
+       }
+      ]
+     },
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 1,
+     "kinds": {
+      "med": 1
+     },
+     "series": 0,
+     "results": 0
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false,
+    "people": {
+     "text": [
+      "This upload says its records are of Robin Example, born Jan 1, 1980.",
+      "This profile has another name: Fictional."
+     ],
+     "differs": true
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": [],
+      "problems": [],
+      "outOfPocket.payments": [],
+      "milestones": [],
+      "clinicWeights": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

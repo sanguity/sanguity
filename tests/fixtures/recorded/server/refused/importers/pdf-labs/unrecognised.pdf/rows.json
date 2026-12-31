@@ -1,0 +1,152 @@
+{
+ "activity": [],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "failed",
+   "stage": "parsing",
+   "importer": "pdf-labs",
+   "message": "unrecognised.pdf isn't a lab report layout Sanguity knows. It can read reports from Labcorp, Quest Diagnostics. If yours is from one of those labs, its layout may have changed: please open an issue with an anonymised sample. Nothing was saved.",
+   "warnings": null,
+   "summary": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": null,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": 2,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 0,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [],
+ "same_results": [],
+ "series": [],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "discarded",
+   "files": 1,
+   "bytes": 1040,
+   "manifest": null,
+   "put_back": 0
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 1040,
+   "manifest": [
+    {
+     "f": "2d99bf358c2e0718822ce47ca8c74107",
+     "p": "unrecognised.pdf",
+     "n": 1040
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/2/2d99bf358c2e0718822ce47ca8c74107",
+   "content": {
+    "base64": "JVBERi0xLjQKJeLjz9MKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgL0YyIDYgMCBSID4+ID4+ID4+CmVuZG9iago0IDAgb2JqCjw8IC9MZW5ndGggMTk3IC9GaWx0ZXIgL0ZsYXRlRGVjb2RlID4+CnN0cmVhbQp42nWOMW/CMBSE9/6KG0GCNkZRSjNWKhtSVVmdWB7JS3nFfo5sh5Z/30C2StHptvvu7tU+PO02MCVsB4NilEFZ4Hm09Vh8yIXjkbXFjry4K/bcSiPKS9jvETV4+U+a6k5+SpKMNHhP8YrDopMmS1Byh+U8W0yr75SFNdewnHLPMQVdYU/xK+RZttqW02OmMY4uRFxuF2qQ6kAOzYmb83ro5xuq7bTuSGtE7pkyji6EFj8hniGKJL/wQfMpPd5r3uwfozVZ6AplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago2IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9UeXBlMSAvQmFzZUZvbnQgL0hlbHZldGljYS1Cb2xkIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nID4+CmVuZG9iago3IDAgb2JqCjw8IC9UaXRsZSAoRmljdGlvbmFsIHRlc3QgZml4dHVyZSkgL1Byb2R1Y2VyIChTYW5ndWl0eSB0ZXN0cykgPj4KZW5kb2JqCnhyZWYKMCA4CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAxNSAwMDAwMCBuIAowMDAwMDAwMDY0IDAwMDAwIG4gCjAwMDAwMDAxMjEgMDAwMDAgbiAKMDAwMDAwMDI1NyAwMDAwMCBuIAowMDAwMDAwNTI2IDAwMDAwIG4gCjAwMDAwMDA2MjMgMDAwMDAgbiAKMDAwMDAwMDcyNSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDggL1Jvb3QgMSAwIFIgL0luZm8gNyAwIFIgPj4Kc3RhcnR4cmVmCjgwNQolJUVPRgo="
+   }
+  }
+ ]
+}

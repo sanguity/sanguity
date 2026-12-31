@@ -1,0 +1,517 @@
+{
+ "listing": [
+  {
+   "id": 1,
+   "med": "own:490d247cffcd37d0",
+   "name": "Examplol",
+   "times": [
+    "08:00"
+   ],
+   "amounts": [
+    {
+     "amount": 1.0,
+     "unit": "tablet"
+    }
+   ],
+   "days": [
+    "mo",
+    "tu",
+    "we",
+    "th",
+    "fr",
+    "sa",
+    "su"
+   ],
+   "from": "2026-10-01",
+   "until": null,
+   "tz": "",
+   "asneeded": false,
+   "dose": null,
+   "on": true,
+   "paused": false,
+   "by": "recorder",
+   "at": 1794744000,
+   "changed": null,
+   "changed_by": null,
+   "rev": "33fb0a4781005bffde33"
+  }
+ ],
+ "moments": [
+  {
+   "line": 1,
+   "day": "2026-10-29",
+   "time": "08:00",
+   "at": 1793260800.0,
+   "local": "2026-10-29T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-10-30",
+   "time": "08:00",
+   "at": 1793347200.0,
+   "local": "2026-10-30T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-10-31",
+   "time": "08:00",
+   "at": 1793433600.0,
+   "local": "2026-10-31T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-01",
+   "time": "08:00",
+   "at": 1793520000.0,
+   "local": "2026-11-01T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-02",
+   "time": "08:00",
+   "at": 1793606400.0,
+   "local": "2026-11-02T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-03",
+   "time": "08:00",
+   "at": 1793692800.0,
+   "local": "2026-11-03T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-04",
+   "time": "08:00",
+   "at": 1793779200.0,
+   "local": "2026-11-04T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-05",
+   "time": "08:00",
+   "at": 1793865600.0,
+   "local": "2026-11-05T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-06",
+   "time": "08:00",
+   "at": 1793952000.0,
+   "local": "2026-11-06T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-07",
+   "time": "08:00",
+   "at": 1794038400.0,
+   "local": "2026-11-07T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-08",
+   "time": "08:00",
+   "at": 1794124800.0,
+   "local": "2026-11-08T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-09",
+   "time": "08:00",
+   "at": 1794211200.0,
+   "local": "2026-11-09T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-10",
+   "time": "08:00",
+   "at": 1794297600.0,
+   "local": "2026-11-10T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-11",
+   "time": "08:00",
+   "at": 1794384000.0,
+   "local": "2026-11-11T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-12",
+   "time": "08:00",
+   "at": 1794470400.0,
+   "local": "2026-11-12T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-13",
+   "time": "08:00",
+   "at": 1794556800.0,
+   "local": "2026-11-13T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-14",
+   "time": "08:00",
+   "at": 1794643200.0,
+   "local": "2026-11-14T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-15",
+   "time": "08:00",
+   "at": 1794729600.0,
+   "local": "2026-11-15T08:00:00+00:00"
+  }
+ ],
+ "open": [
+  {
+   "line": 1,
+   "day": "2026-10-29",
+   "time": "08:00",
+   "at": 1793260800.0,
+   "local": "2026-10-29T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-10-30",
+   "time": "08:00",
+   "at": 1793347200.0,
+   "local": "2026-10-30T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-10-31",
+   "time": "08:00",
+   "at": 1793433600.0,
+   "local": "2026-10-31T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-01",
+   "time": "08:00",
+   "at": 1793520000.0,
+   "local": "2026-11-01T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-02",
+   "time": "08:00",
+   "at": 1793606400.0,
+   "local": "2026-11-02T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-03",
+   "time": "08:00",
+   "at": 1793692800.0,
+   "local": "2026-11-03T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-04",
+   "time": "08:00",
+   "at": 1793779200.0,
+   "local": "2026-11-04T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-05",
+   "time": "08:00",
+   "at": 1793865600.0,
+   "local": "2026-11-05T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-06",
+   "time": "08:00",
+   "at": 1793952000.0,
+   "local": "2026-11-06T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-07",
+   "time": "08:00",
+   "at": 1794038400.0,
+   "local": "2026-11-07T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-08",
+   "time": "08:00",
+   "at": 1794124800.0,
+   "local": "2026-11-08T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-09",
+   "time": "08:00",
+   "at": 1794211200.0,
+   "local": "2026-11-09T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-10",
+   "time": "08:00",
+   "at": 1794297600.0,
+   "local": "2026-11-10T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-11",
+   "time": "08:00",
+   "at": 1794384000.0,
+   "local": "2026-11-11T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-12",
+   "time": "08:00",
+   "at": 1794470400.0,
+   "local": "2026-11-12T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-13",
+   "time": "08:00",
+   "at": 1794556800.0,
+   "local": "2026-11-13T08:00:00+00:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-15",
+   "time": "08:00",
+   "at": 1794729600.0,
+   "local": "2026-11-15T08:00:00+00:00"
+  }
+ ],
+ "sent": [],
+ "scheduled": {
+  "own:490d247cffcd37d0": {
+   "2026-10-28": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-10-29": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-10-30": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-10-31": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-01": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-02": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-03": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-04": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-05": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-06": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-07": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-08": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-09": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-10": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-11": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-12": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-13": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-14": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-15": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ]
+  }
+ },
+ "counts": {
+  "own:490d247cffcd37d0": {
+   "scheduled": 19,
+   "taken": 1,
+   "late": 0,
+   "skipped": 0,
+   "other": 0
+  }
+ },
+ "supply": [
+  {
+   "key": "own:490d247cffcd37d0",
+   "name": "Examplol",
+   "basis": "count",
+   "end": "2026-12-31",
+   "days_left": 46,
+   "left": 46.0,
+   "unit": "tablet",
+   "fill": null,
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": null,
+   "remind": true,
+   "off": false
+  },
+  {
+   "key": "lisinopril",
+   "name": "Lisinopril 10 MG Oral Tablet",
+   "basis": "none",
+   "end": null,
+   "days_left": null,
+   "left": null,
+   "unit": null,
+   "fill": null,
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": "No fill in the records",
+   "remind": false,
+   "off": false
+  }
+ ],
+ "remind_due": [],
+ "feed": {
+  "address": "api/profiles/1/calendar.ics?token=y2MyLLo0sUF7TUtVOZCmK1AvJdFZU1IoilUMNjqHtDM",
+  "minimal": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VEVENT\r\nUID:184ed182adff6960289430919cb27cf7@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART:20261201T090000Z\r\nDTEND:20261201T100000Z\r\nSUMMARY:Appointment\r\nDESCRIPTION:Details are in Sanguity: http://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:OPAQUE\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:8da65c840da615619741e64f2fda2c48@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART:20261001T080000\r\nDTEND:20261001T081500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Medication\r\nDESCRIPTION:A reminder set in Sanguity. Details are in Sanguity: http://san\r\n guity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Medication\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:46e47a14102dd8c5874cf8a1b8e295a1@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261225\r\nSUMMARY:Sanguity refill\r\nDESCRIPTION:Remind me\\, set on a medication's supply in Sanguity: its count\r\n  is running low. Details are in Sanguity.\\nOpen Sanguity: http://sanguity.\r\n example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:1122d82ba2f7e3fae0243065e5ad6c7b@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261202\r\nSUMMARY:Sanguity follow-up\r\nDESCRIPTION:A follow-up you noted. Details are in Sanguity.\\nOpen Sanguity:\r\n  http://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:112dfc37616964cfc4cbfb3df8b1f8f2@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261202\r\nSUMMARY:Sanguity records request\r\nDESCRIPTION:The response date of the rule you picked for a records request.\r\n  Details are in Sanguity.\\nOpen Sanguity: http://sanguity.example/?profile\r\n =1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "full": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity \u00b7 Fictional\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VEVENT\r\nUID:184ed182adff6960289430919cb27cf7@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART:20261201T090000Z\r\nDTEND:20261201T100000Z\r\nSUMMARY:Made-up check-up\r\nDESCRIPTION:With Dr. Made\\nFrom Sanguity data file\\nOpen Sanguity: http://s\r\n anguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:OPAQUE\r\nSTATUS:CONFIRMED\r\nLOCATION:Made Clinic\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:8da65c840da615619741e64f2fda2c48@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART:20261001T080000\r\nDTEND:20261001T081500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Examplol \u00b7 1 tablet\r\nDESCRIPTION:A reminder set in Sanguity.\\nAmount: 1 tablet\\nOpen Sanguity: h\r\n ttp://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Examplol \u00b7 1 tablet\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:46e47a14102dd8c5874cf8a1b8e295a1@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261225\r\nSUMMARY:Supply: Examplol\\, counted to 2026-12-31\r\nDESCRIPTION:Remind me\\, set on a medication's supply in Sanguity: its count\r\n  is running low. Details are in Sanguity.\\nOpen Sanguity: http://sanguity.\r\n example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:1122d82ba2f7e3fae0243065e5ad6c7b@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261202\r\nSUMMARY:Sanguity follow-up\r\nDESCRIPTION:A follow-up you noted. Details are in Sanguity.\\nOpen Sanguity:\r\n  http://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:112dfc37616964cfc4cbfb3df8b1f8f2@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261202\r\nSUMMARY:Sanguity records request\r\nDESCRIPTION:The response date of the rule you picked for a records request.\r\n  Details are in Sanguity.\\nOpen Sanguity: http://sanguity.example/?profile\r\n =1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+ }
+}

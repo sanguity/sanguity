@@ -1,0 +1,52 @@
+{
+ "page": {
+  "imports": {
+   "1": {
+    "label": "Apple Health (export.xml)",
+    "origin": "upload",
+    "format": "apple-health",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "labNames": {},
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {}
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": []
+ },
+ "journal": {
+  "imports": {},
+  "events": [],
+  "details": {},
+  "labs": [],
+  "costs": [],
+  "journal": [],
+  "labNames": {},
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ }
+}

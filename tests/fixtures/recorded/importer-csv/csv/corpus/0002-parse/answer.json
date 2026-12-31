@@ -1,0 +1,1067 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-03-28T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:806b1ab23bd4fbea",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-03-28T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2000-03-28",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-09-01T12:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:adcec2558677cc76",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-09-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2001-09-01",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2002-02-01T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:f14f209766c39898",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2002-02-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2002-02-01",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2004-07-12T14:30:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:56107967b552efe7",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2004-07-12T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2004-07-12",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2007-09-12T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:5b95c5102f31747c",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2007-09-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2007-09-12",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2009-02-28T07:05:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ee577b8cc6a72841",
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2009-02-28T07:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2009-02-28",
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2010-01-12T20:15:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d3fbeefe7a1fd38b",
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2010-01-12T20:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2010-01-12",
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2011-10-13T08:15:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:59cc7fc0f6938141",
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2011-10-13T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2011-10-13",
+    "src": "CSV"
+   },
+   {
+    "id": 17,
+    "t": "2013-12-13T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ad11b737a10faba2",
+    "hidden": 1
+   },
+   {
+    "id": 18,
+    "t": "2013-12-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2013-12-13",
+    "src": "CSV"
+   },
+   {
+    "id": 19,
+    "t": "2014-12-12T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:72827ad68581cca1",
+    "hidden": 1
+   },
+   {
+    "id": 20,
+    "t": "2014-12-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2014-12-12",
+    "src": "CSV"
+   },
+   {
+    "id": 21,
+    "t": "2015-11-28T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e1aa1a8a910d6345",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 22,
+    "t": "2015-11-28T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2015-11-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 23,
+    "t": "2016-09-11T08:30:00+00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:af13f5c8ffebb81f",
+    "hidden": 1
+   },
+   {
+    "id": 24,
+    "t": "2016-09-11T08:30:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2016-09-11",
+    "src": "CSV"
+   },
+   {
+    "id": 25,
+    "t": "2017-05-01T08:15:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:52602b2e75428508",
+    "hidden": 1
+   },
+   {
+    "id": 26,
+    "t": "2017-05-01T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2017-05-01",
+    "src": "CSV"
+   },
+   {
+    "id": 27,
+    "t": "2019-10-28T08:30:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e94bc852b617a788",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 28,
+    "t": "2019-10-28T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2019-10-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 29,
+    "t": "2020-11-13T12:00:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:fb04010df2a03dce",
+    "hidden": 1
+   },
+   {
+    "id": 30,
+    "t": "2020-11-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2020-11-13",
+    "src": "CSV"
+   },
+   {
+    "id": 31,
+    "t": "2021-06-11T20:30:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:3e7e38fdd108191f",
+    "hidden": 1
+   },
+   {
+    "id": 32,
+    "t": "2021-06-11T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2021-06-11",
+    "src": "CSV"
+   },
+   {
+    "id": 33,
+    "t": "2022-05-01T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:83fb57189a3bce1e",
+    "hidden": 1
+   },
+   {
+    "id": 34,
+    "t": "2022-05-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2022-05-01",
+    "src": "CSV"
+   },
+   {
+    "id": 35,
+    "t": "2023-10-11T20:30:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:864bd018ed6db0ec",
+    "hidden": 1
+   },
+   {
+    "id": 36,
+    "t": "2023-10-11T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2023-10-11",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2000-03-28",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "0,500",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2001-09-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2002-02-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "9 or 90",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2004-07-12 14:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "Positive",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2007-09-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "1,250",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2009-02-28 07:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2010-01-12 20:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "<5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2011-10-13 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "17": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2013-12-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "1,250",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "19": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2014-12-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "<5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "20": {
+    "type": "labday",
+    "ids": [
+     19
+    ]
+   },
+   "21": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2015-11-28",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "12 H",
+      "",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "22": {
+    "type": "labday",
+    "ids": [
+     21
+    ]
+   },
+   "23": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2016-09-11 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "24": {
+    "type": "labday",
+    "ids": [
+     23
+    ]
+   },
+   "25": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2017-05-01 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "7.0",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "26": {
+    "type": "labday",
+    "ids": [
+     25
+    ]
+   },
+   "27": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2019-10-28 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "18,1 g/dL H",
+      "g/dL",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "28": {
+    "type": "labday",
+    "ids": [
+     27
+    ]
+   },
+   "29": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2020-11-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "30": {
+    "type": "labday",
+    "ids": [
+     29
+    ]
+   },
+   "31": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2021-06-11 20:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "1O.2",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "32": {
+    "type": "labday",
+    "ids": [
+     31
+    ]
+   },
+   "33": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2022-05-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "34": {
+    "type": "labday",
+    "ids": [
+     33
+    ]
+   },
+   "35": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2023-10-11 20:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "36": {
+    "type": "labday",
+    "ids": [
+     35
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "",
+    "panel": "",
+    "n": 4,
+    "pts": [
+     [
+      "2007-09-12T12:00:00",
+      1250,
+      null,
+      null,
+      "",
+      "1,250",
+      "CSV"
+     ],
+     [
+      "2009-02-28T07:05:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ],
+     [
+      "2014-12-12T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "<5",
+      "CSV"
+     ],
+     [
+      "2017-05-01T08:15:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2020-11-13T12:00:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ],
+     [
+      "2023-10-11T20:30:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2001-09-01T12:00:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ],
+     [
+      "2016-09-11T08:30:00+00:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2013-12-13T12:00:00",
+      1250,
+      null,
+      null,
+      "",
+      "1,250",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2011-10-13T08:15:00",
+      "negativ"
+     ],
+     [
+      "2021-06-11T20:30:00",
+      "1O.2"
+     ]
+    ]
+   },
+   {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2015-11-28T12:00:00",
+      12,
+      null,
+      null,
+      "H",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2002-02-01T12:00:00",
+      "9 or 90"
+     ]
+    ]
+   },
+   {
+    "name": "Glucose, Blood (g/dl)",
+    "key": "csv:glucose, blood (g/dl)|g/dL",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2019-10-28T08:30:00",
+      18.1,
+      null,
+      null,
+      "H",
+      "18,1 g/dL H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2010-01-12T20:15:00",
+      5,
+      null,
+      null,
+      "",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2004-07-12T14:30:00",
+      "Positive"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin (mg/dl)",
+    "key": "csv:hemoglobin (mg/dl)|mg/dL",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2022-05-01T12:00:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-03-28T12:00:00",
+      "0,500"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 2).",
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Left out 1 result that appeared twice (same test, date and value).",
+  "Skipped 3 rows with no test name: l.csv line 7, l.csv line 12, l.csv line 30.",
+  "Skipped 1 row with no value: l.csv line 9.",
+  "Skipped 4 rows with a date that couldn't be read: l.csv line 10 ('11.03.2006 x'), l.csv line 16 ('31/31/2025'), l.csv line 23 ('31/31/2025'), l.csv line 29 ('Jan 11').",
+  "1 value couldn't be read as a number, so it was kept as text, not charted: l.csv line 4 ('0,500').",
+  "4 values aren't a number, so they were kept as a text result, not charted: l.csv line 6 ('9 or 90'), l.csv line 8 ('Positive'), l.csv line 15 ('negativ'), l.csv line 26 ('1O.2')."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "01.09.01",
+    "items": [
+     "9 January 2001, month first",
+     "1 September 2001, day first"
+    ],
+    "n": 3,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

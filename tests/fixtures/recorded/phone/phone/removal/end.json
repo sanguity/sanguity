@@ -1,0 +1,536 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 8,
+    "at": 1797009000,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "export",
+    "detail": null,
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009060,
+    "profile_id": null,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "profile.delete",
+    "detail": {
+     "members": 1
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009120,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "documents": {
+  "gone": [
+   {
+    "id": "PPjyktrZgdJ5wFcmNaaM7w",
+    "profile_id": 1,
+    "path": "<data>/profiles/1/imported/1/stored-0-a.txt",
+    "ext": "txt",
+    "import_id": 2,
+    "sha": null,
+    "rules_run": 0
+   }
+  ]
+ },
+ "events": {
+  "gone": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2024-03-04",
+     "k": "med",
+     "title": "Metformin 500 mg",
+     "sub": ""
+    },
+    "detail": {
+     "type": "med",
+     "instructions": "Take 1 tablet twice a day",
+     "status": "Active"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": ""
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2023-06-12",
+     "k": "med",
+     "title": "Lisinopril 10 mg",
+     "sub": ""
+    },
+    "detail": {
+     "type": "med",
+     "instructions": "Take 1 tablet daily",
+     "status": "Active"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": ""
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2025-02-01",
+     "k": "med",
+     "title": "Albuterol inhaler",
+     "sub": ""
+    },
+    "detail": {
+     "type": "med",
+     "instructions": "2 puffs when needed",
+     "status": "Active"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": ""
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-11-16",
+     "k": "rx",
+     "title": "Lisinopril 10 mg",
+     "sub": ""
+    },
+    "detail": {
+     "type": "med",
+     "daysSupply": "30",
+     "pharmacy": "Corner Pharmacy"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": ""
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2022-01-10",
+     "k": "med",
+     "title": "Amoxicillin 500 mg",
+     "sub": ""
+    },
+    "detail": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "end": "2022-01-20"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": ""
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2021-05-01",
+     "k": "med",
+     "title": "Omeprazole 20 mg",
+     "sub": ""
+    },
+    "detail": {
+     "type": "med",
+     "instructions": "",
+     "status": "Active",
+     "end": "2021-07-01"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": ""
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "import_id": 2,
+    "body": {
+     "k": "letter",
+     "t": "2026-12-08",
+     "title": "A letter",
+     "sub": ""
+    },
+    "detail": {
+     "type": "file",
+     "url": "api/profiles/1/documents/PPjyktrZgdJ5wFcmNaaM7w"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": ""
+   }
+  ]
+ },
+ "imports": {
+  "gone": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "at": 1797008460,
+    "origin": "upload",
+    "format": "csv-labs",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": null,
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "at": 1797008460,
+    "origin": "upload",
+    "format": "fhir",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": null,
+    "name": null,
+    "created_by": null
+   }
+  ]
+ },
+ "med_doses": {
+  "gone": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "med": "lisinopril",
+     "name": "Lisinopril 10 mg",
+     "t": "2026-12-11T08:06",
+     "status": "taken",
+     "note": "",
+     "slot": "08:00",
+     "amount": 1.0,
+     "unit": "tablet"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008460,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "body": {
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "t": "2026-12-10T08:02",
+     "status": "taken",
+     "note": "",
+     "slot": "08:00",
+     "amount": 1.0,
+     "unit": "tablet"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008460,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "med_reminders": {
+  "gone": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "times": [
+      "08:00",
+      "18:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York"
+    },
+    "remind": 0,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008460,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "body": {
+     "med": "lisinopril",
+     "name": "Lisinopril 10 mg",
+     "times": [
+      "08:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York"
+    },
+    "remind": 1,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008460,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "body": {
+     "med": "albuterol",
+     "name": "Albuterol inhaler",
+     "times": [],
+     "amounts": [],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": true,
+     "dose": {
+      "amount": 2.0,
+      "unit": "puffs"
+     },
+     "tz": "America/New_York"
+    },
+    "remind": 0,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008460,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 3,
+    "role": "owner"
+   }
+  ],
+  "gone": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008580"
+   },
+   {
+    "k": "watch_deleted",
+    "sealed": false,
+    "v": "{\"1\":\"1797009060-087162ad\"}"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 3,
+    "import_id": 0,
+    "at": 1797009120
+   }
+  ],
+  "gone": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008400
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 3,
+    "name": "Ben",
+    "created": 1797009120,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 0,
+    "settings_seeded": 0,
+    "uid": "28da366dcb3b4f39829c5d61f4d14e39"
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 7,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 6
+   },
+   {
+    "name": "profiles",
+    "seq": 3
+   },
+   {
+    "name": "uploads",
+    "seq": 4
+   },
+   {
+    "name": "jobs",
+    "seq": 3
+   },
+   {
+    "name": "events",
+    "seq": 17
+   },
+   {
+    "name": "series",
+    "seq": 1
+   },
+   {
+    "name": "doc_catalog",
+    "seq": 1
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 4
+   },
+   {
+    "name": "profiles",
+    "seq": 2
+   },
+   {
+    "name": "uploads",
+    "seq": 0
+   },
+   {
+    "name": "jobs",
+    "seq": 0
+   },
+   {
+    "name": "events",
+    "seq": 14
+   },
+   {
+    "name": "series",
+    "seq": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/2/imported/1/stored-0-b.txt",
+   "sealed": true,
+   "same": true
+  }
+ ],
+ "folders": [],
+ "temporary": [
+  "export/sanguity-ada-20261211.zip"
+ ]
+}

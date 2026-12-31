@@ -1,0 +1,205 @@
+{
+ "years": [
+  {
+   "preview": {
+    "year": 2026,
+    "start": 1,
+    "label": "2026",
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "total": 3022.79,
+    "count": 36,
+    "care": 740.29,
+    "careCount": 14,
+    "premiums": 2282.5,
+    "premiumCount": 22,
+    "receipts": 0,
+    "missing": 36
+   },
+   "filename": "sanguity-tax-year-2026.zip",
+   "zip": {
+    "entries": [
+     [
+      "summary.pdf",
+      {
+       "pdf": {
+        "title": "Payments for care and premiums, tax year 2026",
+        "producer": "Sanguity",
+        "pages": [
+         {
+          "size": [
+           0,
+           0,
+           612,
+           792
+          ],
+          "rotate": 0,
+          "content": [
+           "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2026) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2026 to Dec 31, 2026) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $740.29 in 14 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $2,282.50 in 22 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $3,022.79 in 36 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 36) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 634.00 Td (Paid with an HSA: $656.49 in 12 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 612.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 594.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 594.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 590.00 m 558.00 590.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 578.00 Td (Health insurance premiums) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 578.00 Td (11) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 578.00 Td ($2,046.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 564.00 Td (Medical bills) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 564.00 Td (12) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 564.00 Td ($656.49) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 550.00 Td (Dental insurance premiums) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 550.00 Td (11) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 550.00 Td ($236.50) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 536.00 Td (Vision) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 536.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 536.00 Td ($60.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 522.00 Td (Pharmacy) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 522.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 522.00 Td ($23.80) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 500.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 482.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 482.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 478.00 m 558.00 478.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 466.00 Td (Example Health Plan) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 466.00 Td (11) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 466.00 Td ($2,046.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 452.00 Td (Northfield General Hospital) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 452.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 452.00 Td ($407.29) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 438.00 Td (Riverbend Cancer Center) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 438.00 Td (11) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 438.00 Td ($249.20) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 424.00 Td (Example Dental) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 424.00 Td (11) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 424.00 Td ($236.50) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 410.00 Td (Northfield Vision Center) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 410.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 410.00 Td ($60.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 396.00 Td (LAKESIDE PHARMACY) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 396.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 396.00 Td ($23.80) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 372.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 360.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 348.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+          ],
+          "fonts": {
+           "/F1": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica",
+            "encoding": "/WinAnsiEncoding"
+           },
+           "/F2": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica-Bold",
+            "encoding": "/WinAnsiEncoding"
+           }
+          },
+          "images": {},
+          "links": []
+         }
+        ]
+       }
+      },
+      "0600",
+      "2026-11-15T12:00:00"
+     ],
+     [
+      "payments.csv",
+      "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-01-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n2,2026-01-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n3,2026-01-26,Riverbend Cancer Center,Medical bills,27.85,HSA,From a payments file you uploaded,\r\n4,2026-02-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n5,2026-02-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n6,2026-02-07,Riverbend Cancer Center,Medical bills,23.84,HSA,From a payments file you uploaded,\r\n7,2026-03-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n8,2026-03-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n9,2026-03-03,Riverbend Cancer Center,Medical bills,15.53,HSA,From a payments file you uploaded,\r\n10,2026-03-31,Riverbend Cancer Center,Medical bills,17.03,HSA,From a payments file you uploaded,\r\n11,2026-04-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n12,2026-04-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n13,2026-04-29,Riverbend Cancer Center,Medical bills,26.86,HSA,From a payments file you uploaded,\r\n14,2026-05-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n15,2026-05-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n16,2026-05-19,Riverbend Cancer Center,Medical bills,40.70,HSA,From a payments file you uploaded,\r\n17,2026-05-31,Riverbend Cancer Center,Medical bills,15.83,HSA,From a payments file you uploaded,\r\n18,2026-06-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n19,2026-06-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n20,2026-07-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n21,2026-07-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n22,2026-07-22,Northfield General Hospital,Medical bills,407.29,HSA,From a payments file you uploaded,\r\n23,2026-07-24,Riverbend Cancer Center,Medical bills,17.84,HSA,From a payments file you uploaded,\r\n24,2026-08-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n25,2026-08-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n26,2026-08-17,Riverbend Cancer Center,Medical bills,25.26,HSA,From a payments file you uploaded,\r\n27,2026-09-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n28,2026-09-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n29,2026-09-26,Riverbend Cancer Center,Medical bills,14.72,HSA,From a payments file you uploaded,\r\n30,2026-10-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n31,2026-10-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n32,2026-10-26,Northfield Vision Center,Vision,60.00,,From a QIF file you uploaded,\r\n33,2026-11-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n34,2026-11-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n35,2026-11-10,Riverbend Cancer Center,Medical bills,23.74,HSA,From a payments file you uploaded,\r\n36,2026-11-11,LAKESIDE PHARMACY,Pharmacy,23.80,,From an OFX or QFX file you uploaded,\r\n",
+      "0600",
+      "2026-11-15T12:00:00"
+     ]
+    ]
+   }
+  },
+  {
+   "preview": {
+    "year": 2025,
+    "start": 1,
+    "label": "2025",
+    "from": "2025-01-01",
+    "to": "2025-12-31",
+    "total": 6492.15,
+    "count": 58,
+    "care": 4002.15,
+    "careCount": 34,
+    "premiums": 2490.0,
+    "premiumCount": 24,
+    "receipts": 0,
+    "missing": 58
+   },
+   "filename": "sanguity-tax-year-2025.zip",
+   "zip": {
+    "entries": [
+     [
+      "summary.pdf",
+      {
+       "pdf": {
+        "title": "Payments for care and premiums, tax year 2025",
+        "producer": "Sanguity",
+        "pages": [
+         {
+          "size": [
+           0,
+           0,
+           612,
+           792
+          ],
+          "rotate": 0,
+          "content": [
+           "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2025) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2025 to Dec 31, 2025) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $4,002.15 in 34 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $2,490.00 in 24 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $6,492.15 in 58 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 58) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 634.00 Td (Paid with an HSA: $4,002.15 in 34 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 612.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 594.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 594.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 590.00 m 558.00 590.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 578.00 Td (Medical bills) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 578.00 Td (32) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 578.00 Td ($3,972.15) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 564.00 Td (Health insurance premiums) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 564.00 Td (12) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 564.00 Td ($2,232.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 550.00 Td (Dental insurance premiums) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 550.00 Td (12) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 550.00 Td ($258.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 536.00 Td (Pharmacy) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 536.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 536.00 Td ($30.00) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 514.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 496.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 496.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 492.00 m 558.00 492.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 480.00 Td (Northfield General Hospital) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 480.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 480.00 Td ($3,116.28) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 466.00 Td (Example Health Plan) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 466.00 Td (12) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 466.00 Td ($2,232.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 452.00 Td (Riverbend Cancer Center) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 452.00 Td (28) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 452.00 Td ($757.99) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 438.00 Td (Example Dental) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 456.88 438.00 Td (12) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 438.00 Td ($258.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 424.00 Td (Lakeside Family Medicine) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 424.00 Td (3) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 424.00 Td ($97.88) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 410.00 Td (Corner Pharmacy) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 410.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 410.00 Td ($30.00) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 386.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 374.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 362.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+          ],
+          "fonts": {
+           "/F1": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica",
+            "encoding": "/WinAnsiEncoding"
+           },
+           "/F2": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica-Bold",
+            "encoding": "/WinAnsiEncoding"
+           }
+          },
+          "images": {},
+          "links": []
+         }
+        ]
+       }
+      },
+      "0600",
+      "2026-11-15T12:00:00"
+     ],
+     [
+      "payments.csv",
+      "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2025-01-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n2,2025-01-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n3,2025-02-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n4,2025-02-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n5,2025-02-22,Lakeside Family Medicine,Medical bills,16.34,HSA,From a payments file you uploaded,\r\n6,2025-03-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n7,2025-03-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n8,2025-04-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n9,2025-04-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n10,2025-04-16,Lakeside Family Medicine,Medical bills,37.28,HSA,From a payments file you uploaded,\r\n11,2025-04-28,Lakeside Family Medicine,Medical bills,44.26,HSA,From a payments file you uploaded,\r\n12,2025-05-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n13,2025-05-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n14,2025-05-14,Riverbend Cancer Center,Medical bills,18.71,HSA,From a payments file you uploaded,\r\n15,2025-05-25,Riverbend Cancer Center,Medical bills,21.00,HSA,From a payments file you uploaded,\r\n16,2025-06-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n17,2025-06-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n18,2025-06-12,Riverbend Cancer Center,Medical bills,20.43,HSA,From a payments file you uploaded,\r\n19,2025-06-14,Riverbend Cancer Center,Medical bills,27.97,HSA,From a payments file you uploaded,\r\n20,2025-06-23,Riverbend Cancer Center,Medical bills,16.35,HSA,From a payments file you uploaded,\r\n21,2025-06-24,Riverbend Cancer Center,Medical bills,36.83,HSA,From a payments file you uploaded,\r\n22,2025-07-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n23,2025-07-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n24,2025-07-07,Riverbend Cancer Center,Medical bills,33.61,HSA,From a payments file you uploaded,\r\n25,2025-07-11,Riverbend Cancer Center,Medical bills,21.51,HSA,From a payments file you uploaded,\r\n26,2025-07-12,Riverbend Cancer Center,Medical bills,41.83,HSA,From a payments file you uploaded,\r\n27,2025-07-14,Riverbend Cancer Center,Medical bills,12.15,HSA,From a payments file you uploaded,\r\n28,2025-07-18,Riverbend Cancer Center,Medical bills,40.88,HSA,From a payments file you uploaded,\r\n29,2025-07-24,Riverbend Cancer Center,Medical bills,22.74,HSA,From a payments file you uploaded,\r\n30,2025-08-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n31,2025-08-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n32,2025-08-05,Northfield General Hospital,Medical bills,3116.28,HSA,From a payments file you uploaded,\r\n33,2025-08-09,Riverbend Cancer Center,Medical bills,37.51,HSA,From a payments file you uploaded,\r\n34,2025-08-15,Riverbend Cancer Center,Medical bills,17.76,HSA,From a payments file you uploaded,\r\n35,2025-08-16,Riverbend Cancer Center,Medical bills,31.93,HSA,From a payments file you uploaded,\r\n36,2025-08-18,Riverbend Cancer Center,Medical bills,21.71,HSA,From a payments file you uploaded,\r\n37,2025-08-23,Riverbend Cancer Center,Medical bills,35.59,HSA,From a payments file you uploaded,\r\n38,2025-09-02,Corner Pharmacy,Pharmacy,15.00,HSA,From a Firefly III file you uploaded,\r\n39,2025-09-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n40,2025-09-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n41,2025-09-09,Riverbend Cancer Center,Medical bills,30.14,HSA,From a payments file you uploaded,\r\n42,2025-09-11,Riverbend Cancer Center,Medical bills,21.06,HSA,From a payments file you uploaded,\r\n43,2025-09-11,Riverbend Cancer Center,Medical bills,33.79,HSA,From a payments file you uploaded,\r\n44,2025-09-18,Riverbend Cancer Center,Medical bills,41.20,HSA,From a payments file you uploaded,\r\n45,2025-09-27,Riverbend Cancer Center,Medical bills,37.17,HSA,From a payments file you uploaded,\r\n46,2025-09-30,Riverbend Cancer Center,Medical bills,29.43,HSA,From a payments file you uploaded,\r\n47,2025-10-02,Corner Pharmacy,Pharmacy,15.00,HSA,From a Firefly III file you uploaded,\r\n48,2025-10-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n49,2025-10-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n50,2025-10-03,Riverbend Cancer Center,Medical bills,22.14,HSA,From a payments file you uploaded,\r\n51,2025-10-05,Riverbend Cancer Center,Medical bills,24.22,HSA,From a payments file you uploaded,\r\n52,2025-10-25,Riverbend Cancer Center,Medical bills,30.05,HSA,From a payments file you uploaded,\r\n53,2025-11-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n54,2025-11-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n55,2025-11-19,Riverbend Cancer Center,Medical bills,14.93,HSA,From a payments file you uploaded,\r\n56,2025-12-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n57,2025-12-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n58,2025-12-19,Riverbend Cancer Center,Medical bills,15.35,HSA,From a payments file you uploaded,\r\n",
+      "0600",
+      "2026-11-15T12:00:00"
+     ]
+    ]
+   }
+  },
+  {
+   "preview": {
+    "year": 2024,
+    "start": 1,
+    "label": "2024",
+    "from": "2024-01-01",
+    "to": "2024-12-31",
+    "total": 467.27,
+    "count": 6,
+    "care": 52.27,
+    "careCount": 2,
+    "premiums": 415.0,
+    "premiumCount": 4,
+    "receipts": 0,
+    "missing": 6
+   },
+   "filename": "sanguity-tax-year-2024.zip",
+   "zip": {
+    "entries": [
+     [
+      "summary.pdf",
+      {
+       "pdf": {
+        "title": "Payments for care and premiums, tax year 2024",
+        "producer": "Sanguity",
+        "pages": [
+         {
+          "size": [
+           0,
+           0,
+           612,
+           792
+          ],
+          "rotate": 0,
+          "content": [
+           "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2024) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2024 to Dec 31, 2024) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $52.27 in 2 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $415.00 in 4 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $467.27 in 6 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 6) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 634.00 Td (Paid with an HSA: $52.27 in 2 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 612.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 594.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 594.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 590.00 m 558.00 590.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 578.00 Td (Health insurance premiums) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 578.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 578.00 Td ($372.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 564.00 Td (Medical bills) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 564.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 564.00 Td ($52.27) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 550.00 Td (Dental insurance premiums) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 550.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 550.00 Td ($43.00) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 528.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 510.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 510.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 506.00 m 558.00 506.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 494.00 Td (Example Health Plan) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 494.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 494.00 Td ($372.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 480.00 Td (Lakeside Family Medicine) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 480.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 480.00 Td ($52.27) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 466.00 Td (Example Dental) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 466.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 466.00 Td ($43.00) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 442.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 430.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 418.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+          ],
+          "fonts": {
+           "/F1": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica",
+            "encoding": "/WinAnsiEncoding"
+           },
+           "/F2": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica-Bold",
+            "encoding": "/WinAnsiEncoding"
+           }
+          },
+          "images": {},
+          "links": []
+         }
+        ]
+       }
+      },
+      "0600",
+      "2026-11-15T12:00:00"
+     ],
+     [
+      "payments.csv",
+      "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2024-11-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n2,2024-11-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n3,2024-12-03,Example Dental,Dental insurance premiums,21.50,,From a payments file you uploaded,\r\n4,2024-12-03,Example Health Plan,Health insurance premiums,186.00,,From a payments file you uploaded,\r\n5,2024-12-26,Lakeside Family Medicine,Medical bills,19.44,HSA,From a payments file you uploaded,\r\n6,2024-12-29,Lakeside Family Medicine,Medical bills,32.83,HSA,From a payments file you uploaded,\r\n",
+      "0600",
+      "2026-11-15T12:00:00"
+     ]
+    ]
+   }
+  }
+ ]
+}

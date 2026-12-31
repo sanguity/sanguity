@@ -1,0 +1,43 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200006130830",
+    "Sodium",
+    "18,1 g/dL H",
+    "mmol/L",
+    "a, b; c"
+   ],
+   [
+    "2001-05-12",
+    "Hemoglobin",
+    "5.2 mg/dL",
+    "U/L",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "Dec 13th 2000",
+    "Platelet Count",
+    "7.0",
+    "",
+    "normal"
+   ],
+   [
+    "2001-10-01",
+    "CRP",
+    "",
+    "high",
+    ""
+   ],
+   [
+    "8 Apr 2002",
+    "CRP",
+    "12 H",
+    "ok",
+    "two lines"
+   ],
+   [
+    "04.04.2003 08:30",
+    "Kalium",
+    "18,1 g/dL H",
+    "high",
+    "a, b; c"
+   ],
+   [
+    "4 Jan 2004",
+    "",
+    ">200",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

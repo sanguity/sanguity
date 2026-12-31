@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    ">200",
+    "10",
+    "17"
+   ],
+   [
+    "28 Jul 2001",
+    "CRP",
+    "1O.2",
+    "3",
+    "5"
+   ],
+   [
+    "28 Jul 2001",
+    "CRP",
+    "1O.2",
+    "3",
+    "5"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ],
+   [
+    "31/31/2025",
+    "Platelet Count",
+    "0,500",
+    "",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

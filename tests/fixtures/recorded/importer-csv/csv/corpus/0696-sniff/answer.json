@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "11.03.00",
+    "Kalium",
+    "Positive",
+    "%",
+    "a, b; c"
+   ],
+   [
+    "28.05.2001",
+    "",
+    "Positive",
+    "",
+    "a, b; c"
+   ],
+   [
+    "2002-07-28",
+    "Creatinine",
+    "140",
+    "mIU/L",
+    "two lines"
+   ],
+   [
+    "2002-07-28",
+    "Creatinine",
+    "140",
+    "mIU/L",
+    "two lines"
+   ],
+   [
+    "2003-2-28",
+    "Zorb",
+    "<5",
+    "mg/dL",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

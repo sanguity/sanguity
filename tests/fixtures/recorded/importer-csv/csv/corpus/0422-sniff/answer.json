@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Zorb",
+    "4",
+    "abnormal",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2001-06-04 14h30",
+    "CRP",
+    "4",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "May 1, 2002",
+    "Kalium",
+    "negativ",
+    "min",
+    ""
+   ],
+   [
+    "2003-08-13",
+    "Sodium",
+    "0,500",
+    "normal",
+    "normal"
+   ],
+   [
+    "2003-08-13",
+    "Sodium",
+    "0,500",
+    "normal",
+    "normal"
+   ]
+  ],
+  "guess": {}
+ }
+}

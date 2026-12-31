@@ -1,0 +1,71 @@
+{
+ "years": [
+  {
+   "preview": {
+    "year": 2026,
+    "start": 1,
+    "label": "2026",
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "total": 1755.85,
+    "count": 8,
+    "care": 1755.85,
+    "careCount": 8,
+    "premiums": 0,
+    "premiumCount": 0,
+    "receipts": 0,
+    "missing": 8
+   },
+   "filename": "sanguity-tax-year-2026.zip",
+   "zip": {
+    "entries": [
+     [
+      "summary.pdf",
+      {
+       "pdf": {
+        "title": "Payments for care and premiums, tax year 2026",
+        "producer": "Sanguity",
+        "pages": [
+         {
+          "size": [
+           0,
+           0,
+           612,
+           792
+          ],
+          "rotate": 0,
+          "content": [
+           "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2026) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2026 to Dec 31, 2026) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $1,755.85 in 8 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $0.00 in 0 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $1,755.85 in 8 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 8) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 626.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 608.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 608.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 604.00 m 558.00 604.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 592.00 Td (Medical bills) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 592.00 Td (4) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 592.00 Td ($1,599.95) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 578.00 Td (Dental) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 578.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 578.00 Td ($125.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 564.00 Td (Vision) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 564.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 564.00 Td ($18.40) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 550.00 Td (Pharmacy) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 550.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 550.00 Td ($12.50) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 528.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 510.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 510.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 506.00 m 558.00 506.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 494.00 Td (MAPLE COURT RENTALS \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 494.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 494.00 Td ($1,450.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 480.00 Td (NORTHFIELD DENTAL \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 480.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 521.86 480.00 Td ($125.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 466.00 Td (HARBOR MARKET \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 466.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 466.00 Td ($86.20) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 452.00 Td (LAKESIDE CLINIC \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 452.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 452.00 Td ($40.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 438.00 Td (CAF\\311 ROS\\311 \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 438.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 438.00 Td ($23.75) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 424.00 Td (SUNRISE OPTICAL \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 424.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 424.00 Td ($18.40) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 410.00 Td (CORNER PHARMACY & GIFTS \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 410.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 410.00 Td ($12.50) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 386.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 374.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 362.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+          ],
+          "fonts": {
+           "/F1": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica",
+            "encoding": "/WinAnsiEncoding"
+           },
+           "/F2": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica-Bold",
+            "encoding": "/WinAnsiEncoding"
+           }
+          },
+          "images": {},
+          "links": []
+         }
+        ]
+       }
+      },
+      "0600",
+      "2026-11-15T12:00:00"
+     ],
+     [
+      "payments.csv",
+      "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-10-01,MAPLE COURT RENTALS (FICTIONAL),Medical bills,1450.00,,From an OFX or QFX file you uploaded,\r\n2,2026-10-02,LAKESIDE CLINIC (FICTIONAL),Medical bills,40.00,,From an OFX or QFX file you uploaded,\r\n3,2026-10-03,SUNRISE OPTICAL (FICTIONAL),Vision,18.40,,From an OFX or QFX file you uploaded,\r\n4,2026-10-05,HARBOR MARKET (FICTIONAL),Medical bills,86.20,,From an OFX or QFX file you uploaded,\r\n5,2026-10-05,NORTHFIELD DENTAL (FICTIONAL),Dental,95.00,,From an OFX or QFX file you uploaded,\r\n6,2026-10-25,CORNER PHARMACY & GIFTS (FICTIONAL),Pharmacy,12.50,,From an OFX or QFX file you uploaded,\r\n7,2026-11-03,CAF\u00c9 ROS\u00c9 (FICTIONAL),Medical bills,23.75,,From an OFX or QFX file you uploaded,\r\n8,2026-11-12,NORTHFIELD DENTAL (FICTIONAL),Dental,30.00,,From an OFX or QFX file you uploaded,\r\n",
+      "0600",
+      "2026-11-15T12:00:00"
+     ]
+    ]
+   }
+  }
+ ]
+}

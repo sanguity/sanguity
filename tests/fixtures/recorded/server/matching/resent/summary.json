@@ -1,0 +1,228 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [],
+  "visits": [
+   {
+    "date": "2025-04-01",
+    "title": "Made-up visit",
+    "sub": ""
+   },
+   {
+    "date": "2025-04-01",
+    "title": "Made-up visit, the other",
+    "sub": ""
+   }
+  ],
+  "labs": [
+   {
+    "name": "Made elsewhere",
+    "label": "Made elsewhere"
+   },
+   {
+    "name": "Made older",
+    "label": "Made older"
+   },
+   {
+    "name": "Made ranged",
+    "label": "Made ranged"
+   },
+   {
+    "name": "Made unchanged",
+    "label": "Made unchanged"
+   },
+   {
+    "name": "Made unsure",
+    "label": "Made unsure"
+   },
+   {
+    "name": "Made updated",
+    "label": "Made updated"
+   }
+  ],
+  "keyLabs": [],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   }
+  ],
+  "conditions": [
+   {
+    "name": "Made-up itch",
+    "status": "Active"
+   },
+   {
+    "name": "Made-up ache",
+    "status": "Resolved"
+   }
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2025-04-01",
+   "label": "Made-up visit"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 7,
+   "all": 7
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [],
+   "nka": "",
+   "nka_src": "",
+   "empty": "No allergies in the records."
+  },
+  "conditions": {
+   "current": [
+    {
+     "name": "Made-up itch",
+     "status": "Active",
+     "since": "2026-01-10",
+     "source": "",
+     "active": true
+    }
+   ],
+   "other": [
+    {
+     "name": "Made-up ache",
+     "status": "Resolved",
+     "since": "2026-01-10",
+     "source": "",
+     "active": false
+    }
+   ],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [
+   {
+    "name": "Made ranged",
+    "label": "Made ranged",
+    "value": "100",
+    "unit": "mg/dL",
+    "flag": "High",
+    "range": "70\u201399",
+    "date": "2026-02-07",
+    "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "out": 1,
+    "of": 1,
+    "key": false
+   }
+  ],
+  "no_range": [
+   6,
+   7
+  ],
+  "trends": [],
+  "medications": [
+   {
+    "name": "Fakeprol",
+    "instructions": "",
+    "since": "2026-01-10",
+    "source": ""
+   }
+  ],
+  "family": [],
+  "appointments": [],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "allergies": "As recorded; none listed doesn't mean none.",
+   "out_of_range": "(2 of 3): how many of the results since then were out of range. Each is judged against the range printed on its own report."
+  }
+ },
+ "fit": {
+  "pages": 1,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Apr 1, 2025 \\(Made-up visit\\)) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Allergies \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 664.00 Td (No allergies in the records.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 652.00 Td (As recorded; none listed doesn't mean none.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 632.00 Td (Conditions \\(2\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 627.00 m 566.00 627.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 614.00 Td (CONDITION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 614.00 Td (STATUS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 328.00 614.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 614.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 602.00 Td (Made-up itch) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 602.00 Td (Active) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 602.00 Td (Jan 10, 2026) Tj ET\nBT /F2 10 Tf 0.100 0.100 0.100 rg 46.00 587.00 Td (Not active, as recorded) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 573.00 Td (CONDITION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 573.00 Td (STATUS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 328.00 573.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 573.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 557.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 561.00 Td (Made-up ache) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 561.00 Td (Resolved) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 561.00 Td (Jan 10, 2026) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 546.00 Td (As the records list them, with the status each gives.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 526.00 Td (Out of range since Apr 1, 2025 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 521.00 m 566.00 521.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 508.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 188.00 508.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 260.00 508.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 302.00 508.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 508.00 Td (DATE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 464.00 508.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 470.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 496.00 Td (Made ranged) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 496.00 Td (100 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 496.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 496.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 496.00 Td (Feb 7, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 496.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 485.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 474.00 Td (patient portals\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 459.00 Td (\\(2 of 3\\): how many of the results since then were out of range. Each is judged against the range printed on its own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 439.00 Td (Trends since Apr 1, 2025 \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 434.00 m 566.00 434.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 421.00 Td (None of the key labs has results. Pick labs on the summary page, or set the key labs on the profile's page, under Dashboard.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 401.00 Td (Current medications \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 396.00 m 566.00 396.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 383.00 Td (MEDICATION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 228.00 383.00 Td (INSTRUCTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 378.00 383.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 444.00 383.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 367.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 371.00 Td (Fakeprol) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 378.00 371.00 Td (Jan 10, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 348.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 343.00 m 566.00 343.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 330.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 310.00 Td (Upcoming appointments \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 305.00 m 566.00 305.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 292.00 Td (No upcoming appointments in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 272.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 267.00 m 566.00 267.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 254.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 234.00 Td (Notes from the visit) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 229.00 m 566.00 229.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 210.00 m 566.00 210.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 188.00 m 566.00 188.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 166.00 m 566.00 166.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 144.00 m 566.00 144.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 122.00 m 566.00 122.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 100.00 m 566.00 100.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-11-16 14:05+01:00",
+    "Creatinine",
+    "18,1 g/dL H",
+    "low",
+    ""
+   ],
+   [
+    "14.09.2001 x",
+    "Zorb",
+    "1,250",
+    "H",
+    "a, b; c"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "01.02.03",
+    "Platelet Count",
+    "",
+    "low",
+    "normal"
+   ],
+   [
+    "",
+    "HGB",
+    "18,1 g/dL H",
+    "low",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

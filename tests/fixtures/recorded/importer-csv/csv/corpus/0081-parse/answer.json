@@ -1,0 +1,679 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-04-13T00:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:af0ebc48968d0d3e",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-04-13T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2000-04-13",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2002-12-04T07:05:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:27267c2eadd85b9f",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2002-12-04T07:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2002-12-04",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2003-12-28T08:30:00+00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e750559d67464580",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2003-12-28T08:30:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2003-12-28",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2004-10-12T14:05:00+01:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:0e0a93493ec9bde1",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2004-10-12T14:05:00+01:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2004-10-12",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2005-09-01T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d555971fc08299e6",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2005-09-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2005-09-01",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2006-06-12T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:1ef25fc121bac36c",
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2006-06-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2006-06-12",
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2007-04-07T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:3e15eee48a524baa",
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2007-04-07T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2007-04-07",
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2012-11-12T08:30:00+00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:4c7e48da8f61954f",
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2012-11-12T08:30:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2012-11-12",
+    "src": "CSV"
+   },
+   {
+    "id": 17,
+    "t": "2014-05-13T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b327f0f3d5da431d",
+    "hidden": 1
+   },
+   {
+    "id": 18,
+    "t": "2014-05-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2014-05-13",
+    "src": "CSV"
+   },
+   {
+    "id": 19,
+    "t": "2016-12-13T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:6c8541cf7bd26096",
+    "hidden": 1
+   },
+   {
+    "id": 20,
+    "t": "2016-12-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Glucose",
+    "key": "csv:labday:2016-12-13",
+    "src": "CSV"
+   },
+   {
+    "id": 21,
+    "t": "2020-10-04T07:05:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:a02134c43b4274eb",
+    "hidden": 1
+   },
+   {
+    "id": 22,
+    "t": "2020-10-04T07:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2020-10-04",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2000-04-13 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2002-12-04 07:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2003-12-28 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "1O.2",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2004-10-12 14:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "140",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2005-09-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "12 H",
+      "",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2006-06-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "1O.2",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2007-04-07",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "4",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2012-11-12 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "17": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2014-05-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "0,500",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "19": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2016-12-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "4.1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "20": {
+    "type": "labday",
+    "ids": [
+     19
+    ]
+   },
+   "21": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2020-10-04 07:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "22": {
+    "type": "labday",
+    "ids": [
+     21
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2007-04-07T12:00:00",
+      4,
+      null,
+      null,
+      "",
+      "4",
+      "CSV"
+     ],
+     [
+      "2020-10-04T07:05:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2014-05-13T12:00:00",
+      "0,500"
+     ]
+    ]
+   },
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2002-12-04T07:05:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2016-12-13T12:00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2005-09-01T12:00:00",
+      12,
+      null,
+      null,
+      "H",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2003-12-28T08:30:00+00:00",
+      "1O.2"
+     ]
+    ]
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|mg/dL",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-04-13T00:00:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb (no unit)",
+    "key": "csv:zorb (no unit)|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2004-10-12T14:05:00+01:00",
+      140,
+      null,
+      null,
+      "",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2006-06-12T12:00:00",
+      "1O.2"
+     ],
+     [
+      "2012-11-12T08:30:00+00:00",
+      "negativ"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  {
+   "~check": "l.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  },
+  "Left out 5 results that appeared twice (same test, date and value).",
+  "Skipped 7 rows with no test name: l.csv line 4, l.csv line 15, l.csv line 17, l.csv line 19, l.csv line 25 and 2 more.",
+  "Skipped 1 row repeating the column names: l.csv line 14.",
+  "Skipped 2 rows with no date: l.csv line 22, l.csv line 31.",
+  "Skipped 1 row with a comma in the value and no quote marks around it (\"4,1\"): l.csv line 35 ('0,500').",
+  "4 values aren't a number, so they were kept as a text result, not charted: l.csv line 6 ('1O.2'), l.csv line 10 ('1O.2'), l.csv line 11 ('1O.2'), l.csv line 20 ('negativ').",
+  "2 values couldn't be read as a number, so they were kept as text, not charted: l.csv line 23 ('0,500'), l.csv line 24 ('0,500')."
+ ],
+ "dates": {
+  "l.csv": {
+   "/": {
+    "sample": "04/07/07",
+    "items": [
+     "7 April 2007, month first",
+     "4 July 2007, day first"
+    ],
+    "n": 2,
+    "as": "month first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

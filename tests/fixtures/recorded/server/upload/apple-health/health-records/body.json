@@ -1,0 +1,125 @@
+{
+ "watch": {
+  "updated": "2026-11-15T12:00:00+00:00",
+  "tz": "UTC-0700",
+  "last_payload": "2025-06-02T08:00:00-07:00",
+  "source": "apple-health",
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2025-05-30",
+      3200
+     ],
+     [
+      "2025-05-31",
+      2100
+     ]
+    ]
+   },
+   {
+    "key": "weight",
+    "name": "Weight",
+    "unit": "lb",
+    "group": "Body",
+    "pts": [
+     [
+      "2025-05-31",
+      161.2
+     ]
+    ]
+   }
+  ],
+  "exercise": [
+   {
+    "key": "apple-health:workout:de7987f30488bd79",
+    "start": "2025-05-30T16:00:00+00:00",
+    "end": "2025-05-30T16:30:00+00:00",
+    "name": "Walking",
+    "kind": "walking",
+    "minutes": 30
+   }
+  ]
+ },
+ "left": [],
+ "page": {
+  "updated": "2026-11-15T12:00:00+00:00",
+  "tz": "UTC-0700",
+  "last_payload": "2025-06-02T08:00:00-07:00",
+  "source": "apple-health",
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2025-05-30",
+      3200
+     ],
+     [
+      "2025-05-31",
+      2100
+     ]
+    ]
+   },
+   {
+    "key": "weight",
+    "name": "Weight",
+    "unit": "lb",
+    "group": "Body",
+    "pts": [
+     [
+      "2025-05-31",
+      161.2
+     ]
+    ],
+    "conv": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  ],
+  "exercise": [
+   {
+    "key": "apple-health:workout:de7987f30488bd79",
+    "start": "2025-05-30T16:00:00+00:00",
+    "end": "2025-05-30T16:30:00+00:00",
+    "name": "Walking",
+    "kind": "walking",
+    "minutes": 30
+   }
+  ],
+  "hrZones": {
+   "basis": null,
+   "maxHr": null,
+   "workouts": false
+  }
+ },
+ "cycle": {
+  "status": {
+   "on": false,
+   "can_change": true,
+   "since": null,
+   "ready": false,
+   "deletion": null,
+   "spans": [],
+   "marks": [],
+   "count": 0,
+   "updated": null
+  },
+  "summary": [],
+  "export": null
+ },
+ "tables": null,
+ "growth": null,
+ "without tables": null
+}

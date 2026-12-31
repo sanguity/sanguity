@@ -1,0 +1,415 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "sanguity",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 6,
+     "bytes": 3270,
+     "manifest": [
+      {
+       "f": "1bcccea696762e6116c6e9c92d99bf35",
+       "p": "data.json",
+       "n": 555,
+       "z": "before-names.zip"
+      },
+      {
+       "f": "a8c74107e66cb0e4b2b3f4d58d82ca63",
+       "p": "settings.json",
+       "n": 37,
+       "z": "before-names.zip"
+      },
+      {
+       "f": "85c924c3597164c4a6058a00581a22b2",
+       "p": "documents/E1AoLeCEKrNyYhlf3jveAQ/letter-lin.pdf",
+       "n": 32,
+       "z": "before-names.zip"
+      },
+      {
+       "f": "fed8b6b8357e44cd3129903ac1d45597",
+       "p": "documents/VzYQQNsvt7eatSQRCmruzw/note.htm",
+       "n": 55,
+       "z": "before-names.zip"
+      },
+      {
+       "f": "39f3c3e693114351dcbed407e3e6b605",
+       "p": "documents/VzYQQNsvt7eatSQRCmruzw/note_files/a.png",
+       "n": 14,
+       "z": "before-names.zip"
+      },
+      {
+       "f": "1e029a8a3f415b024a146cf0d98a98e1",
+       "p": "README.txt",
+       "n": 2577,
+       "z": "before-names.zip"
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+     "content": {
+      "base64": "eyJpbXBvcnRzIjp7IjEiOnsibGFiZWwiOiJTYW5ndWl0eSBkYXRhIGZpbGUiLCJvcmlnaW4iOiJkYXRhc2V0IiwiZm9ybWF0Ijoic2FuZ3VpdHktZGF0YSIsImF0IjoxNzk3Mjc3NDc3LCJzeW5jZWQiOm51bGx9fSwiZXZlbnRzIjpbeyJpZCI6MSwidCI6IjIwMjYtMTAtMjZUMDk6MDA6MDAiLCJrIjoibGV0dGVyIiwidGl0bGUiOiJMZXR0ZXIgZnJvbSBEci4gTGluIChmaWN0aW9uYWwpIiwia2V5IjoiZjpsMSIsImltcCI6MX0seyJpZCI6MiwidCI6IjIwMjYtMTEtMDJUMTA6MDA6MDAiLCJrIjoidmlzaXQiLCJ0aXRsZSI6IlZpc2l0IG5vdGUgKGZpY3Rpb25hbCkiLCJrZXkiOiJmOnYxIiwiaW1wIjoxfV0sImRldGFpbHMiOnsiMSI6eyJ0eXBlIjoiZmlsZSIsInVybCI6ImRvY3VtZW50cy9FMUFvTGVDRUtyTnlZaGxmM2p2ZUFRL2xldHRlci1saW4ucGRmI3BhZ2U9MSIsImV4dCI6InBkZiJ9LCIyIjp7InR5cGUiOiJmaWxlIiwidXJsIjoiZG9jdW1lbnRzL1Z6WVFRTnN2dDdlYXRTUVJDbXJ1encvbm90ZS5odG0iLCJleHQiOiJodG0ifX0sImxhYnMiOltdLCJjb3N0cyI6W119"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/a8c74107e66cb0e4b2b3f4d58d82ca63",
+     "content": {
+      "base64": "ewogIl9mb3JtYXQiOiAic2FuZ3VpdHktc2V0dGluZ3MvMyIKfQ=="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/85c924c3597164c4a6058a00581a22b2",
+     "content": {
+      "base64": "JVBERi0xLjQgZmljdGlvbmFsIGxldHRlcgolJUVPRgo="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/fed8b6b8357e44cd3129903ac1d45597",
+     "content": {
+      "base64": "PHA+RmljdGlvbmFsIHZpc2l0IG5vdGU8L3A+PGltZyBzcmM9Im5vdGVfZmlsZXMvYS5wbmciPg=="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/39f3c3e693114351dcbed407e3e6b605",
+     "content": {
+      "base64": "iVBORyBmaWN0aW9uYWw="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/1e029a8a3f415b024a146cf0d98a98e1",
+     "content": {
+      "base64": "U2FuZ3VpdHkgZXhwb3J0OiBNaXJhIEV4YW1wbGUgKGZpY3Rpb25hbCkKRXhwb3J0ZWQgMjAyNi0xMi0xNCAwOTowMCBieSByb2Jpbi4KClRoaXMgZmlsZSBob2xkcyBzb21lb25lJ3MgaGVhbHRoIHJlY29yZHMuIEtlZXAgaXQgc29tZXdoZXJlIHByaXZhdGUsIGlkZWFsbHkgZW5jcnlwdGVkLCBhbmQgZGVsZXRlIGNvcGllcyB5b3UKbm8gbG9uZ2VyIG5lZWQuCgogIGRhdGEuanNvbiAgICAgICAgICB0aGUgcmVjb3JkcyBhcyB0aGV5IHdlcmUgaW1wb3J0ZWQgKDIgZG9jdW1lbnRzIGxpbmtlZCksIGhpZGRlbiBhbmQgbWVyZ2VkIG9uZXMgdG9vLAogICAgICAgICAgICAgICAgICAgICB3aXRoIHRoZSBjb3JyZWN0aW9ucyBtYWRlIHRvIHRoZW0gaW4gU2FuZ3VpdHkgKCJjb3JyZWN0aW9ucyI6IDAgZWRpdHMsIDAgc2FtZS1yZXN1bHQKICAgICAgICAgICAgICAgICAgICAgZGVjaXNpb25zLCAwIENvc3RzIG1hcmtzKSwgdGhlIGpvdXJuYWwgKCJqb3VybmFsIjogMCBlbnRyaWVzKSwKICAgICAgICAgICAgICAgICAgICAgdGhlIG1lZGljYXRpb24gbG9nICgiZG9zZXMiOiAwIGxvZ2dlZDsgYSBwaG9uZSdzIGFyZSBpbiB3YXRjaC9kYWlseS5qc29uKSBhbmQKICAgICAgICAgICAgICAgICAgICAgdGhlIG1lZGljYXRpb24gcmVtaW5kZXJzICgicmVtaW5kZXJzIjogMCkgYW5kIHRoZSBtZWRpY2F0aW9ucyBvZgogICAgICAgICAgICAgICAgICAgICB5b3VyIG93biBhbmQgeW91ciBjaGFuZ2VzIHRvIHRob3NlIG9mIHRoZSByZWNvcmRzICgibWVkRW50cmllcyI6IDApLAogICAgICAgICAgICAgICAgICAgICBhbmQgdGhlIHBsYW4geWVhcnMgYW5kIGJpbGxzIHR5cGVkIGluIG9uIENvc3RzICgiY29zdFBsYW5zIjogMCwKICAgICAgICAgICAgICAgICAgICAgImNvc3RCaWxscyI6IDA7IGEgYmlsbCdzIGZpbGUgaXMgYW1vbmcgdGhlIGRvY3VtZW50cyksCiAgICAgICAgICAgICAgICAgICAgIHRoZSBmYW1pbHkgaGlzdG9yeSBvZiB5b3VyIG93biBhbmQgdGhlIHJlY29yZHMnIHlvdSBoaWQgKCJmYW1pbHlFbnRyaWVzIjogMCksCiAgICAgICAgICAgICAgICAgICAgIHRoZSBpbnN1cmFuY2UgcGxhbnMgKCJpbnN1cmFuY2UiOiAwKSwKICAgICAgICAgICAgICAgICAgICAgdGhlIGZvbGxvdy11cHMgbm90ZWQgKCJmb2xsb3d1cHMiOiAwKSBhbmQgdGhlIHJlY29yZHMKICAgICAgICAgICAgICAgICAgICAgcmVxdWVzdHMgKCJyZXF1ZXN0cyI6IDApOyBkYXRhLmpzb24gYWxzbyBob2xkcyB0aGUgZG9jdW1lbnRzJwogICAgICAgICAgICAgICAgICAgICBjYXRhbG9ndWUgYW5kIHRhZ3MgKCJkb2NDYXRhbG9nIjogMCwgImRvY1RhZ3MiOiAwKQogIHNldHRpbmdzLmpzb24gICAgIHRoZSBwcm9maWxlJ3Mgc2V0dGluZ3MgKG5vbmUgc2V0OiBhbGwgYXQgdGhlaXIgZGVmYXVsdHMpCiAgZG9jdW1lbnRzLyAgICAgICAgIHRoZSBkb2N1bWVudHMsIG9uZSBmb2xkZXIgZWFjaAogIHdhdGNoL2RhaWx5Lmpzb24gICB3YXRjaCBhbmQgc2NhbGUgc3VtbWFyeSAobm9uZSkKICB1cGxvYWRzLyAgICAgICAgICAgdGhlIGZpbGVzIHVwbG9hZGVkIHRvIGltcG9ydCwgYXMgdGhleSB3ZXJlIHNlbnQgKHppcHMgdW5wYWNrZWQpOiAwIHVwbG9hZChzKQogICAgICAgICAgICAgICAgICAgICAoYW4gQXBwbGUgSGVhbHRoIGV4cG9ydCBhbW9uZyB0aGVtIHdpdGhvdXQgaXRzIGN5Y2xlIHJlY29yZHM6IHRoZXkgd2VyZW4ndCB0aWNrZWQgaW4pCgpUbyBsb2FkIGl0IGludG8gYSBTYW5ndWl0eSBpbnN0YWxsIChpbnRvIGFuIGVtcHR5IHByb2ZpbGUsIG9yIHJlcGxhY2luZyBvbmUncyByZWNvcmRzKToKICBweXRob24gLW0gc2VydmVyLm1hbmFnZSBjcmVhdGUtcHJvZmlsZSAiTmFtZSIgVVNFUk5BTUUgICAgICAocHJpbnRzIHRoZSBuZXcgcHJvZmlsZSdzIG51bWJlcikKICBweXRob24gLW0gc2VydmVyLm1hbmFnZSBpbXBvcnQgUFJPRklMRV9OVU1CRVIgL3BhdGgvdG8vdGhpcy56aXAKVGhhdCBicmluZ3MgYmFjayB0aGUgcmVjb3JkcywgdGhlIGNvcnJlY3Rpb25zIG1hZGUgdG8gdGhlbSAod2hpY2ggY2FuIHN0aWxsIGJlIHVuZG9uZSB0aGVyZSksIHRoZSBqb3VybmFsIGFuZCBpdHMKcGhvdG9zLCB0aGUgbWVkaWNhdGlvbiBsb2cgYW5kIHJlbWluZGVycywgdGhlIGluc3VyYW5jZSBjYXJkcywgdGhlIHNldHRpbmdzLCBkb2N1bWVudHMsIHdhdGNoIGRhdGEgYW5kIHVwbG9hZHMuIFVwbG9hZGVkIG9uIGEgcHJvZmlsZSdzCmltcG9ydCBwYWdlIGluc3RlYWQsIHRoZSByZWNvcmRzIHdpdGggdGhlaXIgZG9jdW1lbnRzLCBjb3JyZWN0aW9ucywgam91cm5hbCwgbWVkaWNhdGlvbiBsb2cgYW5kIHJlbWluZGVycyBhcmUgYWRkZWQKdG8gdGhhdCBwcm9maWxlJ3MuIE5laXRoZXIgYnJpbmdzIGJhY2sgdGhlIGFjdGl2aXR5IGxvZywgd2hvIHRoZSBwcm9maWxlIGlzIHNoYXJlZCB3aXRoLCBzaGFyZSBsaW5rcywgY2FsZW5kYXIKZmVlZHMsIGNvbm5lY3RlZCBzb3VyY2VzIGFuZCB0aGVpciBzaWduLWlucywgdGhlIHdhdGNoIHJlY2VpdmVyJ3Mga2V5LCBvciB3aGljaCBpbXBvcnQgZWFjaCByZWNvcmQgY2FtZSBmcm9tICh0aGV5CmFycml2ZSBhcyBvbmUgaW1wb3J0KS4K"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "sanguity",
+   "data": {
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "dataset",
+      "format": "sanguity-data",
+      "at": 1797277477,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-10-26T09:00:00",
+      "k": "letter",
+      "title": "Letter from Dr. Lin (fictional)",
+      "key": "f:l1"
+     },
+     {
+      "id": 2,
+      "t": "2026-11-02T10:00:00",
+      "k": "visit",
+      "title": "Visit note (fictional)",
+      "key": "f:v1"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "file",
+      "url": "documents/E1AoLeCEKrNyYhlf3jveAQ/letter-lin.pdf#page=1",
+      "ext": "pdf"
+     },
+     "2": {
+      "type": "file",
+      "url": "documents/VzYQQNsvt7eatSQRCmruzw/note.htm",
+      "ext": "htm"
+     }
+    },
+    "labs": [],
+    "costs": []
+   },
+   "watch": null,
+   "paths": [
+    "README.txt",
+    "data.json",
+    "documents/E1AoLeCEKrNyYhlf3jveAQ/letter-lin.pdf",
+    "documents/VzYQQNsvt7eatSQRCmruzw/note.htm",
+    "documents/VzYQQNsvt7eatSQRCmruzw/note_files/a.png",
+    "settings.json"
+   ],
+   "people": [
+    {
+     "name": "Mira Example (fictional)",
+     "born": ""
+    }
+   ]
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "letter": 1,
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 2
+    },
+    "range": {
+     "from": "2026-10-26",
+     "to": "2026-11-02"
+    },
+    "samples": {
+     "events": {
+      "letter": [
+       {
+        "t": "2026-10-26T09:00:00",
+        "title": "Letter from Dr. Lin (fictional)"
+       }
+      ],
+      "visit": [
+       {
+        "t": "2026-11-02T10:00:00",
+        "title": "Visit note (fictional)"
+       }
+      ]
+     },
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 2,
+     "kinds": {
+      "letter": 1,
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false,
+    "people": {
+     "text": [
+      "This upload says its records are of Mira Example (fictional)."
+     ],
+     "differs": false
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

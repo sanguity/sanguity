@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "No lab results could be read from the spreadsheet. Skipped 1 row with a comma in the value and no quote marks around it (\"4,1\"): l.csv line 4 ('1,250'). Skipped 1 row with no test name: l.csv line 5."
+ ]
+}

@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Jul 12, 2000",
+    "HGB",
+    "4",
+    "abnormal",
+    ""
+   ],
+   [
+    "2001/10/12",
+    "Hemoglobin",
+    "140",
+    "H",
+    ""
+   ],
+   [
+    "2002-03-12 14:05+01:00",
+    "Creatinine",
+    "",
+    "normal",
+    "two lines"
+   ],
+   [
+    "",
+    "HGB",
+    "0,500",
+    "normal",
+    "a, b; c"
+   ],
+   [
+    "200410040830",
+    "Glucose",
+    "5.2 mg/dL",
+    "normal",
+    "two lines"
+   ]
+  ],
+  "guess": {}
+ }
+}

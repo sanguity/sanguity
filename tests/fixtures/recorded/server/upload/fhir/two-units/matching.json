@@ -1,0 +1,861 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "fhir",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 972,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "Observation.ndjson",
+       "n": 972
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "eyJyZXNvdXJjZVR5cGUiOiJPYnNlcnZhdGlvbiIsImlkIjoidTEiLCJzdGF0dXMiOiJmaW5hbCIsImNhdGVnb3J5IjpbeyJjb2RpbmciOlt7ImNvZGUiOiJsYWJvcmF0b3J5In1dfV0sImNvZGUiOnsiY29kaW5nIjpbeyJzeXN0ZW0iOiJodHRwOi8vbG9pbmMub3JnIiwiY29kZSI6IjIzNDUtNyJ9XSwidGV4dCI6IkdsdWNvc2UifSwiZWZmZWN0aXZlRGF0ZVRpbWUiOiIyMDI1LTAyLTAzVDA4OjAwOjAwLTA2OjAwIiwidmFsdWVRdWFudGl0eSI6eyJ2YWx1ZSI6MTAxLCJ1bml0IjoibWcvZEwifSwicmVmZXJlbmNlUmFuZ2UiOlt7ImxvdyI6eyJ2YWx1ZSI6NzB9LCJoaWdoIjp7InZhbHVlIjo5OX19XX0KeyJyZXNvdXJjZVR5cGUiOiJPYnNlcnZhdGlvbiIsImlkIjoidTIiLCJzdGF0dXMiOiJmaW5hbCIsImNhdGVnb3J5IjpbeyJjb2RpbmciOlt7ImNvZGUiOiJsYWJvcmF0b3J5In1dfV0sImNvZGUiOnsiY29kaW5nIjpbeyJzeXN0ZW0iOiJodHRwOi8vbG9pbmMub3JnIiwiY29kZSI6IjIzNDUtNyJ9XSwidGV4dCI6IkdsdWNvc2UifSwiZWZmZWN0aXZlRGF0ZVRpbWUiOiIyMDI1LTA1LTA2VDA4OjAwOjAwLTA1OjAwIiwidmFsdWVRdWFudGl0eSI6eyJ2YWx1ZSI6NS40LCJ1bml0IjoibW1vbC9MIn0sInJlZmVyZW5jZVJhbmdlIjpbeyJsb3ciOnsidmFsdWUiOjMuOX0sImhpZ2giOnsidmFsdWUiOjUuNX19XX0KeyJyZXNvdXJjZVR5cGUiOiJPYnNlcnZhdGlvbiIsImlkIjoidTMiLCJzdGF0dXMiOiJmaW5hbCIsImNhdGVnb3J5IjpbeyJjb2RpbmciOlt7ImNvZGUiOiJsYWJvcmF0b3J5In1dfV0sImNvZGUiOnsiY29kaW5nIjpbeyJzeXN0ZW0iOiJodHRwOi8vbG9pbmMub3JnIiwiY29kZSI6IjIxNjAtMCJ9XSwidGV4dCI6IkNyZWF0aW5pbmUifSwiZWZmZWN0aXZlRGF0ZVRpbWUiOiIyMDI1LTA1LTA2VDA4OjAwOjAwLTA1OjAwIiwidmFsdWVRdWFudGl0eSI6eyJ2YWx1ZSI6MC45LCJ1bml0IjoibWcvZEwifX0K"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "fhir",
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 1,
+      "t": "2025-02-03T08:00:00-06:00",
+      "k": "labitem",
+      "title": "Lab results",
+      "sub": "Final",
+      "abn": 1,
+      "hidden": 1,
+      "key": "fhir:labitem:2025-02-03"
+     },
+     {
+      "id": 3,
+      "t": "2025-02-03T08:00:00-06:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "Lab results",
+      "abn": 1,
+      "key": "fhir:labday:2025-02-03"
+     },
+     {
+      "id": 2,
+      "t": "2025-05-06T08:00:00-05:00",
+      "k": "labitem",
+      "title": "Lab results",
+      "sub": "Final",
+      "hidden": 1,
+      "key": "fhir:labitem:2025-05-06"
+     },
+     {
+      "id": 4,
+      "t": "2025-05-06T08:00:00-05:00",
+      "k": "lab",
+      "title": "2 lab results",
+      "sub": "Lab results",
+      "key": "fhir:labday:2025-05-06"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "Lab results",
+      "name": "Lab results",
+      "collected": "2025-02-03 08:00",
+      "resulted": "2025-02-03",
+      "provider": "",
+      "status": "Final",
+      "specimen": "",
+      "lab": "",
+      "dx": [],
+      "rows": [
+       [
+        "Glucose",
+        "101",
+        "mg/dL",
+        "70 - 99",
+        "H"
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/u1"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "2": {
+      "type": "result",
+      "order": "Lab results",
+      "name": "Lab results",
+      "collected": "2025-05-06 08:00",
+      "resulted": "2025-05-06",
+      "provider": "",
+      "status": "Final",
+      "specimen": "",
+      "lab": "",
+      "dx": [],
+      "rows": [
+       [
+        "Glucose",
+        "5.4",
+        "mmol/L",
+        "3.9 - 5.5",
+        ""
+       ],
+       [
+        "Creatinine",
+        "0.9",
+        "mg/dL",
+        "",
+        ""
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/u2",
+       "fhir:Observation/u3"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "3": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "4": {
+      "type": "labday",
+      "ids": [
+       2
+      ]
+     }
+    },
+    "labs": [
+     {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "n": 1,
+      "loinc": "2160-0",
+      "key": "loinc:2160-0",
+      "pts": [
+       [
+        "2025-05-06T08:00:00-05:00",
+        0.9,
+        null,
+        null,
+        "",
+        "0.9",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": "mg/dL",
+      "panel": "",
+      "n": 1,
+      "loinc": "2345-7",
+      "key": "loinc:2345-7|mg/dL",
+      "pts": [
+       [
+        "2025-02-03T08:00:00-06:00",
+        101,
+        70,
+        99,
+        "H",
+        "101",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Glucose, Blood (mmol/L)",
+      "unit": "mmol/L",
+      "panel": "",
+      "n": 1,
+      "loinc": "2345-7",
+      "key": "loinc:2345-7|mmol/L",
+      "pts": [
+       [
+        "2025-05-06T08:00:00-05:00",
+        5.4,
+        3.9,
+        5.5,
+        "",
+        "5.4",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "upcoming": [],
+    "problems": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "watch": null,
+   "paths": [
+    "Observation.ndjson"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [
+     {
+      "ref": "s:2",
+      "name": "Glucose, Blood (mmol/L)",
+      "unit": "mmol/L",
+      "loinc": "2345-7",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Glucose, Blood",
+        "unit": "",
+        "reason": "same LOINC code (from Sanguity's list of tests; no unit to compare)",
+        "sure": true
+       }
+      ],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [
+     {
+      "ref": "u:2",
+      "of": [
+       2
+      ],
+      "kind": "split",
+      "test": "Glucose, Blood",
+      "name": "Glucose, Blood (mmol/L)",
+      "unit": "mmol/L",
+      "to_unit": "mg/dL",
+      "loinc": "2345-7",
+      "n": 1,
+      "exact": true,
+      "sure": true,
+      "may_alias": false,
+      "targets": [],
+      "apart": "Glucose, Blood (mmol/L)",
+      "new_chart": true,
+      "renames": false,
+      "moves": false
+     }
+    ],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket.payments": [],
+     "milestones": [],
+     "clinicWeights": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "lab": 2
+     },
+     "series": 3,
+     "results": 3,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-02-03",
+     "to": "2025-05-06"
+    },
+    "samples": {
+     "events": {
+      "lab": [
+       {
+        "t": "2025-05-06T08:00:00-05:00",
+        "title": "2 lab results"
+       },
+       {
+        "t": "2025-02-03T08:00:00-06:00",
+        "title": "1 lab result"
+       }
+      ]
+     },
+     "results": [
+      {
+       "t": "2025-05-06T08:00:00-05:00",
+       "name": "Creatinine",
+       "value": "0.9",
+       "unit": "mg/dL"
+      },
+      {
+       "t": "2025-05-06T08:00:00-05:00",
+       "name": "Glucose, Blood (mmol/L)",
+       "value": "5.4",
+       "unit": "mmol/L"
+      },
+      {
+       "t": "2025-02-03T08:00:00-06:00",
+       "name": "Glucose, Blood",
+       "value": "101",
+       "unit": "mg/dL"
+      }
+     ],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 2,
+     "kinds": {
+      "lab": 2
+     },
+     "series": 3,
+     "results": 3
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [
+     {
+      "ref": "u:2",
+      "kind": "split",
+      "test": "Glucose, Blood",
+      "name": "Glucose, Blood (mmol/L)",
+      "unit": "mmol/L",
+      "to_unit": "mg/dL",
+      "loinc": "2345-7",
+      "n": 1,
+      "exact": true,
+      "sure": true,
+      "may_alias": false,
+      "targets": [],
+      "apart": "Glucose, Blood (mmol/L)"
+     }
+    ],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": [],
+      "problems": [],
+      "outOfPocket.payments": [],
+      "milestones": [],
+      "clinicWeights": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-07-18 08:30",
+    "Platelet Count",
+    "4.1",
+    "%",
+    "(0-4)",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "15-Nov-02 8:15 PM",
+    "Zorb",
+    "negativ",
+    "x10^3/uL",
+    "13.5-17.5",
+    "normal"
+   ],
+   [
+    "13-Dec-03 8:15 PM",
+    "HGB",
+    "5.2 mg/dL",
+    "",
+    "",
+    "Critical High"
+   ],
+   [
+    "2005-08-01T08:30:00Z",
+    "",
+    ">200",
+    "",
+    "up to 40",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "9.11.2000",
+    "Creatinine",
+    "140",
+    "low",
+    "a, b; c"
+   ],
+   [
+    "1-Apr-01 8:15 PM",
+    "Sodium",
+    "1O.2",
+    "min",
+    ""
+   ],
+   [
+    "1-Apr-01 8:15 PM",
+    "Sodium",
+    "1O.2",
+    "min",
+    ""
+   ],
+   [
+    "200201010830",
+    "Platelet Count",
+    "4,1",
+    "normal",
+    "two lines"
+   ],
+   [
+    "2003-04-04 14:05+01:00",
+    "Creatinine",
+    "1O.2",
+    "high",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {}
+ }
+}

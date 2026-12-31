@@ -1,0 +1,40 @@
+{
+ "suggestions": [
+  {
+   "key": "7350b61bcfdac58d",
+   "section": "details",
+   "text": "Mar 1, 2006",
+   "from": "about",
+   "field": "dob",
+   "new": false
+  },
+  {
+   "key": "14d7b2b5ac490af5",
+   "section": "details",
+   "text": "9.3 kg (20 lb) on Sep 1, 2007",
+   "from": "records",
+   "field": "weight",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

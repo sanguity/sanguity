@@ -1,0 +1,185 @@
+{
+ "filename": "sanguity-fictional-20261115.zip",
+ "zip": {
+  "entries": [
+   [
+    "data.json",
+    "{\"upcoming\":[],\"problems\":[],\"clinicWeights\":[[\"2026-02-14T07:40:00-06:00\",162.5,\"Willowbrook Health System\"],[\"2026-03-08T20:30:00-05:00\",160.1,\"Willowbrook Health System\"]],\"imports\":{\"1\":{\"label\":\"Epic MyChart export\",\"origin\":\"upload\",\"format\":\"epic-mychart\",\"at\":1794744000,\"synced\":null}},\"events\":[{\"id\":1,\"t\":\"2026-02-14T07:30:00-06:00\",\"k\":\"visit\",\"title\":\"Outpatient visit\",\"sub\":\"Dr. Rowan Ellis \\u00b7 Willowbrook Hematology Clinic \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:1.2.840.114350.1.13.999.2.7.3.698084.8^4400123\",\"end\":\"2026-02-14T08:15:00-06:00\",\"ver\":{\"of\":\"2026-03-12\"},\"imp\":1},{\"id\":2,\"t\":\"2026-02-14T07:45:00-06:00\",\"k\":\"labitem\",\"title\":\"CBC w/ diff\",\"sub\":\"Dr. Rowan Ellis \\u00b7 Final \\u00b7 Office Visit \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:3ba9cbddd712ecce\",\"abn\":1,\"hidden\":1,\"imp\":1},{\"id\":3,\"t\":\"2026-02-14T07:45:00-06:00\",\"k\":\"lab\",\"title\":\"3 lab results \\u00b7 Willowbrook Health System\",\"sub\":\"CBC w/ diff\",\"key\":\"epic-mychart:labday:2026-02-14|Willowbrook Health System\",\"abn\":1,\"src\":\"Willowbrook Health System\",\"imp\":1},{\"id\":4,\"t\":\"2026-02-14T10:20:00-06:00\",\"k\":\"imaging\",\"title\":\"XR Chest 2 Views\",\"sub\":\"Dr. Rowan Ellis \\u00b7 Final \\u00b7 Office Visit \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:c679c018af788686\",\"imp\":1},{\"id\":5,\"t\":\"2026-02-14T12:00:00\",\"k\":\"document\",\"title\":\"Lab_Report\",\"sub\":\"PDF \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:document:documents/2026-02-14_Lab_Report.pdf\",\"ver\":{\"of\":\"2026-03-12\"},\"imp\":1},{\"id\":6,\"t\":\"2026-02-14T12:00:00\",\"k\":\"document\",\"title\":\"After_Visit_Summary\",\"sub\":\"HTML \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:document:documents/visit2/2026-02-14_After_Visit_Summary_2.html\",\"ver\":{\"of\":\"2026-03-12\"},\"imp\":1},{\"id\":7,\"t\":\"2026-02-15T08:00:00-06:00\",\"k\":\"message\",\"title\":\"Question about my white count\",\"sub\":\"2 messages \\u00b7 Dr. Rowan Ellis \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:d269ce01826fdf7c\",\"end\":\"2026-02-15T13:30:00-06:00\",\"imp\":1},{\"id\":8,\"t\":\"2026-02-20T12:00:00\",\"k\":\"letter\",\"title\":\"Insurance authorization: Bone marrow biopsy (AUTH-55120)\",\"sub\":\"Willowbrook Hematology\",\"key\":\"epic-mychart:h:ca6143a5e5dbd7a8\",\"imp\":1},{\"id\":9,\"t\":\"2026-03-01T09:00:00-06:00\",\"k\":\"appt_msg\",\"title\":\"Appointment reminder\",\"sub\":\"1 message \\u00b7 Jordan Pike, RN \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:650153fc75b00f93\",\"imp\":1},{\"id\":10,\"t\":\"2026-03-08T00:00:00\",\"k\":\"stay\",\"title\":\"Hospital stay \\u00b7 Willowbrook Health System\",\"sub\":\"Willowbrook Medical Center \\u00b7 3 nights\",\"key\":\"epic-mychart:h:d7f4d091efefa79c\",\"end\":\"2026-03-11T23:59:00\",\"imp\":1},{\"id\":11,\"t\":\"2026-03-08T20:15:00-05:00\",\"k\":\"visit\",\"title\":\"Hospital admission\",\"sub\":\"Dr. Rowan Ellis \\u00b7 Willowbrook Medical Center \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:1.2.840.114350.1.13.999.2.7.3.698084.8^4400188\",\"end\":\"2026-03-11T11:00:00-05:00\",\"ver\":{\"of\":\"2026-03-12\"},\"imp\":1},{\"id\":12,\"t\":\"2026-03-09T05:30:00-05:00\",\"k\":\"labitem\",\"title\":\"Basic metabolic panel\",\"sub\":\"Dr. Rowan Ellis \\u00b7 Final \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:d2bef630b5b38ab5\",\"abn\":2,\"hidden\":1,\"imp\":1},{\"id\":13,\"t\":\"2026-03-09T05:30:00-05:00\",\"k\":\"lab\",\"title\":\"3 lab results \\u00b7 Willowbrook Health System\",\"sub\":\"Basic metabolic panel\",\"key\":\"epic-mychart:labday:2026-03-09|Willowbrook Health System\",\"abn\":2,\"src\":\"Willowbrook Health System\",\"imp\":1},{\"id\":14,\"t\":\"2026-03-10T13:00:00-05:00\",\"k\":\"procedure\",\"title\":\"Bone marrow biopsy\",\"sub\":\"Dr. Rowan Ellis \\u00b7 Final \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:46e698bde35ada9c\",\"imp\":1},{\"id\":15,\"t\":\"2026-03-12T07:00:00-05:00\",\"k\":\"auto_msg\",\"title\":\"(no subject)\",\"sub\":\"1 message \\u00b7 Willowbrook MyChart \\u00b7 Willowbrook Health System\",\"key\":\"epic-mychart:h:73c6823374a0876a\",\"imp\":1}],\"details\":{\"1\":{\"type\":\"visit\",\"who\":\"Dr. Rowan Ellis\",\"where\":\"Willowbrook Hematology Clinic\",\"dx\":\"\",\"src\":\"Willowbrook Health System\",\"procs\":[],\"note\":\"Recorded as: Office Visit\"},\"2\":{\"type\":\"result\",\"order\":\"CBC w/ diff\",\"name\":\"CBC\",\"collected\":\"Feb 14, 2026 7:40 AM\",\"resulted\":\"Feb 14, 2026 9:02 AM\",\"provider\":\"Dr. Rowan Ellis\",\"status\":\"Final\",\"specimen\":\"Blood\",\"lab\":\"Willowbrook Central Lab\",\"dx\":[\"Fatigue\"],\"rows\":[[\"HGB\",\"13.1\",\"g/dL\",\"12.0 - 16.0\",\"\"],[\"WBC\",\"11.8\",\"x10E3/uL\",\"4.0 - 11.0\",\"H\"],[\"Sodium\",\"141\",\"mmol/L\",\"135 - 145\",\"\"]],\"report\":[],\"comments\":[\"White count a little high; recheck in a month.\"]},\"3\":{\"type\":\"labday\",\"ids\":[2]},\"4\":{\"type\":\"result\",\"order\":\"XR Chest 2 Views\",\"name\":\"XR Chest\",\"collected\":null,\"resulted\":null,\"provider\":\"Dr. Rowan Ellis\",\"status\":\"Final\",\"specimen\":null,\"lab\":null,\"dx\":[],\"rows\":[],\"report\":[[\"impression\",\"<p>No acute <b>cardiopulmonary</b> process.</p>\",1],[\"narrative\",\"Two views of the chest. Lungs are clear.\",0],[\"addendum\",\"{\\n \\\"text\\\": \\\"Compared with no prior study.\\\"\\n}\",0]],\"comments\":[]},\"5\":{\"type\":\"file\",\"url\":\"documents/TxN-jNe5-uGnevqz2Eudxg/2026-02-14 Lab Report.pdf\",\"ext\":\"pdf\"},\"6\":{\"type\":\"file\",\"url\":\"documents/eb0iFhbKX3AGCOypFT0ogg/fed8b6b8357e44cd3129903ac1d45597\",\"ext\":\"html\"},\"7\":{\"type\":\"conversation\",\"subject\":\"  Question about my white count \",\"messages\":[{\"t\":\"2026-02-15T08:00:00-06:00\",\"from\":\"You\",\"body\":\"Should I worry about the WBC?\",\"att\":[]},{\"t\":\"2026-02-15T13:30:00-06:00\",\"from\":\"Dr. Rowan Ellis\",\"body\":\"Mildly high; we'll recheck.\",\"att\":[]}]},\"8\":{\"type\":\"letter\",\"html\":\"<p>February 20, 2026</p>\\n<p>Dear Patient,</p>\\n<p>Your insurer has approved the following.</p>\\n<p>Procedures: 38221 (Custom) - Bone marrow biopsy</p>\\n<p>Authorization: AUTH-55120</p>\"},\"9\":{\"type\":\"conversation\",\"subject\":\"Appointment reminder\",\"messages\":[{\"t\":\"2026-03-01T09:00:00-06:00\",\"from\":\"Jordan Pike, RN\",\"body\":\"See you on March 9.\",\"att\":[\"directions.pdf\"]}]},\"10\":{\"type\":\"stay\",\"admit\":\"2026-03-08\",\"discharge\":\"2026-03-11\",\"where\":\"Willowbrook Medical Center\",\"how\":\"Visit list\"},\"11\":{\"type\":\"visit\",\"who\":\"Dr. Rowan Ellis\",\"where\":\"Willowbrook Medical Center\",\"dx\":\"\",\"src\":\"Willowbrook Health System\",\"procs\":[]},\"12\":{\"type\":\"result\",\"order\":\"Basic metabolic panel\",\"name\":\"BMP\",\"collected\":null,\"resulted\":null,\"provider\":\"Dr. Rowan Ellis\",\"status\":\"Final\",\"specimen\":null,\"lab\":null,\"dx\":[],\"rows\":[[\"Sodium\",\"132\",\"mmol/L\",\"135 - 145\",\"L\"],[\"Potassium (External)\",\"3.4\",\"mmol/L\",\"3.5 - 5.1\",\"L\"],[\"Potassium\",\"3.6\",\"mmol/L\",\"3.5 - 5.1\",\"\"]],\"report\":[],\"comments\":[]},\"13\":{\"type\":\"labday\",\"ids\":[12]},\"14\":{\"type\":\"result\",\"order\":\"Bone marrow biopsy\",\"name\":\"Procedure\",\"collected\":null,\"resulted\":null,\"provider\":\"Dr. Rowan Ellis\",\"status\":\"Final\",\"specimen\":null,\"lab\":null,\"dx\":[],\"rows\":[[\"Cellularity\",\"40%\",\"\",\"\",\"\"]],\"report\":[],\"comments\":[]},\"15\":{\"type\":\"conversation\",\"subject\":\"\",\"messages\":[{\"t\":\"2026-03-12T07:00:00-05:00\",\"from\":\"Willowbrook MyChart\",\"body\":\"<p>A new test result is available.</p>\",\"att\":[]}]}},\"labs\":[{\"name\":\"Potassium, Blood\",\"unit\":\"mmol/L\",\"panel\":\"Basic metabolic panel\",\"n\":2,\"loinc\":\"2823-3\",\"key\":\"loinc:2823-3\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-03-09T05:30:00-05:00\",3.4,3.5,5.1,\"L\",\"3.4\",\"EXT\"],[\"2026-03-09T05:30:00-05:00\",3.6,3.5,5.1,\"\",\"3.6\",\"Willowbrook Health System\"]]},{\"name\":\"Sodium, Blood\",\"unit\":\"mmol/L\",\"panel\":\"CBC w/ diff\",\"n\":2,\"loinc\":\"2951-2\",\"key\":\"loinc:2951-2\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-02-14T07:45:00-06:00\",141,135,145,\"\",\"141\",\"Willowbrook Health System\"],[\"2026-03-09T05:30:00-05:00\",132,135,145,\"L\",\"132\",\"Willowbrook Health System\"]]},{\"name\":\"Hemoglobin\",\"unit\":\"g/dL\",\"panel\":\"CBC w/ diff\",\"n\":1,\"loinc\":\"718-7\",\"key\":\"loinc:718-7\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-02-14T07:45:00-06:00\",13.1,12,16,\"\",\"13.1\",\"Willowbrook Health System\"]]},{\"name\":\"WBC\",\"unit\":\"x10E3/uL\",\"panel\":\"CBC w/ diff\",\"n\":1,\"loinc\":\"6690-2\",\"key\":\"loinc:6690-2\",\"txt\":[],\"imp\":1,\"pts\":[[\"2026-02-14T07:45:00-06:00\",11.8,4,11,\"H\",\"11.8\",\"Willowbrook Health System\"]]},{\"name\":\"Cellularity\",\"unit\":\"\",\"panel\":\"Bone marrow biopsy\",\"n\":0,\"key\":\"epic-mychart:name|cellularity\",\"txt\":[[\"2026-03-10T13:00:00-05:00\",\"40%\"]],\"imp\":1,\"pts\":[]}],\"costs\":[]}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "settings.json",
+    "{\n \"_format\": \"sanguity-settings/3\"\n}",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/TxN-jNe5-uGnevqz2Eudxg/2026-02-14 Lab Report.pdf",
+    {
+     "~bytes": [
+      35,
+      "2980c13d2c8c8a500489cfe4afd783317562cc3dbccc752911e2ef58f7b2e63e"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/eb0iFhbKX3AGCOypFT0ogg/fed8b6b8357e44cd3129903ac1d45597",
+    {
+     "~bytes": [
+      67,
+      "84ad5978b2986ae55073cce263fa40b9847a3c86cec3be928bd47591f95f818f"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/admissions.json",
+    {
+     "~bytes": [
+      129,
+      "fd0aba89d1d03fd04833e404e9bf83f464b5f74e5869bc26b12df907e25729fc"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/documents/2026-02-14_Lab_Report.pdf",
+    {
+     "~bytes": [
+      35,
+      "2980c13d2c8c8a500489cfe4afd783317562cc3dbccc752911e2ef58f7b2e63e"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/documents/README.txt",
+    {
+     "~bytes": [
+      56,
+      "da1782a4693b43541e1ca714764f84da225dc4edfa3b0cf58fa54bded32e357e"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+    {
+     "~bytes": [
+      67,
+      "84ad5978b2986ae55073cce263fa40b9847a3c86cec3be928bd47591f95f818f"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/letters/willowbrook_letters.json",
+    {
+     "~bytes": [
+      464,
+      "55bca1a6f1d292a701787ff9996f485e41b0acbd52636d52d84a00a744285001"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/messages/willowbrook_messages.json",
+    {
+     "~bytes": [
+      1059,
+      "36b3a03327be2defee401897556be7303729c606b84e3a0c5029ab0251956cba"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/messages/willowbrook_messages_long_conversations_full.json",
+    {
+     "~bytes": [
+      406,
+      "1750d715381d9b1c03b044f8837ee22554fd683a9df8c5a986513bb8f2651b63"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/test-results/willowbrook_test_results_raw.json",
+    {
+     "~bytes": [
+      4714,
+      "ba58a56e48c83f64a63dff455ec32fb9f47dadc224cbb28a1330f6b3d88f5a87"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/METADATA.XML",
+    {
+     "~bytes": [
+      97,
+      "99cf37f77ffd46300636788d0a027fe07e17ab0784f82d0153e8cf17293b91d3"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/DOC0001.XML",
+    {
+     "~bytes": [
+      1375,
+      "252d7bfa9caca798db79cfeb3a58a59717136cdaa6f18bf97bffa82882f79d8c"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/DOC0002.XML",
+    {
+     "~bytes": [
+      1379,
+      "1cfa146aef5b57451492e46d5a64948c3c6d79c0f57ab12b71555e63bbf39b5c"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "uploads/1/visit-records/willowbrook_visit_records/README.TXT",
+    {
+     "~bytes": [
+      44,
+      "77da8c2defa1d1d98c389c8ea72380facdbc1a7854e65fa96c6cfbbaa685809a"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "activity.json",
+    "[\n {\n  \"at\": 1794744000,\n  \"actor\": \"recorder\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"epic-mychart\",\n   \"counts\": {\n    \"events\": 13,\n    \"kinds\": {\n     \"appt_msg\": 1,\n     \"auto_msg\": 1,\n     \"document\": 2,\n     \"imaging\": 1,\n     \"lab\": 2,\n     \"letter\": 1,\n     \"message\": 1,\n     \"procedure\": 1,\n     \"stay\": 1,\n     \"visit\": 2\n    },\n    \"series\": 5,\n    \"results\": 7,\n    \"documents\": 2\n   },\n   \"job\": 1,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0\n  },\n  \"ip\": null\n }\n]",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity export: Fictional\nExported 2026-11-15 12:00 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\n  data.json          the records as they were imported (2 documents linked), hidden and merged ones too,\n                     with the corrections made to them in Sanguity (\"corrections\": 0 edits, 0 same-result\n                     decisions, 0 Costs marks, 0 Waiting for you answers, 0 spreadsheet column matches, 0 unit choices), the journal (\"journal\": 0 entries),\n                     the medication log (\"doses\": 0 logged; a phone's are in watch/daily.json) and\n                     the medication reminders (\"reminders\": 0) and the medications of\n                     your own and your changes to those of the records (\"medEntries\": 0),\n                     each medication's supply settings (\"supply\": 0),\n                     and the plan years and bills typed in on Costs (\"costPlans\": 0,\n                     \"costBills\": 0; a bill's file is among the documents),\n                     the family history of your own and the records' you hid (\"familyEntries\": 0),\n                     the insurance plans (\"insurance\": 0),\n                     the follow-ups noted (\"followups\": 0), the records\n                     requests (\"requests\": 0) and the appeals of claims and disputes of bills (\"appeals\":\n                     0); data.json also holds the documents'\n                     catalogue, tags and rules (\"docCatalog\": 0, \"docTags\": 0, \"docRules\": 0)\n                     and the links between documents and records (\"docLinks\": 0),\n                     and the visit preps with their shared questions and notes (\"prep\": 0)\n  prep/only-me.json  your own Only me questions and notes for visits, when you have any (no count here: this file stays\n                     in an upload of it, which other editors' Export everything holds)\n  settings.json     the profile's settings (none set: all at their defaults)\n  documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)\n  watch/daily.json   watch and scale summary (none)\n  uploads/           the files uploaded to import, as they were sent (zips unpacked): 1 upload(s)\n                     (an Apple Health export among them without its cycle records: they weren't ticked in)\n  activity.json      who opened, shared or changed this profile, and when\n\nTo load it into a Sanguity install (into an empty profile, or replacing one's records):\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\nIn Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\nIt asks before it replaces the records of a profile that has some.\nThat brings back the records, the corrections made to them (which can still be undone there), the journal and its\nphotos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's\nimport page instead, the records with their documents, corrections, journal, medication log and reminders are added\nto that profile's, visit prep's too (your Only me ones only for you), but not the settings, nor the watch data and home\nreadings. Neither brings back the activity log, who the profile is shared with, share links, calendar\nfeeds, connected sources and their sign-ins, the watch receiver's key, or which import each record came from (they\narrive as one import).\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ }
+}

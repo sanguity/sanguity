@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-10-01",
+    "Zorb",
+    "4.1",
+    "mmol/L",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2002-07-23",
+    "",
+    "7.0",
+    "K/uL",
+    ""
+   ],
+   [
+    "2003-07-11",
+    "Sodium",
+    "7.0",
+    "10^9/L",
+    ""
+   ],
+   [
+    "2003-07-11",
+    "Sodium",
+    "7.0",
+    "10^9/L",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

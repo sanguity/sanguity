@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200011010830",
+    "HGB",
+    "7.0",
+    "10^9/L",
+    "up to 40",
+    "N"
+   ],
+   [
+    "28.02.2001 8.15",
+    "CRP",
+    "1,250",
+    "x10E3/uL",
+    "adult 0-4",
+    "L"
+   ],
+   [
+    "June 11",
+    "2002",
+    "HGB",
+    "12 H",
+    "K/uL",
+    "3,5 - 5,1"
+   ],
+   [
+    "Date",
+    "Test",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ],
+   [
+    "01.03.2004 x",
+    "Kalium",
+    "negativ",
+    "fL",
+    "<100",
+    "N"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-09-28T08:30:00Z",
+    "Platelet Count",
+    "7.0",
+    "min",
+    ""
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "2003.5.28",
+    "Sodium",
+    "5.2 mg/dL",
+    "ok",
+    "two lines"
+   ],
+   [
+    "2004-5-9",
+    "Kalium",
+    "5.2 mg/dL",
+    "normal",
+    ""
+   ],
+   [
+    "2004-5-9",
+    "Kalium",
+    "5.2 mg/dL",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

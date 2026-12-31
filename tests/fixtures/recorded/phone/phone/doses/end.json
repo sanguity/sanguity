@@ -1,0 +1,244 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008760,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008820,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.delete",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008940,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "skipped"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.delete",
+     "status": "skipped"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797009060,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "late"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797009120,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.delete",
+     "status": "late"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797009180,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009240,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.delete",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009360,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 11,
+    "at": 1797009480,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.delete",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 12,
+    "at": 1797009600,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "med_doses": {
+  "new": [
+   {
+    "id": 4,
+    "profile_id": 1,
+    "body": {
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "t": "2026-12-11T12:06",
+     "status": "taken",
+     "note": "",
+     "slot": "18:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008760,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   },
+   {
+    "id": 9,
+    "profile_id": 1,
+    "body": {
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "t": "2026-12-11T12:20",
+     "status": "taken",
+     "note": "",
+     "slot": null,
+     "amount": null,
+     "unit": "",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009600,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008520"
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

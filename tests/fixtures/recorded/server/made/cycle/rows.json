@@ -1,0 +1,446 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "apple-health",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0,
+     "watch_days": 1,
+     "workouts": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "apple-health",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "apple-health",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0,
+     "watch_days": 1,
+     "workouts": 0
+    },
+    "range": {
+     "from": "2026-11-10",
+     "to": "2026-11-10"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "cycle": 13,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": "<data>/watch/profiles/1/daily.json",
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [],
+ "same_results": [],
+ "series": [],
+ "settings": [
+  {
+   "id": 1,
+   "key": "_watch.receiver",
+   "profile_id": 1,
+   "user_id": null,
+   "value": null,
+   "sealed": {
+    "secret": "MD5hzcS7hsPRxCcQPDRMQYnrLx571dR-RG_OwqPYEXM",
+    "slot": "1",
+    "created": 1794744000,
+    "by": 1
+   },
+   "changed": 1794744000,
+   "changed_by": 1
+  },
+  {
+   "id": 2,
+   "key": "_cycle",
+   "profile_id": 1,
+   "user_id": null,
+   "value": null,
+   "sealed": {
+    "on": true,
+    "changed": 1794744000,
+    "by": 1,
+    "since": 1794744000
+   },
+   "changed": 1794744000,
+   "changed_by": 1
+  }
+ ],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 5652,
+   "manifest": [
+    {
+     "f": "822ce47ca8c74107e66cb0e4b2b3f4d5",
+     "p": "export.xml",
+     "n": 5652
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 4,
+   "bytes": 585,
+   "manifest": [
+    {
+     "f": "f74ac6f3aa202f4ad9892fed75598005",
+     "p": "README.txt",
+     "n": 31
+    },
+    {
+     "f": "0adc3ebef6822b55d46d44e5a833b3b8",
+     "p": "cycle/cycle.json",
+     "n": 86
+    },
+    {
+     "f": "59340f6cf6c1f9810d387dd45ce301e9",
+     "p": "data.json",
+     "n": 197
+    },
+    {
+     "f": "681c34f9c424eae11631d67fdf64a0d8",
+     "p": "prep/only-me.json",
+     "n": 271
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/822ce47ca8c74107e66cb0e4b2b3f4d5",
+   "content": {
+    "base64": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPEhlYWx0aERhdGEgbG9jYWxlPSJlbl9VUyI+CiA8RXhwb3J0RGF0ZSB2YWx1ZT0iMjAyNi0xMS0xNCAwOTowMDowMCArMDAwMCIvPgogPFJlY29yZCB0eXBlPSJIS1F1YW50aXR5VHlwZUlkZW50aWZpZXJTdGVwQ291bnQiIHNvdXJjZU5hbWU9Ik1hZGUgUGhvbmUiIHVuaXQ9ImNvdW50IiBzdGFydERhdGU9IjIwMjYtMTEtMTAgMDg6MDA6MDAgKzAwMDAiIGVuZERhdGU9IjIwMjYtMTEtMTAgMDg6MDA6MDAgKzAwMDAiIHZhbHVlPSI0MjAwIj48L1JlY29yZD4KIDxSZWNvcmQgdHlwZT0iSEtDYXRlZ29yeVR5cGVJZGVudGlmaWVyTWVuc3RydWFsRmxvdyIgc291cmNlTmFtZT0iTWFkZSBQaG9uZSIgc3RhcnREYXRlPSIyMDI2LTA5LTAzIDA4OjAwOjAwICswMDAwIiBlbmREYXRlPSIyMDI2LTA5LTAzIDA4OjAwOjAwICswMDAwIiB2YWx1ZT0iSEtDYXRlZ29yeVZhbHVlTWVuc3RydWFsRmxvd01lZGl1bSI+PE1ldGFkYXRhRW50cnkga2V5PSJIS01lbnN0cnVhbEN5Y2xlU3RhcnQiIHZhbHVlPSIxIi8+PC9SZWNvcmQ+CiA8UmVjb3JkIHR5cGU9IkhLQ2F0ZWdvcnlUeXBlSWRlbnRpZmllck1lbnN0cnVhbEZsb3ciIHNvdXJjZU5hbWU9Ik1hZGUgUGhvbmUiIHN0YXJ0RGF0ZT0iMjAyNi0wOS0wNCAwODowMDowMCArMDAwMCIgZW5kRGF0ZT0iMjAyNi0wOS0wNCAwODowMDowMCArMDAwMCIgdmFsdWU9IkhLQ2F0ZWdvcnlWYWx1ZU1lbnN0cnVhbEZsb3dNZWRpdW0iPjwvUmVjb3JkPgogPFJlY29yZCB0eXBlPSJIS0NhdGVnb3J5VHlwZUlkZW50aWZpZXJNZW5zdHJ1YWxGbG93IiBzb3VyY2VOYW1lPSJNYWRlIFBob25lIiBzdGFydERhdGU9IjIwMjYtMDktMDUgMDg6MDA6MDAgKzAwMDAiIGVuZERhdGU9IjIwMjYtMDktMDUgMDg6MDA6MDAgKzAwMDAiIHZhbHVlPSJIS0NhdGVnb3J5VmFsdWVNZW5zdHJ1YWxGbG93TWVkaXVtIj48L1JlY29yZD4KIDxSZWNvcmQgdHlwZT0iSEtDYXRlZ29yeVR5cGVJZGVudGlmaWVyTWVuc3RydWFsRmxvdyIgc291cmNlTmFtZT0iTWFkZSBQaG9uZSIgc3RhcnREYXRlPSIyMDI2LTEwLTAxIDA4OjAwOjAwICswMDAwIiBlbmREYXRlPSIyMDI2LTEwLTAxIDA4OjAwOjAwICswMDAwIiB2YWx1ZT0iSEtDYXRlZ29yeVZhbHVlTWVuc3RydWFsRmxvd01lZGl1bSI+PE1ldGFkYXRhRW50cnkga2V5PSJIS01lbnN0cnVhbEN5Y2xlU3RhcnQiIHZhbHVlPSIxIi8+PC9SZWNvcmQ+CiA8UmVjb3JkIHR5cGU9IkhLQ2F0ZWdvcnlUeXBlSWRlbnRpZmllck1lbnN0cnVhbEZsb3ciIHNvdXJjZU5hbWU9Ik1hZGUgUGhvbmUiIHN0YXJ0RGF0ZT0iMjAyNi0xMC0wMiAwODowMDowMCArMDAwMCIgZW5kRGF0ZT0iMjAyNi0xMC0wMiAwODowMDowMCArMDAwMCIgdmFsdWU9IkhLQ2F0ZWdvcnlWYWx1ZU1lbnN0cnVhbEZsb3dNZWRpdW0iPjwvUmVjb3JkPgogPFJlY29yZCB0eXBlPSJIS0NhdGVnb3J5VHlwZUlkZW50aWZpZXJNZW5zdHJ1YWxGbG93IiBzb3VyY2VOYW1lPSJNYWRlIFBob25lIiBzdGFydERhdGU9IjIwMjYtMTAtMDMgMDg6MDA6MDAgKzAwMDAiIGVuZERhdGU9IjIwMjYtMTAtMDMgMDg6MDA6MDAgKzAwMDAiIHZhbHVlPSJIS0NhdGVnb3J5VmFsdWVNZW5zdHJ1YWxGbG93TWVkaXVtIj48L1JlY29yZD4KIDxSZWNvcmQgdHlwZT0iSEtDYXRlZ29yeVR5cGVJZGVudGlmaWVyTWVuc3RydWFsRmxvdyIgc291cmNlTmFtZT0iTWFkZSBQaG9uZSIgc3RhcnREYXRlPSIyMDI2LTEwLTA0IDA4OjAwOjAwICswMDAwIiBlbmREYXRlPSIyMDI2LTEwLTA0IDA4OjAwOjAwICswMDAwIiB2YWx1ZT0iSEtDYXRlZ29yeVZhbHVlTWVuc3RydWFsRmxvd01lZGl1bSI+PC9SZWNvcmQ+CiA8UmVjb3JkIHR5cGU9IkhLQ2F0ZWdvcnlUeXBlSWRlbnRpZmllck1lbnN0cnVhbEZsb3ciIHNvdXJjZU5hbWU9Ik1hZGUgUGhvbmUiIHN0YXJ0RGF0ZT0iMjAyNi0xMC0yOSAwODowMDowMCArMDAwMCIgZW5kRGF0ZT0iMjAyNi0xMC0yOSAwODowMDowMCArMDAwMCIgdmFsdWU9IkhLQ2F0ZWdvcnlWYWx1ZU1lbnN0cnVhbEZsb3dNZWRpdW0iPjxNZXRhZGF0YUVudHJ5IGtleT0iSEtNZW5zdHJ1YWxDeWNsZVN0YXJ0IiB2YWx1ZT0iMSIvPjwvUmVjb3JkPgogPFJlY29yZCB0eXBlPSJIS0NhdGVnb3J5VHlwZUlkZW50aWZpZXJNZW5zdHJ1YWxGbG93IiBzb3VyY2VOYW1lPSJNYWRlIFBob25lIiBzdGFydERhdGU9IjIwMjYtMTAtMzAgMDg6MDA6MDAgKzAwMDAiIGVuZERhdGU9IjIwMjYtMTAtMzAgMDg6MDA6MDAgKzAwMDAiIHZhbHVlPSJIS0NhdGVnb3J5VmFsdWVNZW5zdHJ1YWxGbG93TWVkaXVtIj48L1JlY29yZD4KIDxSZWNvcmQgdHlwZT0iSEtDYXRlZ29yeVR5cGVJZGVudGlmaWVyTWVuc3RydWFsRmxvdyIgc291cmNlTmFtZT0iTWFkZSBQaG9uZSIgc3RhcnREYXRlPSIyMDI2LTEwLTMxIDA4OjAwOjAwICswMDAwIiBlbmREYXRlPSIyMDI2LTEwLTMxIDA4OjAwOjAwICswMDAwIiB2YWx1ZT0iSEtDYXRlZ29yeVZhbHVlTWVuc3RydWFsRmxvd01lZGl1bSI+PC9SZWNvcmQ+CiA8UmVjb3JkIHR5cGU9IkhLQ2F0ZWdvcnlUeXBlSWRlbnRpZmllck92dWxhdGlvblRlc3RSZXN1bHQiIHNvdXJjZU5hbWU9Ik1hZGUgUGhvbmUiIHN0YXJ0RGF0ZT0iMjAyNi0xMS0xMSAwODowMDowMCArMDAwMCIgZW5kRGF0ZT0iMjAyNi0xMS0xMSAwODowMDowMCArMDAwMCIgdmFsdWU9IkhLQ2F0ZWdvcnlWYWx1ZU92dWxhdGlvblRlc3RSZXN1bHRMdXRlaW5pemluZ0hvcm1vbmVTdXJnZSI+PC9SZWNvcmQ+CiA8UmVjb3JkIHR5cGU9IkhLQ2F0ZWdvcnlUeXBlSWRlbnRpZmllckNlcnZpY2FsTXVjdXNRdWFsaXR5IiBzb3VyY2VOYW1lPSJNYWRlIFBob25lIiBzdGFydERhdGU9IjIwMjYtMTEtMTIgMDg6MDA6MDAgKzAwMDAiIGVuZERhdGU9IjIwMjYtMTEtMTIgMDg6MDA6MDAgKzAwMDAiIHZhbHVlPSJIS0NhdGVnb3J5VmFsdWVDZXJ2aWNhbE11Y3VzUXVhbGl0eUVnZ1doaXRlIj48L1JlY29yZD4KIDxSZWNvcmQgdHlwZT0iSEtDYXRlZ29yeVR5cGVJZGVudGlmaWVySW50ZXJtZW5zdHJ1YWxCbGVlZGluZyIgc291cmNlTmFtZT0iTWFkZSBQaG9uZSIgc3RhcnREYXRlPSIyMDI2LTExLTEzIDA4OjAwOjAwICswMDAwIiBlbmREYXRlPSIyMDI2LTExLTEzIDA4OjAwOjAwICswMDAwIiB2YWx1ZT0iSEtDYXRlZ29yeVZhbHVlTm90QXBwbGljYWJsZSI+PC9SZWNvcmQ+CiA8UmVjb3JkIHR5cGU9IkhLUXVhbnRpdHlUeXBlSWRlbnRpZmllckJhc2FsQm9keVRlbXBlcmF0dXJlIiBzb3VyY2VOYW1lPSJNYWRlIFBob25lIiB1bml0PSJkZWdDIiBzdGFydERhdGU9IjIwMjYtMTEtMTIgMDg6MDA6MDAgKzAwMDAiIGVuZERhdGU9IjIwMjYtMTEtMTIgMDg6MDA6MDAgKzAwMDAiIHZhbHVlPSIzNi42Ij48L1JlY29yZD4KIDxSZWNvcmQgdHlwZT0iSEtDYXRlZ29yeVR5cGVJZGVudGlmaWVyUHJlZ25hbmN5IiBzb3VyY2VOYW1lPSJNYWRlIFBob25lIiBzdGFydERhdGU9IjIwMjYtMDEtMTAgMDg6MDA6MDAgKzAwMDAiIGVuZERhdGU9IjIwMjYtMDEtMTAgMDg6MDA6MDAgKzAwMDAiIHZhbHVlPSJIS0NhdGVnb3J5VmFsdWVOb3RBcHBsaWNhYmxlIj48L1JlY29yZD4KIDxSZWNvcmQgdHlwZT0iSEtDYXRlZ29yeVR5cGVJZGVudGlmaWVyUHJlZ25hbmN5VGVzdFJlc3VsdCIgc291cmNlTmFtZT0iTWFkZSBQaG9uZSIgc3RhcnREYXRlPSIyMDI2LTAxLTEwIDA4OjAwOjAwICswMDAwIiBlbmREYXRlPSIyMDI2LTAxLTEwIDA4OjAwOjAwICswMDAwIiB2YWx1ZT0iSEtDYXRlZ29yeVZhbHVlTm90QXBwbGljYWJsZSI+PC9SZWNvcmQ+CiA8UmVjb3JkIHR5cGU9IkhLQ2F0ZWdvcnlUeXBlSWRlbnRpZmllckNvbnRyYWNlcHRpdmUiIHNvdXJjZU5hbWU9Ik1hZGUgUGhvbmUiIHN0YXJ0RGF0ZT0iMjAyNi0wMS0xMCAwODowMDowMCArMDAwMCIgZW5kRGF0ZT0iMjAyNi0wMS0xMCAwODowMDowMCArMDAwMCIgdmFsdWU9IkhLQ2F0ZWdvcnlWYWx1ZU5vdEFwcGxpY2FibGUiPjwvUmVjb3JkPgogPFJlY29yZCB0eXBlPSJIS0NhdGVnb3J5VHlwZUlkZW50aWZpZXJMYWN0YXRpb24iIHNvdXJjZU5hbWU9Ik1hZGUgUGhvbmUiIHN0YXJ0RGF0ZT0iMjAyNi0wMS0xMCAwODowMDowMCArMDAwMCIgZW5kRGF0ZT0iMjAyNi0wMS0xMCAwODowMDowMCArMDAwMCIgdmFsdWU9IkhLQ2F0ZWdvcnlWYWx1ZU5vdEFwcGxpY2FibGUiPjwvUmVjb3JkPgogPFJlY29yZCB0eXBlPSJIS0NhdGVnb3J5VHlwZUlkZW50aWZpZXJQcm9nZXN0ZXJvbmVUZXN0UmVzdWx0IiBzb3VyY2VOYW1lPSJNYWRlIFBob25lIiBzdGFydERhdGU9IjIwMjYtMDEtMTAgMDg6MDA6MDAgKzAwMDAiIGVuZERhdGU9IjIwMjYtMDEtMTAgMDg6MDA6MDAgKzAwMDAiIHZhbHVlPSJIS0NhdGVnb3J5VmFsdWVOb3RBcHBsaWNhYmxlIj48L1JlY29yZD4KIDxSZWNvcmQgdHlwZT0iSEtDYXRlZ29yeVR5cGVJZGVudGlmaWVySXJyZWd1bGFyTWVuc3RydWFsQ3ljbGVzIiBzb3VyY2VOYW1lPSJNYWRlIFBob25lIiBzdGFydERhdGU9IjIwMjYtMDEtMTAgMDg6MDA6MDAgKzAwMDAiIGVuZERhdGU9IjIwMjYtMDEtMTAgMDg6MDA6MDAgKzAwMDAiIHZhbHVlPSJIS0NhdGVnb3J5VmFsdWVOb3RBcHBsaWNhYmxlIj48L1JlY29yZD4KIDxSZWNvcmQgdHlwZT0iSEtDYXRlZ29yeVR5cGVJZGVudGlmaWVySW5mcmVxdWVudE1lbnN0cnVhbEN5Y2xlcyIgc291cmNlTmFtZT0iTWFkZSBQaG9uZSIgc3RhcnREYXRlPSIyMDI2LTAxLTEwIDA4OjAwOjAwICswMDAwIiBlbmREYXRlPSIyMDI2LTAxLTEwIDA4OjAwOjAwICswMDAwIiB2YWx1ZT0iSEtDYXRlZ29yeVZhbHVlTm90QXBwbGljYWJsZSI+PC9SZWNvcmQ+CiA8UmVjb3JkIHR5cGU9IkhLQ2F0ZWdvcnlUeXBlSWRlbnRpZmllclByb2xvbmdlZE1lbnN0cnVhbFBlcmlvZHMiIHNvdXJjZU5hbWU9Ik1hZGUgUGhvbmUiIHN0YXJ0RGF0ZT0iMjAyNi0wMS0xMCAwODowMDowMCArMDAwMCIgZW5kRGF0ZT0iMjAyNi0wMS0xMCAwODowMDowMCArMDAwMCIgdmFsdWU9IkhLQ2F0ZWdvcnlWYWx1ZU5vdEFwcGxpY2FibGUiPjwvUmVjb3JkPgogPFJlY29yZCB0eXBlPSJIS0NhdGVnb3J5VHlwZUlkZW50aWZpZXJQZXJzaXN0ZW50SW50ZXJtZW5zdHJ1YWxCbGVlZGluZyIgc291cmNlTmFtZT0iTWFkZSBQaG9uZSIgc3RhcnREYXRlPSIyMDI2LTAxLTEwIDA4OjAwOjAwICswMDAwIiBlbmREYXRlPSIyMDI2LTAxLTEwIDA4OjAwOjAwICswMDAwIiB2YWx1ZT0iSEtDYXRlZ29yeVZhbHVlTm90QXBwbGljYWJsZSI+PC9SZWNvcmQ+CiA8UmVjb3JkIHR5cGU9IkhLQ2F0ZWdvcnlUeXBlSWRlbnRpZmllckJsZWVkaW5nRHVyaW5nUHJlZ25hbmN5IiBzb3VyY2VOYW1lPSJNYWRlIFBob25lIiBzdGFydERhdGU9IjIwMjYtMDEtMTAgMDg6MDA6MDAgKzAwMDAiIGVuZERhdGU9IjIwMjYtMDEtMTAgMDg6MDA6MDAgKzAwMDAiIHZhbHVlPSJIS0NhdGVnb3J5VmFsdWVOb3RBcHBsaWNhYmxlIj48L1JlY29yZD4KIDxSZWNvcmQgdHlwZT0iSEtDYXRlZ29yeVR5cGVJZGVudGlmaWVyQmxlZWRpbmdBZnRlclByZWduYW5jeSIgc291cmNlTmFtZT0iTWFkZSBQaG9uZSIgc3RhcnREYXRlPSIyMDI2LTAxLTEwIDA4OjAwOjAwICswMDAwIiBlbmREYXRlPSIyMDI2LTAxLTEwIDA4OjAwOjAwICswMDAwIiB2YWx1ZT0iSEtDYXRlZ29yeVZhbHVlTm90QXBwbGljYWJsZSI+PC9SZWNvcmQ+CjwvSGVhbHRoRGF0YT4K"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/2/f74ac6f3aa202f4ad9892fed75598005",
+   "content": {
+    "base64": "U2FuZ3VpdHkgZXhwb3J0OiBhIG1hZGUtdXAgb25lCg=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/2/0adc3ebef6822b55d46d44e5a833b3b8",
+   "content": {
+    "base64": "eyJub3RlIjogIk1hZGUtdXAiLCAic3BhbnMiOiBbXSwgIm1hcmtzIjogW3siZGF5IjogIjIwMjYtMDEtMDIiLCAia2luZCI6ICJzcG90dGluZyJ9XX0="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/2/59340f6cf6c1f9810d387dd45ce301e9",
+   "content": {
+    "base64": "eyJidWlsdCI6ICIyMDI2LTExLTE0VDA5OjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJNYWRlLXVwIiwgImRldGFpbHMiOiB7fSwgImxhYnMiOiBbXSwgImV2ZW50cyI6IFt7ImlkIjogMSwgInQiOiAiMjAyNi0wMi0wMVQxMDowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkEgbWFkZS11cCBsb2FkZWQgdmlzaXQiLCAic3ViIjogIiJ9XX0="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/2/681c34f9c424eae11631d67fdf64a0d8",
+   "content": {
+    "base64": "W3siYXBwdF9pZGVudCI6IG51bGwsICJpdGVtcyI6IFt7ImlkIjogMSwgImtpbmQiOiAicXVlc3Rpb24iLCAidGV4dCI6ICJBbiB1cGxvYWRlZCBPbmx5IG1lIHF1ZXN0aW9uIiwgInJlZiI6IG51bGwsICJzdGF0ZSI6ICJvcGVuIiwgImFuc3dlciI6ICIiLCAiZm9sbG93dXAiOiBudWxsLCAiY2FycmllZF9mcm9tIjogbnVsbCwgImJ5IjogInNvbWVvbmUiLCAiYXQiOiAxNzkwMDAwMDAwLCAiY2hhbmdlZCI6IDE3OTAwMDAwMDAsICJjaGFuZ2VkX2J5IjogInNvbWVvbmUifV19XQ=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/watch/apple-health.json",
+   "content": {
+    "updated": "2026-11-15T12:00:00+00:00",
+    "tz": "UTC+0000",
+    "last_payload": "2026-11-14T09:00:00+00:00",
+    "source": "apple-health",
+    "metrics": [
+     {
+      "key": "steps",
+      "name": "Steps",
+      "unit": "steps",
+      "group": "Activity",
+      "pts": [
+       [
+        "2026-11-10",
+        4200
+       ]
+      ]
+     }
+    ],
+    "exercise": []
+   }
+  },
+  {
+   "path": "<data>/profiles/1/watch/cycle/1.json",
+   "content": [
+    {
+     "kind": "flow",
+     "day": "2026-09-03",
+     "app": "Apple Health",
+     "value": "medium",
+     "detail": "start",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "flow",
+     "day": "2026-09-04",
+     "app": "Apple Health",
+     "value": "medium",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "flow",
+     "day": "2026-09-05",
+     "app": "Apple Health",
+     "value": "medium",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "flow",
+     "day": "2026-10-01",
+     "app": "Apple Health",
+     "value": "medium",
+     "detail": "start",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "flow",
+     "day": "2026-10-02",
+     "app": "Apple Health",
+     "value": "medium",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "flow",
+     "day": "2026-10-03",
+     "app": "Apple Health",
+     "value": "medium",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "flow",
+     "day": "2026-10-04",
+     "app": "Apple Health",
+     "value": "medium",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "flow",
+     "day": "2026-10-29",
+     "app": "Apple Health",
+     "value": "medium",
+     "detail": "start",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "flow",
+     "day": "2026-10-30",
+     "app": "Apple Health",
+     "value": "medium",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "flow",
+     "day": "2026-10-31",
+     "app": "Apple Health",
+     "value": "medium",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "ovulation",
+     "day": "2026-11-11",
+     "app": "Apple Health",
+     "value": "positive",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "mucus",
+     "day": "2026-11-12",
+     "app": "Apple Health",
+     "value": "egg white",
+     "source": "Made Phone"
+    },
+    {
+     "kind": "spotting",
+     "day": "2026-11-13",
+     "app": "Apple Health",
+     "source": "Made Phone"
+    }
+   ]
+  },
+  {
+   "path": "<data>/profiles/1/watch/imports/1.json",
+   "content": {
+    "updated": "2026-11-15T12:00:00+00:00",
+    "tz": "UTC+0000",
+    "last_payload": "2026-11-14T09:00:00+00:00",
+    "source": "apple-health",
+    "metrics": [
+     {
+      "key": "steps",
+      "name": "Steps",
+      "unit": "steps",
+      "group": "Activity",
+      "pts": [
+       [
+        "2026-11-10",
+        4200
+       ]
+      ]
+     }
+    ],
+    "exercise": []
+   }
+  }
+ ]
+}

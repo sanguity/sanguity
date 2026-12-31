@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+ ]
+}

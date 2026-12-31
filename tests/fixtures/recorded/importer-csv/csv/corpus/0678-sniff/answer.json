@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-08-04T08:30:00Z",
+    "Sodium",
+    "Positive",
+    "high",
+    "two lines"
+   ],
+   [
+    "2001-05-13 23:59:59.5",
+    "Sodium",
+    "5.2 mg/dL",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "",
+    "Platelet Count",
+    "negativ",
+    "high",
+    "normal"
+   ],
+   [
+    "4 May 2003",
+    "Sodium",
+    "0,500",
+    "high",
+    "a, b; c"
+   ],
+   [
+    "31/31/2025",
+    "Sodium",
+    "",
+    "high",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

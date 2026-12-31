@@ -1,0 +1,18 @@
+{
+ "importer": "csv",
+ "files": [
+  "odd.csv"
+ ],
+ "call": "parse",
+ "mapping": {
+  "date": -1,
+  "test": 1,
+  "value": 2
+ },
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "phone"
+}

@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "May 13th 2000",
+    "08:30",
+    "CRP",
+    "4",
+    "%",
+    "3.5",
+    "17,5",
+    "Critical High",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "2001-03-13 8:30 PM",
+    "23:59:59.5",
+    "Glucose",
+    "140",
+    "mmol/L",
+    "3.5",
+    "",
+    "",
+    "CMP",
+    "",
+    ""
+   ],
+   [
+    "200204280830",
+    "12:00 a.m.",
+    "HGB",
+    "5.2 mg/dL",
+    "g/dL",
+    "3,5",
+    "",
+    "N",
+    "CMP",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "200302100830",
+    "",
+    "Hemoglobin",
+    "",
+    "\u03bcg/L",
+    "3,5",
+    "17,5",
+    "",
+    "Urinalysis",
+    "",
+    ""
+   ],
+   [
+    "2004-09-11",
+    "8.15",
+    "Zorb",
+    "5.2 mg/dL",
+    "mm/hr",
+    "3,5",
+    "17,5",
+    "A",
+    "CSF panel",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

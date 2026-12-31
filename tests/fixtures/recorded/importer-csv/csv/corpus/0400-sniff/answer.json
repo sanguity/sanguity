@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "200011040830",
+    "Glucose",
+    "4.1",
+    "",
+    "normal"
+   ],
+   [
+    "13.01.2001 8.15",
+    "Zorb",
+    "140",
+    "high",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2002-05-01 14h30",
+    "Zorb",
+    "7.0",
+    "",
+    ""
+   ],
+   [
+    "2003-10-13",
+    "Sodium",
+    "140",
+    "normal",
+    ""
+   ],
+   [
+    "200406010830",
+    "Zorb",
+    "140",
+    "high",
+    "xxxxx"
+   ]
+  ],
+  "guess": {}
+ }
+}

@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "11.01.2000 x",
+    "",
+    "CRP",
+    "4",
+    "1",
+    "mm/hr",
+    "3.5",
+    "5.1",
+    "A",
+    "CMP + UA",
+    "Northfield Lab (made up)"
+   ],
+   [
+    "12.09.2001 12:00 a.m.",
+    "x",
+    "Zorb",
+    "7.0",
+    "\u00b5mol/L",
+    "3",
+    "5",
+    "17",
+    "5",
+    "Critical High",
+    "CMP"
+   ],
+   [
+    "11/06/02",
+    "08:30",
+    "Platelet Count",
+    "9 or 90",
+    "",
+    "3",
+    "5",
+    "5.1",
+    "",
+    "",
+    "Northfield Lab (made up)"
+   ],
+   [
+    "20030311",
+    "08:30",
+    "",
+    "140",
+    "mmol/L",
+    "3.5",
+    "17",
+    "5",
+    "low",
+    "CMP",
+    "Northfield Lab (made up)"
+   ],
+   [
+    "27.01.2004 14h30",
+    "x",
+    "Hemoglobin",
+    "4.1",
+    "x10^3/uL",
+    "10",
+    "",
+    "",
+    "CSF panel",
+    "Northfield Lab (made up)",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

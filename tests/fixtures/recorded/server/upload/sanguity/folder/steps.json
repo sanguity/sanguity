@@ -1,0 +1,313 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {
+     "built": "2026-11-15T09:00:00+00:00",
+     "source": "mychart-20261101",
+     "upcoming": [
+      {
+       "t": "2026-12-01",
+       "title": "Doctor visit",
+       "who": "Dr. Avery Lin",
+       "where": "Riverbend Cancer Center",
+       "dx": "",
+       "procs": []
+      }
+     ]
+    }
+   ]
+  },
+  "out": {
+   "built": "2026-11-15T09:00:00+00:00",
+   "source": "mychart-20261101",
+   "upcoming": [
+    {
+     "t": "2026-12-01",
+     "title": "Doctor visit",
+     "who": "Dr. Avery Lin",
+     "where": "Riverbend Cancer Center",
+     "dx": "",
+     "procs": []
+    }
+   ]
+  }
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "Sanguity data or export",
+     "origin": "upload",
+     "format": "sanguity",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-01-10T12:00:00",
+     "k": "document",
+     "title": "Visit Summary",
+     "sub": "TXT",
+     "imp": 1,
+     "_keys": [
+      "build:h:a123c479b37da229",
+      "build:d:8999704f691cc308"
+     ]
+    },
+    {
+     "id": 2,
+     "t": "2026-02-03T12:00:00",
+     "k": "document",
+     "title": "Letter",
+     "sub": "PDF",
+     "imp": 1,
+     "_keys": [
+      "build:h:402fd5cd68cb21b2",
+      "build:d:a5f2f96af3bc6970"
+     ]
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "file",
+     "url": "api/profiles/1/documents/H48rGjnzw-aTEUNR3L7UBw",
+     "ext": "txt"
+    },
+    "2": {
+     "type": "file",
+     "url": null,
+     "ext": "pdf"
+    }
+   },
+   "costs": [],
+   "saved": []
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": []
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "_labIds": []
+  },
+  "out": {}
+ },
+ "costs": {
+  "in": {
+   "payImps": []
+  },
+  "out": {}
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-01-10T12:00:00",
+     "k": "document",
+     "title": "Visit Summary",
+     "sub": "TXT",
+     "imp": 1,
+     "_keys": [
+      "build:h:a123c479b37da229",
+      "build:d:8999704f691cc308"
+     ],
+     "doc": {
+      "kind": "other",
+      "tags": []
+     }
+    },
+    {
+     "id": 2,
+     "t": "2026-02-03T12:00:00",
+     "k": "document",
+     "title": "Letter",
+     "sub": "PDF",
+     "imp": 1,
+     "_keys": [
+      "build:h:402fd5cd68cb21b2",
+      "build:d:a5f2f96af3bc6970"
+     ]
+    }
+   ],
+   "_docKeys": {
+    "H48rGjnzw-aTEUNR3L7UBw": "build:h:a123c479b37da229"
+   },
+   "_docMade": {
+    "H48rGjnzw-aTEUNR3L7UBw": [
+     "3095b38ab7cc6cf92d2a4dddc98a9811"
+    ]
+   },
+   "_docLinks": {
+    "H48rGjnzw-aTEUNR3L7UBw": [
+     {
+      "h": "3095b38ab7cc6cf92d2a4dddc98a9811",
+      "type": "event",
+      "id": 1,
+      "from": "import"
+     }
+    ]
+   }
+  }
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-01-10T12:00:00",
+     "k": "document",
+     "title": "Visit Summary",
+     "sub": "TXT",
+     "imp": 1,
+     "doc": {
+      "kind": "other",
+      "tags": []
+     }
+    },
+    {
+     "id": 2,
+     "t": "2026-02-03T12:00:00",
+     "k": "document",
+     "title": "Letter",
+     "sub": "PDF",
+     "imp": 1
+    }
+   ]
+  },
+  "out": {}
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {},
+  "out": {
+   "labNames": {}
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "built": "2026-11-15T09:00:00+00:00",
+   "source": "mychart-20261101",
+   "upcoming": [
+    {
+     "t": "2026-12-01",
+     "title": "Doctor visit",
+     "who": "Dr. Avery Lin",
+     "where": "Riverbend Cancer Center",
+     "dx": "",
+     "procs": []
+    }
+   ],
+   "imports": {
+    "1": {
+     "label": "Sanguity data or export",
+     "origin": "upload",
+     "format": "sanguity",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-01-10T12:00:00",
+     "k": "document",
+     "title": "Visit Summary",
+     "sub": "TXT",
+     "imp": 1,
+     "doc": {
+      "kind": "other",
+      "tags": []
+     }
+    },
+    {
+     "id": 2,
+     "t": "2026-02-03T12:00:00",
+     "k": "document",
+     "title": "Letter",
+     "sub": "PDF",
+     "imp": 1
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "file",
+     "url": "api/profiles/1/documents/H48rGjnzw-aTEUNR3L7UBw",
+     "ext": "txt"
+    },
+    "2": {
+     "type": "file",
+     "url": null,
+     "ext": "pdf"
+    }
+   },
+   "labs": [],
+   "costs": [],
+   "_labIds": [],
+   "_docKeys": {
+    "H48rGjnzw-aTEUNR3L7UBw": "build:h:a123c479b37da229"
+   },
+   "_docMade": {
+    "H48rGjnzw-aTEUNR3L7UBw": [
+     "3095b38ab7cc6cf92d2a4dddc98a9811"
+    ]
+   },
+   "_docLinks": {
+    "H48rGjnzw-aTEUNR3L7UBw": [
+     {
+      "h": "3095b38ab7cc6cf92d2a4dddc98a9811",
+      "type": "event",
+      "id": 1,
+      "from": "import"
+     }
+    ]
+   },
+   "labNames": {},
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

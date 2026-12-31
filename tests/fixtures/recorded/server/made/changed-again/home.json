@@ -1,0 +1,95 @@
+{
+ "day": "2026-11-08",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [
+    {
+     "med": "own:303e61cdc4bb86c3",
+     "name": "Loggedfirst",
+     "at": "10:30",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:e66cb0e4b2b3f4d5",
+     "name": "Takenout",
+     "at": "10:30",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:6110e5781bcccea6",
+     "name": "Loggedbetween",
+     "at": "11:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:581a22b22de50472",
+     "name": "Nothingleft",
+     "at": "12:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    }
+   ],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "26.1794195000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794195000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [],
+ "history": []
+}

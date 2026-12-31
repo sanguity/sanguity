@@ -1,0 +1,4254 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [
+    {
+     "day": "2026-12-01",
+     "at": null,
+     "title": "Doctor visit",
+     "where": "Riverbend Cancer Center",
+     "who": "Dr. Avery Lin",
+     "source": "Sanguity data or export"
+    },
+    {
+     "day": "2027-02-12",
+     "at": "15:30",
+     "title": "Annual physical",
+     "where": "Harbor View Clinic, Building B",
+     "who": "Dr. Priya Lindqvist",
+     "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+    }
+   ],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "39.1794744000",
+  "units": [
+   {
+    "ref": "f2e8a06d371a14fb598d7ad5e14a3cf5",
+    "test": "Hemoglobin A1c",
+    "unit": "% of total Hgb",
+    "loinc": "4548-4",
+    "name": "Hemoglobin A1c (% of total Hgb)",
+    "to_unit": "%",
+    "n": 1,
+    "imports": [
+     {
+      "id": 36,
+      "label": "Lab report PDF (Quest, Labcorp)"
+     }
+    ],
+    "first": "2026-03-14",
+    "last": "2026-03-14",
+    "may_alias": true,
+    "targets": []
+   },
+   {
+    "ref": "ffdd7e305849e8a9ef57954bb944e8d4",
+    "test": "RBC",
+    "unit": "Million/uL",
+    "loinc": "789-8",
+    "name": "RBC (Million/uL)",
+    "to_unit": "x10E6/uL",
+    "n": 1,
+    "imports": [
+     {
+      "id": 36,
+      "label": "Lab report PDF (Quest, Labcorp)"
+     }
+    ],
+    "first": "2026-03-14",
+    "last": "2026-03-14",
+    "may_alias": true,
+    "targets": []
+   }
+  ],
+  "same": [
+   {
+    "ref": "396083f8d973f53192a66cd026d85f7c",
+    "kind": "result",
+    "name": "Hemoglobin",
+    "a": {
+     "label": "CareSpace / OncoEMR portal export",
+     "t": "2026-03-02T08:30:00-06:00",
+     "value": "11.2",
+     "unit": "g/dL"
+    },
+    "b": {
+     "label": "Sanguity data or export",
+     "t": "2026-03-02T08:30:00",
+     "value": "11.2",
+     "unit": "g/dL"
+    }
+   },
+   {
+    "ref": "06561e11f8dd1957ed9b8607aaed128a",
+    "kind": "result",
+    "name": "WBC",
+    "a": {
+     "label": "CareSpace / OncoEMR portal export",
+     "t": "2026-03-02T08:30:00-06:00",
+     "value": "6.1",
+     "unit": "x10E3/uL"
+    },
+    "b": {
+     "label": "Sanguity data or export",
+     "t": "2026-03-02T08:30:00",
+     "value": "6.1",
+     "unit": "K/uL"
+    }
+   },
+   {
+    "ref": "f06050867bdf27e0b7f7be3735491a1c",
+    "kind": "result",
+    "name": "Heart rate (clinic)",
+    "a": {
+     "label": "CareSpace / OncoEMR portal export",
+     "t": "2026-03-02T12:00:00",
+     "value": "72 bpm",
+     "unit": "bpm"
+    },
+    "b": {
+     "label": "C-CDA health summary (XML)",
+     "t": "2026-03-02T09:18:00-05:00",
+     "value": "72 /min",
+     "unit": "bpm"
+    }
+   },
+   {
+    "ref": "b9d2f0393117aa2ff05b397ca9a20196",
+    "kind": "result",
+    "name": "Temperature",
+    "a": {
+     "label": "CareSpace / OncoEMR portal export",
+     "t": "2026-03-02T12:00:00",
+     "value": "98.6 F",
+     "unit": "\u00b0F"
+    },
+    "b": {
+     "label": "C-CDA health summary (XML)",
+     "t": "2026-03-02T09:18:00-05:00",
+     "value": "37 Cel",
+     "unit": "\u00b0F"
+    }
+   },
+   {
+    "ref": "d8608b452ef8e106087708210fc18535",
+    "kind": "payment",
+    "key": "payments-csv:h:831e7c406345391d",
+    "amount": 40.0,
+    "payee": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+    "d": "2026-03-02",
+    "counted_once": true,
+    "a": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-02"
+    }
+   },
+   {
+    "ref": "4a1d151a7fb7ff452caf7f8330a8a696",
+    "kind": "payment",
+    "key": "payments-csv:h:9816e7ed2aec1e3d",
+    "amount": 86.2,
+    "payee": "HARBOR MARKET (FICTIONAL)",
+    "d": "2026-03-03",
+    "counted_once": false,
+    "a": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-06"
+    }
+   },
+   {
+    "ref": "b63cc43bb6d62e6a75aac79f22578ced",
+    "kind": "payment",
+    "key": "payments-csv:h:04bb19918072a614",
+    "amount": 12.5,
+    "payee": "CORNER PHARMACY (FICTIONAL) CARD \u20261111",
+    "d": "2026-03-04",
+    "counted_once": false,
+    "a": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-05"
+    }
+   },
+   {
+    "ref": "b40dc31f7be918ed1378f373346bd5f3",
+    "kind": "payment",
+    "key": "payments-csv:h:54be9a7978a37a5e",
+    "amount": 40.0,
+    "payee": "Lakeside Clinic (fictional)",
+    "d": "2026-03-02",
+    "counted_once": true,
+    "a": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-02"
+    }
+   },
+   {
+    "ref": "0a7ee915b6af4da536d1533f4edaed23",
+    "kind": "payment",
+    "key": "payments-firefly:h:a81065ce8ee30e2e",
+    "amount": 1450.0,
+    "payee": "Maple Court Rentals (fictional)",
+    "d": "2026-03-01",
+    "counted_once": true,
+    "a": {
+     "label": "Firefly III",
+     "src": "From a Firefly III file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-01"
+    }
+   },
+   {
+    "ref": "bdc6a2f69c38cf5953a637ef21b6882f",
+    "kind": "payment",
+    "key": "payments-firefly:h:27c920d52b527925",
+    "amount": 40.0,
+    "payee": "Lakeside Clinic (fictional)",
+    "d": "2026-03-02",
+    "counted_once": true,
+    "a": {
+     "label": "Firefly III",
+     "src": "From a Firefly III file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-02"
+    }
+   },
+   {
+    "ref": "3c6abf008e372c10407aacb16ed387a3",
+    "kind": "payment",
+    "key": "payments-firefly:h:78068a8f70b4e920",
+    "amount": 12.5,
+    "payee": "Corner Pharmacy (fictional)",
+    "d": "2026-03-05",
+    "counted_once": true,
+    "a": {
+     "label": "Firefly III",
+     "src": "From a Firefly III file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-05"
+    }
+   },
+   {
+    "ref": "6a9ac98eb3790ecc0d67bc796ae8be35",
+    "kind": "payment",
+    "key": "payments-firefly:h:f060f485192fa0c0",
+    "amount": 86.2,
+    "payee": "Harbor Market (fictional)",
+    "d": "2026-03-06",
+    "counted_once": true,
+    "a": {
+     "label": "Firefly III",
+     "src": "From a Firefly III file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-06"
+    }
+   },
+   {
+    "ref": "0388bb5b7f5e0de1b75a4c2452d962cf",
+    "kind": "payment",
+    "key": "payments-firefly:h:c5d8986bb26a810b",
+    "amount": -15.0,
+    "payee": "Lakeside Clinic (fictional)",
+    "d": "2026-03-20",
+    "counted_once": true,
+    "a": {
+     "label": "Firefly III",
+     "src": "From a Firefly III file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-20"
+    }
+   },
+   {
+    "ref": "9efa3f1fb2844cd378bb7c51da22a50b",
+    "kind": "payment",
+    "key": "payments-qif:h:ca6c78b687dde3b9",
+    "amount": 40.0,
+    "payee": "POS DEBIT LAKESIDE CLINIC (FICTIONAL)",
+    "d": "2026-03-02",
+    "counted_once": true,
+    "a": {
+     "label": "QIF",
+     "src": "From a QIF file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-02"
+    }
+   },
+   {
+    "ref": "7099ff157ff37a207848fc817dca5f60",
+    "kind": "payment",
+    "key": "payments-qif:h:70a9402816ec2a20",
+    "amount": 86.2,
+    "payee": "POS DEBIT HARBOR MARKET (FICTIONAL)",
+    "d": "2026-03-05",
+    "counted_once": true,
+    "a": {
+     "label": "QIF",
+     "src": "From a QIF file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-06"
+    }
+   },
+   {
+    "ref": "d963207e1a70013788be4fb80454043f",
+    "kind": "payment",
+    "key": "payments-qif:h:5bac9b00a585fe2b",
+    "amount": 40.0,
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "d": "2026-03-05",
+    "counted_once": true,
+    "a": {
+     "label": "QIF",
+     "src": "From a QIF file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-02"
+    }
+   },
+   {
+    "ref": "b8bcb099ad7353e7de5674b5e558cf3b",
+    "kind": "payment",
+    "key": "payments-qif:h:8713f5fae4f30adb",
+    "amount": 12.5,
+    "payee": "CORNER PHARMACY (FICTIONAL)",
+    "d": "2026-03-16",
+    "counted_once": true,
+    "a": {
+     "label": "QIF",
+     "src": "From a QIF file you uploaded"
+    },
+    "b": {
+     "label": "Payments spreadsheet (CSV)",
+     "src": "From a payments file you uploaded",
+     "d": "2026-03-14"
+    }
+   },
+   {
+    "ref": "ad3d438268b4c829090f76052b55f03e",
+    "kind": "part",
+    "key": "payments-csv:h:54be9a7978a37a5e:2",
+    "amount": 40.0,
+    "payee": "Lakeside Clinic (fictional)",
+    "d": "2026-03-02",
+    "claim": {
+     "event": 46,
+     "title": "CT chest with contrast",
+     "d": "2026-02-17",
+     "owe": 1840.0,
+     "left": 1840.0
+    }
+   },
+   {
+    "ref": "eab1cc92d887ddd404af78f8ce5d3cd5",
+    "kind": "part",
+    "key": "payments-csv:h:c9b24fe9cedf3224",
+    "amount": 40.0,
+    "payee": "Lakeside Clinic (fictional)",
+    "d": "2026-03-02",
+    "claim": {
+     "event": 46,
+     "title": "CT chest with contrast",
+     "d": "2026-02-17",
+     "owe": 1840.0,
+     "left": 1840.0
+    }
+   },
+   {
+    "ref": "adbcb44d74a03a7adc6919b4a0654156",
+    "kind": "part",
+    "key": "payments-csv:h:f6100a792b6be7c1",
+    "amount": 95.0,
+    "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+    "d": "2026-03-10",
+    "claim": {
+     "event": 156,
+     "title": "ROOM AND BOARD SEMI-PRIVATE",
+     "d": "2026-03-03",
+     "owe": 750.0,
+     "left": 750.0
+    }
+   },
+   {
+    "ref": "2a037eba0425d03e2ae3823d4034bcf0",
+    "kind": "part",
+    "key": "payments-csv:h:d4d3e7768c8c0c75",
+    "amount": 150.0,
+    "payee": "Lakeside Hospital (fictional)",
+    "d": "2026-03-12",
+    "claim": {
+     "event": 46,
+     "title": "CT chest with contrast",
+     "d": "2026-02-17",
+     "owe": 1840.0,
+     "left": 1840.0
+    }
+   },
+   {
+    "ref": "a23ba3f1657565173162d2bce590d19e",
+    "kind": "part",
+    "key": "payments-csv:h:ab81d1b97f55982b",
+    "amount": 30.0,
+    "payee": "Lakeside Hospital (fictional)",
+    "d": "2026-03-12",
+    "claim": {
+     "event": 46,
+     "title": "CT chest with contrast",
+     "d": "2026-02-17",
+     "owe": 1840.0,
+     "left": 1840.0
+    }
+   },
+   {
+    "ref": "c5ffaa6f1d8db6f1bd11ef50cd4c633f",
+    "kind": "part",
+    "key": "payments-firefly:h:64bff556d0c344c5",
+    "amount": 95.0,
+    "payee": "Northfield Dental (fictional)",
+    "d": "2026-03-21",
+    "claim": {
+     "event": 156,
+     "title": "ROOM AND BOARD SEMI-PRIVATE",
+     "d": "2026-03-03",
+     "owe": 750.0,
+     "left": 750.0
+    }
+   },
+   {
+    "ref": "886cf9fdac2567cb99ce3f23ce4440fd",
+    "kind": "part",
+    "key": "payments-firefly:h:077fd9f0954d4bfd",
+    "amount": 4.5,
+    "payee": "Corner Pharmacy (fictional)",
+    "d": "2026-03-24",
+    "claim": {
+     "event": 47,
+     "title": "Ondansetron 8mg tablet",
+     "d": "2026-02-20",
+     "owe": 10.0,
+     "left": 10.0
+    }
+   },
+   {
+    "ref": "1da6188c45f59bb8182423bf4fb22542",
+    "kind": "part",
+    "key": "payments-qif:h:cb487e03a45d2c80",
+    "amount": 12.0,
+    "payee": "LAKESIDE CLINIC LAB (FICTIONAL)",
+    "d": "2026-04-04",
+    "claim": {
+     "event": 46,
+     "title": "CT chest with contrast",
+     "d": "2026-02-17",
+     "owe": 1840.0,
+     "left": 1840.0
+    }
+   },
+   {
+    "ref": "69fe3774957a2c778f7ae2cd47023668",
+    "kind": "part",
+    "key": "payments-ofx:h:345b1eff2f1e8518:2",
+    "amount": 20.0,
+    "payee": "Lakeside Clinic (fictional)",
+    "d": "2026-10-02",
+    "claim": {
+     "event": 158,
+     "title": "PET IMAGE W/CT SKULL-THIGH",
+     "d": "2026-09-02",
+     "owe": 2150.0,
+     "left": 2150.0
+    }
+   },
+   {
+    "ref": "ddd65269e53a7075739647f660070fc0",
+    "kind": "part",
+    "key": "payments-ofx:h:8361af6fb7eb6ae6",
+    "amount": 40.0,
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "d": "2026-10-02",
+    "claim": {
+     "event": 158,
+     "title": "PET IMAGE W/CT SKULL-THIGH",
+     "d": "2026-09-02",
+     "owe": 2150.0,
+     "left": 2150.0
+    }
+   },
+   {
+    "ref": "42dc4c792787dfc569a5be9bf57869b6",
+    "kind": "part",
+    "key": "payments-ofx:h:e261484712e63240",
+    "amount": 95.0,
+    "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+    "d": "2026-10-05",
+    "claim": {
+     "event": 10,
+     "title": "Biopsy of skin, single lesion",
+     "d": "2026-08-20",
+     "owe": 252.0,
+     "left": 252.0
+    }
+   },
+   {
+    "ref": "40fe3626463248fe4f9f8072937d3fc9",
+    "kind": "part",
+    "key": "payments-ofx:h:036ac396d6a3ad9f",
+    "amount": 30.0,
+    "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+    "d": "2026-11-12",
+    "claim": {
+     "event": 10,
+     "title": "Biopsy of skin, single lesion",
+     "d": "2026-08-20",
+     "owe": 252.0,
+     "left": 252.0
+    }
+   },
+   {
+    "ref": "4016ab773b12e6956c3289678fb76e4e",
+    "kind": "part",
+    "key": "payments-ofx:h:68228dce82f278f4",
+    "amount": 12.0,
+    "payee": "LAKESIDE CLINIC LAB (FICTIONAL)",
+    "d": "2026-11-18",
+    "claim": {
+     "event": 158,
+     "title": "PET IMAGE W/CT SKULL-THIGH",
+     "d": "2026-09-02",
+     "owe": 2150.0,
+     "left": 2150.0
+    }
+   },
+   {
+    "ref": "664cdb7622662f39dbfff5d1c3f19c44",
+    "kind": "part",
+    "key": "payments-ofx:h:03eab0a0e716732e",
+    "amount": 60.0,
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "d": "2026-12-03",
+    "claim": {
+     "event": 158,
+     "title": "PET IMAGE W/CT SKULL-THIGH",
+     "d": "2026-09-02",
+     "owe": 2150.0,
+     "left": 2150.0
+    }
+   }
+  ],
+  "dates": [],
+  "counts": {
+   "units": 2,
+   "same": 31,
+   "dates": 0
+  },
+  "parts": 14,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Apple Health (export.xml)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {},
+       "watch_days": 1
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "watch_days": 1,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 2,
+   "brought": {
+    "imports": [
+     {
+      "id": 2,
+      "label": "Apple Health (export.xml)",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 2,
+       "kinds": {
+        "immunization": 1,
+        "med": 1,
+        "procedure": 1
+       },
+       "watch_days": 2,
+       "workouts": 1
+      },
+      "range": {
+       "from": "2024-10-08",
+       "to": "2025-05-21"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 2,
+     "watch_days": 2,
+     "workouts": 1,
+     "kinds": {
+      "immunization": 1,
+      "med": 1,
+      "procedure": 1
+     }
+    },
+    "range": {
+     "from": "2024-10-08",
+     "to": "2025-05-21"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2025-05-20T08:15:00-07:00",
+      "day": "2025-05-20",
+      "value": "104",
+      "v": 104,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 2
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 3,
+   "brought": {
+    "imports": [
+     {
+      "id": 3,
+      "label": "Blue Cross Blue Shield claims (claims.json)",
+      "name": null,
+      "at": 1794744120,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "claim": 4,
+        "rx": 1
+       }
+      },
+      "range": {
+       "from": "2026-04-11",
+       "to": "2026-08-20"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "claim": 4,
+      "rx": 1
+     }
+    },
+    "range": {
+     "from": "2026-04-11",
+     "to": "2026-08-20"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 4,
+   "brought": {
+    "imports": [
+     {
+      "id": 4,
+      "label": "CareSpace / OncoEMR portal export",
+      "name": null,
+      "at": 1794744180,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 19,
+       "kinds": {
+        "contact": 1,
+        "document": 2,
+        "med": 2,
+        "visit": 3
+       },
+       "documents": 2
+      },
+      "range": {
+       "from": "2026-03-02",
+       "to": "2026-04-12"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 19,
+     "documents": 2,
+     "kinds": {
+      "contact": 1,
+      "document": 2,
+      "med": 2,
+      "visit": 3
+     }
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-04-12"
+    },
+    "flagged": [
+     {
+      "series": "ALT",
+      "unit": "U/L",
+      "t": "2026-04-12T12:00:00",
+      "day": "2026-04-12",
+      "value": "88",
+      "v": 88,
+      "flag": "H",
+      "lo": 7,
+      "hi": 35,
+      "edge": "",
+      "range": "7\u201335",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Glucose, Blood (Lakeshore Oncology Associates)",
+      "unit": "mmol/L",
+      "t": "2026-04-01T07:45:00-05:00",
+      "day": "2026-04-01",
+      "value": "5.8",
+      "v": 5.8,
+      "flag": "H",
+      "lo": 3.9,
+      "hi": 5.5,
+      "edge": "",
+      "range": "3.9\u20135.5",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2026-03-02T08:31:00-06:00",
+      "day": "2026-03-02",
+      "value": "105",
+      "v": 105,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Hematocrit",
+      "unit": "%",
+      "t": "2026-03-02T08:30:00-06:00",
+      "day": "2026-03-02",
+      "value": "34.0",
+      "v": 34.0,
+      "flag": "L",
+      "lo": 36,
+      "hi": 46,
+      "edge": "",
+      "range": "36\u201346",
+      "source": "report",
+      "imp": 4
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-03-02T08:30:00-06:00",
+      "day": "2026-03-02",
+      "value": "11.2",
+      "v": 11.2,
+      "flag": "L",
+      "lo": 12,
+      "hi": 16,
+      "edge": "",
+      "range": "12\u201316",
+      "source": "report",
+      "imp": 4
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 5,
+   "brought": {
+    "imports": [
+     {
+      "id": 5,
+      "label": "CareSpace / OncoEMR portal export",
+      "name": null,
+      "at": 1794744240,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 6,
+   "brought": {
+    "imports": [
+     {
+      "id": 6,
+      "label": "C-CDA health summary (XML)",
+      "name": null,
+      "at": 1794744300,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "immunization": 2
+       }
+      },
+      "range": {
+       "from": "2025-04-10",
+       "to": "2025-10-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "immunization": 2
+     }
+    },
+    "range": {
+     "from": "2025-04-10",
+     "to": "2025-10-02"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 7,
+   "brought": {
+    "imports": [
+     {
+      "id": 7,
+      "label": "C-CDA health summary (XML)",
+      "name": null,
+      "at": 1794744360,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 11,
+       "kinds": {
+        "med": 2,
+        "stay": 1,
+        "visit": 2
+       }
+      },
+      "range": {
+       "from": "2025-01-15",
+       "to": "2026-06-10"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 11,
+     "kinds": {
+      "med": 2,
+      "stay": 1,
+      "visit": 2
+     }
+    },
+    "range": {
+     "from": "2025-01-15",
+     "to": "2026-06-10"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "104",
+      "v": 104,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 7
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "11.2",
+      "v": 11.2,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 7
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "10*3/uL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "455",
+      "v": 455,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 7
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 8,
+   "brought": {
+    "imports": [
+     {
+      "id": 8,
+      "label": "C-CDA health summary (XML)",
+      "name": null,
+      "at": 1794744420,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 3,
+       "kinds": {
+        "med": 1,
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2026-08-14",
+       "to": "2026-08-14"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 3,
+     "kinds": {
+      "med": 1,
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2026-08-14",
+     "to": "2026-08-14"
+    },
+    "flagged": [
+     {
+      "series": "Sodium, Blood",
+      "unit": "mmol/L",
+      "t": "2026-08-14T22:35:00",
+      "day": "2026-08-14",
+      "value": "128",
+      "v": 128,
+      "flag": "L",
+      "lo": 135,
+      "hi": 145,
+      "edge": "",
+      "range": "135\u2013145",
+      "source": "report",
+      "imp": 8
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 9,
+   "brought": {
+    "imports": [
+     {
+      "id": 9,
+      "label": "Insurance claims spreadsheet (EOB CSV)",
+      "name": null,
+      "at": 1794744480,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "claim": 4,
+        "rx": 1
+       }
+      },
+      "range": {
+       "from": "2026-01-14",
+       "to": "2026-03-09"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "claim": 4,
+      "rx": 1
+     }
+    },
+    "range": {
+     "from": "2026-01-14",
+     "to": "2026-03-09"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 10,
+   "brought": {
+    "imports": [
+     {
+      "id": 10,
+      "label": "Lab results spreadsheet (CSV)",
+      "name": null,
+      "at": 1794744540,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 2,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2025-03-04",
+       "to": "2025-05-06"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 2,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2025-03-04",
+     "to": "2025-05-06"
+    },
+    "flagged": [
+     {
+      "series": "Sodium, Blood",
+      "unit": "mmol/L",
+      "t": "2025-05-06T12:00:00",
+      "day": "2025-05-06",
+      "value": "147",
+      "v": 147,
+      "flag": "H",
+      "lo": 136,
+      "hi": 145,
+      "edge": "",
+      "range": "136\u2013145",
+      "source": "report",
+      "imp": 10
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 11,
+   "brought": {
+    "imports": [
+     {
+      "id": 11,
+      "label": "Lab results spreadsheet (CSV)",
+      "name": null,
+      "at": 1794744600,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 5,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2025-03-14",
+       "to": "2025-04-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 5,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2025-03-14",
+     "to": "2025-04-02"
+    },
+    "flagged": [
+     {
+      "series": "Ferritin",
+      "unit": "ng/mL",
+      "t": "2025-04-02T07:50:00",
+      "day": "2025-04-02",
+      "value": ">1000",
+      "v": 1000,
+      "flag": "H",
+      "lo": 30,
+      "hi": 400,
+      "edge": "",
+      "range": "30\u2013400",
+      "source": "report",
+      "imp": 11
+     },
+     {
+      "series": "H\u00e4moglobin",
+      "unit": "g/dL",
+      "t": "2025-04-02T07:50:00",
+      "day": "2025-04-02",
+      "value": "13,1",
+      "v": 13.1,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 11
+     },
+     {
+      "series": "Kreatinin",
+      "unit": "mg/dL",
+      "t": "2025-03-14T08:15:00",
+      "day": "2025-03-14",
+      "value": "1,42",
+      "v": 1.42,
+      "flag": "H",
+      "lo": 0.7,
+      "hi": 1.3,
+      "edge": "",
+      "range": "0.7\u20131.3",
+      "source": "report",
+      "imp": 11
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 12,
+   "brought": {
+    "imports": [
+     {
+      "id": 12,
+      "label": "Lab results spreadsheet (CSV)",
+      "name": null,
+      "at": 1794744660,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 2,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2025-01-15",
+       "to": "2025-01-22"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 2,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2025-01-15",
+     "to": "2025-01-22"
+    },
+    "flagged": [
+     {
+      "series": "Triglycerides",
+      "unit": "mg/dL",
+      "t": "2025-01-15T12:00:00",
+      "day": "2025-01-15",
+      "value": "180",
+      "v": 180,
+      "flag": "H",
+      "lo": null,
+      "hi": 150,
+      "edge": "<",
+      "range": "< 150",
+      "source": "report",
+      "imp": 12
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 13,
+   "brought": {
+    "imports": [
+     {
+      "id": 13,
+      "label": "Lab results spreadsheet (CSV)",
+      "name": null,
+      "at": 1794744720,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 4,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2025-05-01",
+       "to": "2025-05-20"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 4,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2025-05-01",
+     "to": "2025-05-20"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2025-05-20T10:05:00",
+      "day": "2025-05-20",
+      "value": "110",
+      "v": 109.89515999999999,
+      "flag": "H",
+      "lo": 70.3,
+      "hi": 99.1,
+      "edge": "",
+      "range": "70.3\u201399.1",
+      "source": "report",
+      "imp": 13,
+      "reported": "6,1 mmol/L"
+     },
+     {
+      "series": "Vitamin D",
+      "unit": "ng/mL",
+      "t": "2025-05-01T09:30:00",
+      "day": "2025-05-01",
+      "value": ">150",
+      "v": 150,
+      "flag": "H",
+      "lo": 30,
+      "hi": 100,
+      "edge": "",
+      "range": "30\u2013100",
+      "source": "report",
+      "imp": 13
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 14,
+   "brought": {
+    "imports": [
+     {
+      "id": 14,
+      "label": "Lab results spreadsheet (CSV)",
+      "name": null,
+      "at": 1794744780,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 7,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2025-03-14",
+       "to": "2025-04-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 7,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2025-03-14",
+     "to": "2025-04-02"
+    },
+    "flagged": [
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2025-03-14T12:00:00",
+      "day": "2025-03-14",
+      "value": "12.9",
+      "v": 12.9,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 14
+     },
+     {
+      "series": "LDL Cholesterol",
+      "unit": "mg/dL",
+      "t": "2025-03-14T12:00:00",
+      "day": "2025-03-14",
+      "value": "131",
+      "v": 131,
+      "flag": "H",
+      "lo": null,
+      "hi": 100,
+      "edge": "<",
+      "range": "< 100",
+      "source": "report",
+      "imp": 14
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "K/uL",
+      "t": "2025-03-14T12:00:00",
+      "day": "2025-03-14",
+      "value": "1,200",
+      "v": 1200,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 14
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 15,
+   "brought": {
+    "imports": [
+     {
+      "id": 15,
+      "label": "Epic MyChart export",
+      "name": null,
+      "at": 1794744840,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 7,
+       "kinds": {
+        "appt_msg": 1,
+        "auto_msg": 1,
+        "document": 2,
+        "imaging": 1,
+        "letter": 1,
+        "message": 1,
+        "procedure": 1,
+        "stay": 1,
+        "visit": 2
+       },
+       "documents": 2
+      },
+      "range": {
+       "from": "2026-02-14",
+       "to": "2026-03-12"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 7,
+     "documents": 2,
+     "kinds": {
+      "appt_msg": 1,
+      "auto_msg": 1,
+      "document": 2,
+      "imaging": 1,
+      "letter": 1,
+      "message": 1,
+      "procedure": 1,
+      "stay": 1,
+      "visit": 2
+     }
+    },
+    "range": {
+     "from": "2026-02-14",
+     "to": "2026-03-12"
+    },
+    "flagged": [
+     {
+      "series": "Potassium, Blood",
+      "unit": "mmol/L",
+      "t": "2026-03-09T05:30:00-05:00",
+      "day": "2026-03-09",
+      "value": "3.4",
+      "v": 3.4,
+      "flag": "L",
+      "lo": 3.5,
+      "hi": 5.1,
+      "edge": "",
+      "range": "3.5\u20135.1",
+      "source": "report",
+      "imp": 15
+     },
+     {
+      "series": "Sodium, Blood",
+      "unit": "mmol/L",
+      "t": "2026-03-09T05:30:00-05:00",
+      "day": "2026-03-09",
+      "value": "132",
+      "v": 132,
+      "flag": "L",
+      "lo": 135,
+      "hi": 145,
+      "edge": "",
+      "range": "135\u2013145",
+      "source": "report",
+      "imp": 15
+     },
+     {
+      "series": "WBC",
+      "unit": "x10E3/uL",
+      "t": "2026-02-14T07:45:00-06:00",
+      "day": "2026-02-14",
+      "value": "11.8",
+      "v": 11.8,
+      "flag": "H",
+      "lo": 4,
+      "hi": 11,
+      "edge": "",
+      "range": "4\u201311",
+      "source": "report",
+      "imp": 15
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 16,
+   "brought": {
+    "imports": [
+     {
+      "id": 16,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744900,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 1,
+       "kinds": {
+        "immunization": 1,
+        "med": 1,
+        "procedure": 1,
+        "stay": 1
+       }
+      },
+      "range": {
+       "from": "2024-02-03",
+       "to": "2024-10-01"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 1,
+     "kinds": {
+      "immunization": 1,
+      "med": 1,
+      "procedure": 1,
+      "stay": 1
+     }
+    },
+    "range": {
+     "from": "2024-02-03",
+     "to": "2024-10-01"
+    },
+    "flagged": [
+     {
+      "series": "Total Cholesterol",
+      "unit": "mg/dL",
+      "t": "2024-09-12T08:05:00+00:00",
+      "day": "2024-09-12",
+      "value": "212",
+      "v": 212,
+      "flag": "H",
+      "lo": null,
+      "hi": 199,
+      "edge": "",
+      "range": "\u2264 199",
+      "source": "report",
+      "imp": 16
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 17,
+   "brought": {
+    "imports": [
+     {
+      "id": 17,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744960,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "claim": 4,
+        "rx": 1
+       }
+      },
+      "range": {
+       "from": "2026-01-06",
+       "to": "2026-01-28"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "claim": 4,
+      "rx": 1
+     }
+    },
+    "range": {
+     "from": "2026-01-06",
+     "to": "2026-01-28"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 18,
+   "brought": {
+    "imports": [
+     {
+      "id": 18,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794745020,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 6,
+       "kinds": {
+        "document": 2,
+        "imaging": 1,
+        "immunization": 1,
+        "med": 1,
+        "stay": 1,
+        "visit": 1
+       },
+       "documents": 2
+      },
+      "range": {
+       "from": "2025-03-04",
+       "to": "2025-10-01"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 6,
+     "documents": 2,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "med": 1,
+      "stay": 1,
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2025-03-04",
+     "to": "2025-10-01"
+    },
+    "flagged": [
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "12.1",
+      "v": 12.1,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 18
+     },
+     {
+      "series": "LDL Cholesterol",
+      "unit": "mg/dL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "162",
+      "v": 162,
+      "flag": "H",
+      "lo": null,
+      "hi": 130,
+      "edge": "<",
+      "range": "< 130",
+      "source": "report",
+      "imp": 18
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "10*3/uL",
+      "t": "2025-03-04T09:45:00-06:00",
+      "day": "2025-03-04",
+      "value": "455",
+      "v": 455,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 18
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 19,
+   "brought": {
+    "imports": [
+     {
+      "id": 19,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794745080,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 4,
+       "kinds": {
+        "med": 1
+       }
+      },
+      "range": {
+       "from": "2025-01-08",
+       "to": "2025-04-09"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 4,
+     "kinds": {
+      "med": 1
+     }
+    },
+    "range": {
+     "from": "2025-01-08",
+     "to": "2025-04-09"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2025-01-08T07:15:00-06:00",
+      "day": "2025-01-08",
+      "value": "104",
+      "v": 104,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 19
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 20,
+   "brought": {
+    "imports": [
+     {
+      "id": 20,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794745140,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "imaging": 2,
+        "immunization": 2,
+        "med": 1,
+        "procedure": 1,
+        "rx": 1
+       }
+      },
+      "range": {
+       "from": "2025-04-10",
+       "to": "2025-10-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "imaging": 2,
+      "immunization": 2,
+      "med": 1,
+      "procedure": 1,
+      "rx": 1
+     }
+    },
+    "range": {
+     "from": "2025-04-10",
+     "to": "2025-10-02"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 21,
+   "brought": {
+    "imports": [
+     {
+      "id": 21,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794745200,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 3,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2025-02-03",
+       "to": "2025-05-06"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 3,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2025-02-03",
+     "to": "2025-05-06"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2025-02-03T08:00:00-06:00",
+      "day": "2025-02-03",
+      "value": "101",
+      "v": 101,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 21
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 22,
+   "brought": {
+    "imports": [
+     {
+      "id": 22,
+      "label": "Payments spreadsheet (CSV)",
+      "name": null,
+      "at": 1794745260,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 23,
+   "brought": {
+    "imports": [
+     {
+      "id": 23,
+      "label": "Payments spreadsheet (CSV)",
+      "name": null,
+      "at": 1794745320,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 24,
+   "brought": {
+    "imports": [
+     {
+      "id": 24,
+      "label": "Payments spreadsheet (CSV)",
+      "name": null,
+      "at": 1794745380,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 25,
+   "brought": {
+    "imports": [
+     {
+      "id": 25,
+      "label": "Payments spreadsheet (CSV)",
+      "name": null,
+      "at": 1794745440,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 26,
+   "brought": {
+    "imports": [
+     {
+      "id": 26,
+      "label": "Firefly III",
+      "name": null,
+      "at": 1794745500,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 27,
+   "brought": {
+    "imports": [
+     {
+      "id": 27,
+      "label": "OFX or QFX",
+      "name": null,
+      "at": 1794745620,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 28,
+   "brought": {
+    "imports": [
+     {
+      "id": 28,
+      "label": "OFX or QFX",
+      "name": null,
+      "at": 1794745680,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 29,
+   "brought": {
+    "imports": [
+     {
+      "id": 29,
+      "label": "OFX or QFX",
+      "name": null,
+      "at": 1794745740,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 30,
+   "brought": {
+    "imports": [
+     {
+      "id": 30,
+      "label": "OFX or QFX",
+      "name": null,
+      "at": 1794745800,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 31,
+   "brought": {
+    "imports": [
+     {
+      "id": 31,
+      "label": "QIF",
+      "name": null,
+      "at": 1794745860,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 32,
+   "brought": {
+    "imports": [
+     {
+      "id": 32,
+      "label": "QIF",
+      "name": null,
+      "at": 1794745920,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 33,
+   "brought": {
+    "imports": [
+     {
+      "id": 33,
+      "label": "QIF",
+      "name": null,
+      "at": 1794745980,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 34,
+   "brought": {
+    "imports": [
+     {
+      "id": 34,
+      "label": "QIF",
+      "name": null,
+      "at": 1794746040,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 35,
+   "brought": {
+    "imports": [
+     {
+      "id": 35,
+      "label": "Lab report PDF (Quest, Labcorp)",
+      "name": null,
+      "at": 1794746100,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 21,
+       "kinds": {
+        "document": 1
+       },
+       "documents": 1
+      },
+      "range": {
+       "from": "2026-05-02",
+       "to": "2026-05-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 21,
+     "documents": 1,
+     "kinds": {
+      "document": 1
+     }
+    },
+    "range": {
+     "from": "2026-05-02",
+     "to": "2026-05-02"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2026-05-02T07:45:00-05:00",
+      "day": "2026-05-02",
+      "value": "104",
+      "v": 104,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 35
+     },
+     {
+      "series": "Hemoglobin A1c",
+      "unit": "%",
+      "t": "2026-05-02T07:45:00-05:00",
+      "day": "2026-05-02",
+      "value": "5.9",
+      "v": 5.9,
+      "flag": "H",
+      "lo": 4.8,
+      "hi": 5.6,
+      "edge": "",
+      "range": "4.8\u20135.6",
+      "source": "report",
+      "imp": 35
+     },
+     {
+      "series": "LDL Cholesterol",
+      "unit": "mg/dL",
+      "t": "2026-05-02T07:45:00-05:00",
+      "day": "2026-05-02",
+      "value": "114",
+      "v": 114,
+      "flag": "H",
+      "lo": 0,
+      "hi": 99,
+      "edge": "",
+      "range": "0\u201399",
+      "source": "report",
+      "imp": 35
+     },
+     {
+      "series": "RBC",
+      "unit": "x10E6/uL",
+      "t": "2026-05-02T07:45:00-05:00",
+      "day": "2026-05-02",
+      "value": "4.09",
+      "v": 4.09,
+      "flag": "L",
+      "lo": 4.14,
+      "hi": 5.8,
+      "edge": "",
+      "range": "4.14\u20135.8",
+      "source": "report",
+      "imp": 35
+     },
+     {
+      "series": "Triglycerides",
+      "unit": "mg/dL",
+      "t": "2026-05-02T07:45:00-05:00",
+      "day": "2026-05-02",
+      "value": "162",
+      "v": 162,
+      "flag": "H",
+      "lo": 0,
+      "hi": 149,
+      "edge": "",
+      "range": "0\u2013149",
+      "source": "report",
+      "imp": 35
+     },
+     {
+      "series": "Vitamin D, 25-Hydroxy",
+      "unit": "ng/mL",
+      "t": "2026-05-02T07:45:00-05:00",
+      "day": "2026-05-02",
+      "value": "18.2",
+      "v": 18.2,
+      "flag": "L",
+      "lo": 30.0,
+      "hi": 100.0,
+      "edge": "",
+      "range": "30\u2013100",
+      "source": "report",
+      "imp": 35
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 36,
+   "brought": {
+    "imports": [
+     {
+      "id": 36,
+      "label": "Lab report PDF (Quest, Labcorp)",
+      "name": null,
+      "at": 1794746160,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 27,
+       "kinds": {
+        "document": 1
+       },
+       "documents": 1
+      },
+      "range": {
+       "from": "2026-03-14",
+       "to": "2026-03-14"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 27,
+     "documents": 1,
+     "kinds": {
+      "document": 1
+     }
+    },
+    "range": {
+     "from": "2026-03-14",
+     "to": "2026-03-14"
+    },
+    "flagged": [
+     {
+      "series": "Creatinine",
+      "unit": "mg/dL",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "1.32",
+      "v": 1.32,
+      "flag": "H",
+      "lo": 0.5,
+      "hi": 1.05,
+      "edge": "",
+      "range": "0.5\u20131.05",
+      "source": "report",
+      "imp": 36
+     },
+     {
+      "series": "EGFR",
+      "unit": "mL/min/1.73m2",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "47",
+      "v": 47,
+      "flag": "L",
+      "lo": 60,
+      "hi": null,
+      "edge": "",
+      "range": "\u2265 60",
+      "source": "report",
+      "imp": 36
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "11.4",
+      "v": 11.4,
+      "flag": "L",
+      "lo": 11.7,
+      "hi": 15.5,
+      "edge": "",
+      "range": "11.7\u201315.5",
+      "source": "report",
+      "imp": 36
+     },
+     {
+      "series": "LDL Cholesterol",
+      "unit": "mg/dL",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "134",
+      "v": 134,
+      "flag": "H",
+      "lo": null,
+      "hi": 100,
+      "edge": "<",
+      "range": "< 100",
+      "source": "report",
+      "imp": 36
+     },
+     {
+      "series": "Total Cholesterol",
+      "unit": "mg/dL",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "212",
+      "v": 212,
+      "flag": "H",
+      "lo": null,
+      "hi": 200,
+      "edge": "<",
+      "range": "< 200",
+      "source": "report",
+      "imp": 36
+     },
+     {
+      "series": "TSH",
+      "unit": "mIU/L",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "<0.01",
+      "v": 0.01,
+      "flag": "L",
+      "lo": 0.4,
+      "hi": 4.5,
+      "edge": "",
+      "range": "0.4\u20134.5",
+      "source": "report",
+      "imp": 36
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 37,
+   "brought": {
+    "imports": [
+     {
+      "id": 37,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794746220,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 2,
+       "kinds": {
+        "claim": 1,
+        "document": 2
+       },
+       "documents": 1
+      },
+      "range": {
+       "from": "2026-03-02",
+       "to": "2026-04-10"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 2,
+     "documents": 1,
+     "kinds": {
+      "claim": 1,
+      "document": 2
+     }
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-04-10"
+    },
+    "flagged": [
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-03-02T08:30:00",
+      "day": "2026-03-02",
+      "value": "11.2",
+      "v": 11.2,
+      "flag": "L",
+      "lo": 12,
+      "hi": 16,
+      "edge": "",
+      "range": "12\u201316",
+      "source": "report",
+      "imp": 37
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 38,
+   "brought": {
+    "imports": [
+     {
+      "id": 38,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794746280,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "document": 2
+       },
+       "documents": 1
+      },
+      "range": {
+       "from": "2026-01-10",
+       "to": "2026-02-03"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "documents": 1,
+     "kinds": {
+      "document": 2
+     }
+    },
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-02-03"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 39,
+   "brought": {
+    "imports": [
+     {
+      "id": 39,
+      "label": "UnitedHealthcare claims (claims.json)",
+      "name": null,
+      "at": 1794746340,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "claim": 5,
+        "rx": 1
+       }
+      },
+      "range": {
+       "from": "2026-03-01",
+       "to": "2026-10-07"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "claim": 5,
+      "rx": 1
+     }
+    },
+    "range": {
+     "from": "2026-03-01",
+     "to": "2026-10-07"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 39,
+   "name": null,
+   "at": 1794746340,
+   "origin": "upload",
+   "format": "uhc",
+   "label": "UnitedHealthcare claims (claims.json)",
+   "removal": false,
+   "by": "recorder",
+   "job": 40,
+   "upload": 40,
+   "files": [
+    "claims.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 6,
+    "kinds": {
+     "claim": 5,
+     "rx": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-03-01",
+    "to": "2026-10-07"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 38,
+   "name": null,
+   "at": 1794746280,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 39,
+   "upload": 39,
+   "files": [
+    "sanguity-example-20261115/data.json",
+    "sanguity-example-20261115/files/visit-summary.txt"
+   ],
+   "file_count": 2,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "document": 2
+    },
+    "series": 0,
+    "results": 0,
+    "upcoming": 1,
+    "documents": 1
+   },
+   "range": {
+    "from": "2026-01-10",
+    "to": "2026-02-03"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 37,
+   "name": null,
+   "at": 1794746220,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 38,
+   "upload": 38,
+   "files": [
+    "README.txt",
+    "data.json",
+    "documents/3/report.pdf"
+   ],
+   "file_count": 3,
+   "counts": {
+    "events": 4,
+    "kinds": {
+     "claim": 1,
+     "document": 2,
+     "lab": 1
+    },
+    "series": 2,
+    "results": 2,
+    "documents": 1
+   },
+   "range": {
+    "from": "2026-03-02",
+    "to": "2026-04-10"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 36,
+   "name": null,
+   "at": 1794746160,
+   "origin": "upload",
+   "format": "pdf-labs",
+   "label": "Lab report PDF (Quest, Labcorp)",
+   "removal": false,
+   "by": "recorder",
+   "job": 37,
+   "upload": 37,
+   "files": [
+    "quest-report.pdf"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "document": 1,
+     "lab": 1
+    },
+    "series": 27,
+    "results": 27,
+    "documents": 1
+   },
+   "range": {
+    "from": "2026-03-14",
+    "to": "2026-03-14"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 35,
+   "name": null,
+   "at": 1794746100,
+   "origin": "upload",
+   "format": "pdf-labs",
+   "label": "Lab report PDF (Quest, Labcorp)",
+   "removal": false,
+   "by": "recorder",
+   "job": 36,
+   "upload": 36,
+   "files": [
+    "labcorp-report.pdf"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "document": 1,
+     "lab": 1
+    },
+    "series": 21,
+    "results": 21,
+    "documents": 1
+   },
+   "range": {
+    "from": "2026-05-02",
+    "to": "2026-05-02"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 34,
+   "name": null,
+   "at": 1794746040,
+   "origin": "upload",
+   "format": "payments-qif",
+   "label": "QIF",
+   "removal": false,
+   "by": "recorder",
+   "job": 35,
+   "upload": 35,
+   "files": [
+    "export.qif"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 9,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-01-02",
+    "to": "2026-01-22"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 33,
+   "name": null,
+   "at": 1794745980,
+   "origin": "upload",
+   "format": "payments-qif",
+   "label": "QIF",
+   "removal": false,
+   "by": "recorder",
+   "job": 34,
+   "upload": 34,
+   "files": [
+    "giro.qif"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 4,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-03-02",
+    "to": "2026-03-25"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 32,
+   "name": null,
+   "at": 1794745920,
+   "origin": "upload",
+   "format": "payments-qif",
+   "label": "QIF",
+   "removal": false,
+   "by": "recorder",
+   "job": 33,
+   "upload": 33,
+   "files": [
+    "card.qif"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 1,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-04-04",
+    "to": "2026-04-04"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 31,
+   "name": null,
+   "at": 1794745860,
+   "origin": "upload",
+   "format": "payments-qif",
+   "label": "QIF",
+   "removal": false,
+   "by": "recorder",
+   "job": 32,
+   "upload": 32,
+   "files": [
+    "checking.qif"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 6,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-03-02",
+    "to": "2026-03-31"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 30,
+   "name": null,
+   "at": 1794745800,
+   "origin": "upload",
+   "format": "payments-ofx",
+   "label": "OFX or QFX",
+   "removal": false,
+   "by": "recorder",
+   "job": 31,
+   "upload": 31,
+   "files": [
+    "statement.ofx"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 2,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-12-01",
+    "to": "2026-12-03"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 29,
+   "name": null,
+   "at": 1794745740,
+   "origin": "upload",
+   "format": "payments-ofx",
+   "label": "OFX or QFX",
+   "removal": false,
+   "by": "recorder",
+   "job": 30,
+   "upload": 30,
+   "files": [
+    "statement.ofx"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 8,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-10-01",
+    "to": "2026-11-12"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null,
+   "also": {
+    "records": 2
+   }
+  },
+  {
+   "id": 28,
+   "name": null,
+   "at": 1794745680,
+   "origin": "upload",
+   "format": "payments-ofx",
+   "label": "OFX or QFX",
+   "removal": false,
+   "by": "recorder",
+   "job": 29,
+   "upload": 29,
+   "files": [
+    "statement.qfx"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 5,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-11-04",
+    "to": "2026-11-18"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 27,
+   "name": null,
+   "at": 1794745620,
+   "origin": "upload",
+   "format": "payments-ofx",
+   "label": "OFX or QFX",
+   "removal": false,
+   "by": "recorder",
+   "job": 28,
+   "upload": 28,
+   "files": [
+    "statement.ofx"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 3,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-10-02",
+    "to": "2026-10-09"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 26,
+   "name": null,
+   "at": 1794745500,
+   "origin": "upload",
+   "format": "payments-firefly",
+   "label": "Firefly III",
+   "removal": false,
+   "by": "recorder",
+   "job": 26,
+   "upload": 26,
+   "files": [
+    "firefly-export.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 9,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-03-01",
+    "to": "2026-03-24"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 25,
+   "name": null,
+   "at": 1794745440,
+   "origin": "upload",
+   "format": "payments-csv",
+   "label": "Payments spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 25,
+   "upload": 25,
+   "files": [
+    "payments.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 5,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-03-02",
+    "to": "2026-04-15"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 24,
+   "name": null,
+   "at": 1794745380,
+   "origin": "upload",
+   "format": "payments-csv",
+   "label": "Payments spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 24,
+   "upload": 24,
+   "files": [
+    "transactions.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 8,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-03-02",
+    "to": "2026-03-13"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 23,
+   "name": null,
+   "at": 1794745320,
+   "origin": "upload",
+   "format": "payments-csv",
+   "label": "Payments spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 23,
+   "upload": 23,
+   "files": [
+    "transactions.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 4,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-03-12",
+    "to": "2026-03-16"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 22,
+   "name": null,
+   "at": 1794745260,
+   "origin": "upload",
+   "format": "payments-csv",
+   "label": "Payments spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 22,
+   "upload": 22,
+   "files": [
+    "transactions.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 8,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-03-01",
+    "to": "2026-03-22"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 21,
+   "name": null,
+   "at": 1794745200,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 21,
+   "upload": 21,
+   "files": [
+    "Observation.ndjson"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 3,
+    "results": 3,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-02-03",
+    "to": "2025-05-06"
+   },
+   "watch": false,
+   "lab_matches": 1,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 20,
+   "name": null,
+   "at": 1794745140,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 20,
+   "upload": 20,
+   "files": [
+    "bundle.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 7,
+    "kinds": {
+     "imaging": 2,
+     "immunization": 2,
+     "med": 1,
+     "procedure": 1,
+     "rx": 1
+    },
+    "series": 0,
+    "results": 0,
+    "allergies": 2,
+    "upcoming": 1,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-04-10",
+    "to": "2025-10-02"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 19,
+   "name": null,
+   "at": 1794745080,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 19,
+   "upload": 19,
+   "files": [
+    "Condition.ndjson",
+    "MedicationStatement.ndjson",
+    "Observation.ndjson"
+   ],
+   "file_count": 3,
+   "counts": {
+    "events": 3,
+    "kinds": {
+     "lab": 2,
+     "med": 1
+    },
+    "series": 3,
+    "results": 4,
+    "problems": 1,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-01-08",
+    "to": "2025-04-09"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 18,
+   "name": null,
+   "at": 1794745020,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 18,
+   "upload": 18,
+   "files": [
+    "attachments/chest-xr.pdf",
+    "attachments/discharge-summary.pdf",
+    "patient-everything.json"
+   ],
+   "file_count": 3,
+   "counts": {
+    "events": 8,
+    "kinds": {
+     "document": 2,
+     "imaging": 1,
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "stay": 1,
+     "visit": 1
+    },
+    "series": 6,
+    "results": 6,
+    "problems": 2,
+    "upcoming": 1,
+    "documents": 2
+   },
+   "range": {
+    "from": "2025-03-04",
+    "to": "2025-10-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 17,
+   "name": null,
+   "at": 1794744960,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 17,
+   "upload": 17,
+   "files": [
+    "Coverage.ndjson",
+    "ExplanationOfBenefit.ndjson",
+    "Patient.ndjson"
+   ],
+   "file_count": 3,
+   "counts": {
+    "events": 5,
+    "kinds": {
+     "claim": 4,
+     "rx": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-01-06",
+    "to": "2026-01-28"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 16,
+   "name": null,
+   "at": 1794744900,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 16,
+   "upload": 16,
+   "files": [
+    "clinical-records/AllergyIntolerance-J1K2.json",
+    "clinical-records/Condition-E5F6.json",
+    "clinical-records/Encounter-G7H8.json",
+    "clinical-records/Immunization-L3M4.json",
+    "clinical-records/Immunization-Q7R8.json",
+    "clinical-records/MedicationOrder-C3D4.json",
+    "clinical-records/Observation-A1B2.json",
+    "clinical-records/Procedure-N5P6.json"
+   ],
+   "file_count": 8,
+   "counts": {
+    "events": 5,
+    "kinds": {
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "procedure": 1,
+     "stay": 1
+    },
+    "series": 1,
+    "results": 1,
+    "allergies": 1,
+    "problems": 1,
+    "documents": 0
+   },
+   "range": {
+    "from": "2024-02-03",
+    "to": "2024-10-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 15,
+   "name": null,
+   "at": 1794744840,
+   "origin": "upload",
+   "format": "epic-mychart",
+   "label": "Epic MyChart export",
+   "removal": false,
+   "by": "recorder",
+   "job": 15,
+   "upload": 15,
+   "files": [
+    "admissions.json",
+    "documents/2026-02-14_Lab_Report.pdf",
+    "documents/README.txt",
+    "documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+    "letters/willowbrook_letters.json",
+    "messages/willowbrook_messages.json",
+    "messages/willowbrook_messages_long_conversations_full.json",
+    "test-results/willowbrook_test_results_raw.json",
+    "visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/DOC0001.XML",
+    "visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/DOC0002.XML",
+    "visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/METADATA.XML",
+    "visit-records/willowbrook_visit_records/README.TXT"
+   ],
+   "file_count": 12,
+   "counts": {
+    "events": 13,
+    "kinds": {
+     "appt_msg": 1,
+     "auto_msg": 1,
+     "document": 2,
+     "imaging": 1,
+     "lab": 2,
+     "letter": 1,
+     "message": 1,
+     "procedure": 1,
+     "stay": 1,
+     "visit": 2
+    },
+    "series": 5,
+    "results": 7,
+    "documents": 2
+   },
+   "range": {
+    "from": "2026-02-14",
+    "to": "2026-03-12"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 14,
+   "name": null,
+   "at": 1794744780,
+   "origin": "upload",
+   "format": "csv",
+   "label": "Lab results spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 14,
+   "upload": 14,
+   "files": [
+    "us_comma.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 6,
+    "results": 7,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-03-14",
+    "to": "2025-04-02"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 13,
+   "name": null,
+   "at": 1794744720,
+   "origin": "upload",
+   "format": "csv",
+   "label": "Lab results spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 13,
+   "upload": 13,
+   "files": [
+    "tab_iso.tsv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 3,
+    "results": 4,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-05-01",
+    "to": "2025-05-20"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 12,
+   "name": null,
+   "at": 1794744660,
+   "origin": "upload",
+   "format": "csv",
+   "label": "Lab results spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 12,
+   "upload": 12,
+   "files": [
+    "excel_utf16.txt"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 1,
+    "results": 2,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-01-15",
+    "to": "2025-01-22"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 11,
+   "name": null,
+   "at": 1794744600,
+   "origin": "upload",
+   "format": "csv",
+   "label": "Lab results spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 11,
+   "upload": 11,
+   "files": [
+    "european_semicolon.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 4,
+    "results": 5,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-03-14",
+    "to": "2025-04-02"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 10,
+   "name": null,
+   "at": 1794744540,
+   "origin": "upload",
+   "format": "csv",
+   "label": "Lab results spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 10,
+   "upload": 10,
+   "files": [
+    "ambiguous_dates.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 1,
+    "results": 2,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-03-04",
+    "to": "2025-05-06"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 9,
+   "name": null,
+   "at": 1794744480,
+   "origin": "upload",
+   "format": "claims-csv",
+   "label": "Insurance claims spreadsheet (EOB CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 9,
+   "upload": 9,
+   "files": [
+    "claims.csv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 5,
+    "kinds": {
+     "claim": 4,
+     "rx": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-01-14",
+    "to": "2026-03-09"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 8,
+   "name": null,
+   "at": 1794744420,
+   "origin": "upload",
+   "format": "ccda",
+   "label": "C-CDA health summary (XML)",
+   "removal": false,
+   "by": "recorder",
+   "job": 8,
+   "upload": 8,
+   "files": [
+    "riverbend-visit.xml"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 3,
+    "kinds": {
+     "lab": 1,
+     "med": 1,
+     "visit": 1
+    },
+    "series": 3,
+    "results": 3,
+    "problems": 1,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-08-14",
+    "to": "2026-08-14"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 7,
+   "name": null,
+   "at": 1794744360,
+   "origin": "upload",
+   "format": "ccda",
+   "label": "C-CDA health summary (XML)",
+   "removal": false,
+   "by": "recorder",
+   "job": 7,
+   "upload": 7,
+   "files": [
+    "maple-grove-ccd.xml"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 7,
+    "kinds": {
+     "lab": 2,
+     "med": 2,
+     "stay": 1,
+     "visit": 2
+    },
+    "series": 10,
+    "results": 11,
+    "allergies": 1,
+    "problems": 2,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-01-15",
+    "to": "2026-06-10"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 6,
+   "name": null,
+   "at": 1794744300,
+   "origin": "upload",
+   "format": "ccda",
+   "label": "C-CDA health summary (XML)",
+   "removal": false,
+   "by": "recorder",
+   "job": 6,
+   "upload": 6,
+   "files": [
+    "harbor-view-ccd.xml"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "immunization": 2
+    },
+    "series": 0,
+    "results": 0,
+    "allergies": 1,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-04-10",
+    "to": "2025-10-02"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 5,
+   "name": null,
+   "at": 1794744240,
+   "origin": "upload",
+   "format": "carespace",
+   "label": "CareSpace / OncoEMR portal export",
+   "removal": false,
+   "by": "recorder",
+   "job": 5,
+   "upload": 5,
+   "files": [
+    "api/lab_panels.json",
+    "api/lab_results.json",
+    "carespace_ccd.xml"
+   ],
+   "file_count": 3,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 4,
+   "name": null,
+   "at": 1794744180,
+   "origin": "upload",
+   "format": "carespace",
+   "label": "CareSpace / OncoEMR portal export",
+   "removal": false,
+   "by": "recorder",
+   "job": 4,
+   "upload": 4,
+   "files": [
+    "api/lab_panels.json",
+    "api/lab_results.json",
+    "carespace_ccd_full.xml",
+    "documents/2026-03-02_Pathology_Core biopsy report.pdf",
+    "documents/2026-04-10_Discharge_Hospital summary_2.pdf",
+    "documents/notes.txt"
+   ],
+   "file_count": 6,
+   "counts": {
+    "events": 11,
+    "kinds": {
+     "document": 2,
+     "lab": 3,
+     "med": 2,
+     "visit": 4
+    },
+    "series": 17,
+    "results": 19,
+    "problems": 2,
+    "upcoming": 1,
+    "documents": 2
+   },
+   "range": {
+    "from": "2026-03-02",
+    "to": "2026-04-12"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null,
+   "also": {
+    "records": 7,
+    "results": 12,
+    "problems": 2
+   }
+  },
+  {
+   "id": 3,
+   "name": null,
+   "at": 1794744120,
+   "origin": "upload",
+   "format": "bcbs",
+   "label": "Blue Cross Blue Shield claims (claims.json)",
+   "removal": false,
+   "by": "recorder",
+   "job": 3,
+   "upload": 3,
+   "files": [
+    "claims.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 5,
+    "kinds": {
+     "claim": 4,
+     "rx": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-04-11",
+    "to": "2026-08-20"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 2,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "apple-health",
+   "label": "Apple Health (export.xml)",
+   "removal": false,
+   "by": "recorder",
+   "job": 2,
+   "upload": 2,
+   "files": [
+    "apple_health_export/clinical-records/AllergyIntolerance-FICT5.json",
+    "apple_health_export/clinical-records/Condition-FICT3.json",
+    "apple_health_export/clinical-records/Immunization-FICT6.json",
+    "apple_health_export/clinical-records/MedicationRequest-FICT4.json",
+    "apple_health_export/clinical-records/Observation-FICT1.json",
+    "apple_health_export/clinical-records/Observation-FICT2.json",
+    "apple_health_export/clinical-records/Procedure-FICT7.json",
+    "apple_health_export/export.xml"
+   ],
+   "file_count": 8,
+   "counts": {
+    "events": 4,
+    "kinds": {
+     "immunization": 1,
+     "lab": 1,
+     "med": 1,
+     "procedure": 1
+    },
+    "series": 2,
+    "results": 2,
+    "allergies": 1,
+    "problems": 1,
+    "documents": 0,
+    "watch_days": 2,
+    "workouts": 1
+   },
+   "range": {
+    "from": "2024-10-08",
+    "to": "2025-05-31"
+   },
+   "watch": true,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "apple-health",
+   "label": "Apple Health (export.xml)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "apple_health_export/electrocardiograms/ecg_2026-09-12.csv",
+    "apple_health_export/electrocardiograms/ecg_2026-10-03.csv",
+    "apple_health_export/electrocardiograms/ecg_2026-10-20.csv",
+    "apple_health_export/export.xml"
+   ],
+   "file_count": 4,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "documents": 0,
+    "watch_days": 1,
+    "workouts": 0,
+    "ecgs": 3,
+    "rhythm": 2
+   },
+   "range": {
+    "from": "2026-10-03",
+    "to": "2026-10-03"
+   },
+   "watch": true,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

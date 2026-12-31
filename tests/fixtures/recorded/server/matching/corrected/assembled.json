@@ -1,0 +1,562 @@
+{
+ "built": "2026-11-01T00:00:00+00:00",
+ "source": "made up",
+ "imports": {
+  "1": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744000,
+   "synced": null
+  },
+  "2": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744060,
+   "synced": null
+  },
+  "3": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744120,
+   "synced": null
+  },
+  "4": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744180,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 3,
+   "key": "f:v3",
+   "t": "2020-01-01T09:00:00",
+   "k": "visit",
+   "title": "Clinic visit (fictional)",
+   "sub": "",
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "key": "f:v2",
+   "t": "2025-04-11T09:00:00",
+   "k": "visit",
+   "title": "Our own name",
+   "sub": "",
+   "imp": 1
+  },
+  {
+   "id": 4,
+   "key": "f:v4",
+   "t": "2025-04-13T09:00:00",
+   "k": "visit",
+   "title": "First desk (fictional)",
+   "sub": "",
+   "imp": 1
+  },
+  {
+   "id": 6,
+   "key": "f:l1",
+   "t": "2025-04-15T09:00:00",
+   "k": "contact",
+   "title": "Results letter (fictional)",
+   "sub": "",
+   "imp": 1
+  },
+  {
+   "id": 7,
+   "key": "f:m1",
+   "t": "2025-04-20",
+   "k": "med",
+   "title": "Otheramide 5 mg tablet",
+   "sub": "",
+   "imp": 1
+  },
+  {
+   "id": 8,
+   "key": "f:m2",
+   "t": "2025-04-20",
+   "k": "med",
+   "title": "Steadyol 5 mg tablet",
+   "sub": "",
+   "imp": 1
+  },
+  {
+   "id": 9,
+   "key": "f:v9",
+   "t": "2025-07-01T09:00:00",
+   "k": "visit",
+   "title": "New visit (fictional)",
+   "sub": "",
+   "imp": 2
+  }
+ ],
+ "details": {
+  "4": {
+   "merged": [
+    {
+     "k": "visit",
+     "t": "2025-04-13T10:00:00",
+     "title": "Second desk (fictional)",
+     "imp": 1
+    }
+   ]
+  }
+ },
+ "labs": [
+  {
+   "key": "f:hgb",
+   "name": "Hemoglobin",
+   "unit": "g/dL",
+   "panel": "CBC",
+   "loinc": "718-7",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2025-04-01T09:00:00",
+     13.5,
+     12,
+     16,
+     "",
+     "13.5"
+    ]
+   ],
+   "same": {
+    "0": [
+     {
+      "imp": 1,
+      "link": 1
+     }
+    ]
+   },
+   "uk": "g/dl",
+   "conv": {
+    "si": [
+     "g/L",
+     10.0,
+     0
+    ]
+   }
+  },
+  {
+   "key": "f:titer-au",
+   "name": "Fictional titer",
+   "unit": "AU/mL",
+   "panel": "CBC",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2025-04-01T09:00:00",
+     13.5,
+     12,
+     16,
+     "",
+     "13.5"
+    ]
+   ],
+   "uk": "au/ml"
+  },
+  {
+   "key": "f:titer-bau",
+   "name": "Fictional titer",
+   "unit": "BAU/mL",
+   "panel": "CBC",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2025-04-02T09:00:00",
+     13.5,
+     12,
+     16,
+     "",
+     "13.5"
+    ]
+   ],
+   "unitAlias": "AU/mL",
+   "uk": "bau/ml",
+   "join": [
+    "AU/mL",
+    1.0
+   ]
+  }
+ ],
+ "costs": [],
+ "edits": [
+  {
+   "id": 1,
+   "action": "rename",
+   "found": true,
+   "ids": [
+    2
+   ],
+   "value": {
+    "title": "Our own name"
+   },
+   "was": {
+    "k": "visit",
+    "t": "2025-04-11T09:00:00",
+    "title": "Follow-up (fictional)"
+   },
+   "by": "recorder",
+   "at": 1794744000
+  },
+  {
+   "id": 2,
+   "action": "rename",
+   "found": true,
+   "ids": [
+    7
+   ],
+   "value": {
+    "title": "Otheramide 5 mg tablet"
+   },
+   "was": {
+    "t": "2025-04-20",
+    "k": "med",
+    "title": "Fictionamide 10 mg tablet"
+   },
+   "by": null,
+   "at": 1700000005
+  },
+  {
+   "id": 3,
+   "action": "hide",
+   "found": true,
+   "ids": [
+    1
+   ],
+   "value": {},
+   "was": {
+    "t": "2025-04-01T09:00:00",
+    "k": "visit",
+    "title": "Annual physical (fictional)"
+   },
+   "by": null,
+   "at": 1700000000
+  },
+  {
+   "id": 4,
+   "action": "date",
+   "found": true,
+   "ids": [
+    3
+   ],
+   "value": {
+    "t": "2020-01-01T09:00:00"
+   },
+   "was": {
+    "t": "2025-04-12T09:05:00",
+    "k": "visit",
+    "title": "Clinic visit (fictional)"
+   },
+   "by": null,
+   "at": 1700000002
+  },
+  {
+   "id": 5,
+   "action": "merge",
+   "found": true,
+   "ids": [
+    4
+   ],
+   "value": {
+    "other": {
+     "t": "2025-04-13T10:00:00",
+     "k": "visit",
+     "title": "Second desk (fictional)"
+    }
+   },
+   "was": {
+    "t": "2025-04-13T09:00:00",
+    "k": "visit",
+    "title": "First desk (fictional)"
+   },
+   "by": null,
+   "at": 1700000003,
+   "other": {
+    "k": "visit",
+    "t": "2025-04-13T10:00:00",
+    "title": "Second desk (fictional)"
+   }
+  },
+  {
+   "id": 6,
+   "action": "kind_rule",
+   "found": true,
+   "ids": [
+    6
+   ],
+   "value": {
+    "k": "contact",
+    "from": "letter",
+    "title": "results letter (fictional)",
+    "source": "upload|sanguity",
+    "label": "Fictional",
+    "batch": "327fb3f3128c0b2b"
+   },
+   "was": {
+    "k": "letter",
+    "title": "results letter (fictional)"
+   },
+   "by": null,
+   "at": 1700000004
+  },
+  {
+   "id": 7,
+   "action": "rename",
+   "found": true,
+   "ids": [
+    4
+   ],
+   "value": {
+    "title": "First desk (fictional)"
+   },
+   "was": {
+    "t": "2025-04-13T09:00:00",
+    "k": "visit",
+    "title": "First desk (fictional)"
+   },
+   "by": null,
+   "at": 1700000008
+  }
+ ],
+ "same": [
+  {
+   "id": 1,
+   "same": true,
+   "found": true,
+   "sides": [],
+   "by": null,
+   "at": 1700000006
+  }
+ ],
+ "oop": {
+  "payments": [],
+  "claims": [],
+  "plans": [],
+  "years": [],
+  "bills": []
+ },
+ "medications": [
+  {
+   "name": "Otheramide 5 mg tablet",
+   "key": "otheramide",
+   "rxnorm": [],
+   "spans": [
+    {
+     "from": "2025-04-20",
+     "to": null,
+     "open": true,
+     "stopped": false,
+     "dose": "",
+     "title": "Otheramide 5 mg tablet",
+     "status": "",
+     "prescriber": null,
+     "sources": [],
+     "ids": [
+      7
+     ],
+     "rxnorm": null
+    }
+   ],
+   "changes": [],
+   "fills": [],
+   "start": "2025-04-20",
+   "stop": null
+  },
+  {
+   "name": "Steadyol 5 mg tablet",
+   "key": "steadyol",
+   "rxnorm": [],
+   "spans": [
+    {
+     "from": "2025-04-20",
+     "to": null,
+     "open": true,
+     "stopped": false,
+     "dose": "2 tablets at night",
+     "title": "Steadyol 5 mg tablet",
+     "status": "",
+     "prescriber": null,
+     "sources": [],
+     "ids": [
+      8
+     ],
+     "rxnorm": null
+    }
+   ],
+   "changes": [],
+   "fills": [],
+   "start": "2025-04-20",
+   "stop": null,
+   "listed": {
+    "name": "Steadyol 5 mg tablet",
+    "strength": "",
+    "dose": "",
+    "route": "",
+    "start": "2025-04-20",
+    "stop": "",
+    "status": "",
+    "prescriber": "",
+    "note": "",
+    "reason": "",
+    "spans": [
+     {
+      "from": "2025-04-20",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "",
+      "title": "Steadyol 5 mg tablet",
+      "status": "",
+      "prescriber": null,
+      "sources": [],
+      "ids": [
+       8
+      ],
+      "rxnorm": null
+     }
+    ]
+   },
+   "change": {
+    "id": 1,
+    "key": "steadyol",
+    "own": false,
+    "dose": "2 tablets at night",
+    "by": "",
+    "at": 6,
+    "changed": null,
+    "changed_by": null,
+    "rev": "e368084b40476736547d"
+   }
+  }
+ ],
+ "reminders": [
+  {
+   "id": 1,
+   "med": "fictionamide",
+   "name": "Fictionamide 10 mg tablet",
+   "times": [
+    "08:00"
+   ],
+   "amounts": [
+    {
+     "amount": null,
+     "unit": "tablet"
+    }
+   ],
+   "days": [
+    "mo",
+    "tu",
+    "we",
+    "th",
+    "fr",
+    "sa",
+    "su"
+   ],
+   "from": "2026-10-01",
+   "until": null,
+   "tz": "UTC",
+   "asneeded": false,
+   "dose": null,
+   "answered": {
+    "latest": "2025-04-20",
+    "taken": [
+     {
+      "strength": "10mg",
+      "stopped": null,
+      "end": null
+     }
+    ]
+   },
+   "on": true,
+   "paused": false,
+   "by": "recorder",
+   "at": 1794744000,
+   "changed": null,
+   "changed_by": null,
+   "rev": "fc1c8698e0663aec9ce4"
+  },
+  {
+   "id": 2,
+   "med": "steadyol",
+   "name": "Steadyol 5 mg tablet",
+   "times": [
+    "08:00"
+   ],
+   "amounts": [
+    {
+     "amount": null,
+     "unit": "tablet"
+    }
+   ],
+   "days": [
+    "mo",
+    "tu",
+    "we",
+    "th",
+    "fr",
+    "sa",
+    "su"
+   ],
+   "from": "2026-10-01",
+   "until": null,
+   "tz": "UTC",
+   "asneeded": false,
+   "dose": null,
+   "answered": {
+    "latest": "2025-04-20",
+    "taken": [
+     {
+      "strength": "5mg",
+      "stopped": null,
+      "end": null
+     }
+    ]
+   },
+   "on": true,
+   "paused": false,
+   "by": "recorder",
+   "at": 1794744000,
+   "changed": null,
+   "changed_by": null,
+   "rev": "feaf0c47772574808b6a"
+  }
+ ],
+ "supply": [
+  {
+   "id": 1,
+   "med": "steadyol",
+   "name": "Steadyol",
+   "usual_days": null,
+   "usual_qty": null,
+   "counts": [],
+   "lead": null,
+   "remind": false,
+   "off": true,
+   "by": "",
+   "at": 7,
+   "changed": null,
+   "changed_by": null,
+   "rev": "f55b6b1503d5b24fc3e6"
+  }
+ ],
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

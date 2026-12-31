@@ -1,0 +1,57 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-10-12",
+    "Zorb",
+    "7.0",
+    "H",
+    "xxxxx"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2002-08-12",
+    "Hemoglobin",
+    "7.0",
+    "H",
+    "two lines"
+   ],
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "9 or 90",
+    "",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

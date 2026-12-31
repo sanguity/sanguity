@@ -12,6 +12,7 @@ kept) and a few rows the tool adds.
 | `0.3.0.tar.gz` | v0.3.0 | 60 |
 | `0.3.7.tar.gz` | v0.3.7 | 63 |
 | `0.4.0.tar.gz` | v0.4.0 | 78 |
+| `0.4.2.tar.gz` | v0.4.2 | 78 |
 
 ## In each
 
@@ -26,7 +27,7 @@ kept) and a few rows the tool adds.
 
 ## What is in the rows
 
-The demo is **cut down** before the release loads it, to keep the five small: the long lists keep their ends (the
+The demo is **cut down** before the release loads it, to keep them small: the long lists keep their ends (the
 first and last events of each kind, results of each series and costs, the last doses, two weeks of each watch
 measure, a few readings), and every event a link, an appeal, a follow-up or a visit's prep names stays. Every table,
 sealed column, kind of file, part of the records and watch measure the release writes from its whole demo is still
@@ -54,7 +55,7 @@ Tables with no row:
   `journal_spots`, `latest_seen`, `med_entries`, `notify_optins`, `notify_sent`, `notify_topics`, `oidc_identities`,
   `outside_contacts`, `passkeys`, `records_requests`, `same_results`, `signin_failures`, `smart_clients`,
   `sync_changes`, `sync_removed`, `sync_skipped`.
-- 0.4.0: `calendar_feeds`, `connect_pending`, `connections`, `cost_marks`, `csv_maps`, `document_text`,
+- 0.4.0 and 0.4.2: `calendar_feeds`, `connect_pending`, `connections`, `cost_marks`, `csv_maps`, `document_text`,
   `import_undos`, `journal_spots`, `latest_seen`, `look_marks`, `notify_optins`, `notify_sent`, `notify_topics`,
   `offsite_copies`, `offsite_runs`, `oidc_identities`, `outside_contacts`, `passkeys`, `same_results`,
   `signin_failures`, `smart_clients`, `sync_changes`, `sync_removed`, `sync_skipped`, `unit_choices`, `update_runs`.
@@ -76,7 +77,7 @@ Columns of `atrest.FIELDS` with no sealed value:
   `med_entries.body`, `notify_topics.topic`, `oidc_identities.name`, `outside_contacts.host`,
   `records_requests.body`, `same_results.a_key`, `same_results.b_key`, `same_results.value`, `smart_clients.secret`,
   `sync_changes.previous`, `sync_removed.row`, `sync_skipped.detail`, `users.totp_pending`.
-- 0.4.0: `connect_pending.verifier`, `connections.last_error`, `connections.patient`, `connections.report`,
+- 0.4.0 and 0.4.2: `connect_pending.verifier`, `connections.last_error`, `connections.patient`, `connections.report`,
   `connections.secret`, `cost_marks.target_key`, `cost_marks.value`, `csv_maps.mapping`, `document_text.body`,
   `import_undos.entry`, `imports.name`, `imports.note`, `jobs.labs`, `jobs.units`, `journal_spots.name`,
   `look_marks.value`, `notify_topics.topic`, `oidc_identities.name`, `outside_contacts.host`, `same_results.a_key`,

@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "200012220830",
+    "CRP",
+    "12 H",
+    "mIU/L",
+    "(0-4)",
+    "low"
+   ],
+   [
+    "2001-03-06 x",
+    "Platelet Count",
+    "4,1",
+    "mm/hr",
+    "",
+    "?"
+   ],
+   [
+    "9/13/2002",
+    "CRP",
+    "<5",
+    "x10E3/uL",
+    "adult 0-4",
+    "L"
+   ],
+   [
+    "200309120830",
+    "Kalium",
+    "4.1",
+    "x10E3/uL",
+    "",
+    "normal"
+   ],
+   [
+    "2004-07-09",
+    "Zorb",
+    "1O.2",
+    "U/L",
+    "3.5 - 5.1",
+    "low"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

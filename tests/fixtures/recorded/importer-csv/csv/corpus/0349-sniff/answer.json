@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "200002120830",
+    "CRP",
+    "1O.2",
+    "",
+    "normal"
+   ],
+   [
+    "13-Oct-01 8:15 PM",
+    "HGB",
+    ">200",
+    "abnormal",
+    ""
+   ],
+   [
+    "2002-02-01 14:05+01:00",
+    "HGB",
+    "18,1 g/dL H",
+    "",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "200409010830",
+    "Platelet Count",
+    "1,250",
+    "min",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

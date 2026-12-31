@@ -1,0 +1,467 @@
+{
+ "queries": [
+  {
+   "q": "a",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made-up",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "Made UP",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "a  made-up\npage",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "page",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "resume",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "R\u00c9SUM\u00c9",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "zoe",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "zoe lodz",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "naive facade",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "visit note",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "receipt pharmacy",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "nothing has this",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up ",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  }
+ ],
+ "names": [
+  "Dr. Sam Okafor",
+  "Lakeside Family Medicine",
+  "Dr. Avery Lin",
+  "Riverbend Cancer Center",
+  "Final",
+  "Northfield General Hospital",
+  "Example Health Plan",
+  "Jordan Reyes, PT",
+  "Stride Physical Therapy"
+ ],
+ "rules": [
+  {
+   "doc": "WTQPbPbB-YENOH3UXOMB6Q",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "E6u-SKGua5ZoHDT5xCTq4Q",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "xUdagbzSsmQZ2siWSBRx2g",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "zCFlvlivIsy9bH9ndXsQag",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "TxN-jNe5-uGnevqz2Eudxg",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "eb0iFhbKX3AGCOypFT0ogg",
+   "matches": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "RDhchX4QB9e5Xaxk2JLaXg",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "aF0leKz7IQvWyPtOPNkQtA",
+   "matches": [
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "jePalw1WA5Tj8sJk2AaspQ",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  }
+ ],
+ "kept": [
+  [
+   {
+    "match": "phrase",
+    "field": "either",
+    "on": true,
+    "words": "Example Health Plan",
+    "kind": "insurance",
+    "from": "Example Health Plan",
+    "tags": [
+     2
+    ]
+   },
+   [],
+   {}
+  ]
+ ],
+ "suggested": []
+}

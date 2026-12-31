@@ -1,0 +1,88 @@
+{
+ "suggestions": [
+  {
+   "key": "c4b3ddf70fe52762",
+   "section": "details",
+   "text": "80.0 kg (176 lb) on Mar 2, 2026",
+   "from": "records",
+   "field": "weight",
+   "new": false
+  },
+  {
+   "key": "b13a0884780d37c1",
+   "section": "allergies",
+   "text": "Penicillin G (Hives)",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "d49e03a279b46516",
+   "section": "medications",
+   "text": "Examplol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "e5af168067773291",
+   "section": "medications",
+   "text": "Lisinopril 10 MG Oral Tablet: Take 1 tablet by mouth once daily",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "fdf7331b9a6594d8",
+   "section": "conditions",
+   "text": "Essential hypertension",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "e80f91acedaed53f",
+   "section": "careteam",
+   "text": "Dr. Made, Made Clinic",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "0e908a2b9e758112",
+   "section": "careteam",
+   "text": "Maple Grove Hospital, 4 West",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "f7d02efe261f5c8d",
+   "section": "careteam",
+   "text": "Dr. Casey Fairweather, Maple Grove Family Practice",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "fd7ea8fb476f9525",
+   "section": "insurance",
+   "text": "Made Plan \u00b7 Member ID M1",
+   "from": "insurance",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

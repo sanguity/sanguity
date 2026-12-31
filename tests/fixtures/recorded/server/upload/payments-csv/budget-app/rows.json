@@ -1,0 +1,262 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "payments-csv",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 5,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "payments-csv",
+   "meta": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-02",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "HSA debit card",
+       "memo": "Office visit copay",
+       "est": false,
+       "key": "payments-csv:h:54be9a7978a37a5e"
+      },
+      {
+       "d": "2026-03-02",
+       "payee": "Lakeside Clinic (fictional)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "HSA debit card",
+       "memo": "Office visit copay",
+       "est": false,
+       "key": "payments-csv:h:54be9a7978a37a5e:2"
+      },
+      {
+       "d": "2026-03-09",
+       "payee": "Corner Pharmacy (fictional)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "Visa card",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:79f08dda68e8310b"
+      },
+      {
+       "d": "2026-04-03",
+       "payee": "Example Health Plan (fictional)",
+       "group": "Health insurance premiums",
+       "amount": 186.0,
+       "account": "Checking",
+       "memo": "Monthly premium",
+       "est": false,
+       "key": "payments-csv:h:ff5162936dc5ff31"
+      },
+      {
+       "d": "2026-04-15",
+       "payee": "Bright Smile Dental (fictional)",
+       "group": "Dental",
+       "amount": 1240.0,
+       "account": "Checking",
+       "memo": "Crown",
+       "est": false,
+       "key": "payments-csv:h:992104e4ff89cd2d"
+      }
+     ]
+    }
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "payments-csv",
+   "message": null,
+   "warnings": [
+    "payments.csv: every amount is negative, as a bank or budgeting app writes money paid out, so they were read as payments.",
+    "Skipped 1 row with no date: payments.csv line 8."
+   ],
+   "summary": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 5,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-04-15"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "files": [
+     "payments.csv"
+    ],
+    "chosen": {
+     "read": 6,
+     "kept": 5
+    },
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [],
+ "same_results": [],
+ "series": [],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "discarded",
+   "files": 1,
+   "bytes": 552,
+   "manifest": null,
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": []
+}

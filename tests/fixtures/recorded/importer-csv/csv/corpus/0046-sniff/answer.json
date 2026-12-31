@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "12/1/2000",
+    "Zorb",
+    "0,500",
+    "pg",
+    "",
+    "A"
+   ],
+   [
+    "Apr 4th 2001",
+    "Hemoglobin",
+    "1O.2",
+    "ng/mL",
+    "<100",
+    "A"
+   ],
+   [
+    "2002-09-12T08:30:00Z",
+    "HGB",
+    "4",
+    "x10^3/uL",
+    "13.5-17.5",
+    ""
+   ],
+   [
+    "4 June 2003",
+    "HGB",
+    "<5",
+    "%",
+    "up to 40",
+    "H"
+   ],
+   [
+    "11 Oct 2004",
+    "Zorb",
+    "140",
+    "U/L",
+    "adult 0-4",
+    "N"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

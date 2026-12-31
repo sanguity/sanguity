@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "28-11-00",
+    "Kalium",
+    "4",
+    "low",
+    "a, b; c"
+   ],
+   [
+    "20011027",
+    "HGB",
+    "9 or 90",
+    "high",
+    ""
+   ],
+   [
+    "2002-01-04T08:30:00Z",
+    "Platelet Count",
+    "negativ",
+    "ok",
+    "normal"
+   ],
+   [
+    "2002-01-04T08:30:00Z",
+    "Platelet Count",
+    "negativ",
+    "ok",
+    "normal"
+   ],
+   [
+    "2003-04-01T08:30:00Z",
+    "Hemoglobin",
+    "4",
+    "low",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

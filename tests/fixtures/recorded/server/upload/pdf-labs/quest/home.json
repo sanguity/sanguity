@@ -1,0 +1,234 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "1.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Lab report PDF (Quest, Labcorp)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 27,
+       "kinds": {
+        "document": 1
+       },
+       "documents": 1
+      },
+      "range": {
+       "from": "2026-03-14",
+       "to": "2026-03-14"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 27,
+     "documents": 1,
+     "kinds": {
+      "document": 1
+     }
+    },
+    "range": {
+     "from": "2026-03-14",
+     "to": "2026-03-14"
+    },
+    "flagged": [
+     {
+      "series": "Creatinine",
+      "unit": "mg/dL",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "1.32",
+      "v": 1.32,
+      "flag": "H",
+      "lo": 0.5,
+      "hi": 1.05,
+      "edge": "",
+      "range": "0.5\u20131.05",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "EGFR",
+      "unit": "mL/min/1.73m2",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "47",
+      "v": 47,
+      "flag": "L",
+      "lo": 60,
+      "hi": null,
+      "edge": "",
+      "range": "\u2265 60",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "11.4",
+      "v": 11.4,
+      "flag": "L",
+      "lo": 11.7,
+      "hi": 15.5,
+      "edge": "",
+      "range": "11.7\u201315.5",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "LDL Cholesterol",
+      "unit": "mg/dL",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "134",
+      "v": 134,
+      "flag": "H",
+      "lo": null,
+      "hi": 100,
+      "edge": "<",
+      "range": "< 100",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Total Cholesterol",
+      "unit": "mg/dL",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "212",
+      "v": 212,
+      "flag": "H",
+      "lo": null,
+      "hi": 200,
+      "edge": "<",
+      "range": "< 200",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "TSH",
+      "unit": "mIU/L",
+      "t": "2026-03-14T08:32:00-04:00",
+      "day": "2026-03-14",
+      "value": "<0.01",
+      "v": 0.01,
+      "flag": "L",
+      "lo": 0.4,
+      "hi": 4.5,
+      "edge": "",
+      "range": "0.4\u20134.5",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "pdf-labs",
+   "label": "Lab report PDF (Quest, Labcorp)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "quest-report.pdf"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "document": 1,
+     "lab": 1
+    },
+    "series": 27,
+    "results": 27,
+    "documents": 1
+   },
+   "range": {
+    "from": "2026-03-14",
+    "to": "2026-03-14"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

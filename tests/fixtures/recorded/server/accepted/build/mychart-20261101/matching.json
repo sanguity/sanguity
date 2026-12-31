@@ -1,0 +1,2143 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "epic-mychart",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 5,
+     "bytes": 9011,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "documents/visit1/2026-01-10_Visit_Summary_1.pdf",
+       "n": 27
+      },
+      {
+       "f": "1bcccea696762e6116c6e9c92d99bf35",
+       "p": "letters/example_letters.json",
+       "n": 262
+      },
+      {
+       "f": "8d82ca6386d2c96e760e819b85c924c3",
+       "p": "messages/example_messages.json",
+       "n": 499
+      },
+      {
+       "f": "fed8b6b8357e44cd3129903ac1d45597",
+       "p": "test-results/example_test_results_raw.json",
+       "n": 7410
+      },
+      {
+       "f": "e3e6b605b99e8306dda748a61e029a8a",
+       "p": "visit-records/visit.xml",
+       "n": 813
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "JVBERi0xLjQKJSBmaWN0aW9uYWwKJSVFT0YK"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+     "content": {
+      "base64": "ewogImRlcGFydG1lbnRzIjogewogICJkMSI6IHsKICAgIm5hbWUiOiAiTGFrZXNpZGUgRmFtaWx5IE1lZGljaW5lIgogIH0KIH0sCiAibGV0dGVycyI6IFsKICB7CiAgICJkYXRlSVNPIjogIjIwMjYtMDItMDMiLAogICAiZGVwSWQiOiAiZDEiLAogICAiZGV0YWlsIjogewogICAgImJvZHlIVE1MIjogIjxwPkRlYXIgUGF0aWVudCw8L3A+PHA+WW91ciBDVCBjaGVzdCByZXN1bHQgd2FzIHJldmlld2VkIGFuZCBpcyBub3JtYWwuPC9wPiIKICAgfQogIH0KIF0KfQ=="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+     "content": {
+      "base64": "ewogInVzZXJzIjogewogICJ1MSI6IHsKICAgIm5hbWUiOiAiRHIuIFNhbSBPa2Fmb3IiCiAgfQogfSwKICJsaXN0IjogewogICJoMSI6IHsKICAgImZvbGRlcnMiOiBbCiAgICAxCiAgIF0KICB9CiB9LAogImRldGFpbHMiOiB7CiAgImgxIjogewogICAic3ViamVjdCI6ICJMYWIgcXVlc3Rpb24iLAogICAibWVzc2FnZXMiOiBbCiAgICB7CiAgICAgImRlbGl2ZXJ5SW5zdGFudElTTyI6ICIyMDI2LTAxLTExVDEwOjAwOjAwLTA2OjAwIiwKICAgICAiYXV0aG9yIjogewogICAgICAiZGlzcGxheU5hbWUiOiAiIgogICAgIH0sCiAgICAgImJvZHkiOiAiQXJlIG15IHJlc3VsdHMgb2s/IgogICAgfSwKICAgIHsKICAgICAiZGVsaXZlcnlJbnN0YW50SVNPIjogIjIwMjYtMDEtMTFUMTU6MDA6MDAtMDY6MDAiLAogICAgICJhdXRob3IiOiB7CiAgICAgICJ3cHJLZXkiOiAidTEiCiAgICAgfSwKICAgICAiYm9keSI6ICJZZXMsIG1pbGQgYW5lbWlhLiIKICAgIH0KICAgXQogIH0KIH0KfQ=="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/fed8b6b8357e44cd3129903ac1d45597",
+     "content": {
+      "base64": "ewogImdyb3VwcyI6IFsKICB7CiAgICJyZXN1bHRMaXN0IjogWwogICAgImsxIiwKICAgICJrMiIsCiAgICAiazYiCiAgIF0sCiAgICJjb250YWN0VHlwZSI6ICJPZmZpY2UgVmlzaXQiCiAgfSwKICB7CiAgICJyZXN1bHRMaXN0IjogWwogICAgImszIgogICBdLAogICAiaXNJbnBhdGllbnQiOiB0cnVlLAogICAiZm9ybWF0dGVkRW5jb3VudGVyRGF0ZSI6ICJNYXIgMDIsIDIwMjYiCiAgfSwKICB7CiAgICJyZXN1bHRMaXN0IjogWwogICAgIms0IiwKICAgICJrNSIsCiAgICAiazciCiAgIF0sCiAgICJpc0lucGF0aWVudCI6IHRydWUKICB9CiBdLAogImRldGFpbHMiOiB7CiAgImsxIjogewogICAib3JkZXJOYW1lIjogIkNCQyIsCiAgICJyZXN1bHRzIjogWwogICAgewogICAgICJuYW1lIjogIkNCQyIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wMS0xMFQwODozMDowMC0wNjowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiSGVtb2dsb2JpbiIsCiAgICAgICAgInVuaXRzIjogImcvZEwiCiAgICAgICB9LAogICAgICAgImNvbXBvbmVudFJlc3VsdEluZm8iOiB7CiAgICAgICAgIm51bWVyaWNWYWx1ZSI6IDExLjIsCiAgICAgICAgInZhbHVlIjogIjExLjIiLAogICAgICAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICAgICAgImxvdyI6IDEyLAogICAgICAgICAiaGlnaCI6IDE2LAogICAgICAgICAiZm9ybWF0dGVkUmVmZXJlbmNlUmFuZ2UiOiAiMTIgLSAxNiIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0sCiAgICAgIHsKICAgICAgICJjb21wb25lbnRJbmZvIjogewogICAgICAgICJuYW1lIjogIldCQyIsCiAgICAgICAgInVuaXRzIjogIngxMEUzL3VMIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiA2LjEsCiAgICAgICAgInZhbHVlIjogIjYuMSIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogNCwKICAgICAgICAgImhpZ2giOiAxMSwKICAgICAgICAgImZvcm1hdHRlZFJlZmVyZW5jZVJhbmdlIjogIjQgLSAxMSIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0sCiAgICAgIHsKICAgICAgICJjb21wb25lbnRJbmZvIjogewogICAgICAgICJuYW1lIjogIlNvZGl1bSIsCiAgICAgICAgInVuaXRzIjogIm1tb2wvTCIKICAgICAgIH0sCiAgICAgICAiY29tcG9uZW50UmVzdWx0SW5mbyI6IHsKICAgICAgICAibnVtZXJpY1ZhbHVlIjogMTM5LAogICAgICAgICJ2YWx1ZSI6ICIxMzkiLAogICAgICAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICAgICAgImxvdyI6IDEzNSwKICAgICAgICAgImhpZ2giOiAxNDUsCiAgICAgICAgICJmb3JtYXR0ZWRSZWZlcmVuY2VSYW5nZSI6ICIxMzUgLSAxNDUiCiAgICAgICAgfQogICAgICAgfQogICAgICB9CiAgICAgXQogICAgfQogICBdCiAgfSwKICAiazIiOiB7CiAgICJvcmRlck5hbWUiOiAiT3V0c2lkZSBsYWJzIiwKICAgInJlc3VsdHMiOiBbCiAgICB7CiAgICAgIm5hbWUiOiAiT3V0c2lkZSIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wMS0yMFQwOTowMDowMC0wNjowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiSGVtb2dsb2JpbiAoRXh0ZXJuYWwpIiwKICAgICAgICAidW5pdHMiOiAiZy9kTCIKICAgICAgIH0sCiAgICAgICAiY29tcG9uZW50UmVzdWx0SW5mbyI6IHsKICAgICAgICAibnVtZXJpY1ZhbHVlIjogMTEuNiwKICAgICAgICAidmFsdWUiOiAiMTEuNiIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMTIsCiAgICAgICAgICJoaWdoIjogMTYsCiAgICAgICAgICJmb3JtYXR0ZWRSZWZlcmVuY2VSYW5nZSI6ICIxMiAtIDE2IgogICAgICAgIH0KICAgICAgIH0KICAgICAgfSwKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiUGxhdGVsZXRzIChFeHRlcm5hbCkiLAogICAgICAgICJ1bml0cyI6ICJLL3VMIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiAyMTAsCiAgICAgICAgInZhbHVlIjogIjIxMCIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMTUwLAogICAgICAgICAiaGlnaCI6IDQwMCwKICAgICAgICAgImZvcm1hdHRlZFJlZmVyZW5jZVJhbmdlIjogIjE1MCAtIDQwMCIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0sCiAgICAgIHsKICAgICAgICJjb21wb25lbnRJbmZvIjogewogICAgICAgICJuYW1lIjogIlBvdGFzc2l1bSAoRXh0ZXJuYWwpIiwKICAgICAgICAidW5pdHMiOiAibW1vbC9MIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiA0LjEsCiAgICAgICAgInZhbHVlIjogIjQuMSIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMy41LAogICAgICAgICAiaGlnaCI6IDUuMSwKICAgICAgICAgImZvcm1hdHRlZFJlZmVyZW5jZVJhbmdlIjogIjMuNSAtIDUuMSIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0sCiAgICAgIHsKICAgICAgICJjb21wb25lbnRJbmZvIjogewogICAgICAgICJuYW1lIjogIlBvdGFzc2l1bSwgQmxvb2QiLAogICAgICAgICJ1bml0cyI6ICJtbW9sL0wiCiAgICAgICB9LAogICAgICAgImNvbXBvbmVudFJlc3VsdEluZm8iOiB7CiAgICAgICAgIm51bWVyaWNWYWx1ZSI6IDQuMCwKICAgICAgICAidmFsdWUiOiAiNC4wIiwKICAgICAgICAicmVmZXJlbmNlUmFuZ2UiOiB7CiAgICAgICAgICJsb3ciOiAzLjUsCiAgICAgICAgICJoaWdoIjogNS4xLAogICAgICAgICAiZm9ybWF0dGVkUmVmZXJlbmNlUmFuZ2UiOiAiMy41IC0gNS4xIgogICAgICAgIH0KICAgICAgIH0KICAgICAgfQogICAgIF0KICAgIH0KICAgXQogIH0sCiAgImszIjogewogICAib3JkZXJOYW1lIjogIkJNUCIsCiAgICJyZXN1bHRzIjogWwogICAgewogICAgICJuYW1lIjogIkJNUCIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wMy0wMlQwNjowMDowMC0wNjowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiU29kaXVtIiwKICAgICAgICAidW5pdHMiOiAibW1vbC9MIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiAxMzMsCiAgICAgICAgInZhbHVlIjogIjEzMyIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMTM1LAogICAgICAgICAiaGlnaCI6IDE0NSwKICAgICAgICAgImZvcm1hdHRlZFJlZmVyZW5jZVJhbmdlIjogIjEzNSAtIDE0NSIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0KICAgICBdCiAgICB9LAogICAgewogICAgICJuYW1lIjogIkJNUCIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wMy0wNFQwNjowMDowMC0wNjowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiU29kaXVtIiwKICAgICAgICAidW5pdHMiOiAibW1vbC9MIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiAxMzYsCiAgICAgICAgInZhbHVlIjogIjEzNiIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMTM1LAogICAgICAgICAiaGlnaCI6IDE0NSwKICAgICAgICAgImZvcm1hdHRlZFJlZmVyZW5jZVJhbmdlIjogIjEzNSAtIDE0NSIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0KICAgICBdCiAgICB9CiAgIF0KICB9LAogICJrNCI6IHsKICAgIm9yZGVyTmFtZSI6ICJDQkMiLAogICAicmVzdWx0cyI6IFsKICAgIHsKICAgICAibmFtZSI6ICJDQkMiLAogICAgICJvcmRlck1ldGFkYXRhIjogewogICAgICAicHJpb3JpdGl6ZWRJbnN0YW50SVNPIjogIjIwMjYtMDUtMDFUMDU6MDA6MDAtMDU6MDAiLAogICAgICAicmVzdWx0VHlwZSI6ICJMQUIiLAogICAgICAib3JkZXJQcm92aWRlck5hbWUiOiAiRHIuIFNhbSBPa2Fmb3IiLAogICAgICAicmVzdWx0U3RhdHVzIjogIkZpbmFsIgogICAgIH0sCiAgICAgInJlc3VsdENvbXBvbmVudHMiOiBbCiAgICAgIHsKICAgICAgICJjb21wb25lbnRJbmZvIjogewogICAgICAgICJuYW1lIjogIkhlbW9nbG9iaW4iLAogICAgICAgICJ1bml0cyI6ICJnL2RMIgogICAgICAgfSwKICAgICAgICJjb21wb25lbnRSZXN1bHRJbmZvIjogewogICAgICAgICJudW1lcmljVmFsdWUiOiA5LjgsCiAgICAgICAgInZhbHVlIjogIjkuOCIsCiAgICAgICAgInJlZmVyZW5jZVJhbmdlIjogewogICAgICAgICAibG93IjogMTIsCiAgICAgICAgICJoaWdoIjogMTYsCiAgICAgICAgICJmb3JtYXR0ZWRSZWZlcmVuY2VSYW5nZSI6ICIxMiAtIDE2IgogICAgICAgIH0KICAgICAgIH0KICAgICAgfQogICAgIF0KICAgIH0KICAgXQogIH0sCiAgIms1IjogewogICAib3JkZXJOYW1lIjogIkNCQyIsCiAgICJyZXN1bHRzIjogWwogICAgewogICAgICJuYW1lIjogIkNCQyIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wNS0wMlQwNTowMDowMC0wNTowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiSGVtb2dsb2JpbiIsCiAgICAgICAgInVuaXRzIjogImcvZEwiCiAgICAgICB9LAogICAgICAgImNvbXBvbmVudFJlc3VsdEluZm8iOiB7CiAgICAgICAgIm51bWVyaWNWYWx1ZSI6IDEwLjEsCiAgICAgICAgInZhbHVlIjogIjEwLjEiLAogICAgICAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICAgICAgImxvdyI6IDEyLAogICAgICAgICAiaGlnaCI6IDE2LAogICAgICAgICAiZm9ybWF0dGVkUmVmZXJlbmNlUmFuZ2UiOiAiMTIgLSAxNiIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0KICAgICBdCiAgICB9LAogICAgewogICAgICJuYW1lIjogIkNCQyIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wNi0yMFQwNTowMDowMC0wNTowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiSGVtb2dsb2JpbiIsCiAgICAgICAgInVuaXRzIjogImcvZEwiCiAgICAgICB9LAogICAgICAgImNvbXBvbmVudFJlc3VsdEluZm8iOiB7CiAgICAgICAgIm51bWVyaWNWYWx1ZSI6IDEyLjQsCiAgICAgICAgInZhbHVlIjogIjEyLjQiLAogICAgICAgICJyZWZlcmVuY2VSYW5nZSI6IHsKICAgICAgICAgImxvdyI6IDEyLAogICAgICAgICAiaGlnaCI6IDE2LAogICAgICAgICAiZm9ybWF0dGVkUmVmZXJlbmNlUmFuZ2UiOiAiMTIgLSAxNiIKICAgICAgICB9CiAgICAgICB9CiAgICAgIH0KICAgICBdCiAgICB9CiAgIF0KICB9LAogICJrNiI6IHsKICAgIm9yZGVyTmFtZSI6ICJDVCBDaGVzdCIsCiAgICJyZXN1bHRzIjogWwogICAgewogICAgICJuYW1lIjogIkNUIENoZXN0IiwKICAgICAib3JkZXJNZXRhZGF0YSI6IHsKICAgICAgInByaW9yaXRpemVkSW5zdGFudElTTyI6ICIyMDI2LTAyLTAxVDEwOjAwOjAwLTA2OjAwIiwKICAgICAgInJlc3VsdFR5cGUiOiAiSU1BR0lORyIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFtdLAogICAgICJzdHVkeVJlc3VsdCI6IHsKICAgICAgImltcHJlc3Npb24iOiB7CiAgICAgICAiaGFzQ29udGVudCI6IHRydWUsCiAgICAgICAiY29udGVudEFzU3RyaW5nIjogIk5vIGFjdXRlIGZpbmRpbmdzLiIsCiAgICAgICAiY29udGVudEFzSHRtbCI6ICJObyBhY3V0ZSBmaW5kaW5ncy4iCiAgICAgIH0KICAgICB9CiAgICB9CiAgIF0KICB9LAogICJrNyI6IHsKICAgIm9yZGVyTmFtZSI6ICJUZXh0IiwKICAgInJlc3VsdHMiOiBbCiAgICB7CiAgICAgIm5hbWUiOiAiQ3VsdHVyZSIsCiAgICAgIm9yZGVyTWV0YWRhdGEiOiB7CiAgICAgICJwcmlvcml0aXplZEluc3RhbnRJU08iOiAiMjAyNi0wNS0wMlQwOTowMDowMC0wNTowMCIsCiAgICAgICJyZXN1bHRUeXBlIjogIkxBQiIsCiAgICAgICJvcmRlclByb3ZpZGVyTmFtZSI6ICJEci4gU2FtIE9rYWZvciIsCiAgICAgICJyZXN1bHRTdGF0dXMiOiAiRmluYWwiCiAgICAgfSwKICAgICAicmVzdWx0Q29tcG9uZW50cyI6IFsKICAgICAgewogICAgICAgImNvbXBvbmVudEluZm8iOiB7CiAgICAgICAgIm5hbWUiOiAiQmxvb2QgY3VsdHVyZSIKICAgICAgIH0sCiAgICAgICAiY29tcG9uZW50UmVzdWx0SW5mbyI6IHsKICAgICAgICAidmFsdWUiOiAiTm8gZ3Jvd3RoIgogICAgICAgfQogICAgICB9CiAgICAgXQogICAgfQogICBdCiAgfQogfQp9"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/e3e6b605b99e8306dda748a61e029a8a",
+     "content": {
+      "base64": "PD94bWwgdmVyc2lvbj0iMS4wIj8+CjxDbGluaWNhbERvY3VtZW50IHhtbG5zPSJ1cm46aGw3LW9yZzp2MyI+PGNvbXBvbmVudD48c3RydWN0dXJlZEJvZHk+PGNvbXBvbmVudD48c2VjdGlvbj4KPGVudHJ5PjxvYnNlcnZhdGlvbj48Y29kZSBjb2RlPSIyOTQ2My03Ii8+PGVmZmVjdGl2ZVRpbWUgdmFsdWU9IjIwMjYwMzAxMTAxNTAwIi8+PHZhbHVlIHZhbHVlPSI3MC41IiB1bml0PSJrZyIvPjwvb2JzZXJ2YXRpb24+PC9lbnRyeT4KPC9zZWN0aW9uPjwvY29tcG9uZW50Pjwvc3RydWN0dXJlZEJvZHk+PC9jb21wb25lbnQ+Cjxjb21wb25lbnRPZj48ZW5jb21wYXNzaW5nRW5jb3VudGVyPjxjb2RlIGRpc3BsYXlOYW1lPSJJbnBhdGllbnQgRW5jb3VudGVyIi8+CjxlZmZlY3RpdmVUaW1lPjxsb3cgdmFsdWU9IjIwMjYwMzAxMTAxNTAwIi8+PGhpZ2ggdmFsdWU9IjIwMjYwMzA1MTIwMDAwIi8+PC9lZmZlY3RpdmVUaW1lPgo8ZW5jb3VudGVyUGFydGljaXBhbnQ+PGFzc2lnbmVkRW50aXR5Pjxhc3NpZ25lZFBlcnNvbj48bmFtZT48Z2l2ZW4+QXZlcnk8L2dpdmVuPjxmYW1pbHk+TGluPC9mYW1pbHk+PC9uYW1lPjwvYXNzaWduZWRQZXJzb24+PC9hc3NpZ25lZEVudGl0eT48L2VuY291bnRlclBhcnRpY2lwYW50Pgo8bG9jYXRpb24+PGhlYWx0aENhcmVGYWNpbGl0eT48bG9jYXRpb24+PG5hbWU+Tm9ydGhmaWVsZCBHZW5lcmFsIEhvc3BpdGFsPC9uYW1lPjwvbG9jYXRpb24+PC9oZWFsdGhDYXJlRmFjaWxpdHk+PC9sb2NhdGlvbj4KPC9lbmNvbXBhc3NpbmdFbmNvdW50ZXI+PC9jb21wb25lbnRPZj48L0NsaW5pY2FsRG9jdW1lbnQ+"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "epic-mychart",
+   "data": {
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-01-10T08:30:00-06:00",
+      "k": "labitem",
+      "title": "CBC",
+      "sub": "Dr. Sam Okafor \u00b7 Final \u00b7 Office Visit",
+      "key": "epic-mychart:h:f7d33a3d717c6432",
+      "abn": 1,
+      "hidden": 1
+     },
+     {
+      "id": 10,
+      "t": "2026-01-10T08:30:00-06:00",
+      "k": "lab",
+      "title": "3 lab results",
+      "sub": "CBC",
+      "key": "epic-mychart:labday:2026-01-10",
+      "abn": 1
+     },
+     {
+      "id": 22,
+      "t": "2026-01-10T12:00:00",
+      "k": "document",
+      "title": "Visit_Summary",
+      "sub": "PDF",
+      "key": "epic-mychart:document:documents/visit1/2026-01-10_Visit_Summary_1.pdf"
+     },
+     {
+      "id": 20,
+      "t": "2026-01-11T10:00:00-06:00",
+      "k": "message",
+      "title": "Lab question",
+      "sub": "2 messages \u00b7 Dr. Sam Okafor",
+      "key": "epic-mychart:h:6f201cb9ff439797",
+      "end": "2026-01-11T15:00:00-06:00"
+     },
+     {
+      "id": 2,
+      "t": "2026-01-20T09:00:00-06:00",
+      "k": "labitem",
+      "title": "Outside labs",
+      "sub": "Dr. Sam Okafor \u00b7 Final \u00b7 Office Visit",
+      "key": "epic-mychart:h:c5b41095c985b111",
+      "abn": 1,
+      "hidden": 1
+     },
+     {
+      "id": 11,
+      "t": "2026-01-20T09:00:00-06:00",
+      "k": "lab",
+      "title": "4 lab results",
+      "sub": "Outside labs",
+      "key": "epic-mychart:labday:2026-01-20",
+      "abn": 1
+     },
+     {
+      "id": 8,
+      "t": "2026-02-01T10:00:00-06:00",
+      "k": "imaging",
+      "title": "CT Chest",
+      "sub": "Dr. Sam Okafor \u00b7 Final \u00b7 Office Visit",
+      "key": "epic-mychart:h:9c1fbb81a8e81218"
+     },
+     {
+      "id": 21,
+      "t": "2026-02-03T12:00:00",
+      "k": "letter",
+      "title": "Letter",
+      "sub": "Lakeside Family Medicine",
+      "key": "epic-mychart:h:efbe12a10f9310ef"
+     },
+     {
+      "id": 23,
+      "t": "2026-03-01T10:15:00",
+      "k": "stay",
+      "title": "Hospital stay",
+      "sub": "Northfield General Hospital \u00b7 4 nights",
+      "key": "epic-mychart:h:9d7b6e98cd29e319:stay",
+      "end": "2026-03-05T12:00:00"
+     },
+     {
+      "id": 24,
+      "t": "2026-03-01T10:15:00",
+      "k": "visit",
+      "title": "Hospital admission",
+      "sub": "Avery Lin \u00b7 Northfield General Hospital",
+      "key": "epic-mychart:h:9d7b6e98cd29e319",
+      "end": "2026-03-05T12:00:00"
+     },
+     {
+      "id": 17,
+      "t": "2026-03-02T00:00:00",
+      "k": "stay",
+      "title": "Hospital stay",
+      "sub": "Admitted Mar 02, 2026 \u00b7 last inpatient result 2026-03-04",
+      "key": "epic-mychart:h:66d344614c07b4f0",
+      "end": "2026-03-04T23:59:00"
+     },
+     {
+      "id": 3,
+      "t": "2026-03-02T06:00:00-06:00",
+      "k": "labitem",
+      "title": "BMP",
+      "sub": "Dr. Sam Okafor \u00b7 Final",
+      "key": "epic-mychart:h:441c718c28742d44",
+      "abn": 1,
+      "hidden": 1
+     },
+     {
+      "id": 12,
+      "t": "2026-03-02T06:00:00-06:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "BMP",
+      "key": "epic-mychart:labday:2026-03-02",
+      "abn": 1
+     },
+     {
+      "id": 4,
+      "t": "2026-03-04T06:00:00-06:00",
+      "k": "labitem",
+      "title": "BMP",
+      "sub": "Dr. Sam Okafor \u00b7 Final",
+      "key": "epic-mychart:h:81e132f1bbceb151",
+      "abn": 0,
+      "hidden": 1
+     },
+     {
+      "id": 13,
+      "t": "2026-03-04T06:00:00-06:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "BMP",
+      "key": "epic-mychart:labday:2026-03-04"
+     },
+     {
+      "id": 18,
+      "t": "2026-05-01T00:00:00",
+      "k": "stay",
+      "title": "Hospital stay",
+      "sub": "Inpatient results 2026-05-01 \u2013 2026-05-02",
+      "key": "epic-mychart:h:ecc84f9ee1ceeca7",
+      "end": "2026-05-02T23:59:00"
+     },
+     {
+      "id": 5,
+      "t": "2026-05-01T05:00:00-05:00",
+      "k": "labitem",
+      "title": "CBC",
+      "sub": "Dr. Sam Okafor \u00b7 Final",
+      "key": "epic-mychart:h:ff4b999093df3085",
+      "abn": 1,
+      "hidden": 1
+     },
+     {
+      "id": 14,
+      "t": "2026-05-01T05:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "CBC",
+      "key": "epic-mychart:labday:2026-05-01",
+      "abn": 1
+     },
+     {
+      "id": 6,
+      "t": "2026-05-02T05:00:00-05:00",
+      "k": "labitem",
+      "title": "CBC",
+      "sub": "Dr. Sam Okafor \u00b7 Final",
+      "key": "epic-mychart:h:4c63dc13ac8049b6",
+      "abn": 1,
+      "hidden": 1
+     },
+     {
+      "id": 15,
+      "t": "2026-05-02T05:00:00-05:00",
+      "k": "lab",
+      "title": "2 lab results",
+      "sub": "CBC, Text",
+      "key": "epic-mychart:labday:2026-05-02",
+      "abn": 1
+     },
+     {
+      "id": 9,
+      "t": "2026-05-02T09:00:00-05:00",
+      "k": "labitem",
+      "title": "Text",
+      "sub": "Dr. Sam Okafor \u00b7 Final",
+      "key": "epic-mychart:h:ba6082f7d5edc65a",
+      "abn": 0,
+      "hidden": 1
+     },
+     {
+      "id": 19,
+      "t": "2026-06-20T00:00:00",
+      "k": "stay",
+      "title": "Hospital stay",
+      "sub": "Inpatient results 2026-06-20 \u2013 2026-06-20",
+      "key": "epic-mychart:h:a81ff19dc0b27b86",
+      "end": "2026-06-20T23:59:00"
+     },
+     {
+      "id": 7,
+      "t": "2026-06-20T05:00:00-05:00",
+      "k": "labitem",
+      "title": "CBC",
+      "sub": "Dr. Sam Okafor \u00b7 Final",
+      "key": "epic-mychart:h:e11067d1d19997a9",
+      "abn": 0,
+      "hidden": 1
+     },
+     {
+      "id": 16,
+      "t": "2026-06-20T05:00:00-05:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "CBC",
+      "key": "epic-mychart:labday:2026-06-20"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "CBC",
+      "name": "CBC",
+      "collected": null,
+      "resulted": null,
+      "provider": "Dr. Sam Okafor",
+      "status": "Final",
+      "specimen": null,
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Hemoglobin",
+        "11.2",
+        "g/dL",
+        "12 - 16",
+        "L"
+       ],
+       [
+        "WBC",
+        "6.1",
+        "x10E3/uL",
+        "4 - 11",
+        ""
+       ],
+       [
+        "Sodium",
+        "139",
+        "mmol/L",
+        "135 - 145",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "2": {
+      "type": "result",
+      "order": "Outside labs",
+      "name": "Outside",
+      "collected": null,
+      "resulted": null,
+      "provider": "Dr. Sam Okafor",
+      "status": "Final",
+      "specimen": null,
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Hemoglobin (External)",
+        "11.6",
+        "g/dL",
+        "12 - 16",
+        "L"
+       ],
+       [
+        "Platelets (External)",
+        "210",
+        "K/uL",
+        "150 - 400",
+        ""
+       ],
+       [
+        "Potassium (External)",
+        "4.1",
+        "mmol/L",
+        "3.5 - 5.1",
+        ""
+       ],
+       [
+        "Potassium, Blood",
+        "4.0",
+        "mmol/L",
+        "3.5 - 5.1",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "3": {
+      "type": "result",
+      "order": "BMP",
+      "name": "BMP",
+      "collected": null,
+      "resulted": null,
+      "provider": "Dr. Sam Okafor",
+      "status": "Final",
+      "specimen": null,
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Sodium",
+        "133",
+        "mmol/L",
+        "135 - 145",
+        "L"
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "4": {
+      "type": "result",
+      "order": "BMP",
+      "name": "BMP",
+      "collected": null,
+      "resulted": null,
+      "provider": "Dr. Sam Okafor",
+      "status": "Final",
+      "specimen": null,
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Sodium",
+        "136",
+        "mmol/L",
+        "135 - 145",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "5": {
+      "type": "result",
+      "order": "CBC",
+      "name": "CBC",
+      "collected": null,
+      "resulted": null,
+      "provider": "Dr. Sam Okafor",
+      "status": "Final",
+      "specimen": null,
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Hemoglobin",
+        "9.8",
+        "g/dL",
+        "12 - 16",
+        "L"
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "6": {
+      "type": "result",
+      "order": "CBC",
+      "name": "CBC",
+      "collected": null,
+      "resulted": null,
+      "provider": "Dr. Sam Okafor",
+      "status": "Final",
+      "specimen": null,
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Hemoglobin",
+        "10.1",
+        "g/dL",
+        "12 - 16",
+        "L"
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "7": {
+      "type": "result",
+      "order": "CBC",
+      "name": "CBC",
+      "collected": null,
+      "resulted": null,
+      "provider": "Dr. Sam Okafor",
+      "status": "Final",
+      "specimen": null,
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Hemoglobin",
+        "12.4",
+        "g/dL",
+        "12 - 16",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "8": {
+      "type": "result",
+      "order": "CT Chest",
+      "name": "CT Chest",
+      "collected": null,
+      "resulted": null,
+      "provider": "Dr. Sam Okafor",
+      "status": "Final",
+      "specimen": null,
+      "lab": null,
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "impression",
+        "No acute findings.",
+        0
+       ]
+      ],
+      "comments": []
+     },
+     "9": {
+      "type": "result",
+      "order": "Text",
+      "name": "Culture",
+      "collected": null,
+      "resulted": null,
+      "provider": "Dr. Sam Okafor",
+      "status": "Final",
+      "specimen": null,
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "Blood culture",
+        "No growth",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": []
+     },
+     "10": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "11": {
+      "type": "labday",
+      "ids": [
+       2
+      ]
+     },
+     "12": {
+      "type": "labday",
+      "ids": [
+       3
+      ]
+     },
+     "13": {
+      "type": "labday",
+      "ids": [
+       4
+      ]
+     },
+     "14": {
+      "type": "labday",
+      "ids": [
+       5
+      ]
+     },
+     "15": {
+      "type": "labday",
+      "ids": [
+       6,
+       9
+      ]
+     },
+     "16": {
+      "type": "labday",
+      "ids": [
+       7
+      ]
+     },
+     "17": {
+      "type": "stay",
+      "admit": "Mar 02, 2026",
+      "lastResult": "2026-03-04T06:00:00-06:00",
+      "results": 2
+     },
+     "18": {
+      "type": "stay",
+      "admit": "2026-05-01",
+      "lastResult": "2026-05-02T09:00:00-05:00",
+      "results": 3
+     },
+     "19": {
+      "type": "stay",
+      "admit": "2026-06-20",
+      "lastResult": "2026-06-20T05:00:00-05:00",
+      "results": 1
+     },
+     "20": {
+      "type": "conversation",
+      "subject": "Lab question",
+      "messages": [
+       {
+        "t": "2026-01-11T10:00:00-06:00",
+        "from": "You",
+        "body": "Are my results ok?",
+        "att": []
+       },
+       {
+        "t": "2026-01-11T15:00:00-06:00",
+        "from": "Dr. Sam Okafor",
+        "body": "Yes, mild anemia.",
+        "att": []
+       }
+      ]
+     },
+     "21": {
+      "type": "letter",
+      "html": "<p>Dear Patient,</p><p>Your CT chest result was reviewed and is normal.</p>"
+     },
+     "22": {
+      "type": "file",
+      "url": "documents/visit1/2026-01-10_Visit_Summary_1.pdf",
+      "ext": "pdf"
+     },
+     "23": {
+      "type": "stay",
+      "admit": "2026-03-01T10:15:00",
+      "discharge": "2026-03-05T12:00:00",
+      "where": "Northfield General Hospital",
+      "how": "C-CDA encounter"
+     },
+     "24": {
+      "type": "visit",
+      "who": "Avery Lin",
+      "where": "Northfield General Hospital",
+      "dx": "",
+      "src": "C-CDA",
+      "procs": []
+     }
+    },
+    "labs": [
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC",
+      "n": 5,
+      "loinc": "718-7",
+      "key": "loinc:718-7",
+      "pts": [
+       [
+        "2026-01-10T08:30:00-06:00",
+        11.2,
+        12,
+        16,
+        "L",
+        "11.2"
+       ],
+       [
+        "2026-01-20T09:00:00-06:00",
+        11.6,
+        12,
+        16,
+        "L",
+        "11.6",
+        "EXT"
+       ],
+       [
+        "2026-05-01T05:00:00-05:00",
+        9.8,
+        12,
+        16,
+        "L",
+        "9.8"
+       ],
+       [
+        "2026-05-02T05:00:00-05:00",
+        10.1,
+        12,
+        16,
+        "L",
+        "10.1"
+       ],
+       [
+        "2026-06-20T05:00:00-05:00",
+        12.4,
+        12,
+        16,
+        "",
+        "12.4"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": "mmol/L",
+      "panel": "BMP",
+      "n": 3,
+      "loinc": "2951-2",
+      "key": "loinc:2951-2",
+      "pts": [
+       [
+        "2026-01-10T08:30:00-06:00",
+        139,
+        135,
+        145,
+        "",
+        "139"
+       ],
+       [
+        "2026-03-02T06:00:00-06:00",
+        133,
+        135,
+        145,
+        "L",
+        "133"
+       ],
+       [
+        "2026-03-04T06:00:00-06:00",
+        136,
+        135,
+        145,
+        "",
+        "136"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": "mmol/L",
+      "panel": "Outside labs",
+      "n": 2,
+      "loinc": "2823-3",
+      "key": "loinc:2823-3",
+      "pts": [
+       [
+        "2026-01-20T09:00:00-06:00",
+        4.0,
+        3.5,
+        5.1,
+        "",
+        "4.0"
+       ],
+       [
+        "2026-01-20T09:00:00-06:00",
+        4.1,
+        3.5,
+        5.1,
+        "",
+        "4.1",
+        "EXT"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Platelets (External)",
+      "unit": "K/uL",
+      "panel": "Outside labs",
+      "n": 1,
+      "key": "loinc:777-3",
+      "pts": [
+       [
+        "2026-01-20T09:00:00-06:00",
+        210,
+        150,
+        400,
+        "",
+        "210"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "WBC",
+      "unit": "x10E3/uL",
+      "panel": "CBC",
+      "n": 1,
+      "loinc": "6690-2",
+      "key": "loinc:6690-2",
+      "pts": [
+       [
+        "2026-01-10T08:30:00-06:00",
+        6.1,
+        4,
+        11,
+        "",
+        "6.1"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Blood culture",
+      "unit": "",
+      "panel": "Text",
+      "n": 0,
+      "key": "epic-mychart:name|blood culture",
+      "pts": [],
+      "txt": [
+       [
+        "2026-05-02T09:00:00-05:00",
+        "No growth"
+       ]
+      ]
+     }
+    ],
+    "costs": [],
+    "upcoming": [],
+    "problems": [],
+    "clinicWeights": [
+     [
+      "2026-03-01T10:15:00",
+      155.4,
+      ""
+     ]
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "documents/visit1/2026-01-10_Visit_Summary_1.pdf",
+    "letters/example_letters.json",
+    "messages/example_messages.json",
+    "test-results/example_test_results_raw.json",
+    "visit-records/visit.xml"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [
+     {
+      "ref": "s:3",
+      "name": "Platelets (External)",
+      "unit": "K/uL",
+      "loinc": "777-3",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Platelet Count",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:5",
+      "name": "Blood culture",
+      "unit": "",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "labs": {
+    "listed": [
+     {
+      "ref": "s:3",
+      "name": "Platelets (External)",
+      "unit": "K/uL",
+      "loinc": "777-3",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Platelet Count",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:5",
+      "name": "Blood culture",
+      "unit": "",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": [],
+     "problems": [],
+     "clinicWeights": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 16,
+     "kinds": {
+      "document": 1,
+      "imaging": 1,
+      "lab": 7,
+      "letter": 1,
+      "message": 1,
+      "stay": 4,
+      "visit": 1
+     },
+     "series": 6,
+     "results": 13,
+     "documents": 1
+    },
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-06-20"
+    },
+    "samples": {
+     "events": {
+      "document": [
+       {
+        "t": "2026-01-10T12:00:00",
+        "title": "Visit_Summary"
+       }
+      ],
+      "imaging": [
+       {
+        "t": "2026-02-01T10:00:00-06:00",
+        "title": "CT Chest"
+       }
+      ],
+      "lab": [
+       {
+        "t": "2026-06-20T05:00:00-05:00",
+        "title": "1 lab result"
+       },
+       {
+        "t": "2026-05-02T05:00:00-05:00",
+        "title": "2 lab results"
+       },
+       {
+        "t": "2026-05-01T05:00:00-05:00",
+        "title": "1 lab result"
+       }
+      ],
+      "letter": [
+       {
+        "t": "2026-02-03T12:00:00",
+        "title": "Letter"
+       }
+      ],
+      "message": [
+       {
+        "t": "2026-01-11T10:00:00-06:00",
+        "title": "Lab question"
+       }
+      ],
+      "stay": [
+       {
+        "t": "2026-06-20T00:00:00",
+        "title": "Hospital stay"
+       },
+       {
+        "t": "2026-05-01T00:00:00",
+        "title": "Hospital stay"
+       },
+       {
+        "t": "2026-03-02T00:00:00",
+        "title": "Hospital stay"
+       }
+      ],
+      "visit": [
+       {
+        "t": "2026-03-01T10:15:00",
+        "title": "Hospital admission"
+       }
+      ]
+     },
+     "results": [
+      {
+       "t": "2026-06-20T05:00:00-05:00",
+       "name": "Hemoglobin",
+       "value": "12.4",
+       "unit": "g/dL"
+      },
+      {
+       "t": "2026-05-02T09:00:00-05:00",
+       "name": "Blood culture",
+       "value": "No growth",
+       "unit": ""
+      },
+      {
+       "t": "2026-05-02T05:00:00-05:00",
+       "name": "Hemoglobin",
+       "value": "10.1",
+       "unit": "g/dL"
+      }
+     ],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 16,
+     "kinds": {
+      "document": 1,
+      "imaging": 1,
+      "lab": 7,
+      "letter": 1,
+      "message": 1,
+      "stay": 4,
+      "visit": 1
+     },
+     "series": 6,
+     "results": 13
+    },
+    "new": true,
+    "possible": [],
+    "labs": [
+     {
+      "ref": "s:3",
+      "name": "Platelets (External)",
+      "unit": "K/uL",
+      "loinc": "777-3",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Platelet Count",
+        "unit": "",
+        "reason": "similar name (from Sanguity's list of tests; no unit to compare)",
+        "sure": false
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:5",
+      "name": "Blood culture",
+      "unit": "",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "lab_targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ],
+    "units": [],
+    "labs_first": true
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": [],
+      "problems": [],
+      "clinicWeights": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

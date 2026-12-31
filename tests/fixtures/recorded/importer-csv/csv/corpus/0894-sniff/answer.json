@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "10.20.2000",
+    "Glucose",
+    "negativ",
+    "abnormal",
+    "a, b; c"
+   ],
+   [
+    "2001-11-26",
+    "Platelet Count",
+    "12 H",
+    "high",
+    "xxxxx"
+   ],
+   [
+    "21.04.2002 08:30",
+    "HGB",
+    "4",
+    "low",
+    "normal"
+   ],
+   [
+    "21.04.2002 08:30",
+    "HGB",
+    "4",
+    "low",
+    "normal"
+   ],
+   [
+    "Jan 12th 2003",
+    "Sodium",
+    "",
+    "high",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {}
+ }
+}

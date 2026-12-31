@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "L.CSV has no column for the date and the test name and the result value. Name the columns with a header such as the date: 'Date', 'Collected', 'Collection Date'; the test name: 'Test', 'Test Name', 'Tests'; the result value: 'Value', 'Result', 'Result Value', or upload it on its own to choose its columns by hand. Columns found: When, What, How much."
+ ]
+}

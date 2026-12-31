@@ -1,0 +1,376 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "eGFR",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e5beaee43bc7e36c",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "LDL Cholesterol",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:7e51024e571ebeef",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "LDL Cholesterol, eGFR",
+    "key": "csv:labday:2025-03-14",
+    "abn": 2,
+    "src": "CSV"
+   },
+   {
+    "id": 4,
+    "t": "2025-03-15T12:00:00",
+    "k": "labitem",
+    "title": "eGFR",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:bb795921b9a7c064",
+    "hidden": 1
+   },
+   {
+    "id": 5,
+    "t": "2025-03-15T12:00:00",
+    "k": "labitem",
+    "title": "LDL Cholesterol",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:fdbe0c6f2f955b50",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2025-03-15T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "LDL Cholesterol, eGFR",
+    "key": "csv:labday:2025-03-15",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2025-03-16T12:00:00",
+    "k": "labitem",
+    "title": "eGFR",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:0b12233f5df77225",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2025-03-16T12:00:00",
+    "k": "labitem",
+    "title": "LDL Cholesterol",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:2746e5c3b8d8ad7b",
+    "hidden": 1
+   },
+   {
+    "id": 9,
+    "t": "2025-03-16T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "LDL Cholesterol, eGFR",
+    "key": "csv:labday:2025-03-16",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 10,
+    "t": "2025-03-17T12:00:00",
+    "k": "labitem",
+    "title": "LDL Cholesterol",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:fa7c2c31e32e5b3f",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 11,
+    "t": "2025-03-17T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "LDL Cholesterol",
+    "key": "csv:labday:2025-03-17",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "eGFR",
+    "name": "eGFR",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "eGFR",
+      "60",
+      "mL/min",
+      ">60",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "LDL Cholesterol",
+    "name": "LDL Cholesterol",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "LDL Cholesterol",
+      "100",
+      "mg/dL",
+      "<100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "labday",
+    "ids": [
+     1,
+     2
+    ]
+   },
+   "4": {
+    "type": "result",
+    "order": "eGFR",
+    "name": "eGFR",
+    "collected": "2025-03-15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "eGFR",
+      "60",
+      "mL/min",
+      ">= 60",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "5": {
+    "type": "result",
+    "order": "LDL Cholesterol",
+    "name": "LDL Cholesterol",
+    "collected": "2025-03-15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "LDL Cholesterol",
+      "100",
+      "mg/dL",
+      "<=100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     4,
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "eGFR",
+    "name": "eGFR",
+    "collected": "2025-03-16",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "eGFR",
+      "<=60",
+      "mL/min",
+      ">60",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "result",
+    "order": "LDL Cholesterol",
+    "name": "LDL Cholesterol",
+    "collected": "2025-03-16",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "LDL Cholesterol",
+      "100",
+      "mg/dL",
+      "up to 100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "9": {
+    "type": "labday",
+    "ids": [
+     7,
+     8
+    ]
+   },
+   "10": {
+    "type": "result",
+    "order": "LDL Cholesterol",
+    "name": "LDL Cholesterol",
+    "collected": "2025-03-17",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "LDL Cholesterol",
+      "100",
+      "mg/dL",
+      "less than 100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "11": {
+    "type": "labday",
+    "ids": [
+     10
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "LDL Cholesterol",
+    "key": "loinc:13457-7",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 4,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      100,
+      null,
+      100,
+      "H",
+      "100",
+      "CSV",
+      "<"
+     ],
+     [
+      "2025-03-15T12:00:00",
+      100,
+      null,
+      100,
+      "",
+      "100",
+      "CSV"
+     ],
+     [
+      "2025-03-16T12:00:00",
+      100,
+      null,
+      100,
+      "",
+      "100",
+      "CSV"
+     ],
+     [
+      "2025-03-17T12:00:00",
+      100,
+      null,
+      100,
+      "H",
+      "100",
+      "CSV",
+      "<"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "eGFR",
+    "key": "csv:egfr|mL/min",
+    "unit": "mL/min",
+    "panel": "",
+    "n": 3,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      60,
+      60,
+      null,
+      "L",
+      "60",
+      "CSV",
+      ">"
+     ],
+     [
+      "2025-03-15T12:00:00",
+      60,
+      60,
+      null,
+      "",
+      "60",
+      "CSV"
+     ],
+     [
+      "2025-03-16T12:00:00",
+      60,
+      60,
+      null,
+      "L",
+      "<=60",
+      "CSV",
+      ">"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "edges.csv"
+ ],
+ "problem": false
+}

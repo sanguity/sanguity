@@ -1,0 +1,72 @@
+{
+ "l.csv": {
+  "headers": [
+   "Colection date",
+   "Test namee",
+   "Resullt",
+   "Unit",
+   "Unit",
+   "Referance range",
+   "Ref. Lo [x]",
+   "Value (numeric)",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Colection date",
+   "Test namee",
+   "Resullt",
+   "Unit",
+   "Unit",
+   "Referance range",
+   "Ref. Lo [x]",
+   "Value (numeric)",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "A",
+    "1",
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "7": {
+    "field": "value",
+    "guessed": false
+   },
+   "8": {
+    "field": "flag",
+    "guessed": false
+   },
+   "0": {
+    "field": "date",
+    "guessed": true
+   },
+   "1": {
+    "field": "test",
+    "guessed": true
+   },
+   "5": {
+    "field": "range",
+    "guessed": true
+   },
+   "6": {
+    "field": "low",
+    "guessed": true
+   }
+  }
+ }
+}

@@ -1,0 +1,456 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "sanguity",
+    "counts": {
+     "events": 4,
+     "kinds": {
+      "claim": 1,
+      "document": 2,
+      "lab": 1
+     },
+     "series": 2,
+     "results": 2,
+     "documents": 1
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [
+  {
+   "id": "ShRs8NmKmOHPmZZh-We9rw",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+   "ext": "pdf",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  }
+ ],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T08:30:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "CBC",
+    "abn": 1
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     2
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": ""
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T08:30:00",
+    "k": "labitem",
+    "title": "CBC",
+    "sub": "Dr. Sam Okafor",
+    "abn": 1,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC",
+    "name": "CBC",
+    "rows": [
+     [
+      "Hemoglobin",
+      "11.2",
+      "g/dL",
+      "12 - 16",
+      "L"
+     ],
+     [
+      "WBC",
+      "6.1",
+      "K/uL",
+      "4 - 11",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": ""
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-05T12:00:00",
+    "k": "document",
+    "title": "Pathology report",
+    "sub": "PDF",
+    "key": "fhir:DocumentReference/doc-0003",
+    "ver": {
+     "of": "2026-04-10"
+    }
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/ShRs8NmKmOHPmZZh-We9rw#page=2",
+    "ext": "pdf"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "bc3330b9156cd4987fd43a7ca4d7c3db"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-01T12:00:00",
+    "k": "document",
+    "title": "Lost scan",
+    "sub": "PNG"
+   },
+   "detail": {
+    "type": "file",
+    "url": null,
+    "ext": "png"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": ""
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-10T10:00:00",
+    "k": "claim",
+    "title": "Office visit",
+    "sub": "Lakeside Family Medicine \u00b7 Example Health Plan",
+    "key": "csv:h:5f1c0a9e2b7d4c61"
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Example Health Plan",
+    "billed": 180.0,
+    "paid": 92.5,
+    "owe": 20.0,
+    "status": "PAID"
+   },
+   "cost": {
+    "id": 5,
+    "d": "2026-04-10",
+    "ins": "Example Health Plan",
+    "billed": 180.0,
+    "paid": 92.5,
+    "owe": 20.0,
+    "status": "PAID",
+    "kind": "medical",
+    "cat": "Doctor visits",
+    "prov": "Lakeside Family Medicine",
+    "title": "Office visit"
+   },
+   "cost_seq": 0,
+   "key_hash": "c9f23c7eea5252a84e47cb04e32906cc"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity",
+   "meta": {
+    "built": "2026-11-15T09:00:00+00:00",
+    "source": "Sanguity demo data (fictional)",
+    "milestones": [
+     {
+      "date": "2026-03-05",
+      "label": "Diagnosis",
+      "primary": true
+     }
+    ]
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "sanguity",
+   "message": null,
+   "warnings": [
+    "1 document is linked in data.json but not in the upload; the records are kept without them."
+   ],
+   "summary": {
+    "counts": {
+     "events": 4,
+     "kinds": {
+      "claim": 1,
+      "document": 2,
+      "lab": 1
+     },
+     "series": 2,
+     "results": 2,
+     "documents": 1
+    },
+    "range": {
+     "from": "2026-03-02",
+     "to": "2026-04-10"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-03-02T08:30:00",
+    11.2,
+    12,
+    16,
+    "L",
+    "11.2"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-03-02T08:30:00",
+    6.1,
+    4,
+    11,
+    "",
+    "6.1"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC",
+    "n": 1,
+    "loinc": "718-7",
+    "txt": [],
+    "key": "loinc:718-7"
+   },
+   "key_hash": "8360518184638f0482e9a5497199a085"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "WBC",
+    "unit": "K/uL",
+    "panel": "CBC",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": ""
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 3,
+   "bytes": 1824,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "README.txt",
+     "n": 127
+    },
+    {
+     "f": "1bcccea696762e6116c6e9c92d99bf35",
+     "p": "data.json",
+     "n": 1656
+    },
+    {
+     "f": "8d82ca6386d2c96e760e819b85c924c3",
+     "p": "documents/3/report.pdf",
+     "n": 41
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+   "content": {
+    "base64": "JVBERi0xLjQKJSBmaWN0aW9uYWwgdGVzdCBkb2N1bWVudAolJUVPRgo="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "U2FuZ3VpdHkgZXhwb3J0OiBFeGFtcGxlIFBlcnNvbgpFeHBvcnRlZCAyMDI2LTExLTE1IDA5OjAwIGJ5IGV4YW1wbGUtYWRtaW4uCgpGaWN0aW9uYWwgdGVzdCBmaXh0dXJlOiBubyByZWFsIHBlcnNvbidzIHJlY29yZHMuCg=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+   "content": {
+    "base64": "eyJidWlsdCI6IjIwMjYtMTEtMTVUMDk6MDA6MDArMDA6MDAiLCJzb3VyY2UiOiJTYW5ndWl0eSBkZW1vIGRhdGEgKGZpY3Rpb25hbCkiLCJldmVudHMiOlt7ImlkIjoxLCJ0IjoiMjAyNi0wMy0wMlQwODozMDowMCIsImsiOiJsYWIiLCJ0aXRsZSI6IjIgbGFiIHJlc3VsdHMiLCJzdWIiOiJDQkMiLCJhYm4iOjF9LHsiaWQiOjIsInQiOiIyMDI2LTAzLTAyVDA4OjMwOjAwIiwiayI6ImxhYml0ZW0iLCJ0aXRsZSI6IkNCQyIsInN1YiI6IkRyLiBTYW0gT2thZm9yIiwiYWJuIjoxLCJoaWRkZW4iOjF9LHsiaWQiOjMsInQiOiIyMDI2LTAzLTA1VDEyOjAwOjAwIiwiayI6ImRvY3VtZW50IiwidGl0bGUiOiJQYXRob2xvZ3kgcmVwb3J0Iiwic3ViIjoiUERGIiwia2V5IjoiZmhpcjpEb2N1bWVudFJlZmVyZW5jZS9kb2MtMDAwMyJ9LHsiaWQiOjQsInQiOiIyMDI2LTA0LTAxVDEyOjAwOjAwIiwiayI6ImRvY3VtZW50IiwidGl0bGUiOiJMb3N0IHNjYW4iLCJzdWIiOiJQTkcifSx7ImlkIjo1LCJ0IjoiMjAyNi0wNC0xMFQxMDowMDowMCIsImsiOiJjbGFpbSIsInRpdGxlIjoiT2ZmaWNlIHZpc2l0Iiwic3ViIjoiTGFrZXNpZGUgRmFtaWx5IE1lZGljaW5lIFx1MDBiNyBFeGFtcGxlIEhlYWx0aCBQbGFuIiwia2V5IjoiY3N2Omg6NWYxYzBhOWUyYjdkNGM2MSJ9XSwiZGV0YWlscyI6eyIxIjp7InR5cGUiOiJsYWJkYXkiLCJpZHMiOlsyXX0sIjIiOnsidHlwZSI6InJlc3VsdCIsIm9yZGVyIjoiQ0JDIiwibmFtZSI6IkNCQyIsInJvd3MiOltbIkhlbW9nbG9iaW4iLCIxMS4yIiwiZy9kTCIsIjEyIC0gMTYiLCJMIl0sWyJXQkMiLCI2LjEiLCJLL3VMIiwiNCAtIDExIiwiIl1dLCJyZXBvcnQiOltdLCJjb21tZW50cyI6W119LCIzIjp7InR5cGUiOiJmaWxlIiwidXJsIjoiZG9jdW1lbnRzLzMvcmVwb3J0LnBkZiNwYWdlPTIiLCJleHQiOiJwZGYifSwiNCI6eyJ0eXBlIjoiZmlsZSIsInVybCI6ImRvY3VtZW50cy80L3NjYW4ucG5nIiwiZXh0IjoicG5nIn0sIjUiOnsidHlwZSI6ImNsYWltIiwiaW5zdXJlciI6IkV4YW1wbGUgSGVhbHRoIFBsYW4iLCJiaWxsZWQiOjE4MC4wLCJwYWlkIjo5Mi41LCJvd2UiOjIwLjAsInN0YXR1cyI6IlBBSUQifX0sImxhYnMiOlt7Im5hbWUiOiJIZW1vZ2xvYmluIiwidW5pdCI6ImcvZEwiLCJwYW5lbCI6IkNCQyIsIm4iOjEsImxvaW5jIjoiNzE4LTciLCJwdHMiOltbIjIwMjYtMDMtMDJUMDg6MzA6MDAiLDExLjIsMTIsMTYsIkwiLCIxMS4yIl1dLCJ0eHQiOltdLCJrZXkiOiJsb2luYzo3MTgtNyJ9LHsibmFtZSI6IldCQyIsInVuaXQiOiJLL3VMIiwicGFuZWwiOiJDQkMiLCJuIjoxLCJwdHMiOltbIjIwMjYtMDMtMDJUMDg6MzA6MDAiLDYuMSw0LDExLCIiLCI2LjEiXV0sInR4dCI6W119XSwiY29zdHMiOlt7ImlkIjo1LCJkIjoiMjAyNi0wNC0xMCIsImlucyI6IkV4YW1wbGUgSGVhbHRoIFBsYW4iLCJiaWxsZWQiOjE4MC4wLCJwYWlkIjo5Mi41LCJvd2UiOjIwLjAsInN0YXR1cyI6IlBBSUQiLCJraW5kIjoibWVkaWNhbCIsImNhdCI6IkRvY3RvciB2aXNpdHMiLCJwcm92IjoiTGFrZXNpZGUgRmFtaWx5IE1lZGljaW5lIiwidGl0bGUiOiJPZmZpY2UgdmlzaXQifV0sIm1pbGVzdG9uZXMiOlt7ImRhdGUiOiIyMDI2LTAzLTA1IiwibGFiZWwiOiJEaWFnbm9zaXMiLCJwcmltYXJ5Ijp0cnVlfV19"
+   }
+  }
+ ]
+}

@@ -1,0 +1,398 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-03-08T12:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:8f5afed0ffc5ae88",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-03-08T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2000-03-08",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-01-18T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:6c4a2d1ec8c75366",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-01-18T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2001-01-18",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2003-11-11T12:00:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e280322b73f58fb4",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2003-11-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2003-11-11",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2005-12-11T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:9ec1c8b11364fa60",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2005-12-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2005-12-11",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2006-05-12T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:2b8cd294e0999d81",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2006-05-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2006-05-12",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2007-10-01T08:30:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d09acbaf9377633f",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2007-10-01T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2007-10-01",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2000-03-08",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "7.0",
+      "U/L",
+      "up to 40",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2001-01-18",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      ">200",
+      "K/uL",
+      "13.5-17.5",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2003-11-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "5.2 mg/dL",
+      "g/dL",
+      "adult 0-4",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2005-12-11",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "4",
+      "\u03bcg/L",
+      ">= 60",
+      "HH"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2006-05-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "Positive",
+      "mEq/L",
+      "3,5 - 5,1",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2007-10-01 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "12 H",
+      "mm/hr",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "K/uL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2001-01-18T12:00:00",
+      200,
+      13.5,
+      17.5,
+      "H",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine (ug/l)",
+    "key": "csv:creatinine (ug/l)|\u03bcg/L",
+    "unit": "\u03bcg/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2005-12-11T12:00:00",
+      4,
+      60,
+      null,
+      "HH",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "U/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-03-08T12:00:00",
+      7.0,
+      null,
+      40,
+      "H",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|mm/hr",
+    "unit": "mm/hr",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2007-10-01T08:30:00",
+      12,
+      null,
+      null,
+      "H",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2003-11-11T12:00:00",
+      "5.2 mg/dL"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "mEq/L",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2006-05-12T12:00:00",
+      "Positive"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 8 ('31/31/2025'), l.csv line 9 ('31/31/2025').",
+  "1 range couldn't be read, so it isn't used for the flag: l.csv line 7 ('adult 0-4').",
+  "2 values aren't a number, so they were kept as a text result, not charted: l.csv line 7 ('5.2 mg/dL'), l.csv line 11 ('Positive')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

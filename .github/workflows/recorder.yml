@@ -1,6 +1,6 @@
 # The reference recorder (tools/recorder/) inside the published image of 0.4.2, the server the Rust one is held to: what
 # the image makes of the made-up files, and its phone app's answers, each recorded twice; what a plain checkout of v0.4.2
-# makes of them under this runner's own Python; and each two compared. The recorder and the fixtures are this branch's;
+# makes of them under this runner's own Python; and each two compared, and the image's with the repository's copies. The recorder and the fixtures are this branch's;
 # only the server recorded is 0.4.2's. And the recorder's cases with the ten years of records recorded twice, on this
 # branch's own server, which check.yml leaves out (minutes, and about 1 GB of memory).
 #
@@ -128,6 +128,21 @@ jobs:
           cat "$RECORDINGS/compare.txt"
           exit "$failed"
 
+      # tests/fixtures/recorded/: what the image answered when they were committed
+      - name: The image's answers, compared with the repository's copies
+        if: ${{ !cancelled() }}
+        run: |
+          failed=0
+          {
+            for pair in "server image-1" "phone phone-image-1"; do
+              read -r a b <<< "$pair"
+              echo "== committed $a and $b"
+              python -I -B tools/recorder/compare.py "tests/fixtures/recorded/$a" "$RECORDINGS/$b" || failed=1
+            done
+          } > "$RECORDINGS/committed.txt" 2>&1
+          cat "$RECORDINGS/committed.txt"
+          exit "$failed"
+
       - name: Keep the recordings and what the comparison said (made-up files and keys only, the start-up folders among them)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -207,6 +222,21 @@ jobs:
             done
           } > "$RECORDINGS/compare.txt" 2>&1
           cat "$RECORDINGS/compare.txt"
+          exit "$failed"
+
+      # tests/fixtures/recorded/: what the image answered when they were committed
+      - name: The image's importer, compared with the repository's copies
+        if: ${{ !cancelled() }}
+        run: |
+          failed=0
+          {
+            for pair in "importer-csv importer-image-1"; do
+              read -r a b <<< "$pair"
+              echo "== committed $a and $b"
+              python -I -B tools/recorder/compare.py "tests/fixtures/recorded/$a" "$RECORDINGS/$b" || failed=1
+            done
+          } > "$RECORDINGS/committed.txt" 2>&1
+          cat "$RECORDINGS/committed.txt"
           exit "$failed"
 
       - name: Keep the recordings and what the comparison said (made-up files only)

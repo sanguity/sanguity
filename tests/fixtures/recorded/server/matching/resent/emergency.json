@@ -1,0 +1,38 @@
+{
+ "suggestions": [
+  {
+   "key": "f7cb9aea33639659",
+   "section": "medications",
+   "text": "Fakeprol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "7eede777d9a3635a",
+   "section": "conditions",
+   "text": "Made-up itch",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

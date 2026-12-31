@@ -1,0 +1,302 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Office visit",
+     "to": "Yearly check-up"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Office visit",
+     "to": "Check-up with Dr. P\u00e9rez"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008820,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "rename",
+     "title": "Office visit",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008880,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "date",
+     "title": "Office visit"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797008940,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "date",
+     "title": "Office visit",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "date",
+     "title": "Office visit"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797009060,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "date",
+     "title": "Office visit",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797009120,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "date",
+     "title": "After-visit letter"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009180,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "date",
+     "title": "After-visit letter",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009240,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "hide",
+     "title": "Office visit"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 11,
+    "at": 1797009300,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "hide",
+     "title": "Office visit",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 12,
+    "at": 1797009420,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "same",
+     "title": "Hemoglobin"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 13,
+    "at": 1797009540,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "same",
+     "title": "Hemoglobin",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 14,
+    "at": 1797009660,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "not_same",
+     "title": "Hemoglobin"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 15,
+    "at": 1797009780,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "not_same",
+     "title": "Hemoglobin",
+     "undone": true
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008580"
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Made up",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 17,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "name": "Made up",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 2,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "same_results",
+    "seq": 2
+   },
+   {
+    "name": "edits",
+    "seq": 6
+   }
+  ],
+  "gone": [
+   {
+    "name": "same_results",
+    "seq": 0
+   },
+   {
+    "name": "edits",
+    "seq": 0
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

@@ -1,0 +1,686 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-07-04T00:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:05ce98e5b6e53bc4",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-07-04T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2000-07-04",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2002-11-13T12:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:aa84930f6956313b",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2002-11-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2002-11-13",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2006-04-15T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c9e3b7decb885cc2",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2006-04-15T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2006-04-15",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2007-12-08T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:52b9e7d07d8aac37",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2007-12-08T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Hemoglobin",
+    "key": "csv:labday:2007-12-08",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2008-09-12T08:30:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d01c21bad877c12c",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2008-09-12T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2008-09-12",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2010-03-01T08:15:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:2a19b38352cdb560",
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2010-03-01T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2010-03-01",
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2011-09-28T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:cb5a148723aeaf98",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2011-09-28T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2011-09-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2012-05-04T00:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d6e2690fbdb4049d",
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2012-05-04T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2012-05-04",
+    "src": "CSV"
+   },
+   {
+    "id": 17,
+    "t": "2014-04-12T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:eea6e2cae48e89aa",
+    "hidden": 1
+   },
+   {
+    "id": 18,
+    "t": "2014-04-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2014-04-12",
+    "src": "CSV"
+   },
+   {
+    "id": 19,
+    "t": "2017-06-01T14:30:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:a7d05307b78c40b3",
+    "hidden": 1
+   },
+   {
+    "id": 20,
+    "t": "2017-06-01T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2017-06-01",
+    "src": "CSV"
+   },
+   {
+    "id": 21,
+    "t": "2021-04-01T12:00:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:7a454d4486af3ee8",
+    "hidden": 1
+   },
+   {
+    "id": 22,
+    "t": "2021-04-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2021-04-01",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2000-07-04 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2002-11-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "18",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2006-04-15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "5.2 mg/dL",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Hemoglobin",
+    "name": "Hemoglobin",
+    "collected": "2007-12-08",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "7.0",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2008-09-12 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2010-03-01 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "4",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2011-09-28",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "12 H",
+      "",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2012-05-04 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "4,1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "17": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2014-04-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      ">200",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "19": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2017-06-01 14:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "1,250",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "20": {
+    "type": "labday",
+    "ids": [
+     19
+    ]
+   },
+   "21": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2021-04-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "140",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "22": {
+    "type": "labday",
+    "ids": [
+     21
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|",
+    "unit": "",
+    "panel": "",
+    "n": 3,
+    "pts": [
+     [
+      "2011-09-28T12:00:00",
+      12,
+      null,
+      null,
+      "H",
+      "12 H",
+      "CSV"
+     ],
+     [
+      "2014-04-12T12:00:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ],
+     [
+      "2017-06-01T14:30:00",
+      1250,
+      null,
+      null,
+      "",
+      "1,250",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "",
+    "panel": "",
+    "n": 3,
+    "pts": [
+     [
+      "2000-07-04T00:00:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ],
+     [
+      "2002-11-13T12:00:00",
+      18,
+      null,
+      null,
+      "",
+      "18",
+      "CSV"
+     ],
+     [
+      "2008-09-12T08:30:00",
+      200,
+      null,
+      null,
+      "",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2007-12-08T12:00:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7.0",
+      "CSV"
+     ],
+     [
+      "2012-05-04T00:00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4,1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2021-04-01T12:00:00",
+      140,
+      null,
+      null,
+      "",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2010-03-01T08:15:00",
+      4,
+      null,
+      null,
+      "",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (mg/dl)",
+    "key": "csv:hemoglobin (mg/dl)|mg/dL",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2006-04-15T12:00:00",
+      5.2,
+      null,
+      null,
+      "",
+      "5.2 mg/dL",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 2).",
+  {
+   "~check": "l.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  },
+  "Left out 1 result that appeared twice (same test, date and value).",
+  "Skipped 2 rows with no date: l.csv line 5, l.csv line 20.",
+  "Skipped 5 rows with no test name: l.csv line 7, l.csv line 23, l.csv line 26, l.csv line 27, l.csv line 30.",
+  "Skipped 2 rows with no value: l.csv line 8, l.csv line 9.",
+  "Skipped 2 rows repeating the column names: l.csv line 13, l.csv line 25.",
+  "Skipped 1 row with a date that couldn't be read: l.csv line 22 ('31/31/2025')."
+ ],
+ "dates": {
+  "l.csv": {
+   "/": {
+    "sample": "7/4/2004",
+    "items": [
+     "4 July 2004, month first",
+     "7 April 2004, day first"
+    ],
+    "n": 2,
+    "as": "month first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

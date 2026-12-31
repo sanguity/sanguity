@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2-1-2000",
+    "Hemoglobin",
+    "4",
+    "min",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2002-01-28",
+    "",
+    "<5",
+    "min",
+    ""
+   ],
+   [
+    "2003-06-11",
+    "HGB",
+    "negativ",
+    "normal",
+    "a, b; c"
+   ],
+   [
+    "2004/10/1",
+    "Kalium",
+    "12 H",
+    "high",
+    "a, b; c"
+   ]
+  ],
+  "guess": {}
+ }
+}

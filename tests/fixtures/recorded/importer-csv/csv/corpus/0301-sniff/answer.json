@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Oct 13",
+    "2000",
+    "Sodium",
+    "12 H",
+    "3.5"
+   ],
+   [
+    "2001-07-11",
+    "Platelet Count",
+    "4.1",
+    "3",
+    "5"
+   ],
+   [
+    "26.05.2002 12:00 a.m.",
+    "Zorb",
+    "Positive",
+    "3",
+    "5"
+   ],
+   [
+    "2003-01-13 14:05+01:00",
+    "",
+    "1,250",
+    "",
+    "17"
+   ],
+   [
+    "28-03-04",
+    "CRP",
+    "",
+    "3.5",
+    "17"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

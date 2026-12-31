@@ -1,0 +1,144 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "K",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:fb4023a6fef92cf7",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "K",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2025-03-15T12:00:00",
+    "k": "labitem",
+    "title": "B",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:37a317802620e469",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-15T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "B",
+    "key": "csv:labday:2025-03-15",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "K",
+    "name": "K",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "K",
+      "4",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "B",
+    "name": "B",
+    "collected": "2025-03-15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "B",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "B",
+    "key": "csv:b|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-15T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "K",
+    "key": "csv:k|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      4,
+      null,
+      null,
+      "",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: the column \u201cNr\u201d (column 4) wasn't read."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

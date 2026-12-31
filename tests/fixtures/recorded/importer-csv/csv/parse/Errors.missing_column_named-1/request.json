@@ -1,0 +1,14 @@
+{
+ "importer": "csv",
+ "files": [
+  "odd_headers.csv"
+ ],
+ "call": "parse",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

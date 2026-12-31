@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-07-11 14:05+01:00",
+    "Platelet Count",
+    "140",
+    "K/uL",
+    ""
+   ],
+   [
+    "2001-03-11 14h30",
+    "CRP",
+    "140",
+    "fL",
+    "xxxxx"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2003-6-12",
+    "Hemoglobin",
+    "12 H",
+    "x10^3/uL",
+    ""
+   ],
+   [
+    "12.09.04",
+    "Sodium",
+    "",
+    "ng/mL",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

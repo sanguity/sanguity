@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "June 4",
+    "2000",
+    "Zorb",
+    "1,250",
+    "10^9/L",
+    ""
+   ],
+   [
+    "200107040830",
+    "Sodium",
+    "",
+    "\u03bcg/L",
+    "3,5 - 5,1",
+    "N"
+   ],
+   [
+    "2002-04-28T08:30:00Z",
+    "Glucose",
+    "Positive",
+    "ng/mL",
+    "3.5 - 5.1",
+    "Critical High"
+   ],
+   [
+    "2003-07-11 14:05+01:00",
+    "Hemoglobin",
+    "Positive",
+    "ng/mL",
+    ">= 60",
+    ""
+   ],
+   [
+    "Date",
+    "Test",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

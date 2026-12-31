@@ -1,0 +1,697 @@
+{
+ "queries": [
+  {
+   "q": "a",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made",
+   "events": [
+    14,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "8P4oK9S0koDHkBg6-19p-w",
+     "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026",
+     "short": "Made-up Eye Clinic V\u2026"
+    },
+    {
+     "doc": "a14kis7Iiutk8zvc-OhfjA",
+     "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026",
+     "short": "Made-up Eye Clinic V\u2026"
+    }
+   ],
+   "words": {
+    "events": [
+     14,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "made"
+      ],
+      "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026"
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "made"
+      ],
+      "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026"
+     }
+    ]
+   }
+  },
+  {
+   "q": "made-up",
+   "events": [
+    14,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "8P4oK9S0koDHkBg6-19p-w",
+     "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026",
+     "short": "Made-up Eye Clinic V\u2026"
+    },
+    {
+     "doc": "a14kis7Iiutk8zvc-OhfjA",
+     "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026",
+     "short": "Made-up Eye Clinic V\u2026"
+    }
+   ],
+   "words": {
+    "events": [
+     14,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "made-up"
+      ],
+      "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026"
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "made-up"
+      ],
+      "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026"
+     }
+    ]
+   }
+  },
+  {
+   "q": "Made UP",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "made",
+       "up"
+      ],
+      "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026"
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "made",
+       "up"
+      ],
+      "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026"
+     }
+    ]
+   }
+  },
+  {
+   "q": "a  made-up\npage",
+   "events": [
+    14,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "8P4oK9S0koDHkBg6-19p-w",
+     "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page.",
+     "short": "\u2026 and a made-up page."
+    },
+    {
+     "doc": "a14kis7Iiutk8zvc-OhfjA",
+     "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page.",
+     "short": "\u2026 and a made-up page."
+    }
+   ],
+   "words": {
+    "events": [
+     14,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "a",
+       "made-up",
+       "page"
+      ],
+      "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "a",
+       "made-up",
+       "page"
+      ],
+      "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+     }
+    ]
+   }
+  },
+  {
+   "q": "page",
+   "events": [
+    14,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "8P4oK9S0koDHkBg6-19p-w",
+     "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page.",
+     "short": "\u2026 and a made-up page."
+    },
+    {
+     "doc": "a14kis7Iiutk8zvc-OhfjA",
+     "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page.",
+     "short": "\u2026 and a made-up page."
+    }
+   ],
+   "words": {
+    "events": [
+     14,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "page"
+      ],
+      "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "page"
+      ],
+      "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+     }
+    ]
+   }
+  },
+  {
+   "q": "resume",
+   "events": [
+    14,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "8P4oK9S0koDHkBg6-19p-w",
+     "snippet": "\u2026c Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy r\u2026",
+     "short": "\u2026Clinic R\u00e9sum\u00e9 of the\u2026"
+    },
+    {
+     "doc": "a14kis7Iiutk8zvc-OhfjA",
+     "snippet": "\u2026c Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy r\u2026",
+     "short": "\u2026Clinic R\u00e9sum\u00e9 of the\u2026"
+    }
+   ],
+   "words": {
+    "events": [
+     14,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "resume"
+      ],
+      "snippet": "\u2026c Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy r\u2026"
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "resume"
+      ],
+      "snippet": "\u2026c Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy r\u2026"
+     }
+    ]
+   }
+  },
+  {
+   "q": "R\u00c9SUM\u00c9",
+   "events": [
+    14,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "8P4oK9S0koDHkBg6-19p-w",
+     "snippet": "\u2026c Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy r\u2026",
+     "short": "\u2026Clinic R\u00e9sum\u00e9 of the\u2026"
+    },
+    {
+     "doc": "a14kis7Iiutk8zvc-OhfjA",
+     "snippet": "\u2026c Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy r\u2026",
+     "short": "\u2026Clinic R\u00e9sum\u00e9 of the\u2026"
+    }
+   ],
+   "words": {
+    "events": [
+     14,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "resume"
+      ],
+      "snippet": "\u2026c Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy r\u2026"
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "resume"
+      ],
+      "snippet": "\u2026c Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy r\u2026"
+     }
+    ]
+   }
+  },
+  {
+   "q": "zoe",
+   "events": [
+    14,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "8P4oK9S0koDHkBg6-19p-w",
+     "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page.",
+     "short": "\u2026fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Ma\u2026"
+    },
+    {
+     "doc": "a14kis7Iiutk8zvc-OhfjA",
+     "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page.",
+     "short": "\u2026fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Ma\u2026"
+    }
+   ],
+   "words": {
+    "events": [
+     14,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "zoe"
+      ],
+      "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "zoe"
+      ],
+      "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+     }
+    ]
+   }
+  },
+  {
+   "q": "zoe lodz",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "zoe"
+      ],
+      "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "zoe"
+      ],
+      "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+     }
+    ]
+   }
+  },
+  {
+   "q": "naive facade",
+   "events": [
+    14,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "8P4oK9S0koDHkBg6-19p-w",
+     "snippet": "\u202610-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up pag\u2026",
+     "short": "\u2026it, na\u00efve fa\u00e7ade, Zo\u2026"
+    },
+    {
+     "doc": "a14kis7Iiutk8zvc-OhfjA",
+     "snippet": "\u202610-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up pag\u2026",
+     "short": "\u2026it, na\u00efve fa\u00e7ade, Zo\u2026"
+    }
+   ],
+   "words": {
+    "events": [
+     14,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "naive",
+       "facade"
+      ],
+      "snippet": "\u202610-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up pag\u2026"
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "naive",
+       "facade"
+      ],
+      "snippet": "\u202610-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up pag\u2026"
+     }
+    ]
+   }
+  },
+  {
+   "q": "visit note",
+   "events": [
+    14,
+    15
+   ],
+   "texts": [
+    {
+     "doc": "8P4oK9S0koDHkBg6-19p-w",
+     "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026",
+     "short": "\u2026inic Visit note Date\u2026"
+    },
+    {
+     "doc": "a14kis7Iiutk8zvc-OhfjA",
+     "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026",
+     "short": "\u2026inic Visit note Date\u2026"
+    }
+   ],
+   "words": {
+    "events": [
+     14,
+     15
+    ],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "visit",
+       "note"
+      ],
+      "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026"
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "visit",
+       "note"
+      ],
+      "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026"
+     }
+    ]
+   }
+  },
+  {
+   "q": "receipt pharmacy",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "receipt",
+       "pharmacy"
+      ],
+      "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "receipt",
+       "pharmacy"
+      ],
+      "snippet": "\u2026-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+     }
+    ]
+   }
+  },
+  {
+   "q": "nothing has this",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up ",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": [
+     {
+      "doc": "8P4oK9S0koDHkBg6-19p-w",
+      "words": [
+       "made-up"
+      ],
+      "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026"
+     },
+     {
+      "doc": "a14kis7Iiutk8zvc-OhfjA",
+      "words": [
+       "made-up"
+      ],
+      "snippet": "Made-up Eye Clinic Visit note Date: 2026-10-05 Seen at Maple Grove Clinic R\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. M\u2026"
+     }
+    ]
+   }
+  }
+ ],
+ "names": [
+  "Dr. Casey Rivera",
+  "Maple Grove Clinic, Suite 200",
+  "Maple Grove Clinic",
+  "Final",
+  "Dr. Casey Fairweather",
+  "Maple Grove Family Practice",
+  "Maple Grove Hospital, 4 West"
+ ],
+ "rules": [
+  {
+   "doc": "8P4oK9S0koDHkBg6-19p-w",
+   "matches": [
+    true,
+    false,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "doc": "a14kis7Iiutk8zvc-OhfjA",
+   "matches": [
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "doc": "Y57wpf7BKrbv4GNLelNndA",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "doc": "qw5JeT-ZOx1j6gwGGo7fTw",
+   "matches": [
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  }
+ ],
+ "kept": [
+  [
+   {
+    "match": "any",
+    "field": "either",
+    "on": true,
+    "words": "made-up",
+    "kind": "other"
+   },
+   [
+    "readers:4",
+    "readers:5"
+   ],
+   {
+    "readers:4": "Made-up scan",
+    "readers:5": "Made-up letter"
+   }
+  ],
+  [
+   {
+    "match": "any",
+    "field": "name",
+    "on": true,
+    "words": "letter",
+    "from": "Maple Grove Clinic"
+   },
+   [
+    "readers:5"
+   ],
+   {
+    "readers:5": "Made-up letter"
+   }
+  ]
+ ],
+ "suggested": [
+  {
+   "doc": "8P4oK9S0koDHkBg6-19p-w",
+   "suggest": {
+    "date": "2026-10-05",
+    "from": "Maple Grove Clinic",
+    "title": "Made-up Eye Clinic"
+   }
+  },
+  {
+   "doc": "a14kis7Iiutk8zvc-OhfjA",
+   "suggest": {
+    "date": "2026-10-05",
+    "title": "Made-up Eye Clinic"
+   }
+  }
+ ]
+}

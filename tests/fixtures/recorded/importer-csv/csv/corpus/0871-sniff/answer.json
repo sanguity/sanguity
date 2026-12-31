@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-9-28",
+    "Zorb",
+    "4.1",
+    "",
+    "two lines"
+   ],
+   [
+    "11.09.2001 23:59:59.5",
+    "Creatinine",
+    ">200",
+    "low",
+    "a, b; c"
+   ],
+   [
+    "12-March-02 8:15 PM",
+    "",
+    "4,1",
+    "H",
+    ""
+   ],
+   [
+    "28 June 2003",
+    "Creatinine",
+    "140",
+    "normal",
+    "two lines"
+   ],
+   [
+    "12 Aug 2004",
+    "Sodium",
+    "140",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

@@ -1,0 +1,130 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "A",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:8372d27da142cfe0",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "A",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2025-03-15T12:00:00",
+    "k": "labitem",
+    "title": "A",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c00c83c33b3b9b4e",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-15T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "A",
+    "key": "csv:labday:2025-03-15",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "A",
+    "name": "A",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "A",
+      "\u0661\u0662",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "A",
+    "name": "A",
+    "collected": "2025-03-15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "A",
+      "7",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "A",
+    "key": "csv:a|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-15T12:00:00",
+      7,
+      null,
+      null,
+      "",
+      "7",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2025-03-14T12:00:00",
+      "\u0661\u0662"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "1 value isn't a number, so it was kept as a text result, not charted: v.csv line 2 ('\u0661\u0662')."
+ ],
+ "took": [
+  "v.csv"
+ ],
+ "problem": false
+}

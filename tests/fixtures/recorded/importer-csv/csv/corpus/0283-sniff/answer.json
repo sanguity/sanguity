@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "HGB",
+    "0,500",
+    "\u00b5mol/L",
+    "13.5-17.5",
+    "A"
+   ],
+   [
+    "June 28, 2001",
+    "Creatinine",
+    "9 or 90",
+    "\u03bcg/L",
+    "adult 0-4",
+    "low"
+   ],
+   [
+    "June 28, 2001",
+    "Creatinine",
+    "9 or 90",
+    "\u03bcg/L",
+    "adult 0-4",
+    "low"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "14/04/2003",
+    "Hemoglobin",
+    "Positive",
+    "\u00b5mol/L",
+    "up to 40",
+    "L"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,154 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "ccda",
+   "label": "C-CDA health summary (XML)",
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "family": 2,
+    "documents": 0
+   },
+   "samples": {
+    "events": {},
+    "results": [],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [],
+    "family": [
+     {
+      "t": "",
+      "title": "Father \u00b7 Hypertension, Stroke"
+     },
+     {
+      "t": "",
+      "title": "Maternal grandmother \u00b7 Breast cancer"
+     }
+    ]
+   },
+   "range": null,
+   "total": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "family": 2
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": {
+    "text": [
+     "This upload says its records are of Robin Example.",
+     "This profile has another name: Fictional."
+    ],
+    "differs": true
+   },
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "ccda",
+  "label": "C-CDA health summary (XML)",
+  "counts": {
+   "events": 0,
+   "kinds": {},
+   "series": 0,
+   "results": 0,
+   "family": 2,
+   "documents": 0
+  },
+  "samples": null,
+  "range": null,
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": 1794744000,
+  "aside": null
+ }
+}

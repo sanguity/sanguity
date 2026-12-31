@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-10-28",
+    "Hemoglobin",
+    "9 or 90",
+    "mm/hr",
+    "<100",
+    "Critical High"
+   ],
+   [
+    "20010401",
+    "HGB",
+    "12 H",
+    "mm/hr",
+    "adult 0-4",
+    "A"
+   ],
+   [
+    "2002-04-13",
+    "Kalium",
+    "1,250",
+    "fL",
+    "adult 0-4",
+    "normal"
+   ],
+   [
+    "Date",
+    "Test",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ],
+   [
+    "200409110830",
+    "Sodium",
+    "18,1 g/dL H",
+    "fL",
+    "adult 0-4",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

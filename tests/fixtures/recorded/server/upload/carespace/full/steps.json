@@ -1,0 +1,4297 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {
+     "source": "CareSpace export \u00b7 Lakeshore Oncology Associates",
+     "upcoming": [
+      {
+       "t": "2036-12-05",
+       "title": "Nurse visit",
+       "who": "Jordan Pike, RN",
+       "where": "Lakeshore Oncology - Main",
+       "dx": "Z09 Follow-up",
+       "procs": [
+        "RN Visit follow-up"
+       ],
+       "key": "carespace:h:0cfd61315ac274da"
+      }
+     ],
+     "problems": [
+      {
+       "name": "Malignant neoplasm of breast",
+       "type": "Diagnosis",
+       "date": "2026-02-20",
+       "status": "Active",
+       "src": "Lakeshore Oncology Associates",
+       "key": "carespace:h:fcbbcfe1ec4083dc"
+      },
+      {
+       "name": "Iron deficiency anemia",
+       "type": "Diagnosis",
+       "date": "2026-03-02",
+       "status": "Active",
+       "src": "Lakeshore Oncology Associates",
+       "key": "carespace:h:3f306faa51786b2a"
+      }
+     ],
+     "clinicWeights": [
+      [
+       "2026-03-02T08:45:00",
+       150.1,
+       "Lakeshore Oncology Associates"
+      ],
+      [
+       "2026-03-02T12:00:00",
+       150,
+       "Lakeshore Oncology Associates"
+      ],
+      [
+       "2026-04-01T12:00:00",
+       148.8,
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    }
+   ]
+  },
+  "out": {
+   "source": "CareSpace export \u00b7 Lakeshore Oncology Associates",
+   "upcoming": [
+    {
+     "t": "2036-12-05",
+     "title": "Nurse visit",
+     "who": "Jordan Pike, RN",
+     "where": "Lakeshore Oncology - Main",
+     "dx": "Z09 Follow-up",
+     "procs": [
+      "RN Visit follow-up"
+     ],
+     "key": "carespace:h:0cfd61315ac274da"
+    }
+   ],
+   "problems": [
+    {
+     "name": "Malignant neoplasm of breast",
+     "type": "Diagnosis",
+     "date": "2026-02-20",
+     "status": "Active",
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:h:fcbbcfe1ec4083dc"
+    },
+    {
+     "name": "Iron deficiency anemia",
+     "type": "Diagnosis",
+     "date": "2026-03-02",
+     "status": "Active",
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:h:3f306faa51786b2a"
+    }
+   ],
+   "clinicWeights": [
+    [
+     "2026-03-02T08:45:00",
+     150.1,
+     "Lakeshore Oncology Associates"
+    ],
+    [
+     "2026-03-02T12:00:00",
+     150,
+     "Lakeshore Oncology Associates"
+    ],
+    [
+     "2026-04-01T12:00:00",
+     148.8,
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  }
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "CareSpace / OncoEMR portal export",
+     "origin": "upload",
+     "format": "carespace",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 2,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|cbc with differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|cbc with differential"
+     ]
+    },
+    {
+     "id": 2,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Comprehensive Metabolic Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|comprehensive metabolic panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|comprehensive metabolic panel"
+     ]
+    },
+    {
+     "id": 3,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Lab panel",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|lab panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|lab panel"
+     ]
+    },
+    {
+     "id": 4,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "lab",
+     "title": "9 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Comprehensive Metabolic Panel, Lab panel",
+     "abn": 3,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-03-02",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-03-02"
+     ]
+    },
+    {
+     "id": 5,
+     "t": "2026-03-02T12:00:00",
+     "k": "visit",
+     "title": "Doctor visit",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:ec46af63a0f49391",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:ec46af63a0f49391"
+     ]
+    },
+    {
+     "id": 6,
+     "t": "2026-03-02T12:00:00",
+     "k": "med",
+     "title": "Ondansetron 8 mg tablet",
+     "sub": "Take 1 tablet by mouth every 8 hours as needed for nausea \u00b7 Active",
+     "key": "carespace:h:f16bfa0aac2cee77",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:f16bfa0aac2cee77"
+     ]
+    },
+    {
+     "id": 7,
+     "t": "2026-03-02T12:00:00",
+     "k": "document",
+     "title": "Core biopsy report",
+     "sub": "Pathology \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf",
+     "imp": 1,
+     "_keys": [
+      "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf"
+     ]
+    },
+    {
+     "id": 8,
+     "t": "2026-03-05T12:00:00",
+     "k": "visit",
+     "title": "Chart review",
+     "sub": "Jordan Pike, RN \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:a1ce1276f895f715",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:a1ce1276f895f715"
+     ]
+    },
+    {
+     "id": 9,
+     "t": "2026-03-16T12:00:00",
+     "k": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:f74209ebe0b85f66",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:f74209ebe0b85f66"
+     ]
+    },
+    {
+     "id": 10,
+     "t": "2026-03-16T12:00:00",
+     "k": "med",
+     "title": "Dexamethasone 4 mg tablet",
+     "sub": "Take 2 tablets by mouth the day after infusion \u00b7 Completed",
+     "key": "carespace:h:20b8b87c8974d39c",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:20b8b87c8974d39c"
+     ]
+    },
+    {
+     "id": 11,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|cbc with differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-01|cbc with differential"
+     ]
+    },
+    {
+     "id": 12,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Manual Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|manual differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-01|manual differential"
+     ]
+    },
+    {
+     "id": 13,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "lab",
+     "title": "4 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Manual Differential",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-01",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-04-01"
+     ]
+    },
+    {
+     "id": 14,
+     "t": "2026-04-10T12:00:00",
+     "k": "visit",
+     "title": "Hospital visit",
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:bb80da9fb66f5577",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:bb80da9fb66f5577"
+     ]
+    },
+    {
+     "id": 15,
+     "t": "2026-04-10T12:00:00",
+     "k": "document",
+     "title": "Hospital summary",
+     "sub": "Discharge \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf",
+     "imp": 1,
+     "_keys": [
+      "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf"
+     ]
+    },
+    {
+     "id": 16,
+     "t": "2026-04-12T12:00:00",
+     "k": "labitem",
+     "title": "Hepatic Function Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-12|hepatic function panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-12|hepatic function panel"
+     ]
+    },
+    {
+     "id": 17,
+     "t": "2026-04-12T12:00:00",
+     "k": "lab",
+     "title": "1 lab result \u00b7 Lakeshore Oncology Associates",
+     "sub": "Hepatic Function Panel",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-12",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-04-12"
+     ]
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "result",
+     "order": "CBC with Differential",
+     "name": "CBC with Differential",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "HGB",
+       "11.2",
+       "g/dL",
+       "12.0-16.0",
+       "L"
+      ],
+      [
+       "WBC",
+       "6.1",
+       "x10E3/uL",
+       "4.0-11.0",
+       ""
+      ],
+      [
+       "Platelet count",
+       "210",
+       "x10E3/uL",
+       "150-400",
+       ""
+      ],
+      [
+       "HCT",
+       "34.0",
+       "%",
+       "36-46",
+       "L"
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "2": {
+     "type": "result",
+     "order": "Comprehensive Metabolic Panel",
+     "name": "Comprehensive Metabolic Panel",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "CREAT",
+       "0.9",
+       "mg/dL",
+       "0.6-1.1",
+       ""
+      ],
+      [
+       "GLUCOSE",
+       "105",
+       "mg/dL",
+       "70-99",
+       "H"
+      ],
+      [
+       "POTASSIUM",
+       "4.1",
+       "mmol/L",
+       "3.5-5.1",
+       ""
+      ],
+      [
+       "CRP",
+       "<0.5",
+       "mg/dL",
+       "<1.0",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "3": {
+     "type": "result",
+     "order": "Lab panel",
+     "name": "Lab panel",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "Urine color",
+       "Yellow",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "4": {
+     "type": "labday",
+     "ids": [
+      1,
+      2,
+      3
+     ]
+    },
+    "5": {
+     "type": "visit",
+     "where": "Lakeshore Oncology - Main",
+     "who": "Dr. Avery Quill",
+     "dx": "C50.911 Malignant neoplasm of breast",
+     "procs": [
+      "Lab draw, venous",
+      "MD Visit Est 25min"
+     ],
+     "src": "Lakeshore Oncology Associates",
+     "note": ""
+    },
+    "6": {
+     "type": "med",
+     "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+     "status": "Active",
+     "src": "Lakeshore Oncology Associates"
+    },
+    "7": {
+     "type": "file",
+     "url": "api/profiles/1/documents/usSKap6Ca9bwqJDqR8pzjg",
+     "ext": "pdf"
+    },
+    "8": {
+     "type": "visit",
+     "where": "",
+     "who": "Jordan Pike, RN",
+     "dx": "",
+     "procs": [
+      "Chart Check, patient results"
+     ],
+     "src": "Lakeshore Oncology Associates",
+     "note": "No visit took place: the clinic's system logs chart activity, such as reviewing results sent from other hospitals, as an encounter. Most of these fall within a few days after a lab draw."
+    },
+    "9": {
+     "type": "visit",
+     "where": "Lakeshore Oncology - Infusion",
+     "who": "Dr. Avery Quill",
+     "dx": "Z51.11 Encounter for chemotherapy",
+     "procs": [
+      "Infusion, chemo 1st hr"
+     ],
+     "src": "Lakeshore Oncology Associates",
+     "note": ""
+    },
+    "10": {
+     "type": "med",
+     "instructions": "Take 2 tablets by mouth the day after infusion",
+     "status": "Completed",
+     "src": "Lakeshore Oncology Associates"
+    },
+    "11": {
+     "type": "result",
+     "order": "CBC with Differential",
+     "name": "CBC with Differential",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "HGB",
+       "12.4",
+       "g/dL",
+       "12.0-16.0",
+       ""
+      ],
+      [
+       "WBC",
+       "5.2",
+       "x10E3/uL",
+       "4.0-11.0",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "12": {
+     "type": "result",
+     "order": "Manual Differential",
+     "name": "Manual Differential",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "HGB",
+       "12.4",
+       "g/dL",
+       "12.0-16.0",
+       ""
+      ],
+      [
+       "GLUCOSE",
+       "5.8",
+       "mmol/L",
+       "3.9-5.5",
+       "H"
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "13": {
+     "type": "labday",
+     "ids": [
+      11,
+      12
+     ]
+    },
+    "14": {
+     "type": "visit",
+     "where": "Harbor Point Hospital",
+     "who": "Dr. Morgan Vale",
+     "dx": "R50.9 Fever",
+     "procs": [],
+     "src": "Lakeshore Oncology Associates",
+     "note": ""
+    },
+    "15": {
+     "type": "file",
+     "url": "api/profiles/1/documents/h42XL5pFHaEwUxf-7WdAuQ",
+     "ext": "pdf"
+    },
+    "16": {
+     "type": "result",
+     "order": "Hepatic Function Panel",
+     "name": "Hepatic Function Panel",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "ALT",
+       "88",
+       "U/L",
+       "7-35",
+       "HH"
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "17": {
+     "type": "labday",
+     "ids": [
+      16
+     ]
+    }
+   },
+   "costs": [],
+   "saved": [
+    [
+     1,
+     1,
+     "carespace",
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC with Differential",
+      "n": 2,
+      "loinc": "718-7",
+      "key": "loinc:718-7",
+      "txt": []
+     }
+    ],
+    [
+     2,
+     1,
+     "carespace",
+     {
+      "name": "WBC",
+      "unit": "x10E3/uL",
+      "panel": "CBC with Differential",
+      "n": 2,
+      "loinc": "6690-2",
+      "key": "loinc:6690-2",
+      "txt": []
+     }
+    ],
+    [
+     3,
+     1,
+     "carespace",
+     {
+      "name": "ALT",
+      "unit": "U/L",
+      "panel": "Hepatic Function Panel",
+      "n": 1,
+      "loinc": "1742-6",
+      "key": "loinc:1742-6",
+      "txt": []
+     }
+    ],
+    [
+     4,
+     1,
+     "carespace",
+     {
+      "name": "BMI",
+      "unit": "kg/m\u00b2",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|bmi",
+      "txt": []
+     }
+    ],
+    [
+     5,
+     1,
+     "carespace",
+     {
+      "name": "Blood pressure, diastolic",
+      "unit": "mmHg",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|blood pressure, diastolic",
+      "txt": []
+     }
+    ],
+    [
+     6,
+     1,
+     "carespace",
+     {
+      "name": "Blood pressure, systolic",
+      "unit": "mmHg",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|blood pressure, systolic",
+      "txt": []
+     }
+    ],
+    [
+     7,
+     1,
+     "carespace",
+     {
+      "name": "CRP",
+      "unit": "mg/dL",
+      "panel": "Comprehensive Metabolic Panel",
+      "n": 1,
+      "loinc": "1988-5",
+      "key": "loinc:1988-5",
+      "txt": []
+     }
+    ],
+    [
+     8,
+     1,
+     "carespace",
+     {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "Comprehensive Metabolic Panel",
+      "n": 1,
+      "loinc": "2160-0",
+      "key": "loinc:2160-0",
+      "txt": []
+     }
+    ],
+    [
+     9,
+     1,
+     "carespace",
+     {
+      "name": "Glucose, Blood",
+      "unit": "mg/dL",
+      "panel": "Comprehensive Metabolic Panel",
+      "n": 1,
+      "loinc": "2345-7",
+      "key": "loinc:2345-7|mg/dL",
+      "txt": []
+     }
+    ],
+    [
+     10,
+     1,
+     "carespace",
+     {
+      "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+      "unit": "mmol/L",
+      "panel": "Manual Differential",
+      "n": 1,
+      "key": "loinc:2345-7|mmol/L",
+      "txt": []
+     }
+    ],
+    [
+     11,
+     1,
+     "carespace",
+     {
+      "name": "Heart rate (clinic)",
+      "unit": "bpm",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|heart rate (clinic)",
+      "txt": []
+     }
+    ],
+    [
+     12,
+     1,
+     "carespace",
+     {
+      "name": "Height",
+      "unit": "in",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|height",
+      "txt": []
+     }
+    ],
+    [
+     13,
+     1,
+     "carespace",
+     {
+      "name": "Hematocrit",
+      "unit": "%",
+      "panel": "CBC with Differential",
+      "n": 1,
+      "loinc": "4544-3",
+      "key": "loinc:4544-3",
+      "txt": []
+     }
+    ],
+    [
+     14,
+     1,
+     "carespace",
+     {
+      "name": "Platelet Count",
+      "unit": "x10E3/uL",
+      "panel": "CBC with Differential",
+      "n": 1,
+      "loinc": "777-3",
+      "key": "loinc:777-3",
+      "txt": []
+     }
+    ],
+    [
+     15,
+     1,
+     "carespace",
+     {
+      "name": "Potassium, Blood",
+      "unit": "mmol/L",
+      "panel": "Comprehensive Metabolic Panel",
+      "n": 1,
+      "loinc": "2823-3",
+      "key": "loinc:2823-3",
+      "txt": []
+     }
+    ],
+    [
+     16,
+     1,
+     "carespace",
+     {
+      "name": "Temperature",
+      "unit": "\u00b0F",
+      "panel": "Vitals",
+      "n": 1,
+      "key": "carespace:vital|temperature",
+      "txt": []
+     }
+    ],
+    [
+     17,
+     1,
+     "carespace",
+     {
+      "name": "Urine color",
+      "unit": "",
+      "panel": "Lab panel",
+      "n": 0,
+      "key": "carespace:name|urine color",
+      "txt": [
+       [
+        "2026-03-02T08:40:00-06:00",
+        "Yellow"
+       ]
+      ]
+     }
+    ]
+   ]
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": [
+    {
+     "name": "Hemoglobin",
+     "unit": "g/dL",
+     "panel": "CBC with Differential",
+     "n": 2,
+     "loinc": "718-7",
+     "key": "loinc:718-7",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       11.2,
+       12,
+       16,
+       "L",
+       "11.2",
+       "Lakeshore Oncology Associates"
+      ],
+      [
+       "2026-04-01T07:45:00-05:00",
+       12.4,
+       12,
+       16,
+       "",
+       "12.4",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Hemoglobin",
+       "718-7",
+       "g/dL",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "WBC",
+     "unit": "x10E3/uL",
+     "panel": "CBC with Differential",
+     "n": 2,
+     "loinc": "6690-2",
+     "key": "loinc:6690-2",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       6.1,
+       4,
+       11,
+       "",
+       "6.1",
+       "Lakeshore Oncology Associates"
+      ],
+      [
+       "2026-04-01T07:45:00-05:00",
+       5.2,
+       4,
+       11,
+       "",
+       "5.2",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "WBC",
+       "6690-2",
+       "x10E3/uL",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "ALT",
+     "unit": "U/L",
+     "panel": "Hepatic Function Panel",
+     "n": 1,
+     "loinc": "1742-6",
+     "key": "loinc:1742-6",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-04-12T12:00:00",
+       88,
+       7,
+       35,
+       "HH",
+       "88",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "ALT",
+       "1742-6",
+       "U/L",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "BMI",
+     "unit": "kg/m\u00b2",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|bmi",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       24.8,
+       null,
+       null,
+       "",
+       "24.8 kg/m2",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "BMI",
+       "",
+       "kg/m\u00b2",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Blood pressure, diastolic",
+     "unit": "mmHg",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|blood pressure, diastolic",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       76,
+       null,
+       null,
+       "",
+       "76 mmHg",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Blood pressure, diastolic",
+       "",
+       "mmHg",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "unit": "mmHg",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|blood pressure, systolic",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       118,
+       null,
+       null,
+       "",
+       "118 mmHg",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Blood pressure, systolic",
+       "",
+       "mmHg",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "CRP",
+     "unit": "mg/dL",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "1988-5",
+     "key": "loinc:1988-5",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       0.5,
+       null,
+       1.0,
+       "",
+       "<0.5",
+       "Lakeshore Oncology Associates",
+       "<"
+      ]
+     ],
+     "_idents": [
+      [
+       "CRP",
+       "1988-5",
+       "mg/dL",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Creatinine",
+     "unit": "mg/dL",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "2160-0",
+     "key": "loinc:2160-0",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       0.9,
+       0.6,
+       1.1,
+       "",
+       "0.9",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Creatinine",
+       "2160-0",
+       "mg/dL",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "unit": "mg/dL",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "2345-7",
+     "key": "loinc:2345-7|mg/dL",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       105,
+       70,
+       99,
+       "H",
+       "105",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Glucose, Blood",
+       "2345-7",
+       "mg/dL",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+     "unit": "mmol/L",
+     "panel": "Manual Differential",
+     "n": 1,
+     "key": "loinc:2345-7|mmol/L",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-04-01T07:45:00-05:00",
+       5.8,
+       3.9,
+       5.5,
+       "H",
+       "5.8",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Glucose, Blood (Lakeshore Oncology Associates)",
+       "2345-7",
+       "mmol/L",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "unit": "bpm",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|heart rate (clinic)",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       72,
+       null,
+       null,
+       "",
+       "72 bpm",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Heart rate (clinic)",
+       "",
+       "bpm",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Height",
+     "unit": "in",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|height",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       65.0,
+       null,
+       null,
+       "",
+       "165 cm",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Height",
+       "",
+       "in",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Hematocrit",
+     "unit": "%",
+     "panel": "CBC with Differential",
+     "n": 1,
+     "loinc": "4544-3",
+     "key": "loinc:4544-3",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       34.0,
+       36,
+       46,
+       "L",
+       "34.0",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Hematocrit",
+       "4544-3",
+       "%",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "unit": "x10E3/uL",
+     "panel": "CBC with Differential",
+     "n": 1,
+     "loinc": "777-3",
+     "key": "loinc:777-3",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       210,
+       150,
+       400,
+       "",
+       "210",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Platelet Count",
+       "777-3",
+       "x10E3/uL",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Potassium, Blood",
+     "unit": "mmol/L",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "2823-3",
+     "key": "loinc:2823-3",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       4.1,
+       3.5,
+       5.1,
+       "",
+       "4.1",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Potassium, Blood",
+       "2823-3",
+       "mmol/L",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Temperature",
+     "unit": "\u00b0F",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|temperature",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       98.6,
+       null,
+       null,
+       "",
+       "98.6 F",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "_idents": [
+      [
+       "Temperature",
+       "",
+       "\u00b0F",
+       "carespace"
+      ]
+     ]
+    },
+    {
+     "name": "Urine color",
+     "unit": "",
+     "panel": "Lab panel",
+     "n": 0,
+     "key": "carespace:name|urine color",
+     "txt": [
+      [
+       "2026-03-02T08:40:00-06:00",
+       "Yellow"
+      ]
+     ],
+     "imp": 1,
+     "pts": [],
+     "_idents": [
+      [
+       "Urine color",
+       "",
+       "",
+       "carespace"
+      ]
+     ]
+    }
+   ]
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 2,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|cbc with differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|cbc with differential"
+     ]
+    },
+    {
+     "id": 2,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Comprehensive Metabolic Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|comprehensive metabolic panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|comprehensive metabolic panel"
+     ]
+    },
+    {
+     "id": 3,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Lab panel",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|lab panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|lab panel"
+     ]
+    },
+    {
+     "id": 4,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "lab",
+     "title": "9 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Comprehensive Metabolic Panel, Lab panel",
+     "abn": 3,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-03-02",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-03-02"
+     ]
+    },
+    {
+     "id": 5,
+     "t": "2026-03-02T12:00:00",
+     "k": "visit",
+     "title": "Doctor visit",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:ec46af63a0f49391",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:ec46af63a0f49391"
+     ]
+    },
+    {
+     "id": 6,
+     "t": "2026-03-02T12:00:00",
+     "k": "med",
+     "title": "Ondansetron 8 mg tablet",
+     "sub": "Take 1 tablet by mouth every 8 hours as needed for nausea \u00b7 Active",
+     "key": "carespace:h:f16bfa0aac2cee77",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:f16bfa0aac2cee77"
+     ]
+    },
+    {
+     "id": 7,
+     "t": "2026-03-02T12:00:00",
+     "k": "document",
+     "title": "Core biopsy report",
+     "sub": "Pathology \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf",
+     "imp": 1,
+     "_keys": [
+      "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf"
+     ]
+    },
+    {
+     "id": 8,
+     "t": "2026-03-05T12:00:00",
+     "k": "contact",
+     "title": "Chart review",
+     "sub": "Jordan Pike, RN \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:a1ce1276f895f715",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:a1ce1276f895f715"
+     ],
+     "orig": {
+      "k": "visit",
+      "title": "Chart review"
+     }
+    },
+    {
+     "id": 9,
+     "t": "2026-03-16T12:00:00",
+     "k": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:f74209ebe0b85f66",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:f74209ebe0b85f66"
+     ]
+    },
+    {
+     "id": 10,
+     "t": "2026-03-16T12:00:00",
+     "k": "med",
+     "title": "Dexamethasone 4 mg tablet",
+     "sub": "Take 2 tablets by mouth the day after infusion \u00b7 Completed",
+     "key": "carespace:h:20b8b87c8974d39c",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:20b8b87c8974d39c"
+     ]
+    },
+    {
+     "id": 11,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|cbc with differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-01|cbc with differential"
+     ]
+    },
+    {
+     "id": 12,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Manual Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|manual differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-01|manual differential"
+     ]
+    },
+    {
+     "id": 13,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "lab",
+     "title": "4 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Manual Differential",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-01",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-04-01"
+     ]
+    },
+    {
+     "id": 14,
+     "t": "2026-04-10T12:00:00",
+     "k": "visit",
+     "title": "Hospital visit",
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:bb80da9fb66f5577",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:bb80da9fb66f5577"
+     ]
+    },
+    {
+     "id": 15,
+     "t": "2026-04-10T12:00:00",
+     "k": "document",
+     "title": "Hospital summary",
+     "sub": "Discharge \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf",
+     "imp": 1,
+     "_keys": [
+      "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf"
+     ]
+    },
+    {
+     "id": 16,
+     "t": "2026-04-12T12:00:00",
+     "k": "labitem",
+     "title": "Hepatic Function Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-12|hepatic function panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-12|hepatic function panel"
+     ]
+    },
+    {
+     "id": 17,
+     "t": "2026-04-12T12:00:00",
+     "k": "lab",
+     "title": "1 lab result \u00b7 Lakeshore Oncology Associates",
+     "sub": "Hepatic Function Panel",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-12",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-04-12"
+     ]
+    }
+   ]
+  }
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 2,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|cbc with differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|cbc with differential"
+     ]
+    },
+    {
+     "id": 2,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Comprehensive Metabolic Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|comprehensive metabolic panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|comprehensive metabolic panel"
+     ]
+    },
+    {
+     "id": 3,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Lab panel",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|lab panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|lab panel"
+     ]
+    },
+    {
+     "id": 4,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "lab",
+     "title": "9 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Comprehensive Metabolic Panel, Lab panel",
+     "abn": 3,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-03-02",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-03-02"
+     ]
+    },
+    {
+     "id": 5,
+     "t": "2026-03-02T12:00:00",
+     "k": "visit",
+     "title": "Doctor visit",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:ec46af63a0f49391",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:ec46af63a0f49391"
+     ]
+    },
+    {
+     "id": 6,
+     "t": "2026-03-02T12:00:00",
+     "k": "med",
+     "title": "Ondansetron 8 mg tablet",
+     "sub": "Take 1 tablet by mouth every 8 hours as needed for nausea \u00b7 Active",
+     "key": "carespace:h:f16bfa0aac2cee77",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:f16bfa0aac2cee77"
+     ]
+    },
+    {
+     "id": 7,
+     "t": "2026-03-02T12:00:00",
+     "k": "document",
+     "title": "Core biopsy report",
+     "sub": "Pathology \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf",
+     "imp": 1,
+     "_keys": [
+      "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf"
+     ]
+    },
+    {
+     "id": 8,
+     "t": "2026-03-05T12:00:00",
+     "k": "contact",
+     "title": "Chart review",
+     "sub": "Jordan Pike, RN \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:a1ce1276f895f715",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:a1ce1276f895f715"
+     ]
+    },
+    {
+     "id": 9,
+     "t": "2026-03-16T12:00:00",
+     "k": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:f74209ebe0b85f66",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:f74209ebe0b85f66"
+     ]
+    },
+    {
+     "id": 10,
+     "t": "2026-03-16T12:00:00",
+     "k": "med",
+     "title": "Dexamethasone 4 mg tablet",
+     "sub": "Take 2 tablets by mouth the day after infusion \u00b7 Completed",
+     "key": "carespace:h:20b8b87c8974d39c",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:20b8b87c8974d39c"
+     ]
+    },
+    {
+     "id": 11,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|cbc with differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-01|cbc with differential"
+     ]
+    },
+    {
+     "id": 12,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Manual Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|manual differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-01|manual differential"
+     ]
+    },
+    {
+     "id": 13,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "lab",
+     "title": "4 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Manual Differential",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-01",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-04-01"
+     ]
+    },
+    {
+     "id": 14,
+     "t": "2026-04-10T12:00:00",
+     "k": "visit",
+     "title": "Hospital visit",
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:bb80da9fb66f5577",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:bb80da9fb66f5577"
+     ]
+    },
+    {
+     "id": 15,
+     "t": "2026-04-10T12:00:00",
+     "k": "document",
+     "title": "Hospital summary",
+     "sub": "Discharge \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf",
+     "imp": 1,
+     "_keys": [
+      "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf"
+     ]
+    },
+    {
+     "id": 16,
+     "t": "2026-04-12T12:00:00",
+     "k": "labitem",
+     "title": "Hepatic Function Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-12|hepatic function panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-12|hepatic function panel"
+     ]
+    },
+    {
+     "id": 17,
+     "t": "2026-04-12T12:00:00",
+     "k": "lab",
+     "title": "1 lab result \u00b7 Lakeshore Oncology Associates",
+     "sub": "Hepatic Function Panel",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-12",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-04-12"
+     ]
+    }
+   ],
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "labs": [
+    {
+     "name": "Hemoglobin",
+     "unit": "g/dL",
+     "panel": "CBC with Differential",
+     "n": 2,
+     "loinc": "718-7",
+     "key": "loinc:718-7",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       11.2,
+       12,
+       16,
+       "L",
+       "11.2",
+       "Lakeshore Oncology Associates"
+      ],
+      [
+       "2026-04-01T07:45:00-05:00",
+       12.4,
+       12,
+       16,
+       "",
+       "12.4",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "WBC",
+     "unit": "x10E3/uL",
+     "panel": "CBC with Differential",
+     "n": 2,
+     "loinc": "6690-2",
+     "key": "loinc:6690-2",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       6.1,
+       4,
+       11,
+       "",
+       "6.1",
+       "Lakeshore Oncology Associates"
+      ],
+      [
+       "2026-04-01T07:45:00-05:00",
+       5.2,
+       4,
+       11,
+       "",
+       "5.2",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "ALT",
+     "unit": "U/L",
+     "panel": "Hepatic Function Panel",
+     "n": 1,
+     "loinc": "1742-6",
+     "key": "loinc:1742-6",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-04-12T12:00:00",
+       88,
+       7,
+       35,
+       "HH",
+       "88",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "BMI",
+     "unit": "kg/m\u00b2",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|bmi",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       24.8,
+       null,
+       null,
+       "",
+       "24.8 kg/m2",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Blood pressure, diastolic",
+     "unit": "mmHg",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|blood pressure, diastolic",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       76,
+       null,
+       null,
+       "",
+       "76 mmHg",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "unit": "mmHg",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|blood pressure, systolic",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       118,
+       null,
+       null,
+       "",
+       "118 mmHg",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "CRP",
+     "unit": "mg/dL",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "1988-5",
+     "key": "loinc:1988-5",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       0.5,
+       null,
+       1.0,
+       "",
+       "<0.5",
+       "Lakeshore Oncology Associates",
+       "<"
+      ]
+     ]
+    },
+    {
+     "name": "Creatinine",
+     "unit": "mg/dL",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "2160-0",
+     "key": "loinc:2160-0",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       0.9,
+       0.6,
+       1.1,
+       "",
+       "0.9",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "unit": "mg/dL",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "2345-7",
+     "key": "loinc:2345-7|mg/dL",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       105,
+       70,
+       99,
+       "H",
+       "105",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+     "unit": "mmol/L",
+     "panel": "Manual Differential",
+     "n": 1,
+     "key": "loinc:2345-7|mmol/L",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-04-01T07:45:00-05:00",
+       5.8,
+       3.9,
+       5.5,
+       "H",
+       "5.8",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "unit": "bpm",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|heart rate (clinic)",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       72,
+       null,
+       null,
+       "",
+       "72 bpm",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Height",
+     "unit": "in",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|height",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       65.0,
+       null,
+       null,
+       "",
+       "165 cm",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Hematocrit",
+     "unit": "%",
+     "panel": "CBC with Differential",
+     "n": 1,
+     "loinc": "4544-3",
+     "key": "loinc:4544-3",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       34.0,
+       36,
+       46,
+       "L",
+       "34.0",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "unit": "x10E3/uL",
+     "panel": "CBC with Differential",
+     "n": 1,
+     "loinc": "777-3",
+     "key": "loinc:777-3",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       210,
+       150,
+       400,
+       "",
+       "210",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Potassium, Blood",
+     "unit": "mmol/L",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "2823-3",
+     "key": "loinc:2823-3",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       4.1,
+       3.5,
+       5.1,
+       "",
+       "4.1",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Temperature",
+     "unit": "\u00b0F",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|temperature",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       98.6,
+       null,
+       null,
+       "",
+       "98.6 F",
+       "Lakeshore Oncology Associates"
+      ]
+     ]
+    },
+    {
+     "name": "Urine color",
+     "unit": "",
+     "panel": "Lab panel",
+     "n": 0,
+     "key": "carespace:name|urine color",
+     "txt": [
+      [
+       "2026-03-02T08:40:00-06:00",
+       "Yellow"
+      ]
+     ],
+     "imp": 1,
+     "pts": []
+    }
+   ],
+   "_labIds": [
+    [
+     [
+      "Hemoglobin",
+      "718-7",
+      "g/dL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "WBC",
+      "6690-2",
+      "x10E3/uL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "ALT",
+      "1742-6",
+      "U/L",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "BMI",
+      "",
+      "kg/m\u00b2",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Blood pressure, diastolic",
+      "",
+      "mmHg",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Blood pressure, systolic",
+      "",
+      "mmHg",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "CRP",
+      "1988-5",
+      "mg/dL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Creatinine",
+      "2160-0",
+      "mg/dL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Glucose, Blood",
+      "2345-7",
+      "mg/dL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Glucose, Blood (Lakeshore Oncology Associates)",
+      "2345-7",
+      "mmol/L",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Heart rate (clinic)",
+      "",
+      "bpm",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Height",
+      "",
+      "in",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Hematocrit",
+      "4544-3",
+      "%",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Platelet Count",
+      "777-3",
+      "x10E3/uL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Potassium, Blood",
+      "2823-3",
+      "mmol/L",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Temperature",
+      "",
+      "\u00b0F",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Urine color",
+      "",
+      "",
+      "carespace"
+     ]
+    ]
+   ]
+  },
+  "out": {
+   "details": {
+    "1": {
+     "type": "result",
+     "order": "CBC with Differential",
+     "name": "CBC with Differential",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "HGB",
+       "11.2",
+       "g/dL",
+       "12.0-16.0",
+       "L"
+      ],
+      [
+       "WBC",
+       "6.1",
+       "x10E3/uL",
+       "4.0-11.0",
+       ""
+      ],
+      [
+       "Platelet count",
+       "210",
+       "x10E3/uL",
+       "150-400",
+       ""
+      ],
+      [
+       "HCT",
+       "34.0",
+       "%",
+       "36-46",
+       "L"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "series": [
+      "Hemoglobin",
+      "WBC",
+      "Platelet Count",
+      "Hematocrit"
+     ]
+    },
+    "2": {
+     "type": "result",
+     "order": "Comprehensive Metabolic Panel",
+     "name": "Comprehensive Metabolic Panel",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "CREAT",
+       "0.9",
+       "mg/dL",
+       "0.6-1.1",
+       ""
+      ],
+      [
+       "GLUCOSE",
+       "105",
+       "mg/dL",
+       "70-99",
+       "H"
+      ],
+      [
+       "POTASSIUM",
+       "4.1",
+       "mmol/L",
+       "3.5-5.1",
+       ""
+      ],
+      [
+       "CRP",
+       "<0.5",
+       "mg/dL",
+       "<1.0",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "series": [
+      "Creatinine",
+      "Glucose, Blood",
+      "Potassium, Blood",
+      "CRP"
+     ]
+    },
+    "3": {
+     "type": "result",
+     "order": "Lab panel",
+     "name": "Lab panel",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "Urine color",
+       "Yellow",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "4": {
+     "type": "labday",
+     "ids": [
+      1,
+      2,
+      3
+     ]
+    },
+    "5": {
+     "type": "visit",
+     "where": "Lakeshore Oncology - Main",
+     "who": "Dr. Avery Quill",
+     "dx": "C50.911 Malignant neoplasm of breast",
+     "procs": [
+      "Lab draw, venous",
+      "MD Visit Est 25min"
+     ],
+     "src": "Lakeshore Oncology Associates",
+     "note": ""
+    },
+    "6": {
+     "type": "med",
+     "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+     "status": "Active",
+     "src": "Lakeshore Oncology Associates"
+    },
+    "7": {
+     "type": "file",
+     "url": "api/profiles/1/documents/usSKap6Ca9bwqJDqR8pzjg",
+     "ext": "pdf"
+    },
+    "8": {
+     "type": "visit",
+     "where": "",
+     "who": "Jordan Pike, RN",
+     "dx": "",
+     "procs": [
+      "Chart Check, patient results"
+     ],
+     "src": "Lakeshore Oncology Associates",
+     "note": "No visit took place: the clinic's system logs chart activity, such as reviewing results sent from other hospitals, as an encounter. Most of these fall within a few days after a lab draw."
+    },
+    "9": {
+     "type": "visit",
+     "where": "Lakeshore Oncology - Infusion",
+     "who": "Dr. Avery Quill",
+     "dx": "Z51.11 Encounter for chemotherapy",
+     "procs": [
+      "Infusion, chemo 1st hr"
+     ],
+     "src": "Lakeshore Oncology Associates",
+     "note": ""
+    },
+    "10": {
+     "type": "med",
+     "instructions": "Take 2 tablets by mouth the day after infusion",
+     "status": "Completed",
+     "src": "Lakeshore Oncology Associates"
+    },
+    "11": {
+     "type": "result",
+     "order": "CBC with Differential",
+     "name": "CBC with Differential",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "HGB",
+       "12.4",
+       "g/dL",
+       "12.0-16.0",
+       ""
+      ],
+      [
+       "WBC",
+       "5.2",
+       "x10E3/uL",
+       "4.0-11.0",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "series": [
+      null,
+      "WBC"
+     ]
+    },
+    "12": {
+     "type": "result",
+     "order": "Manual Differential",
+     "name": "Manual Differential",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "HGB",
+       "12.4",
+       "g/dL",
+       "12.0-16.0",
+       ""
+      ],
+      [
+       "GLUCOSE",
+       "5.8",
+       "mmol/L",
+       "3.9-5.5",
+       "H"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "series": [
+      null,
+      "Glucose, Blood (Lakeshore Oncology Associates)"
+     ]
+    },
+    "13": {
+     "type": "labday",
+     "ids": [
+      11,
+      12
+     ]
+    },
+    "14": {
+     "type": "visit",
+     "where": "Harbor Point Hospital",
+     "who": "Dr. Morgan Vale",
+     "dx": "R50.9 Fever",
+     "procs": [],
+     "src": "Lakeshore Oncology Associates",
+     "note": ""
+    },
+    "15": {
+     "type": "file",
+     "url": "api/profiles/1/documents/h42XL5pFHaEwUxf-7WdAuQ",
+     "ext": "pdf"
+    },
+    "16": {
+     "type": "result",
+     "order": "Hepatic Function Panel",
+     "name": "Hepatic Function Panel",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "ALT",
+       "88",
+       "U/L",
+       "7-35",
+       "HH"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "series": [
+      "ALT"
+     ]
+    },
+    "17": {
+     "type": "labday",
+     "ids": [
+      16
+     ]
+    }
+   }
+  }
+ },
+ "costs": {
+  "in": {
+   "payImps": []
+  },
+  "out": {}
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 2,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|cbc with differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|cbc with differential"
+     ]
+    },
+    {
+     "id": 2,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Comprehensive Metabolic Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|comprehensive metabolic panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|comprehensive metabolic panel"
+     ]
+    },
+    {
+     "id": 3,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Lab panel",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|lab panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-03-02|lab panel"
+     ]
+    },
+    {
+     "id": 4,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "lab",
+     "title": "9 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Comprehensive Metabolic Panel, Lab panel",
+     "abn": 3,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-03-02",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-03-02"
+     ]
+    },
+    {
+     "id": 5,
+     "t": "2026-03-02T12:00:00",
+     "k": "visit",
+     "title": "Doctor visit",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:ec46af63a0f49391",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:ec46af63a0f49391"
+     ]
+    },
+    {
+     "id": 6,
+     "t": "2026-03-02T12:00:00",
+     "k": "med",
+     "title": "Ondansetron 8 mg tablet",
+     "sub": "Take 1 tablet by mouth every 8 hours as needed for nausea \u00b7 Active",
+     "key": "carespace:h:f16bfa0aac2cee77",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:f16bfa0aac2cee77"
+     ]
+    },
+    {
+     "id": 7,
+     "t": "2026-03-02T12:00:00",
+     "k": "document",
+     "title": "Core biopsy report",
+     "sub": "Pathology \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf",
+     "imp": 1,
+     "_keys": [
+      "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf"
+     ],
+     "doc": {
+      "kind": "other",
+      "tags": []
+     }
+    },
+    {
+     "id": 8,
+     "t": "2026-03-05T12:00:00",
+     "k": "contact",
+     "title": "Chart review",
+     "sub": "Jordan Pike, RN \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:a1ce1276f895f715",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:a1ce1276f895f715"
+     ]
+    },
+    {
+     "id": 9,
+     "t": "2026-03-16T12:00:00",
+     "k": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:f74209ebe0b85f66",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:f74209ebe0b85f66"
+     ]
+    },
+    {
+     "id": 10,
+     "t": "2026-03-16T12:00:00",
+     "k": "med",
+     "title": "Dexamethasone 4 mg tablet",
+     "sub": "Take 2 tablets by mouth the day after infusion \u00b7 Completed",
+     "key": "carespace:h:20b8b87c8974d39c",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:20b8b87c8974d39c"
+     ]
+    },
+    {
+     "id": 11,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|cbc with differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-01|cbc with differential"
+     ]
+    },
+    {
+     "id": 12,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Manual Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|manual differential",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-01|manual differential"
+     ]
+    },
+    {
+     "id": 13,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "lab",
+     "title": "4 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Manual Differential",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-01",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-04-01"
+     ]
+    },
+    {
+     "id": 14,
+     "t": "2026-04-10T12:00:00",
+     "k": "visit",
+     "title": "Hospital visit",
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:bb80da9fb66f5577",
+     "imp": 1,
+     "_keys": [
+      "carespace:h:bb80da9fb66f5577"
+     ]
+    },
+    {
+     "id": 15,
+     "t": "2026-04-10T12:00:00",
+     "k": "document",
+     "title": "Hospital summary",
+     "sub": "Discharge \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf",
+     "imp": 1,
+     "_keys": [
+      "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf"
+     ],
+     "doc": {
+      "kind": "other",
+      "tags": []
+     }
+    },
+    {
+     "id": 16,
+     "t": "2026-04-12T12:00:00",
+     "k": "labitem",
+     "title": "Hepatic Function Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-12|hepatic function panel",
+     "imp": 1,
+     "_keys": [
+      "carespace:labitem:2026-04-12|hepatic function panel"
+     ]
+    },
+    {
+     "id": 17,
+     "t": "2026-04-12T12:00:00",
+     "k": "lab",
+     "title": "1 lab result \u00b7 Lakeshore Oncology Associates",
+     "sub": "Hepatic Function Panel",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-12",
+     "imp": 1,
+     "_keys": [
+      "carespace:labday:2026-04-12"
+     ]
+    }
+   ],
+   "_docKeys": {
+    "usSKap6Ca9bwqJDqR8pzjg": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf",
+    "h42XL5pFHaEwUxf-7WdAuQ": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf"
+   },
+   "_docMade": {
+    "usSKap6Ca9bwqJDqR8pzjg": [
+     "df085bac8e265a008f92498e0a578896"
+    ],
+    "h42XL5pFHaEwUxf-7WdAuQ": [
+     "29cd1fa0d914dd5fc5f6daba8800c464"
+    ]
+   },
+   "_docLinks": {
+    "usSKap6Ca9bwqJDqR8pzjg": [
+     {
+      "h": "df085bac8e265a008f92498e0a578896",
+      "type": "event",
+      "id": 7,
+      "from": "import"
+     }
+    ],
+    "h42XL5pFHaEwUxf-7WdAuQ": [
+     {
+      "h": "29cd1fa0d914dd5fc5f6daba8800c464",
+      "type": "event",
+      "id": 15,
+      "from": "import"
+     }
+    ]
+   }
+  }
+ },
+ "conditions": {
+  "in": {},
+  "out": {}
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 2,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|cbc with differential",
+     "imp": 1
+    },
+    {
+     "id": 2,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Comprehensive Metabolic Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|comprehensive metabolic panel",
+     "imp": 1
+    },
+    {
+     "id": 3,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Lab panel",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|lab panel",
+     "imp": 1
+    },
+    {
+     "id": 4,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "lab",
+     "title": "9 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Comprehensive Metabolic Panel, Lab panel",
+     "abn": 3,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-03-02",
+     "imp": 1
+    },
+    {
+     "id": 5,
+     "t": "2026-03-02T12:00:00",
+     "k": "visit",
+     "title": "Doctor visit",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:ec46af63a0f49391",
+     "imp": 1
+    },
+    {
+     "id": 6,
+     "t": "2026-03-02T12:00:00",
+     "k": "med",
+     "title": "Ondansetron 8 mg tablet",
+     "sub": "Take 1 tablet by mouth every 8 hours as needed for nausea \u00b7 Active",
+     "key": "carespace:h:f16bfa0aac2cee77",
+     "imp": 1
+    },
+    {
+     "id": 7,
+     "t": "2026-03-02T12:00:00",
+     "k": "document",
+     "title": "Core biopsy report",
+     "sub": "Pathology \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf",
+     "imp": 1,
+     "doc": {
+      "kind": "other",
+      "tags": []
+     }
+    },
+    {
+     "id": 8,
+     "t": "2026-03-05T12:00:00",
+     "k": "contact",
+     "title": "Chart review",
+     "sub": "Jordan Pike, RN \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:a1ce1276f895f715",
+     "imp": 1
+    },
+    {
+     "id": 9,
+     "t": "2026-03-16T12:00:00",
+     "k": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:f74209ebe0b85f66",
+     "imp": 1
+    },
+    {
+     "id": 10,
+     "t": "2026-03-16T12:00:00",
+     "k": "med",
+     "title": "Dexamethasone 4 mg tablet",
+     "sub": "Take 2 tablets by mouth the day after infusion \u00b7 Completed",
+     "key": "carespace:h:20b8b87c8974d39c",
+     "imp": 1
+    },
+    {
+     "id": 11,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|cbc with differential",
+     "imp": 1
+    },
+    {
+     "id": 12,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Manual Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|manual differential",
+     "imp": 1
+    },
+    {
+     "id": 13,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "lab",
+     "title": "4 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Manual Differential",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-01",
+     "imp": 1
+    },
+    {
+     "id": 14,
+     "t": "2026-04-10T12:00:00",
+     "k": "visit",
+     "title": "Hospital visit",
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:bb80da9fb66f5577",
+     "imp": 1
+    },
+    {
+     "id": 15,
+     "t": "2026-04-10T12:00:00",
+     "k": "document",
+     "title": "Hospital summary",
+     "sub": "Discharge \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf",
+     "imp": 1,
+     "doc": {
+      "kind": "other",
+      "tags": []
+     }
+    },
+    {
+     "id": 16,
+     "t": "2026-04-12T12:00:00",
+     "k": "labitem",
+     "title": "Hepatic Function Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-12|hepatic function panel",
+     "imp": 1
+    },
+    {
+     "id": 17,
+     "t": "2026-04-12T12:00:00",
+     "k": "lab",
+     "title": "1 lab result \u00b7 Lakeshore Oncology Associates",
+     "sub": "Hepatic Function Panel",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-12",
+     "imp": 1
+    }
+   ]
+  },
+  "out": {
+   "medications": [
+    {
+     "name": "Dexamethasone 4 mg tablet",
+     "key": "dexamethasone",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-03-16",
+       "to": "2026-03-16",
+       "open": false,
+       "stopped": true,
+       "dose": "Take 2 tablets by mouth the day after infusion",
+       "title": "Dexamethasone 4 mg tablet",
+       "status": "Completed",
+       "prescriber": null,
+       "sources": [
+        "Lakeshore Oncology Associates"
+       ],
+       "ids": [
+        10
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [],
+     "start": "2026-03-16",
+     "stop": "2026-03-16"
+    },
+    {
+     "name": "Ondansetron 8 mg tablet",
+     "key": "ondansetron",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-03-02",
+       "to": null,
+       "open": true,
+       "stopped": false,
+       "dose": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+       "title": "Ondansetron 8 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [
+        "Lakeshore Oncology Associates"
+       ],
+       "ids": [
+        6
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [],
+     "start": "2026-03-02",
+     "stop": null
+    }
+   ]
+  }
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {},
+  "out": {
+   "labNames": {
+    "Glucose, Blood": "Glucose",
+    "Glucose, Blood (Lakeshore Oncology Associates)": "Glucose (Lakeshore Oncology Associates)",
+    "Platelet Count": "Platelets",
+    "Potassium, Blood": "Potassium"
+   }
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "source": "CareSpace export \u00b7 Lakeshore Oncology Associates",
+   "upcoming": [
+    {
+     "t": "2036-12-05",
+     "title": "Nurse visit",
+     "who": "Jordan Pike, RN",
+     "where": "Lakeshore Oncology - Main",
+     "dx": "Z09 Follow-up",
+     "procs": [
+      "RN Visit follow-up"
+     ],
+     "key": "carespace:h:0cfd61315ac274da"
+    }
+   ],
+   "problems": [
+    {
+     "name": "Malignant neoplasm of breast",
+     "type": "Diagnosis",
+     "date": "2026-02-20",
+     "status": "Active",
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:h:fcbbcfe1ec4083dc"
+    },
+    {
+     "name": "Iron deficiency anemia",
+     "type": "Diagnosis",
+     "date": "2026-03-02",
+     "status": "Active",
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:h:3f306faa51786b2a"
+    }
+   ],
+   "clinicWeights": [
+    [
+     "2026-03-02T08:45:00",
+     150.1,
+     "Lakeshore Oncology Associates"
+    ],
+    [
+     "2026-03-02T12:00:00",
+     150,
+     "Lakeshore Oncology Associates"
+    ],
+    [
+     "2026-04-01T12:00:00",
+     148.8,
+     "Lakeshore Oncology Associates"
+    ]
+   ],
+   "imports": {
+    "1": {
+     "label": "CareSpace / OncoEMR portal export",
+     "origin": "upload",
+     "format": "carespace",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 2,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|cbc with differential",
+     "imp": 1
+    },
+    {
+     "id": 2,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Comprehensive Metabolic Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|comprehensive metabolic panel",
+     "imp": 1
+    },
+    {
+     "id": 3,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "labitem",
+     "title": "Lab panel",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-03-02|lab panel",
+     "imp": 1
+    },
+    {
+     "id": 4,
+     "t": "2026-03-02T08:30:00-06:00",
+     "k": "lab",
+     "title": "9 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Comprehensive Metabolic Panel, Lab panel",
+     "abn": 3,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-03-02",
+     "imp": 1
+    },
+    {
+     "id": 5,
+     "t": "2026-03-02T12:00:00",
+     "k": "visit",
+     "title": "Doctor visit",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:ec46af63a0f49391",
+     "imp": 1
+    },
+    {
+     "id": 6,
+     "t": "2026-03-02T12:00:00",
+     "k": "med",
+     "title": "Ondansetron 8 mg tablet",
+     "sub": "Take 1 tablet by mouth every 8 hours as needed for nausea \u00b7 Active",
+     "key": "carespace:h:f16bfa0aac2cee77",
+     "imp": 1
+    },
+    {
+     "id": 7,
+     "t": "2026-03-02T12:00:00",
+     "k": "document",
+     "title": "Core biopsy report",
+     "sub": "Pathology \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf",
+     "imp": 1,
+     "doc": {
+      "kind": "other",
+      "tags": []
+     }
+    },
+    {
+     "id": 8,
+     "t": "2026-03-05T12:00:00",
+     "k": "contact",
+     "title": "Chart review",
+     "sub": "Jordan Pike, RN \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:a1ce1276f895f715",
+     "imp": 1
+    },
+    {
+     "id": 9,
+     "t": "2026-03-16T12:00:00",
+     "k": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:f74209ebe0b85f66",
+     "imp": 1
+    },
+    {
+     "id": 10,
+     "t": "2026-03-16T12:00:00",
+     "k": "med",
+     "title": "Dexamethasone 4 mg tablet",
+     "sub": "Take 2 tablets by mouth the day after infusion \u00b7 Completed",
+     "key": "carespace:h:20b8b87c8974d39c",
+     "imp": 1
+    },
+    {
+     "id": 11,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "CBC with Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|cbc with differential",
+     "imp": 1
+    },
+    {
+     "id": 12,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "labitem",
+     "title": "Manual Differential",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-01|manual differential",
+     "imp": 1
+    },
+    {
+     "id": 13,
+     "t": "2026-04-01T07:45:00-05:00",
+     "k": "lab",
+     "title": "4 lab results \u00b7 Lakeshore Oncology Associates",
+     "sub": "CBC with Differential, Manual Differential",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-01",
+     "imp": 1
+    },
+    {
+     "id": 14,
+     "t": "2026-04-10T12:00:00",
+     "k": "visit",
+     "title": "Hospital visit",
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:h:bb80da9fb66f5577",
+     "imp": 1
+    },
+    {
+     "id": 15,
+     "t": "2026-04-10T12:00:00",
+     "k": "document",
+     "title": "Hospital summary",
+     "sub": "Discharge \u00b7 Lakeshore Oncology Associates",
+     "key": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf",
+     "imp": 1,
+     "doc": {
+      "kind": "other",
+      "tags": []
+     }
+    },
+    {
+     "id": 16,
+     "t": "2026-04-12T12:00:00",
+     "k": "labitem",
+     "title": "Hepatic Function Panel",
+     "sub": "Lakeshore Oncology Associates",
+     "abn": 1,
+     "hidden": 1,
+     "key": "carespace:labitem:2026-04-12|hepatic function panel",
+     "imp": 1
+    },
+    {
+     "id": 17,
+     "t": "2026-04-12T12:00:00",
+     "k": "lab",
+     "title": "1 lab result \u00b7 Lakeshore Oncology Associates",
+     "sub": "Hepatic Function Panel",
+     "abn": 1,
+     "src": "Lakeshore Oncology Associates",
+     "key": "carespace:labday:2026-04-12",
+     "imp": 1
+    }
+   ],
+   "details": {
+    "1": {
+     "type": "result",
+     "order": "CBC with Differential",
+     "name": "CBC with Differential",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "HGB",
+       "11.2",
+       "g/dL",
+       "12.0-16.0",
+       "L"
+      ],
+      [
+       "WBC",
+       "6.1",
+       "x10E3/uL",
+       "4.0-11.0",
+       ""
+      ],
+      [
+       "Platelet count",
+       "210",
+       "x10E3/uL",
+       "150-400",
+       ""
+      ],
+      [
+       "HCT",
+       "34.0",
+       "%",
+       "36-46",
+       "L"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "series": [
+      "Hemoglobin",
+      "WBC",
+      "Platelet Count",
+      "Hematocrit"
+     ]
+    },
+    "2": {
+     "type": "result",
+     "order": "Comprehensive Metabolic Panel",
+     "name": "Comprehensive Metabolic Panel",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "CREAT",
+       "0.9",
+       "mg/dL",
+       "0.6-1.1",
+       ""
+      ],
+      [
+       "GLUCOSE",
+       "105",
+       "mg/dL",
+       "70-99",
+       "H"
+      ],
+      [
+       "POTASSIUM",
+       "4.1",
+       "mmol/L",
+       "3.5-5.1",
+       ""
+      ],
+      [
+       "CRP",
+       "<0.5",
+       "mg/dL",
+       "<1.0",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "series": [
+      "Creatinine",
+      "Glucose, Blood",
+      "Potassium, Blood",
+      "CRP"
+     ]
+    },
+    "3": {
+     "type": "result",
+     "order": "Lab panel",
+     "name": "Lab panel",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "Urine color",
+       "Yellow",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": []
+    },
+    "4": {
+     "type": "labday",
+     "ids": [
+      1,
+      2,
+      3
+     ]
+    },
+    "5": {
+     "type": "visit",
+     "where": "Lakeshore Oncology - Main",
+     "who": "Dr. Avery Quill",
+     "dx": "C50.911 Malignant neoplasm of breast",
+     "procs": [
+      "Lab draw, venous",
+      "MD Visit Est 25min"
+     ],
+     "src": "Lakeshore Oncology Associates",
+     "note": ""
+    },
+    "6": {
+     "type": "med",
+     "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+     "status": "Active",
+     "src": "Lakeshore Oncology Associates"
+    },
+    "7": {
+     "type": "file",
+     "url": "api/profiles/1/documents/usSKap6Ca9bwqJDqR8pzjg",
+     "ext": "pdf"
+    },
+    "8": {
+     "type": "visit",
+     "where": "",
+     "who": "Jordan Pike, RN",
+     "dx": "",
+     "procs": [
+      "Chart Check, patient results"
+     ],
+     "src": "Lakeshore Oncology Associates",
+     "note": "No visit took place: the clinic's system logs chart activity, such as reviewing results sent from other hospitals, as an encounter. Most of these fall within a few days after a lab draw."
+    },
+    "9": {
+     "type": "visit",
+     "where": "Lakeshore Oncology - Infusion",
+     "who": "Dr. Avery Quill",
+     "dx": "Z51.11 Encounter for chemotherapy",
+     "procs": [
+      "Infusion, chemo 1st hr"
+     ],
+     "src": "Lakeshore Oncology Associates",
+     "note": ""
+    },
+    "10": {
+     "type": "med",
+     "instructions": "Take 2 tablets by mouth the day after infusion",
+     "status": "Completed",
+     "src": "Lakeshore Oncology Associates"
+    },
+    "11": {
+     "type": "result",
+     "order": "CBC with Differential",
+     "name": "CBC with Differential",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "HGB",
+       "12.4",
+       "g/dL",
+       "12.0-16.0",
+       ""
+      ],
+      [
+       "WBC",
+       "5.2",
+       "x10E3/uL",
+       "4.0-11.0",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "series": [
+      null,
+      "WBC"
+     ]
+    },
+    "12": {
+     "type": "result",
+     "order": "Manual Differential",
+     "name": "Manual Differential",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "HGB",
+       "12.4",
+       "g/dL",
+       "12.0-16.0",
+       ""
+      ],
+      [
+       "GLUCOSE",
+       "5.8",
+       "mmol/L",
+       "3.9-5.5",
+       "H"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "series": [
+      null,
+      "Glucose, Blood (Lakeshore Oncology Associates)"
+     ]
+    },
+    "13": {
+     "type": "labday",
+     "ids": [
+      11,
+      12
+     ]
+    },
+    "14": {
+     "type": "visit",
+     "where": "Harbor Point Hospital",
+     "who": "Dr. Morgan Vale",
+     "dx": "R50.9 Fever",
+     "procs": [],
+     "src": "Lakeshore Oncology Associates",
+     "note": ""
+    },
+    "15": {
+     "type": "file",
+     "url": "api/profiles/1/documents/h42XL5pFHaEwUxf-7WdAuQ",
+     "ext": "pdf"
+    },
+    "16": {
+     "type": "result",
+     "order": "Hepatic Function Panel",
+     "name": "Hepatic Function Panel",
+     "lab": "Lakeshore Oncology Associates",
+     "rows": [
+      [
+       "ALT",
+       "88",
+       "U/L",
+       "7-35",
+       "HH"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "series": [
+      "ALT"
+     ]
+    },
+    "17": {
+     "type": "labday",
+     "ids": [
+      16
+     ]
+    }
+   },
+   "labs": [
+    {
+     "name": "Hemoglobin",
+     "unit": "g/dL",
+     "panel": "CBC with Differential",
+     "n": 2,
+     "loinc": "718-7",
+     "key": "loinc:718-7",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       11.2,
+       12,
+       16,
+       "L",
+       "11.2",
+       "Lakeshore Oncology Associates"
+      ],
+      [
+       "2026-04-01T07:45:00-05:00",
+       12.4,
+       12,
+       16,
+       "",
+       "12.4",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "g/dl",
+     "conv": {
+      "si": [
+       "g/L",
+       10.0,
+       0
+      ]
+     }
+    },
+    {
+     "name": "WBC",
+     "unit": "x10E3/uL",
+     "panel": "CBC with Differential",
+     "n": 2,
+     "loinc": "6690-2",
+     "key": "loinc:6690-2",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       6.1,
+       4,
+       11,
+       "",
+       "6.1",
+       "Lakeshore Oncology Associates"
+      ],
+      [
+       "2026-04-01T07:45:00-05:00",
+       5.2,
+       4,
+       11,
+       "",
+       "5.2",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "k/ul"
+    },
+    {
+     "name": "ALT",
+     "unit": "U/L",
+     "panel": "Hepatic Function Panel",
+     "n": 1,
+     "loinc": "1742-6",
+     "key": "loinc:1742-6",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-04-12T12:00:00",
+       88,
+       7,
+       35,
+       "HH",
+       "88",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "u/l"
+    },
+    {
+     "name": "BMI",
+     "unit": "kg/m\u00b2",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|bmi",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       24.8,
+       null,
+       null,
+       "",
+       "24.8 kg/m2",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "kg/m\u00b2"
+    },
+    {
+     "name": "Blood pressure, diastolic",
+     "unit": "mmHg",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|blood pressure, diastolic",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       76,
+       null,
+       null,
+       "",
+       "76 mmHg",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "mmhg"
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "unit": "mmHg",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|blood pressure, systolic",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       118,
+       null,
+       null,
+       "",
+       "118 mmHg",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "mmhg"
+    },
+    {
+     "name": "CRP",
+     "unit": "mg/dL",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "1988-5",
+     "key": "loinc:1988-5",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       0.5,
+       null,
+       1.0,
+       "",
+       "<0.5",
+       "Lakeshore Oncology Associates",
+       "<"
+      ]
+     ],
+     "uk": "mg/dl"
+    },
+    {
+     "name": "Creatinine",
+     "unit": "mg/dL",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "2160-0",
+     "key": "loinc:2160-0",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       0.9,
+       0.6,
+       1.1,
+       "",
+       "0.9",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "mg/dl",
+     "conv": {
+      "si": [
+       "\u00b5mol/L",
+       88.4016973125884,
+       0
+      ]
+     }
+    },
+    {
+     "name": "Glucose, Blood",
+     "unit": "mg/dL",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "2345-7",
+     "key": "loinc:2345-7|mg/dL",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       105,
+       70,
+       99,
+       "H",
+       "105",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "mg/dl",
+     "conv": {
+      "si": [
+       "mmol/L",
+       0.055507449099669176,
+       0
+      ]
+     }
+    },
+    {
+     "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+     "unit": "mmol/L",
+     "panel": "Manual Differential",
+     "n": 1,
+     "key": "loinc:2345-7|mmol/L",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-04-01T07:45:00-05:00",
+       5.8,
+       3.9,
+       5.5,
+       "H",
+       "5.8",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "mmol/l",
+     "conv": {
+      "conventional": [
+       "mg/dL",
+       18.0156,
+       0
+      ]
+     }
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "unit": "bpm",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|heart rate (clinic)",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       72,
+       null,
+       null,
+       "",
+       "72 bpm",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "bpm"
+    },
+    {
+     "name": "Height",
+     "unit": "in",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|height",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       65.0,
+       null,
+       null,
+       "",
+       "165 cm",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "in",
+     "conv": {
+      "cm": [
+       "cm",
+       2.54,
+       0
+      ]
+     }
+    },
+    {
+     "name": "Hematocrit",
+     "unit": "%",
+     "panel": "CBC with Differential",
+     "n": 1,
+     "loinc": "4544-3",
+     "key": "loinc:4544-3",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       34.0,
+       36,
+       46,
+       "L",
+       "34.0",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "%"
+    },
+    {
+     "name": "Platelet Count",
+     "unit": "x10E3/uL",
+     "panel": "CBC with Differential",
+     "n": 1,
+     "loinc": "777-3",
+     "key": "loinc:777-3",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:30:00-06:00",
+       210,
+       150,
+       400,
+       "",
+       "210",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "k/ul"
+    },
+    {
+     "name": "Potassium, Blood",
+     "unit": "mmol/L",
+     "panel": "Comprehensive Metabolic Panel",
+     "n": 1,
+     "loinc": "2823-3",
+     "key": "loinc:2823-3",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T08:31:00-06:00",
+       4.1,
+       3.5,
+       5.1,
+       "",
+       "4.1",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "mmol/l"
+    },
+    {
+     "name": "Temperature",
+     "unit": "\u00b0F",
+     "panel": "Vitals",
+     "n": 1,
+     "key": "carespace:vital|temperature",
+     "txt": [],
+     "imp": 1,
+     "pts": [
+      [
+       "2026-03-02T12:00:00",
+       98.6,
+       null,
+       null,
+       "",
+       "98.6 F",
+       "Lakeshore Oncology Associates"
+      ]
+     ],
+     "uk": "\u00b0f",
+     "conv": {
+      "C": [
+       "\u00b0C",
+       0.5555555555555556,
+       -17.77777777777778
+      ]
+     }
+    },
+    {
+     "name": "Urine color",
+     "unit": "",
+     "panel": "Lab panel",
+     "n": 0,
+     "key": "carespace:name|urine color",
+     "txt": [
+      [
+       "2026-03-02T08:40:00-06:00",
+       "Yellow"
+      ]
+     ],
+     "imp": 1,
+     "pts": [],
+     "uk": ""
+    }
+   ],
+   "costs": [],
+   "_labIds": [
+    [
+     [
+      "Hemoglobin",
+      "718-7",
+      "g/dL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "WBC",
+      "6690-2",
+      "x10E3/uL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "ALT",
+      "1742-6",
+      "U/L",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "BMI",
+      "",
+      "kg/m\u00b2",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Blood pressure, diastolic",
+      "",
+      "mmHg",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Blood pressure, systolic",
+      "",
+      "mmHg",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "CRP",
+      "1988-5",
+      "mg/dL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Creatinine",
+      "2160-0",
+      "mg/dL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Glucose, Blood",
+      "2345-7",
+      "mg/dL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Glucose, Blood (Lakeshore Oncology Associates)",
+      "2345-7",
+      "mmol/L",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Heart rate (clinic)",
+      "",
+      "bpm",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Height",
+      "",
+      "in",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Hematocrit",
+      "4544-3",
+      "%",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Platelet Count",
+      "777-3",
+      "x10E3/uL",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Potassium, Blood",
+      "2823-3",
+      "mmol/L",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Temperature",
+      "",
+      "\u00b0F",
+      "carespace"
+     ]
+    ],
+    [
+     [
+      "Urine color",
+      "",
+      "",
+      "carespace"
+     ]
+    ]
+   ],
+   "_docKeys": {
+    "usSKap6Ca9bwqJDqR8pzjg": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf",
+    "h42XL5pFHaEwUxf-7WdAuQ": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf"
+   },
+   "_docMade": {
+    "usSKap6Ca9bwqJDqR8pzjg": [
+     "df085bac8e265a008f92498e0a578896"
+    ],
+    "h42XL5pFHaEwUxf-7WdAuQ": [
+     "29cd1fa0d914dd5fc5f6daba8800c464"
+    ]
+   },
+   "_docLinks": {
+    "usSKap6Ca9bwqJDqR8pzjg": [
+     {
+      "h": "df085bac8e265a008f92498e0a578896",
+      "type": "event",
+      "id": 7,
+      "from": "import"
+     }
+    ],
+    "h42XL5pFHaEwUxf-7WdAuQ": [
+     {
+      "h": "29cd1fa0d914dd5fc5f6daba8800c464",
+      "type": "event",
+      "id": 15,
+      "from": "import"
+     }
+    ]
+   },
+   "medications": [
+    {
+     "name": "Dexamethasone 4 mg tablet",
+     "key": "dexamethasone",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-03-16",
+       "to": "2026-03-16",
+       "open": false,
+       "stopped": true,
+       "dose": "Take 2 tablets by mouth the day after infusion",
+       "title": "Dexamethasone 4 mg tablet",
+       "status": "Completed",
+       "prescriber": null,
+       "sources": [
+        "Lakeshore Oncology Associates"
+       ],
+       "ids": [
+        10
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [],
+     "start": "2026-03-16",
+     "stop": "2026-03-16"
+    },
+    {
+     "name": "Ondansetron 8 mg tablet",
+     "key": "ondansetron",
+     "rxnorm": [],
+     "spans": [
+      {
+       "from": "2026-03-02",
+       "to": null,
+       "open": true,
+       "stopped": false,
+       "dose": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+       "title": "Ondansetron 8 mg tablet",
+       "status": "Active",
+       "prescriber": null,
+       "sources": [
+        "Lakeshore Oncology Associates"
+       ],
+       "ids": [
+        6
+       ],
+       "rxnorm": null
+      }
+     ],
+     "changes": [],
+     "fills": [],
+     "start": "2026-03-02",
+     "stop": null
+    }
+   ],
+   "labNames": {
+    "Glucose, Blood": "Glucose",
+    "Glucose, Blood (Lakeshore Oncology Associates)": "Glucose (Lakeshore Oncology Associates)",
+    "Platelet Count": "Platelets",
+    "Potassium, Blood": "Potassium"
+   },
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

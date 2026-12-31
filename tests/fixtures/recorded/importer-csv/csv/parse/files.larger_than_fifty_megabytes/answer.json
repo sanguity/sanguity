@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "big.csv is larger than 50 MB."
+ ]
+}

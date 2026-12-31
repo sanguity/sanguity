@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-05-11 14:05+01:00",
+    "Creatinine",
+    "negativ",
+    "",
+    "100"
+   ],
+   [
+    "24-Sep-01 8:15 PM",
+    "Creatinine",
+    "negativ",
+    "3,5",
+    "17,5"
+   ],
+   [
+    "24-Sep-01 8:15 PM",
+    "Creatinine",
+    "negativ",
+    "3,5",
+    "17,5"
+   ],
+   [
+    "21-02-03",
+    "Zorb",
+    "4",
+    "3.5",
+    "17,5"
+   ],
+   [
+    "5 June 2004",
+    "Kalium",
+    "negativ",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

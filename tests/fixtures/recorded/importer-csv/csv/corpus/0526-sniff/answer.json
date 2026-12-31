@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "20000312",
+    "Kalium",
+    "negativ",
+    "U/L",
+    "two lines"
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "11.02.2002",
+    "Creatinine",
+    ">200",
+    "ng/mL",
+    ""
+   ],
+   [
+    "Feb 1, 2003",
+    "Zorb",
+    "5.2 mg/dL",
+    "fL",
+    "a, b; c"
+   ],
+   [
+    "12/09/2004",
+    "Creatinine",
+    "4",
+    "g/dL",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

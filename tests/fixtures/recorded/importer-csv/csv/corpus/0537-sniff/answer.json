@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "11-09-00",
+    "Sodium",
+    "9 or 90",
+    "pg",
+    "adult 0-4",
+    "N"
+   ],
+   [
+    "10.12.2001",
+    "HGB",
+    "4.1",
+    "U/L",
+    "",
+    ""
+   ],
+   [
+    "2002-01-04",
+    "CRP",
+    "negativ",
+    "\u00b5mol/L",
+    ">= 60",
+    "L"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2004/2/1",
+    "CRP",
+    "1O.2",
+    "mEq/L",
+    "<100",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

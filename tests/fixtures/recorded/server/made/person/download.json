@@ -1,0 +1,61 @@
+{
+ "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+ "zip": {
+  "entries": [
+   [
+    "2026-10-04 A made-up letter/2026-10-04 A made-up letter.html",
+    {
+     "~bytes": [
+      63,
+      "acfbf142d87e4e20e84eb0002268164c274aaf28f2a55fd0fbbe101b6369d467"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2026-10-04 A made-up letter/picture.png",
+    {
+     "~bytes": [
+      69,
+      "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ },
+ "asked": {
+  "documents": [
+   "8P4oK9S0koDHkBg6-19p-w"
+  ],
+  "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+  "zip": {
+   "entries": [
+    [
+     "2026-10-04 A made-up letter/2026-10-04 A made-up letter.html",
+     {
+      "~bytes": [
+       63,
+       "acfbf142d87e4e20e84eb0002268164c274aaf28f2a55fd0fbbe101b6369d467"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ],
+    [
+     "2026-10-04 A made-up letter/picture.png",
+     {
+      "~bytes": [
+       69,
+       "b1ff9c8ea3a780bad09b346c423d2d0e46815926879b18e841d928376a946640"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ]
+   ]
+  }
+ }
+}

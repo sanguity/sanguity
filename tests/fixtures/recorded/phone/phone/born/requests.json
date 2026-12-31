@@ -1,0 +1,660 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Born"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1
+  },
+  "reminders": {
+   "reminders": [],
+   "due": [],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "PUT",
+  "path": "/api/profiles/1/phone/profile",
+  "body": {
+   "key": "birthDate",
+   "value": "2015-05-02"
+  },
+  "status": 200,
+  "answer": {
+   "fields": [
+    {
+     "key": "name",
+     "label": "Name",
+     "said": "Born",
+     "value": "Born",
+     "options": null,
+     "kind": "text",
+     "under": null
+    },
+    {
+     "key": "birthDate",
+     "label": "Birth date",
+     "said": "May 2, 2015",
+     "value": "2015-05-02",
+     "options": null,
+     "kind": "day",
+     "under": null
+    },
+    {
+     "key": "sex",
+     "label": "Sex used for reference ranges",
+     "said": "Not set",
+     "value": "",
+     "options": [
+      {
+       "value": "",
+       "said": "Not set"
+      },
+      {
+       "value": "female",
+       "said": "Female"
+      },
+      {
+       "value": "male",
+       "said": "Male"
+      }
+     ],
+     "kind": "choice",
+     "under": null
+    },
+    {
+     "key": "units.lab",
+     "label": "Lab tests",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "conventional",
+       "said": "mg/dL, g/dL (conventional)"
+      },
+      {
+       "value": "si",
+       "said": "mmol/L, g/L (SI)"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.weight",
+     "label": "Weight",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "lb",
+       "said": "lb"
+      },
+      {
+       "value": "kg",
+       "said": "kg"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.temperature",
+     "label": "Temperature",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "F",
+       "said": "\u00b0F"
+      },
+      {
+       "value": "C",
+       "said": "\u00b0C"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.height",
+     "label": "Height",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "cm",
+       "said": "cm"
+      },
+      {
+       "value": "ftin",
+       "said": "ft and in"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "ranges",
+     "label": "Ranges for results without one",
+     "said": "None",
+     "value": [],
+     "options": null,
+     "kind": "ranges",
+     "under": "Used only for results whose report gives none",
+     "rows": [],
+     "labs": [],
+     "columns": [
+      {
+       "key": "lab",
+       "label": "Lab",
+       "options": null
+      },
+      {
+       "key": "unit",
+       "label": "Unit",
+       "options": null
+      },
+      {
+       "key": "sex",
+       "label": "Sex",
+       "options": [
+        {
+         "value": "any",
+         "said": "Anyone"
+        },
+        {
+         "value": "female",
+         "said": "Female"
+        },
+        {
+         "value": "male",
+         "said": "Male"
+        }
+       ]
+      },
+      {
+       "key": "ageFrom",
+       "label": "Age from",
+       "options": null
+      },
+      {
+       "key": "ageTo",
+       "label": "Age to",
+       "options": null
+      },
+      {
+       "key": "low",
+       "label": "Low",
+       "options": null
+      },
+      {
+       "key": "high",
+       "label": "High",
+       "options": null
+      }
+     ]
+    }
+   ],
+   "removing": {
+    "said": "It can't be undone. This removes everything in \u201cBorn\u201d from this phone.",
+    "backup": "No backup has been saved.",
+    "confirm": "Type \u201cBorn\u201d to remove these records."
+   },
+   "export": {
+    "said": "Anyone with this file can read these records."
+   },
+   "unread": null
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "UEsDBBQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAUkVBRE1FLnR4dAtOzEsvzSypVEitKMgvKrHiAgBQSwMEFAAAAAgAAAAhXKGQJI16AAAAqAAAAAkAAABkYXRhLmpzb25NjbEKwzAMRH/FaG5AzpDBe/+gW+ngOiqIugnEIjQY/3skdykcHHfv4CrQTosUCO5egWd1f3Eg6jDiOA3oB5xuHgOaQNnb2M6FxZKwZLLmepCjb/z0CR1WvThJ6MvgoT0UzCSRs73VpjHHZ382lNYif2HbKAmvy2/bTlBLAwQUAAAACAAAACFcRKaBZFIAAABYAAAADQAAAHNldHRpbmdzLmpzb24VykEKgCAQAMCvyJ6TEiOqc/8Ig82E1HA3KMS/l9dhMqx7TN4wzALIBHs7fiUhswuWWg2NgAsTxfCHDJtLfCyGsXY1jYPstFR9XYRPRW9OhFI+UEsBAhQDFAAAAAgAAAAhXGXkHtUTAAAAEQAAAAoAAAAAAAAAAAAAAIABAAAAAFJFQURNRS50eHRQSwECFAMUAAAACAAAACFcoZAkjXoAAACoAAAACQAAAAAAAAAAAAAAgAE7AAAAZGF0YS5qc29uUEsBAhQDFAAAAAgAAAAhXESmgWRSAAAAWAAAAA0AAAAAAAAAAAAAAIAB3AAAAHNldHRpbmdzLmpzb25QSwUGAAAAAAMAAwCqAAAAWQEAAAAA"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-06",
+   "to": "2026-01-06",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "About Born",
+     "n": 1,
+     "more": 0,
+     "rows": [
+      {
+       "what": "Sex",
+       "value": "Male",
+       "day": null,
+       "ahead": false
+      }
+     ]
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "These files say their records are of someone born Mar 14, 1986.",
+     "read": false
+    }
+   ],
+   "asks": [
+    {
+     "id": "born",
+     "said": "This export is for someone born Mar 14, 1986. This profile says May 2, 2015.",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "keep",
+       "said": "The same person, born May 2, 2015",
+       "own": true
+      },
+      {
+       "value": "export",
+       "said": "The same person, born Mar 14, 1986",
+       "own": true
+      },
+      {
+       "value": "other",
+       "said": "Someone else",
+       "own": true
+      }
+     ],
+     "picked": null
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "e883b6e58b286b3941cd906516ad5c07"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": {
+   "answers": {
+    "born": "keep"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-06",
+   "to": "2026-01-06",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "About Born",
+     "n": 1,
+     "more": 0,
+     "rows": [
+      {
+       "what": "Sex",
+       "value": "Male",
+       "day": null,
+       "ahead": false
+      }
+     ]
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "Your birth date here stays as it is.",
+     "read": false
+    },
+    {
+     "open": false,
+     "said": "These files say their records are of someone born Mar 14, 1986.",
+     "read": false
+    }
+   ],
+   "asks": [
+    {
+     "id": "born",
+     "said": "This export is for someone born Mar 14, 1986. This profile says May 2, 2015.",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "keep",
+       "said": "The same person, born May 2, 2015",
+       "own": true
+      },
+      {
+       "value": "export",
+       "said": "The same person, born Mar 14, 1986",
+       "own": true
+      },
+      {
+       "value": "other",
+       "said": "Someone else",
+       "own": true
+      }
+     ],
+     "picked": "keep"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "9f232d63287cd8cb04e80c410197b37b"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": {
+   "answers": {
+    "born": "export"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-06",
+   "to": "2026-01-06",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "About Born",
+     "n": 2,
+     "more": 0,
+     "rows": [
+      {
+       "what": "Birth date",
+       "value": "Mar 14, 1986",
+       "day": null,
+       "ahead": false
+      },
+      {
+       "what": "Sex",
+       "value": "Male",
+       "day": null,
+       "ahead": false
+      }
+     ]
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": false,
+     "said": "These files say their records are of someone born Mar 14, 1986.",
+     "read": false
+    }
+   ],
+   "asks": [
+    {
+     "id": "born",
+     "said": "This export is for someone born Mar 14, 1986. This profile says May 2, 2015.",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "keep",
+       "said": "The same person, born May 2, 2015",
+       "own": true
+      },
+      {
+       "value": "export",
+       "said": "The same person, born Mar 14, 1986",
+       "own": true
+      },
+      {
+       "value": "other",
+       "said": "Someone else",
+       "own": true
+      }
+     ],
+     "picked": "export"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "79cae6e3d19dad5d24e0b99ee53f94bf"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": {
+   "answers": {
+    "born": "other"
+   }
+  },
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-01-06",
+   "to": "2026-01-06",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "About Born",
+     "n": 1,
+     "more": 0,
+     "rows": [
+      {
+       "what": "Sex",
+       "value": "Male",
+       "day": null,
+       "ahead": false
+      }
+     ]
+    },
+    {
+     "name": "Visits",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Eye exam",
+       "value": null,
+       "day": "2026-01-06",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "These files say their records are of someone born Mar 14, 1986.",
+     "read": false
+    }
+   ],
+   "asks": [
+    {
+     "id": "born",
+     "said": "This export is for someone born Mar 14, 1986. This profile says May 2, 2015.",
+     "why": null,
+     "must": true,
+     "many": false,
+     "options": [
+      {
+       "value": "keep",
+       "said": "The same person, born May 2, 2015",
+       "own": true
+      },
+      {
+       "value": "export",
+       "said": "The same person, born Mar 14, 1986",
+       "own": true
+      },
+      {
+       "value": "other",
+       "said": "Someone else",
+       "own": true
+      }
+     ],
+     "picked": "other"
+    }
+   ],
+   "button": "Add 1 record",
+   "can_add": false,
+   "said": "Then this isn't added here. Open the profile it's for, or make one, and add it there.",
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "9d01c54698181a875ab44f62f9fceb19"
+  },
+  "reminders": null
+ }
+]

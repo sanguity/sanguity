@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28.12.2000 12:00 a.m.",
+    "CRP",
+    "1O.2",
+    "ng/mL",
+    "a, b; c"
+   ],
+   [
+    "Oct 1st 2001",
+    "CRP",
+    "",
+    "",
+    "two lines"
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "May 11, 2003",
+    "HGB",
+    "negativ",
+    "mL/min/1.73 m2",
+    "a, b; c"
+   ],
+   [
+    "2004-08-04",
+    "Zorb",
+    "12 H",
+    "mmol/L",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

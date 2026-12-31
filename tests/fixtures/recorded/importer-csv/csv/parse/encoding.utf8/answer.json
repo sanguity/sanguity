@@ -1,0 +1,79 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "H\u00e4moglobin \ud83d\udfe2",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c5d1d02ba3eaf0fa",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "H\u00e4moglobin \ud83d\udfe2",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "H\u00e4moglobin \ud83d\udfe2",
+    "name": "H\u00e4moglobin \ud83d\udfe2",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "H\u00e4moglobin \ud83d\udfe2",
+      "14.2",
+      "g/dL",
+      "13.5 - 17.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "H\u00e4moglobin \ud83d\udfe2",
+    "key": "csv:h\u00e4moglobin \ud83d\udfe2|g/dL",
+    "unit": "g/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      14.2,
+      13.5,
+      17.5,
+      "",
+      "14.2",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

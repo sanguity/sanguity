@@ -1,0 +1,304 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-03-01",
+    "payee": "Maple Court Rentals (fictional)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "Checking (fictional)",
+    "memo": "March rent",
+    "est": false,
+    "key": "payments-firefly:h:a81065ce8ee30e2e"
+   },
+   {
+    "d": "2026-03-02",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "HSA \u2013 Fidelity (fictional)",
+    "memo": "Office visit copay",
+    "est": false,
+    "key": "payments-firefly:h:27c920d52b527925"
+   },
+   {
+    "d": "2026-03-05",
+    "payee": "Corner Pharmacy (fictional)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "Checking (fictional)",
+    "memo": "Prescription",
+    "est": false,
+    "key": "payments-firefly:h:78068a8f70b4e920"
+   },
+   {
+    "d": "2026-03-06",
+    "payee": "Harbor Market (fictional)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "Checking (fictional)",
+    "memo": "Weekly shop",
+    "est": false,
+    "key": "payments-firefly:h:f060f485192fa0c0"
+   },
+   {
+    "d": "2026-03-15",
+    "payee": "Example Employer (fictional)",
+    "group": "Medical bills",
+    "amount": -2300.0,
+    "account": "Checking (fictional)",
+    "memo": "Salary",
+    "est": false,
+    "key": "payments-firefly:h:1d0d76f1916e1c6e"
+   },
+   {
+    "d": "2026-03-20",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": -15.0,
+    "account": "Checking (fictional)",
+    "memo": "Refund of overpayment",
+    "est": false,
+    "key": "payments-firefly:h:c5d8986bb26a810b"
+   },
+   {
+    "d": "2026-03-21",
+    "payee": "Northfield Dental (fictional)",
+    "group": "Dental",
+    "amount": 95.0,
+    "account": "Checking (fictional)",
+    "memo": "Cleaning",
+    "est": false,
+    "key": "payments-firefly:h:64bff556d0c344c5"
+   },
+   {
+    "d": "2026-03-24",
+    "payee": "Corner Pharmacy (fictional)",
+    "group": "Pharmacy",
+    "amount": 4.5,
+    "account": "Checking (fictional)",
+    "memo": "Snacks",
+    "est": false,
+    "key": "payments-firefly:h:077fd9f0954d4bfd"
+   },
+   {
+    "d": "2026-03-24",
+    "payee": "Corner Pharmacy (fictional)",
+    "group": "Pharmacy",
+    "amount": 9.99,
+    "account": "Checking (fictional)",
+    "memo": "Allergy tablets",
+    "est": false,
+    "key": "payments-firefly:h:50befcac1d389264"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "Firefly III",
+   "origin": "upload",
+   "format": "payments-firefly",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": [],
+ "oop": {
+  "payments": [
+   {
+    "i": 0,
+    "key": "payments-firefly:h:a81065ce8ee30e2e",
+    "src": "firefly",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 1,
+    "key": "payments-firefly:h:27c920d52b527925",
+    "src": "firefly",
+    "imp": 1,
+    "hsa": "HSA",
+    "hsaFrom": "account",
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 2,
+    "key": "payments-firefly:h:78068a8f70b4e920",
+    "src": "firefly",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 3,
+    "key": "payments-firefly:h:f060f485192fa0c0",
+    "src": "firefly",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 4,
+    "key": "payments-firefly:h:1d0d76f1916e1c6e",
+    "src": "firefly",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 5,
+    "key": "payments-firefly:h:c5d8986bb26a810b",
+    "src": "firefly",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 6,
+    "key": "payments-firefly:h:64bff556d0c344c5",
+    "src": "firefly",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 7,
+    "key": "payments-firefly:h:077fd9f0954d4bfd",
+    "src": "firefly",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 8,
+    "key": "payments-firefly:h:50befcac1d389264",
+    "src": "firefly",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   }
+  ],
+  "claims": [],
+  "plans": [],
+  "years": [
+   {
+    "start": "2026-01-01",
+    "end": "2026-12-31",
+    "plan": null,
+    "deductible": null,
+    "oop": null,
+    "familyDeductible": null,
+    "familyOop": null,
+    "towardDeductible": 0,
+    "share": 0,
+    "claims": [],
+    "noSplit": 0,
+    "insurancePaid": 0,
+    "claimCount": 0,
+    "paid": -616.81,
+    "premiums": 0,
+    "notPaid": 0,
+    "unpaidShares": 0,
+    "unpaidBills": 0,
+    "hsa": 40.0,
+    "fsa": 0,
+    "outOfPocket": -616.81
+   }
+  ],
+  "bills": []
+ },
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

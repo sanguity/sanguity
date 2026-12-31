@@ -1,0 +1,601 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797009360,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "manual",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 3,
+      "results": 3,
+      "typed": {
+       "labs": 3
+      },
+      "documents": 0
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797009420,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "undo",
+    "detail": {
+     "import": 2,
+     "origin": "manual",
+     "importer": "manual",
+     "label": "Typed in",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 3,
+      "results": 3,
+      "typed": {
+       "labs": 3
+      },
+      "documents": 0
+     },
+     "uploads": []
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797009840,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "manual",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "typed": {
+       "labs": 1
+      },
+      "documents": 0
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797010200,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "manual",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "typed": {
+       "labs": 1
+      },
+      "documents": 0
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797010980,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "manual",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "typed": {
+       "visit": 1
+      },
+      "documents": 0
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797011040,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "undo",
+    "detail": {
+     "import": 5,
+     "origin": "manual",
+     "importer": "manual",
+     "label": "Typed in",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "typed": {
+       "visit": 1
+      },
+      "documents": 0
+     },
+     "uploads": []
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797011520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "manual",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "typed": {
+       "labs": 1
+      },
+      "documents": 0
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 5,
+    "profile_id": 1,
+    "import_id": 3,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "labitem",
+     "title": "Hemoglobin",
+     "sub": "Typed in",
+     "key": "csv:h:83471184a9efcce8",
+     "abn": 1,
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Hemoglobin",
+     "name": "Hemoglobin",
+     "collected": "2026-12-09",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Hemoglobin",
+       "11.4",
+       "g/dL",
+       "11.7 - 15.5",
+       "L"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Typed in"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "071c02a84700edd55c039705d910dba6"
+   },
+   {
+    "id": 6,
+    "profile_id": 1,
+    "import_id": 3,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Hemoglobin",
+     "key": "csv:labday:2026-12-09",
+     "abn": 1,
+     "src": "Typed in"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      5
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d5d8214088d40257d5308f1f26e4d1f7"
+   },
+   {
+    "id": 7,
+    "profile_id": 1,
+    "import_id": 4,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "labitem",
+     "title": "Hemoglobin",
+     "sub": "Typed in",
+     "key": "csv:h:83471184a9efcce8",
+     "abn": 1,
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Hemoglobin",
+     "name": "Hemoglobin",
+     "collected": "2026-12-09",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Hemoglobin",
+       "11.4",
+       "g/dL",
+       "11.7 - 15.5",
+       "L"
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Typed in"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "071c02a84700edd55c039705d910dba6"
+   },
+   {
+    "id": 8,
+    "profile_id": 1,
+    "import_id": 4,
+    "body": {
+     "t": "2026-12-09T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Hemoglobin",
+     "key": "csv:labday:2026-12-09",
+     "abn": 1,
+     "src": "Typed in"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      7
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d5d8214088d40257d5308f1f26e4d1f7"
+   },
+   {
+    "id": 10,
+    "profile_id": 1,
+    "import_id": 7,
+    "body": {
+     "t": "2026-12-10T12:00:00",
+     "k": "labitem",
+     "title": "Zinc",
+     "sub": "Typed in",
+     "key": "csv:h:5da965558bfc786b",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Zinc",
+     "name": "Zinc",
+     "collected": "2026-12-10",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Zinc",
+       "90",
+       "\u00b5g/dL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "Typed in"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "0ac63419e80906436f267a32ec4252b8"
+   },
+   {
+    "id": 11,
+    "profile_id": 1,
+    "import_id": 7,
+    "body": {
+     "t": "2026-12-10T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Zinc",
+     "key": "csv:labday:2026-12-10",
+     "src": "Typed in"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      10
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "f3d9dfc7b0a3d71b4a451af8a2d4cc6a"
+   }
+  ]
+ },
+ "import_undos": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 2,
+    "at": 1797009420,
+    "by_id": 1,
+    "by_name": "phone",
+    "entry": {
+     "id": 2,
+     "name": null,
+     "at": 1797009360,
+     "origin": "manual",
+     "format": "manual",
+     "label": "Typed in",
+     "removal": false,
+     "by": "phone",
+     "job": null,
+     "upload": null,
+     "files": [],
+     "file_count": 0,
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 3,
+      "results": 3,
+      "typed": {
+       "labs": 3
+      },
+      "documents": 0
+     },
+     "range": null,
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "note": null
+    }
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 5,
+    "at": 1797011040,
+    "by_id": 1,
+    "by_name": "phone",
+    "entry": {
+     "id": 5,
+     "name": null,
+     "at": 1797010980,
+     "origin": "manual",
+     "format": "manual",
+     "label": "Typed in",
+     "removal": false,
+     "by": "phone",
+     "job": null,
+     "upload": null,
+     "files": [],
+     "file_count": 0,
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "typed": {
+       "visit": 1
+      },
+      "documents": 0
+     },
+     "range": null,
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "note": null
+    }
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 7,
+    "profile_id": 1,
+    "at": 1797011520,
+    "origin": "manual",
+    "format": "manual",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "typed": {
+       "labs": 1
+      },
+      "documents": 0
+     }
+    },
+    "name": null,
+    "created_by": 1
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797009360"
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 9,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 8,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ]
+ },
+ "results": {
+  "new": [
+   {
+    "id": 15,
+    "profile_id": 1,
+    "import_id": 7,
+    "series_id": 13,
+    "body": [
+     "2026-12-10T12:00:00",
+     90,
+     null,
+     null,
+     "",
+     "90",
+     "Typed in"
+    ]
+   }
+  ]
+ },
+ "series": {
+  "new": [
+   {
+    "id": 13,
+    "profile_id": 1,
+    "import_id": 7,
+    "body": {
+     "name": "Zinc",
+     "key": "csv:zinc|\u00b5g/dL",
+     "unit": "\u00b5g/dL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "99cb4455c0241310b616f95288ec1d91"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 7
+   },
+   {
+    "name": "events",
+    "seq": 11
+   },
+   {
+    "name": "series",
+    "seq": 13
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 6
+   },
+   {
+    "name": "events",
+    "seq": 9
+   },
+   {
+    "name": "series",
+    "seq": 12
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

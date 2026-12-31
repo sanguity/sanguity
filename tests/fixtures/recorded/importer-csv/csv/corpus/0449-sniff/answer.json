@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "200012040830",
+    "",
+    "Glucose",
+    "140",
+    "mm/hr",
+    "",
+    "5.1",
+    "low",
+    "Thyroid",
+    "",
+    ""
+   ],
+   [
+    "11.04.2001 7:05 AM",
+    "x",
+    "",
+    "1,250",
+    "mg/dL",
+    "10",
+    "17,5",
+    "",
+    "Urine",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "2002-02-18 14:05+01:00",
+    "7:05 AM",
+    "Kalium",
+    "9 or 90",
+    "ng/mL",
+    "3.5",
+    "100",
+    "low",
+    "CSF panel",
+    "",
+    ""
+   ],
+   [
+    "2002-02-18 14:05+01:00",
+    "7:05 AM",
+    "Kalium",
+    "9 or 90",
+    "ng/mL",
+    "3.5",
+    "100",
+    "low",
+    "CSF panel",
+    "",
+    ""
+   ],
+   [
+    "2003-06-28",
+    "8:30 PM",
+    "CRP",
+    "4,1",
+    "x10E3/uL",
+    "3,5",
+    "17,5",
+    "H",
+    "Urinalysis",
+    "Northfield Lab (made up)",
+    "718-7"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

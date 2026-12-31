@@ -1,0 +1,38 @@
+{
+ "suggestions": [
+  {
+   "key": "233169462cd908eb",
+   "section": "medications",
+   "text": "Metformin 500 mg tablet: Take 1 tablet twice daily with meals",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "f71e42c53e36fcc6",
+   "section": "conditions",
+   "text": "Prediabetes",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

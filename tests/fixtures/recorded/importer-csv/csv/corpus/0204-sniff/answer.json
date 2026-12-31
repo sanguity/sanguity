@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "negativ",
+    "g/dL",
+    "3.5 - 5.1",
+    "normal"
+   ],
+   [
+    "3-11-2001",
+    "Zorb",
+    "1O.2",
+    "\u00b5mol/L",
+    "3,5 - 5,1",
+    "N"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "12/09/2003",
+    "Glucose",
+    ">200",
+    "x10E3/uL",
+    "13.5-17.5",
+    "low"
+   ],
+   [
+    "12/09/2003",
+    "Glucose",
+    ">200",
+    "x10E3/uL",
+    "13.5-17.5",
+    "low"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

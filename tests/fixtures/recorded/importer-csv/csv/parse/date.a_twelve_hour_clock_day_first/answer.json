@@ -1,0 +1,79 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T13:05:00",
+    "k": "labitem",
+    "title": "Probe 0",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:8513f41dc3d0e55d",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T13:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Probe 0",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Probe 0",
+    "name": "Probe 0",
+    "collected": "2025-03-14 13:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 0",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Probe 0",
+    "key": "csv:probe 0|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T13:05:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

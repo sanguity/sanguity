@@ -1,0 +1,165 @@
+{
+ "suggestions": [
+  {
+   "key": "c4b3ddf70fe52762",
+   "section": "details",
+   "text": "80.0 kg (176 lb) on Mar 2, 2026",
+   "from": "records",
+   "field": "weight",
+   "new": false
+  },
+  {
+   "key": "b13a0884780d37c1",
+   "section": "allergies",
+   "text": "Penicillin G (Hives)",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "e2eb2938c7ec7127",
+   "section": "medications",
+   "text": "Comebackin",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "d49e03a279b46516",
+   "section": "medications",
+   "text": "Examplol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "6fc34cda038631eb",
+   "section": "medications",
+   "text": "Fictivam",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "cffeb4d8f6bde8c6",
+   "section": "medications",
+   "text": "Latera",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "b6a8ce82a925bf57",
+   "section": "medications",
+   "text": "Laterin",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "086a9d41a04719f1",
+   "section": "medications",
+   "text": "Latestart",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "e5af168067773291",
+   "section": "medications",
+   "text": "Lisinopril 10 MG Oral Tablet: Take 1 tablet by mouth once daily",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "be5dd12fa3c06437",
+   "section": "medications",
+   "text": "Nightin",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "be9721f4d829eeec",
+   "section": "medications",
+   "text": "Pausidol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "95e83f32bfc897d0",
+   "section": "medications",
+   "text": "Quietol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "4f23cfe91697b9da",
+   "section": "medications",
+   "text": "Relievex",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "ba974dc8917dffe4",
+   "section": "medications",
+   "text": "Restol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "9e6106aed5c6b3b6",
+   "section": "medications",
+   "text": "Shiftol",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "5ba32eb7f09a76ee",
+   "section": "medications",
+   "text": "Todayin",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "a7932213340edb16",
+   "section": "medications",
+   "text": "Windowin",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "fdf7331b9a6594d8",
+   "section": "conditions",
+   "text": "Essential hypertension",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "0e908a2b9e758112",
+   "section": "careteam",
+   "text": "Maple Grove Hospital, 4 West",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "f7d02efe261f5c8d",
+   "section": "careteam",
+   "text": "Dr. Casey Fairweather, Maple Grove Family Practice",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

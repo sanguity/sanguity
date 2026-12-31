@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200007040830",
+    "CRP",
+    "140",
+    "",
+    "a, b; c"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "Feb 13th 2002",
+    "Kalium",
+    "Positive",
+    "high",
+    "xxxxx"
+   ],
+   [
+    "31/31/2025",
+    "Zorb",
+    "7.0",
+    "min",
+    "two lines"
+   ],
+   [
+    "2004-10-04",
+    "CRP",
+    "4.1",
+    "min",
+    "a, b; c"
+   ]
+  ],
+  "guess": {}
+ }
+}

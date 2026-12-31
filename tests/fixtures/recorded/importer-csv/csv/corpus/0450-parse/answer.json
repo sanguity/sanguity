@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "No lab results could be read from the spreadsheet. l.csv: 1 line above the column names wasn't read (line 1). Skipped 1 row with a date that couldn't be read: l.csv line 3 ('31/31/2025'). Skipped 1 row repeating the column names: l.csv line 4."
+ ]
+}

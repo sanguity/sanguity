@@ -1,0 +1,262 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-06-13T12:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:a5ddbe3296e8451c",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-06-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2000-06-13",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-02-09T08:15:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c3921407f2f9119f",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-02-09T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2001-02-09",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2002-09-12T23:59:59",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e1cadcf5253a3178",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2002-09-12T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2002-09-12",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2004-12-01T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:8c163a1faa61f8b8",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2004-12-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2004-12-01",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2000-06-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "<5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2001-02-09 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2002-09-12 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "4.1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2004-12-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "1O.2",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2002-09-12T23:59:59",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2000-06-13T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2001-02-09T08:15:00",
+      "negativ"
+     ]
+    ]
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2004-12-01T12:00:00",
+      "1O.2"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 1 row with no date: l.csv line 7.",
+  "Skipped 1 row with no test name: l.csv line 9.",
+  "2 values aren't a number, so they were kept as a text result, not charted: l.csv line 5 ('negativ'), l.csv line 8 ('1O.2')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "Dec 28, 2000",
+    "CRP",
+    "4",
+    "ok",
+    "two lines"
+   ],
+   [
+    "200107280830",
+    "Zorb",
+    "0,500",
+    "",
+    "two lines"
+   ],
+   [
+    "2002-06-28",
+    "Sodium",
+    "12 H",
+    "H",
+    "xxxxx"
+   ],
+   [
+    "2002-06-28",
+    "Sodium",
+    "12 H",
+    "H",
+    "xxxxx"
+   ],
+   [
+    "200303130830",
+    "Zorb",
+    "<5",
+    "",
+    "two lines"
+   ]
+  ],
+  "guess": {}
+ }
+}

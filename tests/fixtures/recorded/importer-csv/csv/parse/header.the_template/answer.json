@@ -1,0 +1,131 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "CBC",
+    "key": "csv:h:b6c70437986626e4",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "LDL Cholesterol",
+    "sub": "Lipid panel",
+    "key": "csv:h:be1a93ee6f955c50",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "CBC, Lipid panel",
+    "key": "csv:labday:2025-03-14",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CBC",
+    "name": "Hemoglobin",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "14.2",
+      "g/dL",
+      "13.5 - 17.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "LDL Cholesterol",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "LDL Cholesterol",
+      "131",
+      "mg/dL",
+      "<100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "labday",
+    "ids": [
+     1,
+     2
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "g/dL",
+    "panel": "CBC",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      14.2,
+      13.5,
+      17.5,
+      "",
+      "14.2",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "LDL Cholesterol",
+    "key": "loinc:13457-7",
+    "unit": "mg/dL",
+    "panel": "Lipid panel",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      131,
+      null,
+      100,
+      "H",
+      "131",
+      "CSV",
+      "<"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "template.csv"
+ ],
+ "problem": false
+}

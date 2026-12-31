@@ -1,0 +1,7251 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "sanguity",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1629,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "data.json",
+       "n": 1629
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibWFkZTpoZ2IiLCAibmFtZSI6ICJIZW1vZ2xvYmluIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCAxMy4wLCBudWxsLCBudWxsLCAiIiwgIjEzIl1dfSwgeyJrZXkiOiAibWFkZTpmZXJyaXRpbiIsICJuYW1lIjogIkZlcnJpdGluIiwgInVuaXQiOiAibmcvbUwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA1VDA5OjAwOjAwIiwgNDAuMCwgbnVsbCwgbnVsbCwgIiIsICI0MCJdXX0sIHsia2V5IjogIm1hZGU6Z2x1Y29zZSIsICJuYW1lIjogIkdsdWNvc2UiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMDZUMDk6MDA6MDAiLCAxMDAuMCwgbnVsbCwgbnVsbCwgIiIsICIxMDAiXV19LCB7ImtleSI6ICJtYWRlOnVyaW5lIiwgIm5hbWUiOiAiR2x1Y29zZSAodXJpbmUpIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA3VDA5OjAwOjAwIiwgNTAuMCwgbnVsbCwgbnVsbCwgIiIsICI1MCJdXX0sIHsia2V5IjogIm1hZGU6dGl0ZXIiLCAibmFtZSI6ICJNYWRlIHRpdGVyIiwgInVuaXQiOiAiIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW10sICJ0eHQiOiBbWyIyMDI2LTAxLTA4VDA5OjAwOjAwIiwgIjcsNSJdLCBbIjIwMjYtMDEtMDlUMDk6MDA6MDAiLCAiOCwwIl1dfSwgeyJrZXkiOiAibWFkZTpoZGwiLCAibmFtZSI6ICJIREwiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgImxvaW5jIjogIjIwODUtOSIsICJwdHMiOiBbWyIyMDI2LTAxLTEwVDA5OjAwOjAwIiwgNTUuMCwgbnVsbCwgbnVsbCwgIiIsICI1NSJdXX0sIHsia2V5IjogIm1hZGU6YWxwaGEiLCAibmFtZSI6ICJBbHBoYSBtYWRlIHRoaW5nIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJsb2luYyI6ICI5OTk5LTEiLCAicHRzIjogW1siMjAyNi0wMS0xMVQwOTowMDowMCIsIDMuMCwgbnVsbCwgbnVsbCwgIiIsICIzIl1dfSwgeyJrZXkiOiAibWFkZTp6b3JiaW4iLCAibmFtZSI6ICJab3JiaW4gbGV2ZWwiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMTJUMDk6MDA6MDAiLCA0LjAsIG51bGwsIG51bGwsICIiLCAiNCJdXX0sIHsia2V5IjogIm1hZGU6dmV4IiwgIm5hbWUiOiAiVmV4aW4iLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMTNUMDk6MDA6MDAiLCA2LjAsIG51bGwsIG51bGwsICIiLCAiNiJdXX0sIHsia2V5IjogIm1hZGU6em9sb25lIiwgIm5hbWUiOiAiTWFkZXVwYXpvbG9uZSIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0xNFQwOTowMDowMCIsIDcuMCwgbnVsbCwgbnVsbCwgIiIsICI3Il1dfV19"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "sanguity",
+   "data": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up",
+    "events": [],
+    "details": {},
+    "costs": [],
+    "labs": [
+     {
+      "key": "made:hgb",
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-05T09:00:00",
+        13.0,
+        null,
+        null,
+        "",
+        "13"
+       ]
+      ]
+     },
+     {
+      "key": "made:ferritin",
+      "name": "Ferritin",
+      "unit": "ng/mL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-05T09:00:00",
+        40.0,
+        null,
+        null,
+        "",
+        "40"
+       ]
+      ]
+     },
+     {
+      "key": "made:glucose",
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-06T09:00:00",
+        100.0,
+        null,
+        null,
+        "",
+        "100"
+       ]
+      ]
+     },
+     {
+      "key": "made:urine",
+      "name": "Glucose (urine)",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-07T09:00:00",
+        50.0,
+        null,
+        null,
+        "",
+        "50"
+       ]
+      ]
+     },
+     {
+      "key": "made:titer",
+      "name": "Made titer",
+      "unit": "",
+      "panel": "Made panel",
+      "pts": [],
+      "txt": [
+       [
+        "2026-01-08T09:00:00",
+        "7,5"
+       ],
+       [
+        "2026-01-09T09:00:00",
+        "8,0"
+       ]
+      ]
+     },
+     {
+      "key": "made:hdl",
+      "name": "HDL",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "2085-9",
+      "pts": [
+       [
+        "2026-01-10T09:00:00",
+        55.0,
+        null,
+        null,
+        "",
+        "55"
+       ]
+      ]
+     },
+     {
+      "key": "made:alpha",
+      "name": "Alpha made thing",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "9999-1",
+      "pts": [
+       [
+        "2026-01-11T09:00:00",
+        3.0,
+        null,
+        null,
+        "",
+        "3"
+       ]
+      ]
+     },
+     {
+      "key": "made:zorbin",
+      "name": "Zorbin level",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-12T09:00:00",
+        4.0,
+        null,
+        null,
+        "",
+        "4"
+       ]
+      ]
+     },
+     {
+      "key": "made:vex",
+      "name": "Vexin",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-13T09:00:00",
+        6.0,
+        null,
+        null,
+        "",
+        "6"
+       ]
+      ]
+     },
+     {
+      "key": "made:zolone",
+      "name": "Madeupazolone",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-14T09:00:00",
+        7.0,
+        null,
+        null,
+        "",
+        "7"
+       ]
+      ]
+     }
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "data.json"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [
+     {
+      "ref": "s:3",
+      "name": "Glucose (urine)",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:4",
+      "name": "Made titer",
+      "unit": "",
+      "loinc": "",
+      "n": 2,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:6",
+      "name": "Alpha made thing",
+      "unit": "mg/dL",
+      "loinc": "9999-1",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:7",
+      "name": "Zorbin level",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:8",
+      "name": "Vexin",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:9",
+      "name": "Madeupazolone",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "labs": {
+    "listed": [
+     {
+      "ref": "s:3",
+      "name": "Glucose (urine)",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:4",
+      "name": "Made titer",
+      "unit": "",
+      "loinc": "",
+      "n": 2,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:6",
+      "name": "Alpha made thing",
+      "unit": "mg/dL",
+      "loinc": "9999-1",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:7",
+      "name": "Zorbin level",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:8",
+      "name": "Vexin",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:9",
+      "name": "Madeupazolone",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 10,
+     "results": 11,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-01-05",
+     "to": "2026-01-14"
+    },
+    "samples": {
+     "events": {},
+     "results": [
+      {
+       "t": "2026-01-14T09:00:00",
+       "name": "Madeupazolone",
+       "value": "7",
+       "unit": "mg/dL"
+      },
+      {
+       "t": "2026-01-13T09:00:00",
+       "name": "Vexin",
+       "value": "6",
+       "unit": "mg/dL"
+      },
+      {
+       "t": "2026-01-12T09:00:00",
+       "name": "Zorbin level",
+       "value": "4",
+       "unit": "mg/dL"
+      }
+     ],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 10,
+     "results": 11
+    },
+    "new": true,
+    "possible": [],
+    "labs": [
+     {
+      "ref": "s:3",
+      "name": "Glucose (urine)",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:4",
+      "name": "Made titer",
+      "unit": "",
+      "loinc": "",
+      "n": 2,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:6",
+      "name": "Alpha made thing",
+      "unit": "mg/dL",
+      "loinc": "9999-1",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:7",
+      "name": "Zorbin level",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:8",
+      "name": "Vexin",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:9",
+      "name": "Madeupazolone",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "lab_targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ],
+    "units": [],
+    "labs_first": true
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [
+    {
+     "id": 1,
+     "at": 1794744000,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 10,
+       "results": 11,
+       "documents": 0
+      },
+      "job": 1,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    }
+   ],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1794744000,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 10,
+       "results": 11,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-01-05",
+       "to": "2026-01-14"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {},
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 1,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": 1794744000,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "upload_id": 2,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "sanguity",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744060,
+     "started": 1794744060,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-01-05T09:00:00",
+      13.0,
+      null,
+      null,
+      "",
+      "13"
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-01-05T09:00:00",
+      40.0,
+      null,
+      null,
+      "",
+      "40"
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2026-01-06T09:00:00",
+      100.0,
+      null,
+      null,
+      "",
+      "100"
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 4,
+     "body": [
+      "2026-01-07T09:00:00",
+      50.0,
+      null,
+      null,
+      "",
+      "50"
+     ]
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 6,
+     "body": [
+      "2026-01-10T09:00:00",
+      55.0,
+      null,
+      null,
+      "",
+      "55"
+     ]
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 7,
+     "body": [
+      "2026-01-11T09:00:00",
+      3.0,
+      null,
+      null,
+      "",
+      "3"
+     ]
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 8,
+     "body": [
+      "2026-01-12T09:00:00",
+      4.0,
+      null,
+      null,
+      "",
+      "4"
+     ]
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 9,
+     "body": [
+      "2026-01-13T09:00:00",
+      6.0,
+      null,
+      null,
+      "",
+      "6"
+     ]
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 10,
+     "body": [
+      "2026-01-14T09:00:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7"
+     ]
+    }
+   ],
+   "same_results": [],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:hgb",
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "4ff81cadc4e88c5f5ba56de208527796"
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:ferritin",
+      "name": "Ferritin",
+      "unit": "ng/mL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "743aba36bae0ac5244f4635b90c9be15"
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:glucose",
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "20b0fd6a50c2c5bfbecd30a1f61f1e2b"
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:urine",
+      "name": "Glucose (urine)",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "5d0a9f7f9536e67387e3093a2081890b"
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:titer",
+      "name": "Made titer",
+      "unit": "",
+      "panel": "Made panel",
+      "txt": [
+       [
+        "2026-01-08T09:00:00",
+        "7,5"
+       ],
+       [
+        "2026-01-09T09:00:00",
+        "8,0"
+       ]
+      ],
+      "n": 0
+     },
+     "key_hash": "3251e8b0db5507ac91844b9fc9cb24ff"
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:hdl",
+      "name": "HDL",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "2085-9",
+      "n": 1
+     },
+     "key_hash": "8712100bbbc3866b89d1f219a0f88459"
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:alpha",
+      "name": "Alpha made thing",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "9999-1",
+      "n": 1
+     },
+     "key_hash": "86e7b0734297b2f5b2a2ff3306754be9"
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:zorbin",
+      "name": "Zorbin level",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "59062110a3f895ff9c89ef6a456b54ed"
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:vex",
+      "name": "Vexin",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "34884312b9c5cfba8b2ea9d22c6b1565"
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:zolone",
+      "name": "Madeupazolone",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "e2325e55d3610b0e6c67e60aaee8ce23"
+    }
+   ],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1629,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "data.json",
+       "n": 1629
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "created": 1794744060,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 843,
+     "manifest": [
+      {
+       "f": "fc91baefae179bf759340f6cf6c1f981",
+       "p": "data.json",
+       "n": 843
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibWFkZTpoZ2IiLCAibmFtZSI6ICJIZW1vZ2xvYmluIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCAxMy4wLCBudWxsLCBudWxsLCAiIiwgIjEzIl1dfSwgeyJrZXkiOiAibWFkZTpmZXJyaXRpbiIsICJuYW1lIjogIkZlcnJpdGluIiwgInVuaXQiOiAibmcvbUwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA1VDA5OjAwOjAwIiwgNDAuMCwgbnVsbCwgbnVsbCwgIiIsICI0MCJdXX0sIHsia2V5IjogIm1hZGU6Z2x1Y29zZSIsICJuYW1lIjogIkdsdWNvc2UiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMDZUMDk6MDA6MDAiLCAxMDAuMCwgbnVsbCwgbnVsbCwgIiIsICIxMDAiXV19LCB7ImtleSI6ICJtYWRlOnVyaW5lIiwgIm5hbWUiOiAiR2x1Y29zZSAodXJpbmUpIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA3VDA5OjAwOjAwIiwgNTAuMCwgbnVsbCwgbnVsbCwgIiIsICI1MCJdXX0sIHsia2V5IjogIm1hZGU6dGl0ZXIiLCAibmFtZSI6ICJNYWRlIHRpdGVyIiwgInVuaXQiOiAiIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW10sICJ0eHQiOiBbWyIyMDI2LTAxLTA4VDA5OjAwOjAwIiwgIjcsNSJdLCBbIjIwMjYtMDEtMDlUMDk6MDA6MDAiLCAiOCwwIl1dfSwgeyJrZXkiOiAibWFkZTpoZGwiLCAibmFtZSI6ICJIREwiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgImxvaW5jIjogIjIwODUtOSIsICJwdHMiOiBbWyIyMDI2LTAxLTEwVDA5OjAwOjAwIiwgNTUuMCwgbnVsbCwgbnVsbCwgIiIsICI1NSJdXX0sIHsia2V5IjogIm1hZGU6YWxwaGEiLCAibmFtZSI6ICJBbHBoYSBtYWRlIHRoaW5nIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJsb2luYyI6ICI5OTk5LTEiLCAicHRzIjogW1siMjAyNi0wMS0xMVQwOTowMDowMCIsIDMuMCwgbnVsbCwgbnVsbCwgIiIsICIzIl1dfSwgeyJrZXkiOiAibWFkZTp6b3JiaW4iLCAibmFtZSI6ICJab3JiaW4gbGV2ZWwiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMTJUMDk6MDA6MDAiLCA0LjAsIG51bGwsIG51bGwsICIiLCAiNCJdXX0sIHsia2V5IjogIm1hZGU6dmV4IiwgIm5hbWUiOiAiVmV4aW4iLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMTNUMDk6MDA6MDAiLCA2LjAsIG51bGwsIG51bGwsICIiLCAiNiJdXX0sIHsia2V5IjogIm1hZGU6em9sb25lIiwgIm5hbWUiOiAiTWFkZXVwYXpvbG9uZSIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0xNFQwOTowMDowMCIsIDcuMCwgbnVsbCwgbnVsbCwgIiIsICI3Il1dfV19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/2/fc91baefae179bf759340f6cf6c1f981",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibG9pbmM6NzE4LTciLCAibmFtZSI6ICJIZW1vZ2xvYmluIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgImxvaW5jIjogIjcxOC03IiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCAxMy4wLCBudWxsLCBudWxsLCAiIiwgIjEzIl1dfSwgeyJrZXkiOiAibG9pbmM6MjI3Ni00IiwgIm5hbWUiOiAiRmVycml0aW4iLCAidW5pdCI6ICJ1Zy9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAibG9pbmMiOiAiMjI3Ni00IiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCA0MC4wLCBudWxsLCBudWxsLCAiIiwgIjQwIl1dfSwgeyJrZXkiOiAibWFkZTp1cmluZSIsICJuYW1lIjogIkdsdWNvc2UgKHVyaW5lKSIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0wN1QwOTowMDowMCIsIDUwLjAsIG51bGwsIG51bGwsICIiLCAiNTAiXSwgWyIyMDI2LTAxLTA2VDA5OjAwOjAwIiwgMTAwLjAsIG51bGwsIG51bGwsICIiLCAiMTAwIl1dfSwgeyJrZXkiOiAibWFkZTp0aXRlciIsICJuYW1lIjogIk1hZGUgdGl0ZXIiLCAidW5pdCI6ICIiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA4VDA5OjAwOjAwIiwgNy41LCBudWxsLCBudWxsLCAiIiwgIjcuNSJdLCBbIjIwMjYtMDEtMDlUMDk6MDA6MDAiLCA4LjEsIG51bGwsIG51bGwsICIiLCAiOC4xIl1dfV19"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "sanguity",
+   "data": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up",
+    "events": [],
+    "details": {},
+    "costs": [],
+    "labs": [
+     {
+      "key": "loinc:718-7",
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "Made panel",
+      "loinc": "718-7",
+      "pts": [
+       [
+        "2026-01-05T09:00:00",
+        13.0,
+        null,
+        null,
+        "",
+        "13"
+       ]
+      ]
+     },
+     {
+      "key": "loinc:2276-4",
+      "name": "Ferritin",
+      "unit": "ug/L",
+      "panel": "Made panel",
+      "loinc": "2276-4",
+      "pts": [
+       [
+        "2026-01-05T09:00:00",
+        40.0,
+        null,
+        null,
+        "",
+        "40"
+       ]
+      ]
+     },
+     {
+      "key": "made:urine",
+      "name": "Glucose (urine)",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-07T09:00:00",
+        50.0,
+        null,
+        null,
+        "",
+        "50"
+       ],
+       [
+        "2026-01-06T09:00:00",
+        100.0,
+        null,
+        null,
+        "",
+        "100"
+       ]
+      ]
+     },
+     {
+      "key": "made:titer",
+      "name": "Made titer",
+      "unit": "",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-01-08T09:00:00",
+        7.5,
+        null,
+        null,
+        "",
+        "7.5"
+       ],
+       [
+        "2026-01-09T09:00:00",
+        8.1,
+        null,
+        null,
+        "",
+        "8.1"
+       ]
+      ]
+     }
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "data.json"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {
+     "0": [
+      0
+     ],
+     "2": [
+      0
+     ],
+     "3": [
+      0
+     ]
+    },
+    "txt": {
+     "0": [],
+     "2": [],
+     "3": []
+    },
+    "series": [],
+    "meta": {},
+    "copies": {
+     "0": [],
+     "2": [],
+     "3": []
+    },
+    "brings": {
+     "0": {},
+     "2": {},
+     "3": {}
+    },
+    "placed": {
+     "2|0|1": null
+    },
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [
+    {
+     "ref": "m:1:0",
+     "imp": null,
+     "name": "Ferritin",
+     "t": "2026-01-05T09:00:00",
+     "value": "40",
+     "unit": "ug/L",
+     "other": {
+      "imp": 1,
+      "name": "Ferritin",
+      "t": "2026-01-05T09:00:00",
+      "value": "40",
+      "unit": "ng/mL",
+      "label": "Sanguity data or export",
+      "at": 1794744000
+     },
+     "key": "pt\u001floinc:2276-4\u001fug/l\u001f2026-01-05T09:00:00\u001f40",
+     "other_key": "pt\u001fmade:ferritin\u001fng/ml\u001f2026-01-05T09:00:00\u001f40"
+    }
+   ],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 3,
+     "results": 3,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-01-05",
+     "to": "2026-01-09"
+    },
+    "samples": {
+     "events": {},
+     "results": [
+      {
+       "t": "2026-01-09T09:00:00",
+       "name": "Made titer",
+       "value": "8.1",
+       "unit": ""
+      },
+      {
+       "t": "2026-01-06T09:00:00",
+       "name": "Glucose (urine)",
+       "value": "100",
+       "unit": "mg/dL"
+      },
+      {
+       "t": "2026-01-05T09:00:00",
+       "name": "Ferritin",
+       "value": "40",
+       "unit": "ug/L"
+      }
+     ],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 3,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [
+      {
+       "ref": "s:0",
+       "kind": "results",
+       "t": "2026-01-05T09:00:00",
+       "title": "Hemoglobin",
+       "n": 1
+      },
+      {
+       "ref": "s:2",
+       "kind": "results",
+       "t": "2026-01-07T09:00:00",
+       "title": "Glucose (urine)",
+       "n": 1
+      },
+      {
+       "ref": "s:3",
+       "kind": "results",
+       "t": "2026-01-08T09:00:00",
+       "title": "Made titer",
+       "n": 1
+      }
+     ],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 4,
+     "results": 6
+    },
+    "new": true,
+    "possible": [
+     {
+      "ref": "m:1:0",
+      "imp": null,
+      "name": "Ferritin",
+      "t": "2026-01-05T09:00:00",
+      "value": "40",
+      "unit": "ug/L",
+      "other": {
+       "imp": 1,
+       "name": "Ferritin",
+       "t": "2026-01-05T09:00:00",
+       "value": "40",
+       "unit": "ng/mL",
+       "label": "Sanguity data or export",
+       "at": 1794744000
+      }
+     }
+    ],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {
+      "0": [
+       0
+      ],
+      "2": [
+       0
+      ],
+      "3": [
+       0
+      ]
+     },
+     "txt": {
+      "0": [],
+      "2": [],
+      "3": []
+     },
+     "series": [],
+     "meta": {},
+     "copies": {
+      "0": [],
+      "2": [],
+      "3": []
+     },
+     "brings": {
+      "0": {},
+      "2": {},
+      "3": {}
+     },
+     "placed": {
+      "2|0|1": null
+     },
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [
+    {
+     "id": 1,
+     "at": 1794744000,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 10,
+       "results": 11,
+       "documents": 0
+      },
+      "job": 1,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    },
+    {
+     "id": 2,
+     "at": 1794744060,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 3,
+       "results": 3,
+       "documents": 0
+      },
+      "job": 2,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 3,
+       "other": 0
+      },
+      "kept": 0
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    }
+   ],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1794744000,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1794744060,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 10,
+       "results": 11,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-01-05",
+       "to": "2026-01-14"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {},
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 1,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": 1794744000,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "upload_id": 2,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 3,
+       "results": 3,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-01-05",
+       "to": "2026-01-09"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 3,
+       "other": 0
+      },
+      "held_by": {
+       "1": {
+        "results": 1
+       }
+      },
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 2,
+     "created": 1794744060,
+     "started": 1794744060,
+     "finished": 1794744060,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "upload_id": 3,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "sanguity",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744120,
+     "started": 1794744120,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 2,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-01-05T09:00:00",
+      13.0,
+      null,
+      null,
+      "",
+      "13"
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-01-05T09:00:00",
+      40.0,
+      null,
+      null,
+      "",
+      "40"
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2026-01-06T09:00:00",
+      100.0,
+      null,
+      null,
+      "",
+      "100"
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 4,
+     "body": [
+      "2026-01-07T09:00:00",
+      50.0,
+      null,
+      null,
+      "",
+      "50"
+     ]
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 6,
+     "body": [
+      "2026-01-10T09:00:00",
+      55.0,
+      null,
+      null,
+      "",
+      "55"
+     ]
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 7,
+     "body": [
+      "2026-01-11T09:00:00",
+      3.0,
+      null,
+      null,
+      "",
+      "3"
+     ]
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 8,
+     "body": [
+      "2026-01-12T09:00:00",
+      4.0,
+      null,
+      null,
+      "",
+      "4"
+     ]
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 9,
+     "body": [
+      "2026-01-13T09:00:00",
+      6.0,
+      null,
+      null,
+      "",
+      "6"
+     ]
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 10,
+     "body": [
+      "2026-01-14T09:00:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7"
+     ]
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 2,
+     "series_id": 11,
+     "body": [
+      "2026-01-05T09:00:00",
+      40.0,
+      null,
+      null,
+      "",
+      "40"
+     ]
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 2,
+     "series_id": 12,
+     "body": [
+      "2026-01-06T09:00:00",
+      100.0,
+      null,
+      null,
+      "",
+      "100"
+     ]
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 2,
+     "series_id": 13,
+     "body": [
+      "2026-01-09T09:00:00",
+      8.1,
+      null,
+      null,
+      "",
+      "8.1"
+     ]
+    }
+   ],
+   "same_results": [],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:hgb",
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "4ff81cadc4e88c5f5ba56de208527796"
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:ferritin",
+      "name": "Ferritin",
+      "unit": "ng/mL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "743aba36bae0ac5244f4635b90c9be15"
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:glucose",
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "20b0fd6a50c2c5bfbecd30a1f61f1e2b"
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:urine",
+      "name": "Glucose (urine)",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "5d0a9f7f9536e67387e3093a2081890b"
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:titer",
+      "name": "Made titer",
+      "unit": "",
+      "panel": "Made panel",
+      "txt": [
+       [
+        "2026-01-08T09:00:00",
+        "7,5"
+       ],
+       [
+        "2026-01-09T09:00:00",
+        "8,0"
+       ]
+      ],
+      "n": 0
+     },
+     "key_hash": "3251e8b0db5507ac91844b9fc9cb24ff"
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:hdl",
+      "name": "HDL",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "2085-9",
+      "n": 1
+     },
+     "key_hash": "8712100bbbc3866b89d1f219a0f88459"
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:alpha",
+      "name": "Alpha made thing",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "9999-1",
+      "n": 1
+     },
+     "key_hash": "86e7b0734297b2f5b2a2ff3306754be9"
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:zorbin",
+      "name": "Zorbin level",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "59062110a3f895ff9c89ef6a456b54ed"
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:vex",
+      "name": "Vexin",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "34884312b9c5cfba8b2ea9d22c6b1565"
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:zolone",
+      "name": "Madeupazolone",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "e2325e55d3610b0e6c67e60aaee8ce23"
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "key": "loinc:2276-4",
+      "name": "Ferritin",
+      "unit": "ug/L",
+      "panel": "Made panel",
+      "loinc": "2276-4",
+      "n": 1
+     },
+     "key_hash": "2faeca4748dfa35a3c0032a410d2f293"
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "key": "made:urine",
+      "name": "Glucose (urine)",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "5d0a9f7f9536e67387e3093a2081890b"
+    },
+    {
+     "id": 13,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "key": "made:titer",
+      "name": "Made titer",
+      "unit": "",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "3251e8b0db5507ac91844b9fc9cb24ff"
+    }
+   ],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1629,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "data.json",
+       "n": 1629
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "created": 1794744060,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 843,
+     "manifest": [
+      {
+       "f": "fc91baefae179bf759340f6cf6c1f981",
+       "p": "data.json",
+       "n": 843
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "created": 1794744120,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1642,
+     "manifest": [
+      {
+       "f": "86399207685d2578acfb210bd6c8fb4e",
+       "p": "data.json",
+       "n": 1642
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibWFkZTpoZ2IiLCAibmFtZSI6ICJIZW1vZ2xvYmluIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCAxMy4wLCBudWxsLCBudWxsLCAiIiwgIjEzIl1dfSwgeyJrZXkiOiAibWFkZTpmZXJyaXRpbiIsICJuYW1lIjogIkZlcnJpdGluIiwgInVuaXQiOiAibmcvbUwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA1VDA5OjAwOjAwIiwgNDAuMCwgbnVsbCwgbnVsbCwgIiIsICI0MCJdXX0sIHsia2V5IjogIm1hZGU6Z2x1Y29zZSIsICJuYW1lIjogIkdsdWNvc2UiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMDZUMDk6MDA6MDAiLCAxMDAuMCwgbnVsbCwgbnVsbCwgIiIsICIxMDAiXV19LCB7ImtleSI6ICJtYWRlOnVyaW5lIiwgIm5hbWUiOiAiR2x1Y29zZSAodXJpbmUpIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA3VDA5OjAwOjAwIiwgNTAuMCwgbnVsbCwgbnVsbCwgIiIsICI1MCJdXX0sIHsia2V5IjogIm1hZGU6dGl0ZXIiLCAibmFtZSI6ICJNYWRlIHRpdGVyIiwgInVuaXQiOiAiIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW10sICJ0eHQiOiBbWyIyMDI2LTAxLTA4VDA5OjAwOjAwIiwgIjcsNSJdLCBbIjIwMjYtMDEtMDlUMDk6MDA6MDAiLCAiOCwwIl1dfSwgeyJrZXkiOiAibWFkZTpoZGwiLCAibmFtZSI6ICJIREwiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgImxvaW5jIjogIjIwODUtOSIsICJwdHMiOiBbWyIyMDI2LTAxLTEwVDA5OjAwOjAwIiwgNTUuMCwgbnVsbCwgbnVsbCwgIiIsICI1NSJdXX0sIHsia2V5IjogIm1hZGU6YWxwaGEiLCAibmFtZSI6ICJBbHBoYSBtYWRlIHRoaW5nIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJsb2luYyI6ICI5OTk5LTEiLCAicHRzIjogW1siMjAyNi0wMS0xMVQwOTowMDowMCIsIDMuMCwgbnVsbCwgbnVsbCwgIiIsICIzIl1dfSwgeyJrZXkiOiAibWFkZTp6b3JiaW4iLCAibmFtZSI6ICJab3JiaW4gbGV2ZWwiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMTJUMDk6MDA6MDAiLCA0LjAsIG51bGwsIG51bGwsICIiLCAiNCJdXX0sIHsia2V5IjogIm1hZGU6dmV4IiwgIm5hbWUiOiAiVmV4aW4iLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMTNUMDk6MDA6MDAiLCA2LjAsIG51bGwsIG51bGwsICIiLCAiNiJdXX0sIHsia2V5IjogIm1hZGU6em9sb25lIiwgIm5hbWUiOiAiTWFkZXVwYXpvbG9uZSIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0xNFQwOTowMDowMCIsIDcuMCwgbnVsbCwgbnVsbCwgIiIsICI3Il1dfV19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/2/fc91baefae179bf759340f6cf6c1f981",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibG9pbmM6NzE4LTciLCAibmFtZSI6ICJIZW1vZ2xvYmluIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgImxvaW5jIjogIjcxOC03IiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCAxMy4wLCBudWxsLCBudWxsLCAiIiwgIjEzIl1dfSwgeyJrZXkiOiAibG9pbmM6MjI3Ni00IiwgIm5hbWUiOiAiRmVycml0aW4iLCAidW5pdCI6ICJ1Zy9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAibG9pbmMiOiAiMjI3Ni00IiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCA0MC4wLCBudWxsLCBudWxsLCAiIiwgIjQwIl1dfSwgeyJrZXkiOiAibWFkZTp1cmluZSIsICJuYW1lIjogIkdsdWNvc2UgKHVyaW5lKSIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0wN1QwOTowMDowMCIsIDUwLjAsIG51bGwsIG51bGwsICIiLCAiNTAiXSwgWyIyMDI2LTAxLTA2VDA5OjAwOjAwIiwgMTAwLjAsIG51bGwsIG51bGwsICIiLCAiMTAwIl1dfSwgeyJrZXkiOiAibWFkZTp0aXRlciIsICJuYW1lIjogIk1hZGUgdGl0ZXIiLCAidW5pdCI6ICIiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA4VDA5OjAwOjAwIiwgNy41LCBudWxsLCBudWxsLCAiIiwgIjcuNSJdLCBbIjIwMjYtMDEtMDlUMDk6MDA6MDAiLCA4LjEsIG51bGwsIG51bGwsICIiLCAiOC4xIl1dfV19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/3/86399207685d2578acfb210bd6c8fb4e",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibmV3OmhkbCIsICJuYW1lIjogIkhETCBDaG9sZXN0ZXJvbCIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMi0wMVQwOTowMDowMCIsIDU2LjAsIG51bGwsIG51bGwsICIiLCAiNTYiXV19LCB7ImtleSI6ICJuZXc6aGRsLW1vbGFyIiwgIm5hbWUiOiAiSERMIENob2xlc3Rlcm9sIiwgInVuaXQiOiAibW1vbC9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMi0wMlQwOTowMDowMCIsIDEuNCwgbnVsbCwgbnVsbCwgIiIsICIxLjQiXV19LCB7ImtleSI6ICJuZXc6Y29kZSIsICJuYW1lIjogIkJldGEgbWFkZSB0aGluZyIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAibG9pbmMiOiAiOTk5OS0xIiwgInB0cyI6IFtbIjIwMjYtMDItMDNUMDk6MDA6MDAiLCAzLjEsIG51bGwsIG51bGwsICIiLCAiMy4xIl1dfSwgeyJrZXkiOiAibmV3Om90aGVyLWNvZGUiLCAibmFtZSI6ICJHYW1tYSBtYWRlIHRoaW5nIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJsb2luYyI6ICI5OTk5LTIiLCAicHRzIjogW1siMjAyNi0wMi0wNFQwOTowMDowMCIsIDMuMiwgbnVsbCwgbnVsbCwgIiIsICIzLjIiXV19LCB7ImtleSI6ICJuZXc6d3JpdHRlbiIsICJuYW1lIjogIlpvcmJpbiwgbGV2ZWwiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDVUMDk6MDA6MDAiLCA0LjEsIG51bGwsIG51bGwsICIiLCAiNC4xIl1dfSwgeyJrZXkiOiAibmV3OnRvbGQiLCAibmFtZSI6ICJGcmVlIE1hZGV1cGF6b2xvbmUiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDZUMDk6MDA6MDAiLCA3LjIsIG51bGwsIG51bGwsICIiLCAiNy4yIl1dfSwgeyJrZXkiOiAibmV3OnF1dXgiLCAibmFtZSI6ICJRdXV4IEEiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDdUMDk6MDA6MDAiLCA2LjEsIG51bGwsIG51bGwsICIiLCAiNi4xIl1dfSwgeyJrZXkiOiAibmV3OmNoZWNrZWQiLCAibmFtZSI6ICJRdXV4IEMiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDhUMDk6MDA6MDAiLCA2LjIsIG51bGwsIG51bGwsICIiLCAiNi4yIl1dfSwgeyJrZXkiOiAibmV3Om9uY2UiLCAibmFtZSI6ICJRdXV4IEIiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDlUMDk6MDA6MDAiLCA2LjMsIG51bGwsIG51bGwsICIiLCAiNi4zIl1dfSwgeyJrZXkiOiAibmV3OnNpbWlsYXIiLCAibmFtZSI6ICJab3JiaW5uIGxldmVsIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAyLTEwVDA5OjAwOjAwIiwgNC4zLCBudWxsLCBudWxsLCAiIiwgIjQuMyJdXX1dfQ=="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "sanguity",
+   "data": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up",
+    "events": [],
+    "details": {},
+    "costs": [],
+    "labs": [
+     {
+      "key": "new:hdl",
+      "name": "HDL Cholesterol",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-02-01T09:00:00",
+        56.0,
+        null,
+        null,
+        "",
+        "56"
+       ]
+      ]
+     },
+     {
+      "key": "new:hdl-molar",
+      "name": "HDL Cholesterol",
+      "unit": "mmol/L",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-02-02T09:00:00",
+        1.4,
+        null,
+        null,
+        "",
+        "1.4"
+       ]
+      ]
+     },
+     {
+      "key": "new:code",
+      "name": "Beta made thing",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "9999-1",
+      "pts": [
+       [
+        "2026-02-03T09:00:00",
+        3.1,
+        null,
+        null,
+        "",
+        "3.1"
+       ]
+      ]
+     },
+     {
+      "key": "new:other-code",
+      "name": "Gamma made thing",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "9999-2",
+      "pts": [
+       [
+        "2026-02-04T09:00:00",
+        3.2,
+        null,
+        null,
+        "",
+        "3.2"
+       ]
+      ]
+     },
+     {
+      "key": "new:written",
+      "name": "Zorbin, level",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-02-05T09:00:00",
+        4.1,
+        null,
+        null,
+        "",
+        "4.1"
+       ]
+      ]
+     },
+     {
+      "key": "new:told",
+      "name": "Free Madeupazolone",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-02-06T09:00:00",
+        7.2,
+        null,
+        null,
+        "",
+        "7.2"
+       ]
+      ]
+     },
+     {
+      "key": "new:quux",
+      "name": "Quux A",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-02-07T09:00:00",
+        6.1,
+        null,
+        null,
+        "",
+        "6.1"
+       ]
+      ]
+     },
+     {
+      "key": "new:checked",
+      "name": "Quux C",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-02-08T09:00:00",
+        6.2,
+        null,
+        null,
+        "",
+        "6.2"
+       ]
+      ]
+     },
+     {
+      "key": "new:once",
+      "name": "Quux B",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-02-09T09:00:00",
+        6.3,
+        null,
+        null,
+        "",
+        "6.3"
+       ]
+      ]
+     },
+     {
+      "key": "new:similar",
+      "name": "Zorbinn level",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-02-10T09:00:00",
+        4.3,
+        null,
+        null,
+        "",
+        "4.3"
+       ]
+      ]
+     }
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "data.json"
+   ],
+   "people": null
+  },
+  "answers": {
+   "labs": {
+    "s:6": "Vexin",
+    "s:7": "Vexin"
+   }
+  },
+  "plan": {
+   "labmap": {
+    "listed": [
+     {
+      "ref": "s:2",
+      "name": "Beta made thing",
+      "unit": "mg/dL",
+      "loinc": "9999-1",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Alpha made thing",
+        "unit": "mg/dL",
+        "reason": "same LOINC code",
+        "sure": true
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:3",
+      "name": "Gamma made thing",
+      "unit": "mg/dL",
+      "loinc": "9999-2",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:4",
+      "name": "Zorbin, level",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Zorbin level",
+        "unit": "mg/dL",
+        "reason": "same name written another way, same unit",
+        "sure": true
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:5",
+      "name": "Free Madeupazolone",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:6",
+      "name": "Quux A",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:7",
+      "name": "Quux C",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:8",
+      "name": "Quux B",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:9",
+      "name": "Zorbinn level",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Zorbin level",
+        "unit": "mg/dL",
+        "reason": "similar name, same unit",
+        "sure": false
+       }
+      ],
+      "before": null
+     }
+    ],
+    "auto": {
+     "s:0": "HDL"
+    },
+    "ids": {},
+    "targets": [
+     {
+      "name": "Alpha made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Ferritin",
+      "unit": "ng/mL"
+     },
+     {
+      "name": "Glucose",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Glucose (urine)",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "HDL",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL"
+     },
+     {
+      "name": "Made titer",
+      "unit": ""
+     },
+     {
+      "name": "Madeupazolone",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Vexin",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbin level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "labs": {
+    "listed": [
+     {
+      "ref": "s:2",
+      "name": "Beta made thing",
+      "unit": "mg/dL",
+      "loinc": "9999-1",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Alpha made thing",
+        "unit": "mg/dL",
+        "reason": "same LOINC code",
+        "sure": true
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:3",
+      "name": "Gamma made thing",
+      "unit": "mg/dL",
+      "loinc": "9999-2",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:4",
+      "name": "Zorbin, level",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Zorbin level",
+        "unit": "mg/dL",
+        "reason": "same name written another way, same unit",
+        "sure": true
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:5",
+      "name": "Free Madeupazolone",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:6",
+      "name": "Quux A",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:7",
+      "name": "Quux C",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:8",
+      "name": "Quux B",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:9",
+      "name": "Zorbinn level",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Zorbin level",
+        "unit": "mg/dL",
+        "reason": "similar name, same unit",
+        "sure": false
+       }
+      ],
+      "before": null
+     }
+    ],
+    "auto": {
+     "s:0": "HDL"
+    },
+    "ids": {},
+    "targets": [
+     {
+      "name": "Alpha made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Ferritin",
+      "unit": "ng/mL"
+     },
+     {
+      "name": "Glucose",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Glucose (urine)",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "HDL",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL"
+     },
+     {
+      "name": "Made titer",
+      "unit": ""
+     },
+     {
+      "name": "Madeupazolone",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Vexin",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbin level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 10,
+     "results": 10,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-02-01",
+     "to": "2026-02-10"
+    },
+    "samples": {
+     "events": {},
+     "results": [
+      {
+       "t": "2026-02-10T09:00:00",
+       "name": "Zorbinn level",
+       "value": "4.3",
+       "unit": "mg/dL"
+      },
+      {
+       "t": "2026-02-09T09:00:00",
+       "name": "Quux B",
+       "value": "6.3",
+       "unit": "mg/dL"
+      },
+      {
+       "t": "2026-02-08T09:00:00",
+       "name": "Quux C",
+       "value": "6.2",
+       "unit": "mg/dL"
+      }
+     ],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 10,
+     "results": 10
+    },
+    "new": true,
+    "possible": [],
+    "labs": [
+     {
+      "ref": "s:2",
+      "name": "Beta made thing",
+      "unit": "mg/dL",
+      "loinc": "9999-1",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Alpha made thing",
+        "unit": "mg/dL",
+        "reason": "same LOINC code",
+        "sure": true
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:3",
+      "name": "Gamma made thing",
+      "unit": "mg/dL",
+      "loinc": "9999-2",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:4",
+      "name": "Zorbin, level",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Zorbin level",
+        "unit": "mg/dL",
+        "reason": "same name written another way, same unit",
+        "sure": true
+       }
+      ],
+      "before": null
+     },
+     {
+      "ref": "s:5",
+      "name": "Free Madeupazolone",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:6",
+      "name": "Quux A",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:7",
+      "name": "Quux C",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:8",
+      "name": "Quux B",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     },
+     {
+      "ref": "s:9",
+      "name": "Zorbinn level",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [
+       {
+        "name": "Zorbin level",
+        "unit": "mg/dL",
+        "reason": "similar name, same unit",
+        "sure": false
+       }
+      ],
+      "before": null
+     }
+    ],
+    "lab_targets": [
+     {
+      "name": "Alpha made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Ferritin",
+      "unit": "ng/mL"
+     },
+     {
+      "name": "Glucose",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Glucose (urine)",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "HDL",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL"
+     },
+     {
+      "name": "Made titer",
+      "unit": ""
+     },
+     {
+      "name": "Madeupazolone",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Vexin",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbin level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {
+     "s:0": "HDL",
+     "s:6": "Vexin",
+     "s:7": "Vexin"
+    },
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ },
+ {
+  "rows": {
+   "activity": [
+    {
+     "id": 1,
+     "at": 1794744000,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 10,
+       "results": 11,
+       "documents": 0
+      },
+      "job": 1,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    },
+    {
+     "id": 2,
+     "at": 1794744060,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 3,
+       "results": 3,
+       "documents": 0
+      },
+      "job": 2,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 3,
+       "other": 0
+      },
+      "kept": 0
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    },
+    {
+     "id": 3,
+     "at": 1794744120,
+     "profile_id": 1,
+     "actor_id": 1,
+     "actor": "recorder",
+     "action": "import",
+     "detail": {
+      "importer": "sanguity",
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 10,
+       "results": 10,
+       "documents": 0
+      },
+      "job": 3,
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "kept": 0,
+      "labs": {
+       "matched": 3,
+       "remembered": 2
+      }
+     },
+     "ip": null,
+     "session_id": null,
+     "item": null
+    }
+   ],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1794744000,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1794744060,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1794744120,
+     "origin": "upload",
+     "format": "sanguity",
+     "meta": {
+      "built": "2026-11-01T00:00:00+00:00",
+      "source": "made up"
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 10,
+       "results": 11,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-01-05",
+       "to": "2026-01-14"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {},
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 1,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": 1794744000,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "upload_id": 2,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 3,
+       "results": 3,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-01-05",
+       "to": "2026-01-09"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 3,
+       "other": 0
+      },
+      "held_by": {
+       "1": {
+        "results": 1
+       }
+      },
+      "lab_names": {
+       "matched": 0,
+       "remembered": 0
+      }
+     },
+     "import_id": 2,
+     "created": 1794744060,
+     "started": 1794744060,
+     "finished": 1794744060,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "upload_id": 3,
+     "created_by": 1,
+     "state": "done",
+     "stage": null,
+     "importer": "sanguity",
+     "message": null,
+     "warnings": [],
+     "summary": {
+      "counts": {
+       "events": 0,
+       "kinds": {},
+       "series": 10,
+       "results": 10,
+       "documents": 0
+      },
+      "range": {
+       "from": "2026-02-01",
+       "to": "2026-02-10"
+      },
+      "skipped": {
+       "events": 0,
+       "kinds": {},
+       "results": 0,
+       "other": 0
+      },
+      "held_by": {},
+      "lab_names": {
+       "matched": 3,
+       "remembered": 2
+      }
+     },
+     "import_id": 3,
+     "created": 1794744120,
+     "started": 1794744120,
+     "finished": 1794744120,
+     "confirmed_by": 1,
+     "keep": null,
+     "labs": {
+      "s:6": "Vexin",
+      "s:7": "Vexin"
+     },
+     "same": null,
+     "aside": null,
+     "units": null
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "upload_id": 4,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "sanguity",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744180,
+     "started": 1794744180,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [
+    {
+     "id": 1,
+     "lookup": "b1d3b169e2df1d7917699cb3e1c33427",
+     "importer": "sanguity",
+     "source": {
+      "name": "Quux A",
+      "unit": "mg/dL",
+      "loinc": ""
+     },
+     "target": "Vexin",
+     "created_by": 1,
+     "created_name": "recorder",
+     "created": 1794744120,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "import_id": 3,
+     "used": null,
+     "checked": 1794744120,
+     "profile_id": 1
+    },
+    {
+     "id": 2,
+     "lookup": "93e8f9d73b9ca52d99fce26828689a90",
+     "importer": "sanguity",
+     "source": {
+      "name": "Quux C",
+      "unit": "mg/dL",
+      "loinc": ""
+     },
+     "target": "Vexin",
+     "created_by": 1,
+     "created_name": "recorder",
+     "created": 1794744120,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "import_id": 3,
+     "used": null,
+     "checked": null,
+     "profile_id": 1
+    }
+   ],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 3,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-01-05T09:00:00",
+      13.0,
+      null,
+      null,
+      "",
+      "13"
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-01-05T09:00:00",
+      40.0,
+      null,
+      null,
+      "",
+      "40"
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 3,
+     "body": [
+      "2026-01-06T09:00:00",
+      100.0,
+      null,
+      null,
+      "",
+      "100"
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 4,
+     "body": [
+      "2026-01-07T09:00:00",
+      50.0,
+      null,
+      null,
+      "",
+      "50"
+     ]
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 6,
+     "body": [
+      "2026-01-10T09:00:00",
+      55.0,
+      null,
+      null,
+      "",
+      "55"
+     ]
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 7,
+     "body": [
+      "2026-01-11T09:00:00",
+      3.0,
+      null,
+      null,
+      "",
+      "3"
+     ]
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 8,
+     "body": [
+      "2026-01-12T09:00:00",
+      4.0,
+      null,
+      null,
+      "",
+      "4"
+     ]
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 9,
+     "body": [
+      "2026-01-13T09:00:00",
+      6.0,
+      null,
+      null,
+      "",
+      "6"
+     ]
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 10,
+     "body": [
+      "2026-01-14T09:00:00",
+      7.0,
+      null,
+      null,
+      "",
+      "7"
+     ]
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 2,
+     "series_id": 11,
+     "body": [
+      "2026-01-05T09:00:00",
+      40.0,
+      null,
+      null,
+      "",
+      "40"
+     ]
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 2,
+     "series_id": 12,
+     "body": [
+      "2026-01-06T09:00:00",
+      100.0,
+      null,
+      null,
+      "",
+      "100"
+     ]
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 2,
+     "series_id": 13,
+     "body": [
+      "2026-01-09T09:00:00",
+      8.1,
+      null,
+      null,
+      "",
+      "8.1"
+     ]
+    },
+    {
+     "id": 13,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 14,
+     "body": [
+      "2026-02-01T09:00:00",
+      56.0,
+      null,
+      null,
+      "",
+      "56"
+     ]
+    },
+    {
+     "id": 14,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 15,
+     "body": [
+      "2026-02-02T09:00:00",
+      1.4,
+      null,
+      null,
+      "",
+      "1.4"
+     ]
+    },
+    {
+     "id": 15,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 16,
+     "body": [
+      "2026-02-03T09:00:00",
+      3.1,
+      null,
+      null,
+      "",
+      "3.1"
+     ]
+    },
+    {
+     "id": 16,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 17,
+     "body": [
+      "2026-02-04T09:00:00",
+      3.2,
+      null,
+      null,
+      "",
+      "3.2"
+     ]
+    },
+    {
+     "id": 17,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 18,
+     "body": [
+      "2026-02-05T09:00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1"
+     ]
+    },
+    {
+     "id": 18,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 19,
+     "body": [
+      "2026-02-06T09:00:00",
+      7.2,
+      null,
+      null,
+      "",
+      "7.2"
+     ]
+    },
+    {
+     "id": 19,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 20,
+     "body": [
+      "2026-02-07T09:00:00",
+      6.1,
+      null,
+      null,
+      "",
+      "6.1"
+     ]
+    },
+    {
+     "id": 20,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 21,
+     "body": [
+      "2026-02-08T09:00:00",
+      6.2,
+      null,
+      null,
+      "",
+      "6.2"
+     ]
+    },
+    {
+     "id": 21,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 22,
+     "body": [
+      "2026-02-09T09:00:00",
+      6.3,
+      null,
+      null,
+      "",
+      "6.3"
+     ]
+    },
+    {
+     "id": 22,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 23,
+     "body": [
+      "2026-02-10T09:00:00",
+      4.3,
+      null,
+      null,
+      "",
+      "4.3"
+     ]
+    }
+   ],
+   "same_results": [],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:hgb",
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "4ff81cadc4e88c5f5ba56de208527796"
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:ferritin",
+      "name": "Ferritin",
+      "unit": "ng/mL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "743aba36bae0ac5244f4635b90c9be15"
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:glucose",
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "20b0fd6a50c2c5bfbecd30a1f61f1e2b"
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:urine",
+      "name": "Glucose (urine)",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "5d0a9f7f9536e67387e3093a2081890b"
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:titer",
+      "name": "Made titer",
+      "unit": "",
+      "panel": "Made panel",
+      "txt": [
+       [
+        "2026-01-08T09:00:00",
+        "7,5"
+       ],
+       [
+        "2026-01-09T09:00:00",
+        "8,0"
+       ]
+      ],
+      "n": 0
+     },
+     "key_hash": "3251e8b0db5507ac91844b9fc9cb24ff"
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:hdl",
+      "name": "HDL",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "2085-9",
+      "n": 1
+     },
+     "key_hash": "8712100bbbc3866b89d1f219a0f88459"
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:alpha",
+      "name": "Alpha made thing",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "9999-1",
+      "n": 1
+     },
+     "key_hash": "86e7b0734297b2f5b2a2ff3306754be9"
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:zorbin",
+      "name": "Zorbin level",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "59062110a3f895ff9c89ef6a456b54ed"
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:vex",
+      "name": "Vexin",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "34884312b9c5cfba8b2ea9d22c6b1565"
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "key": "made:zolone",
+      "name": "Madeupazolone",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "e2325e55d3610b0e6c67e60aaee8ce23"
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "key": "loinc:2276-4",
+      "name": "Ferritin",
+      "unit": "ug/L",
+      "panel": "Made panel",
+      "loinc": "2276-4",
+      "n": 1
+     },
+     "key_hash": "2faeca4748dfa35a3c0032a410d2f293"
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "key": "made:urine",
+      "name": "Glucose (urine)",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "5d0a9f7f9536e67387e3093a2081890b"
+    },
+    {
+     "id": 13,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "key": "made:titer",
+      "name": "Made titer",
+      "unit": "",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "3251e8b0db5507ac91844b9fc9cb24ff"
+    },
+    {
+     "id": 14,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "key": "new:hdl",
+      "name": "HDL",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "reported": "HDL Cholesterol",
+      "n": 1
+     },
+     "key_hash": "a051285adea132efef56ff56994171d7"
+    },
+    {
+     "id": 15,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "key": "new:hdl-molar",
+      "name": "HDL Cholesterol",
+      "unit": "mmol/L",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "2fe51295734de573438a541b36d5d0b0"
+    },
+    {
+     "id": 16,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "key": "new:code",
+      "name": "Beta made thing",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "9999-1",
+      "n": 1
+     },
+     "key_hash": "4ef7b9edcd6a805b7f2f2e0e438929e3"
+    },
+    {
+     "id": 17,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "key": "new:other-code",
+      "name": "Gamma made thing",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "loinc": "9999-2",
+      "n": 1
+     },
+     "key_hash": "8952f717337a95d1ac6255738761eec3"
+    },
+    {
+     "id": 18,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "key": "new:written",
+      "name": "Zorbin, level",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "b649c9bc5705bba08c5b3fbfe96f6894"
+    },
+    {
+     "id": 19,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "key": "new:told",
+      "name": "Free Madeupazolone",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "e89ddb44eb4b411b34c4ecea38c099da"
+    },
+    {
+     "id": 20,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "key": "new:quux",
+      "name": "Vexin",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "reported": "Quux A",
+      "n": 1
+     },
+     "key_hash": "8c31820c9a777c84a0870aed10b75ac6"
+    },
+    {
+     "id": 21,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "key": "new:checked",
+      "name": "Vexin",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "reported": "Quux C",
+      "n": 1
+     },
+     "key_hash": "a1d2fa91aced59cd1e312b49f93ac447"
+    },
+    {
+     "id": 22,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "key": "new:once",
+      "name": "Quux B",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "cdfc8648b1c98d72660966458a572ae2"
+    },
+    {
+     "id": 23,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "key": "new:similar",
+      "name": "Zorbinn level",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "n": 1
+     },
+     "key_hash": "8056ae45b91b7dffe61b6eb14597a494"
+    }
+   ],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1629,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "data.json",
+       "n": 1629
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "created": 1794744060,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 843,
+     "manifest": [
+      {
+       "f": "fc91baefae179bf759340f6cf6c1f981",
+       "p": "data.json",
+       "n": 843
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "created": 1794744120,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 1642,
+     "manifest": [
+      {
+       "f": "86399207685d2578acfb210bd6c8fb4e",
+       "p": "data.json",
+       "n": 1642
+      }
+     ],
+     "put_back": 0
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "created": 1794744180,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 543,
+     "manifest": [
+      {
+       "f": "8ebaf773db33ba0340aa0fc184226ec1",
+       "p": "data.json",
+       "n": 543
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibWFkZTpoZ2IiLCAibmFtZSI6ICJIZW1vZ2xvYmluIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCAxMy4wLCBudWxsLCBudWxsLCAiIiwgIjEzIl1dfSwgeyJrZXkiOiAibWFkZTpmZXJyaXRpbiIsICJuYW1lIjogIkZlcnJpdGluIiwgInVuaXQiOiAibmcvbUwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA1VDA5OjAwOjAwIiwgNDAuMCwgbnVsbCwgbnVsbCwgIiIsICI0MCJdXX0sIHsia2V5IjogIm1hZGU6Z2x1Y29zZSIsICJuYW1lIjogIkdsdWNvc2UiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMDZUMDk6MDA6MDAiLCAxMDAuMCwgbnVsbCwgbnVsbCwgIiIsICIxMDAiXV19LCB7ImtleSI6ICJtYWRlOnVyaW5lIiwgIm5hbWUiOiAiR2x1Y29zZSAodXJpbmUpIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA3VDA5OjAwOjAwIiwgNTAuMCwgbnVsbCwgbnVsbCwgIiIsICI1MCJdXX0sIHsia2V5IjogIm1hZGU6dGl0ZXIiLCAibmFtZSI6ICJNYWRlIHRpdGVyIiwgInVuaXQiOiAiIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW10sICJ0eHQiOiBbWyIyMDI2LTAxLTA4VDA5OjAwOjAwIiwgIjcsNSJdLCBbIjIwMjYtMDEtMDlUMDk6MDA6MDAiLCAiOCwwIl1dfSwgeyJrZXkiOiAibWFkZTpoZGwiLCAibmFtZSI6ICJIREwiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgImxvaW5jIjogIjIwODUtOSIsICJwdHMiOiBbWyIyMDI2LTAxLTEwVDA5OjAwOjAwIiwgNTUuMCwgbnVsbCwgbnVsbCwgIiIsICI1NSJdXX0sIHsia2V5IjogIm1hZGU6YWxwaGEiLCAibmFtZSI6ICJBbHBoYSBtYWRlIHRoaW5nIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJsb2luYyI6ICI5OTk5LTEiLCAicHRzIjogW1siMjAyNi0wMS0xMVQwOTowMDowMCIsIDMuMCwgbnVsbCwgbnVsbCwgIiIsICIzIl1dfSwgeyJrZXkiOiAibWFkZTp6b3JiaW4iLCAibmFtZSI6ICJab3JiaW4gbGV2ZWwiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMTJUMDk6MDA6MDAiLCA0LjAsIG51bGwsIG51bGwsICIiLCAiNCJdXX0sIHsia2V5IjogIm1hZGU6dmV4IiwgIm5hbWUiOiAiVmV4aW4iLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMTNUMDk6MDA6MDAiLCA2LjAsIG51bGwsIG51bGwsICIiLCAiNiJdXX0sIHsia2V5IjogIm1hZGU6em9sb25lIiwgIm5hbWUiOiAiTWFkZXVwYXpvbG9uZSIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0xNFQwOTowMDowMCIsIDcuMCwgbnVsbCwgbnVsbCwgIiIsICI3Il1dfV19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/2/fc91baefae179bf759340f6cf6c1f981",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibG9pbmM6NzE4LTciLCAibmFtZSI6ICJIZW1vZ2xvYmluIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgImxvaW5jIjogIjcxOC03IiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCAxMy4wLCBudWxsLCBudWxsLCAiIiwgIjEzIl1dfSwgeyJrZXkiOiAibG9pbmM6MjI3Ni00IiwgIm5hbWUiOiAiRmVycml0aW4iLCAidW5pdCI6ICJ1Zy9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAibG9pbmMiOiAiMjI3Ni00IiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCA0MC4wLCBudWxsLCBudWxsLCAiIiwgIjQwIl1dfSwgeyJrZXkiOiAibWFkZTp1cmluZSIsICJuYW1lIjogIkdsdWNvc2UgKHVyaW5lKSIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0wN1QwOTowMDowMCIsIDUwLjAsIG51bGwsIG51bGwsICIiLCAiNTAiXSwgWyIyMDI2LTAxLTA2VDA5OjAwOjAwIiwgMTAwLjAsIG51bGwsIG51bGwsICIiLCAiMTAwIl1dfSwgeyJrZXkiOiAibWFkZTp0aXRlciIsICJuYW1lIjogIk1hZGUgdGl0ZXIiLCAidW5pdCI6ICIiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA4VDA5OjAwOjAwIiwgNy41LCBudWxsLCBudWxsLCAiIiwgIjcuNSJdLCBbIjIwMjYtMDEtMDlUMDk6MDA6MDAiLCA4LjEsIG51bGwsIG51bGwsICIiLCAiOC4xIl1dfV19"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/3/86399207685d2578acfb210bd6c8fb4e",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibmV3OmhkbCIsICJuYW1lIjogIkhETCBDaG9sZXN0ZXJvbCIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMi0wMVQwOTowMDowMCIsIDU2LjAsIG51bGwsIG51bGwsICIiLCAiNTYiXV19LCB7ImtleSI6ICJuZXc6aGRsLW1vbGFyIiwgIm5hbWUiOiAiSERMIENob2xlc3Rlcm9sIiwgInVuaXQiOiAibW1vbC9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMi0wMlQwOTowMDowMCIsIDEuNCwgbnVsbCwgbnVsbCwgIiIsICIxLjQiXV19LCB7ImtleSI6ICJuZXc6Y29kZSIsICJuYW1lIjogIkJldGEgbWFkZSB0aGluZyIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAibG9pbmMiOiAiOTk5OS0xIiwgInB0cyI6IFtbIjIwMjYtMDItMDNUMDk6MDA6MDAiLCAzLjEsIG51bGwsIG51bGwsICIiLCAiMy4xIl1dfSwgeyJrZXkiOiAibmV3Om90aGVyLWNvZGUiLCAibmFtZSI6ICJHYW1tYSBtYWRlIHRoaW5nIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJsb2luYyI6ICI5OTk5LTIiLCAicHRzIjogW1siMjAyNi0wMi0wNFQwOTowMDowMCIsIDMuMiwgbnVsbCwgbnVsbCwgIiIsICIzLjIiXV19LCB7ImtleSI6ICJuZXc6d3JpdHRlbiIsICJuYW1lIjogIlpvcmJpbiwgbGV2ZWwiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDVUMDk6MDA6MDAiLCA0LjEsIG51bGwsIG51bGwsICIiLCAiNC4xIl1dfSwgeyJrZXkiOiAibmV3OnRvbGQiLCAibmFtZSI6ICJGcmVlIE1hZGV1cGF6b2xvbmUiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDZUMDk6MDA6MDAiLCA3LjIsIG51bGwsIG51bGwsICIiLCAiNy4yIl1dfSwgeyJrZXkiOiAibmV3OnF1dXgiLCAibmFtZSI6ICJRdXV4IEEiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDdUMDk6MDA6MDAiLCA2LjEsIG51bGwsIG51bGwsICIiLCAiNi4xIl1dfSwgeyJrZXkiOiAibmV3OmNoZWNrZWQiLCAibmFtZSI6ICJRdXV4IEMiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDhUMDk6MDA6MDAiLCA2LjIsIG51bGwsIG51bGwsICIiLCAiNi4yIl1dfSwgeyJrZXkiOiAibmV3Om9uY2UiLCAibmFtZSI6ICJRdXV4IEIiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDlUMDk6MDA6MDAiLCA2LjMsIG51bGwsIG51bGwsICIiLCAiNi4zIl1dfSwgeyJrZXkiOiAibmV3OnNpbWlsYXIiLCAibmFtZSI6ICJab3JiaW5uIGxldmVsIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAyLTEwVDA5OjAwOjAwIiwgNC4zLCBudWxsLCBudWxsLCAiIiwgIjQuMyJdXX1dfQ=="
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/4/8ebaf773db33ba0340aa0fc184226ec1",
+     "content": {
+      "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibGF0ZXI6cXV1eCIsICJuYW1lIjogIlF1dXggQSIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMy0wN1QwOTowMDowMCIsIDYuNCwgbnVsbCwgbnVsbCwgIiIsICI2LjQiXV19LCB7ImtleSI6ICJsYXRlcjpjaGVja2VkIiwgIm5hbWUiOiAiUXV1eCBDIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAzLTA4VDA5OjAwOjAwIiwgNi41LCBudWxsLCBudWxsLCAiIiwgIjYuNSJdXX0sIHsia2V5IjogImxhdGVyOm9uY2UiLCAibmFtZSI6ICJRdXV4IEIiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDMtMDlUMDk6MDA6MDAiLCA2LjYsIG51bGwsIG51bGwsICIiLCAiNi42Il1dfV19"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "sanguity",
+   "data": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up",
+    "events": [],
+    "details": {},
+    "costs": [],
+    "labs": [
+     {
+      "key": "later:quux",
+      "name": "Quux A",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-03-07T09:00:00",
+        6.4,
+        null,
+        null,
+        "",
+        "6.4"
+       ]
+      ]
+     },
+     {
+      "key": "later:checked",
+      "name": "Quux C",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-03-08T09:00:00",
+        6.5,
+        null,
+        null,
+        "",
+        "6.5"
+       ]
+      ]
+     },
+     {
+      "key": "later:once",
+      "name": "Quux B",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "pts": [
+       [
+        "2026-03-09T09:00:00",
+        6.6,
+        null,
+        null,
+        "",
+        "6.6"
+       ]
+      ]
+     }
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "data.json"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [
+     {
+      "ref": "s:0",
+      "name": "Quux A",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": {
+       "target": "Vexin"
+      }
+     },
+     {
+      "ref": "s:1",
+      "name": "Quux C",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null,
+      "check": {
+       "target": "Vexin"
+      }
+     }
+    ],
+    "auto": {
+     "s:0": "Vexin"
+    },
+    "ids": {
+     "s:0": 1
+    },
+    "targets": [
+     {
+      "name": "Alpha made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Beta made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Ferritin",
+      "unit": "ng/mL"
+     },
+     {
+      "name": "Free Madeupazolone",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Gamma made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Glucose",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Glucose (urine)",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "HDL",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": "mmol/L"
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL"
+     },
+     {
+      "name": "Made titer",
+      "unit": ""
+     },
+     {
+      "name": "Madeupazolone",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Quux B",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Vexin",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbin level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbin, level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbinn level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "labs": {
+    "listed": [
+     {
+      "ref": "s:0",
+      "name": "Quux A",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": {
+       "target": "Vexin"
+      }
+     },
+     {
+      "ref": "s:1",
+      "name": "Quux C",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null,
+      "check": {
+       "target": "Vexin"
+      }
+     }
+    ],
+    "auto": {
+     "s:0": "Vexin"
+    },
+    "ids": {
+     "s:0": 1
+    },
+    "targets": [
+     {
+      "name": "Alpha made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Beta made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Ferritin",
+      "unit": "ng/mL"
+     },
+     {
+      "name": "Free Madeupazolone",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Gamma made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Glucose",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Glucose (urine)",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "HDL",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": "mmol/L"
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL"
+     },
+     {
+      "name": "Made titer",
+      "unit": ""
+     },
+     {
+      "name": "Madeupazolone",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Quux B",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Vexin",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbin level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbin, level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbinn level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 3,
+     "results": 3,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-07",
+     "to": "2026-03-09"
+    },
+    "samples": {
+     "events": {},
+     "results": [
+      {
+       "t": "2026-03-09T09:00:00",
+       "name": "Quux B",
+       "value": "6.6",
+       "unit": "mg/dL"
+      },
+      {
+       "t": "2026-03-08T09:00:00",
+       "name": "Quux C",
+       "value": "6.5",
+       "unit": "mg/dL"
+      },
+      {
+       "t": "2026-03-07T09:00:00",
+       "name": "Vexin",
+       "value": "6.4",
+       "unit": "mg/dL"
+      }
+     ],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 0,
+     "kinds": {},
+     "series": 3,
+     "results": 3
+    },
+    "new": true,
+    "possible": [],
+    "labs": [
+     {
+      "ref": "s:0",
+      "name": "Quux A",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": {
+       "target": "Vexin"
+      }
+     },
+     {
+      "ref": "s:1",
+      "name": "Quux C",
+      "unit": "mg/dL",
+      "loinc": "",
+      "n": 1,
+      "suggestions": [],
+      "before": null,
+      "check": {
+       "target": "Vexin"
+      }
+     }
+    ],
+    "lab_targets": [
+     {
+      "name": "Alpha made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Beta made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Ferritin",
+      "unit": "ng/mL"
+     },
+     {
+      "name": "Free Madeupazolone",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Gamma made thing",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Glucose",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Glucose (urine)",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "HDL",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": "mmol/L"
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL"
+     },
+     {
+      "name": "Made titer",
+      "unit": ""
+     },
+     {
+      "name": "Madeupazolone",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Quux B",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Vexin",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbin level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbin, level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Zorbinn level",
+      "unit": "mg/dL"
+     },
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {
+     "s:0": "Vexin"
+    },
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

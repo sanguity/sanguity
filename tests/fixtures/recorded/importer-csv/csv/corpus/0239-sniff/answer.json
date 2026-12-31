@@ -1,0 +1,61 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-04-28T08:30:00Z",
+    "HGB",
+    "5.2 mg/dL",
+    "3,5",
+    ""
+   ],
+   [
+    "",
+    "Platelet Count",
+    "negativ",
+    "3.5",
+    "17,5"
+   ],
+   [
+    "12-01-2002",
+    "Platelet Count",
+    "negativ",
+    "10",
+    ""
+   ],
+   [
+    "2003-08-13",
+    "Creatinine",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

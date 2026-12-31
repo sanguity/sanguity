@@ -1,0 +1,316 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "payments-ofx",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 8,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "payments-ofx",
+   "meta": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-01",
+       "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "Checking \u20264471",
+       "memo": "October rent",
+       "est": false,
+       "key": "payments-ofx:h:5d7abd5c50e8fff3"
+      },
+      {
+       "d": "2026-10-02",
+       "payee": "LAKESIDE CLINIC (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "Checking \u20264471",
+       "memo": "Copay",
+       "est": false,
+       "key": "payments-ofx:h:8361af6fb7eb6ae6"
+      },
+      {
+       "d": "2026-10-03",
+       "payee": "SUNRISE OPTICAL (FICTIONAL)",
+       "group": "Vision",
+       "amount": 18.4,
+       "account": "Card \u20260921",
+       "memo": "Contact lenses",
+       "est": false,
+       "key": "payments-ofx:h:39857119f40452d9"
+      },
+      {
+       "d": "2026-10-05",
+       "payee": "HARBOR MARKET (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "Checking \u20264471",
+       "memo": "Groceries",
+       "est": false,
+       "key": "payments-ofx:h:a5a8295d294869e0"
+      },
+      {
+       "d": "2026-10-05",
+       "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+       "group": "Dental",
+       "amount": 95.0,
+       "account": "Checking \u20264471",
+       "memo": "Check 1042",
+       "est": false,
+       "key": "payments-ofx:h:e261484712e63240"
+      },
+      {
+       "d": "2026-10-25",
+       "payee": "CORNER PHARMACY & GIFTS (FICTIONAL)",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "Checking \u20264471",
+       "memo": "Prescription",
+       "est": false,
+       "key": "payments-ofx:h:89f0c0fb1dc5d135"
+      },
+      {
+       "d": "2026-11-03",
+       "payee": "CAF\u00c9 ROS\u00c9 (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 23.75,
+       "account": "Checking \u20264471",
+       "memo": "Lunch",
+       "est": false,
+       "key": "payments-ofx:h:3871fa5c8f52bc25"
+      },
+      {
+       "d": "2026-11-12",
+       "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+       "group": "Dental",
+       "amount": 30.0,
+       "account": "Card \u20260921",
+       "memo": "X-ray",
+       "est": false,
+       "key": "payments-ofx:h:036ac396d6a3ad9f"
+      }
+     ]
+    }
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "payments-ofx",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "payments": 8,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-10-01",
+     "to": "2026-11-12"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "files": [
+     "statement.ofx"
+    ],
+    "chosen": {
+     "read": 15,
+     "kept": 8
+    },
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [],
+ "same_results": [],
+ "series": [],
+ "settings": [
+  {
+   "id": 1,
+   "key": "costs.paymentChoices",
+   "profile_id": 1,
+   "user_id": null,
+   "value": null,
+   "sealed": {
+    "ofx": {
+     "whole": [
+      "861fd558e9186efc",
+      "cd15a427d16747ab"
+     ],
+     "words": [
+      "clinic",
+      "dental",
+      "pharmacy"
+     ],
+     "labels": [
+      "861fd558e9186efc Checking \u20264471",
+      "cd15a427d16747ab Card \u20260921"
+     ]
+    }
+   },
+   "changed": 1794744000,
+   "changed_by": 1
+  }
+ ],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "discarded",
+   "files": 1,
+   "bytes": 3066,
+   "manifest": null,
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": []
+}

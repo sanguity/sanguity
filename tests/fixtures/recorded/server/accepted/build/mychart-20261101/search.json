@@ -1,0 +1,182 @@
+{
+ "queries": [
+  {
+   "q": "a",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made-up",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "Made UP",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "a  made-up\npage",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "page",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "resume",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "R\u00c9SUM\u00c9",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "zoe",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "zoe lodz",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "naive facade",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "visit note",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "receipt pharmacy",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "nothing has this",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  },
+  {
+   "q": "made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up made-up ",
+   "events": [],
+   "texts": [],
+   "words": {
+    "events": [],
+    "documents": []
+   }
+  }
+ ],
+ "names": [
+  "Dr. Sam Okafor",
+  "Final",
+  "Office Visit",
+  "Avery Lin",
+  "Northfield General Hospital"
+ ],
+ "rules": [
+  {
+   "doc": "3xEaOz3yRa2pCAI4mnjNwg",
+   "matches": [
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    true,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false
+   ]
+  }
+ ],
+ "kept": [],
+ "suggested": []
+}

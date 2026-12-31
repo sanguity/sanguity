@@ -1,0 +1,597 @@
+{
+ "listing": [
+  {
+   "id": 1,
+   "med": "own:f0fe282bd4b49280",
+   "name": "Springol",
+   "times": [
+    "02:30",
+    "03:30"
+   ],
+   "amounts": [
+    {
+     "amount": 1.0,
+     "unit": "tablet"
+    },
+    {
+     "amount": 1.0,
+     "unit": "tablet"
+    }
+   ],
+   "days": [
+    "mo",
+    "tu",
+    "we",
+    "th",
+    "fr",
+    "sa",
+    "su"
+   ],
+   "from": "2026-03-01",
+   "until": null,
+   "tz": "America/New_York",
+   "asneeded": false,
+   "dose": null,
+   "answered": {
+    "latest": "2026-02-01",
+    "taken": [
+     {
+      "strength": "",
+      "stopped": null,
+      "end": null
+     }
+    ]
+   },
+   "on": true,
+   "paused": false,
+   "by": "recorder",
+   "at": 1772595000,
+   "changed": null,
+   "changed_by": null,
+   "rev": "b5b99689987bbcf5191c"
+  }
+ ],
+ "moments": [
+  {
+   "line": 1,
+   "day": "2026-03-01",
+   "time": "02:30",
+   "at": 1772350200.0,
+   "local": "2026-03-01T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-01",
+   "time": "03:30",
+   "at": 1772353800.0,
+   "local": "2026-03-01T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-02",
+   "time": "02:30",
+   "at": 1772436600.0,
+   "local": "2026-03-02T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-02",
+   "time": "03:30",
+   "at": 1772440200.0,
+   "local": "2026-03-02T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-03",
+   "time": "02:30",
+   "at": 1772523000.0,
+   "local": "2026-03-03T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-03",
+   "time": "03:30",
+   "at": 1772526600.0,
+   "local": "2026-03-03T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-04",
+   "time": "02:30",
+   "at": 1772609400.0,
+   "local": "2026-03-04T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-04",
+   "time": "03:30",
+   "at": 1772613000.0,
+   "local": "2026-03-04T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-05",
+   "time": "02:30",
+   "at": 1772695800.0,
+   "local": "2026-03-05T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-05",
+   "time": "03:30",
+   "at": 1772699400.0,
+   "local": "2026-03-05T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-06",
+   "time": "02:30",
+   "at": 1772782200.0,
+   "local": "2026-03-06T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-06",
+   "time": "03:30",
+   "at": 1772785800.0,
+   "local": "2026-03-06T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-07",
+   "time": "02:30",
+   "at": 1772868600.0,
+   "local": "2026-03-07T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-07",
+   "time": "03:30",
+   "at": 1772872200.0,
+   "local": "2026-03-07T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-08",
+   "time": "02:30",
+   "at": 1772955000.0,
+   "local": "2026-03-08T03:30:00-04:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-08",
+   "time": "03:30",
+   "at": 1772955000.0,
+   "local": "2026-03-08T03:30:00-04:00"
+  }
+ ],
+ "open": [
+  {
+   "line": 1,
+   "day": "2026-03-01",
+   "time": "02:30",
+   "at": 1772350200.0,
+   "local": "2026-03-01T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-01",
+   "time": "03:30",
+   "at": 1772353800.0,
+   "local": "2026-03-01T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-02",
+   "time": "02:30",
+   "at": 1772436600.0,
+   "local": "2026-03-02T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-02",
+   "time": "03:30",
+   "at": 1772440200.0,
+   "local": "2026-03-02T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-03",
+   "time": "02:30",
+   "at": 1772523000.0,
+   "local": "2026-03-03T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-03",
+   "time": "03:30",
+   "at": 1772526600.0,
+   "local": "2026-03-03T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-04",
+   "time": "02:30",
+   "at": 1772609400.0,
+   "local": "2026-03-04T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-04",
+   "time": "03:30",
+   "at": 1772613000.0,
+   "local": "2026-03-04T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-05",
+   "time": "02:30",
+   "at": 1772695800.0,
+   "local": "2026-03-05T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-05",
+   "time": "03:30",
+   "at": 1772699400.0,
+   "local": "2026-03-05T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-06",
+   "time": "02:30",
+   "at": 1772782200.0,
+   "local": "2026-03-06T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-06",
+   "time": "03:30",
+   "at": 1772785800.0,
+   "local": "2026-03-06T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-07",
+   "time": "02:30",
+   "at": 1772868600.0,
+   "local": "2026-03-07T02:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-07",
+   "time": "03:30",
+   "at": 1772872200.0,
+   "local": "2026-03-07T03:30:00-05:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-08",
+   "time": "02:30",
+   "at": 1772955000.0,
+   "local": "2026-03-08T03:30:00-04:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-03-08",
+   "time": "03:30",
+   "at": 1772955000.0,
+   "local": "2026-03-08T03:30:00-04:00"
+  }
+ ],
+ "sent": [
+  {
+   "id": 1,
+   "key": "doses:1:1772609400:1",
+   "user_id": 1,
+   "profile_id": 1,
+   "kind": "doses",
+   "state": "queued",
+   "tries": 0,
+   "next_at": 1772609400,
+   "created": 1772609400,
+   "sent": null,
+   "still": true
+  },
+  {
+   "id": 2,
+   "key": "doses:1:1772613000:1",
+   "user_id": 1,
+   "profile_id": 1,
+   "kind": "doses",
+   "state": "queued",
+   "tries": 0,
+   "next_at": 1772613000,
+   "created": 1772613000,
+   "sent": null,
+   "still": true
+  },
+  {
+   "id": 3,
+   "key": "doses:1:1772695800:1",
+   "user_id": 1,
+   "profile_id": 1,
+   "kind": "doses",
+   "state": "queued",
+   "tries": 0,
+   "next_at": 1772695800,
+   "created": 1772695800,
+   "sent": null,
+   "still": true
+  },
+  {
+   "id": 4,
+   "key": "doses:1:1772699400:1",
+   "user_id": 1,
+   "profile_id": 1,
+   "kind": "doses",
+   "state": "queued",
+   "tries": 0,
+   "next_at": 1772699400,
+   "created": 1772699400,
+   "sent": null,
+   "still": true
+  },
+  {
+   "id": 5,
+   "key": "doses:1:1772782200:1",
+   "user_id": 1,
+   "profile_id": 1,
+   "kind": "doses",
+   "state": "queued",
+   "tries": 0,
+   "next_at": 1772782200,
+   "created": 1772782200,
+   "sent": null,
+   "still": true
+  },
+  {
+   "id": 6,
+   "key": "doses:1:1772785800:1",
+   "user_id": 1,
+   "profile_id": 1,
+   "kind": "doses",
+   "state": "queued",
+   "tries": 0,
+   "next_at": 1772785800,
+   "created": 1772785800,
+   "sent": null,
+   "still": true
+  },
+  {
+   "id": 7,
+   "key": "doses:1:1772868600:1",
+   "user_id": 1,
+   "profile_id": 1,
+   "kind": "doses",
+   "state": "queued",
+   "tries": 0,
+   "next_at": 1772868600,
+   "created": 1772868600,
+   "sent": null,
+   "still": true
+  },
+  {
+   "id": 8,
+   "key": "doses:1:1772872200:1",
+   "user_id": 1,
+   "profile_id": 1,
+   "kind": "doses",
+   "state": "queued",
+   "tries": 0,
+   "next_at": 1772872200,
+   "created": 1772872200,
+   "sent": null,
+   "still": true
+  },
+  {
+   "id": 9,
+   "key": "doses:1:1772955000:1",
+   "user_id": 1,
+   "profile_id": 1,
+   "kind": "doses",
+   "state": "queued",
+   "tries": 0,
+   "next_at": 1772955000,
+   "created": 1772955000,
+   "sent": null,
+   "still": true
+  }
+ ],
+ "scheduled": {
+  "own:f0fe282bd4b49280": {
+   "2026-02-18": [],
+   "2026-02-19": [],
+   "2026-02-20": [],
+   "2026-02-21": [],
+   "2026-02-22": [],
+   "2026-02-23": [],
+   "2026-02-24": [],
+   "2026-02-25": [],
+   "2026-02-26": [],
+   "2026-02-27": [],
+   "2026-02-28": [],
+   "2026-03-01": [
+    [
+     "02:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "03:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-03-02": [
+    [
+     "02:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "03:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-03-03": [
+    [
+     "02:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "03:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-03-04": [
+    [
+     "02:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "03:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-03-05": [
+    [
+     "02:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "03:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-03-06": [
+    [
+     "02:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "03:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-03-07": [
+    [
+     "02:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "03:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-03-08": [
+    [
+     "02:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "03:30",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ]
+  }
+ },
+ "counts": {
+  "own:f0fe282bd4b49280": {
+   "scheduled": 16,
+   "taken": 0,
+   "late": 0,
+   "skipped": 0,
+   "other": 0
+  }
+ },
+ "supply": [
+  {
+   "key": "lisinopril",
+   "name": "Lisinopril 10 MG Oral Tablet",
+   "basis": "none",
+   "end": null,
+   "days_left": null,
+   "left": null,
+   "unit": null,
+   "fill": null,
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": "No fill in the records",
+   "remind": false,
+   "off": false
+  },
+  {
+   "key": "own:f0fe282bd4b49280",
+   "name": "Springol",
+   "basis": "none",
+   "end": null,
+   "days_left": null,
+   "left": null,
+   "unit": null,
+   "fill": null,
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": "No fill in the records",
+   "remind": false,
+   "off": false
+  }
+ ],
+ "remind_due": [],
+ "feed": {
+  "address": "api/profiles/1/calendar.ics?token=y2MyLLo0sUF7TUtVOZCmK1AvJdFZU1IoilUMNjqHtDM",
+  "minimal": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VTIMEZONE\r\nTZID:America/New_York\r\nBEGIN:DAYLIGHT\r\nDTSTART:20250309T020000\r\nTZOFFSETFROM:-0500\r\nTZOFFSETTO:-0400\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\r\nTZNAME:EDT\r\nEND:DAYLIGHT\r\nBEGIN:STANDARD\r\nDTSTART:20251102T020000\r\nTZOFFSETFROM:-0400\r\nTZOFFSETTO:-0500\r\nRRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU\r\nTZNAME:EST\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:4e2f39dbc3ebb59ad2b698099e22eb99@sanguity\r\nDTSTAMP:20260309T033000Z\r\nDTSTART;TZID=America/New_York:20260301T023000\r\nDTEND;TZID=America/New_York:20260301T024500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Medication\r\nDESCRIPTION:A reminder set in Sanguity. Details are in Sanguity: http://san\r\n guity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Medication\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:2491ed9f522ac45336a97e2a88788110@sanguity\r\nDTSTAMP:20260309T033000Z\r\nDTSTART;TZID=America/New_York:20260301T033000\r\nDTEND;TZID=America/New_York:20260301T034500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Medication\r\nDESCRIPTION:A reminder set in Sanguity. Details are in Sanguity: http://san\r\n guity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Medication\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "full": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity \u00b7 Fictional\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VTIMEZONE\r\nTZID:America/New_York\r\nBEGIN:DAYLIGHT\r\nDTSTART:20250309T020000\r\nTZOFFSETFROM:-0500\r\nTZOFFSETTO:-0400\r\nRRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\r\nTZNAME:EDT\r\nEND:DAYLIGHT\r\nBEGIN:STANDARD\r\nDTSTART:20251102T020000\r\nTZOFFSETFROM:-0400\r\nTZOFFSETTO:-0500\r\nRRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU\r\nTZNAME:EST\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nUID:4e2f39dbc3ebb59ad2b698099e22eb99@sanguity\r\nDTSTAMP:20260309T033000Z\r\nDTSTART;TZID=America/New_York:20260301T023000\r\nDTEND;TZID=America/New_York:20260301T024500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Springol \u00b7 1 tablet\r\nDESCRIPTION:A reminder set in Sanguity.\\nAmount: 1 tablet\\nOpen Sanguity: h\r\n ttp://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Springol \u00b7 1 tablet\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:2491ed9f522ac45336a97e2a88788110@sanguity\r\nDTSTAMP:20260309T033000Z\r\nDTSTART;TZID=America/New_York:20260301T033000\r\nDTEND;TZID=America/New_York:20260301T034500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Springol \u00b7 1 tablet\r\nDESCRIPTION:A reminder set in Sanguity.\\nAmount: 1 tablet\\nOpen Sanguity: h\r\n ttp://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Springol \u00b7 1 tablet\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+ }
+}

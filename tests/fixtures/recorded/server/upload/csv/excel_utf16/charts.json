@@ -1,0 +1,80 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "5db52f34b23f56e9af6f10837180",
+    "name": "Triglycerides",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1736942400000,
+      "day": "2025-01-15",
+      "value": 180.0,
+      "said": "180",
+      "low": null,
+      "high": 150.0,
+      "range_said": "< 150",
+      "flag": "high",
+      "place": null,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1737547200000,
+      "day": "2025-01-22",
+      "value": 140.0,
+      "said": "140",
+      "low": null,
+      "high": 150.0,
+      "range_said": "< 150",
+      "flag": null,
+      "place": null,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5db52f34b23f56e9af6f10837180"
+    ],
+    "recorded": "Triglycerides",
+    "code": "2571-8",
+    "labs": [
+     0
+    ],
+    "test": "Triglycerides"
+   }
+  ]
+ }
+]

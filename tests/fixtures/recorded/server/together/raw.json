@@ -1,0 +1,8952 @@
+{
+ "source": "mychart-20261101",
+ "upcoming": [
+  {
+   "t": "2036-12-05",
+   "title": "Nurse visit",
+   "who": "Jordan Pike, RN",
+   "where": "Lakeshore Oncology - Main",
+   "dx": "Z09 Follow-up",
+   "procs": [
+    "RN Visit follow-up"
+   ],
+   "key": "carespace:h:0cfd61315ac274da"
+  },
+  {
+   "t": "2099-01-15T10:00:00-06:00",
+   "title": "Follow-up visit",
+   "who": "Dr. Casey Rivera",
+   "where": "Maple Grove Clinic",
+   "dx": "",
+   "procs": [],
+   "key": "fhir:Encounter/enc-3",
+   "ver": {
+    "of": "2025-10-01"
+   }
+  },
+  {
+   "t": "2027-02-12T09:30:00-06:00",
+   "title": "Annual physical",
+   "who": "Dr. Priya Lindqvist",
+   "where": "Harbor View Clinic, Building B",
+   "dx": "Yearly check-up",
+   "procs": [],
+   "key": "fhir:Appointment/hv-ap-1",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   }
+  },
+  {
+   "t": "2026-12-01",
+   "title": "Doctor visit",
+   "who": "Dr. Avery Lin",
+   "where": "Riverbend Cancer Center",
+   "dx": "",
+   "procs": []
+  }
+ ],
+ "problems": [
+  {
+   "name": "Allergy: Sulfa drugs (Rash)",
+   "type": "Allergy",
+   "date": "2025-05-20",
+   "status": "Active",
+   "src": "",
+   "substance": "Sulfa drugs",
+   "reactions": [
+    "Rash"
+   ],
+   "key": "fhir:AllergyIntolerance/fict-allergy-5",
+   "ver": {
+    "of": "2025-06-02T08:00:00-07:00"
+   }
+  },
+  {
+   "name": "Prediabetes",
+   "type": "Diagnosis",
+   "date": "2025-05-20",
+   "status": "Active",
+   "src": "",
+   "key": "fhir:Condition/fict-cond-3",
+   "ver": {
+    "of": "2025-06-02T08:00:00-07:00"
+   }
+  },
+  {
+   "name": "Malignant neoplasm of breast",
+   "type": "Diagnosis",
+   "date": "2026-02-20",
+   "status": "Active",
+   "src": "Lakeshore Oncology Associates",
+   "key": "carespace:h:fcbbcfe1ec4083dc"
+  },
+  {
+   "name": "Iron deficiency anemia",
+   "type": "Diagnosis",
+   "date": "2026-03-02",
+   "status": "Active",
+   "src": "Lakeshore Oncology Associates",
+   "key": "carespace:h:3f306faa51786b2a"
+  },
+  {
+   "name": "Allergy: Penicillin G (Hives)",
+   "type": "Allergy",
+   "date": "2010-01-01",
+   "status": "Active",
+   "src": "Harbor View Clinic",
+   "substance": "Penicillin G",
+   "reactions": [
+    "Hives"
+   ],
+   "severity": "Moderate",
+   "criticality": "High",
+   "code": "7980",
+   "system": "RxNorm",
+   "key": "ccda:2.16.840.1.113883.19.5.77777.5^AL-PCN",
+   "ver": {
+    "source": "Harbor View Clinic",
+    "of": "2025-10-02"
+   }
+  },
+  {
+   "name": "Essential hypertension",
+   "type": "Problem",
+   "date": "2025-01-15",
+   "status": "Active",
+   "src": "Maple Grove Clinic",
+   "code": "38341003",
+   "system": "SNOMED CT",
+   "key": "ccda:2.16.840.1.113883.19.5.99999.40^PRB-4001",
+   "ver": {
+    "source": "Maple Grove Clinic",
+    "of": "2026-06-10"
+   }
+  },
+  {
+   "name": "Iron deficiency anemia, unspecified",
+   "type": "Diagnosis",
+   "date": "2026-03-02",
+   "status": "Resolved",
+   "src": "Maple Grove Clinic",
+   "code": "D50.9",
+   "system": "ICD-10-CM",
+   "key": "ccda:h:bcaf5271ef856cf0"
+  },
+  {
+   "name": "Allergy: Penicillin G (Hives)",
+   "type": "Allergy",
+   "date": "2010-01-01",
+   "status": "Active",
+   "src": "Maple Grove Clinic",
+   "substance": "Penicillin G",
+   "reactions": [
+    "Hives"
+   ],
+   "code": "7980",
+   "system": "RxNorm",
+   "key": "ccda:h:289d80756076a7f4"
+  },
+  {
+   "name": "Low sodium (hyponatremia)",
+   "type": "Diagnosis",
+   "date": "2026-08-14",
+   "status": "Active",
+   "src": "Riverbend Health",
+   "code": "E87.1",
+   "system": "ICD-10-CM",
+   "key": "ccda:h:c65b527804c43415"
+  },
+  {
+   "name": "Seasonal allergic rhinitis",
+   "type": "Diagnosis",
+   "date": "2023-04-02",
+   "status": "Active",
+   "src": "",
+   "key": "fhir:Condition/E5F6",
+   "ver": {
+    "of": "2024-10-01"
+   }
+  },
+  {
+   "name": "Allergy: Penicillin (Hives, Itching)",
+   "type": "Allergy",
+   "date": "2024-05-20",
+   "status": "Active",
+   "src": "",
+   "substance": "Penicillin",
+   "reactions": [
+    "Hives",
+    "Itching"
+   ],
+   "criticality": "Low",
+   "key": "fhir:AllergyIntolerance/J1K2",
+   "ver": {
+    "of": "2024-10-01"
+   }
+  },
+  {
+   "name": "Hyperlipidemia",
+   "type": "Diagnosis",
+   "date": "2024-11-20",
+   "status": "Active",
+   "src": "Dr. Casey Rivera",
+   "key": "fhir:Condition/cond-1",
+   "code": "55822004",
+   "system": "SNOMED CT",
+   "ver": {
+    "of": "2025-10-01"
+   }
+  },
+  {
+   "name": "Pneumonia",
+   "type": "Diagnosis",
+   "date": "2025-06-10",
+   "status": "Resolved",
+   "src": "",
+   "key": "fhir:Condition/cond-2",
+   "ver": {
+    "of": "2025-10-01"
+   }
+  },
+  {
+   "name": "Prediabetes",
+   "type": "Diagnosis",
+   "date": "2025-01-08",
+   "status": "Active",
+   "src": "",
+   "key": "fhir:Condition/c1",
+   "ver": {
+    "of": "2025-04-09"
+   }
+  },
+  {
+   "name": "Allergy: Penicillin G (Hives)",
+   "type": "Allergy",
+   "date": "2010-07-01",
+   "status": "Active",
+   "src": "Dr. Priya Lindqvist",
+   "substance": "Penicillin G",
+   "reactions": [
+    "Hives"
+   ],
+   "severity": "Moderate",
+   "criticality": "High",
+   "code": "7980",
+   "system": "RxNorm",
+   "key": "fhir:AllergyIntolerance/hv-al-pcn",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   }
+  },
+  {
+   "name": "Allergy: Peanuts (Anaphylaxis, Rash)",
+   "type": "Allergy",
+   "date": "2019-03-08",
+   "status": "Active",
+   "src": "",
+   "substance": "Peanuts",
+   "reactions": [
+    "Anaphylaxis",
+    "Rash"
+   ],
+   "severity": "Severe",
+   "code": "762952008",
+   "system": "SNOMED CT",
+   "key": "fhir:AllergyIntolerance/hv-al-peanut",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   }
+  }
+ ],
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-03-01",
+    "payee": "Maple Court Rentals (fictional)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "Checking (fictional)",
+    "memo": "March rent",
+    "est": false,
+    "key": "payments-csv:h:5770ffb34b136410",
+    "via": "22"
+   },
+   {
+    "d": "2026-03-02",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "Checking (fictional)",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-csv:h:c9b24fe9cedf3224",
+    "via": "22"
+   },
+   {
+    "d": "2026-03-05",
+    "payee": "Corner Pharmacy (fictional)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "HSA card \u20260921",
+    "memo": "Prescription",
+    "est": false,
+    "key": "payments-csv:h:523d5e1e847a8262",
+    "via": "22"
+   },
+   {
+    "d": "2026-03-06",
+    "payee": "Harbor Market (fictional)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "Checking (fictional)",
+    "memo": "Weekly shop",
+    "est": false,
+    "key": "payments-csv:h:55c3044726ed8ac1",
+    "via": "22"
+   },
+   {
+    "d": "2026-03-15",
+    "payee": "Example Co payroll (fictional)",
+    "group": "Medical bills",
+    "amount": -2500.0,
+    "account": "Checking (fictional)",
+    "memo": "Salary",
+    "est": false,
+    "key": "payments-csv:h:0d495893dcea03b6",
+    "via": "22"
+   },
+   {
+    "d": "2026-03-20",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": -15.0,
+    "account": "Checking (fictional)",
+    "memo": "Refund of overpayment",
+    "est": false,
+    "key": "payments-csv:h:fb351818938afead",
+    "via": "22"
+   },
+   {
+    "d": "2026-03-22",
+    "payee": "Transfer from Checking (fictional)",
+    "group": "Medical bills",
+    "amount": -200.0,
+    "account": "Savings (fictional)",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:8f6bdadf22cd98ec",
+    "via": "22"
+   },
+   {
+    "d": "2026-03-22",
+    "payee": "Transfer to Savings (fictional)",
+    "group": "Medical bills",
+    "amount": 200.0,
+    "account": "Checking (fictional)",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:c95733944d487e4d",
+    "via": "22"
+   },
+   {
+    "d": "2026-03-12",
+    "payee": "Lakeside Hospital (fictional)",
+    "group": "Medical bills",
+    "amount": 30.0,
+    "account": "HSA card (fictional)",
+    "memo": "(SPLIT 2 OF 2) Parking",
+    "est": false,
+    "key": "payments-csv:h:ab81d1b97f55982b",
+    "via": "23"
+   },
+   {
+    "d": "2026-03-12",
+    "payee": "Lakeside Hospital (fictional)",
+    "group": "Medical bills",
+    "amount": 150.0,
+    "account": "HSA card (fictional)",
+    "memo": "(SPLIT 1 OF 2) Visit",
+    "est": false,
+    "key": "payments-csv:h:d4d3e7768c8c0c75",
+    "via": "23"
+   },
+   {
+    "d": "2026-03-14",
+    "payee": "Corner Pharmacy (fictional)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "HSA card (fictional)",
+    "memo": "Prescription",
+    "est": false,
+    "key": "payments-csv:h:24d0f074af86cddb",
+    "via": "23"
+   },
+   {
+    "d": "2026-03-16",
+    "payee": "Harbor Market (fictional)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "Checking (fictional)",
+    "memo": "Weekly shop",
+    "est": false,
+    "key": "payments-csv:h:00ad4e29452fb101",
+    "via": "23"
+   },
+   {
+    "d": "2026-03-02",
+    "payee": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:831e7c406345391d",
+    "via": "24"
+   },
+   {
+    "d": "2026-03-03",
+    "payee": "HARBOR MARKET (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:9816e7ed2aec1e3d",
+    "via": "24"
+   },
+   {
+    "d": "2026-03-04",
+    "payee": "CORNER PHARMACY (FICTIONAL) CARD \u20261111",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:04bb19918072a614",
+    "via": "24"
+   },
+   {
+    "d": "2026-03-05",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL) ACH \u20264471",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:4f63ba9577cae055",
+    "via": "24"
+   },
+   {
+    "d": "2026-03-06",
+    "payee": "PAYROLL EXAMPLE CO (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": -2500.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:2b4f0731e4220c75",
+    "via": "24"
+   },
+   {
+    "d": "2026-03-09",
+    "payee": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+    "group": "Medical bills",
+    "amount": -15.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:59cc8e04d02012a5",
+    "via": "24"
+   },
+   {
+    "d": "2026-03-10",
+    "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+    "group": "Dental",
+    "amount": 95.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:f6100a792b6be7c1",
+    "via": "24"
+   },
+   {
+    "d": "2026-03-13",
+    "payee": "RIVERSIDE FUEL (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 38.4,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:19c31ca1b8ac42c6",
+    "via": "24"
+   },
+   {
+    "d": "2026-03-02",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "HSA debit card",
+    "memo": "Office visit copay",
+    "est": false,
+    "key": "payments-csv:h:54be9a7978a37a5e",
+    "via": "25"
+   },
+   {
+    "d": "2026-03-02",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "HSA debit card",
+    "memo": "Office visit copay",
+    "est": false,
+    "key": "payments-csv:h:54be9a7978a37a5e:2",
+    "via": "25"
+   },
+   {
+    "d": "2026-03-09",
+    "payee": "Corner Pharmacy (fictional)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "Visa card",
+    "memo": "",
+    "est": false,
+    "key": "payments-csv:h:79f08dda68e8310b",
+    "via": "25"
+   },
+   {
+    "d": "2026-04-03",
+    "payee": "Example Health Plan (fictional)",
+    "group": "Health insurance premiums",
+    "amount": 186.0,
+    "account": "Checking",
+    "memo": "Monthly premium",
+    "est": false,
+    "key": "payments-csv:h:ff5162936dc5ff31",
+    "via": "25"
+   },
+   {
+    "d": "2026-04-15",
+    "payee": "Bright Smile Dental (fictional)",
+    "group": "Dental",
+    "amount": 1240.0,
+    "account": "Checking",
+    "memo": "Crown",
+    "est": false,
+    "key": "payments-csv:h:992104e4ff89cd2d",
+    "via": "25"
+   },
+   {
+    "d": "2026-03-01",
+    "payee": "Maple Court Rentals (fictional)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "Checking (fictional)",
+    "memo": "March rent",
+    "est": false,
+    "key": "payments-firefly:h:a81065ce8ee30e2e",
+    "via": "26"
+   },
+   {
+    "d": "2026-03-02",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "HSA \u2013 Fidelity (fictional)",
+    "memo": "Office visit copay",
+    "est": false,
+    "key": "payments-firefly:h:27c920d52b527925",
+    "via": "26"
+   },
+   {
+    "d": "2026-03-05",
+    "payee": "Corner Pharmacy (fictional)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "Checking (fictional)",
+    "memo": "Prescription",
+    "est": false,
+    "key": "payments-firefly:h:78068a8f70b4e920",
+    "via": "26"
+   },
+   {
+    "d": "2026-03-06",
+    "payee": "Harbor Market (fictional)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "Checking (fictional)",
+    "memo": "Weekly shop",
+    "est": false,
+    "key": "payments-firefly:h:f060f485192fa0c0",
+    "via": "26"
+   },
+   {
+    "d": "2026-03-15",
+    "payee": "Example Employer (fictional)",
+    "group": "Medical bills",
+    "amount": -2300.0,
+    "account": "Checking (fictional)",
+    "memo": "Salary",
+    "est": false,
+    "key": "payments-firefly:h:1d0d76f1916e1c6e",
+    "via": "26"
+   },
+   {
+    "d": "2026-03-20",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": -15.0,
+    "account": "Checking (fictional)",
+    "memo": "Refund of overpayment",
+    "est": false,
+    "key": "payments-firefly:h:c5d8986bb26a810b",
+    "via": "26"
+   },
+   {
+    "d": "2026-03-21",
+    "payee": "Northfield Dental (fictional)",
+    "group": "Dental",
+    "amount": 95.0,
+    "account": "Checking (fictional)",
+    "memo": "Cleaning",
+    "est": false,
+    "key": "payments-firefly:h:64bff556d0c344c5",
+    "via": "26"
+   },
+   {
+    "d": "2026-03-24",
+    "payee": "Corner Pharmacy (fictional)",
+    "group": "Pharmacy",
+    "amount": 4.5,
+    "account": "Checking (fictional)",
+    "memo": "Snacks",
+    "est": false,
+    "key": "payments-firefly:h:077fd9f0954d4bfd",
+    "via": "26"
+   },
+   {
+    "d": "2026-03-24",
+    "payee": "Corner Pharmacy (fictional)",
+    "group": "Pharmacy",
+    "amount": 9.99,
+    "account": "Checking (fictional)",
+    "memo": "Allergy tablets",
+    "est": false,
+    "key": "payments-firefly:h:50befcac1d389264",
+    "via": "26"
+   },
+   {
+    "d": "2026-10-02",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": 20.0,
+    "account": "Savings \u20260002",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-ofx:h:345b1eff2f1e8518",
+    "via": "27"
+   },
+   {
+    "d": "2026-10-02",
+    "payee": "Lakeside Clinic (fictional)",
+    "group": "Medical bills",
+    "amount": 20.0,
+    "account": "Savings \u20260002",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-ofx:h:345b1eff2f1e8518:2",
+    "via": "27"
+   },
+   {
+    "d": "2026-10-09",
+    "payee": "Harbor Market (fictional)",
+    "group": "Medical bills",
+    "amount": 7.5,
+    "account": "Savings \u20260002",
+    "memo": "Snacks",
+    "est": false,
+    "key": "payments-ofx:h:d6fb866899708796",
+    "via": "27"
+   },
+   {
+    "d": "2026-11-04",
+    "payee": "WESTSIDE DRUG (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 27.8,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:63b604f63206edd9",
+    "via": "28"
+   },
+   {
+    "d": "2026-11-06",
+    "payee": "DR LEE FAMILY PRACTICE (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 150.0,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:35df3704970f46ce",
+    "via": "28"
+   },
+   {
+    "d": "2026-11-07",
+    "payee": "HARBOR MARKET (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 45.1,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:4c3c13b4b10673fb",
+    "via": "28"
+   },
+   {
+    "d": "2026-11-12",
+    "payee": "STREAMFLIX (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 9.99,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:340b299f39d8e613",
+    "via": "28"
+   },
+   {
+    "d": "2026-11-18",
+    "payee": "LAKESIDE CLINIC LAB (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 12.0,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:68228dce82f278f4",
+    "via": "28"
+   },
+   {
+    "d": "2026-10-01",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "Checking \u20264471",
+    "memo": "October rent",
+    "est": false,
+    "key": "payments-ofx:h:5d7abd5c50e8fff3",
+    "via": "29"
+   },
+   {
+    "d": "2026-10-02",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "Checking \u20264471",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-ofx:h:8361af6fb7eb6ae6",
+    "via": "29"
+   },
+   {
+    "d": "2026-10-03",
+    "payee": "SUNRISE OPTICAL (FICTIONAL)",
+    "group": "Vision",
+    "amount": 18.4,
+    "account": "Card \u20260921",
+    "memo": "Contact lenses",
+    "est": false,
+    "key": "payments-ofx:h:39857119f40452d9",
+    "via": "29"
+   },
+   {
+    "d": "2026-10-05",
+    "payee": "HARBOR MARKET (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "Checking \u20264471",
+    "memo": "Groceries",
+    "est": false,
+    "key": "payments-ofx:h:a5a8295d294869e0",
+    "via": "29"
+   },
+   {
+    "d": "2026-10-05",
+    "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+    "group": "Dental",
+    "amount": 95.0,
+    "account": "Checking \u20264471",
+    "memo": "Check 1042",
+    "est": false,
+    "key": "payments-ofx:h:e261484712e63240",
+    "via": "29"
+   },
+   {
+    "d": "2026-10-25",
+    "payee": "CORNER PHARMACY & GIFTS (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "Checking \u20264471",
+    "memo": "Prescription",
+    "est": false,
+    "key": "payments-ofx:h:89f0c0fb1dc5d135",
+    "via": "29"
+   },
+   {
+    "d": "2026-11-03",
+    "payee": "CAF\u00c9 ROS\u00c9 (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 23.75,
+    "account": "Checking \u20264471",
+    "memo": "Lunch",
+    "est": false,
+    "key": "payments-ofx:h:3871fa5c8f52bc25",
+    "via": "29"
+   },
+   {
+    "d": "2026-11-12",
+    "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+    "group": "Dental",
+    "amount": 30.0,
+    "account": "Card \u20260921",
+    "memo": "X-ray",
+    "est": false,
+    "key": "payments-ofx:h:036ac396d6a3ad9f",
+    "via": "29"
+   },
+   {
+    "d": "2026-12-01",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "Checking \u20264471",
+    "memo": "December rent",
+    "est": false,
+    "key": "payments-ofx:h:393e7d4dcc7b1eaa",
+    "via": "30"
+   },
+   {
+    "d": "2026-12-03",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 60.0,
+    "account": "Checking \u20264471",
+    "memo": "Follow-up visit",
+    "est": false,
+    "key": "payments-ofx:h:03eab0a0e716732e",
+    "via": "30"
+   },
+   {
+    "d": "2026-03-02",
+    "payee": "POS DEBIT LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:ca6c78b687dde3b9",
+    "via": "31"
+   },
+   {
+    "d": "2026-03-05",
+    "payee": "POS DEBIT HARBOR MARKET (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:70a9402816ec2a20",
+    "via": "31"
+   },
+   {
+    "d": "2026-03-09",
+    "payee": "CHECK 1042",
+    "group": "Medical bills",
+    "amount": 95.0,
+    "account": "",
+    "memo": "Check 1042",
+    "est": false,
+    "key": "payments-qif:h:6dbade904b91e09f",
+    "via": "31"
+   },
+   {
+    "d": "2026-03-25",
+    "payee": "CORNER PHARMACY (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "",
+    "memo": "RX 0042",
+    "est": false,
+    "key": "payments-qif:h:9ac2c6ed82754aa4",
+    "via": "31"
+   },
+   {
+    "d": "2026-03-27",
+    "payee": "ATM WITHDRAWAL",
+    "group": "Medical bills",
+    "amount": 60.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:8ef1aab690c63ca2",
+    "via": "31"
+   },
+   {
+    "d": "2026-03-31",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:2ef962cf8b0171c5",
+    "via": "31"
+   },
+   {
+    "d": "2026-04-04",
+    "payee": "LAKESIDE CLINIC LAB (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 12.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:cb487e03a45d2c80",
+    "via": "32"
+   },
+   {
+    "d": "2026-03-02",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1234.56,
+    "account": "Giro \u20264471",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:6841b8d9f9c3192b",
+    "via": "33"
+   },
+   {
+    "d": "2026-03-05",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "Giro \u20264471",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-qif:h:5bac9b00a585fe2b",
+    "via": "33"
+   },
+   {
+    "d": "2026-03-16",
+    "payee": "CORNER PHARMACY (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "Giro \u20264471",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:8713f5fae4f30adb",
+    "via": "33"
+   },
+   {
+    "d": "2026-03-25",
+    "payee": "EXAMPLE EMPLOYER (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": -1850.0,
+    "account": "Giro \u20264471",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:a9bd5fb727fdc206",
+    "via": "33"
+   },
+   {
+    "d": "2026-01-02",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "Everyday Checking",
+    "memo": "January rent",
+    "est": false,
+    "key": "payments-qif:h:a0e8297b49bd4979",
+    "via": "34"
+   },
+   {
+    "d": "2026-01-06",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "Everyday Checking",
+    "memo": "Copay",
+    "est": false,
+    "key": "payments-qif:h:00a7941dc78990f2",
+    "via": "34"
+   },
+   {
+    "d": "2026-01-08",
+    "payee": "HARBOR MARKET (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 57.6,
+    "account": "Everyday Checking",
+    "memo": "Weekly shop; Prescription",
+    "est": false,
+    "key": "payments-qif:h:b001f812d31787da",
+    "via": "34"
+   },
+   {
+    "d": "2026-01-09",
+    "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+    "group": "Dental",
+    "amount": 95.0,
+    "account": "Everyday Checking",
+    "memo": "Check 1042",
+    "est": false,
+    "key": "payments-qif:h:9db5d4157ae4e2b4",
+    "via": "34"
+   },
+   {
+    "d": "2026-01-13",
+    "payee": "SUNRISE OPTICAL (FICTIONAL)",
+    "group": "Vision",
+    "amount": 18.4,
+    "account": "Rewards Visa",
+    "memo": "Contact lenses",
+    "est": false,
+    "key": "payments-qif:h:9ef8e7a6182d66a8",
+    "via": "34"
+   },
+   {
+    "d": "2026-01-15",
+    "payee": "EXAMPLE EMPLOYER (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": -2300.0,
+    "account": "Everyday Checking",
+    "memo": "Payroll",
+    "est": false,
+    "key": "payments-qif:h:58aefe865aa49c37",
+    "via": "34"
+   },
+   {
+    "d": "2026-01-17",
+    "payee": "CORNER PHARMACY (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 36.2,
+    "account": "Rewards Visa",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:8a163e84521d1ffd",
+    "via": "34"
+   },
+   {
+    "d": "2026-01-20",
+    "payee": "LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": -15.0,
+    "account": "Everyday Checking",
+    "memo": "Refund of overpayment",
+    "est": false,
+    "key": "payments-qif:h:abf9fd1c187295e7",
+    "via": "34"
+   },
+   {
+    "d": "2026-01-22",
+    "payee": "CAF\u00c9 ROS\u00c9 (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 23.75,
+    "account": "Everyday Checking",
+    "memo": "Lunch",
+    "est": false,
+    "key": "payments-qif:h:734c3a0b42ba22a9",
+    "via": "34"
+   }
+  ]
+ },
+ "milestones": [
+  {
+   "date": "2026-03-05",
+   "label": "Diagnosis",
+   "primary": true
+  }
+ ],
+ "clinicWeights": [
+  [
+   "2026-03-02T08:45:00",
+   150.1,
+   "Lakeshore Oncology Associates"
+  ],
+  [
+   "2026-03-02T12:00:00",
+   150,
+   "Lakeshore Oncology Associates"
+  ],
+  [
+   "2026-04-01T12:00:00",
+   148.8,
+   "Lakeshore Oncology Associates"
+  ],
+  [
+   "2026-03-02T08:45:00",
+   150.1,
+   "CareSpace clinic"
+  ],
+  [
+   "2026-03-02T12:00:00",
+   150,
+   "CareSpace clinic"
+  ],
+  [
+   "2026-04-01T12:00:00",
+   148.8,
+   "CareSpace clinic"
+  ],
+  [
+   "2026-03-02T09:18:00-05:00",
+   176.4,
+   "Maple Grove Clinic"
+  ],
+  [
+   "2026-08-14T22:15:00",
+   176.0,
+   "Riverbend Health"
+  ],
+  [
+   "2026-02-14T07:40:00-06:00",
+   162.5,
+   "Willowbrook Health System"
+  ],
+  [
+   "2026-03-08T20:30:00-05:00",
+   160.1,
+   "Willowbrook Health System"
+  ],
+  [
+   "2025-03-04T09:35:00-06:00",
+   176.4,
+   "FHIR"
+  ]
+ ],
+ "built": "2026-11-15T09:00:00+00:00",
+ "imports": {
+  "1": {
+   "label": "Apple Health (export.xml)",
+   "origin": "upload",
+   "format": "apple-health",
+   "at": 1794744000,
+   "synced": null
+  },
+  "2": {
+   "label": "Apple Health (export.xml)",
+   "origin": "upload",
+   "format": "apple-health",
+   "at": 1794744060,
+   "synced": null
+  },
+  "3": {
+   "label": "Blue Cross Blue Shield claims (claims.json)",
+   "origin": "upload",
+   "format": "bcbs",
+   "at": 1794744120,
+   "synced": null
+  },
+  "4": {
+   "label": "CareSpace / OncoEMR portal export",
+   "origin": "upload",
+   "format": "carespace",
+   "at": 1794744180,
+   "synced": null
+  },
+  "5": {
+   "label": "CareSpace / OncoEMR portal export",
+   "origin": "upload",
+   "format": "carespace",
+   "at": 1794744240,
+   "synced": null
+  },
+  "6": {
+   "label": "C-CDA health summary (XML)",
+   "origin": "upload",
+   "format": "ccda",
+   "at": 1794744300,
+   "synced": null
+  },
+  "7": {
+   "label": "C-CDA health summary (XML)",
+   "origin": "upload",
+   "format": "ccda",
+   "at": 1794744360,
+   "synced": null
+  },
+  "8": {
+   "label": "C-CDA health summary (XML)",
+   "origin": "upload",
+   "format": "ccda",
+   "at": 1794744420,
+   "synced": null
+  },
+  "9": {
+   "label": "Insurance claims spreadsheet (EOB CSV)",
+   "origin": "upload",
+   "format": "claims-csv",
+   "at": 1794744480,
+   "synced": null
+  },
+  "10": {
+   "label": "Lab results spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "csv",
+   "at": 1794744540,
+   "synced": null
+  },
+  "11": {
+   "label": "Lab results spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "csv",
+   "at": 1794744600,
+   "synced": null
+  },
+  "12": {
+   "label": "Lab results spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "csv",
+   "at": 1794744660,
+   "synced": null
+  },
+  "13": {
+   "label": "Lab results spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "csv",
+   "at": 1794744720,
+   "synced": null
+  },
+  "14": {
+   "label": "Lab results spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "csv",
+   "at": 1794744780,
+   "synced": null
+  },
+  "15": {
+   "label": "Epic MyChart export",
+   "origin": "upload",
+   "format": "epic-mychart",
+   "at": 1794744840,
+   "synced": null
+  },
+  "16": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794744900,
+   "synced": null
+  },
+  "17": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794744960,
+   "synced": null
+  },
+  "18": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794745020,
+   "synced": null
+  },
+  "19": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794745080,
+   "synced": null
+  },
+  "20": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794745140,
+   "synced": null
+  },
+  "21": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794745200,
+   "synced": null
+  },
+  "22": {
+   "label": "Payments spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "payments-csv",
+   "at": 1794745260,
+   "synced": null
+  },
+  "23": {
+   "label": "Payments spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "payments-csv",
+   "at": 1794745320,
+   "synced": null
+  },
+  "24": {
+   "label": "Payments spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "payments-csv",
+   "at": 1794745380,
+   "synced": null
+  },
+  "25": {
+   "label": "Payments spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "payments-csv",
+   "at": 1794745440,
+   "synced": null
+  },
+  "26": {
+   "label": "Firefly III",
+   "origin": "upload",
+   "format": "payments-firefly",
+   "at": 1794745500,
+   "synced": null
+  },
+  "27": {
+   "label": "OFX or QFX",
+   "origin": "upload",
+   "format": "payments-ofx",
+   "at": 1794745620,
+   "synced": null
+  },
+  "28": {
+   "label": "OFX or QFX",
+   "origin": "upload",
+   "format": "payments-ofx",
+   "at": 1794745680,
+   "synced": null
+  },
+  "29": {
+   "label": "OFX or QFX",
+   "origin": "upload",
+   "format": "payments-ofx",
+   "at": 1794745740,
+   "synced": null
+  },
+  "30": {
+   "label": "OFX or QFX",
+   "origin": "upload",
+   "format": "payments-ofx",
+   "at": 1794745800,
+   "synced": null
+  },
+  "31": {
+   "label": "QIF",
+   "origin": "upload",
+   "format": "payments-qif",
+   "at": 1794745860,
+   "synced": null
+  },
+  "32": {
+   "label": "QIF",
+   "origin": "upload",
+   "format": "payments-qif",
+   "at": 1794745920,
+   "synced": null
+  },
+  "33": {
+   "label": "QIF",
+   "origin": "upload",
+   "format": "payments-qif",
+   "at": 1794745980,
+   "synced": null
+  },
+  "34": {
+   "label": "QIF",
+   "origin": "upload",
+   "format": "payments-qif",
+   "at": 1794746040,
+   "synced": null
+  },
+  "35": {
+   "label": "Lab report PDF (Quest, Labcorp)",
+   "origin": "upload",
+   "format": "pdf-labs",
+   "at": 1794746100,
+   "synced": null
+  },
+  "36": {
+   "label": "Lab report PDF (Quest, Labcorp)",
+   "origin": "upload",
+   "format": "pdf-labs",
+   "at": 1794746160,
+   "synced": null
+  },
+  "37": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794746220,
+   "synced": null
+  },
+  "38": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794746280,
+   "synced": null
+  },
+  "39": {
+   "label": "UnitedHealthcare claims (claims.json)",
+   "origin": "upload",
+   "format": "uhc",
+   "at": 1794746340,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 94,
+   "t": "2024-02-03T18:00:00+00:00",
+   "k": "stay",
+   "title": "Hospital stay \u00b7 Harbor View Hospital",
+   "sub": "Harbor View Hospital \u00b7 same day",
+   "end": "2024-02-03T23:59:00",
+   "key": "fhir:Encounter/G7H8",
+   "ver": {
+    "of": "2024-10-01"
+   },
+   "imp": 16
+  },
+  {
+   "id": 95,
+   "t": "2024-06-14T10:30:00+00:00",
+   "k": "procedure",
+   "title": "Removal of skin lesion",
+   "sub": "Dr. Jamie Patel \u00b7 Harbor View Hospital",
+   "key": "fhir:Procedure/N5P6",
+   "ver": {
+    "of": "2024-10-01"
+   },
+   "imp": 16
+  },
+  {
+   "id": 96,
+   "t": "2024-09-12T08:05:00+00:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "abn": 1,
+   "hidden": 1,
+   "key": "fhir:labitem:2024-09-12",
+   "imp": 16
+  },
+  {
+   "id": 97,
+   "t": "2024-09-12T08:05:00+00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "abn": 1,
+   "key": "fhir:labday:2024-09-12",
+   "imp": 16
+  },
+  {
+   "id": 98,
+   "t": "2024-09-12T12:00:00",
+   "k": "med",
+   "title": "Amoxicillin 500 mg capsule",
+   "sub": "Take 1 capsule three times daily for 10 days \u00b7 Completed",
+   "key": "fhir:MedicationOrder/C3D4",
+   "ver": {
+    "of": "2024-10-01"
+   },
+   "imp": 16
+  },
+  {
+   "id": 99,
+   "t": "2024-10-01T12:00:00",
+   "k": "immunization",
+   "title": "Influenza, seasonal, injectable",
+   "sub": "Avery Lin, RN",
+   "key": "fhir:Immunization/L3M4",
+   "ver": {
+    "of": "2024-10-01"
+   },
+   "imp": 16
+  },
+  {
+   "id": 1,
+   "t": "2024-10-08T14:00:00-07:00",
+   "k": "immunization",
+   "title": "COVID-19 vaccine, updated formula",
+   "sub": "Lakeside Community Pharmacy",
+   "key": "fhir:Immunization/fict-imm-6",
+   "ver": {
+    "of": "2025-06-02T08:00:00-07:00"
+   },
+   "imp": 2
+  },
+  {
+   "id": 116,
+   "t": "2025-01-08T07:15:00-06:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "abn": 1,
+   "hidden": 1,
+   "key": "fhir:labitem:2025-01-08",
+   "imp": 19
+  },
+  {
+   "id": 117,
+   "t": "2025-01-08T07:15:00-06:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "abn": 1,
+   "key": "fhir:labday:2025-01-08",
+   "imp": 19
+  },
+  {
+   "id": 30,
+   "t": "2025-01-15T12:00:00",
+   "k": "med",
+   "title": "Lisinopril 10 MG Oral Tablet",
+   "sub": "Take 1 tablet by mouth once daily \u00b7 Active",
+   "key": "ccda:2.16.840.1.113883.19.5.99999.30^MED-3001",
+   "ver": {
+    "source": "Maple Grove Clinic",
+    "of": "2026-06-10"
+   },
+   "imp": 7
+  },
+  {
+   "id": 60,
+   "t": "2025-01-15T12:00:00",
+   "k": "labitem",
+   "title": "Triglycerides",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:00d3d099f283b81c",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 12
+  },
+  {
+   "id": 61,
+   "t": "2025-01-15T12:00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Triglycerides",
+   "key": "csv:labday:2025-01-15",
+   "abn": 1,
+   "src": "CSV",
+   "imp": 12
+  },
+  {
+   "id": 118,
+   "t": "2025-01-15T12:00:00",
+   "k": "med",
+   "title": "Metformin 500 mg tablet",
+   "sub": "Take 1 tablet twice daily with meals \u00b7 Active",
+   "key": "fhir:MedicationStatement/ms1",
+   "ver": {
+    "of": "2025-04-09"
+   },
+   "imp": 19
+  },
+  {
+   "id": 62,
+   "t": "2025-01-22T12:00:00",
+   "k": "labitem",
+   "title": "Triglycerides",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:870d5b2b307b5e55",
+   "hidden": 1,
+   "imp": 12
+  },
+  {
+   "id": 63,
+   "t": "2025-01-22T12:00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Triglycerides",
+   "key": "csv:labday:2025-01-22",
+   "src": "CSV",
+   "imp": 12
+  },
+  {
+   "id": 128,
+   "t": "2025-02-03T08:00:00-06:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "abn": 1,
+   "hidden": 1,
+   "key": "fhir:labitem:2025-02-03",
+   "imp": 21
+  },
+  {
+   "id": 129,
+   "t": "2025-02-03T08:00:00-06:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "abn": 1,
+   "key": "fhir:labday:2025-02-03",
+   "imp": 21
+  },
+  {
+   "id": 106,
+   "t": "2025-03-04T09:30:00-06:00",
+   "k": "visit",
+   "title": "Office visit",
+   "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic",
+   "end": "2025-03-04T10:00:00-06:00",
+   "key": "fhir:Encounter/enc-1",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 18
+  },
+  {
+   "id": 107,
+   "t": "2025-03-04T09:45:00-06:00",
+   "k": "labitem",
+   "title": "CBC WITH DIFFERENTIAL",
+   "sub": "Dr. Casey Rivera \u00b7 Final \u00b7 Maple Grove Clinic",
+   "abn": 2,
+   "hidden": 1,
+   "key": "fhir:DiagnosticReport/dr-cbc",
+   "imp": 18
+  },
+  {
+   "id": 108,
+   "t": "2025-03-04T09:45:00-06:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "abn": 1,
+   "hidden": 1,
+   "key": "fhir:labitem:2025-03-04",
+   "imp": 18
+  },
+  {
+   "id": 109,
+   "t": "2025-03-04T09:45:00-06:00",
+   "k": "lab",
+   "title": "4 lab results",
+   "sub": "CBC WITH DIFFERENTIAL, Lab results",
+   "abn": 3,
+   "key": "fhir:labday:2025-03-04",
+   "imp": 18
+  },
+  {
+   "id": 110,
+   "t": "2025-03-04T10:05:00-06:00",
+   "k": "med",
+   "title": "Atorvastatin 20 mg tablet",
+   "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+   "key": "fhir:MedicationRequest/med-1",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 18
+  },
+  {
+   "id": 49,
+   "t": "2025-03-04T12:00:00",
+   "k": "labitem",
+   "title": "Sodium",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:9836396594944b2e",
+   "hidden": 1,
+   "imp": 10
+  },
+  {
+   "id": 50,
+   "t": "2025-03-04T12:00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Sodium",
+   "key": "csv:labday:2025-03-04",
+   "src": "CSV",
+   "imp": 10
+  },
+  {
+   "id": 2,
+   "t": "2025-03-11T09:00:00-07:00",
+   "k": "procedure",
+   "title": "Colonoscopy",
+   "sub": "",
+   "end": "2025-03-11T09:40:00-07:00",
+   "key": "fhir:Procedure/fict-proc-7",
+   "ver": {
+    "of": "2025-06-02T08:00:00-07:00"
+   },
+   "imp": 2
+  },
+  {
+   "id": 53,
+   "t": "2025-03-14T08:15:00",
+   "k": "labitem",
+   "title": "H\u00e4moglobin",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:90ebfc596fc97e17",
+   "hidden": 1,
+   "imp": 11
+  },
+  {
+   "id": 54,
+   "t": "2025-03-14T08:15:00",
+   "k": "labitem",
+   "title": "Kreatinin",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:1f66e6bbb996e70c",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 11
+  },
+  {
+   "id": 55,
+   "t": "2025-03-14T08:15:00",
+   "k": "labitem",
+   "title": "TSH; basal",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:91632bb2b89430cb",
+   "hidden": 1,
+   "imp": 11
+  },
+  {
+   "id": 56,
+   "t": "2025-03-14T08:15:00",
+   "k": "lab",
+   "title": "3 lab results",
+   "sub": "H\u00e4moglobin, Kreatinin, TSH; basal",
+   "key": "csv:labday:2025-03-14",
+   "abn": 1,
+   "src": "CSV",
+   "imp": 11
+  },
+  {
+   "id": 70,
+   "t": "2025-03-14T12:00:00",
+   "k": "labitem",
+   "title": "Hemoglobin",
+   "sub": "CBC",
+   "key": "csv:h:f65c1b41f6ded00c",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 14
+  },
+  {
+   "id": 71,
+   "t": "2025-03-14T12:00:00",
+   "k": "labitem",
+   "title": "Platelet Count",
+   "sub": "CBC",
+   "key": "csv:h:88bb13f4e55b48c4",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 14
+  },
+  {
+   "id": 72,
+   "t": "2025-03-14T12:00:00",
+   "k": "labitem",
+   "title": "HDL Cholesterol",
+   "sub": "Lipid Panel",
+   "key": "csv:h:90148e370c04cb02",
+   "hidden": 1,
+   "imp": 14
+  },
+  {
+   "id": 73,
+   "t": "2025-03-14T12:00:00",
+   "k": "labitem",
+   "title": "LDL Cholesterol",
+   "sub": "Lipid Panel",
+   "key": "csv:h:be1a93ee6f955c50",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 14
+  },
+  {
+   "id": 74,
+   "t": "2025-03-14T12:00:00",
+   "k": "labitem",
+   "title": "Urine Protein",
+   "sub": "Urinalysis",
+   "key": "csv:h:8869fbf83e97fcaa",
+   "hidden": 1,
+   "imp": 14
+  },
+  {
+   "id": 75,
+   "t": "2025-03-14T12:00:00",
+   "k": "lab",
+   "title": "5 lab results",
+   "sub": "CBC, Lipid Panel, Urinalysis",
+   "key": "csv:labday:2025-03-14",
+   "abn": 3,
+   "src": "CSV",
+   "imp": 14
+  },
+  {
+   "id": 57,
+   "t": "2025-04-02T07:50:00",
+   "k": "labitem",
+   "title": "Ferritin",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:f1a94e4369e88d94",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 11
+  },
+  {
+   "id": 58,
+   "t": "2025-04-02T07:50:00",
+   "k": "labitem",
+   "title": "H\u00e4moglobin",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:eb534fd537615e89",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 11
+  },
+  {
+   "id": 59,
+   "t": "2025-04-02T07:50:00",
+   "k": "lab",
+   "title": "2 lab results",
+   "sub": "Ferritin, H\u00e4moglobin",
+   "key": "csv:labday:2025-04-02",
+   "abn": 2,
+   "src": "CSV",
+   "imp": 11
+  },
+  {
+   "id": 76,
+   "t": "2025-04-02T12:00:00",
+   "k": "labitem",
+   "title": "Hemoglobin",
+   "sub": "CBC",
+   "key": "csv:h:7cafbd3ee882051d",
+   "hidden": 1,
+   "imp": 14
+  },
+  {
+   "id": 77,
+   "t": "2025-04-02T12:00:00",
+   "k": "labitem",
+   "title": "CRP",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:c5dcc9c1b9b9aded",
+   "hidden": 1,
+   "imp": 14
+  },
+  {
+   "id": 78,
+   "t": "2025-04-02T12:00:00",
+   "k": "lab",
+   "title": "2 lab results",
+   "sub": "CBC, CRP",
+   "key": "csv:labday:2025-04-02",
+   "src": "CSV",
+   "imp": 14
+  },
+  {
+   "id": 119,
+   "t": "2025-04-09T07:20:00-05:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2025-04-09",
+   "imp": 19
+  },
+  {
+   "id": 120,
+   "t": "2025-04-09T07:20:00-05:00",
+   "k": "lab",
+   "title": "3 lab results",
+   "sub": "Lab results",
+   "key": "fhir:labday:2025-04-09",
+   "imp": 19
+  },
+  {
+   "id": 28,
+   "t": "2025-04-10T12:00:00",
+   "k": "immunization",
+   "title": "Hepatitis B vaccine",
+   "sub": "Dose 2 \u00b7 Harbor View Clinic",
+   "key": "ccda:2.16.840.1.113883.19.5.77777.3^IMM-HEPB-2",
+   "ver": {
+    "source": "Harbor View Clinic",
+    "of": "2025-10-02"
+   },
+   "imp": 6
+  },
+  {
+   "id": 121,
+   "t": "2025-04-10T12:00:00",
+   "k": "immunization",
+   "title": "Hepatitis B vaccine",
+   "sub": "Dose 2 of 3 \u00b7 Harbor View Clinic",
+   "key": "fhir:Immunization/hv-imm-hepb2",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 20
+  },
+  {
+   "id": 64,
+   "t": "2025-05-01T09:30:00",
+   "k": "labitem",
+   "title": "ANA titer",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:98d0524aee748808",
+   "hidden": 1,
+   "imp": 13
+  },
+  {
+   "id": 65,
+   "t": "2025-05-01T09:30:00",
+   "k": "labitem",
+   "title": "Glucose",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:551d2a3ef280a54a",
+   "hidden": 1,
+   "imp": 13
+  },
+  {
+   "id": 66,
+   "t": "2025-05-01T09:30:00",
+   "k": "labitem",
+   "title": "Vitamin D",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:0e287bec2ff7d7c9",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 13
+  },
+  {
+   "id": 67,
+   "t": "2025-05-01T09:30:00",
+   "k": "lab",
+   "title": "3 lab results",
+   "sub": "ANA titer, Glucose, Vitamin D",
+   "key": "csv:labday:2025-05-01",
+   "abn": 1,
+   "src": "CSV",
+   "imp": 13
+  },
+  {
+   "id": 122,
+   "t": "2025-05-03T14:20:00-05:00",
+   "k": "imaging",
+   "title": "Knee X-ray, 3 views",
+   "sub": "Dr. Priya Lindqvist \u00b7 Harbor View Clinic, Building B",
+   "key": "fhir:ImagingStudy/hv-is-knee",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 20
+  },
+  {
+   "id": 130,
+   "t": "2025-05-06T08:00:00-05:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2025-05-06",
+   "imp": 21
+  },
+  {
+   "id": 131,
+   "t": "2025-05-06T08:00:00-05:00",
+   "k": "lab",
+   "title": "2 lab results",
+   "sub": "Lab results",
+   "key": "fhir:labday:2025-05-06",
+   "imp": 21
+  },
+  {
+   "id": 51,
+   "t": "2025-05-06T12:00:00",
+   "k": "labitem",
+   "title": "Sodium",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:8fa05797b2198d81",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 10
+  },
+  {
+   "id": 52,
+   "t": "2025-05-06T12:00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Sodium",
+   "key": "csv:labday:2025-05-06",
+   "abn": 1,
+   "src": "CSV",
+   "imp": 10
+  },
+  {
+   "id": 3,
+   "t": "2025-05-20T08:15:00-07:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "abn": 1,
+   "hidden": 1,
+   "key": "fhir:labitem:2025-05-20",
+   "imp": 2
+  },
+  {
+   "id": 4,
+   "t": "2025-05-20T08:15:00-07:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "abn": 1,
+   "key": "fhir:labday:2025-05-20",
+   "imp": 2
+  },
+  {
+   "id": 68,
+   "t": "2025-05-20T10:05:00",
+   "k": "labitem",
+   "title": "Glucose",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:ea6e5fe6c152ad1a",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 13
+  },
+  {
+   "id": 69,
+   "t": "2025-05-20T10:05:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Glucose",
+   "key": "csv:labday:2025-05-20",
+   "abn": 1,
+   "src": "CSV",
+   "imp": 13
+  },
+  {
+   "id": 5,
+   "t": "2025-05-21T12:00:00",
+   "k": "med",
+   "title": "Metformin 500 mg tablet",
+   "sub": "Take 1 tablet by mouth daily with breakfast \u00b7 Active",
+   "key": "fhir:MedicationRequest/fict-med-4",
+   "ver": {
+    "of": "2025-06-02T08:00:00-07:00"
+   },
+   "imp": 2
+  },
+  {
+   "id": 111,
+   "t": "2025-06-10T21:40:00-05:00",
+   "k": "stay",
+   "title": "Hospital stay \u00b7 Riverside General Hospital",
+   "sub": "Riverside General Hospital, 4 West \u00b7 3 nights",
+   "end": "2025-06-13T14:10:00-05:00",
+   "key": "fhir:Encounter/enc-2",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 18
+  },
+  {
+   "id": 112,
+   "t": "2025-06-11T08:00:00-05:00",
+   "k": "imaging",
+   "title": "XR chest 2 views",
+   "sub": "Final",
+   "key": "fhir:DiagnosticReport/dr-xr",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 18
+  },
+  {
+   "id": 113,
+   "t": "2025-06-11T08:00:00-05:00",
+   "k": "document",
+   "title": "XR chest 2 views",
+   "sub": "PDF",
+   "key": "fhir:DiagnosticReport/dr-xr#presentedForm/1",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 18
+  },
+  {
+   "id": 114,
+   "t": "2025-06-13T15:00:00-05:00",
+   "k": "document",
+   "title": "Discharge summary",
+   "sub": "PDF",
+   "key": "fhir:DocumentReference/doc-1",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 18
+  },
+  {
+   "id": 123,
+   "t": "2025-06-20T08:00:00-05:00",
+   "k": "procedure",
+   "title": "Colonoscopy",
+   "sub": "Dr. Priya Lindqvist \u00b7 Harbor View Clinic, Building B",
+   "key": "fhir:Procedure/hv-proc-colo",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 20
+  },
+  {
+   "id": 124,
+   "t": "2025-07-09T11:00:00-05:00",
+   "k": "imaging",
+   "title": "Chest X-ray, 2 views",
+   "sub": "Final",
+   "key": "fhir:DiagnosticReport/hv-dr-chest",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 20
+  },
+  {
+   "id": 125,
+   "t": "2025-08-28T12:00:00",
+   "k": "med",
+   "title": "Atorvastatin 20 mg tablet",
+   "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+   "key": "fhir:MedicationRequest/hv-mr-statin",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 20
+  },
+  {
+   "id": 126,
+   "t": "2025-09-01T16:30:00-05:00",
+   "k": "rx",
+   "title": "Atorvastatin 20 mg tablet",
+   "sub": "Pharmacy fill \u00b7 Harbor View Pharmacy \u00b7 30-day supply",
+   "key": "fhir:MedicationDispense/hv-md-1",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 20
+  },
+  {
+   "id": 115,
+   "t": "2025-10-01T12:00:00",
+   "k": "immunization",
+   "title": "Influenza vaccine",
+   "sub": "",
+   "key": "fhir:Immunization/imm-1",
+   "ver": {
+    "of": "2025-10-01"
+   },
+   "imp": 18
+  },
+  {
+   "id": 29,
+   "t": "2025-10-02T10:15:00-05:00",
+   "k": "immunization",
+   "title": "Influenza vaccine",
+   "sub": "Dose 1 \u00b7 Sam Ortega RN \u00b7 Harbor View Clinic",
+   "key": "ccda:2.16.840.1.113883.19.5.77777.3^IMM-FLU-2025",
+   "ver": {
+    "source": "Harbor View Clinic",
+    "of": "2025-10-02"
+   },
+   "imp": 6
+  },
+  {
+   "id": 127,
+   "t": "2025-10-02T10:15:00-05:00",
+   "k": "immunization",
+   "title": "Influenza vaccine",
+   "sub": "Dose 1 \u00b7 Sam Ortega, RN \u00b7 Harbor View Clinic",
+   "key": "fhir:Immunization/hv-imm-flu",
+   "ver": {
+    "server": "https://fhir.harborview.example/r4",
+    "of": "2025-10-02"
+   },
+   "imp": 20
+  },
+  {
+   "id": 100,
+   "t": "2026-01-06T12:00:00",
+   "k": "claim",
+   "title": "Office visit, established patient",
+   "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox)",
+   "key": "fhir:ExplanationOfBenefit/carrier-fict-1001",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 17
+  },
+  {
+   "id": 101,
+   "t": "2026-01-09T12:00:00",
+   "k": "rx",
+   "title": "Atorvastatin Calcium 20mg tablet",
+   "sub": "Pharmacy fill \u00b7 Maple Street Pharmacy (fictional) \u00b7 Medicare (fictional sandbox)",
+   "key": "fhir:ExplanationOfBenefit/pde-fict-3001",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 17
+  },
+  {
+   "id": 153,
+   "t": "2026-01-10T12:00:00",
+   "k": "document",
+   "title": "Visit Summary",
+   "sub": "TXT",
+   "imp": 38
+  },
+  {
+   "id": 44,
+   "t": "2026-01-14T12:00:00",
+   "k": "claim",
+   "title": "Office visit established patient",
+   "sub": "Dr. Morgan Ellis \u00b7 Insurance",
+   "key": "claims-csv:PX-26-0001",
+   "ver": {
+    "of": "2026-03-09"
+   },
+   "imp": 9
+  },
+  {
+   "id": 102,
+   "t": "2026-01-14T12:00:00",
+   "k": "claim",
+   "title": "Chest x-ray, 2 views",
+   "sub": "Lakeshore Community Hospital (fictional) \u00b7 Medicare (fictional sandbox)",
+   "key": "fhir:ExplanationOfBenefit/outpatient-fict-2001",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 17
+  },
+  {
+   "id": 103,
+   "t": "2026-01-21T12:00:00",
+   "k": "claim",
+   "title": "MRI lumbar spine without contrast",
+   "sub": "Northside Imaging Associates (fictional) \u00b7 Medicare (fictional sandbox) \u00b7 denied",
+   "abn": 1,
+   "key": "fhir:ExplanationOfBenefit/carrier-fict-1002",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 17
+  },
+  {
+   "id": 104,
+   "t": "2026-01-28T12:00:00",
+   "k": "claim",
+   "title": "Office visit, established patient",
+   "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox) \u00b7 replaced",
+   "hidden": 1,
+   "key": "fhir:ExplanationOfBenefit/carrier-fict-1003",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 17
+  },
+  {
+   "id": 105,
+   "t": "2026-01-28T12:00:00",
+   "k": "claim",
+   "title": "Office visit, established patient",
+   "sub": "Harbor View Internal Medicine (fictional) \u00b7 Medicare (fictional sandbox)",
+   "key": "fhir:ExplanationOfBenefit/carrier-fict-1003a",
+   "ver": {
+    "at": "2026-02-01T00:00:00Z",
+    "of": "2026-01-28"
+   },
+   "imp": 17
+  },
+  {
+   "id": 45,
+   "t": "2026-02-03T12:00:00",
+   "k": "claim",
+   "title": "Complete blood count",
+   "sub": "Valley Reference Laboratory \u00b7 Insurance",
+   "key": "claims-csv:PX-26-0002",
+   "ver": {
+    "of": "2026-03-09"
+   },
+   "imp": 9
+  },
+  {
+   "id": 154,
+   "t": "2026-02-03T12:00:00",
+   "k": "document",
+   "title": "Letter",
+   "sub": "PDF",
+   "imp": 38
+  },
+  {
+   "id": 79,
+   "t": "2026-02-14T07:30:00-06:00",
+   "k": "visit",
+   "title": "Outpatient visit",
+   "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Hematology Clinic \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:1.2.840.114350.1.13.999.2.7.3.698084.8^4400123",
+   "end": "2026-02-14T08:15:00-06:00",
+   "ver": {
+    "of": "2026-03-12"
+   },
+   "imp": 15
+  },
+  {
+   "id": 80,
+   "t": "2026-02-14T07:45:00-06:00",
+   "k": "labitem",
+   "title": "CBC w/ diff",
+   "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Office Visit \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:h:3ba9cbddd712ecce",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 15
+  },
+  {
+   "id": 81,
+   "t": "2026-02-14T07:45:00-06:00",
+   "k": "lab",
+   "title": "3 lab results \u00b7 Willowbrook Health System",
+   "sub": "CBC w/ diff",
+   "key": "epic-mychart:labday:2026-02-14|Willowbrook Health System",
+   "abn": 1,
+   "src": "Willowbrook Health System",
+   "imp": 15
+  },
+  {
+   "id": 82,
+   "t": "2026-02-14T10:20:00-06:00",
+   "k": "imaging",
+   "title": "XR Chest 2 Views",
+   "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Office Visit \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:h:c679c018af788686",
+   "imp": 15
+  },
+  {
+   "id": 83,
+   "t": "2026-02-14T12:00:00",
+   "k": "document",
+   "title": "Lab_Report",
+   "sub": "PDF \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:document:documents/2026-02-14_Lab_Report.pdf",
+   "ver": {
+    "of": "2026-03-12"
+   },
+   "imp": 15
+  },
+  {
+   "id": 84,
+   "t": "2026-02-14T12:00:00",
+   "k": "document",
+   "title": "After_Visit_Summary",
+   "sub": "HTML \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:document:documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+   "ver": {
+    "of": "2026-03-12"
+   },
+   "imp": 15
+  },
+  {
+   "id": 85,
+   "t": "2026-02-15T08:00:00-06:00",
+   "k": "message",
+   "title": "Question about my white count",
+   "sub": "2 messages \u00b7 Dr. Rowan Ellis \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:h:d269ce01826fdf7c",
+   "end": "2026-02-15T13:30:00-06:00",
+   "imp": 15
+  },
+  {
+   "id": 46,
+   "t": "2026-02-17T12:00:00",
+   "k": "claim",
+   "title": "CT chest with contrast",
+   "sub": "Lakeside Imaging Center \u00b7 Insurance \u00b7 denied",
+   "abn": 1,
+   "key": "claims-csv:PX-26-0003",
+   "ver": {
+    "of": "2026-03-09"
+   },
+   "imp": 9
+  },
+  {
+   "id": 47,
+   "t": "2026-02-20T12:00:00",
+   "k": "rx",
+   "title": "Ondansetron 8mg tablet",
+   "sub": "Pharmacy fill \u00b7 Corner Pharmacy \u00b7 Insurance",
+   "key": "claims-csv:PX-26-0004",
+   "ver": {
+    "of": "2026-03-09"
+   },
+   "imp": 9
+  },
+  {
+   "id": 86,
+   "t": "2026-02-20T12:00:00",
+   "k": "letter",
+   "title": "Insurance authorization: Bone marrow biopsy (AUTH-55120)",
+   "sub": "Willowbrook Hematology",
+   "key": "epic-mychart:h:ca6143a5e5dbd7a8",
+   "imp": 15
+  },
+  {
+   "id": 87,
+   "t": "2026-03-01T09:00:00-06:00",
+   "k": "appt_msg",
+   "title": "Appointment reminder",
+   "sub": "1 message \u00b7 Jordan Pike, RN \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:h:650153fc75b00f93",
+   "imp": 15
+  },
+  {
+   "id": 155,
+   "t": "2026-03-01T12:00:00",
+   "k": "claim",
+   "title": "OFFICE O/P EST MOD 30 MIN",
+   "sub": "Northfield Oncology Associates \u00b7 UnitedHealthcare",
+   "key": "uhc:UH26030100117",
+   "ver": {
+    "of": "2026-10-07"
+   },
+   "imp": 39
+  },
+  {
+   "id": 31,
+   "t": "2026-03-02T08:10:00-05:00",
+   "k": "labitem",
+   "title": "CBC panel - Blood by Automated count",
+   "sub": "Final \u00b7 Maple Grove Clinic",
+   "key": "ccda:2.16.840.1.113883.19.5.99999.20^LAB-2001",
+   "abn": 2,
+   "hidden": 1,
+   "ver": {
+    "source": "Maple Grove Clinic"
+   },
+   "imp": 7
+  },
+  {
+   "id": 32,
+   "t": "2026-03-02T08:10:00-05:00",
+   "k": "labitem",
+   "title": "Basic metabolic panel",
+   "sub": "Final \u00b7 Maple Grove Clinic",
+   "key": "ccda:h:c2766a599fc4c901",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 7
+  },
+  {
+   "id": 33,
+   "t": "2026-03-02T08:10:00-05:00",
+   "k": "lab",
+   "title": "5 lab results \u00b7 Maple Grove Clinic",
+   "sub": "Basic metabolic panel, CBC panel - Blood by Automated count",
+   "key": "ccda:h:64b9f108e2de4371",
+   "abn": 3,
+   "src": "Maple Grove Clinic",
+   "imp": 7
+  },
+  {
+   "id": 148,
+   "t": "2026-03-02T08:30:00",
+   "k": "lab",
+   "title": "2 lab results",
+   "sub": "CBC",
+   "abn": 1,
+   "imp": 37
+  },
+  {
+   "id": 149,
+   "t": "2026-03-02T08:30:00",
+   "k": "labitem",
+   "title": "CBC",
+   "sub": "Dr. Sam Okafor",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 37
+  },
+  {
+   "id": 11,
+   "t": "2026-03-02T08:30:00-06:00",
+   "k": "labitem",
+   "title": "CBC with Differential",
+   "sub": "Lakeshore Oncology Associates",
+   "abn": 2,
+   "hidden": 1,
+   "key": "carespace:labitem:2026-03-02|cbc with differential",
+   "imp": 4
+  },
+  {
+   "id": 12,
+   "t": "2026-03-02T08:30:00-06:00",
+   "k": "labitem",
+   "title": "Comprehensive Metabolic Panel",
+   "sub": "Lakeshore Oncology Associates",
+   "abn": 1,
+   "hidden": 1,
+   "key": "carespace:labitem:2026-03-02|comprehensive metabolic panel",
+   "imp": 4
+  },
+  {
+   "id": 13,
+   "t": "2026-03-02T08:30:00-06:00",
+   "k": "labitem",
+   "title": "Lab panel",
+   "sub": "Lakeshore Oncology Associates",
+   "hidden": 1,
+   "key": "carespace:labitem:2026-03-02|lab panel",
+   "imp": 4
+  },
+  {
+   "id": 14,
+   "t": "2026-03-02T08:30:00-06:00",
+   "k": "lab",
+   "title": "9 lab results \u00b7 Lakeshore Oncology Associates",
+   "sub": "CBC with Differential, Comprehensive Metabolic Panel, Lab panel",
+   "abn": 3,
+   "src": "Lakeshore Oncology Associates",
+   "key": "carespace:labday:2026-03-02",
+   "imp": 4
+  },
+  {
+   "id": 34,
+   "t": "2026-03-02T09:15:00-05:00",
+   "k": "visit",
+   "title": "Outpatient visit",
+   "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic",
+   "key": "ccda:2.16.840.1.113883.19.5.99999.10^ENC-1001",
+   "end": "2026-03-02T09:45:00-05:00",
+   "ver": {
+    "source": "Maple Grove Clinic",
+    "of": "2026-06-10"
+   },
+   "imp": 7
+  },
+  {
+   "id": 15,
+   "t": "2026-03-02T12:00:00",
+   "k": "visit",
+   "title": "Doctor visit",
+   "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+   "key": "carespace:h:ec46af63a0f49391",
+   "imp": 4
+  },
+  {
+   "id": 16,
+   "t": "2026-03-02T12:00:00",
+   "k": "med",
+   "title": "Ondansetron 8 mg tablet",
+   "sub": "Take 1 tablet by mouth every 8 hours as needed for nausea \u00b7 Active",
+   "key": "carespace:h:f16bfa0aac2cee77",
+   "imp": 4
+  },
+  {
+   "id": 17,
+   "t": "2026-03-02T12:00:00",
+   "k": "document",
+   "title": "Core biopsy report",
+   "sub": "Pathology \u00b7 Lakeshore Oncology Associates",
+   "ver": {
+    "source": "Lakeshore Oncology Associates",
+    "of": "2026-04-12"
+   },
+   "key": "carespace:document/2026-03-02_Pathology_Core biopsy report.pdf",
+   "imp": 4
+  },
+  {
+   "id": 156,
+   "t": "2026-03-03T12:00:00",
+   "k": "claim",
+   "title": "ROOM AND BOARD SEMI-PRIVATE",
+   "sub": "Northfield General Hospital \u00b7 UnitedHealthcare",
+   "end": "2026-03-05T12:00:00",
+   "key": "uhc:UH26030300452",
+   "ver": {
+    "of": "2026-10-07"
+   },
+   "imp": 39
+  },
+  {
+   "id": 18,
+   "t": "2026-03-05T12:00:00",
+   "k": "visit",
+   "title": "Chart review",
+   "sub": "Jordan Pike, RN \u00b7 Lakeshore Oncology Associates",
+   "key": "carespace:h:a1ce1276f895f715",
+   "imp": 4
+  },
+  {
+   "id": 150,
+   "t": "2026-03-05T12:00:00",
+   "k": "document",
+   "title": "Pathology report",
+   "sub": "PDF",
+   "key": "fhir:DocumentReference/doc-0003",
+   "ver": {
+    "of": "2026-04-10"
+   },
+   "imp": 37
+  },
+  {
+   "id": 88,
+   "t": "2026-03-08T00:00:00",
+   "k": "stay",
+   "title": "Hospital stay \u00b7 Willowbrook Health System",
+   "sub": "Willowbrook Medical Center \u00b7 3 nights",
+   "key": "epic-mychart:h:d7f4d091efefa79c",
+   "end": "2026-03-11T23:59:00",
+   "imp": 15
+  },
+  {
+   "id": 89,
+   "t": "2026-03-08T20:15:00-05:00",
+   "k": "visit",
+   "title": "Hospital admission",
+   "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Medical Center \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:1.2.840.114350.1.13.999.2.7.3.698084.8^4400188",
+   "end": "2026-03-11T11:00:00-05:00",
+   "ver": {
+    "of": "2026-03-12"
+   },
+   "imp": 15
+  },
+  {
+   "id": 90,
+   "t": "2026-03-09T05:30:00-05:00",
+   "k": "labitem",
+   "title": "Basic metabolic panel",
+   "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:h:d2bef630b5b38ab5",
+   "abn": 2,
+   "hidden": 1,
+   "imp": 15
+  },
+  {
+   "id": 91,
+   "t": "2026-03-09T05:30:00-05:00",
+   "k": "lab",
+   "title": "3 lab results \u00b7 Willowbrook Health System",
+   "sub": "Basic metabolic panel",
+   "key": "epic-mychart:labday:2026-03-09|Willowbrook Health System",
+   "abn": 2,
+   "src": "Willowbrook Health System",
+   "imp": 15
+  },
+  {
+   "id": 48,
+   "t": "2026-03-09T12:00:00",
+   "k": "claim",
+   "title": "Chemo IV infusion first hour",
+   "sub": "Riverbend Infusion Clinic \u00b7 Insurance",
+   "key": "claims-csv:h:3e3c0011e8e151a0",
+   "imp": 9
+  },
+  {
+   "id": 92,
+   "t": "2026-03-10T13:00:00-05:00",
+   "k": "procedure",
+   "title": "Bone marrow biopsy",
+   "sub": "Dr. Rowan Ellis \u00b7 Final \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:h:46e698bde35ada9c",
+   "imp": 15
+  },
+  {
+   "id": 93,
+   "t": "2026-03-12T07:00:00-05:00",
+   "k": "auto_msg",
+   "title": "(no subject)",
+   "sub": "1 message \u00b7 Willowbrook MyChart \u00b7 Willowbrook Health System",
+   "key": "epic-mychart:h:73c6823374a0876a",
+   "imp": 15
+  },
+  {
+   "id": 140,
+   "t": "2026-03-14T08:32:00-04:00",
+   "k": "document",
+   "title": "Quest Diagnostics lab report",
+   "sub": "LIN, AVERY",
+   "key": "pdf-labs:file:9c7a4a530308b708",
+   "src": "Quest",
+   "ver": {
+    "of": "2026-03-14"
+   },
+   "imp": 36
+  },
+  {
+   "id": 141,
+   "t": "2026-03-14T08:32:00-04:00",
+   "k": "labitem",
+   "title": "CBC (INCLUDES DIFF/PLT)",
+   "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+   "key": "pdf-labs:quest:ZX918273A|cbc (includes diff/plt)",
+   "abn": 1,
+   "hidden": 1,
+   "src": "Quest",
+   "imp": 36
+  },
+  {
+   "id": 142,
+   "t": "2026-03-14T08:32:00-04:00",
+   "k": "labitem",
+   "title": "COMPREHENSIVE METABOLIC PANEL",
+   "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+   "key": "pdf-labs:quest:ZX918273A|comprehensive metabolic panel",
+   "abn": 2,
+   "hidden": 1,
+   "src": "Quest",
+   "imp": 36
+  },
+  {
+   "id": 143,
+   "t": "2026-03-14T08:32:00-04:00",
+   "k": "labitem",
+   "title": "HEMOGLOBIN A1c",
+   "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+   "key": "pdf-labs:quest:ZX918273A|hemoglobin a1c",
+   "hidden": 1,
+   "src": "Quest",
+   "imp": 36
+  },
+  {
+   "id": 144,
+   "t": "2026-03-14T08:32:00-04:00",
+   "k": "labitem",
+   "title": "HEPATITIS C ANTIBODY",
+   "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+   "key": "pdf-labs:quest:ZX918273A|hepatitis c antibody",
+   "hidden": 1,
+   "src": "Quest",
+   "imp": 36
+  },
+  {
+   "id": 145,
+   "t": "2026-03-14T08:32:00-04:00",
+   "k": "labitem",
+   "title": "LIPID PANEL",
+   "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+   "key": "pdf-labs:quest:ZX918273A|lipid panel",
+   "abn": 2,
+   "hidden": 1,
+   "src": "Quest",
+   "imp": 36
+  },
+  {
+   "id": 146,
+   "t": "2026-03-14T08:32:00-04:00",
+   "k": "labitem",
+   "title": "TSH",
+   "sub": "Quest Diagnostics \u00b7 LIN, AVERY",
+   "key": "pdf-labs:quest:ZX918273A|tsh",
+   "abn": 1,
+   "hidden": 1,
+   "src": "Quest",
+   "imp": 36
+  },
+  {
+   "id": 147,
+   "t": "2026-03-14T08:32:00-04:00",
+   "k": "lab",
+   "title": "27 lab results",
+   "sub": "CBC (INCLUDES DIFF/PLT), COMPREHENSIVE METABOLIC PANEL, HEMOGLOBIN A1c, HEPATITIS C ANTIBODY, LIPID PANEL, TSH",
+   "key": "pdf-labs:labday:2026-03-14",
+   "abn": 6,
+   "src": "Quest",
+   "imp": 36
+  },
+  {
+   "id": 19,
+   "t": "2026-03-16T12:00:00",
+   "k": "visit",
+   "title": "Infusion, chemo 1st hr",
+   "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates",
+   "key": "carespace:h:f74209ebe0b85f66",
+   "imp": 4
+  },
+  {
+   "id": 20,
+   "t": "2026-03-16T12:00:00",
+   "k": "med",
+   "title": "Dexamethasone 4 mg tablet",
+   "sub": "Take 2 tablets by mouth the day after infusion \u00b7 Completed",
+   "key": "carespace:h:20b8b87c8974d39c",
+   "imp": 4
+  },
+  {
+   "id": 21,
+   "t": "2026-04-01T07:45:00-05:00",
+   "k": "labitem",
+   "title": "CBC with Differential",
+   "sub": "Lakeshore Oncology Associates",
+   "hidden": 1,
+   "key": "carespace:labitem:2026-04-01|cbc with differential",
+   "imp": 4
+  },
+  {
+   "id": 22,
+   "t": "2026-04-01T07:45:00-05:00",
+   "k": "labitem",
+   "title": "Manual Differential",
+   "sub": "Lakeshore Oncology Associates",
+   "abn": 1,
+   "hidden": 1,
+   "key": "carespace:labitem:2026-04-01|manual differential",
+   "imp": 4
+  },
+  {
+   "id": 23,
+   "t": "2026-04-01T07:45:00-05:00",
+   "k": "lab",
+   "title": "4 lab results \u00b7 Lakeshore Oncology Associates",
+   "sub": "CBC with Differential, Manual Differential",
+   "abn": 1,
+   "src": "Lakeshore Oncology Associates",
+   "key": "carespace:labday:2026-04-01",
+   "imp": 4
+  },
+  {
+   "id": 151,
+   "t": "2026-04-01T12:00:00",
+   "k": "document",
+   "title": "Lost scan",
+   "sub": "PNG",
+   "imp": 37
+  },
+  {
+   "id": 152,
+   "t": "2026-04-10T10:00:00",
+   "k": "claim",
+   "title": "Office visit",
+   "sub": "Lakeside Family Medicine \u00b7 Example Health Plan",
+   "key": "csv:h:5f1c0a9e2b7d4c61",
+   "imp": 37
+  },
+  {
+   "id": 24,
+   "t": "2026-04-10T12:00:00",
+   "k": "visit",
+   "title": "Hospital visit",
+   "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates",
+   "key": "carespace:h:bb80da9fb66f5577",
+   "imp": 4
+  },
+  {
+   "id": 25,
+   "t": "2026-04-10T12:00:00",
+   "k": "document",
+   "title": "Hospital summary",
+   "sub": "Discharge \u00b7 Lakeshore Oncology Associates",
+   "ver": {
+    "source": "Lakeshore Oncology Associates",
+    "of": "2026-04-12"
+   },
+   "key": "carespace:document/2026-04-10_Discharge_Hospital summary_2.pdf",
+   "imp": 4
+  },
+  {
+   "id": 35,
+   "t": "2026-04-10T12:00:00",
+   "k": "med",
+   "title": "Amoxicillin 500 MG Oral Capsule",
+   "sub": "Completed",
+   "key": "ccda:h:1213dab449c50c41",
+   "imp": 7
+  },
+  {
+   "id": 36,
+   "t": "2026-04-10T14:30:00-05:00",
+   "k": "stay",
+   "title": "Hospital stay \u00b7 Maple Grove Clinic",
+   "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights",
+   "key": "ccda:h:14a87887f17aef63:stay",
+   "end": "2026-04-13T11:00:00-05:00",
+   "imp": 7
+  },
+  {
+   "id": 37,
+   "t": "2026-04-10T14:30:00-05:00",
+   "k": "visit",
+   "title": "Hospital admission",
+   "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic",
+   "key": "ccda:h:14a87887f17aef63",
+   "end": "2026-04-13T11:00:00-05:00",
+   "imp": 7
+  },
+  {
+   "id": 6,
+   "t": "2026-04-11T12:00:00",
+   "k": "claim",
+   "title": "Office visit, established patient",
+   "sub": "Dr. Avery Lin \u00b7 Blue Cross Blue Shield",
+   "key": "bcbs:BC2026041100071",
+   "ver": {
+    "of": "2026-08-20"
+   },
+   "imp": 3
+  },
+  {
+   "id": 26,
+   "t": "2026-04-12T12:00:00",
+   "k": "labitem",
+   "title": "Hepatic Function Panel",
+   "sub": "Lakeshore Oncology Associates",
+   "abn": 1,
+   "hidden": 1,
+   "key": "carespace:labitem:2026-04-12|hepatic function panel",
+   "imp": 4
+  },
+  {
+   "id": 27,
+   "t": "2026-04-12T12:00:00",
+   "k": "lab",
+   "title": "1 lab result \u00b7 Lakeshore Oncology Associates",
+   "sub": "Hepatic Function Panel",
+   "abn": 1,
+   "src": "Lakeshore Oncology Associates",
+   "key": "carespace:labday:2026-04-12",
+   "imp": 4
+  },
+  {
+   "id": 132,
+   "t": "2026-05-02T07:45:00-05:00",
+   "k": "document",
+   "title": "Labcorp lab report",
+   "sub": "P SALAZAR",
+   "key": "pdf-labs:file:2c63a886386c60ca",
+   "src": "Labcorp",
+   "ver": {
+    "of": "2026-05-02"
+   },
+   "imp": 35
+  },
+  {
+   "id": 133,
+   "t": "2026-05-02T07:45:00-05:00",
+   "k": "labitem",
+   "title": "CBC With Differential/Platelet",
+   "sub": "Labcorp \u00b7 P SALAZAR",
+   "key": "pdf-labs:labcorp:126-418-2290-0|cbc with differential/platelet",
+   "abn": 1,
+   "hidden": 1,
+   "src": "Labcorp",
+   "imp": 35
+  },
+  {
+   "id": 134,
+   "t": "2026-05-02T07:45:00-05:00",
+   "k": "labitem",
+   "title": "Comp. Metabolic Panel (14)",
+   "sub": "Labcorp \u00b7 P SALAZAR",
+   "key": "pdf-labs:labcorp:126-418-2290-0|comp. metabolic panel (14)",
+   "abn": 1,
+   "hidden": 1,
+   "src": "Labcorp",
+   "imp": 35
+  },
+  {
+   "id": 135,
+   "t": "2026-05-02T07:45:00-05:00",
+   "k": "labitem",
+   "title": "Hemoglobin A1c",
+   "sub": "Labcorp \u00b7 P SALAZAR",
+   "key": "pdf-labs:labcorp:126-418-2290-0|hemoglobin a1c",
+   "abn": 1,
+   "hidden": 1,
+   "src": "Labcorp",
+   "imp": 35
+  },
+  {
+   "id": 136,
+   "t": "2026-05-02T07:45:00-05:00",
+   "k": "labitem",
+   "title": "Hepatitis C Virus Ab",
+   "sub": "Labcorp \u00b7 P SALAZAR",
+   "key": "pdf-labs:labcorp:126-418-2290-0|hepatitis c virus ab",
+   "hidden": 1,
+   "src": "Labcorp",
+   "imp": 35
+  },
+  {
+   "id": 137,
+   "t": "2026-05-02T07:45:00-05:00",
+   "k": "labitem",
+   "title": "Lipid Panel",
+   "sub": "Labcorp \u00b7 P SALAZAR",
+   "key": "pdf-labs:labcorp:126-418-2290-0|lipid panel",
+   "abn": 2,
+   "hidden": 1,
+   "src": "Labcorp",
+   "imp": 35
+  },
+  {
+   "id": 138,
+   "t": "2026-05-02T07:45:00-05:00",
+   "k": "labitem",
+   "title": "Vitamin D, 25-Hydroxy",
+   "sub": "Labcorp \u00b7 P SALAZAR",
+   "key": "pdf-labs:labcorp:126-418-2290-0|vitamin d, 25-hydroxy",
+   "abn": 1,
+   "hidden": 1,
+   "src": "Labcorp",
+   "imp": 35
+  },
+  {
+   "id": 139,
+   "t": "2026-05-02T07:45:00-05:00",
+   "k": "lab",
+   "title": "21 lab results",
+   "sub": "CBC With Differential/Platelet, Comp. Metabolic Panel (14), Hemoglobin A1c, Hepatitis C Virus Ab, Lipid Panel, Vitamin D, 25-Hydroxy",
+   "key": "pdf-labs:labday:2026-05-02",
+   "abn": 6,
+   "src": "Labcorp",
+   "imp": 35
+  },
+  {
+   "id": 7,
+   "t": "2026-05-19T12:00:00",
+   "k": "claim",
+   "title": "Ct scan",
+   "sub": "Maple Grove Medical Center \u00b7 Blue Cross Blue Shield",
+   "key": "bcbs:BC2026051900188",
+   "ver": {
+    "of": "2026-08-20"
+   },
+   "imp": 3
+  },
+  {
+   "id": 38,
+   "t": "2026-06-10T07:45:00-05:00",
+   "k": "labitem",
+   "title": "CBC panel - Blood by Automated count",
+   "sub": "Final \u00b7 Maple Grove Clinic",
+   "key": "ccda:h:2015a81304bd1a5e",
+   "hidden": 1,
+   "imp": 7
+  },
+  {
+   "id": 39,
+   "t": "2026-06-10T07:45:00-05:00",
+   "k": "lab",
+   "title": "1 lab result \u00b7 Maple Grove Clinic",
+   "sub": "CBC panel - Blood by Automated count",
+   "key": "ccda:h:5fdc5dcc9a739046",
+   "src": "Maple Grove Clinic",
+   "imp": 7
+  },
+  {
+   "id": 8,
+   "t": "2026-06-24T12:00:00",
+   "k": "claim",
+   "title": "Therapeutic exercises",
+   "sub": "Harbor Physical Therapy \u00b7 Blue Cross Blue Shield \u00b7 denied",
+   "abn": 1,
+   "key": "bcbs:BC2026062400302",
+   "ver": {
+    "of": "2026-08-20"
+   },
+   "imp": 3
+  },
+  {
+   "id": 9,
+   "t": "2026-07-14T12:00:00",
+   "k": "rx",
+   "title": "Metformin Hcl Er 500 Mg Tablet",
+   "sub": "Pharmacy fill \u00b7 Blue Cross Blue Shield",
+   "key": "bcbs:BC2026071400415",
+   "ver": {
+    "of": "2026-08-20"
+   },
+   "imp": 3
+  },
+  {
+   "id": 157,
+   "t": "2026-08-12T12:00:00",
+   "k": "claim",
+   "title": "BLOOD COUNT COMPLETE AUTO&AUTO DIFRNTL WBC",
+   "sub": "Valley Reference Laboratory \u00b7 UnitedHealthcare",
+   "key": "uhc:UH26081200981",
+   "ver": {
+    "of": "2026-10-07"
+   },
+   "imp": 39
+  },
+  {
+   "id": 40,
+   "t": "2026-08-14T22:10:00",
+   "k": "visit",
+   "title": "Emergency visit",
+   "sub": "Morgan Quill MD \u00b7 Riverbend Emergency Department \u00b7 Riverbend Health",
+   "key": "ccda:h:613534c0e88c0712",
+   "end": "2026-08-15T01:40:00",
+   "imp": 8
+  },
+  {
+   "id": 41,
+   "t": "2026-08-14T22:35:00",
+   "k": "labitem",
+   "title": "BASIC CHEMISTRY",
+   "sub": "Final \u00b7 Riverbend Health",
+   "key": "ccda:h:c01579da02a951b3",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 8
+  },
+  {
+   "id": 42,
+   "t": "2026-08-14T22:35:00",
+   "k": "lab",
+   "title": "2 lab results \u00b7 Riverbend Health",
+   "sub": "BASIC CHEMISTRY",
+   "key": "ccda:h:a177210fb925a04b",
+   "abn": 1,
+   "src": "Riverbend Health",
+   "imp": 8
+  },
+  {
+   "id": 43,
+   "t": "2026-08-14T22:50:00",
+   "k": "med",
+   "title": "Ondansetron 4 mg/2 mL injection",
+   "sub": "4 mg IV once for nausea \u00b7 Completed",
+   "key": "ccda:h:258984b2b153f54c",
+   "imp": 8
+  },
+  {
+   "id": 10,
+   "t": "2026-08-20T12:00:00",
+   "k": "claim",
+   "title": "Biopsy of skin, single lesion",
+   "sub": "Northfield Surgical Group \u00b7 Blue Cross Blue Shield",
+   "key": "bcbs:BC2026082000529",
+   "ver": {
+    "of": "2026-08-20"
+   },
+   "imp": 3
+  },
+  {
+   "id": 158,
+   "t": "2026-09-02T12:00:00",
+   "k": "claim",
+   "title": "PET IMAGE W/CT SKULL-THIGH",
+   "sub": "Lakeside Imaging Center \u00b7 UnitedHealthcare \u00b7 denied",
+   "abn": 1,
+   "key": "uhc:UH26090200210",
+   "ver": {
+    "of": "2026-10-07"
+   },
+   "imp": 39
+  },
+  {
+   "id": 159,
+   "t": "2026-09-15T12:00:00",
+   "k": "rx",
+   "title": "Ondansetron 8mg tablet",
+   "sub": "Pharmacy fill \u00b7 CORNER PHARMACY #212 \u00b7 UnitedHealthcare",
+   "key": "uhc:UH26091500033",
+   "ver": {
+    "of": "2026-10-07"
+   },
+   "imp": 39
+  },
+  {
+   "id": 160,
+   "t": "2026-10-07T12:00:00",
+   "k": "claim",
+   "title": "CHEMO IV INFUSION 1 HR",
+   "sub": "Riverbend Infusion Clinic \u00b7 UnitedHealthcare",
+   "key": "uhc:UH26100700504",
+   "ver": {
+    "of": "2026-10-07"
+   },
+   "imp": 39
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "immunization",
+   "vaccine": "COVID-19 vaccine, updated formula",
+   "amount": "0.5 mL",
+   "lot": "FICT-LOT-7781",
+   "performer": "Lakeside Community Pharmacy",
+   "status": "Completed",
+   "src": "Lakeside Community Pharmacy"
+  },
+  "2": {
+   "type": "result",
+   "order": "Colonoscopy",
+   "name": "Colonoscopy",
+   "collected": "2025-03-11 09:00",
+   "resulted": "2025-03-11",
+   "provider": null,
+   "status": "Completed",
+   "lab": null,
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "Reason",
+     "Screening",
+     0
+    ],
+    [
+     "Outcome",
+     "Normal",
+     0
+    ],
+    [
+     "Notes",
+     "No polyps found.",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "3": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2025-05-20 08:15",
+   "resulted": "2025-05-20",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "104",
+     "mg/dL",
+     "70 - 99",
+     "H"
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/fict-obs-1"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "4": {
+   "type": "labday",
+   "ids": [
+    3
+   ]
+  },
+  "5": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth daily with breakfast",
+   "status": "Active",
+   "src": "Dr. Morgan Ellery",
+   "prescriber": "Dr. Morgan Ellery"
+  },
+  "6": {
+   "type": "claim",
+   "insurer": "Blue Cross Blue Shield",
+   "kind": "Medical",
+   "provider": "Dr. Avery Lin",
+   "claimId": "BC2026041100071",
+   "billed": 310.0,
+   "paid": 188.62,
+   "owe": 35.0,
+   "status": "Processed",
+   "lines": [
+    {
+     "date": "2026-04-11",
+     "desc": "Office visit, established patient",
+     "code": "99213",
+     "billed": 310.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-04-11",
+    "provider": "Dr. Avery Lin"
+   }
+  },
+  "7": {
+   "type": "claim",
+   "insurer": "Blue Cross Blue Shield",
+   "kind": "Medical",
+   "provider": "Maple Grove Medical Center",
+   "claimId": "BC2026051900188",
+   "billed": 4875.2,
+   "paid": 2210.04,
+   "owe": 300.0,
+   "status": "Processed",
+   "lines": [
+    {
+     "date": "2026-05-19",
+     "desc": "Ct scan",
+     "code": "00350",
+     "billed": 3400.0,
+     "denied": []
+    },
+    {
+     "date": "2026-05-19",
+     "desc": "Pharmacy",
+     "code": "00250",
+     "billed": 1475.2,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-05-19",
+    "provider": "Maple Grove Medical Center",
+    "facility": true
+   }
+  },
+  "8": {
+   "type": "claim",
+   "insurer": "Blue Cross Blue Shield",
+   "kind": "Medical",
+   "provider": "Harbor Physical Therapy",
+   "claimId": "BC2026062400302",
+   "billed": 640.0,
+   "paid": 0.0,
+   "owe": 0.0,
+   "status": "DENIED",
+   "lines": [
+    {
+     "date": "2026-06-24",
+     "desc": "Therapeutic exercises",
+     "code": "97110",
+     "billed": 420.0,
+     "denied": [
+      "Visit limit reached for the plan year"
+     ]
+    },
+    {
+     "date": "2026-06-24",
+     "desc": "Gait training",
+     "code": "97116",
+     "billed": 220.0,
+     "denied": [
+      "Visit limit reached for the plan year"
+     ]
+    }
+   ],
+   "visit": {
+    "date": "2026-06-24",
+    "provider": "Harbor Physical Therapy"
+   }
+  },
+  "9": {
+   "type": "claim",
+   "insurer": "Blue Cross Blue Shield",
+   "kind": "Pharmacy",
+   "drug": "METFORMIN HCL ER 500 MG TABLET",
+   "billed": 22.4,
+   "paid": 17.4,
+   "owe": 5.0,
+   "status": "Paid",
+   "visit": {
+    "date": "2026-07-14"
+   }
+  },
+  "10": {
+   "type": "claim",
+   "insurer": "Blue Cross Blue Shield",
+   "kind": "Medical",
+   "provider": "Northfield Surgical Group",
+   "claimId": "BC2026082000529",
+   "billed": 1260.0,
+   "paid": 1008.0,
+   "owe": 252.0,
+   "status": "Processed",
+   "lines": [
+    {
+     "date": "2026-08-20",
+     "desc": "Biopsy of skin, single lesion",
+     "code": "11102",
+     "billed": 1260.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-08-20",
+    "provider": "Northfield Surgical Group"
+   }
+  },
+  "11": {
+   "type": "result",
+   "order": "CBC with Differential",
+   "name": "CBC with Differential",
+   "lab": "Lakeshore Oncology Associates",
+   "rows": [
+    [
+     "HGB",
+     "11.2",
+     "g/dL",
+     "12.0-16.0",
+     "L"
+    ],
+    [
+     "WBC",
+     "6.1",
+     "x10E3/uL",
+     "4.0-11.0",
+     ""
+    ],
+    [
+     "Platelet count",
+     "210",
+     "x10E3/uL",
+     "150-400",
+     ""
+    ],
+    [
+     "HCT",
+     "34.0",
+     "%",
+     "36-46",
+     "L"
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "12": {
+   "type": "result",
+   "order": "Comprehensive Metabolic Panel",
+   "name": "Comprehensive Metabolic Panel",
+   "lab": "Lakeshore Oncology Associates",
+   "rows": [
+    [
+     "CREAT",
+     "0.9",
+     "mg/dL",
+     "0.6-1.1",
+     ""
+    ],
+    [
+     "GLUCOSE",
+     "105",
+     "mg/dL",
+     "70-99",
+     "H"
+    ],
+    [
+     "POTASSIUM",
+     "4.1",
+     "mmol/L",
+     "3.5-5.1",
+     ""
+    ],
+    [
+     "CRP",
+     "<0.5",
+     "mg/dL",
+     "<1.0",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "13": {
+   "type": "result",
+   "order": "Lab panel",
+   "name": "Lab panel",
+   "lab": "Lakeshore Oncology Associates",
+   "rows": [
+    [
+     "Urine color",
+     "Yellow",
+     "",
+     "",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "14": {
+   "type": "labday",
+   "ids": [
+    11,
+    12,
+    13
+   ]
+  },
+  "15": {
+   "type": "visit",
+   "where": "Lakeshore Oncology - Main",
+   "who": "Dr. Avery Quill",
+   "dx": "C50.911 Malignant neoplasm of breast",
+   "procs": [
+    "Lab draw, venous",
+    "MD Visit Est 25min"
+   ],
+   "src": "Lakeshore Oncology Associates",
+   "note": ""
+  },
+  "16": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+   "status": "Active",
+   "src": "Lakeshore Oncology Associates"
+  },
+  "17": {
+   "type": "file",
+   "url": "api/profiles/1/documents/DpSUCdCQwmA9500zdHbQWA",
+   "ext": "pdf"
+  },
+  "18": {
+   "type": "visit",
+   "where": "",
+   "who": "Jordan Pike, RN",
+   "dx": "",
+   "procs": [
+    "Chart Check, patient results"
+   ],
+   "src": "Lakeshore Oncology Associates",
+   "note": "No visit took place: the clinic's system logs chart activity, such as reviewing results sent from other hospitals, as an encounter. Most of these fall within a few days after a lab draw."
+  },
+  "19": {
+   "type": "visit",
+   "where": "Lakeshore Oncology - Infusion",
+   "who": "Dr. Avery Quill",
+   "dx": "Z51.11 Encounter for chemotherapy",
+   "procs": [
+    "Infusion, chemo 1st hr"
+   ],
+   "src": "Lakeshore Oncology Associates",
+   "note": ""
+  },
+  "20": {
+   "type": "med",
+   "instructions": "Take 2 tablets by mouth the day after infusion",
+   "status": "Completed",
+   "src": "Lakeshore Oncology Associates"
+  },
+  "21": {
+   "type": "result",
+   "order": "CBC with Differential",
+   "name": "CBC with Differential",
+   "lab": "Lakeshore Oncology Associates",
+   "rows": [
+    [
+     "HGB",
+     "12.4",
+     "g/dL",
+     "12.0-16.0",
+     ""
+    ],
+    [
+     "WBC",
+     "5.2",
+     "x10E3/uL",
+     "4.0-11.0",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "22": {
+   "type": "result",
+   "order": "Manual Differential",
+   "name": "Manual Differential",
+   "lab": "Lakeshore Oncology Associates",
+   "rows": [
+    [
+     "HGB",
+     "12.4",
+     "g/dL",
+     "12.0-16.0",
+     ""
+    ],
+    [
+     "GLUCOSE",
+     "5.8",
+     "mmol/L",
+     "3.9-5.5",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "23": {
+   "type": "labday",
+   "ids": [
+    21,
+    22
+   ]
+  },
+  "24": {
+   "type": "visit",
+   "where": "Harbor Point Hospital",
+   "who": "Dr. Morgan Vale",
+   "dx": "R50.9 Fever",
+   "procs": [],
+   "src": "Lakeshore Oncology Associates",
+   "note": ""
+  },
+  "25": {
+   "type": "file",
+   "url": "api/profiles/1/documents/tUqVrC9VheW_0dVuzJlmlw",
+   "ext": "pdf"
+  },
+  "26": {
+   "type": "result",
+   "order": "Hepatic Function Panel",
+   "name": "Hepatic Function Panel",
+   "lab": "Lakeshore Oncology Associates",
+   "rows": [
+    [
+     "ALT",
+     "88",
+     "U/L",
+     "7-35",
+     "HH"
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "27": {
+   "type": "labday",
+   "ids": [
+    26
+   ]
+  },
+  "28": {
+   "type": "immunization",
+   "vaccine": "Hepatitis B vaccine",
+   "code": "43",
+   "system": "CVX",
+   "dose": "2",
+   "lot": "FICT-HEPB-07",
+   "where": "Harbor View Clinic",
+   "status": "Completed",
+   "src": "Harbor View Clinic"
+  },
+  "29": {
+   "type": "immunization",
+   "vaccine": "Influenza vaccine",
+   "code": "150",
+   "system": "CVX",
+   "dose": "1",
+   "amount": "0.5 mL",
+   "route": "Intramuscular",
+   "site": "Left deltoid",
+   "lot": "FICT-FLU-11",
+   "manufacturer": "Fictional Vaccines Inc.",
+   "performer": "Sam Ortega RN",
+   "where": "Harbor View Clinic",
+   "status": "Completed",
+   "src": "Harbor View Clinic"
+  },
+  "30": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth once daily",
+   "status": "Active",
+   "src": "Maple Grove Clinic",
+   "rxnorm": "314076"
+  },
+  "31": {
+   "type": "result",
+   "order": "CBC panel - Blood by Automated count",
+   "name": "CBC panel - Blood by Automated count",
+   "collected": "2026-03-02 08:10",
+   "resulted": null,
+   "provider": null,
+   "status": "Final",
+   "specimen": null,
+   "lab": "Maple Grove Clinic",
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin",
+     "11.2",
+     "g/dL",
+     "13.5 - 17.5 g/dL",
+     "L"
+    ],
+    [
+     "WBC",
+     "7.1",
+     "10*3/uL",
+     "4.0 - 11.0",
+     ""
+    ],
+    [
+     "Platelets",
+     "455",
+     "10*3/uL",
+     "150 - 400",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "32": {
+   "type": "result",
+   "order": "Basic metabolic panel",
+   "name": "Basic metabolic panel",
+   "collected": "2026-03-02 08:10",
+   "resulted": null,
+   "provider": null,
+   "status": "Final",
+   "specimen": null,
+   "lab": "Maple Grove Clinic",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "104",
+     "mg/dL",
+     "70 - 99",
+     "H"
+    ],
+    [
+     "Color of Urine",
+     "Yellow",
+     "",
+     "",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "33": {
+   "type": "labday",
+   "ids": [
+    31,
+    32
+   ]
+  },
+  "34": {
+   "type": "visit",
+   "who": "Dr. Casey Fairweather",
+   "where": "Maple Grove Family Practice",
+   "dx": "Essential hypertension",
+   "src": "Maple Grove Clinic",
+   "procs": []
+  },
+  "35": {
+   "type": "med",
+   "instructions": null,
+   "status": "Completed",
+   "src": "Maple Grove Clinic",
+   "end": "2026-04-20T12:00:00",
+   "rxnorm": "308191"
+  },
+  "36": {
+   "type": "stay",
+   "admit": "2026-04-10T14:30:00-05:00",
+   "discharge": "2026-04-13T11:00:00-05:00",
+   "where": "Maple Grove Hospital, 4 West",
+   "how": "C-CDA encounter"
+  },
+  "37": {
+   "type": "visit",
+   "who": "",
+   "where": "Maple Grove Hospital, 4 West",
+   "dx": "",
+   "src": "Maple Grove Clinic",
+   "procs": []
+  },
+  "38": {
+   "type": "result",
+   "order": "CBC panel - Blood by Automated count",
+   "name": "CBC panel - Blood by Automated count",
+   "collected": "2026-06-10 07:45",
+   "resulted": null,
+   "provider": null,
+   "status": "Final",
+   "specimen": null,
+   "lab": "Maple Grove Clinic",
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin",
+     "13.9",
+     "g/dL",
+     "13.5 - 17.5",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "39": {
+   "type": "labday",
+   "ids": [
+    38
+   ]
+  },
+  "40": {
+   "type": "visit",
+   "who": "Morgan Quill MD",
+   "where": "Riverbend Emergency Department",
+   "dx": "",
+   "src": "Riverbend Health",
+   "procs": []
+  },
+  "41": {
+   "type": "result",
+   "order": "BASIC CHEMISTRY",
+   "name": "BASIC CHEMISTRY",
+   "collected": "2026-08-14 22:35",
+   "resulted": null,
+   "provider": null,
+   "status": "Final",
+   "specimen": null,
+   "lab": "Riverbend Health",
+   "dx": [],
+   "rows": [
+    [
+     "SODIUM",
+     "128",
+     "mmol/L",
+     "135-145 mmol/L",
+     "LL"
+    ],
+    [
+     "TROPONIN I",
+     "<0.01",
+     "",
+     "",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "42": {
+   "type": "labday",
+   "ids": [
+    41
+   ]
+  },
+  "43": {
+   "type": "med",
+   "instructions": "4 mg IV once for nausea",
+   "status": "Completed",
+   "src": "Riverbend Health"
+  },
+  "44": {
+   "type": "claim",
+   "insurer": "Insurance",
+   "kind": "Medical",
+   "provider": "Dr. Morgan Ellis",
+   "claimId": "PX-26-0001",
+   "billed": 310.0,
+   "paid": 188.62,
+   "owe": 35.0,
+   "status": "Processed",
+   "lines": [
+    {
+     "date": "2026-01-14",
+     "desc": "Office visit established patient",
+     "code": "99214",
+     "billed": 310.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-01-14",
+    "provider": "Dr. Morgan Ellis"
+   }
+  },
+  "45": {
+   "type": "claim",
+   "insurer": "Insurance",
+   "kind": "Medical",
+   "provider": "Valley Reference Laboratory",
+   "claimId": "PX-26-0002",
+   "billed": 200.0,
+   "paid": 92.38,
+   "owe": 17.45,
+   "status": "Processed",
+   "lines": [
+    {
+     "date": "2026-02-03",
+     "desc": "Complete blood count",
+     "code": "85025",
+     "billed": 58.0,
+     "denied": []
+    },
+    {
+     "date": "2026-02-03",
+     "desc": "Comprehensive metabolic panel",
+     "code": "80053",
+     "billed": 142.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-02-03",
+    "provider": "Valley Reference Laboratory"
+   }
+  },
+  "46": {
+   "type": "claim",
+   "insurer": "Insurance",
+   "kind": "Medical",
+   "provider": "Lakeside Imaging Center",
+   "claimId": "PX-26-0003",
+   "billed": 1840.0,
+   "paid": 0.0,
+   "owe": 1840.0,
+   "status": "Denied",
+   "lines": [
+    {
+     "date": "2026-02-17",
+     "desc": "CT chest with contrast",
+     "code": "71260",
+     "billed": 1840.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-02-17",
+    "provider": "Lakeside Imaging Center"
+   }
+  },
+  "47": {
+   "type": "claim",
+   "insurer": "Insurance",
+   "kind": "Pharmacy",
+   "drug": "ONDANSETRON TAB 8MG",
+   "provider": "Corner Pharmacy",
+   "claimId": "PX-26-0004",
+   "billed": 64.1,
+   "paid": 54.1,
+   "owe": 10.0,
+   "status": "Paid",
+   "visit": {
+    "date": "2026-02-20",
+    "provider": "Corner Pharmacy"
+   }
+  },
+  "48": {
+   "type": "claim",
+   "insurer": "Insurance",
+   "kind": "Medical",
+   "provider": "Riverbend Infusion Clinic",
+   "claimId": null,
+   "billed": 980.0,
+   "paid": 784.0,
+   "owe": 196.0,
+   "status": "Processed",
+   "lines": [
+    {
+     "date": "2026-03-09",
+     "desc": "Chemo IV infusion first hour",
+     "code": "96413",
+     "billed": 980.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-03-09",
+    "provider": "Riverbend Infusion Clinic"
+   }
+  },
+  "49": {
+   "type": "result",
+   "order": "Sodium",
+   "name": "Sodium",
+   "collected": "2025-03-04",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Sodium",
+     "140",
+     "mmol/L",
+     "136-145",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "50": {
+   "type": "labday",
+   "ids": [
+    49
+   ]
+  },
+  "51": {
+   "type": "result",
+   "order": "Sodium",
+   "name": "Sodium",
+   "collected": "2025-05-06",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Sodium",
+     "147",
+     "mmol/L",
+     "136-145",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "52": {
+   "type": "labday",
+   "ids": [
+    51
+   ]
+  },
+  "53": {
+   "type": "result",
+   "order": "H\u00e4moglobin",
+   "name": "H\u00e4moglobin",
+   "collected": "2025-03-14 08:15",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "H\u00e4moglobin",
+     "14,2",
+     "g/dL",
+     "13.5 - 17.5",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "54": {
+   "type": "result",
+   "order": "Kreatinin",
+   "name": "Kreatinin",
+   "collected": "2025-03-14 08:15",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Kreatinin",
+     "1,42",
+     "mg/dL",
+     "0.7 - 1.3",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "55": {
+   "type": "result",
+   "order": "TSH; basal",
+   "name": "TSH; basal",
+   "collected": "2025-03-14 08:15",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "TSH; basal",
+     "2,1",
+     "mU/L",
+     "0.4 - 4.0",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "56": {
+   "type": "labday",
+   "ids": [
+    53,
+    54,
+    55
+   ]
+  },
+  "57": {
+   "type": "result",
+   "order": "Ferritin",
+   "name": "Ferritin",
+   "collected": "2025-04-02 07:50",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Ferritin",
+     ">1000",
+     "ng/mL",
+     "30 - 400",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "58": {
+   "type": "result",
+   "order": "H\u00e4moglobin",
+   "name": "H\u00e4moglobin",
+   "collected": "2025-04-02 07:50",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "H\u00e4moglobin",
+     "13,1",
+     "g/dL",
+     "13.5 - 17.5",
+     "L"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "59": {
+   "type": "labday",
+   "ids": [
+    57,
+    58
+   ]
+  },
+  "60": {
+   "type": "result",
+   "order": "Triglycerides",
+   "name": "Triglycerides",
+   "collected": "2025-01-15",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Triglycerides",
+     "180",
+     "mg/dL",
+     "<150",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "61": {
+   "type": "labday",
+   "ids": [
+    60
+   ]
+  },
+  "62": {
+   "type": "result",
+   "order": "Triglycerides",
+   "name": "Triglycerides",
+   "collected": "2025-01-22",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Triglycerides",
+     "140",
+     "mg/dL",
+     "<150",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "63": {
+   "type": "labday",
+   "ids": [
+    62
+   ]
+  },
+  "64": {
+   "type": "result",
+   "order": "ANA titer",
+   "name": "ANA titer",
+   "collected": "2025-05-01 09:30",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "ANA titer",
+     "1:160",
+     "",
+     "<1:80",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "65": {
+   "type": "result",
+   "order": "Glucose",
+   "name": "Glucose",
+   "collected": "2025-05-01 09:30",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "5.2 mmol/L",
+     "mmol/L",
+     "3.9 - 5.5",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "66": {
+   "type": "result",
+   "order": "Vitamin D",
+   "name": "Vitamin D",
+   "collected": "2025-05-01 09:30",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Vitamin D",
+     ">150",
+     "ng/mL",
+     "30 - 100",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "67": {
+   "type": "labday",
+   "ids": [
+    64,
+    65,
+    66
+   ]
+  },
+  "68": {
+   "type": "result",
+   "order": "Glucose",
+   "name": "Glucose",
+   "collected": "2025-05-20 10:05",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "6,1",
+     "mmol/L",
+     "3.9 - 5.5",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "69": {
+   "type": "labday",
+   "ids": [
+    68
+   ]
+  },
+  "70": {
+   "type": "result",
+   "order": "CBC",
+   "name": "Hemoglobin",
+   "collected": "2025-03-14",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin",
+     "12.9",
+     "g/dL",
+     "13.5 - 17.5",
+     "L"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "71": {
+   "type": "result",
+   "order": "CBC",
+   "name": "Platelet Count",
+   "collected": "2025-03-14",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Platelet Count",
+     "1,200",
+     "K/uL",
+     "150-400",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "72": {
+   "type": "result",
+   "order": "Lipid Panel",
+   "name": "HDL Cholesterol",
+   "collected": "2025-03-14",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "HDL Cholesterol",
+     "72",
+     "mg/dL",
+     ">40",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "73": {
+   "type": "result",
+   "order": "Lipid Panel",
+   "name": "LDL Cholesterol",
+   "collected": "2025-03-14",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "LDL Cholesterol",
+     "131",
+     "mg/dL",
+     "<100",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "74": {
+   "type": "result",
+   "order": "Urinalysis",
+   "name": "Urine Protein",
+   "collected": "2025-03-14",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Urine Protein",
+     "Negative",
+     "",
+     "Negative",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "75": {
+   "type": "labday",
+   "ids": [
+    70,
+    71,
+    72,
+    73,
+    74
+   ]
+  },
+  "76": {
+   "type": "result",
+   "order": "CBC",
+   "name": "Hemoglobin",
+   "collected": "2025-04-02",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin",
+     "13.8",
+     "g/dL",
+     "13.5 - 17.5",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "77": {
+   "type": "result",
+   "order": "CRP",
+   "name": "CRP",
+   "collected": "2025-04-02",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "CRP",
+     "<5",
+     "mg/L",
+     "<10",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "78": {
+   "type": "labday",
+   "ids": [
+    76,
+    77
+   ]
+  },
+  "79": {
+   "type": "visit",
+   "who": "Dr. Rowan Ellis",
+   "where": "Willowbrook Hematology Clinic",
+   "dx": "",
+   "src": "Willowbrook Health System",
+   "procs": [],
+   "note": "Recorded as: Office Visit"
+  },
+  "80": {
+   "type": "result",
+   "order": "CBC w/ diff",
+   "name": "CBC",
+   "collected": "Feb 14, 2026 7:40 AM",
+   "resulted": "Feb 14, 2026 9:02 AM",
+   "provider": "Dr. Rowan Ellis",
+   "status": "Final",
+   "specimen": "Blood",
+   "lab": "Willowbrook Central Lab",
+   "dx": [
+    "Fatigue"
+   ],
+   "rows": [
+    [
+     "HGB",
+     "13.1",
+     "g/dL",
+     "12.0 - 16.0",
+     ""
+    ],
+    [
+     "WBC",
+     "11.8",
+     "x10E3/uL",
+     "4.0 - 11.0",
+     "H"
+    ],
+    [
+     "Sodium",
+     "141",
+     "mmol/L",
+     "135 - 145",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [
+    "White count a little high; recheck in a month."
+   ]
+  },
+  "81": {
+   "type": "labday",
+   "ids": [
+    80
+   ]
+  },
+  "82": {
+   "type": "result",
+   "order": "XR Chest 2 Views",
+   "name": "XR Chest",
+   "collected": null,
+   "resulted": null,
+   "provider": "Dr. Rowan Ellis",
+   "status": "Final",
+   "specimen": null,
+   "lab": null,
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "impression",
+     "<p>No acute <b>cardiopulmonary</b> process.</p>",
+     1
+    ],
+    [
+     "narrative",
+     "Two views of the chest. Lungs are clear.",
+     0
+    ],
+    [
+     "addendum",
+     "{\n \"text\": \"Compared with no prior study.\"\n}",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "83": {
+   "type": "file",
+   "url": "api/profiles/1/documents/sx5GU2Eyrb9cmZ6_1HElhQ",
+   "ext": "pdf"
+  },
+  "84": {
+   "type": "file",
+   "url": "api/profiles/1/documents/dHoyH-fnFCbqKy5RTkwX6g/916fdfe1c38032722f7a4d067e7d93bc",
+   "ext": "html"
+  },
+  "85": {
+   "type": "conversation",
+   "subject": "  Question about my white count ",
+   "messages": [
+    {
+     "t": "2026-02-15T08:00:00-06:00",
+     "from": "You",
+     "body": "Should I worry about the WBC?",
+     "att": []
+    },
+    {
+     "t": "2026-02-15T13:30:00-06:00",
+     "from": "Dr. Rowan Ellis",
+     "body": "Mildly high; we'll recheck.",
+     "att": []
+    }
+   ]
+  },
+  "86": {
+   "type": "letter",
+   "html": "<p>February 20, 2026</p>\n<p>Dear Patient,</p>\n<p>Your insurer has approved the following.</p>\n<p>Procedures: 38221 (Custom) - Bone marrow biopsy</p>\n<p>Authorization: AUTH-55120</p>"
+  },
+  "87": {
+   "type": "conversation",
+   "subject": "Appointment reminder",
+   "messages": [
+    {
+     "t": "2026-03-01T09:00:00-06:00",
+     "from": "Jordan Pike, RN",
+     "body": "See you on March 9.",
+     "att": [
+      "directions.pdf"
+     ]
+    }
+   ]
+  },
+  "88": {
+   "type": "stay",
+   "admit": "2026-03-08",
+   "discharge": "2026-03-11",
+   "where": "Willowbrook Medical Center",
+   "how": "Visit list"
+  },
+  "89": {
+   "type": "visit",
+   "who": "Dr. Rowan Ellis",
+   "where": "Willowbrook Medical Center",
+   "dx": "",
+   "src": "Willowbrook Health System",
+   "procs": []
+  },
+  "90": {
+   "type": "result",
+   "order": "Basic metabolic panel",
+   "name": "BMP",
+   "collected": null,
+   "resulted": null,
+   "provider": "Dr. Rowan Ellis",
+   "status": "Final",
+   "specimen": null,
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Sodium",
+     "132",
+     "mmol/L",
+     "135 - 145",
+     "L"
+    ],
+    [
+     "Potassium (External)",
+     "3.4",
+     "mmol/L",
+     "3.5 - 5.1",
+     "L"
+    ],
+    [
+     "Potassium",
+     "3.6",
+     "mmol/L",
+     "3.5 - 5.1",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "91": {
+   "type": "labday",
+   "ids": [
+    90
+   ]
+  },
+  "92": {
+   "type": "result",
+   "order": "Bone marrow biopsy",
+   "name": "Procedure",
+   "collected": null,
+   "resulted": null,
+   "provider": "Dr. Rowan Ellis",
+   "status": "Final",
+   "specimen": null,
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Cellularity",
+     "40%",
+     "",
+     "",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "93": {
+   "type": "conversation",
+   "subject": "",
+   "messages": [
+    {
+     "t": "2026-03-12T07:00:00-05:00",
+     "from": "Willowbrook MyChart",
+     "body": "<p>A new test result is available.</p>",
+     "att": []
+    }
+   ]
+  },
+  "94": {
+   "type": "stay",
+   "admit": "2024-02-03T18:00:00+00:00",
+   "discharge": "",
+   "where": "Harbor View Hospital",
+   "how": "FHIR encounter"
+  },
+  "95": {
+   "type": "result",
+   "order": "Removal of skin lesion",
+   "name": "Removal of skin lesion",
+   "collected": "2024-06-14 10:30",
+   "resulted": "2024-06-14",
+   "provider": "Dr. Jamie Patel",
+   "status": "Completed",
+   "lab": "Harbor View Hospital",
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "Body site",
+     "Left forearm",
+     0
+    ],
+    [
+     "Notes",
+     "Healed well",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "96": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2024-09-12 08:05",
+   "resulted": "2024-09-12",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "CHOLESTEROL, TOTAL",
+     "212",
+     "mg/dL",
+     "<= 199",
+     "H"
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/A1B2"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "97": {
+   "type": "labday",
+   "ids": [
+    96
+   ]
+  },
+  "98": {
+   "type": "med",
+   "instructions": "Take 1 capsule three times daily for 10 days",
+   "status": "Completed",
+   "src": "Dr. Jamie Patel",
+   "prescriber": "Dr. Jamie Patel"
+  },
+  "99": {
+   "type": "immunization",
+   "vaccine": "Influenza, seasonal, injectable",
+   "site": "Left arm",
+   "lot": "FICT-0042",
+   "performer": "Avery Lin, RN",
+   "status": "Completed",
+   "src": "Avery Lin, RN"
+  },
+  "100": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Medical",
+   "provider": "Harbor View Internal Medicine (fictional)",
+   "claimId": "FICT-1001",
+   "billed": 255.0,
+   "paid": 126.5,
+   "owe": 28.0,
+   "status": "Paid",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "network": "In network",
+   "lines": [
+    {
+     "date": "2026-01-06",
+     "desc": "Office visit, established patient",
+     "code": "99214",
+     "billed": 210.0,
+     "denied": []
+    },
+    {
+     "date": "2026-01-06",
+     "desc": "Comprehensive metabolic panel",
+     "code": "80053",
+     "billed": 45.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-01-06",
+    "provider": "Harbor View Internal Medicine (fictional)"
+   }
+  },
+  "101": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Pharmacy",
+   "provider": "Maple Street Pharmacy (fictional)",
+   "claimId": "FICT-3001",
+   "billed": 32.4,
+   "paid": 27.4,
+   "owe": 5.0,
+   "status": "Paid",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "drug": "ATORVASTATIN CALCIUM TAB 20MG",
+   "ndc": "00000-0000-01",
+   "daysSupply": 30,
+   "visit": {
+    "date": "2026-01-09",
+    "provider": "Maple Street Pharmacy (fictional)"
+   }
+  },
+  "102": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Medical",
+   "provider": "Lakeshore Community Hospital (fictional)",
+   "claimId": "FICT-2001",
+   "billed": 540.0,
+   "paid": 175.0,
+   "owe": 65.0,
+   "status": "Paid",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "deductible": 60.0,
+   "lines": [
+    {
+     "date": "2026-01-14",
+     "desc": "Chest x-ray, 2 views",
+     "code": "00324",
+     "billed": 380.0,
+     "denied": []
+    },
+    {
+     "date": "2026-01-14",
+     "desc": "Electrocardiogram, tracing",
+     "code": "00730",
+     "billed": 120.0,
+     "denied": [
+      "Not medically necessary (fictional)"
+     ]
+    },
+    {
+     "date": "2026-01-14",
+     "desc": "Dexamethasone injection",
+     "code": "00636",
+     "billed": 40.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-01-14",
+    "provider": "Lakeshore Community Hospital (fictional)",
+    "facility": true
+   }
+  },
+  "103": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Medical",
+   "provider": "Northside Imaging Associates (fictional)",
+   "claimId": "FICT-1002",
+   "billed": 1250.0,
+   "paid": 0.0,
+   "owe": 0.0,
+   "status": "Denied",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "denied": [
+    "Prior authorization absent (fictional)"
+   ],
+   "lines": [
+    {
+     "date": "2026-01-21",
+     "desc": "MRI lumbar spine without contrast",
+     "code": "72148",
+     "billed": 1250.0,
+     "denied": [
+      "Prior authorization absent (fictional)"
+     ]
+    }
+   ],
+   "visit": {
+    "date": "2026-01-21",
+    "provider": "Northside Imaging Associates (fictional)"
+   }
+  },
+  "104": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Medical",
+   "provider": "Harbor View Internal Medicine (fictional)",
+   "claimId": "FICT-1003",
+   "billed": 0.0,
+   "paid": 0.0,
+   "owe": 0.0,
+   "status": "Replaced",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "replacedBy": "FICT-1003-A1",
+   "original": {
+    "billed": 160.0,
+    "paid": 96.0,
+    "owe": 24.0
+   },
+   "lines": [
+    {
+     "date": "2026-01-28",
+     "desc": "Office visit, established patient",
+     "code": "99213",
+     "billed": 160.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-01-28",
+    "provider": "Harbor View Internal Medicine (fictional)"
+   }
+  },
+  "105": {
+   "type": "claim",
+   "insurer": "Medicare (fictional sandbox)",
+   "kind": "Medical",
+   "provider": "Harbor View Internal Medicine (fictional)",
+   "claimId": "FICT-1003-A1",
+   "billed": 160.0,
+   "paid": 104.0,
+   "owe": 16.0,
+   "status": "Paid",
+   "plan": "Medicare Part B (fictional)",
+   "coverage": {
+    "payor": "Medicare (fictional sandbox)",
+    "plan": "Medicare Part B (fictional)",
+    "member": "FICTIONAL-MBI-0001",
+    "relationship": "self"
+   },
+   "lines": [
+    {
+     "date": "2026-01-28",
+     "desc": "Office visit, established patient",
+     "code": "99213",
+     "billed": 160.0,
+     "denied": []
+    },
+    {
+     "date": "2026-01-28",
+     "desc": "Office visit, established patient",
+     "code": "99213",
+     "billed": 0.0,
+     "denied": []
+    }
+   ],
+   "visit": {
+    "date": "2026-01-28",
+    "provider": "Harbor View Internal Medicine (fictional)"
+   }
+  },
+  "106": {
+   "type": "visit",
+   "who": "Dr. Casey Rivera",
+   "where": "Maple Grove Clinic, Suite 200",
+   "dx": "Annual physical",
+   "procs": [],
+   "src": "Maple Grove Clinic",
+   "note": ""
+  },
+  "107": {
+   "type": "result",
+   "order": "CBC WITH DIFFERENTIAL",
+   "name": "CBC WITH DIFFERENTIAL",
+   "collected": "2025-03-04 09:45",
+   "resulted": "2025-03-04",
+   "provider": "Dr. Casey Rivera",
+   "status": "Final",
+   "specimen": "",
+   "lab": "Maple Grove Clinic",
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin",
+     "12.1",
+     "g/dL",
+     "13.5 - 17.5",
+     "L"
+    ],
+    [
+     "Platelet Count",
+     "455",
+     "10*3/uL",
+     "150 - 400",
+     "H"
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/obs-hgb",
+    "fhir:Observation/obs-plt"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "108": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2025-03-04 09:45",
+   "resulted": "2025-03-04",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "LDL Cholesterol",
+     "162",
+     "mg/dL",
+     "<130 mg/dL",
+     "H"
+    ],
+    [
+     "Color of Urine",
+     "Yellow",
+     "",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/obs-ldl",
+    "fhir:Observation/obs-ua"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "109": {
+   "type": "labday",
+   "ids": [
+    107,
+    108
+   ]
+  },
+  "110": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth daily",
+   "status": "Active",
+   "src": "Dr. Casey Rivera",
+   "prescriber": "Dr. Casey Rivera"
+  },
+  "111": {
+   "type": "stay",
+   "admit": "2025-06-10T21:40:00-05:00",
+   "discharge": "2025-06-13T14:10:00-05:00",
+   "where": "Riverside General Hospital, 4 West",
+   "how": "FHIR encounter"
+  },
+  "112": {
+   "type": "result",
+   "order": "XR chest 2 views",
+   "name": "XR chest 2 views",
+   "collected": "2025-06-11 08:00",
+   "resulted": "2025-06-11",
+   "provider": "",
+   "status": "Final",
+   "lab": "",
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "impression",
+     "Right lower lobe opacity consistent with pneumonia. (Fictional test report.)",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "113": {
+   "type": "file",
+   "url": "api/profiles/1/documents/W5am13tRyxk264I6GjENgg",
+   "ext": "pdf"
+  },
+  "114": {
+   "type": "file",
+   "url": "api/profiles/1/documents/IcAQP2JwYWkpZ_klVONUIQ",
+   "ext": "pdf"
+  },
+  "115": {
+   "type": "immunization",
+   "vaccine": "Influenza vaccine",
+   "status": "Completed",
+   "src": "FHIR"
+  },
+  "116": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2025-01-08 07:15",
+   "resulted": "2025-01-08",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "104",
+     "mg/dL",
+     "70 - 99",
+     "H"
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/n1"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "117": {
+   "type": "labday",
+   "ids": [
+    116
+   ]
+  },
+  "118": {
+   "type": "med",
+   "instructions": "Take 1 tablet twice daily with meals",
+   "status": "Active",
+   "src": ""
+  },
+  "119": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2025-04-09 07:20",
+   "resulted": "2025-04-09",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "92",
+     "mg/dL",
+     "70 - 99",
+     ""
+    ],
+    [
+     "Creatinine",
+     "0.9",
+     "mg/dL",
+     "0.7 - 1.3",
+     ""
+    ],
+    [
+     "eGFR",
+     ">60",
+     "mL/min/{1.73_m2}",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/n2",
+    "fhir:Observation/n3",
+    "fhir:Observation/n4"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "120": {
+   "type": "labday",
+   "ids": [
+    119
+   ]
+  },
+  "121": {
+   "type": "immunization",
+   "vaccine": "Hepatitis B vaccine",
+   "code": "43",
+   "system": "CVX",
+   "dose": "2 of 3",
+   "lot": "FICT-HEPB-07",
+   "where": "Harbor View Clinic",
+   "status": "Completed",
+   "src": "Harbor View Clinic"
+  },
+  "122": {
+   "type": "result",
+   "order": "Knee X-ray, 3 views",
+   "name": "Knee X-ray, 3 views",
+   "collected": "2025-05-03 14:20",
+   "resulted": "2025-05-03",
+   "provider": "Dr. Priya Lindqvist",
+   "status": "Available",
+   "lab": "Harbor View Clinic, Building B",
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "Modality",
+     "X-ray",
+     0
+    ],
+    [
+     "Body site",
+     "Knee",
+     0
+    ],
+    [
+     "Series",
+     "1",
+     0
+    ],
+    [
+     "Images",
+     "3",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "123": {
+   "type": "result",
+   "order": "Colonoscopy",
+   "name": "Colonoscopy",
+   "collected": "2025-06-20 08:00",
+   "resulted": "2025-06-20",
+   "provider": "Dr. Priya Lindqvist",
+   "status": "Completed",
+   "lab": "Harbor View Clinic, Building B",
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "Reason",
+     "Screening",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "124": {
+   "type": "result",
+   "order": "Chest X-ray, 2 views",
+   "name": "Chest X-ray, 2 views",
+   "collected": "2025-07-09 11:00",
+   "resulted": "2025-07-09",
+   "provider": "",
+   "status": "Final",
+   "lab": "",
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "impression",
+     "Clear lungs. No acute findings.",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "125": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth daily",
+   "status": "Active",
+   "src": "Dr. Priya Lindqvist",
+   "prescriber": "Dr. Priya Lindqvist",
+   "rxnorm": "617311"
+  },
+  "126": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth daily",
+   "status": "Completed",
+   "src": "Harbor View Pharmacy",
+   "pharmacy": "Harbor View Pharmacy",
+   "daysSupply": 30,
+   "quantity": "30 tablet",
+   "prescriber": "Dr. Priya Lindqvist",
+   "rxnorm": "617311"
+  },
+  "127": {
+   "type": "immunization",
+   "vaccine": "Influenza vaccine",
+   "code": "150",
+   "system": "CVX",
+   "dose": "1",
+   "amount": "0.5 mL",
+   "route": "Intramuscular",
+   "site": "Left deltoid",
+   "lot": "FICT-FLU-11",
+   "manufacturer": "Fictional Vaccines Inc.",
+   "performer": "Sam Ortega, RN",
+   "where": "Harbor View Clinic",
+   "status": "Completed",
+   "src": "Harbor View Clinic"
+  },
+  "128": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2025-02-03 08:00",
+   "resulted": "2025-02-03",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "101",
+     "mg/dL",
+     "70 - 99",
+     "H"
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/u1"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "129": {
+   "type": "labday",
+   "ids": [
+    128
+   ]
+  },
+  "130": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2025-05-06 08:00",
+   "resulted": "2025-05-06",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "5.4",
+     "mmol/L",
+     "3.9 - 5.5",
+     ""
+    ],
+    [
+     "Creatinine",
+     "0.9",
+     "mg/dL",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/u2",
+    "fhir:Observation/u3"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "131": {
+   "type": "labday",
+   "ids": [
+    130
+   ]
+  },
+  "132": {
+   "type": "file",
+   "url": "api/profiles/1/documents/vVEiocl6d99LCp-G0TyxbA",
+   "ext": "pdf"
+  },
+  "133": {
+   "type": "result",
+   "order": "CBC With Differential/Platelet",
+   "name": "CBC With Differential/Platelet",
+   "collected": "2026-05-02 07:45",
+   "provider": "P SALAZAR",
+   "lab": "Labcorp",
+   "specimen": "126-418-2290-0",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "WBC",
+     "7.2",
+     "x10E3/uL",
+     "3.4-10.8",
+     ""
+    ],
+    [
+     "RBC",
+     "4.09",
+     "x10E6/uL",
+     "4.14-5.80",
+     "Low"
+    ],
+    [
+     "Hemoglobin",
+     "13.9",
+     "g/dL",
+     "13.0-17.7",
+     ""
+    ],
+    [
+     "Hematocrit",
+     "41.5",
+     "%",
+     "37.5-51.0",
+     ""
+    ],
+    [
+     "MCV",
+     "90",
+     "fL",
+     "79-97",
+     ""
+    ],
+    [
+     "Platelets",
+     "212",
+     "x10E3/uL",
+     "150-450",
+     ""
+    ],
+    [
+     "Neutrophils",
+     "58",
+     "%",
+     "Not Estab.",
+     ""
+    ],
+    [
+     "Neutrophils (Absolute)",
+     "4.2",
+     "x10E3/uL",
+     "1.4-7.0",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Labcorp"
+  },
+  "134": {
+   "type": "result",
+   "order": "Comp. Metabolic Panel (14)",
+   "name": "Comp. Metabolic Panel (14)",
+   "collected": "2026-05-02 07:45",
+   "provider": "P SALAZAR",
+   "lab": "Labcorp",
+   "specimen": "126-418-2290-0",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "104",
+     "mg/dL",
+     "70-99",
+     "High"
+    ],
+    [
+     "BUN",
+     "16",
+     "mg/dL",
+     "6-24",
+     ""
+    ],
+    [
+     "Creatinine",
+     "1.01",
+     "mg/dL",
+     "0.76-1.27",
+     ""
+    ],
+    [
+     "eGFR",
+     "92",
+     "mL/min/1.73",
+     ">59",
+     ""
+    ],
+    [
+     "Sodium",
+     "139",
+     "mmol/L",
+     "134-144",
+     ""
+    ],
+    [
+     "Potassium",
+     "4.6",
+     "mmol/L",
+     "3.5-5.2",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Labcorp"
+  },
+  "135": {
+   "type": "result",
+   "order": "Hemoglobin A1c",
+   "name": "Hemoglobin A1c",
+   "collected": "2026-05-02 07:45",
+   "provider": "P SALAZAR",
+   "lab": "Labcorp",
+   "specimen": "126-418-2290-0",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin A1c",
+     "5.9",
+     "%",
+     "4.8-5.6",
+     "High"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Labcorp"
+  },
+  "136": {
+   "type": "result",
+   "order": "Hepatitis C Virus Ab",
+   "name": "Hepatitis C Virus Ab",
+   "collected": "2026-05-02 07:45",
+   "provider": "P SALAZAR",
+   "lab": "Labcorp",
+   "specimen": "126-418-2290-0",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "Hep C Virus Ab",
+     "Non Reactive",
+     "",
+     "Non Reactive",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Labcorp"
+  },
+  "137": {
+   "type": "result",
+   "order": "Lipid Panel",
+   "name": "Lipid Panel",
+   "collected": "2026-05-02 07:45",
+   "provider": "P SALAZAR",
+   "lab": "Labcorp",
+   "specimen": "126-418-2290-0",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "Cholesterol, Total",
+     "188",
+     "mg/dL",
+     "100-199",
+     ""
+    ],
+    [
+     "Triglycerides",
+     "162",
+     "mg/dL",
+     "0-149",
+     "High"
+    ],
+    [
+     "HDL Cholesterol",
+     "44",
+     "mg/dL",
+     ">39",
+     ""
+    ],
+    [
+     "LDL Chol Calc (NIH)",
+     "114",
+     "mg/dL",
+     "0-99",
+     "High"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Labcorp"
+  },
+  "138": {
+   "type": "result",
+   "order": "Vitamin D, 25-Hydroxy",
+   "name": "Vitamin D, 25-Hydroxy",
+   "collected": "2026-05-02 07:45",
+   "provider": "P SALAZAR",
+   "lab": "Labcorp",
+   "specimen": "126-418-2290-0",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "Vitamin D, 25-Hydroxy",
+     "18.2",
+     "ng/mL",
+     "30.0-100.0",
+     "Low"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Labcorp"
+  },
+  "139": {
+   "type": "labday",
+   "ids": [
+    133,
+    134,
+    135,
+    136,
+    137,
+    138
+   ]
+  },
+  "140": {
+   "type": "file",
+   "url": "api/profiles/1/documents/IovfaN3-gJvHXT1XTNiJOw",
+   "ext": "pdf"
+  },
+  "141": {
+   "type": "result",
+   "order": "CBC (INCLUDES DIFF/PLT)",
+   "name": "CBC (INCLUDES DIFF/PLT)",
+   "collected": "2026-03-14 08:32",
+   "provider": "LIN, AVERY",
+   "lab": "Quest Diagnostics",
+   "specimen": "ZX918273A",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "WHITE BLOOD CELL COUNT",
+     "6.1",
+     "Thousand/uL",
+     "3.8-10.8",
+     ""
+    ],
+    [
+     "RED BLOOD CELL COUNT",
+     "4.02",
+     "Million/uL",
+     "3.80-5.10",
+     ""
+    ],
+    [
+     "HEMOGLOBIN",
+     "11.4",
+     "g/dL",
+     "11.7-15.5",
+     "L"
+    ],
+    [
+     "HEMATOCRIT",
+     "35.2",
+     "%",
+     "35.0-45.0",
+     ""
+    ],
+    [
+     "MCV",
+     "87.6",
+     "fL",
+     "80.0-100.0",
+     ""
+    ],
+    [
+     "PLATELET COUNT",
+     "245",
+     "Thousand/uL",
+     "140-400",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Quest"
+  },
+  "142": {
+   "type": "result",
+   "order": "COMPREHENSIVE METABOLIC PANEL",
+   "name": "COMPREHENSIVE METABOLIC PANEL",
+   "collected": "2026-03-14 08:32",
+   "provider": "LIN, AVERY",
+   "lab": "Quest Diagnostics",
+   "specimen": "ZX918273A",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "GLUCOSE",
+     "88",
+     "mg/dL",
+     "65-99",
+     ""
+    ],
+    [
+     "UREA NITROGEN (BUN)",
+     "14",
+     "mg/dL",
+     "7-25",
+     ""
+    ],
+    [
+     "CREATININE",
+     "1.32",
+     "mg/dL",
+     "0.50-1.05",
+     "H"
+    ],
+    [
+     "EGFR",
+     "47",
+     "mL/min/1.73m2",
+     "> OR = 60",
+     "L"
+    ],
+    [
+     "SODIUM",
+     "140",
+     "mmol/L",
+     "135-146",
+     ""
+    ],
+    [
+     "POTASSIUM",
+     "4.3",
+     "mmol/L",
+     "3.5-5.3",
+     ""
+    ],
+    [
+     "CHLORIDE",
+     "103",
+     "mmol/L",
+     "98-110",
+     ""
+    ],
+    [
+     "CARBON DIOXIDE",
+     "26",
+     "mmol/L",
+     "20-32",
+     ""
+    ],
+    [
+     "CALCIUM",
+     "9.4",
+     "mg/dL",
+     "8.6-10.4",
+     ""
+    ],
+    [
+     "PROTEIN, TOTAL",
+     "7.0",
+     "g/dL",
+     "6.1-8.1",
+     ""
+    ],
+    [
+     "ALBUMIN",
+     "4.3",
+     "g/dL",
+     "3.6-5.1",
+     ""
+    ],
+    [
+     "ALKALINE PHOSPHATASE",
+     "71",
+     "U/L",
+     "37-153",
+     ""
+    ],
+    [
+     "AST",
+     "22",
+     "U/L",
+     "10-35",
+     ""
+    ],
+    [
+     "ALT",
+     "19",
+     "U/L",
+     "6-29",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Quest"
+  },
+  "143": {
+   "type": "result",
+   "order": "HEMOGLOBIN A1c",
+   "name": "HEMOGLOBIN A1c",
+   "collected": "2026-03-14 08:32",
+   "provider": "LIN, AVERY",
+   "lab": "Quest Diagnostics",
+   "specimen": "ZX918273A",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "HEMOGLOBIN A1c",
+     "5.4",
+     "% of total Hgb",
+     "<5.7",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Quest"
+  },
+  "144": {
+   "type": "result",
+   "order": "HEPATITIS C ANTIBODY",
+   "name": "HEPATITIS C ANTIBODY",
+   "collected": "2026-03-14 08:32",
+   "provider": "LIN, AVERY",
+   "lab": "Quest Diagnostics",
+   "specimen": "ZX918273A",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "HEPATITIS C ANTIBODY",
+     "NON-REACTIVE",
+     "",
+     "NON-REACTIVE",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Quest"
+  },
+  "145": {
+   "type": "result",
+   "order": "LIPID PANEL",
+   "name": "LIPID PANEL",
+   "collected": "2026-03-14 08:32",
+   "provider": "LIN, AVERY",
+   "lab": "Quest Diagnostics",
+   "specimen": "ZX918273A",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "CHOLESTEROL, TOTAL",
+     "212",
+     "mg/dL",
+     "<200",
+     "H"
+    ],
+    [
+     "HDL CHOLESTEROL",
+     "58",
+     "mg/dL",
+     "> OR = 50",
+     ""
+    ],
+    [
+     "TRIGLYCERIDES",
+     "96",
+     "mg/dL",
+     "<150",
+     ""
+    ],
+    [
+     "LDL-CHOLESTEROL",
+     "134",
+     "mg/dL",
+     "<100",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Quest"
+  },
+  "146": {
+   "type": "result",
+   "order": "TSH",
+   "name": "TSH",
+   "collected": "2026-03-14 08:32",
+   "provider": "LIN, AVERY",
+   "lab": "Quest Diagnostics",
+   "specimen": "ZX918273A",
+   "status": "Final",
+   "dx": [],
+   "rows": [
+    [
+     "TSH",
+     "<0.01",
+     "mIU/L",
+     "0.40-4.50",
+     "L"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "Quest"
+  },
+  "147": {
+   "type": "labday",
+   "ids": [
+    141,
+    142,
+    143,
+    144,
+    145,
+    146
+   ]
+  },
+  "148": {
+   "type": "labday",
+   "ids": [
+    149
+   ]
+  },
+  "149": {
+   "type": "result",
+   "order": "CBC",
+   "name": "CBC",
+   "rows": [
+    [
+     "Hemoglobin",
+     "11.2",
+     "g/dL",
+     "12 - 16",
+     "L"
+    ],
+    [
+     "WBC",
+     "6.1",
+     "K/uL",
+     "4 - 11",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": []
+  },
+  "150": {
+   "type": "file",
+   "url": "api/profiles/1/documents/j24tpsqAJB21GV49ATOAEg#page=2",
+   "ext": "pdf"
+  },
+  "151": {
+   "type": "file",
+   "url": null,
+   "ext": "png"
+  },
+  "152": {
+   "type": "claim",
+   "insurer": "Example Health Plan",
+   "billed": 180.0,
+   "paid": 92.5,
+   "owe": 20.0,
+   "status": "PAID"
+  },
+  "153": {
+   "type": "file",
+   "url": "api/profiles/1/documents/P5Gl246w79kz1CHIFBjsgA",
+   "ext": "txt"
+  },
+  "154": {
+   "type": "file",
+   "url": null,
+   "ext": "pdf"
+  },
+  "155": {
+   "type": "claim",
+   "insurer": "UnitedHealthcare",
+   "kind": "Medical",
+   "provider": "NORTHFIELD ONCOLOGY ASSOCIATES",
+   "claimId": "UH26030100117",
+   "billed": 385.0,
+   "paid": 212.4,
+   "owe": 40.0,
+   "status": "PROCESSED",
+   "lines": [
+    {
+     "date": "2026-03-01",
+     "desc": "OFFICE O/P EST MOD 30 MIN",
+     "code": "99214",
+     "billed": 385.0,
+     "denied": []
+    }
+   ],
+   "network": "IN_NETWORK",
+   "end": null,
+   "visit": {
+    "date": "2026-03-01",
+    "provider": "NORTHFIELD ONCOLOGY ASSOCIATES"
+   }
+  },
+  "156": {
+   "type": "claim",
+   "insurer": "UnitedHealthcare",
+   "kind": "Medical",
+   "provider": "NORTHFIELD GENERAL HOSPITAL",
+   "claimId": "UH26030300452",
+   "billed": 18420.55,
+   "paid": 9310.2,
+   "owe": 750.0,
+   "status": "PROCESSED",
+   "lines": [
+    {
+     "date": "2026-03-05",
+     "desc": "ROOM AND BOARD SEMI-PRIVATE",
+     "code": "00120",
+     "billed": 12600.0,
+     "denied": []
+    },
+    {
+     "date": "2026-03-05",
+     "desc": "PHARMACY CHARGES",
+     "code": "00250",
+     "billed": 3910.55,
+     "denied": []
+    },
+    {
+     "date": "2026-03-04",
+     "desc": "LABORATORY GENERAL",
+     "code": "00300",
+     "billed": 1910.0,
+     "denied": []
+    }
+   ],
+   "network": "IN_NETWORK",
+   "end": "2026-03-05",
+   "visit": {
+    "date": "2026-03-03",
+    "end": "2026-03-05",
+    "provider": "NORTHFIELD GENERAL HOSPITAL",
+    "facility": true
+   }
+  },
+  "157": {
+   "type": "claim",
+   "insurer": "UnitedHealthcare",
+   "kind": "Medical",
+   "provider": "VALLEY REFERENCE LABORATORY",
+   "claimId": "UH26081200981",
+   "billed": 246.0,
+   "paid": 61.18,
+   "owe": 12.35,
+   "status": "PROCESSED",
+   "lines": [
+    {
+     "date": "2026-08-12",
+     "desc": "BLOOD COUNT COMPLETE AUTO&AUTO DIFRNTL WBC",
+     "code": "85025",
+     "billed": 58.0,
+     "denied": []
+    },
+    {
+     "date": "2026-08-12",
+     "desc": "COMPREHEN METABOLIC PANEL",
+     "code": "80053",
+     "billed": 142.0,
+     "denied": []
+    },
+    {
+     "date": "2026-08-12",
+     "desc": "VENIPUNCTURE",
+     "code": "",
+     "billed": 46.0,
+     "denied": []
+    }
+   ],
+   "network": "IN_NETWORK",
+   "end": null,
+   "visit": {
+    "date": "2026-08-12",
+    "provider": "VALLEY REFERENCE LABORATORY"
+   }
+  },
+  "158": {
+   "type": "claim",
+   "insurer": "UnitedHealthcare",
+   "kind": "Medical",
+   "provider": "LAKESIDE IMAGING CENTER",
+   "claimId": "UH26090200210",
+   "billed": 2150.0,
+   "paid": 0.0,
+   "owe": 2150.0,
+   "status": "DENIED",
+   "lines": [
+    {
+     "date": "2026-09-02",
+     "desc": "PET IMAGE W/CT SKULL-THIGH",
+     "code": "78815",
+     "billed": 2150.0,
+     "denied": [
+      "Prior authorization was not on file"
+     ]
+    }
+   ],
+   "network": "OUT_OF_NETWORK",
+   "end": null,
+   "visit": {
+    "date": "2026-09-02",
+    "provider": "LAKESIDE IMAGING CENTER"
+   }
+  },
+  "159": {
+   "type": "claim",
+   "insurer": "UnitedHealthcare",
+   "kind": "Pharmacy",
+   "drug": "ONDANSETRON TAB 8MG",
+   "rxNumber": "7741203",
+   "provider": "CORNER PHARMACY #212",
+   "billed": 64.1,
+   "paid": 54.1,
+   "owe": 10.0,
+   "status": "PAID",
+   "visit": {
+    "date": "2026-09-15",
+    "provider": "CORNER PHARMACY #212"
+   }
+  },
+  "160": {
+   "type": "claim",
+   "insurer": "UnitedHealthcare",
+   "kind": "Medical",
+   "provider": "RIVERBEND INFUSION CLINIC",
+   "claimId": "UH26100700504",
+   "billed": 5320.0,
+   "paid": 4102.66,
+   "owe": 0.0,
+   "status": "PROCESSED",
+   "lines": [
+    {
+     "date": "2026-10-07",
+     "desc": "CHEMO IV INFUSION 1 HR",
+     "code": "96413",
+     "billed": 980.0,
+     "denied": []
+    },
+    {
+     "date": "2026-10-07",
+     "desc": "INJECTION RITUXIMAB 10 MG",
+     "code": "J9312",
+     "billed": 4340.0,
+     "denied": []
+    }
+   ],
+   "network": "IN_NETWORK",
+   "end": null,
+   "visit": {
+    "date": "2026-10-07",
+    "provider": "RIVERBEND INFUSION CLINIC"
+   }
+  }
+ },
+ "labs": [
+  {
+   "name": "Glucose, Blood",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "2345-7",
+   "key": "loinc:2345-7",
+   "txt": [],
+   "imp": 2,
+   "pts": [
+    [
+     "2025-05-20T08:15:00-07:00",
+     104,
+     70,
+     99,
+     "H",
+     "104",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Heart rate (clinic)",
+   "unit": "bpm",
+   "panel": "Vitals",
+   "n": 1,
+   "loinc": "8867-4",
+   "key": "loinc:8867-4",
+   "txt": [],
+   "imp": 2,
+   "pts": [
+    [
+     "2025-05-20T08:05:00-07:00",
+     68,
+     null,
+     null,
+     "",
+     "68",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Hemoglobin",
+   "unit": "g/dL",
+   "panel": "CBC with Differential",
+   "n": 2,
+   "loinc": "718-7",
+   "key": "loinc:718-7",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T08:30:00-06:00",
+     11.2,
+     12,
+     16,
+     "L",
+     "11.2",
+     "Lakeshore Oncology Associates"
+    ],
+    [
+     "2026-04-01T07:45:00-05:00",
+     12.4,
+     12,
+     16,
+     "",
+     "12.4",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "WBC",
+   "unit": "x10E3/uL",
+   "panel": "CBC with Differential",
+   "n": 2,
+   "loinc": "6690-2",
+   "key": "loinc:6690-2",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T08:30:00-06:00",
+     6.1,
+     4,
+     11,
+     "",
+     "6.1",
+     "Lakeshore Oncology Associates"
+    ],
+    [
+     "2026-04-01T07:45:00-05:00",
+     5.2,
+     4,
+     11,
+     "",
+     "5.2",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "ALT",
+   "unit": "U/L",
+   "panel": "Hepatic Function Panel",
+   "n": 1,
+   "loinc": "1742-6",
+   "key": "loinc:1742-6",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-04-12T12:00:00",
+     88,
+     7,
+     35,
+     "HH",
+     "88",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "BMI",
+   "unit": "kg/m\u00b2",
+   "panel": "Vitals",
+   "n": 1,
+   "key": "carespace:vital|bmi",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T12:00:00",
+     24.8,
+     null,
+     null,
+     "",
+     "24.8 kg/m2",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Blood pressure, diastolic",
+   "unit": "mmHg",
+   "panel": "Vitals",
+   "n": 1,
+   "key": "carespace:vital|blood pressure, diastolic",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T12:00:00",
+     76,
+     null,
+     null,
+     "",
+     "76 mmHg",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Blood pressure, systolic",
+   "unit": "mmHg",
+   "panel": "Vitals",
+   "n": 1,
+   "key": "carespace:vital|blood pressure, systolic",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T12:00:00",
+     118,
+     null,
+     null,
+     "",
+     "118 mmHg",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "CRP",
+   "unit": "mg/dL",
+   "panel": "Comprehensive Metabolic Panel",
+   "n": 1,
+   "loinc": "1988-5",
+   "key": "loinc:1988-5",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T08:31:00-06:00",
+     0.5,
+     null,
+     1.0,
+     "",
+     "<0.5",
+     "Lakeshore Oncology Associates",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "Creatinine",
+   "unit": "mg/dL",
+   "panel": "Comprehensive Metabolic Panel",
+   "n": 1,
+   "loinc": "2160-0",
+   "key": "loinc:2160-0",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T08:31:00-06:00",
+     0.9,
+     0.6,
+     1.1,
+     "",
+     "0.9",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Glucose, Blood",
+   "unit": "mg/dL",
+   "panel": "Comprehensive Metabolic Panel",
+   "n": 1,
+   "loinc": "2345-7",
+   "key": "loinc:2345-7|mg/dL",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T08:31:00-06:00",
+     105,
+     70,
+     99,
+     "H",
+     "105",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+   "unit": "mmol/L",
+   "panel": "Manual Differential",
+   "n": 1,
+   "key": "loinc:2345-7|mmol/L",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-04-01T07:45:00-05:00",
+     5.8,
+     3.9,
+     5.5,
+     "H",
+     "5.8",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Heart rate (clinic)",
+   "unit": "bpm",
+   "panel": "Vitals",
+   "n": 1,
+   "key": "carespace:vital|heart rate (clinic)",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T12:00:00",
+     72,
+     null,
+     null,
+     "",
+     "72 bpm",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Height",
+   "unit": "in",
+   "panel": "Vitals",
+   "n": 1,
+   "key": "carespace:vital|height",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T12:00:00",
+     65.0,
+     null,
+     null,
+     "",
+     "165 cm",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Hematocrit",
+   "unit": "%",
+   "panel": "CBC with Differential",
+   "n": 1,
+   "loinc": "4544-3",
+   "key": "loinc:4544-3",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T08:30:00-06:00",
+     34.0,
+     36,
+     46,
+     "L",
+     "34.0",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Platelet Count",
+   "unit": "x10E3/uL",
+   "panel": "CBC with Differential",
+   "n": 1,
+   "loinc": "777-3",
+   "key": "loinc:777-3",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T08:30:00-06:00",
+     210,
+     150,
+     400,
+     "",
+     "210",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Potassium, Blood",
+   "unit": "mmol/L",
+   "panel": "Comprehensive Metabolic Panel",
+   "n": 1,
+   "loinc": "2823-3",
+   "key": "loinc:2823-3",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T08:31:00-06:00",
+     4.1,
+     3.5,
+     5.1,
+     "",
+     "4.1",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Temperature",
+   "unit": "\u00b0F",
+   "panel": "Vitals",
+   "n": 1,
+   "key": "carespace:vital|temperature",
+   "txt": [],
+   "imp": 4,
+   "pts": [
+    [
+     "2026-03-02T12:00:00",
+     98.6,
+     null,
+     null,
+     "",
+     "98.6 F",
+     "Lakeshore Oncology Associates"
+    ]
+   ]
+  },
+  {
+   "name": "Urine color",
+   "unit": "",
+   "panel": "Lab panel",
+   "n": 0,
+   "key": "carespace:name|urine color",
+   "txt": [
+    [
+     "2026-03-02T08:40:00-06:00",
+     "Yellow"
+    ]
+   ],
+   "imp": 4,
+   "pts": []
+  },
+  {
+   "name": "Hemoglobin",
+   "unit": "g/dL",
+   "panel": "CBC panel - Blood by Automated count",
+   "loinc": "718-7",
+   "key": "loinc:718-7",
+   "n": 2,
+   "txt": [],
+   "imp": 7,
+   "pts": [
+    [
+     "2026-03-02T08:10:00-05:00",
+     11.2,
+     13.5,
+     17.5,
+     "L",
+     "11.2",
+     "Maple Grove Clinic"
+    ],
+    [
+     "2026-06-10T07:45:00-05:00",
+     13.9,
+     13.5,
+     17.5,
+     "",
+     "13.9",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Blood pressure, diastolic",
+   "unit": "mmHg",
+   "panel": "Vitals",
+   "loinc": "8462-4",
+   "key": "loinc:8462-4",
+   "n": 1,
+   "txt": [],
+   "imp": 7,
+   "pts": [
+    [
+     "2026-03-02T09:18:00-05:00",
+     82,
+     null,
+     null,
+     "",
+     "82 mm[Hg]",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Blood pressure, systolic",
+   "unit": "mmHg",
+   "panel": "Vitals",
+   "loinc": "8480-6",
+   "key": "loinc:8480-6",
+   "n": 1,
+   "txt": [],
+   "imp": 7,
+   "pts": [
+    [
+     "2026-03-02T09:18:00-05:00",
+     128,
+     null,
+     null,
+     "",
+     "128 mm[Hg]",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Glucose, Blood",
+   "unit": "mg/dL",
+   "panel": "Basic metabolic panel",
+   "loinc": "2345-7",
+   "key": "loinc:2345-7",
+   "n": 1,
+   "txt": [],
+   "imp": 7,
+   "pts": [
+    [
+     "2026-03-02T08:10:00-05:00",
+     104,
+     70,
+     99,
+     "H",
+     "104",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Heart rate (clinic)",
+   "unit": "bpm",
+   "panel": "Vitals",
+   "loinc": "8867-4",
+   "key": "loinc:8867-4",
+   "n": 1,
+   "txt": [],
+   "imp": 7,
+   "pts": [
+    [
+     "2026-03-02T09:18:00-05:00",
+     72,
+     null,
+     null,
+     "",
+     "72 /min",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Height",
+   "unit": "in",
+   "panel": "Vitals",
+   "loinc": "8302-2",
+   "key": "loinc:8302-2",
+   "n": 1,
+   "txt": [],
+   "imp": 7,
+   "pts": [
+    [
+     "2026-03-02T09:18:00-05:00",
+     68.9,
+     null,
+     null,
+     "",
+     "175 cm",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Platelet Count",
+   "unit": "10*3/uL",
+   "panel": "CBC panel - Blood by Automated count",
+   "loinc": "777-3",
+   "key": "loinc:777-3",
+   "n": 1,
+   "txt": [],
+   "imp": 7,
+   "pts": [
+    [
+     "2026-03-02T08:10:00-05:00",
+     455,
+     150,
+     400,
+     "H",
+     "455",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Temperature",
+   "unit": "\u00b0F",
+   "panel": "Vitals",
+   "loinc": "8310-5",
+   "key": "loinc:8310-5",
+   "n": 1,
+   "txt": [],
+   "imp": 7,
+   "pts": [
+    [
+     "2026-03-02T09:18:00-05:00",
+     98.6,
+     null,
+     null,
+     "",
+     "37 Cel",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "WBC",
+   "unit": "10*3/uL",
+   "panel": "CBC panel - Blood by Automated count",
+   "loinc": "6690-2",
+   "key": "loinc:6690-2",
+   "n": 1,
+   "txt": [],
+   "imp": 7,
+   "pts": [
+    [
+     "2026-03-02T08:10:00-05:00",
+     7.1,
+     4,
+     11,
+     "",
+     "7.1",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Color of Urine",
+   "unit": "",
+   "panel": "Basic metabolic panel",
+   "loinc": "5778-6",
+   "key": "loinc:5778-6",
+   "n": 0,
+   "txt": [
+    [
+     "2026-03-02T08:10:00-05:00",
+     "Yellow"
+    ]
+   ],
+   "imp": 7,
+   "pts": []
+  },
+  {
+   "name": "Sodium, Blood",
+   "unit": "mmol/L",
+   "panel": "BASIC CHEMISTRY",
+   "loinc": "2951-2",
+   "key": "loinc:2951-2",
+   "n": 1,
+   "txt": [],
+   "imp": 8,
+   "pts": [
+    [
+     "2026-08-14T22:35:00",
+     128,
+     135,
+     145,
+     "LL",
+     "128",
+     "Riverbend Health"
+    ]
+   ]
+  },
+  {
+   "name": "SpO2 (clinic)",
+   "unit": "%",
+   "panel": "Vitals",
+   "loinc": "59408-5",
+   "key": "loinc:59408-5",
+   "n": 1,
+   "txt": [],
+   "imp": 8,
+   "pts": [
+    [
+     "2026-08-14T22:15:00",
+     96,
+     null,
+     null,
+     "",
+     "96 %",
+     "Riverbend Health"
+    ]
+   ]
+  },
+  {
+   "name": "TROPONIN I",
+   "unit": "",
+   "panel": "BASIC CHEMISTRY",
+   "loinc": "10839-9",
+   "key": "loinc:10839-9",
+   "n": 1,
+   "txt": [],
+   "imp": 8,
+   "pts": [
+    [
+     "2026-08-14T22:35:00",
+     0.01,
+     null,
+     null,
+     "",
+     "<0.01",
+     "Riverbend Health"
+    ]
+   ]
+  },
+  {
+   "name": "Sodium, Blood",
+   "key": "loinc:2951-2",
+   "unit": "mmol/L",
+   "panel": "",
+   "n": 2,
+   "txt": [],
+   "imp": 10,
+   "pts": [
+    [
+     "2025-03-04T12:00:00",
+     140,
+     136,
+     145,
+     "",
+     "140",
+     "CSV"
+    ],
+    [
+     "2025-05-06T12:00:00",
+     147,
+     136,
+     145,
+     "H",
+     "147",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "H\u00e4moglobin",
+   "key": "csv:h\u00e4moglobin|g/dL",
+   "unit": "g/dL",
+   "panel": "",
+   "n": 2,
+   "txt": [],
+   "imp": 11,
+   "pts": [
+    [
+     "2025-03-14T08:15:00",
+     14.2,
+     13.5,
+     17.5,
+     "",
+     "14,2",
+     "CSV"
+    ],
+    [
+     "2025-04-02T07:50:00",
+     13.1,
+     13.5,
+     17.5,
+     "L",
+     "13,1",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "Ferritin",
+   "key": "loinc:2276-4",
+   "unit": "ng/mL",
+   "panel": "",
+   "n": 1,
+   "txt": [],
+   "imp": 11,
+   "pts": [
+    [
+     "2025-04-02T07:50:00",
+     1000,
+     30,
+     400,
+     "H",
+     ">1000",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "Kreatinin",
+   "key": "csv:kreatinin|mg/dL",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "txt": [],
+   "imp": 11,
+   "pts": [
+    [
+     "2025-03-14T08:15:00",
+     1.42,
+     0.7,
+     1.3,
+     "H",
+     "1,42",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "TSH; basal",
+   "key": "csv:tsh; basal|mU/L",
+   "unit": "mU/L",
+   "panel": "",
+   "n": 1,
+   "txt": [],
+   "imp": 11,
+   "pts": [
+    [
+     "2025-03-14T08:15:00",
+     2.1,
+     0.4,
+     4.0,
+     "",
+     "2,1",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "Triglycerides",
+   "key": "loinc:2571-8",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 2,
+   "txt": [],
+   "imp": 12,
+   "pts": [
+    [
+     "2025-01-15T12:00:00",
+     180,
+     null,
+     150,
+     "H",
+     "180",
+     "CSV",
+     "<"
+    ],
+    [
+     "2025-01-22T12:00:00",
+     140,
+     null,
+     150,
+     "",
+     "140",
+     "CSV",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "Glucose, Blood",
+   "key": "loinc:2345-7",
+   "unit": "mmol/L",
+   "panel": "",
+   "n": 2,
+   "txt": [],
+   "imp": 13,
+   "pts": [
+    [
+     "2025-05-01T09:30:00",
+     5.2,
+     3.9,
+     5.5,
+     "",
+     "5.2 mmol/L",
+     "CSV"
+    ],
+    [
+     "2025-05-20T10:05:00",
+     6.1,
+     3.9,
+     5.5,
+     "H",
+     "6,1",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "Vitamin D",
+   "key": "csv:vitamin d|ng/mL",
+   "unit": "ng/mL",
+   "panel": "",
+   "n": 1,
+   "txt": [],
+   "imp": 13,
+   "pts": [
+    [
+     "2025-05-01T09:30:00",
+     150,
+     30,
+     100,
+     "H",
+     ">150",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "ANA titer",
+   "key": "csv:ana titer|",
+   "unit": "",
+   "panel": "",
+   "n": 0,
+   "txt": [
+    [
+     "2025-05-01T09:30:00",
+     "1:160"
+    ]
+   ],
+   "imp": 13,
+   "pts": []
+  },
+  {
+   "name": "Hemoglobin",
+   "key": "loinc:718-7",
+   "unit": "g/dL",
+   "panel": "CBC",
+   "n": 2,
+   "txt": [],
+   "imp": 14,
+   "pts": [
+    [
+     "2025-03-14T12:00:00",
+     12.9,
+     13.5,
+     17.5,
+     "L",
+     "12.9",
+     "CSV"
+    ],
+    [
+     "2025-04-02T12:00:00",
+     13.8,
+     13.5,
+     17.5,
+     "",
+     "13.8",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "CRP",
+   "key": "loinc:1988-5",
+   "unit": "mg/L",
+   "panel": "",
+   "n": 1,
+   "txt": [],
+   "imp": 14,
+   "pts": [
+    [
+     "2025-04-02T12:00:00",
+     5,
+     null,
+     10,
+     "",
+     "<5",
+     "CSV",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "HDL Cholesterol",
+   "key": "loinc:2085-9",
+   "unit": "mg/dL",
+   "panel": "Lipid Panel",
+   "n": 1,
+   "txt": [],
+   "imp": 14,
+   "pts": [
+    [
+     "2025-03-14T12:00:00",
+     72,
+     40,
+     null,
+     "",
+     "72",
+     "CSV",
+     ">"
+    ]
+   ]
+  },
+  {
+   "name": "LDL Cholesterol",
+   "key": "loinc:13457-7",
+   "unit": "mg/dL",
+   "panel": "Lipid Panel",
+   "n": 1,
+   "txt": [],
+   "imp": 14,
+   "pts": [
+    [
+     "2025-03-14T12:00:00",
+     131,
+     null,
+     100,
+     "H",
+     "131",
+     "CSV",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "Platelet Count",
+   "key": "loinc:777-3",
+   "unit": "K/uL",
+   "panel": "CBC",
+   "n": 1,
+   "txt": [],
+   "imp": 14,
+   "pts": [
+    [
+     "2025-03-14T12:00:00",
+     1200,
+     150,
+     400,
+     "H",
+     "1,200",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "Urine Protein",
+   "key": "csv:urine protein|",
+   "unit": "",
+   "panel": "Urinalysis",
+   "n": 0,
+   "txt": [
+    [
+     "2025-03-14T12:00:00",
+     "Negative"
+    ]
+   ],
+   "imp": 14,
+   "pts": []
+  },
+  {
+   "name": "Potassium, Blood",
+   "unit": "mmol/L",
+   "panel": "Basic metabolic panel",
+   "n": 2,
+   "loinc": "2823-3",
+   "key": "loinc:2823-3",
+   "txt": [],
+   "imp": 15,
+   "pts": [
+    [
+     "2026-03-09T05:30:00-05:00",
+     3.4,
+     3.5,
+     5.1,
+     "L",
+     "3.4",
+     "EXT"
+    ],
+    [
+     "2026-03-09T05:30:00-05:00",
+     3.6,
+     3.5,
+     5.1,
+     "",
+     "3.6",
+     "Willowbrook Health System"
+    ]
+   ]
+  },
+  {
+   "name": "Sodium, Blood",
+   "unit": "mmol/L",
+   "panel": "CBC w/ diff",
+   "n": 2,
+   "loinc": "2951-2",
+   "key": "loinc:2951-2",
+   "txt": [],
+   "imp": 15,
+   "pts": [
+    [
+     "2026-02-14T07:45:00-06:00",
+     141,
+     135,
+     145,
+     "",
+     "141",
+     "Willowbrook Health System"
+    ],
+    [
+     "2026-03-09T05:30:00-05:00",
+     132,
+     135,
+     145,
+     "L",
+     "132",
+     "Willowbrook Health System"
+    ]
+   ]
+  },
+  {
+   "name": "Hemoglobin",
+   "unit": "g/dL",
+   "panel": "CBC w/ diff",
+   "n": 1,
+   "loinc": "718-7",
+   "key": "loinc:718-7",
+   "txt": [],
+   "imp": 15,
+   "pts": [
+    [
+     "2026-02-14T07:45:00-06:00",
+     13.1,
+     12,
+     16,
+     "",
+     "13.1",
+     "Willowbrook Health System"
+    ]
+   ]
+  },
+  {
+   "name": "WBC",
+   "unit": "x10E3/uL",
+   "panel": "CBC w/ diff",
+   "n": 1,
+   "loinc": "6690-2",
+   "key": "loinc:6690-2",
+   "txt": [],
+   "imp": 15,
+   "pts": [
+    [
+     "2026-02-14T07:45:00-06:00",
+     11.8,
+     4,
+     11,
+     "H",
+     "11.8",
+     "Willowbrook Health System"
+    ]
+   ]
+  },
+  {
+   "name": "Cellularity",
+   "unit": "",
+   "panel": "Bone marrow biopsy",
+   "n": 0,
+   "key": "epic-mychart:name|cellularity",
+   "txt": [
+    [
+     "2026-03-10T13:00:00-05:00",
+     "40%"
+    ]
+   ],
+   "imp": 15,
+   "pts": []
+  },
+  {
+   "name": "Total Cholesterol",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "2093-3",
+   "key": "loinc:2093-3",
+   "txt": [],
+   "imp": 16,
+   "pts": [
+    [
+     "2024-09-12T08:05:00+00:00",
+     212,
+     null,
+     199,
+     "H",
+     "212",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Blood pressure, diastolic",
+   "unit": "mmHg",
+   "panel": "Vitals",
+   "n": 1,
+   "loinc": "8462-4",
+   "key": "loinc:8462-4",
+   "txt": [],
+   "imp": 18,
+   "pts": [
+    [
+     "2025-03-04T09:35:00-06:00",
+     82,
+     null,
+     null,
+     "",
+     "82",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Blood pressure, systolic",
+   "unit": "mmHg",
+   "panel": "Vitals",
+   "n": 1,
+   "loinc": "8480-6",
+   "key": "loinc:8480-6",
+   "txt": [],
+   "imp": 18,
+   "pts": [
+    [
+     "2025-03-04T09:35:00-06:00",
+     128,
+     null,
+     null,
+     "",
+     "128",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Hemoglobin",
+   "unit": "g/dL",
+   "panel": "CBC WITH DIFFERENTIAL",
+   "n": 1,
+   "loinc": "718-7",
+   "key": "loinc:718-7",
+   "txt": [],
+   "imp": 18,
+   "pts": [
+    [
+     "2025-03-04T09:45:00-06:00",
+     12.1,
+     13.5,
+     17.5,
+     "L",
+     "12.1",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "LDL Cholesterol",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "13457-7",
+   "key": "loinc:13457-7",
+   "txt": [],
+   "imp": 18,
+   "pts": [
+    [
+     "2025-03-04T09:45:00-06:00",
+     162,
+     null,
+     130,
+     "H",
+     "162",
+     "FHIR",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "Platelet Count",
+   "unit": "10*3/uL",
+   "panel": "CBC WITH DIFFERENTIAL",
+   "n": 1,
+   "loinc": "777-3",
+   "key": "loinc:777-3",
+   "txt": [],
+   "imp": 18,
+   "pts": [
+    [
+     "2025-03-04T09:45:00-06:00",
+     455,
+     150,
+     400,
+     "H",
+     "455",
+     "Maple Grove Clinic"
+    ]
+   ]
+  },
+  {
+   "name": "Color of Urine",
+   "unit": "",
+   "panel": "",
+   "n": 0,
+   "loinc": "5778-6",
+   "key": "loinc:5778-6",
+   "txt": [
+    [
+     "2025-03-04T09:50:00-06:00",
+     "Yellow"
+    ]
+   ],
+   "imp": 18,
+   "pts": []
+  },
+  {
+   "name": "Glucose, Blood",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 2,
+   "loinc": "2345-7",
+   "key": "loinc:2345-7",
+   "txt": [],
+   "imp": 19,
+   "pts": [
+    [
+     "2025-01-08T07:15:00-06:00",
+     104,
+     70,
+     99,
+     "H",
+     "104",
+     "FHIR"
+    ],
+    [
+     "2025-04-09T07:20:00-05:00",
+     92,
+     70,
+     99,
+     "",
+     "92",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Creatinine",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "2160-0",
+   "key": "loinc:2160-0",
+   "txt": [],
+   "imp": 19,
+   "pts": [
+    [
+     "2025-04-09T07:20:00-05:00",
+     0.9,
+     0.7,
+     1.3,
+     "",
+     "0.9",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "eGFR",
+   "unit": "mL/min/{1.73_m2}",
+   "panel": "",
+   "n": 1,
+   "loinc": "33914-3",
+   "key": "loinc:33914-3",
+   "txt": [],
+   "imp": 19,
+   "pts": [
+    [
+     "2025-04-09T07:20:00-05:00",
+     60,
+     null,
+     null,
+     "",
+     ">60",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Creatinine",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "2160-0",
+   "key": "loinc:2160-0",
+   "txt": [],
+   "imp": 21,
+   "pts": [
+    [
+     "2025-05-06T08:00:00-05:00",
+     0.9,
+     null,
+     null,
+     "",
+     "0.9",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Glucose, Blood",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "2345-7",
+   "key": "loinc:2345-7|mg/dL",
+   "txt": [],
+   "imp": 21,
+   "pts": [
+    [
+     "2025-02-03T08:00:00-06:00",
+     101,
+     70,
+     99,
+     "H",
+     "101",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Glucose, Blood",
+   "unit": "mmol/L",
+   "panel": "",
+   "n": 1,
+   "loinc": "2345-7",
+   "key": "loinc:2345-7|mmol/L",
+   "txt": [],
+   "reported": "Glucose, Blood (mmol/L)",
+   "imp": 21,
+   "pts": [
+    [
+     "2025-05-06T08:00:00-05:00",
+     5.4,
+     3.9,
+     5.5,
+     "",
+     "5.4",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Automated Abs Neutrophil Cnt",
+   "key": "loinc:751-8",
+   "unit": "x10E3/uL",
+   "panel": "CBC With Differential/Platelet",
+   "n": 1,
+   "txt": [],
+   "loinc": "751-8",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     4.2,
+     1.4,
+     7.0,
+     "",
+     "4.2",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "BUN",
+   "key": "loinc:3094-0",
+   "unit": "mg/dL",
+   "panel": "Comp. Metabolic Panel (14)",
+   "n": 1,
+   "txt": [],
+   "loinc": "3094-0",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     16,
+     6,
+     24,
+     "",
+     "16",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Creatinine",
+   "key": "loinc:2160-0",
+   "unit": "mg/dL",
+   "panel": "Comp. Metabolic Panel (14)",
+   "n": 1,
+   "txt": [],
+   "loinc": "2160-0",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     1.01,
+     0.76,
+     1.27,
+     "",
+     "1.01",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Glucose, Blood",
+   "key": "loinc:2345-7",
+   "unit": "mg/dL",
+   "panel": "Comp. Metabolic Panel (14)",
+   "n": 1,
+   "txt": [],
+   "loinc": "2345-7",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     104,
+     70,
+     99,
+     "H",
+     "104",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "HDL Cholesterol",
+   "key": "loinc:2085-9",
+   "unit": "mg/dL",
+   "panel": "Lipid Panel",
+   "n": 1,
+   "txt": [],
+   "loinc": "2085-9",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     44,
+     39,
+     null,
+     "",
+     "44",
+     "Labcorp",
+     ">"
+    ]
+   ]
+  },
+  {
+   "name": "Hematocrit",
+   "key": "loinc:4544-3",
+   "unit": "%",
+   "panel": "CBC With Differential/Platelet",
+   "n": 1,
+   "txt": [],
+   "loinc": "4544-3",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     41.5,
+     37.5,
+     51.0,
+     "",
+     "41.5",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Hemoglobin",
+   "key": "loinc:718-7",
+   "unit": "g/dL",
+   "panel": "CBC With Differential/Platelet",
+   "n": 1,
+   "txt": [],
+   "loinc": "718-7",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     13.9,
+     13.0,
+     17.7,
+     "",
+     "13.9",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Hemoglobin A1c",
+   "key": "loinc:4548-4",
+   "unit": "%",
+   "panel": "Hemoglobin A1c",
+   "n": 1,
+   "txt": [],
+   "loinc": "4548-4",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     5.9,
+     4.8,
+     5.6,
+     "H",
+     "5.9",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "LDL Cholesterol",
+   "key": "loinc:13457-7",
+   "unit": "mg/dL",
+   "panel": "Lipid Panel",
+   "n": 1,
+   "txt": [],
+   "loinc": "13457-7",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     114,
+     0,
+     99,
+     "H",
+     "114",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "MCV",
+   "key": "loinc:787-2",
+   "unit": "fL",
+   "panel": "CBC With Differential/Platelet",
+   "n": 1,
+   "txt": [],
+   "loinc": "787-2",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     90,
+     79,
+     97,
+     "",
+     "90",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Neutrophils",
+   "key": "pdf-labs:neutrophils|%",
+   "unit": "%",
+   "panel": "CBC With Differential/Platelet",
+   "n": 1,
+   "txt": [],
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     58,
+     null,
+     null,
+     "",
+     "58",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Platelet Count",
+   "key": "loinc:777-3",
+   "unit": "x10E3/uL",
+   "panel": "CBC With Differential/Platelet",
+   "n": 1,
+   "txt": [],
+   "loinc": "777-3",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     212,
+     150,
+     450,
+     "",
+     "212",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Potassium, Blood",
+   "key": "loinc:2823-3",
+   "unit": "mmol/L",
+   "panel": "Comp. Metabolic Panel (14)",
+   "n": 1,
+   "txt": [],
+   "loinc": "2823-3",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     4.6,
+     3.5,
+     5.2,
+     "",
+     "4.6",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "RBC",
+   "key": "loinc:789-8",
+   "unit": "x10E6/uL",
+   "panel": "CBC With Differential/Platelet",
+   "n": 1,
+   "txt": [],
+   "loinc": "789-8",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     4.09,
+     4.14,
+     5.8,
+     "L",
+     "4.09",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Sodium, Blood",
+   "key": "loinc:2951-2",
+   "unit": "mmol/L",
+   "panel": "Comp. Metabolic Panel (14)",
+   "n": 1,
+   "txt": [],
+   "loinc": "2951-2",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     139,
+     134,
+     144,
+     "",
+     "139",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Total Cholesterol",
+   "key": "loinc:2093-3",
+   "unit": "mg/dL",
+   "panel": "Lipid Panel",
+   "n": 1,
+   "txt": [],
+   "loinc": "2093-3",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     188,
+     100,
+     199,
+     "",
+     "188",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Triglycerides",
+   "key": "loinc:2571-8",
+   "unit": "mg/dL",
+   "panel": "Lipid Panel",
+   "n": 1,
+   "txt": [],
+   "loinc": "2571-8",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     162,
+     0,
+     149,
+     "H",
+     "162",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "Vitamin D, 25-Hydroxy",
+   "key": "loinc:62292-8",
+   "unit": "ng/mL",
+   "panel": "Vitamin D, 25-Hydroxy",
+   "n": 1,
+   "txt": [],
+   "loinc": "62292-8",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     18.2,
+     30.0,
+     100.0,
+     "L",
+     "18.2",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "WBC",
+   "key": "loinc:6690-2",
+   "unit": "x10E3/uL",
+   "panel": "CBC With Differential/Platelet",
+   "n": 1,
+   "txt": [],
+   "loinc": "6690-2",
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     7.2,
+     3.4,
+     10.8,
+     "",
+     "7.2",
+     "Labcorp"
+    ]
+   ]
+  },
+  {
+   "name": "eGFR",
+   "key": "pdf-labs:egfr|mL/min/1.73",
+   "unit": "mL/min/1.73",
+   "panel": "Comp. Metabolic Panel (14)",
+   "n": 1,
+   "txt": [],
+   "imp": 35,
+   "pts": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     92,
+     59,
+     null,
+     "",
+     "92",
+     "Labcorp",
+     ">"
+    ]
+   ]
+  },
+  {
+   "name": "Hep C Virus Ab",
+   "key": "pdf-labs:hep c virus ab|",
+   "unit": "",
+   "panel": "Hepatitis C Virus Ab",
+   "n": 0,
+   "txt": [
+    [
+     "2026-05-02T07:45:00-05:00",
+     "Non Reactive"
+    ]
+   ],
+   "imp": 35,
+   "pts": []
+  },
+  {
+   "name": "ALT",
+   "key": "loinc:1742-6",
+   "unit": "U/L",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "1742-6",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     19,
+     6,
+     29,
+     "",
+     "19",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "AST",
+   "key": "loinc:1920-8",
+   "unit": "U/L",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "1920-8",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     22,
+     10,
+     35,
+     "",
+     "22",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Albumin",
+   "key": "loinc:1751-7",
+   "unit": "g/dL",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "1751-7",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     4.3,
+     3.6,
+     5.1,
+     "",
+     "4.3",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Alkaline Phosphatase",
+   "key": "loinc:6768-6",
+   "unit": "U/L",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "6768-6",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     71,
+     37,
+     153,
+     "",
+     "71",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "BUN",
+   "key": "loinc:3094-0",
+   "unit": "mg/dL",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "3094-0",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     14,
+     7,
+     25,
+     "",
+     "14",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "CO2",
+   "key": "loinc:2028-9",
+   "unit": "mmol/L",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "2028-9",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     26,
+     20,
+     32,
+     "",
+     "26",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Calcium",
+   "key": "loinc:17861-6",
+   "unit": "mg/dL",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "17861-6",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     9.4,
+     8.6,
+     10.4,
+     "",
+     "9.4",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Chloride, Blood",
+   "key": "loinc:2075-0",
+   "unit": "mmol/L",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "2075-0",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     103,
+     98,
+     110,
+     "",
+     "103",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Creatinine",
+   "key": "loinc:2160-0",
+   "unit": "mg/dL",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "2160-0",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     1.32,
+     0.5,
+     1.05,
+     "H",
+     "1.32",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "EGFR",
+   "key": "pdf-labs:egfr|mL/min/1.73m2",
+   "unit": "mL/min/1.73m2",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     47,
+     60,
+     null,
+     "L",
+     "47",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Glucose, Blood",
+   "key": "loinc:2345-7",
+   "unit": "mg/dL",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "2345-7",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     88,
+     65,
+     99,
+     "",
+     "88",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "HDL Cholesterol",
+   "key": "loinc:2085-9",
+   "unit": "mg/dL",
+   "panel": "LIPID PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "2085-9",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     58,
+     50,
+     null,
+     "",
+     "58",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Hematocrit",
+   "key": "loinc:4544-3",
+   "unit": "%",
+   "panel": "CBC (INCLUDES DIFF/PLT)",
+   "n": 1,
+   "txt": [],
+   "loinc": "4544-3",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     35.2,
+     35.0,
+     45.0,
+     "",
+     "35.2",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Hemoglobin",
+   "key": "loinc:718-7",
+   "unit": "g/dL",
+   "panel": "CBC (INCLUDES DIFF/PLT)",
+   "n": 1,
+   "txt": [],
+   "loinc": "718-7",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     11.4,
+     11.7,
+     15.5,
+     "L",
+     "11.4",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Hemoglobin A1c",
+   "key": "loinc:4548-4",
+   "unit": "% of total Hgb",
+   "panel": "",
+   "n": 1,
+   "txt": [],
+   "loinc": "4548-4",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     5.4,
+     null,
+     5.7,
+     "",
+     "5.4",
+     "Quest",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "LDL Cholesterol",
+   "key": "loinc:13457-7",
+   "unit": "mg/dL",
+   "panel": "LIPID PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "13457-7",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     134,
+     null,
+     100,
+     "H",
+     "134",
+     "Quest",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "MCV",
+   "key": "loinc:787-2",
+   "unit": "fL",
+   "panel": "CBC (INCLUDES DIFF/PLT)",
+   "n": 1,
+   "txt": [],
+   "loinc": "787-2",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     87.6,
+     80.0,
+     100.0,
+     "",
+     "87.6",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Platelet Count",
+   "key": "loinc:777-3",
+   "unit": "Thousand/uL",
+   "panel": "CBC (INCLUDES DIFF/PLT)",
+   "n": 1,
+   "txt": [],
+   "loinc": "777-3",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     245,
+     140,
+     400,
+     "",
+     "245",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Potassium, Blood",
+   "key": "loinc:2823-3",
+   "unit": "mmol/L",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "2823-3",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     4.3,
+     3.5,
+     5.3,
+     "",
+     "4.3",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "RBC",
+   "key": "loinc:789-8",
+   "unit": "Million/uL",
+   "panel": "CBC (INCLUDES DIFF/PLT)",
+   "n": 1,
+   "txt": [],
+   "loinc": "789-8",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     4.02,
+     3.8,
+     5.1,
+     "",
+     "4.02",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Sodium, Blood",
+   "key": "loinc:2951-2",
+   "unit": "mmol/L",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "2951-2",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     140,
+     135,
+     146,
+     "",
+     "140",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "TSH",
+   "key": "loinc:3016-3",
+   "unit": "mIU/L",
+   "panel": "",
+   "n": 1,
+   "txt": [],
+   "loinc": "3016-3",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     0.01,
+     0.4,
+     4.5,
+     "L",
+     "<0.01",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Total Cholesterol",
+   "key": "loinc:2093-3",
+   "unit": "mg/dL",
+   "panel": "LIPID PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "2093-3",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     212,
+     null,
+     200,
+     "H",
+     "212",
+     "Quest",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "Total Protein",
+   "key": "loinc:2885-2",
+   "unit": "g/dL",
+   "panel": "COMPREHENSIVE METABOLIC PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "2885-2",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     7.0,
+     6.1,
+     8.1,
+     "",
+     "7.0",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "Triglycerides",
+   "key": "loinc:2571-8",
+   "unit": "mg/dL",
+   "panel": "LIPID PANEL",
+   "n": 1,
+   "txt": [],
+   "loinc": "2571-8",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     96,
+     null,
+     150,
+     "",
+     "96",
+     "Quest",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "WBC",
+   "key": "loinc:6690-2",
+   "unit": "Thousand/uL",
+   "panel": "CBC (INCLUDES DIFF/PLT)",
+   "n": 1,
+   "txt": [],
+   "loinc": "6690-2",
+   "imp": 36,
+   "pts": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     6.1,
+     3.8,
+     10.8,
+     "",
+     "6.1",
+     "Quest"
+    ]
+   ]
+  },
+  {
+   "name": "HEPATITIS C ANTIBODY",
+   "key": "pdf-labs:hepatitis c antibody|",
+   "unit": "",
+   "panel": "",
+   "n": 0,
+   "txt": [
+    [
+     "2026-03-14T08:32:00-04:00",
+     "NON-REACTIVE"
+    ]
+   ],
+   "imp": 36,
+   "pts": []
+  },
+  {
+   "name": "Hemoglobin",
+   "unit": "g/dL",
+   "panel": "CBC",
+   "n": 1,
+   "loinc": "718-7",
+   "txt": [],
+   "key": "loinc:718-7",
+   "imp": 37,
+   "pts": [
+    [
+     "2026-03-02T08:30:00",
+     11.2,
+     12,
+     16,
+     "L",
+     "11.2"
+    ]
+   ]
+  },
+  {
+   "name": "WBC",
+   "unit": "K/uL",
+   "panel": "CBC",
+   "n": 1,
+   "txt": [],
+   "imp": 37,
+   "pts": [
+    [
+     "2026-03-02T08:30:00",
+     6.1,
+     4,
+     11,
+     "",
+     "6.1"
+    ]
+   ]
+  }
+ ],
+ "costs": [
+  {
+   "id": 100,
+   "d": "2026-01-06",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 255.0,
+   "paid": 126.5,
+   "owe": 28.0,
+   "status": "Paid",
+   "kind": "medical",
+   "cat": "Doctor visits",
+   "prov": "Harbor View Internal Medicine (fictional)",
+   "title": "Office visit, established patient"
+  },
+  {
+   "id": 101,
+   "d": "2026-01-09",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 32.4,
+   "paid": 27.4,
+   "owe": 5.0,
+   "status": "Paid",
+   "kind": "pharmacy",
+   "cat": "Pharmacy",
+   "prov": "Maple Street Pharmacy (fictional)",
+   "title": "Atorvastatin Calcium 20mg tablet"
+  },
+  {
+   "id": 44,
+   "d": "2026-01-14",
+   "ins": "Insurance",
+   "billed": 310.0,
+   "paid": 188.62,
+   "owe": 35.0,
+   "status": "Processed",
+   "kind": "medical",
+   "cat": "Doctor visits",
+   "prov": "Dr. Morgan Ellis",
+   "title": "Office visit established patient"
+  },
+  {
+   "id": 102,
+   "d": "2026-01-14",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 540.0,
+   "paid": 175.0,
+   "owe": 65.0,
+   "status": "Paid",
+   "kind": "medical",
+   "cat": "Hospital outpatient (facility)",
+   "prov": "Lakeshore Community Hospital (fictional)",
+   "title": "Chest x-ray, 2 views",
+   "ded": 60.0
+  },
+  {
+   "id": 103,
+   "d": "2026-01-21",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 1250.0,
+   "paid": 0.0,
+   "owe": 0.0,
+   "status": "Denied",
+   "kind": "medical",
+   "cat": "Imaging & tests",
+   "prov": "Northside Imaging Associates (fictional)",
+   "title": "MRI lumbar spine without contrast"
+  },
+  {
+   "id": 104,
+   "d": "2026-01-28",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 0.0,
+   "paid": 0.0,
+   "owe": 0.0,
+   "status": "Replaced",
+   "kind": "medical",
+   "cat": "Doctor visits",
+   "prov": "Harbor View Internal Medicine (fictional)",
+   "title": "Office visit, established patient"
+  },
+  {
+   "id": 105,
+   "d": "2026-01-28",
+   "ins": "Medicare (fictional sandbox)",
+   "billed": 160.0,
+   "paid": 104.0,
+   "owe": 16.0,
+   "status": "Paid",
+   "kind": "medical",
+   "cat": "Doctor visits",
+   "prov": "Harbor View Internal Medicine (fictional)",
+   "title": "Office visit, established patient"
+  },
+  {
+   "id": 45,
+   "d": "2026-02-03",
+   "ins": "Insurance",
+   "billed": 200.0,
+   "paid": 92.38,
+   "owe": 17.45,
+   "status": "Processed",
+   "kind": "medical",
+   "cat": "Lab & pathology",
+   "prov": "Valley Reference Laboratory",
+   "title": "Complete blood count"
+  },
+  {
+   "id": 46,
+   "d": "2026-02-17",
+   "ins": "Insurance",
+   "billed": 1840.0,
+   "paid": 0.0,
+   "owe": 1840.0,
+   "status": "Denied",
+   "kind": "medical",
+   "cat": "Imaging & tests",
+   "prov": "Lakeside Imaging Center",
+   "title": "CT chest with contrast"
+  },
+  {
+   "id": 47,
+   "d": "2026-02-20",
+   "ins": "Insurance",
+   "billed": 64.1,
+   "paid": 54.1,
+   "owe": 10.0,
+   "status": "Paid",
+   "kind": "pharmacy",
+   "cat": "Pharmacy",
+   "prov": "Corner Pharmacy",
+   "title": "Ondansetron 8mg tablet"
+  },
+  {
+   "id": 155,
+   "d": "2026-03-01",
+   "ins": "UnitedHealthcare",
+   "billed": 385.0,
+   "paid": 212.4,
+   "owe": 40.0,
+   "status": "PROCESSED",
+   "kind": "medical",
+   "cat": "Doctor visits",
+   "prov": "Northfield Oncology Associates",
+   "title": "OFFICE O/P EST MOD 30 MIN"
+  },
+  {
+   "id": 156,
+   "d": "2026-03-03",
+   "ins": "UnitedHealthcare",
+   "billed": 18420.55,
+   "paid": 9310.2,
+   "owe": 750.0,
+   "status": "PROCESSED",
+   "kind": "medical",
+   "cat": "Hospital outpatient (facility)",
+   "prov": "Northfield General Hospital",
+   "title": "ROOM AND BOARD SEMI-PRIVATE"
+  },
+  {
+   "id": 48,
+   "d": "2026-03-09",
+   "ins": "Insurance",
+   "billed": 980.0,
+   "paid": 784.0,
+   "owe": 196.0,
+   "status": "Processed",
+   "kind": "medical",
+   "cat": "Chemo, infusions & drugs",
+   "prov": "Riverbend Infusion Clinic",
+   "title": "Chemo IV infusion first hour"
+  },
+  {
+   "id": 152,
+   "d": "2026-04-10",
+   "ins": "Example Health Plan",
+   "billed": 180.0,
+   "paid": 92.5,
+   "owe": 20.0,
+   "status": "PAID",
+   "kind": "medical",
+   "cat": "Doctor visits",
+   "prov": "Lakeside Family Medicine",
+   "title": "Office visit"
+  },
+  {
+   "id": 6,
+   "d": "2026-04-11",
+   "ins": "Blue Cross Blue Shield",
+   "billed": 310.0,
+   "paid": 188.62,
+   "owe": 35.0,
+   "status": "Processed",
+   "kind": "medical",
+   "cat": "Doctor visits",
+   "prov": "Dr. Avery Lin",
+   "title": "Office visit, established patient"
+  },
+  {
+   "id": 7,
+   "d": "2026-05-19",
+   "ins": "Blue Cross Blue Shield",
+   "billed": 4875.2,
+   "paid": 2210.04,
+   "owe": 300.0,
+   "status": "Processed",
+   "kind": "medical",
+   "cat": "Hospital outpatient (facility)",
+   "prov": "Maple Grove Medical Center",
+   "title": "Ct scan"
+  },
+  {
+   "id": 8,
+   "d": "2026-06-24",
+   "ins": "Blue Cross Blue Shield",
+   "billed": 640.0,
+   "paid": 0.0,
+   "owe": 0.0,
+   "status": "DENIED",
+   "kind": "medical",
+   "cat": "Physical therapy",
+   "prov": "Harbor Physical Therapy",
+   "title": "Therapeutic exercises"
+  },
+  {
+   "id": 9,
+   "d": "2026-07-14",
+   "ins": "Blue Cross Blue Shield",
+   "billed": 22.4,
+   "paid": 17.4,
+   "owe": 5.0,
+   "status": "Paid",
+   "kind": "pharmacy",
+   "cat": "Pharmacy",
+   "prov": "",
+   "title": "Metformin Hcl Er 500 Mg Tablet"
+  },
+  {
+   "id": 157,
+   "d": "2026-08-12",
+   "ins": "UnitedHealthcare",
+   "billed": 246.0,
+   "paid": 61.18,
+   "owe": 12.35,
+   "status": "PROCESSED",
+   "kind": "medical",
+   "cat": "Lab & pathology",
+   "prov": "Valley Reference Laboratory",
+   "title": "BLOOD COUNT COMPLETE AUTO&AUTO DIFRNTL WBC"
+  },
+  {
+   "id": 10,
+   "d": "2026-08-20",
+   "ins": "Blue Cross Blue Shield",
+   "billed": 1260.0,
+   "paid": 1008.0,
+   "owe": 252.0,
+   "status": "Processed",
+   "kind": "medical",
+   "cat": "Procedures",
+   "prov": "Northfield Surgical Group",
+   "title": "Biopsy of skin, single lesion"
+  },
+  {
+   "id": 158,
+   "d": "2026-09-02",
+   "ins": "UnitedHealthcare",
+   "billed": 2150.0,
+   "paid": 0.0,
+   "owe": 2150.0,
+   "status": "DENIED",
+   "kind": "medical",
+   "cat": "Imaging & tests",
+   "prov": "Lakeside Imaging Center",
+   "title": "PET IMAGE W/CT SKULL-THIGH"
+  },
+  {
+   "id": 159,
+   "d": "2026-09-15",
+   "ins": "UnitedHealthcare",
+   "billed": 64.1,
+   "paid": 54.1,
+   "owe": 10.0,
+   "status": "PAID",
+   "kind": "pharmacy",
+   "cat": "Pharmacy",
+   "prov": "Corner Pharmacy #212",
+   "title": "Ondansetron 8mg tablet"
+  },
+  {
+   "id": 160,
+   "d": "2026-10-07",
+   "ins": "UnitedHealthcare",
+   "billed": 5320.0,
+   "paid": 4102.66,
+   "owe": 0.0,
+   "status": "PROCESSED",
+   "kind": "medical",
+   "cat": "Chemo, infusions & drugs",
+   "prov": "Riverbend Infusion Clinic",
+   "title": "CHEMO IV INFUSION 1 HR"
+  }
+ ]
+}

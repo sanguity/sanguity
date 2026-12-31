@@ -1,0 +1,68 @@
+{
+ "source": "FHIR import",
+ "upcoming": [],
+ "problems": [],
+ "outOfPocket": {
+  "payments": []
+ },
+ "milestones": [],
+ "clinicWeights": [],
+ "familyHistory": [
+  {
+   "relation": "Mother",
+   "code": "MTH",
+   "name": "Ann",
+   "conditions": [
+    {
+     "name": "Type 2 diabetes mellitus",
+     "code": "44054006",
+     "system": "SNOMED CT",
+     "onset": "52"
+    },
+    {
+     "name": "Myocardial infarction",
+     "code": "22298006",
+     "system": "SNOMED CT",
+     "onset": "78",
+     "death": true
+    }
+   ],
+   "deceased": true,
+   "deathAge": "78",
+   "note": "Diagnosed in her fifties.",
+   "date": "2025-06-12",
+   "key": "fhir:FamilyMemberHistory/fmh-mother",
+   "ver": {
+    "server": "https://fhir.example.org/r4"
+   }
+  },
+  {
+   "relation": "Brother",
+   "code": "BRO",
+   "conditions": [
+    {
+     "name": "Asthma",
+     "onset": "18 months"
+    }
+   ],
+   "deceased": false,
+   "key": "fhir:FamilyMemberHistory/fmh-brother",
+   "ver": {
+    "server": "https://fhir.example.org/r4"
+   }
+  }
+ ],
+ "imports": {
+  "1": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": []
+}

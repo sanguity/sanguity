@@ -1,0 +1,476 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "7.1794744000",
+  "units": [],
+  "same": [
+   {
+    "ref": "6c40a297f6650a7a4c6469ceaecc3b3f",
+    "kind": "result",
+    "name": "Made unchanged",
+    "a": {
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "t": "2026-02-07T09:00:00+00:00",
+     "value": "100",
+     "unit": "mg/dL"
+    },
+    "b": {
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "t": "2026-02-07T09:00:00+00:00",
+     "value": "100",
+     "unit": "mg/dL"
+    }
+   }
+  ],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 1,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 5,
+       "kinds": {
+        "med": 3
+       }
+      },
+      "range": {
+       "from": "2026-01-10",
+       "to": "2026-02-09"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 5,
+     "kinds": {
+      "med": 3
+     }
+    },
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-02-09"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 2,
+   "brought": {
+    "imports": [
+     {
+      "id": 2,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 3,
+   "brought": {
+    "imports": [
+     {
+      "id": 3,
+      "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "name": null,
+      "at": 1794744120,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 2,
+       "kinds": {
+        "med": 1
+       }
+      },
+      "range": {
+       "from": "2026-01-10",
+       "to": "2026-02-09"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 2,
+     "kinds": {
+      "med": 1
+     }
+    },
+    "range": {
+     "from": "2026-01-10",
+     "to": "2026-02-09"
+    },
+    "flagged": [
+     {
+      "series": "Made ranged",
+      "unit": "mg/dL",
+      "t": "2026-02-07T09:00:00+00:00",
+      "day": "2026-02-07",
+      "value": "100",
+      "v": 100,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 3
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 4,
+   "brought": {
+    "imports": [
+     {
+      "id": 4,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794744180,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2025-04-01",
+       "to": "2025-04-01"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2025-04-01",
+     "to": "2025-04-01"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 5,
+   "brought": {
+    "imports": [
+     {
+      "id": 5,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794744240,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2025-04-01",
+       "to": "2025-04-01"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2025-04-01",
+     "to": "2025-04-01"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 5,
+   "name": null,
+   "at": 1794744240,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 5,
+   "upload": 5,
+   "files": [
+    "data.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "visit": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-04-01",
+    "to": "2025-04-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 4,
+   "name": null,
+   "at": 1794744180,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 4,
+   "upload": 4,
+   "files": [
+    "data.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "visit": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-04-01",
+    "to": "2025-04-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null,
+   "also": {
+    "records": 1
+   }
+  },
+  {
+   "id": 3,
+   "name": null,
+   "at": 1794744120,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 3,
+   "upload": 3,
+   "files": [
+    "bundle.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 3,
+    "kinds": {
+     "lab": 2,
+     "med": 1
+    },
+    "series": 2,
+    "results": 2,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-01-10",
+    "to": "2026-02-09"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 2,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 2,
+   "upload": 2,
+   "files": [
+    "bundle.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "documents": 0,
+    "changed": 2,
+    "updated": 2
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "bundle.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 8,
+    "kinds": {
+     "lab": 5,
+     "med": 3
+    },
+    "series": 5,
+    "results": 5,
+    "problems": 2,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-01-10",
+    "to": "2026-02-09"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null,
+   "also": {
+    "records": 2,
+    "results": 4,
+    "problems": 2
+   }
+  }
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-09-04",
+    "CRP",
+    "4.1",
+    "mIU/L",
+    ""
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "200302120830",
+    "Hemoglobin",
+    "0,500",
+    "mEq/L",
+    "xxxxx"
+   ],
+   [
+    "11 March 2004",
+    "CRP",
+    "140",
+    "g/dL",
+    "xxxxx"
+   ],
+   [
+    "March 4th 2006",
+    "Kalium",
+    "4",
+    "mEq/L",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

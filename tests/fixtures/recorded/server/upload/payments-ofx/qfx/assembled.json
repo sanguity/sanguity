@@ -1,0 +1,196 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-11-04",
+    "payee": "WESTSIDE DRUG (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 27.8,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:63b604f63206edd9"
+   },
+   {
+    "d": "2026-11-06",
+    "payee": "DR LEE FAMILY PRACTICE (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 150.0,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:35df3704970f46ce"
+   },
+   {
+    "d": "2026-11-07",
+    "payee": "HARBOR MARKET (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 45.1,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:4c3c13b4b10673fb"
+   },
+   {
+    "d": "2026-11-12",
+    "payee": "STREAMFLIX (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 9.99,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:340b299f39d8e613"
+   },
+   {
+    "d": "2026-11-18",
+    "payee": "LAKESIDE CLINIC LAB (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 12.0,
+    "account": "Card \u20265678",
+    "memo": "",
+    "est": false,
+    "key": "payments-ofx:h:68228dce82f278f4"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "OFX or QFX",
+   "origin": "upload",
+   "format": "payments-ofx",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": [],
+ "oop": {
+  "payments": [
+   {
+    "i": 0,
+    "key": "payments-ofx:h:63b604f63206edd9",
+    "src": "ofx",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 1,
+    "key": "payments-ofx:h:35df3704970f46ce",
+    "src": "ofx",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 2,
+    "key": "payments-ofx:h:4c3c13b4b10673fb",
+    "src": "ofx",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 3,
+    "key": "payments-ofx:h:340b299f39d8e613",
+    "src": "ofx",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   },
+   {
+    "i": 4,
+    "key": "payments-ofx:h:68228dce82f278f4",
+    "src": "ofx",
+    "imp": 1,
+    "hsa": null,
+    "hsaFrom": null,
+    "premium": false,
+    "claim": null,
+    "match": null,
+    "dup": null,
+    "twin": null,
+    "bill": null,
+    "receipt": null,
+    "marked": false,
+    "noClaim": false
+   }
+  ],
+  "claims": [],
+  "plans": [],
+  "years": [
+   {
+    "start": "2026-01-01",
+    "end": "2026-12-31",
+    "plan": null,
+    "deductible": null,
+    "oop": null,
+    "familyDeductible": null,
+    "familyOop": null,
+    "towardDeductible": 0,
+    "share": 0,
+    "claims": [],
+    "noSplit": 0,
+    "insurancePaid": 0,
+    "claimCount": 0,
+    "paid": 244.89,
+    "premiums": 0,
+    "notPaid": 0,
+    "unpaidShares": 0,
+    "unpaidBills": 0,
+    "hsa": 0,
+    "fsa": 0,
+    "outOfPocket": 244.89
+   }
+  ],
+  "bills": []
+ },
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

@@ -1,0 +1,43 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "13.08.2000 12:00 a.m.",
+    "Glucose",
+    "1O.2",
+    "10^9/L",
+    ""
+   ],
+   [
+    "1-14-2001",
+    "Sodium",
+    "5.2 mg/dL",
+    "g/dL",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200009280830",
+    "Glucose",
+    "7.0",
+    "K/uL",
+    "adult 0-4",
+    "N"
+   ],
+   [
+    "2001-08-01 14h30",
+    "Creatinine",
+    "5.2 mg/dL",
+    "",
+    "up to 40",
+    "low"
+   ],
+   [
+    "200207010830",
+    "CRP",
+    "12 H",
+    "mIU/L",
+    "",
+    "L"
+   ],
+   [
+    "2004-09-13 12:00 a.m.",
+    "",
+    "1O.2",
+    "x10E3/uL",
+    "",
+    ""
+   ],
+   [
+    "2005-08-01T08:30:00Z",
+    "Zorb",
+    "9 or 90",
+    "mIU/L",
+    "(0-4)",
+    "N"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,2515 @@
+{
+ "made": {
+  "whole": {
+   "profile": "Fictional",
+   "expires": 1794830400,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [],
+   "procedures": [],
+   "medications": [],
+   "results": [],
+   "appointments": [],
+   "journal": [],
+   "costs": [],
+   "home_bp": {
+    "lead": [
+     "3 readings \u00b7 average 125/82 mmHg \u00b7 highest systolic 133, highest diastolic 87"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:30",
+      "119/78",
+      "",
+      "Other Cuff App (Apple Health)"
+     ],
+     [
+      "2024-03-10T17:30",
+      "133/87",
+      "",
+      "Test Cuff (Apple Health)"
+     ],
+     [
+      "2024-03-10T05:00",
+      "124/82",
+      "64",
+      "Test Cuff (Apple Health)"
+     ]
+    ],
+    "total": 3,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [
+     "1 CGM day \u00b7 average 121 mg/dL \u00b7 time in the standard ranges: 75% 70\u2013180, 17% below 70 (8.3% below 54), 8.3% above 180",
+     "2 meter readings \u00b7 average 112 mg/dL \u00b7 lowest 96, highest 128"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      86
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      86
+     ],
+     [
+      "Average",
+      "text",
+      46
+     ],
+     [
+      "70\u2013180",
+      "text",
+      56
+     ],
+     [
+      "Below 70",
+      "text",
+      56
+     ],
+     [
+      "Below 54",
+      "text",
+      56
+     ],
+     [
+      "Above 180",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11",
+      "CGM: 12 in 1 h",
+      "52\u2013191",
+      "121",
+      "75%",
+      "17%",
+      "8.3%",
+      "8.3%"
+     ],
+     [
+      "2024-03-09",
+      "Meter: 2",
+      "96\u2013128",
+      "112",
+      "",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "total": 2,
+    "note": "Time in ranges: the share of the day's CGM readings in the standard published ranges for CGM (70\u2013180 mg/dL, with below 70 and below 54 counted apart; the international consensus of 2019). Not advice, and not anyone's own targets. Sent by a phone app or typed in at home, as the meter or monitor measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "days and readings"
+   },
+   "temperature": {
+    "lead": [
+     "2 readings \u00b7 average 37.1 \u00b0C \u00b7 highest 37.5 \u00b0C"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:10",
+      "37.5",
+      "Test Thermometer (Apple Health)"
+     ],
+     [
+      "2024-03-09T04:05",
+      "36.8",
+      "Test Thermometer (Apple Health)"
+     ]
+    ],
+    "total": 2,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [
+     "1 day \u00b7 average 96% \u00b7 lowest 95%"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "96",
+      "95"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [
+     "1 day \u00b7 average 14 breaths/min"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate (breaths/min)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "14"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [],
+   "about": {
+    "birthDate": "",
+    "sex": "",
+    "heights": []
+   },
+   "cut": {}
+  },
+  "without insurance": {
+   "profile": "Fictional",
+   "expires": 1794830400,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [],
+   "procedures": [],
+   "medications": [],
+   "results": [],
+   "appointments": [],
+   "journal": [],
+   "costs": [],
+   "home_bp": {
+    "lead": [
+     "3 readings \u00b7 average 125/82 mmHg \u00b7 highest systolic 133, highest diastolic 87"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:30",
+      "119/78",
+      "",
+      "Other Cuff App (Apple Health)"
+     ],
+     [
+      "2024-03-10T17:30",
+      "133/87",
+      "",
+      "Test Cuff (Apple Health)"
+     ],
+     [
+      "2024-03-10T05:00",
+      "124/82",
+      "64",
+      "Test Cuff (Apple Health)"
+     ]
+    ],
+    "total": 3,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [
+     "1 CGM day \u00b7 average 121 mg/dL \u00b7 time in the standard ranges: 75% 70\u2013180, 17% below 70 (8.3% below 54), 8.3% above 180",
+     "2 meter readings \u00b7 average 112 mg/dL \u00b7 lowest 96, highest 128"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      86
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      86
+     ],
+     [
+      "Average",
+      "text",
+      46
+     ],
+     [
+      "70\u2013180",
+      "text",
+      56
+     ],
+     [
+      "Below 70",
+      "text",
+      56
+     ],
+     [
+      "Below 54",
+      "text",
+      56
+     ],
+     [
+      "Above 180",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11",
+      "CGM: 12 in 1 h",
+      "52\u2013191",
+      "121",
+      "75%",
+      "17%",
+      "8.3%",
+      "8.3%"
+     ],
+     [
+      "2024-03-09",
+      "Meter: 2",
+      "96\u2013128",
+      "112",
+      "",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "total": 2,
+    "note": "Time in ranges: the share of the day's CGM readings in the standard published ranges for CGM (70\u2013180 mg/dL, with below 70 and below 54 counted apart; the international consensus of 2019). Not advice, and not anyone's own targets. Sent by a phone app or typed in at home, as the meter or monitor measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "days and readings"
+   },
+   "temperature": {
+    "lead": [
+     "2 readings \u00b7 average 37.1 \u00b0C \u00b7 highest 37.5 \u00b0C"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:10",
+      "37.5",
+      "Test Thermometer (Apple Health)"
+     ],
+     [
+      "2024-03-09T04:05",
+      "36.8",
+      "Test Thermometer (Apple Health)"
+     ]
+    ],
+    "total": 2,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [
+     "1 day \u00b7 average 96% \u00b7 lowest 95%"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "96",
+      "95"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [
+     "1 day \u00b7 average 14 breaths/min"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate (breaths/min)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "14"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "about": {
+    "birthDate": "",
+    "sex": "",
+    "heights": []
+   },
+   "cut": {}
+  },
+  "visits": {
+   "visits": []
+  },
+  "procedures": {
+   "procedures": []
+  },
+  "costs": {
+   "costs": []
+  },
+  "home_bp": {
+   "home_bp": {
+    "lead": [
+     "3 readings \u00b7 average 125/82 mmHg \u00b7 highest systolic 133, highest diastolic 87"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:30",
+      "119/78",
+      "",
+      "Other Cuff App (Apple Health)"
+     ],
+     [
+      "2024-03-10T17:30",
+      "133/87",
+      "",
+      "Test Cuff (Apple Health)"
+     ],
+     [
+      "2024-03-10T05:00",
+      "124/82",
+      "64",
+      "Test Cuff (Apple Health)"
+     ]
+    ],
+    "total": 3,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   }
+  },
+  "glucose": {
+   "glucose": {
+    "lead": [
+     "1 CGM day \u00b7 average 121 mg/dL \u00b7 time in the standard ranges: 75% 70\u2013180, 17% below 70 (8.3% below 54), 8.3% above 180",
+     "2 meter readings \u00b7 average 112 mg/dL \u00b7 lowest 96, highest 128"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      86
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      86
+     ],
+     [
+      "Average",
+      "text",
+      46
+     ],
+     [
+      "70\u2013180",
+      "text",
+      56
+     ],
+     [
+      "Below 70",
+      "text",
+      56
+     ],
+     [
+      "Below 54",
+      "text",
+      56
+     ],
+     [
+      "Above 180",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11",
+      "CGM: 12 in 1 h",
+      "52\u2013191",
+      "121",
+      "75%",
+      "17%",
+      "8.3%",
+      "8.3%"
+     ],
+     [
+      "2024-03-09",
+      "Meter: 2",
+      "96\u2013128",
+      "112",
+      "",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "total": 2,
+    "note": "Time in ranges: the share of the day's CGM readings in the standard published ranges for CGM (70\u2013180 mg/dL, with below 70 and below 54 counted apart; the international consensus of 2019). Not advice, and not anyone's own targets. Sent by a phone app or typed in at home, as the meter or monitor measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "days and readings"
+   }
+  },
+  "temperature": {
+   "temperature": {
+    "lead": [
+     "2 readings \u00b7 average 37.1 \u00b0C \u00b7 highest 37.5 \u00b0C"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:10",
+      "37.5",
+      "Test Thermometer (Apple Health)"
+     ],
+     [
+      "2024-03-09T04:05",
+      "36.8",
+      "Test Thermometer (Apple Health)"
+     ]
+    ],
+    "total": 2,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   }
+  },
+  "oxygen": {
+   "oxygen": {
+    "lead": [
+     "1 day \u00b7 average 96% \u00b7 lowest 95%"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "96",
+      "95"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "respiratory": {
+   "respiratory": {
+    "lead": [
+     "1 day \u00b7 average 14 breaths/min"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate (breaths/min)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "14"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "vo2max": {
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "immunizations": {
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   }
+  },
+  "ecg": {
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   }
+  },
+  "bmi": {
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   }
+  },
+  "targets": {
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   }
+  },
+  "medlog": {
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   }
+  },
+  "ranged": {
+   "profile": "Fictional",
+   "expires": 1794830400,
+   "from": "2026-01-01",
+   "to": "2026-10-31",
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [],
+   "procedures": [],
+   "medications": [],
+   "results": [],
+   "appointments": [],
+   "journal": [],
+   "costs": [],
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      100
+     ],
+     [
+      "Average (mg/dL)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate (breaths/min)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [],
+   "about": {
+    "birthDate": "",
+    "sex": "",
+    "heights": []
+   },
+   "cut": {}
+  },
+  "chosen labs": {
+   "profile": "Fictional",
+   "expires": 1794830400,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [],
+   "procedures": [],
+   "medications": [],
+   "results": [],
+   "appointments": [],
+   "journal": [],
+   "costs": [],
+   "home_bp": {
+    "lead": [
+     "3 readings \u00b7 average 125/82 mmHg \u00b7 highest systolic 133, highest diastolic 87"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:30",
+      "119/78",
+      "",
+      "Other Cuff App (Apple Health)"
+     ],
+     [
+      "2024-03-10T17:30",
+      "133/87",
+      "",
+      "Test Cuff (Apple Health)"
+     ],
+     [
+      "2024-03-10T05:00",
+      "124/82",
+      "64",
+      "Test Cuff (Apple Health)"
+     ]
+    ],
+    "total": 3,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [
+     "1 CGM day \u00b7 average 121 mg/dL \u00b7 time in the standard ranges: 75% 70\u2013180, 17% below 70 (8.3% below 54), 8.3% above 180",
+     "2 meter readings \u00b7 average 112 mg/dL \u00b7 lowest 96, highest 128"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      86
+     ],
+     [
+      "Low\u2013high (mg/dL)",
+      "text",
+      86
+     ],
+     [
+      "Average",
+      "text",
+      46
+     ],
+     [
+      "70\u2013180",
+      "text",
+      56
+     ],
+     [
+      "Below 70",
+      "text",
+      56
+     ],
+     [
+      "Below 54",
+      "text",
+      56
+     ],
+     [
+      "Above 180",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11",
+      "CGM: 12 in 1 h",
+      "52\u2013191",
+      "121",
+      "75%",
+      "17%",
+      "8.3%",
+      "8.3%"
+     ],
+     [
+      "2024-03-09",
+      "Meter: 2",
+      "96\u2013128",
+      "112",
+      "",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "total": 2,
+    "note": "Time in ranges: the share of the day's CGM readings in the standard published ranges for CGM (70\u2013180 mg/dL, with below 70 and below 54 counted apart; the international consensus of 2019). Not advice, and not anyone's own targets. Sent by a phone app or typed in at home, as the meter or monitor measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "days and readings"
+   },
+   "temperature": {
+    "lead": [
+     "2 readings \u00b7 average 37.1 \u00b0C \u00b7 highest 37.5 \u00b0C"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:10",
+      "37.5",
+      "Test Thermometer (Apple Health)"
+     ],
+     [
+      "2024-03-09T04:05",
+      "36.8",
+      "Test Thermometer (Apple Health)"
+     ]
+    ],
+    "total": 2,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [
+     "1 day \u00b7 average 96% \u00b7 lowest 95%"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "96",
+      "95"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [
+     "1 day \u00b7 average 14 breaths/min"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate (breaths/min)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "14"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [],
+   "about": {
+    "birthDate": "",
+    "sex": "",
+    "heights": []
+   },
+   "cut": {}
+  }
+ },
+ "kept": []
+}

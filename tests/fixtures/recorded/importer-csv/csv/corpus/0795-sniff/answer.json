@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "1-Sep-00 8:15 PM",
+    "Creatinine",
+    "4.1",
+    "x10E3/uL",
+    "two lines"
+   ],
+   [
+    "2001-06-04",
+    "Zorb",
+    "negativ",
+    "10^9/L",
+    ""
+   ],
+   [
+    "2001-06-04",
+    "Zorb",
+    "negativ",
+    "10^9/L",
+    ""
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "01.06.2004 x",
+    "Glucose",
+    "7.0",
+    "pg",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

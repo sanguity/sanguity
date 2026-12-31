@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-10-01",
+    "Kalium",
+    ">200",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "01.05.2001 12:00 a.m.",
+    "CRP",
+    "",
+    "low",
+    ""
+   ],
+   [
+    "",
+    "HGB",
+    "7.0",
+    "",
+    "xxxxx"
+   ],
+   [
+    "200410110830",
+    "HGB",
+    "9 or 90",
+    "min",
+    ""
+   ],
+   [
+    "",
+    "Kalium",
+    "4.1",
+    "min",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

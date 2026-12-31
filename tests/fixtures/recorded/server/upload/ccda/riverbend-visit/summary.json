@@ -1,0 +1,207 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [],
+  "visits": [
+   {
+    "date": "2026-08-14",
+    "title": "Emergency visit",
+    "sub": "Morgan Quill MD \u00b7 Riverbend Emergency Department \u00b7 Riverbend Health"
+   }
+  ],
+  "labs": [
+   {
+    "name": "Sodium, Blood",
+    "label": "Sodium"
+   },
+   {
+    "name": "SpO2 (clinic)",
+    "label": "SpO2 (clinic)"
+   },
+   {
+    "name": "TROPONIN I",
+    "label": "Troponin I"
+   }
+  ],
+  "keyLabs": [
+   "Sodium, Blood"
+  ],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   }
+  ],
+  "conditions": [
+   {
+    "name": "Low sodium (hyponatremia)",
+    "status": "Active"
+   }
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-08-14",
+   "label": "Emergency visit"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 0,
+   "all": 3
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [],
+   "nka": "",
+   "nka_src": "",
+   "empty": "No allergies in the records."
+  },
+  "conditions": {
+   "current": [
+    {
+     "name": "Low sodium (hyponatremia)",
+     "status": "Active",
+     "since": "2026-08-14",
+     "source": "Riverbend Health",
+     "active": true
+    }
+   ],
+   "other": [],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [
+   {
+    "name": "Sodium, Blood",
+    "label": "Sodium",
+    "unit": "mmol/L",
+    "then": {
+     "value": "128",
+     "date": "2026-08-14",
+     "flag": "Low",
+     "own": [
+      "report range",
+      "135\u2013145"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-08-14",
+      128,
+      "Low",
+      135,
+      145,
+      null,
+      "128",
+      ""
+     ]
+    ]
+   }
+  ],
+  "medications": [],
+  "family": [],
+  "appointments": [],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "allergies": "As recorded; none listed doesn't mean none.",
+   "trends": "Then: the last result on or before that day. Since: how many results since. High or Low (in red): outside the range on that result's own report. A Then judged against a range other than its row's (its Now's) gives it in its cell (\u201creport range\u201d or \u201csettings range\u201d and its numbers)."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "fit": {
+  "pages": 1,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Aug 14, 2026 \\(Emergency visit\\)) Tj ET\nBT /F2 11 Tf 0.100 0.100 0.100 rg 46.00 680.00 Td (No results since Aug 14, 2026.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 668.00 Td (Allergies \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 663.00 m 566.00 663.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 650.00 Td (No allergies in the records.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 638.00 Td (As recorded; none listed doesn't mean none.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 618.00 Td (Conditions \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 613.00 m 566.00 613.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 600.00 Td (CONDITION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 600.00 Td (STATUS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 328.00 600.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 600.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 584.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 588.00 Td (Low sodium \\(hyponatremia\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 588.00 Td (Active) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 588.00 Td (Aug 14, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 588.00 Td (Riverbend Health) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 573.00 Td (As the records list them, with the status each gives.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 553.00 Td (Trends since Aug 14, 2026 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 548.00 m 566.00 548.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 535.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 162.00 535.00 Td (THEN) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 250.00 535.00 Td (NOW) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 362.00 535.00 Td (CHANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 400.00 535.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 480.00 535.00 Td (NOW'S RANGE) Tj ET\n0.950 0.950 0.950 rg 46.00 497.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 523.00 Td (Sodium \\(mmol/L\\)) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 523.00 Td (128 Low  Aug 14) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 512.00 Td (\\(report range) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 162.00 501.00 Td (135\\226145\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 250.00 523.00 Td (no new result) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 400.00 523.00 Td (0) Tj ET\n0.860 0.860 0.860 rg 428.00 524.70 46.00 4.72 re f\n0.660 0.110 0.180 rg 473.50 521.39 m 473.50 522.22 472.83 522.89 472.00 522.89 c 471.17 522.89 470.50 522.22 470.50 521.39 c 470.50 520.57 471.17 519.89 472.00 519.89 c 472.83 519.89 473.50 520.57 473.50 521.39 c f\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 486.00 Td (Then: the last result on or before that day. Since: how many results since. High or Low \\(in red\\): outside the range on that result's own report. A Then judged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 474.00 Td (against a range other than its row's \\(its Now's\\) gives it in its cell \\(\\223report range\\224 or \\223settings range\\224 and its numbers\\).) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 450.00 Td (Current medications \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 445.00 m 566.00 445.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 432.00 Td (No current medications in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 412.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 407.00 m 566.00 407.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 394.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 374.00 Td (Upcoming appointments \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 369.00 m 566.00 369.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 356.00 Td (No upcoming appointments in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 336.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 331.00 m 566.00 331.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 318.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 298.00 Td (Notes from the visit) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 293.00 m 566.00 293.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 274.00 m 566.00 274.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 252.00 m 566.00 252.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 230.00 m 566.00 230.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 208.00 m 566.00 208.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 186.00 m 566.00 186.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 164.00 m 566.00 164.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 142.00 m 566.00 142.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 120.00 m 566.00 120.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 98.00 m 566.00 98.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

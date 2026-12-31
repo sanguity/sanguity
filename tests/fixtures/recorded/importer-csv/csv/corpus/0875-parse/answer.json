@@ -1,0 +1,76 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-05-11T08:15:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:647da64bf05133d2",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-05-11T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2000-05-11",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2000-05-11 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "negativ",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-05-11T08:15:00",
+      "negativ"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 4 ('negativ')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

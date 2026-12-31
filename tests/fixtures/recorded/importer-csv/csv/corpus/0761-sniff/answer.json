@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "13-Jan-00 8:15 PM",
+    "HGB",
+    "4.1",
+    "%",
+    "13.5-17.5",
+    ""
+   ],
+   [
+    "12 Jan 2001",
+    "Creatinine",
+    "Positive",
+    "x10^3/uL",
+    "adult 0-4",
+    "H"
+   ],
+   [
+    "2002/1/28",
+    "HGB",
+    "1,250",
+    "10^9/L",
+    "",
+    "?"
+   ],
+   [
+    "2002/1/28",
+    "HGB",
+    "1,250",
+    "10^9/L",
+    "",
+    "?"
+   ],
+   [
+    "June 28th 2003",
+    "CRP",
+    "4,1",
+    "\u03bcg/L",
+    "<100",
+    "H"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

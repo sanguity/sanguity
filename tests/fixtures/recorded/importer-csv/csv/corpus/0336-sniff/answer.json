@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "1-June-00 8:15 PM",
+    "Kalium",
+    "9 or 90",
+    "g/dL",
+    ""
+   ],
+   [
+    "2001-04-01T08:30:00Z",
+    "HGB",
+    "4",
+    "x10^3/uL",
+    ""
+   ],
+   [
+    "2002-07-03 x",
+    "Creatinine",
+    "18,1 g/dL H",
+    "K/uL",
+    "normal"
+   ],
+   [
+    "2002-07-03 x",
+    "Creatinine",
+    "18,1 g/dL H",
+    "K/uL",
+    "normal"
+   ],
+   [
+    "2003-06-12",
+    "Creatinine",
+    "4",
+    "mm/hr",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

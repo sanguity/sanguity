@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28-Sep-00 8:15 PM",
+    "Glucose",
+    "5.2 mg/dL",
+    "ng/mL",
+    "13.5-17.5",
+    "H"
+   ],
+   [
+    "2001-07-28T08:30:00Z",
+    "Glucose",
+    "18,1 g/dL H",
+    "mm/hr",
+    "3.5 - 5.1",
+    "low"
+   ],
+   [
+    "2001-07-28T08:30:00Z",
+    "Glucose",
+    "18,1 g/dL H",
+    "mm/hr",
+    "3.5 - 5.1",
+    "low"
+   ],
+   [
+    "",
+    "Sodium",
+    "140",
+    "mIU/L",
+    "(0-4)",
+    "H"
+   ],
+   [
+    "9-8-2003",
+    "Creatinine",
+    "1,250",
+    "g/dL",
+    "3,5 - 5,1",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

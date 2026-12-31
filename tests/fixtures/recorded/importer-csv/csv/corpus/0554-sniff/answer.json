@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "21.09.2000 8:30 PM",
+    "Zorb",
+    "140",
+    "mL/min/1.73 m2",
+    "",
+    "L"
+   ],
+   [
+    "23 June 2001",
+    "Glucose",
+    "4.1",
+    "\u03bcg/L",
+    "3.5 - 5.1",
+    "Critical High"
+   ],
+   [
+    "2002-11-12T08:30:00Z",
+    "Creatinine",
+    ">200",
+    "%",
+    "",
+    ""
+   ],
+   [
+    "200307120830",
+    "Hemoglobin",
+    ">200",
+    "g/dL",
+    "3,5 - 5,1",
+    "Critical High"
+   ],
+   [
+    "1-Jul-04 8:15 PM",
+    "Glucose",
+    "18,1 g/dL H",
+    "mIU/L",
+    "adult 0-4",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

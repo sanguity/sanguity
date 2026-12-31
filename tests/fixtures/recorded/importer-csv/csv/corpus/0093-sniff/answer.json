@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "20001021",
+    "HGB",
+    "4,1",
+    "3",
+    "5"
+   ],
+   [
+    "When",
+    "What",
+    "How much",
+    "Low",
+    "High"
+   ],
+   [
+    "31/31/2025",
+    "",
+    "<5",
+    "10",
+    "17"
+   ],
+   [
+    "9-13-2003",
+    "Creatinine",
+    "negativ",
+    "",
+    "17"
+   ],
+   [
+    "",
+    "Zorb",
+    "5.2 mg/dL",
+    "10",
+    "17"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

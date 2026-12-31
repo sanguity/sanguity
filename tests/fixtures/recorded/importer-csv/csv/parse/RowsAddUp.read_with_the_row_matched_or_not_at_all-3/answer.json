@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "l.csv's column names aren't the ones its columns were matched to."
+ ]
+}

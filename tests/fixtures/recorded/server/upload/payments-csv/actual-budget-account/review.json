@@ -1,0 +1,393 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "payments-csv",
+   "label": "Payments spreadsheet (CSV)",
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 4,
+    "documents": 0
+   },
+   "samples": {
+    "events": {},
+    "results": [],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [
+     {
+      "t": "2026-03-16",
+      "title": "Harbor Market (fictional) \u00b7 $86.20"
+     },
+     {
+      "t": "2026-03-14",
+      "title": "Corner Pharmacy (fictional) \u00b7 $12.50"
+     },
+     {
+      "t": "2026-03-12",
+      "title": "Lakeside Hospital (fictional) \u00b7 $30.00"
+     }
+    ],
+    "family": []
+   },
+   "range": {
+    "from": "2026-03-12",
+    "to": "2026-03-16"
+   },
+   "total": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 4
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": {
+    "total": 5,
+    "from": "2026-03-12",
+    "to": "2026-03-16",
+    "lists": [
+     {
+      "key": "categories",
+      "label": "Categories",
+      "items": [
+       {
+        "name": "Groceries",
+        "n": 1
+       },
+       {
+        "name": "Medical",
+        "n": 1
+       },
+       {
+        "name": "Parking",
+        "n": 1
+       },
+       {
+        "name": "Pharmacy",
+        "n": 1
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [
+     {
+      "key": "all",
+      "label": "Every row is care",
+      "on": true
+     }
+    ],
+    "words": {
+     "label": "Payees with these words",
+     "of": 4,
+     "suggested": [
+      {
+       "word": "hospital",
+       "n": 2
+      },
+      {
+       "word": "pharmacy",
+       "n": 1
+      }
+     ]
+    }
+   },
+   "choice": {
+    "applied": {
+     "all": true
+    },
+    "read": 5,
+    "kept": 4,
+    "left_out": [
+     {
+      "n": 1,
+      "what": "with an amount of zero"
+     }
+    ]
+   },
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [
+    "transactions.csv: every amount is negative, as a bank or budgeting app writes money paid out, so they were read as payments."
+   ],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  },
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "payments-csv",
+   "label": "Payments spreadsheet (CSV)",
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 4,
+    "documents": 0
+   },
+   "samples": {
+    "events": {},
+    "results": [],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [
+     {
+      "t": "2026-03-16",
+      "title": "Harbor Market (fictional) \u00b7 $86.20"
+     },
+     {
+      "t": "2026-03-14",
+      "title": "Corner Pharmacy (fictional) \u00b7 $12.50"
+     },
+     {
+      "t": "2026-03-12",
+      "title": "Lakeside Hospital (fictional) \u00b7 $30.00"
+     }
+    ],
+    "family": []
+   },
+   "range": {
+    "from": "2026-03-12",
+    "to": "2026-03-16"
+   },
+   "total": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 4
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": {
+    "total": 5,
+    "from": "2026-03-12",
+    "to": "2026-03-16",
+    "lists": [
+     {
+      "key": "categories",
+      "label": "Categories",
+      "items": [
+       {
+        "name": "Groceries",
+        "n": 1
+       },
+       {
+        "name": "Medical",
+        "n": 1
+       },
+       {
+        "name": "Parking",
+        "n": 1
+       },
+       {
+        "name": "Pharmacy",
+        "n": 1
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [
+     {
+      "key": "all",
+      "label": "Every row is care",
+      "on": true
+     }
+    ],
+    "words": {
+     "label": "Payees with these words",
+     "of": 4,
+     "suggested": [
+      {
+       "word": "hospital",
+       "n": 2
+      },
+      {
+       "word": "pharmacy",
+       "n": 1
+      }
+     ]
+    }
+   },
+   "choice": {
+    "applied": {
+     "categories": [
+      "Groceries",
+      "Medical",
+      "Parking",
+      "Pharmacy"
+     ],
+     "words": [
+      "hospital",
+      "pharmacy"
+     ],
+     "all": true
+    },
+    "read": 5,
+    "kept": 4,
+    "left_out": [
+     {
+      "n": 1,
+      "what": "with an amount of zero"
+     }
+    ]
+   },
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [
+    "transactions.csv: every amount is negative, as a bank or budgeting app writes money paid out, so they were read as payments."
+   ],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "payments-csv",
+  "label": "Payments spreadsheet (CSV)",
+  "counts": {
+   "events": 0,
+   "kinds": {},
+   "series": 0,
+   "results": 0,
+   "payments": 4,
+   "documents": 0
+  },
+  "samples": null,
+  "range": {
+   "from": "2026-03-12",
+   "to": "2026-03-16"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [
+   "transactions.csv: every amount is negative, as a bank or budgeting app writes money paid out, so they were read as payments."
+  ],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": 1794744000,
+  "aside": null
+ }
+}

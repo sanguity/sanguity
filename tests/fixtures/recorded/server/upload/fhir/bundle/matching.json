@@ -1,0 +1,1736 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "fhir",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 3,
+     "bytes": 8933,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "attachments/chest-xr.pdf",
+       "n": 102
+      },
+      {
+       "f": "1bcccea696762e6116c6e9c92d99bf35",
+       "p": "attachments/discharge-summary.pdf",
+       "n": 102
+      },
+      {
+       "f": "8d82ca6386d2c96e760e819b85c924c3",
+       "p": "patient-everything.json",
+       "n": 8729
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "JVBERi0xLjQKJSBGaWN0aW9uYWwgdGVzdCBkb2N1bWVudCwgbm90IGEgcmVhbCBwYXRpZW50LiBPbmx5IGl0cyBwcmVzZW5jZSBtYXR0ZXJzIHRvIHRoZSB0ZXN0cy4KJSVFT0YK"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/1bcccea696762e6116c6e9c92d99bf35",
+     "content": {
+      "base64": "JVBERi0xLjQKJSBGaWN0aW9uYWwgdGVzdCBkb2N1bWVudCwgbm90IGEgcmVhbCBwYXRpZW50LiBPbmx5IGl0cyBwcmVzZW5jZSBtYXR0ZXJzIHRvIHRoZSB0ZXN0cy4KJSVFT0YK"
+     }
+    },
+    {
+     "path": "<data>/profiles/1/uploads/1/8d82ca6386d2c96e760e819b85c924c3",
+     "content": {
+      "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwKICAidHlwZSI6ICJzZWFyY2hzZXQiLAogICJtZXRhIjogeyJ0YWciOiBbeyJkaXNwbGF5IjogIkZpY3Rpb25hbCB0ZXN0IGRhdGEgLSBub3QgYSByZWFsIHBhdGllbnQifV19LAogICJlbnRyeSI6IFsKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpwYXQtMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIlBhdGllbnQiLCAiaWQiOiAicGF0LTEiLCAibmFtZSI6IFt7ImdpdmVuIjogWyJSb2JpbiJdLCAiZmFtaWx5IjogIkV4YW1wbGUifV0sICJiaXJ0aERhdGUiOiAiMTk4MC0wNC0wMiJ9fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpvcmctMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9yZ2FuaXphdGlvbiIsICJpZCI6ICJvcmctMSIsICJuYW1lIjogIk1hcGxlIEdyb3ZlIENsaW5pYyJ9fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpwcmFjLTEiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJQcmFjdGl0aW9uZXIiLCAiaWQiOiAicHJhYy0xIiwgIm5hbWUiOiBbeyJwcmVmaXgiOiBbIkRyLiJdLCAiZ2l2ZW4iOiBbIkNhc2V5Il0sICJmYW1pbHkiOiAiUml2ZXJhIn1dfX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6bG9jLTEiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJMb2NhdGlvbiIsICJpZCI6ICJsb2MtMSIsICJuYW1lIjogIk1hcGxlIEdyb3ZlIENsaW5pYywgU3VpdGUgMjAwIn19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOmVuYy0xIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiRW5jb3VudGVyIiwgImlkIjogImVuYy0xIiwgInN0YXR1cyI6ICJmaW5pc2hlZCIsCiAgICAgICJjbGFzcyI6IHsic3lzdGVtIjogImh0dHA6Ly90ZXJtaW5vbG9neS5obDcub3JnL0NvZGVTeXN0ZW0vdjMtQWN0Q29kZSIsICJjb2RlIjogIkFNQiJ9LAogICAgICAidHlwZSI6IFt7InRleHQiOiAiT2ZmaWNlIHZpc2l0In1dLAogICAgICAicGVyaW9kIjogeyJzdGFydCI6ICIyMDI1LTAzLTA0VDA5OjMwOjAwLTA2OjAwIiwgImVuZCI6ICIyMDI1LTAzLTA0VDEwOjAwOjAwLTA2OjAwIn0sCiAgICAgICJwYXJ0aWNpcGFudCI6IFt7ImluZGl2aWR1YWwiOiB7InJlZmVyZW5jZSI6ICJ1cm46dXVpZDpwcmFjLTEifX1dLAogICAgICAibG9jYXRpb24iOiBbeyJsb2NhdGlvbiI6IHsicmVmZXJlbmNlIjogInVybjp1dWlkOmxvYy0xIn19XSwKICAgICAgInNlcnZpY2VQcm92aWRlciI6IHsicmVmZXJlbmNlIjogInVybjp1dWlkOm9yZy0xIn0sCiAgICAgICJyZWFzb25Db2RlIjogW3sidGV4dCI6ICJBbm51YWwgcGh5c2ljYWwifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDplbmMtMiIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkVuY291bnRlciIsICJpZCI6ICJlbmMtMiIsICJzdGF0dXMiOiAiZmluaXNoZWQiLAogICAgICAiY2xhc3MiOiB7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL3YzLUFjdENvZGUiLCAiY29kZSI6ICJJTVAiLCAiZGlzcGxheSI6ICJpbnBhdGllbnQgZW5jb3VudGVyIn0sCiAgICAgICJ0eXBlIjogW3sidGV4dCI6ICJIb3NwaXRhbCBhZG1pc3Npb24ifV0sCiAgICAgICJwZXJpb2QiOiB7InN0YXJ0IjogIjIwMjUtMDYtMTBUMjE6NDA6MDAtMDU6MDAiLCAiZW5kIjogIjIwMjUtMDYtMTNUMTQ6MTA6MDAtMDU6MDAifSwKICAgICAgImxvY2F0aW9uIjogW3sibG9jYXRpb24iOiB7ImRpc3BsYXkiOiAiUml2ZXJzaWRlIEdlbmVyYWwgSG9zcGl0YWwsIDQgV2VzdCJ9fV0sCiAgICAgICJzZXJ2aWNlUHJvdmlkZXIiOiB7ImRpc3BsYXkiOiAiUml2ZXJzaWRlIEdlbmVyYWwgSG9zcGl0YWwifSwKICAgICAgInJlYXNvbkNvZGUiOiBbeyJ0ZXh0IjogIlBuZXVtb25pYSJ9XX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOmVuYy0zIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiRW5jb3VudGVyIiwgImlkIjogImVuYy0zIiwgInN0YXR1cyI6ICJwbGFubmVkIiwKICAgICAgImNsYXNzIjogeyJjb2RlIjogIkFNQiJ9LCAidHlwZSI6IFt7InRleHQiOiAiRm9sbG93LXVwIHZpc2l0In1dLAogICAgICAicGVyaW9kIjogeyJzdGFydCI6ICIyMDk5LTAxLTE1VDEwOjAwOjAwLTA2OjAwIn0sCiAgICAgICJwYXJ0aWNpcGFudCI6IFt7ImluZGl2aWR1YWwiOiB7InJlZmVyZW5jZSI6ICJ1cm46dXVpZDpwcmFjLTEifX1dLAogICAgICAic2VydmljZVByb3ZpZGVyIjogeyJyZWZlcmVuY2UiOiAidXJuOnV1aWQ6b3JnLTEifX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy1oZ2IiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJPYnNlcnZhdGlvbiIsICJpZCI6ICJvYnMtaGdiIiwgInN0YXR1cyI6ICJmaW5hbCIsCiAgICAgICJjYXRlZ29yeSI6IFt7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL29ic2VydmF0aW9uLWNhdGVnb3J5IiwgImNvZGUiOiAibGFib3JhdG9yeSJ9XX1dLAogICAgICAiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICI3MTgtNyIsICJkaXNwbGF5IjogIkhlbW9nbG9iaW4gW01hc3Mvdm9sdW1lXSBpbiBCbG9vZCJ9XSwgInRleHQiOiAiSGVtb2dsb2JpbiJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo0NTowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDEyLjEsICJ1bml0IjogImcvZEwiLCAic3lzdGVtIjogImh0dHA6Ly91bml0c29mbWVhc3VyZS5vcmciLCAiY29kZSI6ICJnL2RMIn0sCiAgICAgICJpbnRlcnByZXRhdGlvbiI6IFt7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL3YzLU9ic2VydmF0aW9uSW50ZXJwcmV0YXRpb24iLCAiY29kZSI6ICJMIn1dfV0sCiAgICAgICJyZWZlcmVuY2VSYW5nZSI6IFt7ImxvdyI6IHsidmFsdWUiOiAxMy41LCAidW5pdCI6ICJnL2RMIn0sICJoaWdoIjogeyJ2YWx1ZSI6IDE3LjUsICJ1bml0IjogImcvZEwifX1dfX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6b2JzLXBsdCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy1wbHQiLCAic3RhdHVzIjogImZpbmFsIiwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJsYWJvcmF0b3J5In1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjc3Ny0zIn1dLCAidGV4dCI6ICJQbGF0ZWxldCBDb3VudCJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo0NTowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDQ1NSwgInVuaXQiOiAiMTAqMy91TCIsICJjb2RlIjogIjEwKjMvdUwifSwKICAgICAgInJlZmVyZW5jZVJhbmdlIjogW3sibG93IjogeyJ2YWx1ZSI6IDE1MH0sICJoaWdoIjogeyJ2YWx1ZSI6IDQwMH19XX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy11YSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy11YSIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogImxhYm9yYXRvcnkifV19XSwKICAgICAgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiNTc3OC02In1dLCAidGV4dCI6ICJDb2xvciBvZiBVcmluZSJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo1MDowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVN0cmluZyI6ICJZZWxsb3cifX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6b2JzLWxkbCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy1sZGwiLCAic3RhdHVzIjogImZpbmFsIiwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJsYWJvcmF0b3J5In1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjEzNDU3LTcifV0sICJ0ZXh0IjogIkxETCBDaG9sZXN0ZXJvbCJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo0NTowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDE2MiwgInVuaXQiOiAibWcvZEwifSwKICAgICAgImludGVycHJldGF0aW9uIjogW3sidGV4dCI6ICJIaWdoIn1dLAogICAgICAicmVmZXJlbmNlUmFuZ2UiOiBbeyJ0ZXh0IjogIjwxMzAgbWcvZEwifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpkci1jYmMiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJEaWFnbm9zdGljUmVwb3J0IiwgImlkIjogImRyLWNiYyIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogIkxBQiJ9XX1dLAogICAgICAiY29kZSI6IHsidGV4dCI6ICJDQkMgV0lUSCBESUZGRVJFTlRJQUwifSwKICAgICAgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjUtMDMtMDRUMDk6NDU6MDAtMDY6MDAiLAogICAgICAicGVyZm9ybWVyIjogW3sicmVmZXJlbmNlIjogInVybjp1dWlkOm9yZy0xIn0sIHsicmVmZXJlbmNlIjogInVybjp1dWlkOnByYWMtMSJ9XSwKICAgICAgInJlc3VsdCI6IFt7InJlZmVyZW5jZSI6ICJ1cm46dXVpZDpvYnMtaGdiIn0sIHsicmVmZXJlbmNlIjogInVybjp1dWlkOm9icy1wbHQifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpkci14ciIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkRpYWdub3N0aWNSZXBvcnQiLCAiaWQiOiAiZHIteHIiLCAic3RhdHVzIjogImZpbmFsIiwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJSQUQifV19XSwKICAgICAgImNvZGUiOiB7InRleHQiOiAiWFIgY2hlc3QgMiB2aWV3cyJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wNi0xMVQwODowMDowMC0wNTowMCIsCiAgICAgICJjb25jbHVzaW9uIjogIlJpZ2h0IGxvd2VyIGxvYmUgb3BhY2l0eSBjb25zaXN0ZW50IHdpdGggcG5ldW1vbmlhLiAoRmljdGlvbmFsIHRlc3QgcmVwb3J0LikiLAogICAgICAicHJlc2VudGVkRm9ybSI6IFt7ImNvbnRlbnRUeXBlIjogImFwcGxpY2F0aW9uL3BkZiIsICJ1cmwiOiAiYXR0YWNobWVudHMvY2hlc3QteHIucGRmIn0sCiAgICAgICAgICAgICAgICAgICAgICAgIHsiY29udGVudFR5cGUiOiAidGV4dC9wbGFpbiIsICJkYXRhIjogIlJtbGpkR2x2Ym1Gc0lIUmxjM1FnY21Wd2IzSjBMZz09In1dfX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6b2JzLWJwIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiT2JzZXJ2YXRpb24iLCAiaWQiOiAib2JzLWJwIiwgInN0YXR1cyI6ICJmaW5hbCIsCiAgICAgICJjYXRlZ29yeSI6IFt7ImNvZGluZyI6IFt7ImNvZGUiOiAidml0YWwtc2lnbnMifV19XSwKICAgICAgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiODUzNTQtOSJ9XSwgInRleHQiOiAiQmxvb2QgcHJlc3N1cmUifSwKICAgICAgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjUtMDMtMDRUMDk6MzU6MDAtMDY6MDAiLAogICAgICAiY29tcG9uZW50IjogWwogICAgICAgIHsiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICI4NDgwLTYifV0sICJ0ZXh0IjogIlN5c3RvbGljIGJsb29kIHByZXNzdXJlIn0sICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDEyOCwgInVuaXQiOiAibW1bSGddIn19LAogICAgICAgIHsiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICI4NDYyLTQifV0sICJ0ZXh0IjogIkRpYXN0b2xpYyBibG9vZCBwcmVzc3VyZSJ9LCAidmFsdWVRdWFudGl0eSI6IHsidmFsdWUiOiA4MiwgInVuaXQiOiAibW1bSGddIn19XX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy13dCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy13dCIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogInZpdGFsLXNpZ25zIn1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjI5NDYzLTcifV0sICJ0ZXh0IjogIkJvZHkgd2VpZ2h0In0sCiAgICAgICJlZmZlY3RpdmVEYXRlVGltZSI6ICIyMDI1LTAzLTA0VDA5OjM1OjAwLTA2OjAwIiwKICAgICAgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogODAsICJ1bml0IjogImtnIiwgImNvZGUiOiAia2cifX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy1zbW9rZSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy1zbW9rZSIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogInNvY2lhbC1oaXN0b3J5In1dfV0sCiAgICAgICJjb2RlIjogeyJ0ZXh0IjogIlRvYmFjY28gc21va2luZyBzdGF0dXMifSwgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjUtMDMtMDQiLAogICAgICAidmFsdWVDb2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiTmV2ZXIgc21va2VyIn19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpjb25kLTEiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJDb25kaXRpb24iLCAiaWQiOiAiY29uZC0xIiwKICAgICAgImNsaW5pY2FsU3RhdHVzIjogeyJjb2RpbmciOiBbeyJjb2RlIjogImFjdGl2ZSJ9XX0sCiAgICAgICJ2ZXJpZmljYXRpb25TdGF0dXMiOiB7ImNvZGluZyI6IFt7ImNvZGUiOiAiY29uZmlybWVkIn1dfSwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJwcm9ibGVtLWxpc3QtaXRlbSIsICJkaXNwbGF5IjogIlByb2JsZW0gTGlzdCBJdGVtIn1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL3Nub21lZC5pbmZvL3NjdCIsICJjb2RlIjogIjU1ODIyMDA0IiwgImRpc3BsYXkiOiAiSHlwZXJsaXBpZGVtaWEifV19LAogICAgICAib25zZXREYXRlVGltZSI6ICIyMDI0LTExLTIwIiwgInJlY29yZGVyIjogeyJyZWZlcmVuY2UiOiAidXJuOnV1aWQ6cHJhYy0xIn19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpjb25kLTIiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJDb25kaXRpb24iLCAiaWQiOiAiY29uZC0yIiwKICAgICAgImNsaW5pY2FsU3RhdHVzIjogeyJjb2RpbmciOiBbeyJjb2RlIjogInJlc29sdmVkIn1dfSwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJlbmNvdW50ZXItZGlhZ25vc2lzIn1dLCAidGV4dCI6ICJFbmNvdW50ZXIgRGlhZ25vc2lzIn1dLAogICAgICAiY29kZSI6IHsidGV4dCI6ICJQbmV1bW9uaWEifSwgIm9uc2V0RGF0ZVRpbWUiOiAiMjAyNS0wNi0xMFQyMTo0MDowMC0wNTowMCJ9fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDptZWQtMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25SZXF1ZXN0IiwgImlkIjogIm1lZC0xIiwgInN0YXR1cyI6ICJhY3RpdmUiLCAiaW50ZW50IjogIm9yZGVyIiwKICAgICAgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiQXRvcnZhc3RhdGluIDIwIG1nIHRhYmxldCJ9LAogICAgICAiYXV0aG9yZWRPbiI6ICIyMDI1LTAzLTA0VDEwOjA1OjAwLTA2OjAwIiwKICAgICAgInJlcXVlc3RlciI6IHsicmVmZXJlbmNlIjogInVybjp1dWlkOnByYWMtMSJ9LAogICAgICAiZG9zYWdlSW5zdHJ1Y3Rpb24iOiBbeyJ0ZXh0IjogIlRha2UgMSB0YWJsZXQgYnkgbW91dGggZGFpbHkifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpkb2MtMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkRvY3VtZW50UmVmZXJlbmNlIiwgImlkIjogImRvYy0xIiwgInN0YXR1cyI6ICJjdXJyZW50IiwKICAgICAgInR5cGUiOiB7InRleHQiOiAiRGlzY2hhcmdlIHN1bW1hcnkifSwgImRhdGUiOiAiMjAyNS0wNi0xM1QxNTowMDowMC0wNTowMCIsCiAgICAgICJjdXN0b2RpYW4iOiB7ImRpc3BsYXkiOiAiUml2ZXJzaWRlIEdlbmVyYWwgSG9zcGl0YWwifSwKICAgICAgImNvbnRlbnQiOiBbeyJhdHRhY2htZW50IjogeyJjb250ZW50VHlwZSI6ICJhcHBsaWNhdGlvbi9wZGYiLCAidXJsIjogImF0dGFjaG1lbnRzL2Rpc2NoYXJnZS1zdW1tYXJ5LnBkZiIsICJ0aXRsZSI6ICJEaXNjaGFyZ2Ugc3VtbWFyeSJ9fV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDppbW0tMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkltbXVuaXphdGlvbiIsICJpZCI6ICJpbW0tMSIsICJzdGF0dXMiOiAiY29tcGxldGVkIiwKICAgICAgInZhY2NpbmVDb2RlIjogeyJ0ZXh0IjogIkluZmx1ZW56YSB2YWNjaW5lIn0sICJvY2N1cnJlbmNlRGF0ZVRpbWUiOiAiMjAyNS0xMC0wMSJ9fQogIF0KfQo="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "fhir",
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 6,
+      "t": "2025-03-04T09:30:00-06:00",
+      "k": "visit",
+      "title": "Office visit",
+      "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic",
+      "end": "2025-03-04T10:00:00-06:00",
+      "key": "fhir:Encounter/enc-1"
+     },
+     {
+      "id": 1,
+      "t": "2025-03-04T09:45:00-06:00",
+      "k": "labitem",
+      "title": "CBC WITH DIFFERENTIAL",
+      "sub": "Dr. Casey Rivera \u00b7 Final \u00b7 Maple Grove Clinic",
+      "abn": 2,
+      "hidden": 1,
+      "key": "fhir:DiagnosticReport/dr-cbc"
+     },
+     {
+      "id": 4,
+      "t": "2025-03-04T09:45:00-06:00",
+      "k": "labitem",
+      "title": "Lab results",
+      "sub": "Final",
+      "abn": 1,
+      "hidden": 1,
+      "key": "fhir:labitem:2025-03-04"
+     },
+     {
+      "id": 5,
+      "t": "2025-03-04T09:45:00-06:00",
+      "k": "lab",
+      "title": "4 lab results",
+      "sub": "CBC WITH DIFFERENTIAL, Lab results",
+      "abn": 3,
+      "key": "fhir:labday:2025-03-04"
+     },
+     {
+      "id": 8,
+      "t": "2025-03-04T10:05:00-06:00",
+      "k": "med",
+      "title": "Atorvastatin 20 mg tablet",
+      "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+      "key": "fhir:MedicationRequest/med-1"
+     },
+     {
+      "id": 7,
+      "t": "2025-06-10T21:40:00-05:00",
+      "k": "stay",
+      "title": "Hospital stay \u00b7 Riverside General Hospital",
+      "sub": "Riverside General Hospital, 4 West \u00b7 3 nights",
+      "end": "2025-06-13T14:10:00-05:00",
+      "key": "fhir:Encounter/enc-2"
+     },
+     {
+      "id": 2,
+      "t": "2025-06-11T08:00:00-05:00",
+      "k": "imaging",
+      "title": "XR chest 2 views",
+      "sub": "Final",
+      "key": "fhir:DiagnosticReport/dr-xr"
+     },
+     {
+      "id": 3,
+      "t": "2025-06-11T08:00:00-05:00",
+      "k": "document",
+      "title": "XR chest 2 views",
+      "sub": "PDF",
+      "key": "fhir:DiagnosticReport/dr-xr#presentedForm/1"
+     },
+     {
+      "id": 9,
+      "t": "2025-06-13T15:00:00-05:00",
+      "k": "document",
+      "title": "Discharge summary",
+      "sub": "PDF",
+      "key": "fhir:DocumentReference/doc-1"
+     },
+     {
+      "id": 10,
+      "t": "2025-10-01T12:00:00",
+      "k": "immunization",
+      "title": "Influenza vaccine",
+      "sub": "",
+      "key": "fhir:Immunization/imm-1"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "CBC WITH DIFFERENTIAL",
+      "name": "CBC WITH DIFFERENTIAL",
+      "collected": "2025-03-04 09:45",
+      "resulted": "2025-03-04",
+      "provider": "Dr. Casey Rivera",
+      "status": "Final",
+      "specimen": "",
+      "lab": "Maple Grove Clinic",
+      "dx": [],
+      "rows": [
+       [
+        "Hemoglobin",
+        "12.1",
+        "g/dL",
+        "13.5 - 17.5",
+        "L"
+       ],
+       [
+        "Platelet Count",
+        "455",
+        "10*3/uL",
+        "150 - 400",
+        "H"
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/obs-hgb",
+       "fhir:Observation/obs-plt"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "2": {
+      "type": "result",
+      "order": "XR chest 2 views",
+      "name": "XR chest 2 views",
+      "collected": "2025-06-11 08:00",
+      "resulted": "2025-06-11",
+      "provider": "",
+      "status": "Final",
+      "lab": "",
+      "dx": [],
+      "rows": [],
+      "report": [
+       [
+        "impression",
+        "Right lower lobe opacity consistent with pneumonia. (Fictional test report.)",
+        0
+       ]
+      ],
+      "comments": []
+     },
+     "3": {
+      "type": "file",
+      "url": "attachments/chest-xr.pdf",
+      "ext": "pdf"
+     },
+     "4": {
+      "type": "result",
+      "order": "Lab results",
+      "name": "Lab results",
+      "collected": "2025-03-04 09:45",
+      "resulted": "2025-03-04",
+      "provider": "",
+      "status": "Final",
+      "specimen": "",
+      "lab": "",
+      "dx": [],
+      "rows": [
+       [
+        "LDL Cholesterol",
+        "162",
+        "mg/dL",
+        "<130 mg/dL",
+        "H"
+       ],
+       [
+        "Color of Urine",
+        "Yellow",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "keys": [
+       "fhir:Observation/obs-ldl",
+       "fhir:Observation/obs-ua"
+      ],
+      "report": [],
+      "comments": []
+     },
+     "5": {
+      "type": "labday",
+      "ids": [
+       1,
+       4
+      ]
+     },
+     "6": {
+      "type": "visit",
+      "who": "Dr. Casey Rivera",
+      "where": "Maple Grove Clinic, Suite 200",
+      "dx": "Annual physical",
+      "procs": [],
+      "src": "Maple Grove Clinic",
+      "note": ""
+     },
+     "7": {
+      "type": "stay",
+      "admit": "2025-06-10T21:40:00-05:00",
+      "discharge": "2025-06-13T14:10:00-05:00",
+      "where": "Riverside General Hospital, 4 West",
+      "how": "FHIR encounter"
+     },
+     "8": {
+      "type": "med",
+      "instructions": "Take 1 tablet by mouth daily",
+      "status": "Active",
+      "src": "Dr. Casey Rivera",
+      "prescriber": "Dr. Casey Rivera"
+     },
+     "9": {
+      "type": "file",
+      "url": "attachments/discharge-summary.pdf",
+      "ext": "pdf"
+     },
+     "10": {
+      "type": "immunization",
+      "vaccine": "Influenza vaccine",
+      "status": "Completed",
+      "src": "FHIR"
+     }
+    },
+    "labs": [
+     {
+      "name": "Blood pressure, diastolic",
+      "unit": "mmHg",
+      "panel": "Vitals",
+      "n": 1,
+      "loinc": "8462-4",
+      "key": "loinc:8462-4",
+      "pts": [
+       [
+        "2025-03-04T09:35:00-06:00",
+        82,
+        null,
+        null,
+        "",
+        "82",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Blood pressure, systolic",
+      "unit": "mmHg",
+      "panel": "Vitals",
+      "n": 1,
+      "loinc": "8480-6",
+      "key": "loinc:8480-6",
+      "pts": [
+       [
+        "2025-03-04T09:35:00-06:00",
+        128,
+        null,
+        null,
+        "",
+        "128",
+        "FHIR"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "CBC WITH DIFFERENTIAL",
+      "n": 1,
+      "loinc": "718-7",
+      "key": "loinc:718-7",
+      "pts": [
+       [
+        "2025-03-04T09:45:00-06:00",
+        12.1,
+        13.5,
+        17.5,
+        "L",
+        "12.1",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": "mg/dL",
+      "panel": "",
+      "n": 1,
+      "loinc": "13457-7",
+      "key": "loinc:13457-7",
+      "pts": [
+       [
+        "2025-03-04T09:45:00-06:00",
+        162,
+        null,
+        130,
+        "H",
+        "162",
+        "FHIR",
+        "<"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Platelet Count",
+      "unit": "10*3/uL",
+      "panel": "CBC WITH DIFFERENTIAL",
+      "n": 1,
+      "loinc": "777-3",
+      "key": "loinc:777-3",
+      "pts": [
+       [
+        "2025-03-04T09:45:00-06:00",
+        455,
+        150,
+        400,
+        "H",
+        "455",
+        "Maple Grove Clinic"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "Color of Urine",
+      "unit": "",
+      "panel": "",
+      "n": 0,
+      "loinc": "5778-6",
+      "key": "loinc:5778-6",
+      "pts": [],
+      "txt": [
+       [
+        "2025-03-04T09:50:00-06:00",
+        "Yellow"
+       ]
+      ]
+     }
+    ],
+    "upcoming": [
+     {
+      "t": "2099-01-15T10:00:00-06:00",
+      "title": "Follow-up visit",
+      "who": "Dr. Casey Rivera",
+      "where": "Maple Grove Clinic",
+      "dx": "",
+      "procs": [],
+      "key": "fhir:Encounter/enc-3"
+     }
+    ],
+    "problems": [
+     {
+      "name": "Hyperlipidemia",
+      "type": "Diagnosis",
+      "date": "2024-11-20",
+      "status": "Active",
+      "src": "Dr. Casey Rivera",
+      "key": "fhir:Condition/cond-1",
+      "code": "55822004",
+      "system": "SNOMED CT"
+     },
+     {
+      "name": "Pneumonia",
+      "type": "Diagnosis",
+      "date": "2025-06-10",
+      "status": "Resolved",
+      "src": "",
+      "key": "fhir:Condition/cond-2"
+     }
+    ],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": [
+     [
+      "2025-03-04T09:35:00-06:00",
+      176.4,
+      "FHIR"
+     ]
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "attachments/chest-xr.pdf",
+    "attachments/discharge-summary.pdf",
+    "patient-everything.json"
+   ],
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": "1980-04-02"
+    }
+   ]
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [
+     {
+      "ref": "s:5",
+      "name": "Color of Urine",
+      "unit": "",
+      "loinc": "5778-6",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "labs": {
+    "listed": [
+     {
+      "ref": "s:5",
+      "name": "Color of Urine",
+      "unit": "",
+      "loinc": "5778-6",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "auto": {},
+    "ids": {},
+    "targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ]
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket.payments": [],
+     "milestones": [],
+     "clinicWeights": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "lab": 1,
+      "med": 1,
+      "stay": 1,
+      "visit": 1
+     },
+     "series": 6,
+     "results": 6,
+     "problems": 2,
+     "upcoming": 1,
+     "documents": 2
+    },
+    "range": {
+     "from": "2025-03-04",
+     "to": "2025-10-01"
+    },
+    "samples": {
+     "events": {
+      "document": [
+       {
+        "t": "2025-06-13T15:00:00-05:00",
+        "title": "Discharge summary"
+       },
+       {
+        "t": "2025-06-11T08:00:00-05:00",
+        "title": "XR chest 2 views"
+       }
+      ],
+      "imaging": [
+       {
+        "t": "2025-06-11T08:00:00-05:00",
+        "title": "XR chest 2 views"
+       }
+      ],
+      "immunization": [
+       {
+        "t": "2025-10-01T12:00:00",
+        "title": "Influenza vaccine"
+       }
+      ],
+      "lab": [
+       {
+        "t": "2025-03-04T09:45:00-06:00",
+        "title": "4 lab results"
+       }
+      ],
+      "med": [
+       {
+        "t": "2025-03-04T10:05:00-06:00",
+        "title": "Atorvastatin 20 mg tablet"
+       }
+      ],
+      "stay": [
+       {
+        "t": "2025-06-10T21:40:00-05:00",
+        "title": "Hospital stay \u00b7 Riverside General Hospital"
+       }
+      ],
+      "visit": [
+       {
+        "t": "2025-03-04T09:30:00-06:00",
+        "title": "Office visit"
+       }
+      ]
+     },
+     "results": [
+      {
+       "t": "2025-03-04T09:50:00-06:00",
+       "name": "Color of Urine",
+       "value": "Yellow",
+       "unit": ""
+      },
+      {
+       "t": "2025-03-04T09:45:00-06:00",
+       "name": "Hemoglobin",
+       "value": "12.1",
+       "unit": "g/dL"
+      },
+      {
+       "t": "2025-03-04T09:45:00-06:00",
+       "name": "LDL Cholesterol",
+       "value": "162",
+       "unit": "mg/dL"
+      }
+     ],
+     "allergies": [],
+     "problems": [
+      {
+       "t": "2025-06-10",
+       "title": "Pneumonia"
+      },
+      {
+       "t": "2024-11-20",
+       "title": "Hyperlipidemia"
+      }
+     ],
+     "upcoming": [
+      {
+       "t": "2099-01-15T10:00:00-06:00",
+       "title": "Follow-up visit"
+      }
+     ],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 8,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "lab": 1,
+      "med": 1,
+      "stay": 1,
+      "visit": 1
+     },
+     "series": 6,
+     "results": 6,
+     "problems": 2,
+     "upcoming": 1
+    },
+    "new": true,
+    "possible": [],
+    "labs": [
+     {
+      "ref": "s:5",
+      "name": "Color of Urine",
+      "unit": "",
+      "loinc": "5778-6",
+      "n": 1,
+      "suggestions": [],
+      "before": null
+     }
+    ],
+    "lab_targets": [
+     {
+      "name": "Albumin",
+      "unit": ""
+     },
+     {
+      "name": "Alkaline Phosphatase",
+      "unit": ""
+     },
+     {
+      "name": "ALT",
+      "unit": ""
+     },
+     {
+      "name": "Amylase",
+      "unit": ""
+     },
+     {
+      "name": "Antithrombin Activity",
+      "unit": ""
+     },
+     {
+      "name": "AST",
+      "unit": ""
+     },
+     {
+      "name": "Automated Abs Neutrophil Cnt",
+      "unit": ""
+     },
+     {
+      "name": "Bands Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Bands Relative",
+      "unit": ""
+     },
+     {
+      "name": "Basophils %",
+      "unit": ""
+     },
+     {
+      "name": "Basophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Blasts Relative",
+      "unit": ""
+     },
+     {
+      "name": "BUN",
+      "unit": ""
+     },
+     {
+      "name": "Calcium",
+      "unit": ""
+     },
+     {
+      "name": "Chloride, Blood",
+      "unit": ""
+     },
+     {
+      "name": "CKD-EPI eGFR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR",
+      "unit": ""
+     },
+     {
+      "name": "CMV PCR (log)",
+      "unit": ""
+     },
+     {
+      "name": "CO2",
+      "unit": ""
+     },
+     {
+      "name": "Creatinine",
+      "unit": ""
+     },
+     {
+      "name": "CRP",
+      "unit": ""
+     },
+     {
+      "name": "D-Dimer",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils %",
+      "unit": ""
+     },
+     {
+      "name": "Eosinophils Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Ferritin",
+      "unit": ""
+     },
+     {
+      "name": "Fibrinogen",
+      "unit": ""
+     },
+     {
+      "name": "Glucose, Blood",
+      "unit": ""
+     },
+     {
+      "name": "HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Hematocrit",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin",
+      "unit": ""
+     },
+     {
+      "name": "Hemoglobin A1c",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis B Surface Antigen",
+      "unit": ""
+     },
+     {
+      "name": "Hepatitis C Virus Antibody",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Immature Granulocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "INR",
+      "unit": ""
+     },
+     {
+      "name": "LD",
+      "unit": ""
+     },
+     {
+      "name": "LDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Lipase",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Lymphocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Magnesium",
+      "unit": ""
+     },
+     {
+      "name": "MCH",
+      "unit": ""
+     },
+     {
+      "name": "MCHC",
+      "unit": ""
+     },
+     {
+      "name": "MCV",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Metamyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes %",
+      "unit": ""
+     },
+     {
+      "name": "Monocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Myelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "Neutrophils %",
+      "unit": ""
+     },
+     {
+      "name": "Non-HDL Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "NRBC",
+      "unit": ""
+     },
+     {
+      "name": "NRBC Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Platelet Count",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Potassium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Absolute",
+      "unit": ""
+     },
+     {
+      "name": "Promyelocytes Relative",
+      "unit": ""
+     },
+     {
+      "name": "PTT",
+      "unit": ""
+     },
+     {
+      "name": "RBC",
+      "unit": ""
+     },
+     {
+      "name": "Segs Relative",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Blood",
+      "unit": ""
+     },
+     {
+      "name": "Sodium, Random Urine",
+      "unit": ""
+     },
+     {
+      "name": "Squamous Epithelial Cells, UA",
+      "unit": ""
+     },
+     {
+      "name": "Total Bilirubin",
+      "unit": ""
+     },
+     {
+      "name": "Total Cholesterol",
+      "unit": ""
+     },
+     {
+      "name": "Total Protein",
+      "unit": ""
+     },
+     {
+      "name": "Triglycerides",
+      "unit": ""
+     },
+     {
+      "name": "TSH",
+      "unit": ""
+     },
+     {
+      "name": "Vitamin D, 25-Hydroxy",
+      "unit": ""
+     },
+     {
+      "name": "WBC",
+      "unit": ""
+     }
+    ],
+    "units": [],
+    "labs_first": true,
+    "people": {
+     "text": [
+      "This upload says its records are of Robin Example, born Apr 2, 1980.",
+      "This profile has another name: Fictional."
+     ],
+     "differs": true
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": [],
+      "problems": [],
+      "outOfPocket.payments": [],
+      "milestones": [],
+      "clinicWeights": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

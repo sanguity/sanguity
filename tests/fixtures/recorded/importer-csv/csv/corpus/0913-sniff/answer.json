@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "HGB",
+    "1O.2",
+    "3.5",
+    "17"
+   ],
+   [
+    "2001-03-28 7:05 AM",
+    "Zorb",
+    "140",
+    "3",
+    "5"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "11-12-03",
+    "Platelet Count",
+    "4.1",
+    "",
+    ""
+   ],
+   [
+    "1 June 2004",
+    "Platelet Count",
+    "18,1 g/dL H",
+    "3.5",
+    "17"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

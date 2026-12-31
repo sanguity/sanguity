@@ -1,0 +1,71 @@
+{
+ "years": [
+  {
+   "preview": {
+    "year": 2026,
+    "start": 1,
+    "label": "2026",
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "total": -562.94,
+    "count": 4,
+    "care": -562.94,
+    "careCount": 4,
+    "premiums": 0,
+    "premiumCount": 0,
+    "receipts": 0,
+    "missing": 4
+   },
+   "filename": "sanguity-tax-year-2026.zip",
+   "zip": {
+    "entries": [
+     [
+      "summary.pdf",
+      {
+       "pdf": {
+        "title": "Payments for care and premiums, tax year 2026",
+        "producer": "Sanguity",
+        "pages": [
+         {
+          "size": [
+           0,
+           0,
+           612,
+           792
+          ],
+          "rotate": 0,
+          "content": [
+           "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2026) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2026 to Dec 31, 2026) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: -$562.94 in 4 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $0.00 in 0 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: -$562.94 in 4 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 4) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 634.00 Td (Refunds and adjustments, counted as they are: -$1,850.00 in 1 payment) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 612.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 594.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 594.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 590.00 m 558.00 590.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 578.00 Td (Pharmacy) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 578.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 578.00 Td ($12.50) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 564.00 Td (Medical bills) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 564.00 Td (3) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 518.53 564.00 Td (-$575.44) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 542.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 524.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 524.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 520.00 m 558.00 520.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 508.00 Td (MAPLE COURT RENTALS \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 508.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 508.00 Td ($1,234.56) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 494.00 Td (LAKESIDE CLINIC \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 494.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 494.00 Td ($40.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 480.00 Td (CORNER PHARMACY \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 480.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 480.00 Td ($12.50) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 466.00 Td (EXAMPLE EMPLOYER \\(FICTIONAL\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 466.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 510.19 466.00 Td (-$1,850.00) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 442.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 430.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 418.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+          ],
+          "fonts": {
+           "/F1": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica",
+            "encoding": "/WinAnsiEncoding"
+           },
+           "/F2": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica-Bold",
+            "encoding": "/WinAnsiEncoding"
+           }
+          },
+          "images": {},
+          "links": []
+         }
+        ]
+       }
+      },
+      "0600",
+      "2026-11-15T12:00:00"
+     ],
+     [
+      "payments.csv",
+      "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-03-02,MAPLE COURT RENTALS (FICTIONAL),Medical bills,1234.56,,From a QIF file you uploaded,\r\n2,2026-03-05,LAKESIDE CLINIC (FICTIONAL),Medical bills,40.00,,From a QIF file you uploaded,\r\n3,2026-03-16,CORNER PHARMACY (FICTIONAL),Pharmacy,12.50,,From a QIF file you uploaded,\r\n4,2026-03-25,EXAMPLE EMPLOYER (FICTIONAL),Medical bills,-1850.00,,From a QIF file you uploaded,\r\n",
+      "0600",
+      "2026-11-15T12:00:00"
+     ]
+    ]
+   }
+  }
+ ]
+}

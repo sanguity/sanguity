@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "200002110830",
+    "Platelet Count",
+    "negativ",
+    "10",
+    "5.1"
+   ],
+   [
+    "2001-02-11",
+    "Kalium",
+    "7.0",
+    "10",
+    ""
+   ],
+   [
+    "2001-02-11",
+    "Kalium",
+    "7.0",
+    "10",
+    ""
+   ],
+   [
+    "",
+    "Glucose",
+    "4",
+    "3.5",
+    ""
+   ],
+   [
+    "20030812",
+    "Hemoglobin",
+    "1O.2",
+    "",
+    "5.1"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

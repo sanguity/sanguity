@@ -1,0 +1,145 @@
+{
+ "before": {
+  "input": {
+   "sha256": "d2e661467f0c5f170ccbe35e3fb1ea08b1de8513e0a2d2d0a9bba1c08346a33a",
+   "env": {}
+  },
+  "ready": null,
+  "version": {
+   "printed": "<version>\n",
+   "beside": "Ready for 0.5.0: not known: start this version once\n"
+  },
+  "schema": null,
+  "sql": [],
+  "tables": {
+   "unreadable": true
+  },
+  "files": [
+   [
+    ".",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "app.lock",
+    {
+     "mode": "600"
+    }
+   ],
+   [
+    "keys/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "keys/data_key",
+    {
+     "mode": "600",
+     "sealed": false,
+     "sha256": "7d3a1c8c0fb3f26a4cb1cd78f37751d39dd8d37addb78103d8a346d010eeccdc"
+    }
+   ],
+   [
+    "profiles/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "profiles/1/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ],
+   [
+    "sanguity.db",
+    {
+     "mode": "600"
+    }
+   ],
+   [
+    "server-settings.json",
+    {
+     "mode": "600",
+     "sealed": false,
+     "sha256": "99cf0cb7adeb419206518c9a45275b4d96fed332b717ce2b775f9f37b19fcbc5"
+    }
+   ],
+   [
+    "tmp/",
+    {
+     "mode": "700",
+     "folder": true
+    }
+   ]
+  ]
+ },
+ "first": {
+  "refused": {
+   "type": "DatabaseError",
+   "words": "file is not a database"
+  },
+  "said": [],
+  "logged": [],
+  "notes": null,
+  "stands": null,
+  "repaired": [],
+  "ready": {
+   "row": null,
+   "words": null
+  },
+  "version": {
+   "printed": "<version>\n",
+   "beside": "Ready for 0.5.0: not known: start this version once\n"
+  },
+  "untouched": true,
+  "schema": null,
+  "sql": {},
+  "tables": {},
+  "rewritten": [],
+  "files": {
+   "made": [],
+   "removed": [],
+   "moved": [],
+   "changed": [],
+   "rewritten": []
+  }
+ },
+ "second": {
+  "refused": {
+   "type": "DatabaseError",
+   "words": "file is not a database"
+  },
+  "said": [],
+  "logged": [],
+  "notes": null,
+  "stands": null,
+  "repaired": [],
+  "ready": {
+   "row": null,
+   "words": null
+  },
+  "version": {
+   "printed": "<version>\n",
+   "beside": "Ready for 0.5.0: not known: start this version once\n"
+  },
+  "untouched": true,
+  "schema": null,
+  "sql": {},
+  "tables": {},
+  "rewritten": [],
+  "files": {
+   "made": [],
+   "removed": [],
+   "moved": [],
+   "changed": [],
+   "rewritten": []
+  }
+ }
+}

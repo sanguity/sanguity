@@ -1,0 +1,50 @@
+{
+ "people": [
+  {
+   "role": "owner",
+   "today": "2026-11-15",
+   "view": {
+    "role": "owner",
+    "only_me": false,
+    "general": {
+     "items": []
+    },
+    "preps": []
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-04-10",
+      "visit": true
+     },
+     "journal": [],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "Hemoglobin",
+       "unit": "g/dL",
+       "d": "2026-06-10",
+       "value": "13.9",
+       "range": "13.5\u201317.5",
+       "flag": null,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": []
+    }
+   },
+   "offers": {},
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "l.csv": {
+  "headers": [
+   "Col 0",
+   "Col 1",
+   "Col 2",
+   "Col 3",
+   "Col 4",
+   "Col 5",
+   "Col 6",
+   "Col 7",
+   "Col 8",
+   "Col 9",
+   "Col 10",
+   "Col 11"
+  ],
+  "lookup_headers": [
+   "Col 0",
+   "Col 1",
+   "Col 2",
+   "Col 3",
+   "Col 4",
+   "Col 5",
+   "Col 6",
+   "Col 7",
+   "Col 8",
+   "Col 9",
+   "Col 10",
+   "Col 11"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x"
+   ]
+  ],
+  "guess": {}
+ }
+}

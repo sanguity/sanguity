@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "'utf-16-le' codec can't decode byte 0x61 in position 4: truncated data"
+ ]
+}

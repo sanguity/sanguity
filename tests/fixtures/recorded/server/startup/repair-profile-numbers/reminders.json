@@ -1,0 +1,15 @@
+{
+ "listing": [],
+ "moments": [],
+ "open": [],
+ "sent": [],
+ "scheduled": {},
+ "counts": {},
+ "supply": [],
+ "remind_due": [],
+ "feed": {
+  "address": "api/profiles/1/calendar.ics?token=y2MyLLo0sUF7TUtVOZCmK1AvJdFZU1IoilUMNjqHtDM",
+  "minimal": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nEND:VCALENDAR\r\n",
+  "full": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity \u00b7 Fictional\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nEND:VCALENDAR\r\n"
+ }
+}

@@ -1,0 +1,1230 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "7a5f8a430060bec055eb9d940df8",
+    "name": "Value kept",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export; Sanguity data or export (same result)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ],
+       [
+        37,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "7a5f8a430060bec055eb9d940df8"
+    ],
+    "recorded": "Value kept",
+    "code": "",
+    "labs": [
+     0,
+     37
+    ],
+    "test": "Value kept"
+   },
+   {
+    "key": "e1aa33ffe2059f23d20f9d940df8",
+    "name": "Value other",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767690000000,
+      "day": "2026-01-06",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1767690000000,
+      "day": "2026-01-06",
+      "value": 11.0,
+      "said": "11",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        18,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "e1aa33ffe2059f23d20f9d940df8"
+    ],
+    "recorded": "Value other",
+    "code": "",
+    "labs": [
+     1,
+     18
+    ],
+    "test": "Value other"
+   },
+   {
+    "key": "747329df65919ee4301e9d940df8",
+    "name": "Minutes fifteen",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767776400000,
+      "day": "2026-01-07",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1767777300000,
+      "day": "2026-01-07",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        19,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "747329df65919ee4301e9d940df8"
+    ],
+    "recorded": "Minutes fifteen",
+    "code": "",
+    "labs": [
+     2,
+     19
+    ],
+    "test": "Minutes fifteen"
+   },
+   {
+    "key": "608e0fb7bfdb41774e329d940df8",
+    "name": "Minutes sixteen",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767862800000,
+      "day": "2026-01-08",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1767863760000,
+      "day": "2026-01-08",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        20,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "608e0fb7bfdb41774e329d940df8"
+    ],
+    "recorded": "Minutes sixteen",
+    "code": "",
+    "labs": [
+     3,
+     20
+    ],
+    "test": "Minutes sixteen"
+   },
+   {
+    "key": "28ec3ddef8aff81226ad9d940df8",
+    "name": "Offsets fifteen",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767967200000,
+      "day": "2026-01-09",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1767968100000,
+      "day": "2026-01-09",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        21,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "28ec3ddef8aff81226ad9d940df8"
+    ],
+    "recorded": "Offsets fifteen",
+    "code": "",
+    "labs": [
+     4,
+     21
+    ],
+    "test": "Offsets fifteen"
+   },
+   {
+    "key": "251a463ac57c46e8a18b9d940df8",
+    "name": "Offsets sixteen",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768053600000,
+      "day": "2026-01-10",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        5,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768054560000,
+      "day": "2026-01-10",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        22,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "251a463ac57c46e8a18b9d940df8"
+    ],
+    "recorded": "Offsets sixteen",
+    "code": "",
+    "labs": [
+     5,
+     22
+    ],
+    "test": "Offsets sixteen"
+   },
+   {
+    "key": "6648062d28f7ff8f475c9d940df8",
+    "name": "Comparator same",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768122000000,
+      "day": "2026-01-11",
+      "value": 5.0,
+      "said": "<5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        6,
+        0
+       ],
+       [
+        23,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6648062d28f7ff8f475c9d940df8"
+    ],
+    "recorded": "Comparator same",
+    "code": "",
+    "labs": [
+     6,
+     23
+    ],
+    "test": "Comparator same"
+   },
+   {
+    "key": "70388fc2b5500e8ef0c29d940df8",
+    "name": "Comparator other",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768208400000,
+      "day": "2026-01-12",
+      "value": 5.0,
+      "said": "<5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        7,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768208400000,
+      "day": "2026-01-12",
+      "value": 5.0,
+      "said": "5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "70388fc2b5500e8ef0c29d940df8"
+    ],
+    "recorded": "Comparator other",
+    "code": "",
+    "labs": [
+     7,
+     24
+    ],
+    "test": "Comparator other"
+   },
+   {
+    "key": "1b220824dc6b5a11b6639d940df8",
+    "name": "Noon",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768305600000,
+      "day": "2026-01-13",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        8,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768320000000,
+      "day": "2026-01-13",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        25,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1b220824dc6b5a11b6639d940df8"
+    ],
+    "recorded": "Noon",
+    "code": "",
+    "labs": [
+     8,
+     25
+    ],
+    "test": "Noon"
+   },
+   {
+    "key": "f3ac4db3aec8ede569809d940df8",
+    "name": "Midnight",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768348800000,
+      "day": "2026-01-14",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        9,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768406400000,
+      "day": "2026-01-14",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        26,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "f3ac4db3aec8ede569809d940df8"
+    ],
+    "recorded": "Midnight",
+    "code": "",
+    "labs": [
+     9,
+     26
+    ],
+    "test": "Midnight"
+   },
+   {
+    "key": "7847f66a8043b13a8b8e9d940df8",
+    "name": "Noon passed",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768737660000,
+      "day": "2026-01-18",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        10,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768752000000,
+      "day": "2026-01-18",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        27,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "7847f66a8043b13a8b8e9d940df8"
+    ],
+    "recorded": "Noon passed",
+    "code": "",
+    "labs": [
+     10,
+     27
+    ],
+    "test": "Noon passed"
+   },
+   {
+    "key": "5cefe483fefe436c0d139d940df8",
+    "name": "Linked",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768467600000,
+      "day": "2026-01-15",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export; Sanguity data or export (same result)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        11,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768469400000,
+      "day": "2026-01-15",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        34,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5cefe483fefe436c0d139d940df8"
+    ],
+    "recorded": "Linked",
+    "code": "",
+    "labs": [
+     11,
+     34
+    ],
+    "test": "Linked"
+   },
+   {
+    "key": "b42ed1c05bbda9a32a4b9d940df8",
+    "name": "Decided not",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768554000000,
+      "day": "2026-01-16",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        12,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768554900000,
+      "day": "2026-01-16",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        28,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768555800000,
+      "day": "2026-01-16",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        35,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "b42ed1c05bbda9a32a4b9d940df8"
+    ],
+    "recorded": "Decided not",
+    "code": "",
+    "labs": [
+     12,
+     28,
+     35
+    ],
+    "test": "Decided not"
+   },
+   {
+    "key": "8fc0ab8114f34e5ee4199d940df8",
+    "name": "Undecided",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1768640400000,
+      "day": "2026-01-17",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        13,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768641300000,
+      "day": "2026-01-17",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        29,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768642200000,
+      "day": "2026-01-17",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        36,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8fc0ab8114f34e5ee4199d940df8"
+    ],
+    "recorded": "Undecided",
+    "code": "",
+    "labs": [
+     13,
+     29,
+     36
+    ],
+    "test": "Undecided"
+   },
+   {
+    "key": "666dc85898603a4735e79d940df8",
+    "name": "Coded one",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        14,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "666dc85898603a4735e79d940df8"
+    ],
+    "recorded": "Coded one",
+    "code": "1111-1",
+    "labs": [
+     14
+    ],
+    "test": "Coded one"
+   },
+   {
+    "key": "1f59fea8905eca1b7a179d940df8",
+    "name": "Coded two",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1770022800000,
+      "day": "2026-02-02",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        15,
+        0
+       ],
+       [
+        31,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "1f59fea8905eca1b7a179d940df8",
+     "709af23475bc56a84d809d940df8"
+    ],
+    "recorded": "Coded two",
+    "code": "2222-2",
+    "labs": [
+     15,
+     31
+    ],
+    "test": "Coded two"
+   },
+   {
+    "key": "cfbcb7710886c7ad2af99d940df8",
+    "name": "Factor exact",
+    "panel": "Made panel",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1772355600000,
+      "day": "2026-03-01",
+      "value": 12.1,
+      "said": "12.1",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        16,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772355600000,
+      "day": "2026-03-01",
+      "value": 12.100000000000001,
+      "said": "12.1",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": "121 g/L",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        32,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cfbcb7710886c7ad2af99d940df8",
+     "f6983f8aae59a595920d9d940df8"
+    ],
+    "recorded": "Factor exact",
+    "code": "",
+    "labs": [
+     16,
+     32
+    ],
+    "test": "Factor exact"
+   },
+   {
+    "key": "bc56e78fd56f9d03f2859d940df8",
+    "name": "Factor off",
+    "panel": "Made panel",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1772442000000,
+      "day": "2026-03-02",
+      "value": 12.1,
+      "said": "12.1",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        17,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772442000000,
+      "day": "2026-03-02",
+      "value": 12.200000000000001,
+      "said": "12.2",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": "122 g/L",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        33,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "bc56e78fd56f9d03f2859d940df8",
+     "bd77447751cbf97775d39d940df8"
+    ],
+    "recorded": "Factor off",
+    "code": "",
+    "labs": [
+     17,
+     33
+    ],
+    "test": "Factor off"
+   },
+   {
+    "key": "0a9ecb73684f127d948e9d940df8",
+    "name": "Coded one elsewhere",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 10.0,
+      "said": "10",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        30,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "0a9ecb73684f127d948e9d940df8"
+    ],
+    "recorded": "Coded one elsewhere",
+    "code": "1111-1",
+    "labs": [
+     30
+    ],
+    "test": "Coded one elsewhere"
+   }
+  ]
+ }
+]

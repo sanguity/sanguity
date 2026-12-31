@@ -1,0 +1,54 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Jan 11th 2000",
+    "Hemoglobin",
+    "9 or 90",
+    "",
+    "17"
+   ],
+   [
+    "200107040830",
+    "CRP",
+    "18,1 g/dL H",
+    "3.5",
+    "100"
+   ],
+   [
+    "11-01-02",
+    "Kalium",
+    "Positive",
+    "10",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

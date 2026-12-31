@@ -1,0 +1,449 @@
+{
+ "built": "2026-11-01T00:00:00+00:00",
+ "source": "made up",
+ "imports": {
+  "1": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744000,
+   "synced": null
+  },
+  "2": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744060,
+   "synced": null
+  },
+  "3": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744120,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [
+  {
+   "key": "fhir:made|coded",
+   "name": "Zorbin",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     90.0,
+     null,
+     null,
+     "",
+     "90"
+    ]
+   ]
+  },
+  {
+   "key": "fhir:made|wibble",
+   "name": "Wibble",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     90.0,
+     null,
+     null,
+     "",
+     "90"
+    ]
+   ]
+  },
+  {
+   "key": "made:quib",
+   "name": "Quib",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     90.0,
+     null,
+     null,
+     "",
+     "90"
+    ]
+   ]
+  },
+  {
+   "key": "made:mox",
+   "name": "Mox",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     90.0,
+     null,
+     null,
+     "",
+     "90"
+    ]
+   ]
+  },
+  {
+   "key": "made:tarn",
+   "name": "Tarn",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     90.0,
+     null,
+     null,
+     "",
+     "90"
+    ]
+   ]
+  },
+  {
+   "key": "made:vex",
+   "name": "Vex",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     90.0,
+     null,
+     null,
+     "",
+     "90"
+    ]
+   ]
+  },
+  {
+   "key": "made:panelin",
+   "name": "Panelin",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     90.0,
+     null,
+     null,
+     "",
+     "90"
+    ]
+   ]
+  },
+  {
+   "key": "made:aliasin",
+   "name": "Aliasin",
+   "unit": "AU/mL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     90.0,
+     null,
+     null,
+     "",
+     "90"
+    ]
+   ]
+  },
+  {
+   "key": "made:otherin",
+   "name": "Otherin",
+   "unit": "mmol/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "5"
+    ]
+   ]
+  },
+  {
+   "key": "fhir:made|other",
+   "name": "Zorbin (g/L)",
+   "unit": "g/L",
+   "panel": "Made panel",
+   "reported": "Zorbin",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     0.9,
+     null,
+     null,
+     "",
+     "0.9"
+    ]
+   ]
+  },
+  {
+   "key": "fhir:made|wibble",
+   "name": "Wibble",
+   "unit": "g/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     0.9,
+     null,
+     null,
+     "",
+     "0.9"
+    ]
+   ]
+  },
+  {
+   "key": "made:quib2",
+   "name": "Quib",
+   "unit": "g/L",
+   "panel": "Made panel",
+   "reported": "QUIB",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     0.9,
+     null,
+     null,
+     "",
+     "0.9"
+    ]
+   ]
+  },
+  {
+   "key": "made:mox2",
+   "name": "Mox",
+   "unit": "g/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     0.9,
+     null,
+     null,
+     "",
+     "0.9"
+    ]
+   ]
+  },
+  {
+   "key": "made:tarn2",
+   "name": "Tarn",
+   "unit": "mmol/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "5"
+    ]
+   ]
+  },
+  {
+   "key": "made:tarn3",
+   "name": "Tarn",
+   "unit": "mmol/L",
+   "panel": "Another panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-02T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "5"
+    ]
+   ]
+  },
+  {
+   "key": "made:vex2",
+   "name": "Vex",
+   "unit": "mmol/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "5"
+    ]
+   ]
+  },
+  {
+   "key": "made:panelin2",
+   "name": "Panelin (g/L)",
+   "unit": "g/L",
+   "panel": "Urinalysis",
+   "reported": "Panelin",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     0.9,
+     null,
+     null,
+     "",
+     "0.9"
+    ]
+   ]
+  },
+  {
+   "key": "made:aliasin2",
+   "name": "Aliasin",
+   "unit": "BAU/mL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     91.0,
+     null,
+     null,
+     "",
+     "91"
+    ]
+   ]
+  },
+  {
+   "key": "made:vex3",
+   "name": "Vex",
+   "unit": "mmol/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-03-01T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "5"
+    ]
+   ]
+  },
+  {
+   "key": "made:vex4",
+   "name": "Vex",
+   "unit": "kIU/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-03-02T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "5"
+    ]
+   ]
+  },
+  {
+   "key": "made:aliasin3",
+   "name": "Aliasin",
+   "unit": "BAU/mL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-03-01T09:00:00",
+     92.0,
+     null,
+     null,
+     "",
+     "92"
+    ]
+   ]
+  },
+  {
+   "key": "made:splitin",
+   "name": "Splitin",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-03-01T09:00:00",
+     90.0,
+     null,
+     null,
+     "",
+     "90"
+    ]
+   ]
+  },
+  {
+   "key": "made:splitin2",
+   "name": "Splitin (g/L)",
+   "unit": "g/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-03-02T09:00:00",
+     0.9,
+     null,
+     null,
+     "",
+     "0.9"
+    ]
+   ]
+  }
+ ],
+ "costs": []
+}

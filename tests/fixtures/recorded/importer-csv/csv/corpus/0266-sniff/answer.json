@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "04.11.2000 8.15",
+    "HGB",
+    "1O.2",
+    "pg",
+    ""
+   ],
+   [
+    "13-Nov-01 8:15 PM",
+    "Zorb",
+    "18",
+    "1 g/dL H",
+    "mg/dL"
+   ],
+   [
+    "1-Nov-02 8:15 PM",
+    "Platelet Count",
+    "0,500",
+    "x10E3/uL",
+    ""
+   ],
+   [
+    "12-02-2003",
+    "",
+    "4.1",
+    "",
+    "a, b; c"
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

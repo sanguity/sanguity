@@ -1,0 +1,443 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2025-04-09"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2025-04-09",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2023-04-09"
+    },
+    "results": [
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "value": "0.9",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "0.7\u20131.3",
+      "own": "report range",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     },
+     {
+      "name": "eGFR",
+      "label": "eGFR",
+      "value": ">60",
+      "unit": "mL/min/{1.73_m2}",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "92",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2025-04-09.pdf",
+   "pdf": {
+    "title": "Lab results of 2025-04-09 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Apr 9, 2025) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Apr 9, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 639.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Creatinine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (0.9 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (0.7\\2261.3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 643.00 Td (patient portals\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 628.00 Td (eGFR) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 628.00 Td (>60 mL/min/1.73 m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 628.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 617.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 606.00 Td (patient portals\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 565.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 591.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 591.00 Td (92 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 591.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 591.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 580.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 569.00 Td (patient portals\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 554.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2025-04-09",
+    "charts": [
+     "Creatinine",
+     "eGFR",
+     "Glucose, Blood"
+    ],
+    "more": [],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2025-04-09",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2024-10-09"
+    },
+    "results": [
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "value": "0.9",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "0.7\u20131.3",
+      "own": "report range",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     },
+     {
+      "name": "eGFR",
+      "label": "eGFR",
+      "value": ">60",
+      "unit": "mL/min/{1.73_m2}",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "92",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-04-09",
+        0.9,
+        null,
+        0.7,
+        1.3,
+        null,
+        "0.9",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "eGFR",
+      "label": "eGFR",
+      "unit": "mL/min/{1.73_m2}",
+      "added": false,
+      "spark": [
+       [
+        "2025-04-09",
+        60,
+        null,
+        null,
+        null,
+        null,
+        ">60",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-01-08",
+        104,
+        "High",
+        70,
+        99,
+        null,
+        "104",
+        ""
+       ],
+       [
+        "2025-04-09",
+        92,
+        null,
+        70,
+        99,
+        null,
+        "92",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Oct 9, 2024 to Apr 9, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2025-04-09.pdf",
+   "pdf": {
+    "title": "Lab results of 2025-04-09 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Apr 9, 2025) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Apr 9, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 639.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Creatinine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (0.9 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (0.7\\2261.3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 643.00 Td (patient portals\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 628.00 Td (eGFR) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 628.00 Td (>60 mL/min/1.73 m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 628.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 617.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 606.00 Td (patient portals\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 565.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 591.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 591.00 Td (92 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 591.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 591.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 580.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 569.00 Td (patient portals\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 554.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 534.00 Td (History, 6 months to Apr 9, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 529.00 m 566.00 529.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 510.00 Td (Creatinine \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 433.71 m 300.00 433.71 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 431.51 Td (0.8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 459.00 m 300.00 459.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 456.80 Td (1) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 484.29 m 300.00 484.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 482.09 Td (1.2) Tj ET\n0.950 0.950 0.950 rg 58.03 421.07 241.97 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 58.03 421.07 m 300.00 421.07 l S\n0.420 0.420 0.420 RG 0.4 w 58.03 496.93 m 300.00 496.93 l S\n0.420 0.420 0.420 RG 0.5 w 58.03 415.00 m 300.00 415.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.02 415.00 m 179.02 503.00 l S [] 0 d\n0.165 0.471 0.839 rg 180.42 446.36 m 180.42 447.13 179.79 447.76 179.02 447.76 c 178.24 447.76 177.62 447.13 177.62 446.36 c 177.62 445.58 178.24 444.96 179.02 444.96 c 179.79 444.96 180.42 445.58 180.42 446.36 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 124.51 490.75 Td (0.7\\2261.3 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 266.39 406.00 Td (Apr 9, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 510.00 Td (eGFR \\(mL/min/1.73 m\\262\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 427.39 m 566.00 427.39 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 425.19 Td (55) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 459.00 m 566.00 459.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 456.80 Td (60) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 490.61 m 566.00 490.61 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 488.41 Td (65) Tj ET\n0.420 0.420 0.420 RG 0.5 w 322.23 415.00 m 566.00 415.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 415.00 m 444.11 503.00 l S [] 0 d\n0.165 0.471 0.839 rg 445.51 459.00 m 445.51 459.77 444.89 460.40 444.11 460.40 c 443.34 460.40 442.71 459.77 442.71 459.00 c 442.71 458.23 443.34 457.60 444.11 457.60 c 444.89 457.60 445.51 458.23 445.51 459.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 532.39 406.00 Td (Apr 9, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 391.00 Td (Glucose \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 302.07 m 300.00 302.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 299.87 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 324.38 m 300.00 324.38 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 322.18 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 346.69 m 300.00 346.69 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 344.49 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 369.01 m 300.00 369.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 366.81 Td (100) Tj ET\n0.950 0.950 0.950 rg 59.84 302.07 240.16 64.71 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 302.07 m 300.00 302.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 366.77 m 300.00 366.77 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 296.00 m 300.00 296.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 293.20 296.00 m 293.20 384.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 66.64 377.93 m 293.20 351.16 l S\n0.660 0.110 0.180 rg 66.64 381.01 m 69.44 375.97 l 63.84 375.97 l h f\n0.165 0.471 0.839 rg 294.60 351.16 m 294.60 351.93 293.98 352.56 293.20 352.56 c 292.43 352.56 291.80 351.93 291.80 351.16 c 291.80 350.38 292.43 349.76 293.20 349.76 c 293.98 349.76 294.60 350.38 294.60 351.16 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 242.31 360.59 Td (70\\22699 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 59.84 287.00 Td (Jan 8, 2025) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 266.39 287.00 Td (Apr 9, 2025) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 274.00 Td (Charts: each result from Oct 9, 2024 to Apr 9, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 262.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2025-04-09",
+    "charts": [
+     "Creatinine",
+     "eGFR",
+     "Glucose, Blood"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2025-04-09",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "value": "0.9",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "0.7\u20131.3",
+      "own": "report range",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     },
+     {
+      "name": "eGFR",
+      "label": "eGFR",
+      "value": ">60",
+      "unit": "mL/min/{1.73_m2}",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "value": "92",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Creatinine",
+      "label": "Creatinine",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-04-09",
+        0.9,
+        null,
+        0.7,
+        1.3,
+        null,
+        "0.9",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "eGFR",
+      "label": "eGFR",
+      "unit": "mL/min/{1.73_m2}",
+      "added": false,
+      "spark": [
+       [
+        "2025-04-09",
+        60,
+        null,
+        null,
+        null,
+        null,
+        ">60",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Glucose, Blood",
+      "label": "Glucose",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-01-08",
+        104,
+        "High",
+        70,
+        99,
+        null,
+        "104",
+        ""
+       ],
+       [
+        "2025-04-09",
+        92,
+        null,
+        70,
+        99,
+        null,
+        "92",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Apr 9, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2025-04-09.pdf",
+   "pdf": {
+    "title": "Lab results of 2025-04-09 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Apr 9, 2025) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Apr 9, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 639.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Creatinine) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (0.9 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (0.7\\2261.3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 643.00 Td (patient portals\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 628.00 Td (eGFR) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 628.00 Td (>60 mL/min/1.73 m\\262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 628.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 617.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 606.00 Td (patient portals\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 565.00 520.00 36.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 591.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 591.00 Td (92 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 591.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 591.00 Td (FHIR records \\(Apple) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 580.00 Td (Health, Blue Button,) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 569.00 Td (patient portals\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 554.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 534.00 Td (History, everything to Apr 9, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 529.00 m 566.00 529.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 510.00 Td (Creatinine \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 433.71 m 300.00 433.71 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 431.51 Td (0.8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 459.00 m 300.00 459.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 52.42 456.80 Td (1) Tj ET\n0.750 0.750 0.750 RG 0.3 w 58.03 484.29 m 300.00 484.29 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 482.09 Td (1.2) Tj ET\n0.950 0.950 0.950 rg 58.03 421.07 241.97 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 58.03 421.07 m 300.00 421.07 l S\n0.420 0.420 0.420 RG 0.4 w 58.03 496.93 m 300.00 496.93 l S\n0.420 0.420 0.420 RG 0.5 w 58.03 415.00 m 300.00 415.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.02 415.00 m 179.02 503.00 l S [] 0 d\n0.165 0.471 0.839 rg 180.42 446.36 m 180.42 447.13 179.79 447.76 179.02 447.76 c 178.24 447.76 177.62 447.13 177.62 446.36 c 177.62 445.58 178.24 444.96 179.02 444.96 c 179.79 444.96 180.42 445.58 180.42 446.36 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 124.51 490.75 Td (0.7\\2261.3 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 266.39 406.00 Td (Apr 9, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 510.00 Td (eGFR \\(mL/min/1.73 m\\262\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 427.39 m 566.00 427.39 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 425.19 Td (55) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 459.00 m 566.00 459.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 456.80 Td (60) Tj ET\n0.750 0.750 0.750 RG 0.3 w 322.23 490.61 m 566.00 490.61 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 488.41 Td (65) Tj ET\n0.420 0.420 0.420 RG 0.5 w 322.23 415.00 m 566.00 415.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 444.11 415.00 m 444.11 503.00 l S [] 0 d\n0.165 0.471 0.839 rg 445.51 459.00 m 445.51 459.77 444.89 460.40 444.11 460.40 c 443.34 460.40 442.71 459.77 442.71 459.00 c 442.71 458.23 443.34 457.60 444.11 457.60 c 444.89 457.60 445.51 458.23 445.51 459.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 532.39 406.00 Td (Apr 9, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 391.00 Td (Glucose \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 302.07 m 300.00 302.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 299.87 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 324.38 m 300.00 324.38 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 322.18 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 346.69 m 300.00 346.69 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 344.49 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 369.01 m 300.00 369.01 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 366.81 Td (100) Tj ET\n0.950 0.950 0.950 rg 59.84 302.07 240.16 64.71 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 302.07 m 300.00 302.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 366.77 m 300.00 366.77 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 296.00 m 300.00 296.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 293.20 296.00 m 293.20 384.00 l S [] 0 d\n1 J 1 j 0.165 0.471 0.839 RG 0.9 w 66.64 377.93 m 293.20 351.16 l S\n0.660 0.110 0.180 rg 66.64 381.01 m 69.44 375.97 l 63.84 375.97 l h f\n0.165 0.471 0.839 rg 294.60 351.16 m 294.60 351.93 293.98 352.56 293.20 352.56 c 292.43 352.56 291.80 351.93 291.80 351.16 c 291.80 350.38 292.43 349.76 293.20 349.76 c 293.98 349.76 294.60 350.38 294.60 351.16 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 242.31 360.59 Td (70\\22699 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 59.84 287.00 Td (Jan 8, 2025) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 266.39 287.00 Td (Apr 9, 2025) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 274.00 Td (Charts: each result from the first to Apr 9, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on report\\224,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 262.00 Td (none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

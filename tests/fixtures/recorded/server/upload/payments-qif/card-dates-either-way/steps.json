@@ -1,0 +1,265 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {
+     "outOfPocket": {
+      "payments": [
+       {
+        "d": "2026-04-04",
+        "payee": "LAKESIDE CLINIC LAB (FICTIONAL)",
+        "group": "Medical bills",
+        "amount": 12.0,
+        "account": "",
+        "memo": "",
+        "est": false,
+        "key": "payments-qif:h:cb487e03a45d2c80"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "out": {
+   "outOfPocket": {
+    "payments": [
+     {
+      "d": "2026-04-04",
+      "payee": "LAKESIDE CLINIC LAB (FICTIONAL)",
+      "group": "Medical bills",
+      "amount": 12.0,
+      "account": "",
+      "memo": "",
+      "est": false,
+      "key": "payments-qif:h:cb487e03a45d2c80"
+     }
+    ]
+   }
+  }
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "QIF",
+     "origin": "upload",
+     "format": "payments-qif",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [],
+   "details": {},
+   "costs": [],
+   "saved": []
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": []
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {}
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "_labIds": []
+  },
+  "out": {}
+ },
+ "costs": {
+  "in": {
+   "payImps": [
+    1
+   ]
+  },
+  "out": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "payments-qif:h:cb487e03a45d2c80",
+      "src": "qif",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 0,
+      "share": 0,
+      "claims": [],
+      "noSplit": 0,
+      "insurancePaid": 0,
+      "claimCount": 0,
+      "paid": 12.0,
+      "premiums": 0,
+      "notPaid": 0,
+      "unpaidShares": 0,
+      "unpaidBills": 0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 12.0
+     }
+    ],
+    "bills": []
+   }
+  }
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "_docKeys": {}
+  }
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {},
+  "out": {}
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {},
+  "out": {
+   "labNames": {}
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "outOfPocket": {
+    "payments": [
+     {
+      "d": "2026-04-04",
+      "payee": "LAKESIDE CLINIC LAB (FICTIONAL)",
+      "group": "Medical bills",
+      "amount": 12.0,
+      "account": "",
+      "memo": "",
+      "est": false,
+      "key": "payments-qif:h:cb487e03a45d2c80"
+     }
+    ]
+   },
+   "imports": {
+    "1": {
+     "label": "QIF",
+     "origin": "upload",
+     "format": "payments-qif",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [],
+   "details": {},
+   "labs": [],
+   "costs": [],
+   "_labIds": [],
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "payments-qif:h:cb487e03a45d2c80",
+      "src": "qif",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 0,
+      "share": 0,
+      "claims": [],
+      "noSplit": 0,
+      "insurancePaid": 0,
+      "claimCount": 0,
+      "paid": 12.0,
+      "premiums": 0,
+      "notPaid": 0,
+      "unpaidShares": 0,
+      "unpaidBills": 0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 12.0
+     }
+    ],
+    "bills": []
+   },
+   "_docKeys": {},
+   "labNames": {},
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

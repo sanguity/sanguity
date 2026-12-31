@@ -1,0 +1,30 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-04-04",
+    "payee": "LAKESIDE CLINIC LAB (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 12.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:cb487e03a45d2c80",
+    "via": "1"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "QIF",
+   "origin": "upload",
+   "format": "payments-qif",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": []
+}

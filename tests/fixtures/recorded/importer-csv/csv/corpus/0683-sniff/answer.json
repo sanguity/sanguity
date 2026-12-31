@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "04-04-00",
+    "Glucose",
+    "4",
+    "",
+    "xxxxx"
+   ],
+   [
+    "01/12/01",
+    "Glucose",
+    "negativ",
+    "min",
+    "two lines"
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "01.06.2003 12:00 a.m.",
+    "Zorb",
+    "4,1",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "31/31/2025",
+    "Kalium",
+    "4",
+    "min",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

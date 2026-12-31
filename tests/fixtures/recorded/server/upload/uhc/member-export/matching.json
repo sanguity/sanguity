@@ -1,0 +1,627 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "uhc",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794744000,
+     "started": 1794744000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794744000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794744000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794744000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 4653,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "claims.json",
+       "n": 4653
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794744000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "ewogImV4cG9ydGVkIjogIjIwMjYtMTEtMDEiLAogImxpc3QiOiBbCiAgeyJjbGFpbUtleSI6ICJLLTEwMDEiLCAiY2xhaW1JZCI6ICJVSDI2MDMwMTAwMTE3IiwgImNsYWltVHlwZSI6ICJNRURJQ0FMIiwgInNlcnZpY2VEYXRlIjogIjIwMjYtMDMtMDEiLAogICAicHJvdmlkZXJOYW1lIjogIk5PUlRIRklFTEQgT05DT0xPR1kgQVNTT0NJQVRFUyIsICJjbGFpbVN0YXR1cyI6ICJQUk9DRVNTRUQiLAogICAiYmFsYW5jZSI6IHsidG90YWxCaWxsZWRBbW91bnQiOiB7InZhbHVlIjogIjM4NS4wMCJ9LCAiaGVhbHRoUGxhblBheXMiOiB7InZhbHVlIjogIjIxMi40MCJ9LCAicGF0aWVudFJlc3BvbnNpYmlsaXR5IjogeyJ2YWx1ZSI6ICI0MC4wMCJ9fX0sCiAgeyJjbGFpbUtleSI6ICJLLTEwMDIiLCAiY2xhaW1JZCI6ICJVSDI2MDMwMzAwNDUyIiwgImNsYWltVHlwZSI6ICJNRURJQ0FMIiwgInNlcnZpY2VEYXRlIjogIjIwMjYtMDMtMDMiLCAibGFzdFNlcnZpY2VEYXRlIjogIjIwMjYtMDMtMDUiLAogICAicHJvdmlkZXJOYW1lIjogIk5PUlRIRklFTEQgR0VORVJBTCBIT1NQSVRBTCIsICJjbGFpbVN0YXR1cyI6ICJQUk9DRVNTRUQiLAogICAiYmFsYW5jZSI6IHsidG90YWxCaWxsZWRBbW91bnQiOiB7InZhbHVlIjogMTg0MjAuNTV9LCAiaGVhbHRoUGxhblBheXMiOiB7InZhbHVlIjogOTMxMC4yfSwgInBhdGllbnRSZXNwb25zaWJpbGl0eSI6IHsidmFsdWUiOiA3NTB9fX0sCiAgeyJjbGFpbUtleSI6ICJLLTEwMDMiLCAiY2xhaW1JZCI6ICJVSDI2MDgxMjAwOTgxIiwgImNsYWltVHlwZSI6ICJNRURJQ0FMIiwgInNlcnZpY2VEYXRlIjogIjIwMjYtMDgtMTIiLAogICAicHJvdmlkZXJOYW1lIjogIlZBTExFWSBSRUZFUkVOQ0UgTEFCT1JBVE9SWSIsICJjbGFpbVN0YXR1cyI6ICJQUk9DRVNTRUQiLAogICAiYmFsYW5jZSI6IHsidG90YWxCaWxsZWRBbW91bnQiOiB7InZhbHVlIjogIjI0Ni4wMCJ9LCAiaGVhbHRoUGxhblBheXMiOiB7InZhbHVlIjogIjYxLjE4In0sICJwYXRpZW50UmVzcG9uc2liaWxpdHkiOiB7InZhbHVlIjogIjEyLjM1In19fSwKICB7ImNsYWltS2V5IjogIkstMTAwNCIsICJjbGFpbUlkIjogIlVIMjYwOTAyMDAyMTAiLCAiY2xhaW1UeXBlIjogIk1FRElDQUwiLCAic2VydmljZURhdGUiOiAiMjAyNi0wOS0wMiIsCiAgICJwcm92aWRlck5hbWUiOiAiTEFLRVNJREUgSU1BR0lORyBDRU5URVIiLCAiY2xhaW1TdGF0dXMiOiAiREVOSUVEIiwKICAgImJhbGFuY2UiOiB7InRvdGFsQmlsbGVkQW1vdW50IjogeyJ2YWx1ZSI6ICIyMTUwLjAwIn0sICJoZWFsdGhQbGFuUGF5cyI6IHsidmFsdWUiOiAiMC4wMCJ9LCAicGF0aWVudFJlc3BvbnNpYmlsaXR5IjogeyJ2YWx1ZSI6ICIyMTUwLjAwIn19fSwKICB7ImNsYWltS2V5IjogIkstMTAwNSIsICJjbGFpbUlkIjogIlVIMjYwOTE1MDAwMzMiLCAiY2xhaW1UeXBlIjogIlJYIiwgInNlcnZpY2VEYXRlIjogIjIwMjYtMDktMTUiLAogICAicHJvdmlkZXJOYW1lIjogIkNPUk5FUiBQSEFSTUFDWSAjMjEyIiwgImNsYWltU3RhdHVzIjogIlBBSUQiLCAibWVkaWNhdGlvbk5hbWUiOiAiT05EQU5TRVRST04gVEFCIDhNRyIsCiAgICJwcmVzY3JpcHRpb25OdW1iZXIiOiAiNzc0MTIwMyIsCiAgICJiYWxhbmNlIjogeyJ0b3RhbEJpbGxlZEFtb3VudCI6IHsidmFsdWUiOiAiNjQuMTAifSwgImhlYWx0aFBsYW5QYXlzIjogeyJ2YWx1ZSI6ICI1NC4xMCJ9LCAicGF0aWVudFJlc3BvbnNpYmlsaXR5IjogeyJ2YWx1ZSI6ICIxMC4wMCJ9fX0sCiAgeyJjbGFpbUtleSI6ICJLLTEwMDYiLCAiY2xhaW1JZCI6ICJVSDI2MTAwNzAwNTA0IiwgImNsYWltVHlwZSI6ICJNRURJQ0FMIiwgInNlcnZpY2VEYXRlIjogIjIwMjYtMTAtMDciLAogICAicHJvdmlkZXJOYW1lIjogIlJJVkVSQkVORCBJTkZVU0lPTiBDTElOSUMiLCAiY2xhaW1TdGF0dXMiOiAiUFJPQ0VTU0VEIiwKICAgImJhbGFuY2UiOiB7InRvdGFsQmlsbGVkQW1vdW50IjogeyJ2YWx1ZSI6ICI1MzIwLjAwIn0sICJoZWFsdGhQbGFuUGF5cyI6IHsidmFsdWUiOiAiNDEwMi42NiJ9LCAicGF0aWVudFJlc3BvbnNpYmlsaXR5IjogeyJ2YWx1ZSI6ICIwIn19fQogXSwKICJkZXRhaWxzIjogewogICJLLTEwMDEiOiB7IlVIMjYwMzAxMDAxMTciOiB7ImhlYWx0aENhcmVDbGFpbURldGFpbHMiOiB7ImNsYWltTmV0d29ya1N0YXR1cyI6ICJJTl9ORVRXT1JLIiwgInNlcnZpY2VMaW5lcyI6IFsKICAgeyJsYXN0U2VydmljZURhdGUiOiAiMjAyNi0wMy0wMSIsICJwcm9jZWR1cmVzIjogW3siY29kZSI6ICI5OTIxNCIsICJkZXNjcmlwdGlvbiI6ICJPRkZJQ0UgTy9QIEVTVCBNT0QgMzAgTUlOIn1dLAogICAgInNlcnZpY2VBZGp1ZGljYXRpb24iOiB7ImNoYXJnZWRBbW91bnQiOiB7InZhbHVlIjogIjM4NS4wMCJ9fX1dfX19LAogICJLLTEwMDIiOiB7IlVIMjYwMzAzMDA0NTIiOiB7ImhlYWx0aENhcmVDbGFpbURldGFpbHMiOiB7ImNsYWltTmV0d29ya1N0YXR1cyI6ICJJTl9ORVRXT1JLIiwgInNlcnZpY2VMaW5lcyI6IFsKICAgeyJsYXN0U2VydmljZURhdGUiOiAiMjAyNi0wMy0wNSIsICJwcm9jZWR1cmVzIjogW3siY29kZSI6ICIwMDEyMCIsICJkZXNjcmlwdGlvbiI6ICJST09NIEFORCBCT0FSRCBTRU1JLVBSSVZBVEUifV0sCiAgICAic2VydmljZUFkanVkaWNhdGlvbiI6IHsiY2hhcmdlZEFtb3VudCI6IHsidmFsdWUiOiAiMTI2MDAuMDAifX19LAogICB7Imxhc3RTZXJ2aWNlRGF0ZSI6ICIyMDI2LTAzLTA1IiwgInByb2NlZHVyZXMiOiBbeyJjb2RlIjogIjAwMjUwIiwgImRlc2NyaXB0aW9uIjogIlBIQVJNQUNZIENIQVJHRVMifV0sCiAgICAic2VydmljZUFkanVkaWNhdGlvbiI6IHsiY2hhcmdlZEFtb3VudCI6IHsidmFsdWUiOiAiMzkxMC41NSJ9fX0sCiAgIHsibGFzdFNlcnZpY2VEYXRlIjogIjIwMjYtMDMtMDQiLCAicHJvY2VkdXJlcyI6IFt7ImNvZGUiOiAiMDAzMDAiLCAiZGVzY3JpcHRpb24iOiAiTEFCT1JBVE9SWSBHRU5FUkFMIn1dLAogICAgInNlcnZpY2VBZGp1ZGljYXRpb24iOiB7ImNoYXJnZWRBbW91bnQiOiB7InZhbHVlIjogIjE5MTAuMDAifX19XX19fSwKICAiSy0xMDAzIjogeyJVSDI2MDgxMjAwOTgxIjogeyJoZWFsdGhDYXJlQ2xhaW1EZXRhaWxzIjogeyJjbGFpbU5ldHdvcmtTdGF0dXMiOiAiSU5fTkVUV09SSyIsICJzZXJ2aWNlTGluZXMiOiBbCiAgIHsibGFzdFNlcnZpY2VEYXRlIjogIjIwMjYtMDgtMTIiLCAicHJvY2VkdXJlcyI6IFt7ImNvZGUiOiAiODUwMjUiLCAiZGVzY3JpcHRpb24iOiAiQkxPT0QgQ09VTlQgQ09NUExFVEUgQVVUTyZBVVRPIERJRlJOVEwgV0JDIn1dLAogICAgInNlcnZpY2VBZGp1ZGljYXRpb24iOiB7ImNoYXJnZWRBbW91bnQiOiB7InZhbHVlIjogIjU4LjAwIn19fSwKICAgeyJsYXN0U2VydmljZURhdGUiOiAiMjAyNi0wOC0xMiIsICJwcm9jZWR1cmVzIjogW3siY29kZSI6ICI4MDA1MyIsICJkZXNjcmlwdGlvbiI6ICJDT01QUkVIRU4gTUVUQUJPTElDIFBBTkVMIn1dLAogICAgInNlcnZpY2VBZGp1ZGljYXRpb24iOiB7ImNoYXJnZWRBbW91bnQiOiB7InZhbHVlIjogIjE0Mi4wMCJ9fX0sCiAgIHsibGFzdFNlcnZpY2VEYXRlIjogIjIwMjYtMDgtMTIiLCAicHJvY2VkdXJlcyI6IFt7ImNvZGUiOiAiTUlTQyIsICJkZXNjcmlwdGlvbiI6ICJNSVNDRUxMQU5FT1VTIn1dLAogICAgInByb3ZpZGVkU2VydmljZUluZm8iOiB7ImRlc2NyaXB0aW9uIjogIlZFTklQVU5DVFVSRSJ9LCAic2VydmljZUFkanVkaWNhdGlvbiI6IHsiY2hhcmdlZEFtb3VudCI6IHsidmFsdWUiOiAiNDYuMDAifX19XX19fSwKICAiSy0xMDA0IjogeyJVSDI2MDkwMjAwMjEwIjogeyJoZWFsdGhDYXJlQ2xhaW1EZXRhaWxzIjogeyJjbGFpbU5ldHdvcmtTdGF0dXMiOiAiT1VUX09GX05FVFdPUksiLCAic2VydmljZUxpbmVzIjogWwogICB7Imxhc3RTZXJ2aWNlRGF0ZSI6ICIyMDI2LTA5LTAyIiwgInByb2NlZHVyZXMiOiBbeyJjb2RlIjogIjc4ODE1IiwgImRlc2NyaXB0aW9uIjogIlBFVCBJTUFHRSBXL0NUIFNLVUxMLVRISUdIIn1dLAogICAgInNlcnZpY2VBZGp1ZGljYXRpb24iOiB7ImNoYXJnZWRBbW91bnQiOiB7InZhbHVlIjogIjIxNTAuMDAifX0sCiAgICAiZGVuaWVkQ2xhaW1JbmZvIjogW3siZGVzY3JpcHRpb24iOiAiUHJpb3IgYXV0aG9yaXphdGlvbiB3YXMgbm90IG9uIGZpbGUifV19XX19fSwKICAiSy0xMDA2IjogeyJVSDI2MTAwNzAwNTA0IjogeyJoZWFsdGhDYXJlQ2xhaW1EZXRhaWxzIjogeyJjbGFpbU5ldHdvcmtTdGF0dXMiOiAiSU5fTkVUV09SSyIsICJzZXJ2aWNlTGluZXMiOiBbCiAgIHsibGFzdFNlcnZpY2VEYXRlIjogIjIwMjYtMTAtMDciLCAicHJvY2VkdXJlcyI6IFt7ImNvZGUiOiAiOTY0MTMiLCAiZGVzY3JpcHRpb24iOiAiQ0hFTU8gSVYgSU5GVVNJT04gMSBIUiJ9XSwKICAgICJzZXJ2aWNlQWRqdWRpY2F0aW9uIjogeyJjaGFyZ2VkQW1vdW50IjogeyJ2YWx1ZSI6ICI5ODAuMDAifX19LAogICB7Imxhc3RTZXJ2aWNlRGF0ZSI6ICIyMDI2LTEwLTA3IiwgInByb2NlZHVyZXMiOiBbeyJjb2RlIjogIko5MzEyIiwgImRlc2NyaXB0aW9uIjogIklOSkVDVElPTiBSSVRVWElNQUIgMTAgTUcifV0sCiAgICAic2VydmljZUFkanVkaWNhdGlvbiI6IHsiY2hhcmdlZEFtb3VudCI6IHsidmFsdWUiOiAiNDM0MC4wMCJ9fX1dfX19CiB9Cn0K"
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "uhc",
+   "data": {
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-03-01T12:00:00",
+      "k": "claim",
+      "title": "OFFICE O/P EST MOD 30 MIN",
+      "sub": "Northfield Oncology Associates \u00b7 UnitedHealthcare",
+      "key": "uhc:UH26030100117"
+     },
+     {
+      "id": 2,
+      "t": "2026-03-03T12:00:00",
+      "k": "claim",
+      "title": "ROOM AND BOARD SEMI-PRIVATE",
+      "sub": "Northfield General Hospital \u00b7 UnitedHealthcare",
+      "end": "2026-03-05T12:00:00",
+      "key": "uhc:UH26030300452"
+     },
+     {
+      "id": 3,
+      "t": "2026-08-12T12:00:00",
+      "k": "claim",
+      "title": "BLOOD COUNT COMPLETE AUTO&AUTO DIFRNTL WBC",
+      "sub": "Valley Reference Laboratory \u00b7 UnitedHealthcare",
+      "key": "uhc:UH26081200981"
+     },
+     {
+      "id": 4,
+      "t": "2026-09-02T12:00:00",
+      "k": "claim",
+      "title": "PET IMAGE W/CT SKULL-THIGH",
+      "sub": "Lakeside Imaging Center \u00b7 UnitedHealthcare \u00b7 denied",
+      "abn": 1,
+      "key": "uhc:UH26090200210"
+     },
+     {
+      "id": 5,
+      "t": "2026-09-15T12:00:00",
+      "k": "rx",
+      "title": "Ondansetron 8mg tablet",
+      "sub": "Pharmacy fill \u00b7 CORNER PHARMACY #212 \u00b7 UnitedHealthcare",
+      "key": "uhc:UH26091500033"
+     },
+     {
+      "id": 6,
+      "t": "2026-10-07T12:00:00",
+      "k": "claim",
+      "title": "CHEMO IV INFUSION 1 HR",
+      "sub": "Riverbend Infusion Clinic \u00b7 UnitedHealthcare",
+      "key": "uhc:UH26100700504"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "claim",
+      "insurer": "UnitedHealthcare",
+      "kind": "Medical",
+      "provider": "NORTHFIELD ONCOLOGY ASSOCIATES",
+      "claimId": "UH26030100117",
+      "billed": 385.0,
+      "paid": 212.4,
+      "owe": 40.0,
+      "status": "PROCESSED",
+      "lines": [
+       {
+        "date": "2026-03-01",
+        "desc": "OFFICE O/P EST MOD 30 MIN",
+        "code": "99214",
+        "billed": 385.0,
+        "denied": []
+       }
+      ],
+      "network": "IN_NETWORK",
+      "end": null,
+      "visit": {
+       "date": "2026-03-01",
+       "provider": "NORTHFIELD ONCOLOGY ASSOCIATES"
+      }
+     },
+     "2": {
+      "type": "claim",
+      "insurer": "UnitedHealthcare",
+      "kind": "Medical",
+      "provider": "NORTHFIELD GENERAL HOSPITAL",
+      "claimId": "UH26030300452",
+      "billed": 18420.55,
+      "paid": 9310.2,
+      "owe": 750.0,
+      "status": "PROCESSED",
+      "lines": [
+       {
+        "date": "2026-03-05",
+        "desc": "ROOM AND BOARD SEMI-PRIVATE",
+        "code": "00120",
+        "billed": 12600.0,
+        "denied": []
+       },
+       {
+        "date": "2026-03-05",
+        "desc": "PHARMACY CHARGES",
+        "code": "00250",
+        "billed": 3910.55,
+        "denied": []
+       },
+       {
+        "date": "2026-03-04",
+        "desc": "LABORATORY GENERAL",
+        "code": "00300",
+        "billed": 1910.0,
+        "denied": []
+       }
+      ],
+      "network": "IN_NETWORK",
+      "end": "2026-03-05",
+      "visit": {
+       "date": "2026-03-03",
+       "end": "2026-03-05",
+       "provider": "NORTHFIELD GENERAL HOSPITAL",
+       "facility": true
+      }
+     },
+     "3": {
+      "type": "claim",
+      "insurer": "UnitedHealthcare",
+      "kind": "Medical",
+      "provider": "VALLEY REFERENCE LABORATORY",
+      "claimId": "UH26081200981",
+      "billed": 246.0,
+      "paid": 61.18,
+      "owe": 12.35,
+      "status": "PROCESSED",
+      "lines": [
+       {
+        "date": "2026-08-12",
+        "desc": "BLOOD COUNT COMPLETE AUTO&AUTO DIFRNTL WBC",
+        "code": "85025",
+        "billed": 58.0,
+        "denied": []
+       },
+       {
+        "date": "2026-08-12",
+        "desc": "COMPREHEN METABOLIC PANEL",
+        "code": "80053",
+        "billed": 142.0,
+        "denied": []
+       },
+       {
+        "date": "2026-08-12",
+        "desc": "VENIPUNCTURE",
+        "code": "",
+        "billed": 46.0,
+        "denied": []
+       }
+      ],
+      "network": "IN_NETWORK",
+      "end": null,
+      "visit": {
+       "date": "2026-08-12",
+       "provider": "VALLEY REFERENCE LABORATORY"
+      }
+     },
+     "4": {
+      "type": "claim",
+      "insurer": "UnitedHealthcare",
+      "kind": "Medical",
+      "provider": "LAKESIDE IMAGING CENTER",
+      "claimId": "UH26090200210",
+      "billed": 2150.0,
+      "paid": 0.0,
+      "owe": 2150.0,
+      "status": "DENIED",
+      "lines": [
+       {
+        "date": "2026-09-02",
+        "desc": "PET IMAGE W/CT SKULL-THIGH",
+        "code": "78815",
+        "billed": 2150.0,
+        "denied": [
+         "Prior authorization was not on file"
+        ]
+       }
+      ],
+      "network": "OUT_OF_NETWORK",
+      "end": null,
+      "visit": {
+       "date": "2026-09-02",
+       "provider": "LAKESIDE IMAGING CENTER"
+      }
+     },
+     "5": {
+      "type": "claim",
+      "insurer": "UnitedHealthcare",
+      "kind": "Pharmacy",
+      "drug": "ONDANSETRON TAB 8MG",
+      "rxNumber": "7741203",
+      "provider": "CORNER PHARMACY #212",
+      "billed": 64.1,
+      "paid": 54.1,
+      "owe": 10.0,
+      "status": "PAID",
+      "visit": {
+       "date": "2026-09-15",
+       "provider": "CORNER PHARMACY #212"
+      }
+     },
+     "6": {
+      "type": "claim",
+      "insurer": "UnitedHealthcare",
+      "kind": "Medical",
+      "provider": "RIVERBEND INFUSION CLINIC",
+      "claimId": "UH26100700504",
+      "billed": 5320.0,
+      "paid": 4102.66,
+      "owe": 0.0,
+      "status": "PROCESSED",
+      "lines": [
+       {
+        "date": "2026-10-07",
+        "desc": "CHEMO IV INFUSION 1 HR",
+        "code": "96413",
+        "billed": 980.0,
+        "denied": []
+       },
+       {
+        "date": "2026-10-07",
+        "desc": "INJECTION RITUXIMAB 10 MG",
+        "code": "J9312",
+        "billed": 4340.0,
+        "denied": []
+       }
+      ],
+      "network": "IN_NETWORK",
+      "end": null,
+      "visit": {
+       "date": "2026-10-07",
+       "provider": "RIVERBEND INFUSION CLINIC"
+      }
+     }
+    },
+    "labs": [],
+    "costs": [
+     {
+      "id": 1,
+      "d": "2026-03-01",
+      "ins": "UnitedHealthcare",
+      "billed": 385.0,
+      "paid": 212.4,
+      "owe": 40.0,
+      "status": "PROCESSED",
+      "kind": "medical",
+      "cat": "Doctor visits",
+      "prov": "Northfield Oncology Associates",
+      "title": "OFFICE O/P EST MOD 30 MIN"
+     },
+     {
+      "id": 2,
+      "d": "2026-03-03",
+      "ins": "UnitedHealthcare",
+      "billed": 18420.55,
+      "paid": 9310.2,
+      "owe": 750.0,
+      "status": "PROCESSED",
+      "kind": "medical",
+      "cat": "Hospital outpatient (facility)",
+      "prov": "Northfield General Hospital",
+      "title": "ROOM AND BOARD SEMI-PRIVATE"
+     },
+     {
+      "id": 3,
+      "d": "2026-08-12",
+      "ins": "UnitedHealthcare",
+      "billed": 246.0,
+      "paid": 61.18,
+      "owe": 12.35,
+      "status": "PROCESSED",
+      "kind": "medical",
+      "cat": "Lab & pathology",
+      "prov": "Valley Reference Laboratory",
+      "title": "BLOOD COUNT COMPLETE AUTO&AUTO DIFRNTL WBC"
+     },
+     {
+      "id": 4,
+      "d": "2026-09-02",
+      "ins": "UnitedHealthcare",
+      "billed": 2150.0,
+      "paid": 0.0,
+      "owe": 2150.0,
+      "status": "DENIED",
+      "kind": "medical",
+      "cat": "Imaging & tests",
+      "prov": "Lakeside Imaging Center",
+      "title": "PET IMAGE W/CT SKULL-THIGH"
+     },
+     {
+      "id": 5,
+      "d": "2026-09-15",
+      "ins": "UnitedHealthcare",
+      "billed": 64.1,
+      "paid": 54.1,
+      "owe": 10.0,
+      "status": "PAID",
+      "kind": "pharmacy",
+      "cat": "Pharmacy",
+      "prov": "Corner Pharmacy #212",
+      "title": "Ondansetron 8mg tablet"
+     },
+     {
+      "id": 6,
+      "d": "2026-10-07",
+      "ins": "UnitedHealthcare",
+      "billed": 5320.0,
+      "paid": 4102.66,
+      "owe": 0.0,
+      "status": "PROCESSED",
+      "kind": "medical",
+      "cat": "Chemo, infusions & drugs",
+      "prov": "Riverbend Infusion Clinic",
+      "title": "CHEMO IV INFUSION 1 HR"
+     }
+    ]
+   },
+   "watch": null,
+   "paths": [
+    "claims.json"
+   ],
+   "people": null
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {},
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 6,
+     "kinds": {
+      "claim": 5,
+      "rx": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-01",
+     "to": "2026-10-07"
+    },
+    "samples": {
+     "events": {
+      "claim": [
+       {
+        "t": "2026-10-07T12:00:00",
+        "title": "CHEMO IV INFUSION 1 HR"
+       },
+       {
+        "t": "2026-09-02T12:00:00",
+        "title": "PET IMAGE W/CT SKULL-THIGH"
+       },
+       {
+        "t": "2026-08-12T12:00:00",
+        "title": "BLOOD COUNT COMPLETE AUTO&AUTO DIFRNTL WBC"
+       }
+      ],
+      "rx": [
+       {
+        "t": "2026-09-15T12:00:00",
+        "title": "Ondansetron 8mg tablet"
+       }
+      ]
+     },
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 6,
+     "kinds": {
+      "claim": 5,
+      "rx": 1
+     },
+     "series": 0,
+     "results": 0
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {},
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

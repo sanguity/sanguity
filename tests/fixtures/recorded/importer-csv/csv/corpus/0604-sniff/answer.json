@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-10-01",
+    "Zorb",
+    "<5",
+    "mmol/L",
+    "normal"
+   ],
+   [
+    "13 Nov 2001",
+    "Zorb",
+    "1O.2",
+    "fL",
+    "normal"
+   ],
+   [
+    "12 Jan 2002",
+    "Creatinine",
+    "",
+    "%",
+    "two lines"
+   ],
+   [
+    "200301130830",
+    "Glucose",
+    "140",
+    "mL/min/1.73 m2",
+    "two lines"
+   ],
+   [
+    "2004-03-28",
+    "Creatinine",
+    "4",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

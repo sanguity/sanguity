@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Nov 4th 2000",
+    "Kalium",
+    "<5",
+    "3,5",
+    "17,5"
+   ],
+   [
+    "2001-08-26",
+    "",
+    "4",
+    "3.5",
+    "100"
+   ],
+   [
+    "2002-03-13T08:30:00Z",
+    "Sodium",
+    "7.0",
+    "",
+    ""
+   ],
+   [
+    "26.12.2003 23:59:59.5",
+    "Kalium",
+    "4.1",
+    "3,5",
+    "100"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

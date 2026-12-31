@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "13-03-00",
+    "CRP",
+    "18,1 g/dL H",
+    "mL/min/1.73 m2",
+    "two lines"
+   ],
+   [
+    "2001-11-11 14:05+01:00",
+    "Creatinine",
+    "9 or 90",
+    "mmol/L",
+    "two lines"
+   ],
+   [
+    "2002-01-09",
+    "Creatinine",
+    "<5",
+    "K/uL",
+    "two lines"
+   ],
+   [
+    "13-Dec-03 8:15 PM",
+    "Platelet Count",
+    "7.0",
+    "mL/min/1.73 m2",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "200407250830",
+    "",
+    "5.2 mg/dL",
+    "10^9/L",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

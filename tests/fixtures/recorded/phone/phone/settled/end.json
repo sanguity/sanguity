@@ -1,0 +1,7942 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 3,
+     "bytes": 619
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 1,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0,
+     "restored": {
+      "journal": 1
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008640,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797008700,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "settings",
+    "detail": {
+     "setting": "person.birthDate",
+     "label": "Birth date"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797008760,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "settings",
+    "detail": {
+     "setting": "ranges.overrides",
+     "label": "Ranges for results without one"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797008820,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 2,
+     "files": 3,
+     "bytes": 619
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797009060,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009120,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 3,
+     "files": 1,
+     "bytes": 170
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009180,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 5,
+      "results": 5,
+      "documents": 0
+     },
+     "job": 3,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 11,
+    "at": 1797009240,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 4,
+     "files": 1,
+     "bytes": 198
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 12,
+    "at": 1797009480,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 5,
+      "results": 5,
+      "documents": 0
+     },
+     "job": 4,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0,
+     "units": 1
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 13,
+    "at": 1797009540,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "undo",
+    "detail": {
+     "import": 3,
+     "origin": "upload",
+     "importer": "csv",
+     "label": "Lab results spreadsheet",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 5,
+      "results": 5,
+      "documents": 0
+     },
+     "uploads": [
+      4
+     ]
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 14,
+    "at": 1797009600,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 5,
+     "files": 1,
+     "bytes": 198
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 15,
+    "at": 1797009660,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 5,
+      "results": 5,
+      "documents": 0
+     },
+     "job": 5,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0,
+     "units": 1
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 16,
+    "at": 1797009720,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 17,
+    "at": 1797009780,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 6,
+     "files": 1,
+     "bytes": 100
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 18,
+    "at": 1797009840,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 2,
+      "results": 2,
+      "documents": 0
+     },
+     "job": 6,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 19,
+    "at": 1797009900,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 7,
+     "files": 1,
+     "bytes": 58
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 20,
+    "at": 1797010020,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "job": 7,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0,
+     "labs": {
+      "matched": 0,
+      "remembered": 1
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 21,
+    "at": 1797010080,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 8,
+     "files": 1,
+     "bytes": 58
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 22,
+    "at": 1797010140,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "job": 8,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 23,
+    "at": 1797010200,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 9,
+     "files": 1,
+     "bytes": 58
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 24,
+    "at": 1797010320,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "job": 9,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0,
+     "labs": {
+      "matched": 1,
+      "remembered": 0
+     }
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 25,
+    "at": 1797010380,
+    "profile_id": 5,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 26,
+    "at": 1797010440,
+    "profile_id": 5,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 10,
+     "files": 1,
+     "bytes": 148
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 27,
+    "at": 1797010500,
+    "profile_id": 5,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 3,
+      "kinds": {
+       "lab": 3
+      },
+      "series": 3,
+      "results": 3,
+      "documents": 0
+     },
+     "job": 10,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 28,
+    "at": 1797010560,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 11,
+     "files": 3,
+     "bytes": 996
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 29,
+    "at": 1797010620,
+    "profile_id": 6,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 30,
+    "at": 1797010680,
+    "profile_id": 6,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 12,
+     "files": 1,
+     "bytes": 1288
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 31,
+    "at": 1797010740,
+    "profile_id": 6,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 45,
+      "results": 45,
+      "documents": 0
+     },
+     "job": 12,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 32,
+    "at": 1797010800,
+    "profile_id": 6,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 13,
+     "files": 1,
+     "bytes": 1288
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-01-06T10:00:00",
+     "k": "visit",
+     "title": "Eye exam",
+     "key": "fict:visit:1",
+     "ver": {
+      "of": "2026-01-06"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "1f7e3127bdff8789b5d0b31c81a96498"
+   },
+   {
+    "id": 2,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "t": "2026-03-02T12:00:00",
+     "k": "labitem",
+     "title": "Glucose",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:a545010f7f4fde2b",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Glucose",
+     "name": "Glucose",
+     "collected": "2026-03-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Glucose",
+       "90",
+       "mg/dL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6c8f0456da69027011a2a39824dbd813"
+   },
+   {
+    "id": 3,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "t": "2026-03-02T12:00:00",
+     "k": "labitem",
+     "title": "Hemoglobin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:3b132d073f5243c6",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Hemoglobin",
+     "name": "Hemoglobin",
+     "collected": "2026-03-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Hemoglobin",
+       "13",
+       "g/dL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "ba334d8d1221ba0c92869bb7a4da052f"
+   },
+   {
+    "id": 4,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "t": "2026-03-02T12:00:00",
+     "k": "labitem",
+     "title": "Quorvelin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:154680d990fcd371",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quorvelin",
+     "name": "Quorvelin",
+     "collected": "2026-03-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quorvelin",
+       "5",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "519afb64a7a40a1e5e67466ba637ae1a"
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "t": "2026-03-02T12:00:00",
+     "k": "labitem",
+     "title": "TSH",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:335059a791c20893",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "TSH",
+     "name": "TSH",
+     "collected": "2026-03-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "TSH",
+       "2",
+       "mIU/L",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "712216f5bc99f80c74dd341a5c3b98f9"
+   },
+   {
+    "id": 6,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "t": "2026-03-02T12:00:00",
+     "k": "labitem",
+     "title": "Zorblax",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:019f3ad38cf53bd5",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Zorblax",
+     "name": "Zorblax",
+     "collected": "2026-03-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Zorblax",
+       "5",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "ad6ac39b0bf6c6ab4ec87f122d6d0929"
+   },
+   {
+    "id": 7,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "t": "2026-03-02T12:00:00",
+     "k": "lab",
+     "title": "5 lab results",
+     "sub": "Glucose, Hemoglobin, Quorvelin, TSH, Zorblax",
+     "key": "csv:labday:2026-03-02",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      2,
+      3,
+      4,
+      5,
+      6
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "af70ebb1646a2840b1a7f67a98c69f27"
+   },
+   {
+    "id": 14,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "t": "2026-04-02T12:00:00",
+     "k": "labitem",
+     "title": "Fasting Glucose",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:8881e9617b67e6b1",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Fasting Glucose",
+     "name": "Fasting Glucose",
+     "collected": "2026-04-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Fasting Glucose",
+       "90",
+       "mg/dL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "ea0ee96d50e68ab07f3769a152a6f30c"
+   },
+   {
+    "id": 15,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "t": "2026-04-02T12:00:00",
+     "k": "labitem",
+     "title": "HGB",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:2c31ddab9fdce762",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "HGB",
+     "name": "HGB",
+     "collected": "2026-04-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "HGB",
+       "13",
+       "g/dL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "72c2c3cf00122cfea2e3a17a976f6214"
+   },
+   {
+    "id": 16,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "t": "2026-04-02T12:00:00",
+     "k": "labitem",
+     "title": "Hgb",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:4f056020ac5981ce",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Hgb",
+     "name": "Hgb",
+     "collected": "2026-04-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Hgb",
+       "130",
+       "g/L",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "87888091e527b7b79068ff97cfc282e6"
+   },
+   {
+    "id": 17,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "t": "2026-04-02T12:00:00",
+     "k": "labitem",
+     "title": "Quorvelin Level",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:78afa96c6312d35b",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quorvelin Level",
+     "name": "Quorvelin Level",
+     "collected": "2026-04-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quorvelin Level",
+       "5",
+       "pmol/L",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "7f1368b2cd8544e1a36006cb1ca33562"
+   },
+   {
+    "id": 18,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "t": "2026-04-02T12:00:00",
+     "k": "labitem",
+     "title": "Thyroid Stimulating Hormone",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:0e159634542a31a8",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Thyroid Stimulating Hormone",
+     "name": "Thyroid Stimulating Hormone",
+     "collected": "2026-04-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Thyroid Stimulating Hormone",
+       "2",
+       "mIU/L",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "7f58c9773b57487d343f364a70531a33"
+   },
+   {
+    "id": 19,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "t": "2026-04-02T12:00:00",
+     "k": "lab",
+     "title": "5 lab results",
+     "sub": "Fasting Glucose, HGB, Hgb, Quorvelin Level, Thyroid Stimulating Hormone",
+     "key": "csv:labday:2026-04-02",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      14,
+      15,
+      16,
+      17,
+      18
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d133497852a4b5ade7bfb633943f772a"
+   },
+   {
+    "id": 20,
+    "profile_id": 4,
+    "import_id": 5,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixotin Level",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:f4b01209e62d62f4",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixotin Level",
+     "name": "Quixotin Level",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixotin Level",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4bf0ae77fd9f5232f3200630300b925c"
+   },
+   {
+    "id": 21,
+    "profile_id": 4,
+    "import_id": 5,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixotin Serum",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:a8f10ec68340e3a4",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixotin Serum",
+     "name": "Quixotin Serum",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixotin Serum",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "a32f6b983fa452c8aa8c5df44986d85e"
+   },
+   {
+    "id": 22,
+    "profile_id": 4,
+    "import_id": 5,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "lab",
+     "title": "2 lab results",
+     "sub": "Quixotin Level, Quixotin Serum",
+     "key": "csv:labday:2025-03-14",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      20,
+      21
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "86591c5cd7639741f4050f799aebbf12"
+   },
+   {
+    "id": 23,
+    "profile_id": 4,
+    "import_id": 6,
+    "body": {
+     "t": "2025-04-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixotin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:7efc136558bf6f91",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixotin",
+     "name": "Quixotin",
+     "collected": "2025-04-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixotin",
+       "13",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4f148a46bf808187fa1dd26b5ff4755a"
+   },
+   {
+    "id": 24,
+    "profile_id": 4,
+    "import_id": 6,
+    "body": {
+     "t": "2025-04-14T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Quixotin",
+     "key": "csv:labday:2025-04-14",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      23
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4d194c8367b30aef64b482817e849812"
+   },
+   {
+    "id": 25,
+    "profile_id": 4,
+    "import_id": 7,
+    "body": {
+     "t": "2025-05-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixotin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:0679fd181ba2b58c",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixotin",
+     "name": "Quixotin",
+     "collected": "2025-05-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixotin",
+       "13",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "3e7220dc3c0c8b79b19dbd55c79848e4"
+   },
+   {
+    "id": 26,
+    "profile_id": 4,
+    "import_id": 7,
+    "body": {
+     "t": "2025-05-14T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Quixotin",
+     "key": "csv:labday:2025-05-14",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      25
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6293649abc4ea02a856209eb39da2898"
+   },
+   {
+    "id": 27,
+    "profile_id": 4,
+    "import_id": 8,
+    "body": {
+     "t": "2025-06-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixotin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:68a81b194009a9a1",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixotin",
+     "name": "Quixotin",
+     "collected": "2025-06-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixotin",
+       "13",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "336ca5abf84e53b0a0b8f80ce4e1bdd6"
+   },
+   {
+    "id": 28,
+    "profile_id": 4,
+    "import_id": 8,
+    "body": {
+     "t": "2025-06-14T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Quixotin",
+     "key": "csv:labday:2025-06-14",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      27
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "ad0720452979e3f95168ac326c48cd33"
+   },
+   {
+    "id": 29,
+    "profile_id": 5,
+    "import_id": 9,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Hepatitis C Antibody",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:f2739b23732ce28d",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Hepatitis C Antibody",
+     "name": "Hepatitis C Antibody",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Hepatitis C Antibody",
+       "0.1",
+       "s/co",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "156566c4e7aeba9473f61e0fe37e3b98"
+   },
+   {
+    "id": 30,
+    "profile_id": 5,
+    "import_id": 9,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Hepatitis C Antibody",
+     "key": "csv:labday:2025-03-14",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      29
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "86591c5cd7639741f4050f799aebbf12"
+   },
+   {
+    "id": 31,
+    "profile_id": 5,
+    "import_id": 9,
+    "body": {
+     "t": "2025-04-14T12:00:00",
+     "k": "labitem",
+     "title": "HEPATITIS C ANTIBODY",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:d26fa270761281a9",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "HEPATITIS C ANTIBODY",
+     "name": "HEPATITIS C ANTIBODY",
+     "collected": "2025-04-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "HEPATITIS C ANTIBODY",
+       "0.2",
+       "s/co",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "f3e1872316fd520dbf06be77e7b8e6d2"
+   },
+   {
+    "id": 32,
+    "profile_id": 5,
+    "import_id": 9,
+    "body": {
+     "t": "2025-04-14T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "HEPATITIS C ANTIBODY",
+     "key": "csv:labday:2025-04-14",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      31
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4d194c8367b30aef64b482817e849812"
+   },
+   {
+    "id": 33,
+    "profile_id": 5,
+    "import_id": 9,
+    "body": {
+     "t": "2025-05-14T12:00:00",
+     "k": "labitem",
+     "title": "Hepatitis C Ab",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:00dee7ef3291f32d",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Hepatitis C Ab",
+     "name": "Hepatitis C Ab",
+     "collected": "2025-05-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Hepatitis C Ab",
+       "0.3",
+       "s/co",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "08e71a5a1ac3ae1040c922dff63029a7"
+   },
+   {
+    "id": 34,
+    "profile_id": 5,
+    "import_id": 9,
+    "body": {
+     "t": "2025-05-14T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Hepatitis C Ab",
+     "key": "csv:labday:2025-05-14",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      33
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6293649abc4ea02a856209eb39da2898"
+   },
+   {
+    "id": 35,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixaa",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:88e94d6c865ddb25",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixaa",
+     "name": "Quixaa",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixaa",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "e886ae0470575c9cfe19594fff19a887"
+   },
+   {
+    "id": 36,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixab",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:682d146a532cd1e2",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixab",
+     "name": "Quixab",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixab",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "7917b147b9dc586de6ceac7e8c23e65d"
+   },
+   {
+    "id": 37,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixac",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:427fb8dd87380af0",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixac",
+     "name": "Quixac",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixac",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "83a3fce62147d836b4e8df3f1e5c3c61"
+   },
+   {
+    "id": 38,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixad",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:9b1d5a26b9f7feab",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixad",
+     "name": "Quixad",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixad",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "5d64fcdeb7dc2a2772a6b2b50975a02f"
+   },
+   {
+    "id": 39,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixae",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:1ae4ef0705addf7f",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixae",
+     "name": "Quixae",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixae",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "bbad5684f5b41579562b2c239c724eca"
+   },
+   {
+    "id": 40,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixaf",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:e5647c8651116ad5",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixaf",
+     "name": "Quixaf",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixaf",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "7f38c6fdbffa043433f02104d882fc26"
+   },
+   {
+    "id": 41,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixag",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:fcfc7f46433c78b6",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixag",
+     "name": "Quixag",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixag",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "7cc0b2b9d20117e7c6dab345be045ec6"
+   },
+   {
+    "id": 42,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixah",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:9f3ecbe1b50eea62",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixah",
+     "name": "Quixah",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixah",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "7bcd58ccba5a3dfc21e6462b0b9e5858"
+   },
+   {
+    "id": 43,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixai",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:45fe951d1b56c1aa",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixai",
+     "name": "Quixai",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixai",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "ca705fff334e1056de34669d309e8efb"
+   },
+   {
+    "id": 44,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixaj",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:34f3e58ffcac9bfa",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixaj",
+     "name": "Quixaj",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixaj",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "e346c0a2a5aab66ee91b3cf3ed2ef385"
+   },
+   {
+    "id": 45,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixak",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:23af9fc9e434065d",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixak",
+     "name": "Quixak",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixak",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4fe5d83ab14443b381bedda036a00289"
+   },
+   {
+    "id": 46,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixal",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:d0cf823de4b95772",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixal",
+     "name": "Quixal",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixal",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "2d74b5110ed6e2a3718bfc2c331f1ff9"
+   },
+   {
+    "id": 47,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixam",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:043352258f32e7af",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixam",
+     "name": "Quixam",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixam",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "73ecee80262e79e06b46183895f18439"
+   },
+   {
+    "id": 48,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixan",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:e55b76d58c879282",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixan",
+     "name": "Quixan",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixan",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "9a00f158edfeba3b23c234f503d4e847"
+   },
+   {
+    "id": 49,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixao",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:bab292c053ee9478",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixao",
+     "name": "Quixao",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixao",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d111f6f867a928efeb1ef3c9ab43839f"
+   },
+   {
+    "id": 50,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixap",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:a37f582f017f84b8",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixap",
+     "name": "Quixap",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixap",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "a469e0ef70ea091a467f1ffea01ac9e2"
+   },
+   {
+    "id": 51,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixaq",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:60b80e675607b7dc",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixaq",
+     "name": "Quixaq",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixaq",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "053cf7f57c2b86beb6ba89c6099ef14a"
+   },
+   {
+    "id": 52,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixar",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:b9e918086d522b00",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixar",
+     "name": "Quixar",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixar",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "869d4de176637ae5ea42ccb2469b47b9"
+   },
+   {
+    "id": 53,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixas",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:c37030ce39281849",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixas",
+     "name": "Quixas",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixas",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "0ea18f406113c0a83fe346c84486d7a0"
+   },
+   {
+    "id": 54,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixat",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:6db414802f0d9bba",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixat",
+     "name": "Quixat",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixat",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "ee491551f67e4bc2644a913654aa2e30"
+   },
+   {
+    "id": 55,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixau",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:e237970d6d1f5242",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixau",
+     "name": "Quixau",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixau",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "7fc615c63b7465024a390f0658b27949"
+   },
+   {
+    "id": 56,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixav",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:768465e73206f7b9",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixav",
+     "name": "Quixav",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixav",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "a871564d47d7aef18cdcc72b65cf80e0"
+   },
+   {
+    "id": 57,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixaw",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:2fb98528cbd120c5",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixaw",
+     "name": "Quixaw",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixaw",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "2970115a6a4d7605f84da76e15cb79cf"
+   },
+   {
+    "id": 58,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixax",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:89b9b51148a928b6",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixax",
+     "name": "Quixax",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixax",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "364e44b07083271e5a608a30029849f8"
+   },
+   {
+    "id": 59,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixay",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:cd9efdef9b6e5917",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixay",
+     "name": "Quixay",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixay",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6dff4a9c4a4e458dc59c4e02119c5b14"
+   },
+   {
+    "id": 60,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixaz",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:519e0763d1f83fef",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixaz",
+     "name": "Quixaz",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixaz",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "37daa91589fd742fe7c8e4f69e04e9f4"
+   },
+   {
+    "id": 61,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixba",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:f54b15a2c0618200",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixba",
+     "name": "Quixba",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixba",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "f6cb050aabf83565b02a0a103a686c47"
+   },
+   {
+    "id": 62,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbb",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:50df3d3a7fba17ca",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbb",
+     "name": "Quixbb",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbb",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "bf9047ce0db0609c725e05830a04cdfb"
+   },
+   {
+    "id": 63,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbc",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:11122da99456aaa1",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbc",
+     "name": "Quixbc",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbc",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d60b483adcf0038b367c7823438d9e17"
+   },
+   {
+    "id": 64,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbd",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:aa3c4c6a03e4b556",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbd",
+     "name": "Quixbd",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbd",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "1f27c580e823791098358d7ea4bb371a"
+   },
+   {
+    "id": 65,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbe",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:99bcbad90ac12aa5",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbe",
+     "name": "Quixbe",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbe",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6d356258e1831cab7de0393de9cd3b1a"
+   },
+   {
+    "id": 66,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbf",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:af57e34200bad0e0",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbf",
+     "name": "Quixbf",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbf",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "08247e289f3a038c0ca5e38366995734"
+   },
+   {
+    "id": 67,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbg",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:f8d846a1681c2c91",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbg",
+     "name": "Quixbg",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbg",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4e7cf2244583cb9e179982019f0628d5"
+   },
+   {
+    "id": 68,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbh",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:01657523c3d648ec",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbh",
+     "name": "Quixbh",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbh",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "e4093f981a16897ec3eac740f42d3a62"
+   },
+   {
+    "id": 69,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbi",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:c2e23e2a867cb6f1",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbi",
+     "name": "Quixbi",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbi",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "0bc349a30e1080ad389ab51ac4a1e688"
+   },
+   {
+    "id": 70,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbj",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:2ce3df4d44d16f1b",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbj",
+     "name": "Quixbj",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbj",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6eda75644ca19a3a06df430ac7c3017d"
+   },
+   {
+    "id": 71,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbk",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:ddbe9b1d222e4d4f",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbk",
+     "name": "Quixbk",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbk",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "6feb335c8df2c4842e16f6e856d1dc63"
+   },
+   {
+    "id": 72,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbl",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:1ee93303b6ea3b25",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbl",
+     "name": "Quixbl",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbl",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "d18b3a6af773b5c14d4a41297c3206b7"
+   },
+   {
+    "id": 73,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbm",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:3f76889a5073dd48",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbm",
+     "name": "Quixbm",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbm",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "9b084e1abccef41c6e2510ee4ad8c18e"
+   },
+   {
+    "id": 74,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbn",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:75116f15577055a9",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbn",
+     "name": "Quixbn",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbn",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "e85d9f0b3acc7c87a00671423f9f2055"
+   },
+   {
+    "id": 75,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbo",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:f90a3b25a0cfadd5",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbo",
+     "name": "Quixbo",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbo",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4bd9c4630321faa331f30fa8bf944eeb"
+   },
+   {
+    "id": 76,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbp",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:e83c8eb7040beaee",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbp",
+     "name": "Quixbp",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbp",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "a863654d2aad7e05675c5cbf3327a53b"
+   },
+   {
+    "id": 77,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbq",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:e81d367f157647ee",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbq",
+     "name": "Quixbq",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbq",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "866b6a432dc242948b980b9b8d63a4a4"
+   },
+   {
+    "id": 78,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbr",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:1b4c482d2f6e1f34",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbr",
+     "name": "Quixbr",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbr",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "5c6c1d7e331186eab09d683db0e27e70"
+   },
+   {
+    "id": 79,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixbs",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:8e06991cb1008da7",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixbs",
+     "name": "Quixbs",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixbs",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "74531bd24ed30462adcfd1bbee9b7edc"
+   },
+   {
+    "id": 80,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "lab",
+     "title": "45 lab results",
+     "sub": "Quixaa, Quixab, Quixac, Quixad, Quixae, Quixaf, Quixag, Quixah, Quixai, Quixaj, Quixak, Quixal, Quixam, Quixan, Quixao, Quixap, Quixaq, Quixar, Quixas, \u2026",
+     "key": "csv:labday:2025-03-14",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "86591c5cd7639741f4050f799aebbf12"
+   }
+  ]
+ },
+ "import_undos": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 3,
+    "import_id": 3,
+    "at": 1797009540,
+    "by_id": 1,
+    "by_name": "phone",
+    "entry": {
+     "id": 3,
+     "name": null,
+     "at": 1797009480,
+     "origin": "upload",
+     "format": "csv",
+     "label": "Lab results spreadsheet",
+     "removal": false,
+     "by": "phone",
+     "job": 4,
+     "upload": 4,
+     "files": [
+      "b.csv"
+     ],
+     "file_count": 1,
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 5,
+      "results": 5,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-04-02",
+      "to": "2026-04-02"
+     },
+     "watch": false,
+     "lab_matches": 1,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "note": null
+    }
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "at": 1797008580,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {
+      "journal": {
+       "1": "0e53d3fcca19a97ce23aafcf0cf02450dd15d87bb6bdf2455081427296714389"
+      },
+      "settings": {
+       "3": "2231c6befbcf337769b9bce5139727b29d505648aecaa787ee0457c8c4202dc6",
+       "4": "3a6a45803e504bdab8766107506ef08d07d74a0c06a7e73ace6e7262e78ee65b",
+       "5": "6ca97397e9ff08557888bccd74d2a6ec125159aa0ca61ad94b4dfd6b82f3ec1d",
+       "6": "f4a56296f27f141d47777f3862f9012db37fa84d862c81b3c62c3ff54e0c05e8"
+      }
+     },
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 2,
+    "profile_id": 3,
+    "at": 1797009180,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 4,
+    "profile_id": 3,
+    "at": 1797009660,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {
+      "labmaps": {
+       "2": "6c376ba2077da15f4119f0518cd962ee29b92807d23aaf69886b0cb4b213f102"
+      }
+     },
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 5,
+    "profile_id": 4,
+    "at": 1797009840,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 6,
+    "profile_id": 4,
+    "at": 1797010020,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {
+      "labmaps": {
+       "3": "52524be1d10323c458880171b2aa1b70b6fc20c44ffa700345e3590e19216ae0"
+      }
+     },
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 7,
+    "profile_id": 4,
+    "at": 1797010140,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {
+      "labmaps": {
+       "3": "52524be1d10323c458880171b2aa1b70b6fc20c44ffa700345e3590e19216ae0"
+      }
+     },
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 8,
+    "profile_id": 4,
+    "at": 1797010320,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 9,
+    "profile_id": 5,
+    "at": 1797010500,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 10,
+    "profile_id": 6,
+    "at": 1797010740,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-01-06",
+      "to": "2026-01-06"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "restored": {
+      "journal": 1
+     },
+     "about": [
+      "birth date",
+      "sex",
+      "1 own range",
+      "8 lab names"
+     ],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 1,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": 1797008580,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 2,
+    "profile_id": 2,
+    "upload_id": 2,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-01-06",
+      "to": "2026-01-06"
+     },
+     "samples": {
+      "events": {
+       "visit": [
+        {
+         "t": "2026-01-06T10:00:00",
+         "title": "Eye exam"
+        }
+       ]
+      },
+      "results": [],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "total": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0
+     },
+     "new": true,
+     "possible": [],
+     "labs": [],
+     "lab_targets": [],
+     "units": [],
+     "labs_first": false,
+     "phone": {
+      "rows": {
+       "Visits": [
+        [
+         "Eye exam",
+         null,
+         "2026-01-06T10:00:00",
+         null
+        ]
+       ]
+      },
+      "vitals": 0,
+      "shown_as": [],
+      "possible": 0,
+      "from": "2026-01-06",
+      "to": "2026-01-06",
+      "chosen": [],
+      "back": {
+       "of": {},
+       "fix": {
+        "said": [],
+        "more": 0,
+        "more_here": 0,
+        "fresh": {}
+       },
+       "adds": {
+        "journal": 1
+       },
+       "here": 0,
+       "left": {}
+      },
+      "meds": [],
+      "until": "2026-12-11T12:07",
+      "logged": [
+       0,
+       0,
+       0
+      ],
+      "cant": null,
+      "about": {
+       "rows": [
+        [
+         "Sex",
+         "Female"
+        ],
+        [
+         "Lab name",
+         "\u201cAutomated Abs Neutrophil Cnt\u201d isn't shown as \u201cNeutrophils (absolute)\u201d"
+        ],
+        [
+         "Lab name",
+         "\u201cLymphocytes Absolute\u201d isn't shown as \u201cLymphocytes (absolute)\u201d"
+        ],
+        [
+         "Lab name",
+         "\u201cPlatelet Count\u201d isn't shown as Platelets"
+        ],
+        [
+         "Lab name",
+         "\u201cPotassium, Blood\u201d isn't shown as Potassium"
+        ],
+        [
+         "Lab name",
+         "\u201cSodium, Blood\u201d isn't shown as Sodium"
+        ],
+        [
+         "Lab name",
+         "\u201cTotal Bilirubin\u201d isn't shown as \u201cBilirubin (total)\u201d"
+        ],
+        [
+         "Lab name",
+         "Quixotin is shown as Qx"
+        ],
+        [
+         "Lab name",
+         "Plumbine is shown as Pb"
+        ]
+       ],
+       "doses": 0,
+       "today": [
+        null,
+        0
+       ],
+       "doses_stay": 0,
+       "stay": false,
+       "stays": [
+        "birth date"
+       ],
+       "unfit": [],
+       "ranges_stay": true,
+       "judged": false,
+       "everyone": false,
+       "becomes": null,
+       "left": [],
+       "unknown": 1,
+       "born": [
+        "2025-03-14",
+        "1950-01-01"
+       ],
+       "may": true,
+       "export": {
+        "rows": [
+         [
+          "Birth date",
+          "Mar 14, 2025"
+         ],
+         [
+          "Sex",
+          "Female"
+         ],
+         [
+          "Lab name",
+          "\u201cAutomated Abs Neutrophil Cnt\u201d isn't shown as \u201cNeutrophils (absolute)\u201d"
+         ],
+         [
+          "Lab name",
+          "\u201cLymphocytes Absolute\u201d isn't shown as \u201cLymphocytes (absolute)\u201d"
+         ],
+         [
+          "Lab name",
+          "\u201cPlatelet Count\u201d isn't shown as Platelets"
+         ],
+         [
+          "Lab name",
+          "\u201cPotassium, Blood\u201d isn't shown as Potassium"
+         ],
+         [
+          "Lab name",
+          "\u201cSodium, Blood\u201d isn't shown as Sodium"
+         ],
+         [
+          "Lab name",
+          "\u201cTotal Bilirubin\u201d isn't shown as \u201cBilirubin (total)\u201d"
+         ],
+         [
+          "Lab name",
+          "Quixotin is shown as Qx"
+         ],
+         [
+          "Lab name",
+          "Plumbine is shown as Pb"
+         ]
+        ],
+        "doses": 0,
+        "today": [
+         null,
+         0
+        ],
+        "doses_stay": 0,
+        "stay": false,
+        "stays": [],
+        "unfit": [],
+        "ranges_stay": true,
+        "judged": false,
+        "everyone": false,
+        "becomes": null,
+        "left": [],
+        "unknown": 1,
+        "born": [
+         "2025-03-14",
+         "1950-01-01"
+        ],
+        "may": true
+       }
+      },
+      "whose": {
+       "text": [
+        "This upload says its records are of someone born Mar 14, 2025.",
+        "This profile's birth date is another: Jan 1, 1950."
+       ],
+       "sure": false
+      }
+     },
+     "restores": {
+      "journal": 1
+     },
+     "people": {
+      "text": [
+       "This upload says its records are of someone born Mar 14, 2025.",
+       "This profile's birth date is another: Jan 1, 1950."
+      ],
+      "differs": true
+     },
+     "stamp": "0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;about.11.<hash>;0;America/New_York;0.0;0.0;0.0;labmaps.0.1;units.0.0.0;rule.6",
+     "title": "Sanguity-export.zip",
+     "answers": {
+      "born": [
+       "4ea91e6050ca6a87",
+       "other"
+      ]
+     }
+    },
+    "import_id": null,
+    "created": 1797008820,
+    "started": 1797008820,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 3,
+    "profile_id": 3,
+    "upload_id": 3,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 5,
+      "results": 5,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-03-02",
+      "to": "2026-03-02"
+     },
+     "title": "a.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 2,
+    "created": 1797009120,
+    "started": 1797009120,
+    "finished": 1797009180,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 4,
+    "profile_id": 3,
+    "upload_id": 4,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 5,
+      "results": 5,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-04-02",
+      "to": "2026-04-02"
+     },
+     "title": "b.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "unit_choices": 1,
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": null,
+    "created": 1797009240,
+    "started": 1797009240,
+    "finished": 1797009480,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": {
+     "u:2": {
+      "choice": "together"
+     }
+    }
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "upload_id": 5,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 5,
+      "results": 5,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-04-02",
+      "to": "2026-04-02"
+     },
+     "title": "b.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "unit_choices": 1,
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 4,
+    "created": 1797009600,
+    "started": 1797009600,
+    "finished": 1797009660,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": {
+     "u:2": {
+      "choice": "together"
+     }
+    }
+   },
+   {
+    "id": 6,
+    "profile_id": 4,
+    "upload_id": 6,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 2,
+      "results": 2,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-03-14",
+      "to": "2025-03-14"
+     },
+     "title": "a.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 5,
+    "created": 1797009780,
+    "started": 1797009780,
+    "finished": 1797009840,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 7,
+    "profile_id": 4,
+    "upload_id": 7,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-04-14",
+      "to": "2025-04-14"
+     },
+     "title": "04.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 1
+     }
+    },
+    "import_id": 6,
+    "created": 1797009900,
+    "started": 1797009900,
+    "finished": 1797010020,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": {
+     "s:0": null
+    },
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 8,
+    "profile_id": 4,
+    "upload_id": 8,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-05-14",
+      "to": "2025-05-14"
+     },
+     "title": "05.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 7,
+    "created": 1797010080,
+    "started": 1797010080,
+    "finished": 1797010140,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": {
+     "s:0": null
+    },
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 9,
+    "profile_id": 4,
+    "upload_id": 9,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-06-14",
+      "to": "2025-06-14"
+     },
+     "title": "06.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 1,
+      "remembered": 0
+     }
+    },
+    "import_id": 8,
+    "created": 1797010200,
+    "started": 1797010200,
+    "finished": 1797010320,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": {
+     "s:0": "Quixotin Level"
+    },
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 10,
+    "profile_id": 5,
+    "upload_id": 10,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 3,
+      "kinds": {
+       "lab": 3
+      },
+      "series": 3,
+      "results": 3,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-03-14",
+      "to": "2025-05-14"
+     },
+     "title": "a.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 9,
+    "created": 1797010440,
+    "started": 1797010440,
+    "finished": 1797010500,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 11,
+    "profile_id": 3,
+    "upload_id": 11,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-05-02",
+      "to": "2026-05-02"
+     },
+     "samples": {
+      "events": {
+       "lab": [
+        {
+         "t": "2026-05-02T12:00:00",
+         "title": "1 lab result"
+        }
+       ]
+      },
+      "results": [
+       {
+        "t": "2026-05-02T12:00:00",
+        "name": "TSH",
+        "value": "3",
+        "unit": "mIU/L"
+       }
+      ],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "total": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1
+     },
+     "new": true,
+     "possible": [],
+     "labs": [],
+     "lab_targets": [],
+     "units": [],
+     "labs_first": false,
+     "phone": {
+      "rows": {
+       "lab": [
+        [
+         "1 lab result",
+         null,
+         "2026-05-02T12:00:00",
+         null
+        ]
+       ],
+       "Lab results": [
+        [
+         "TSH",
+         "3 mIU/L",
+         "2026-05-02T12:00:00",
+         0
+        ]
+       ]
+      },
+      "vitals": 0,
+      "shown_as": [],
+      "possible": 0,
+      "from": "2026-05-02",
+      "to": "2026-05-02",
+      "chosen": [],
+      "back": null,
+      "meds": [],
+      "until": "2026-12-11T12:36",
+      "logged": [
+       0,
+       0,
+       0
+      ],
+      "cant": null,
+      "about": {
+       "rows": [],
+       "doses": 0,
+       "today": [
+        null,
+        0
+       ],
+       "doses_stay": 0,
+       "stay": false,
+       "stays": [],
+       "unfit": [],
+       "ranges_stay": false,
+       "judged": false,
+       "everyone": false,
+       "becomes": null,
+       "left": [],
+       "unknown": 0,
+       "born": null,
+       "may": false
+      }
+     },
+     "stamp": "2.4;12.19;10.15;0.0;0.0;0.0;0.0;0.0;about.01.<hash>;5;America/New_York;0.0;0.0;0.0;labmaps.0.5;units.0.0.0;rule.6",
+     "stamp_rev": 5,
+     "title": "c.csv",
+     "unread_files": [
+      "letter.pdf",
+      "picture.png"
+     ],
+     "keepable": [
+      "picture.png",
+      "letter.pdf"
+     ],
+     "left_out": [
+      "4290c99c0bf9ac3e5e8f11bb2a885b26",
+      "f2ccd03b6b74050de336abb210ef4b25"
+     ]
+    },
+    "import_id": null,
+    "created": 1797010560,
+    "started": 1797010560,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 12,
+    "profile_id": 6,
+    "upload_id": 12,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 45,
+      "results": 45,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-03-14",
+      "to": "2025-03-14"
+     },
+     "title": "a.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 10,
+    "created": 1797010680,
+    "started": 1797010680,
+    "finished": 1797010740,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 13,
+    "profile_id": 6,
+    "upload_id": 13,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 45,
+      "results": 45,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-04-14",
+      "to": "2025-04-14"
+     },
+     "samples": {
+      "events": {
+       "lab": [
+        {
+         "t": "2025-04-14T12:00:00",
+         "title": "45 lab results"
+        }
+       ]
+      },
+      "results": [
+       {
+        "t": "2025-04-14T12:00:00",
+        "name": "Quixaa",
+        "value": "3",
+        "unit": "mmol/L"
+       },
+       {
+        "t": "2025-04-14T12:00:00",
+        "name": "Quixab",
+        "value": "3",
+        "unit": "mmol/L"
+       },
+       {
+        "t": "2025-04-14T12:00:00",
+        "name": "Quixac",
+        "value": "3",
+        "unit": "mmol/L"
+       }
+      ],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "total": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 45,
+      "results": 45
+     },
+     "new": true,
+     "possible": [],
+     "labs": [],
+     "lab_targets": [],
+     "units": [
+      {
+       "ref": "u:0",
+       "kind": "chart",
+       "test": "Quixaa",
+       "name": "Quixaa",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixaa (mmol/L)"
+      },
+      {
+       "ref": "u:1",
+       "kind": "chart",
+       "test": "Quixab",
+       "name": "Quixab",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixab (mmol/L)"
+      },
+      {
+       "ref": "u:2",
+       "kind": "chart",
+       "test": "Quixac",
+       "name": "Quixac",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixac (mmol/L)"
+      },
+      {
+       "ref": "u:3",
+       "kind": "chart",
+       "test": "Quixad",
+       "name": "Quixad",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixad (mmol/L)"
+      },
+      {
+       "ref": "u:4",
+       "kind": "chart",
+       "test": "Quixae",
+       "name": "Quixae",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixae (mmol/L)"
+      },
+      {
+       "ref": "u:5",
+       "kind": "chart",
+       "test": "Quixaf",
+       "name": "Quixaf",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixaf (mmol/L)"
+      },
+      {
+       "ref": "u:6",
+       "kind": "chart",
+       "test": "Quixag",
+       "name": "Quixag",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixag (mmol/L)"
+      },
+      {
+       "ref": "u:7",
+       "kind": "chart",
+       "test": "Quixah",
+       "name": "Quixah",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixah (mmol/L)"
+      },
+      {
+       "ref": "u:8",
+       "kind": "chart",
+       "test": "Quixai",
+       "name": "Quixai",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixai (mmol/L)"
+      },
+      {
+       "ref": "u:9",
+       "kind": "chart",
+       "test": "Quixaj",
+       "name": "Quixaj",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixaj (mmol/L)"
+      },
+      {
+       "ref": "u:10",
+       "kind": "chart",
+       "test": "Quixak",
+       "name": "Quixak",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixak (mmol/L)"
+      },
+      {
+       "ref": "u:11",
+       "kind": "chart",
+       "test": "Quixal",
+       "name": "Quixal",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixal (mmol/L)"
+      },
+      {
+       "ref": "u:12",
+       "kind": "chart",
+       "test": "Quixam",
+       "name": "Quixam",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixam (mmol/L)"
+      },
+      {
+       "ref": "u:13",
+       "kind": "chart",
+       "test": "Quixan",
+       "name": "Quixan",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixan (mmol/L)"
+      },
+      {
+       "ref": "u:14",
+       "kind": "chart",
+       "test": "Quixao",
+       "name": "Quixao",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixao (mmol/L)"
+      },
+      {
+       "ref": "u:15",
+       "kind": "chart",
+       "test": "Quixap",
+       "name": "Quixap",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixap (mmol/L)"
+      },
+      {
+       "ref": "u:16",
+       "kind": "chart",
+       "test": "Quixaq",
+       "name": "Quixaq",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixaq (mmol/L)"
+      },
+      {
+       "ref": "u:17",
+       "kind": "chart",
+       "test": "Quixar",
+       "name": "Quixar",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixar (mmol/L)"
+      },
+      {
+       "ref": "u:18",
+       "kind": "chart",
+       "test": "Quixas",
+       "name": "Quixas",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixas (mmol/L)"
+      },
+      {
+       "ref": "u:19",
+       "kind": "chart",
+       "test": "Quixat",
+       "name": "Quixat",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixat (mmol/L)"
+      },
+      {
+       "ref": "u:20",
+       "kind": "chart",
+       "test": "Quixau",
+       "name": "Quixau",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixau (mmol/L)"
+      },
+      {
+       "ref": "u:21",
+       "kind": "chart",
+       "test": "Quixav",
+       "name": "Quixav",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixav (mmol/L)"
+      },
+      {
+       "ref": "u:22",
+       "kind": "chart",
+       "test": "Quixaw",
+       "name": "Quixaw",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixaw (mmol/L)"
+      },
+      {
+       "ref": "u:23",
+       "kind": "chart",
+       "test": "Quixax",
+       "name": "Quixax",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixax (mmol/L)"
+      },
+      {
+       "ref": "u:24",
+       "kind": "chart",
+       "test": "Quixay",
+       "name": "Quixay",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixay (mmol/L)"
+      },
+      {
+       "ref": "u:25",
+       "kind": "chart",
+       "test": "Quixaz",
+       "name": "Quixaz",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixaz (mmol/L)"
+      },
+      {
+       "ref": "u:26",
+       "kind": "chart",
+       "test": "Quixba",
+       "name": "Quixba",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixba (mmol/L)"
+      },
+      {
+       "ref": "u:27",
+       "kind": "chart",
+       "test": "Quixbb",
+       "name": "Quixbb",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbb (mmol/L)"
+      },
+      {
+       "ref": "u:28",
+       "kind": "chart",
+       "test": "Quixbc",
+       "name": "Quixbc",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbc (mmol/L)"
+      },
+      {
+       "ref": "u:29",
+       "kind": "chart",
+       "test": "Quixbd",
+       "name": "Quixbd",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbd (mmol/L)"
+      },
+      {
+       "ref": "u:30",
+       "kind": "chart",
+       "test": "Quixbe",
+       "name": "Quixbe",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbe (mmol/L)"
+      },
+      {
+       "ref": "u:31",
+       "kind": "chart",
+       "test": "Quixbf",
+       "name": "Quixbf",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbf (mmol/L)"
+      },
+      {
+       "ref": "u:32",
+       "kind": "chart",
+       "test": "Quixbg",
+       "name": "Quixbg",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbg (mmol/L)"
+      },
+      {
+       "ref": "u:33",
+       "kind": "chart",
+       "test": "Quixbh",
+       "name": "Quixbh",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbh (mmol/L)"
+      },
+      {
+       "ref": "u:34",
+       "kind": "chart",
+       "test": "Quixbi",
+       "name": "Quixbi",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbi (mmol/L)"
+      },
+      {
+       "ref": "u:35",
+       "kind": "chart",
+       "test": "Quixbj",
+       "name": "Quixbj",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbj (mmol/L)"
+      },
+      {
+       "ref": "u:36",
+       "kind": "chart",
+       "test": "Quixbk",
+       "name": "Quixbk",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbk (mmol/L)"
+      },
+      {
+       "ref": "u:37",
+       "kind": "chart",
+       "test": "Quixbl",
+       "name": "Quixbl",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbl (mmol/L)"
+      },
+      {
+       "ref": "u:38",
+       "kind": "chart",
+       "test": "Quixbm",
+       "name": "Quixbm",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbm (mmol/L)"
+      },
+      {
+       "ref": "u:39",
+       "kind": "chart",
+       "test": "Quixbn",
+       "name": "Quixbn",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbn (mmol/L)"
+      },
+      {
+       "ref": "u:40",
+       "kind": "chart",
+       "test": "Quixbo",
+       "name": "Quixbo",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbo (mmol/L)"
+      },
+      {
+       "ref": "u:41",
+       "kind": "chart",
+       "test": "Quixbp",
+       "name": "Quixbp",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbp (mmol/L)"
+      },
+      {
+       "ref": "u:42",
+       "kind": "chart",
+       "test": "Quixbq",
+       "name": "Quixbq",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbq (mmol/L)"
+      },
+      {
+       "ref": "u:43",
+       "kind": "chart",
+       "test": "Quixbr",
+       "name": "Quixbr",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbr (mmol/L)"
+      },
+      {
+       "ref": "u:44",
+       "kind": "chart",
+       "test": "Quixbs",
+       "name": "Quixbs",
+       "unit": "mmol/L",
+       "to_unit": "ng/mL",
+       "loinc": null,
+       "n": 1,
+       "exact": false,
+       "sure": false,
+       "may_alias": false,
+       "targets": [],
+       "apart": "Quixbs (mmol/L)"
+      }
+     ],
+     "labs_first": false,
+     "phone": {
+      "rows": {
+       "lab": [
+        [
+         "45 lab results",
+         null,
+         "2025-04-14T12:00:00",
+         null
+        ]
+       ],
+       "Lab results": [
+        [
+         "Quixaa",
+         "3 mmol/L",
+         "2025-04-14T12:00:00",
+         0
+        ],
+        [
+         "Quixab",
+         "3 mmol/L",
+         "2025-04-14T12:00:00",
+         1
+        ],
+        [
+         "Quixac",
+         "3 mmol/L",
+         "2025-04-14T12:00:00",
+         2
+        ]
+       ]
+      },
+      "vitals": 0,
+      "shown_as": [],
+      "possible": 0,
+      "from": "2025-04-14",
+      "to": "2025-04-14",
+      "chosen": [],
+      "back": null,
+      "meds": [],
+      "until": "2026-12-11T12:40",
+      "logged": [
+       0,
+       0,
+       0
+      ],
+      "cant": null,
+      "about": {
+       "rows": [],
+       "doses": 0,
+       "today": [
+        null,
+        0
+       ],
+       "doses_stay": 0,
+       "stay": false,
+       "stays": [],
+       "unfit": [],
+       "ranges_stay": false,
+       "judged": false,
+       "everyone": false,
+       "becomes": null,
+       "left": [],
+       "unknown": 0,
+       "born": null,
+       "may": false
+      }
+     },
+     "stamp": "1.10;46.80;45.68;0.0;0.0;0.0;0.0;0.0;about.01.<hash>;1;America/New_York;0.0;0.0;0.0;labmaps.0.5;units.0.0.0;rule.6",
+     "stamp_rev": 1,
+     "title": "b.csv"
+    },
+    "import_id": null,
+    "created": 1797010800,
+    "started": 1797010800,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "journal": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "kind": "note",
+     "t": "2026-01-01T10:00",
+     "title": "Kept",
+     "note": "Fictional"
+    },
+    "created_by": null,
+    "created_name": "r",
+    "created": 1770000000,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "labmaps": {
+  "new": [
+   {
+    "id": 2,
+    "lookup": "539f203c6ee3768cd30ac96ef0e1334e",
+    "importer": "csv",
+    "source": {
+     "name": "Hemoglobin (g/l)",
+     "unit": "g/L",
+     "loinc": ""
+    },
+    "target": "Hemoglobin",
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009660,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "import_id": 4,
+    "used": null,
+    "checked": 1797009660,
+    "profile_id": 3
+   },
+   {
+    "id": 3,
+    "lookup": "f023c85134f124b084e7919516f9f950",
+    "importer": "csv",
+    "source": {
+     "name": "Quixotin",
+     "unit": "ng/mL",
+     "loinc": ""
+    },
+    "target": null,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797010020,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "import_id": 6,
+    "used": 1797010140,
+    "checked": 1797010020,
+    "profile_id": 4
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 3,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 4,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 5,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 6,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   },
+   {
+    "k": "labmaps_rev",
+    "sealed": false,
+    "v": "5"
+   }
+  ],
+  "gone": [
+   {
+    "k": "labmaps_rev",
+    "sealed": false,
+    "v": "1"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "import_id": 0,
+    "at": 1797008640
+   },
+   {
+    "user_id": 1,
+    "profile_id": 3,
+    "import_id": 0,
+    "at": 1797009060
+   },
+   {
+    "user_id": 1,
+    "profile_id": 4,
+    "import_id": 0,
+    "at": 1797009720
+   },
+   {
+    "user_id": 1,
+    "profile_id": 5,
+    "import_id": 0,
+    "at": 1797010380
+   },
+   {
+    "user_id": 1,
+    "profile_id": 6,
+    "import_id": 0,
+    "at": 1797010620
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Bare",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 2,
+    "settings_seeded": 0,
+    "uid": "136125fc92518ed9391a91e38a799749"
+   },
+   {
+    "id": 2,
+    "name": "Chosen",
+    "created": 1797008640,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 0,
+    "settings_seeded": 0,
+    "uid": "ad85e3e8d4ea078c55ebf28cbd799058"
+   },
+   {
+    "id": 3,
+    "name": "Names",
+    "created": 1797009060,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 5,
+    "settings_seeded": 0,
+    "uid": "e09ce450835305cfe5b69a6fbd9283a6"
+   },
+   {
+    "id": 4,
+    "name": "Alike",
+    "created": 1797009720,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 4,
+    "settings_seeded": 0,
+    "uid": "bd6b4a50e56f59d0887411e0556ecec8"
+   },
+   {
+    "id": 5,
+    "name": "Itself",
+    "created": 1797010380,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 1,
+    "settings_seeded": 0,
+    "uid": "f086968bb059bbbdcaa6ea794b8d305b"
+   },
+   {
+    "id": 6,
+    "name": "Many asks",
+    "created": 1797010620,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 1,
+    "settings_seeded": 0,
+    "uid": "98603f1c6aee74366e635e2184abf0cf"
+   }
+  ]
+ },
+ "results": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 3,
+    "import_id": 2,
+    "series_id": 1,
+    "body": [
+     "2026-03-02T12:00:00",
+     90,
+     null,
+     null,
+     "",
+     "90",
+     "CSV"
+    ]
+   },
+   {
+    "id": 2,
+    "profile_id": 3,
+    "import_id": 2,
+    "series_id": 2,
+    "body": [
+     "2026-03-02T12:00:00",
+     13,
+     null,
+     null,
+     "",
+     "13",
+     "CSV"
+    ]
+   },
+   {
+    "id": 3,
+    "profile_id": 3,
+    "import_id": 2,
+    "series_id": 3,
+    "body": [
+     "2026-03-02T12:00:00",
+     5,
+     null,
+     null,
+     "",
+     "5",
+     "CSV"
+    ]
+   },
+   {
+    "id": 4,
+    "profile_id": 3,
+    "import_id": 2,
+    "series_id": 4,
+    "body": [
+     "2026-03-02T12:00:00",
+     2,
+     null,
+     null,
+     "",
+     "2",
+     "CSV"
+    ]
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "import_id": 2,
+    "series_id": 5,
+    "body": [
+     "2026-03-02T12:00:00",
+     5,
+     null,
+     null,
+     "",
+     "5",
+     "CSV"
+    ]
+   },
+   {
+    "id": 6,
+    "profile_id": 3,
+    "import_id": 4,
+    "series_id": 11,
+    "body": [
+     "2026-04-02T12:00:00",
+     90,
+     null,
+     null,
+     "",
+     "90",
+     "CSV"
+    ]
+   },
+   {
+    "id": 7,
+    "profile_id": 3,
+    "import_id": 4,
+    "series_id": 12,
+    "body": [
+     "2026-04-02T12:00:00",
+     13,
+     null,
+     null,
+     "",
+     "13",
+     "CSV"
+    ]
+   },
+   {
+    "id": 8,
+    "profile_id": 3,
+    "import_id": 4,
+    "series_id": 13,
+    "body": [
+     "2026-04-02T12:00:00",
+     130,
+     null,
+     null,
+     "",
+     "130",
+     "CSV"
+    ]
+   },
+   {
+    "id": 9,
+    "profile_id": 3,
+    "import_id": 4,
+    "series_id": 14,
+    "body": [
+     "2026-04-02T12:00:00",
+     5,
+     null,
+     null,
+     "",
+     "5",
+     "CSV"
+    ]
+   },
+   {
+    "id": 10,
+    "profile_id": 3,
+    "import_id": 4,
+    "series_id": 15,
+    "body": [
+     "2026-04-02T12:00:00",
+     2,
+     null,
+     null,
+     "",
+     "2",
+     "CSV"
+    ]
+   },
+   {
+    "id": 11,
+    "profile_id": 4,
+    "import_id": 5,
+    "series_id": 16,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 12,
+    "profile_id": 4,
+    "import_id": 5,
+    "series_id": 17,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 13,
+    "profile_id": 4,
+    "import_id": 6,
+    "series_id": 18,
+    "body": [
+     "2025-04-14T12:00:00",
+     13,
+     null,
+     null,
+     "",
+     "13",
+     "CSV"
+    ]
+   },
+   {
+    "id": 14,
+    "profile_id": 4,
+    "import_id": 7,
+    "series_id": 19,
+    "body": [
+     "2025-05-14T12:00:00",
+     13,
+     null,
+     null,
+     "",
+     "13",
+     "CSV"
+    ]
+   },
+   {
+    "id": 15,
+    "profile_id": 4,
+    "import_id": 8,
+    "series_id": 20,
+    "body": [
+     "2025-06-14T12:00:00",
+     13,
+     null,
+     null,
+     "",
+     "13",
+     "CSV"
+    ]
+   },
+   {
+    "id": 16,
+    "profile_id": 5,
+    "import_id": 9,
+    "series_id": 21,
+    "body": [
+     "2025-04-14T12:00:00",
+     0.2,
+     null,
+     null,
+     "",
+     "0.2",
+     "CSV"
+    ]
+   },
+   {
+    "id": 17,
+    "profile_id": 5,
+    "import_id": 9,
+    "series_id": 22,
+    "body": [
+     "2025-05-14T12:00:00",
+     0.3,
+     null,
+     null,
+     "",
+     "0.3",
+     "CSV"
+    ]
+   },
+   {
+    "id": 18,
+    "profile_id": 5,
+    "import_id": 9,
+    "series_id": 23,
+    "body": [
+     "2025-03-14T12:00:00",
+     0.1,
+     null,
+     null,
+     "",
+     "0.1",
+     "CSV"
+    ]
+   },
+   {
+    "id": 19,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 24,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 20,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 25,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 21,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 26,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 22,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 27,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 23,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 28,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 24,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 29,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 25,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 30,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 26,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 31,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 27,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 32,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 28,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 33,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 29,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 34,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 30,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 35,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 31,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 36,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 32,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 37,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 33,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 38,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 34,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 39,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 35,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 40,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 36,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 41,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 37,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 42,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 38,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 43,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 39,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 44,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 40,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 45,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 41,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 46,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 42,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 47,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 43,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 48,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 44,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 49,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 45,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 50,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 46,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 51,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 47,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 52,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 48,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 53,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 49,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 54,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 50,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 55,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 51,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 56,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 52,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 57,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 53,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 58,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 54,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 59,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 55,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 60,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 56,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 61,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 57,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 62,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 58,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 63,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 59,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 64,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 60,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 65,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 61,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 66,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 62,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 67,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 63,
+    "profile_id": 6,
+    "import_id": 10,
+    "series_id": 68,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   }
+  ]
+ },
+ "series": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "name": "Glucose, Blood",
+     "key": "loinc:2345-7",
+     "unit": "mg/dL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "187ca3e596da93a609e14818b700de5a"
+   },
+   {
+    "id": 2,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "name": "Hemoglobin",
+     "key": "loinc:718-7",
+     "unit": "g/dL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "fbea75be77b2174af6ca77254d912463"
+   },
+   {
+    "id": 3,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "name": "Quorvelin",
+     "key": "csv:quorvelin|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "d7244078b6b633ad7bc2e25ff0283c4f"
+   },
+   {
+    "id": 4,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "name": "TSH",
+     "key": "loinc:3016-3",
+     "unit": "mIU/L",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "52ad4164ba66580fbbb828f5e618de3b"
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "import_id": 2,
+    "body": {
+     "name": "Zorblax",
+     "key": "csv:zorblax|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "7096523559ecb988bc93dfe5a723ca91"
+   },
+   {
+    "id": 11,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "name": "Fasting Glucose",
+     "key": "csv:fasting glucose|mg/dL",
+     "unit": "mg/dL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "58ca7700093f5bc212a5950fc5156b84"
+   },
+   {
+    "id": 12,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "name": "Hemoglobin",
+     "key": "loinc:718-7",
+     "unit": "g/dL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "fbea75be77b2174af6ca77254d912463"
+   },
+   {
+    "id": 13,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "name": "Hemoglobin",
+     "key": "csv:hemoglobin (g/l)|g/L",
+     "unit": "g/L",
+     "panel": "",
+     "n": 1,
+     "txt": [],
+     "reported": "Hemoglobin (g/l)"
+    },
+    "key_hash": "957b22cb211476edf3be88760b07afd4"
+   },
+   {
+    "id": 14,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "name": "Quorvelin Level",
+     "key": "csv:quorvelin level|pmol/L",
+     "unit": "pmol/L",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "5432b6abbb7c07857464e6693595ddad"
+   },
+   {
+    "id": 15,
+    "profile_id": 3,
+    "import_id": 4,
+    "body": {
+     "name": "TSH",
+     "key": "loinc:3016-3",
+     "unit": "mIU/L",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "52ad4164ba66580fbbb828f5e618de3b"
+   },
+   {
+    "id": 16,
+    "profile_id": 4,
+    "import_id": 5,
+    "body": {
+     "name": "Quixotin Level",
+     "key": "csv:quixotin level|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "4ba32580dccfb2db69d926a1dea3d671"
+   },
+   {
+    "id": 17,
+    "profile_id": 4,
+    "import_id": 5,
+    "body": {
+     "name": "Quixotin Serum",
+     "key": "csv:quixotin serum|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "e228c4f1af235c459ad927360b0c7c95"
+   },
+   {
+    "id": 18,
+    "profile_id": 4,
+    "import_id": 6,
+    "body": {
+     "name": "Quixotin",
+     "key": "csv:quixotin|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "47f13d7a11c7df7d777952949f67f9ac"
+   },
+   {
+    "id": 19,
+    "profile_id": 4,
+    "import_id": 7,
+    "body": {
+     "name": "Quixotin",
+     "key": "csv:quixotin|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "47f13d7a11c7df7d777952949f67f9ac"
+   },
+   {
+    "id": 20,
+    "profile_id": 4,
+    "import_id": 8,
+    "body": {
+     "name": "Quixotin Level",
+     "key": "csv:quixotin|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": [],
+     "reported": "Quixotin"
+    },
+    "key_hash": "47f13d7a11c7df7d777952949f67f9ac"
+   },
+   {
+    "id": 21,
+    "profile_id": 5,
+    "import_id": 9,
+    "body": {
+     "name": "HEPATITIS C ANTIBODY",
+     "key": "csv:hepatitis c antibody|s/co|HEPATITIS C ANTIBODY",
+     "unit": "s/co",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "25bf337951a15e4e7818653071d3d238"
+   },
+   {
+    "id": 22,
+    "profile_id": 5,
+    "import_id": 9,
+    "body": {
+     "name": "Hepatitis C Ab",
+     "key": "csv:hepatitis c ab|s/co",
+     "unit": "s/co",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "cd7e75da9ea86a56aafc5697991bd821"
+   },
+   {
+    "id": 23,
+    "profile_id": 5,
+    "import_id": 9,
+    "body": {
+     "name": "Hepatitis C Antibody",
+     "key": "csv:hepatitis c antibody|s/co|Hepatitis C Antibody",
+     "unit": "s/co",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "bb2bd02c733d597b04c8c27c19c4b306"
+   },
+   {
+    "id": 24,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixaa",
+     "key": "csv:quixaa|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "e35b36e8c553500621138410d674d762"
+   },
+   {
+    "id": 25,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixab",
+     "key": "csv:quixab|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "cbdb5df3afc36dc43b04fa6d7b317588"
+   },
+   {
+    "id": 26,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixac",
+     "key": "csv:quixac|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "006abe803c5ae349511dddeb1d840e63"
+   },
+   {
+    "id": 27,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixad",
+     "key": "csv:quixad|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "96ef2eb234e3537b30fc38b3b842dd92"
+   },
+   {
+    "id": 28,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixae",
+     "key": "csv:quixae|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "6b2933cc3a71b372652d98d08d387381"
+   },
+   {
+    "id": 29,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixaf",
+     "key": "csv:quixaf|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "898f296d3e86f06b01d8fd2a263581b1"
+   },
+   {
+    "id": 30,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixag",
+     "key": "csv:quixag|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "f4e7b56342b9fa8cf0b334a46c6bee1d"
+   },
+   {
+    "id": 31,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixah",
+     "key": "csv:quixah|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "3ead62d3d6fc7747f24fe2dd17856572"
+   },
+   {
+    "id": 32,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixai",
+     "key": "csv:quixai|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "a2cce429e625b8ba1cb3cde4f2bfa7e3"
+   },
+   {
+    "id": 33,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixaj",
+     "key": "csv:quixaj|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "23c55a7fecd28c8cdfaaf2aaeff4135b"
+   },
+   {
+    "id": 34,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixak",
+     "key": "csv:quixak|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "94d7c539070beac1b237b9f295fee6b2"
+   },
+   {
+    "id": 35,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixal",
+     "key": "csv:quixal|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "4c1f884848cb910ac4b654c21b2a2260"
+   },
+   {
+    "id": 36,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixam",
+     "key": "csv:quixam|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "89eba1e0784a65c95f881f43babe5877"
+   },
+   {
+    "id": 37,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixan",
+     "key": "csv:quixan|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "b17200b9f8ae5936abb35fab62b03e46"
+   },
+   {
+    "id": 38,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixao",
+     "key": "csv:quixao|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "ec329883aa78b2483e3012e03fb9a13f"
+   },
+   {
+    "id": 39,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixap",
+     "key": "csv:quixap|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "f7db35e0bb7cff9c6ee29eed6755a1d8"
+   },
+   {
+    "id": 40,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixaq",
+     "key": "csv:quixaq|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "7b99022225295a0e970be0586c891cfb"
+   },
+   {
+    "id": 41,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixar",
+     "key": "csv:quixar|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "013a1d4ff395689b8f4e94801ed28fc3"
+   },
+   {
+    "id": 42,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixas",
+     "key": "csv:quixas|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "1bb67ddfc94011cc6e3614fa229f1186"
+   },
+   {
+    "id": 43,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixat",
+     "key": "csv:quixat|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "e4669998e273f1b43316937c5855c1b3"
+   },
+   {
+    "id": 44,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixau",
+     "key": "csv:quixau|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "d3c32e7ab7761d402c09e31be3ecf92e"
+   },
+   {
+    "id": 45,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixav",
+     "key": "csv:quixav|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "40009d261f4fbc0662eeaece8f46b72b"
+   },
+   {
+    "id": 46,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixaw",
+     "key": "csv:quixaw|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "6fa90b051b4216408845e7889f014b7d"
+   },
+   {
+    "id": 47,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixax",
+     "key": "csv:quixax|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "9c5a09a402d905dda6b0394415112266"
+   },
+   {
+    "id": 48,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixay",
+     "key": "csv:quixay|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "b1383a2a9e776a1a341f88e4d812b39a"
+   },
+   {
+    "id": 49,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixaz",
+     "key": "csv:quixaz|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "fcee548c7aeedeb3769d424029f74104"
+   },
+   {
+    "id": 50,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixba",
+     "key": "csv:quixba|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "46628045440447eccf3928bd341e15da"
+   },
+   {
+    "id": 51,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbb",
+     "key": "csv:quixbb|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "c17b666ad74e0edce724c753d52317d5"
+   },
+   {
+    "id": 52,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbc",
+     "key": "csv:quixbc|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "2d46636d0fe91817b2a92bf0fe25370e"
+   },
+   {
+    "id": 53,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbd",
+     "key": "csv:quixbd|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "bf67207500a14ab1d325aab1fc787a08"
+   },
+   {
+    "id": 54,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbe",
+     "key": "csv:quixbe|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "c30c0e1575e8120180b77f2a036f86f5"
+   },
+   {
+    "id": 55,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbf",
+     "key": "csv:quixbf|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "4e6ccfb4f60320895eed39e967ec7d5e"
+   },
+   {
+    "id": 56,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbg",
+     "key": "csv:quixbg|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "78f66ceb0326cff916f3545bda788ded"
+   },
+   {
+    "id": 57,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbh",
+     "key": "csv:quixbh|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "83a1d6b2411d1e45eb96897cc0cbc140"
+   },
+   {
+    "id": 58,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbi",
+     "key": "csv:quixbi|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "be13cbd5aa86b07cd032446d80baf37b"
+   },
+   {
+    "id": 59,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbj",
+     "key": "csv:quixbj|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "bae90946388bfc39a173e6675694d6cd"
+   },
+   {
+    "id": 60,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbk",
+     "key": "csv:quixbk|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "1d3140cd45fce5527372f6053504444e"
+   },
+   {
+    "id": 61,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbl",
+     "key": "csv:quixbl|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "035891d9c8826d9ca53ce03e1414f070"
+   },
+   {
+    "id": 62,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbm",
+     "key": "csv:quixbm|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "86117b2f796286a97e07a36fea7e3fa3"
+   },
+   {
+    "id": 63,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbn",
+     "key": "csv:quixbn|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "a846856877fb0e1c0ff8ed982893eaa9"
+   },
+   {
+    "id": 64,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbo",
+     "key": "csv:quixbo|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "609b23d693668b06714be1539b96e02c"
+   },
+   {
+    "id": 65,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbp",
+     "key": "csv:quixbp|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "45438cfcb2710db0e6dc463bfeeeeba4"
+   },
+   {
+    "id": 66,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbq",
+     "key": "csv:quixbq|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "6aa9bfa9b359c601739810c37292f2cf"
+   },
+   {
+    "id": 67,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbr",
+     "key": "csv:quixbr|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "f7498253da44321fcea66274bde46a60"
+   },
+   {
+    "id": 68,
+    "profile_id": 6,
+    "import_id": 10,
+    "body": {
+     "name": "Quixbs",
+     "key": "csv:quixbs|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "cc3e452b29b16fb0615485d9c987dfd3"
+   }
+  ]
+ },
+ "settings": {
+  "new": [
+   {
+    "id": 3,
+    "key": "labNicknames",
+    "profile_id": 1,
+    "user_id": null,
+    "value": null,
+    "sealed": {
+     "Quixotin": "Qx",
+     "Plumbine": "Pb"
+    },
+    "changed": 1797008580,
+    "changed_by": null
+   },
+   {
+    "id": 4,
+    "key": "ranges.overrides",
+    "profile_id": 1,
+    "user_id": null,
+    "value": null,
+    "sealed": [
+     {
+      "lab": "Quixotin",
+      "unit": "ng/mL",
+      "sex": "female",
+      "ageFrom": 18,
+      "ageTo": null,
+      "low": 1,
+      "high": 20
+     }
+    ],
+    "changed": 1797008580,
+    "changed_by": null
+   },
+   {
+    "id": 5,
+    "key": "person.birthDate",
+    "profile_id": 1,
+    "user_id": null,
+    "value": null,
+    "sealed": "2025-03-14",
+    "changed": 1797008580,
+    "changed_by": null
+   },
+   {
+    "id": 6,
+    "key": "person.sex",
+    "profile_id": 1,
+    "user_id": null,
+    "value": null,
+    "sealed": "female",
+    "changed": 1797008580,
+    "changed_by": null
+   },
+   {
+    "id": 7,
+    "key": "person.birthDate",
+    "profile_id": 2,
+    "user_id": null,
+    "value": null,
+    "sealed": "1950-01-01",
+    "changed": 1797008700,
+    "changed_by": 1
+   },
+   {
+    "id": 8,
+    "key": "ranges.overrides",
+    "profile_id": 2,
+    "user_id": null,
+    "value": null,
+    "sealed": [
+     {
+      "lab": "Quixotin",
+      "unit": "ng/mL",
+      "sex": "any",
+      "ageFrom": 80,
+      "ageTo": null,
+      "low": 1,
+      "high": 20
+     }
+    ],
+    "changed": 1797008760,
+    "changed_by": 1
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 10
+   },
+   {
+    "name": "profiles",
+    "seq": 6
+   },
+   {
+    "name": "uploads",
+    "seq": 13
+   },
+   {
+    "name": "jobs",
+    "seq": 13
+   },
+   {
+    "name": "events",
+    "seq": 80
+   },
+   {
+    "name": "series",
+    "seq": 68
+   },
+   {
+    "name": "labmaps",
+    "seq": 3
+   },
+   {
+    "name": "journal",
+    "seq": 1
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 0
+   },
+   {
+    "name": "profiles",
+    "seq": 0
+   },
+   {
+    "name": "uploads",
+    "seq": 0
+   },
+   {
+    "name": "jobs",
+    "seq": 0
+   },
+   {
+    "name": "events",
+    "seq": 0
+   },
+   {
+    "name": "series",
+    "seq": 0
+   },
+   {
+    "name": "labmaps",
+    "seq": 0
+   },
+   {
+    "name": "journal",
+    "seq": 0
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "ready",
+    "files": 3,
+    "bytes": 619,
+    "manifest": [
+     {
+      "f": "be0f0a881305a31cf11b0e42531f32fa",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "62bc9ce0e15247f4546fcddae6454af2",
+      "p": "data.json",
+      "n": 300,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "26718ee98420a4bb658b1ae13a5f31d5",
+      "p": "settings.json",
+      "n": 302,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 2,
+    "created": 1797008820,
+    "created_by": 1,
+    "state": "ready",
+    "files": 3,
+    "bytes": 619,
+    "manifest": [
+     {
+      "f": "6db23d5a54984441b9eb82167b57ad21",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "4e0c8622917abd89e4e2002a2b11689c",
+      "p": "data.json",
+      "n": 300,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "e1ec6857e9db004fda03408520fab27f",
+      "p": "settings.json",
+      "n": 302,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 3,
+    "created": 1797009120,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 170,
+    "manifest": [
+     {
+      "f": "dd8b32ec86f0fd7a74dd4b0a4e3c8963",
+      "p": "a.csv",
+      "n": 170
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 4,
+    "profile_id": 3,
+    "created": 1797009240,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 198,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "created": 1797009600,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 198,
+    "manifest": [
+     {
+      "f": "5b7f2589b627295bbd9edf1c271fe992",
+      "p": "b.csv",
+      "n": 198
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 6,
+    "profile_id": 4,
+    "created": 1797009780,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 100,
+    "manifest": [
+     {
+      "f": "1ca8b83f9cc114ca95a44f5bdd9c51a6",
+      "p": "a.csv",
+      "n": 100
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 7,
+    "profile_id": 4,
+    "created": 1797009900,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 58,
+    "manifest": [
+     {
+      "f": "abdd503bb02a377ab5e1bc2ec05d718d",
+      "p": "04.csv",
+      "n": 58
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 8,
+    "profile_id": 4,
+    "created": 1797010080,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 58,
+    "manifest": [
+     {
+      "f": "a4a7cb824a7e1401d5df6cc456db51b5",
+      "p": "05.csv",
+      "n": 58
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 9,
+    "profile_id": 4,
+    "created": 1797010200,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 58,
+    "manifest": [
+     {
+      "f": "553bece1cdb5c2f3d9974cce627110eb",
+      "p": "06.csv",
+      "n": 58
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 10,
+    "profile_id": 5,
+    "created": 1797010440,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 148,
+    "manifest": [
+     {
+      "f": "1b26f733c06df6a70c9ac14b706ac2e5",
+      "p": "a.csv",
+      "n": 148
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 11,
+    "profile_id": 3,
+    "created": 1797010560,
+    "created_by": 1,
+    "state": "ready",
+    "files": 3,
+    "bytes": 996,
+    "manifest": [
+     {
+      "f": "8f9d1c45a92fd8e42b1eb3909159cf27",
+      "p": "c.csv",
+      "n": 52
+     },
+     {
+      "f": "4290c99c0bf9ac3e5e8f11bb2a885b26",
+      "p": "picture.png",
+      "n": 64
+     },
+     {
+      "f": "f2ccd03b6b74050de336abb210ef4b25",
+      "p": "letter.pdf",
+      "n": 880
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 12,
+    "profile_id": 6,
+    "created": 1797010680,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 1288,
+    "manifest": [
+     {
+      "f": "2c66fcf2a970f9f6181600298011e201",
+      "p": "a.csv",
+      "n": 1288
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 13,
+    "profile_id": 6,
+    "created": 1797010800,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 1288,
+    "manifest": [
+     {
+      "f": "8e21a11b99781ea3f35e4f2e445d6059",
+      "p": "b.csv",
+      "n": 1288
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/6/previews/13",
+   "sealed": true,
+   "text": "{\"importer\":\"csv\",\"data\":{\"events\":[{\"id\":1,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixaa\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:de8e6f98c877aea7\",\"hidden\":1},{\"id\":2,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixab\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:1696846b6392ab21\",\"hidden\":1},{\"id\":3,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixac\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:4e9007251950a35d\",\"hidden\":1},{\"id\":4,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixad\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:063ff02c032320cf\",\"hidden\":1},{\"id\":5,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixae\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:f47e022ceed9f828\",\"hidden\":1},{\"id\":6,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixaf\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:c4a27cbdd9d59443\",\"hidden\":1},{\"id\":7,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixag\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:84b75bc2619fd95f\",\"hidden\":1},{\"id\":8,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixah\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:b3f0c62ae40f0ba3\",\"hidden\":1},{\"id\":9,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixai\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:d652b051cc15cb7b\",\"hidden\":1},{\"id\":10,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixaj\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:5479a5515e8c815b\",\"hidden\":1},{\"id\":11,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixak\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:e3d7eb162465d64a\",\"hidden\":1},{\"id\":12,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixal\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:c1459bea085a28c0\",\"hidden\":1},{\"id\":13,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixam\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:6ab329fe798127c2\",\"hidden\":1},{\"id\":14,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixan\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:7a3930c3c91137e0\",\"hidden\":1},{\"id\":15,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixao\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:0c2d970445345886\",\"hidden\":1},{\"id\":16,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixap\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:38b85bd1004fa68c\",\"hidden\":1},{\"id\":17,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixaq\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:644128116b3b6eda\",\"hidden\":1},{\"id\":18,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixar\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:c6e9fc67b18d4847\",\"hidden\":1},{\"id\":19,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixas\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:5c028b653cf0d4e1\",\"hidden\":1},{\"id\":20,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixat\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:46d4252fcd9553a9\",\"hidden\":1},{\"id\":21,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixau\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:62a7c3978052af85\",\"hidden\":1},{\"id\":22,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixav\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:468a59aa28a0eb59\",\"hidden\":1},{\"id\":23,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixaw\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:4d5c47f326980853\",\"hidden\":1},{\"id\":24,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixax\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:9a0ba68b81a1ded0\",\"hidden\":1},{\"id\":25,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixay\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:58a84e372b065609\",\"hidden\":1},{\"id\":26,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixaz\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:f99c0916348cf9bd\",\"hidden\":1},{\"id\":27,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixba\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:988ae99bfb149df7\",\"hidden\":1},{\"id\":28,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbb\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:6fbe532637db5912\",\"hidden\":1},{\"id\":29,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbc\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:cb6a555462edbc70\",\"hidden\":1},{\"id\":30,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbd\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:b4c7fc6c04862207\",\"hidden\":1},{\"id\":31,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbe\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:2c6f7d3af674a268\",\"hidden\":1},{\"id\":32,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbf\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:5a6a6073d5a701a1\",\"hidden\":1},{\"id\":33,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbg\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:ca23db51acd4a4a0\",\"hidden\":1},{\"id\":34,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbh\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:6510f6004abb22d5\",\"hidden\":1},{\"id\":35,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbi\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:e474d7144bf7a3a6\",\"hidden\":1},{\"id\":36,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbj\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:7d8d59cc5592a241\",\"hidden\":1},{\"id\":37,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbk\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:87dfbf1f8af4240c\",\"hidden\":1},{\"id\":38,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbl\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:5756ad520960a5d8\",\"hidden\":1},{\"id\":39,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbm\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:30e942e77f306237\",\"hidden\":1},{\"id\":40,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbn\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:15e4859c527f2711\",\"hidden\":1},{\"id\":41,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbo\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:5e750188d53ac321\",\"hidden\":1},{\"id\":42,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbp\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:d70fd603fa64e75b\",\"hidden\":1},{\"id\":43,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbq\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:f71a0a3f72c2e187\",\"hidden\":1},{\"id\":44,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbr\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:bb3207613ecef432\",\"hidden\":1},{\"id\":45,\"t\":\"2025-04-14T12:00:00\",\"k\":\"labitem\",\"title\":\"Quixbs\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:044422ef502720a5\",\"hidden\":1},{\"id\":46,\"t\":\"2025-04-14T12:00:00\",\"k\":\"lab\",\"title\":\"45 lab results\",\"sub\":\"Quixaa, Quixab, Quixac, Quixad, Quixae, Quixaf, Quixag, Quixah, Quixai, Quixaj, Quixak, Quixal, Quixam, Quixan, Quixao, Quixap, Quixaq, Quixar, Quixas, \u2026\",\"key\":\"csv:labday:2025-04-14\",\"src\":\"CSV\"}],\"details\":{\"1\":{\"type\":\"result\",\"order\":\"Quixaa\",\"name\":\"Quixaa\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixaa\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"2\":{\"type\":\"result\",\"order\":\"Quixab\",\"name\":\"Quixab\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixab\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"3\":{\"type\":\"result\",\"order\":\"Quixac\",\"name\":\"Quixac\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixac\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"4\":{\"type\":\"result\",\"order\":\"Quixad\",\"name\":\"Quixad\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixad\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"5\":{\"type\":\"result\",\"order\":\"Quixae\",\"name\":\"Quixae\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixae\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"6\":{\"type\":\"result\",\"order\":\"Quixaf\",\"name\":\"Quixaf\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixaf\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"7\":{\"type\":\"result\",\"order\":\"Quixag\",\"name\":\"Quixag\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixag\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"8\":{\"type\":\"result\",\"order\":\"Quixah\",\"name\":\"Quixah\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixah\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"9\":{\"type\":\"result\",\"order\":\"Quixai\",\"name\":\"Quixai\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixai\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"10\":{\"type\":\"result\",\"order\":\"Quixaj\",\"name\":\"Quixaj\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixaj\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"11\":{\"type\":\"result\",\"order\":\"Quixak\",\"name\":\"Quixak\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixak\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"12\":{\"type\":\"result\",\"order\":\"Quixal\",\"name\":\"Quixal\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixal\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"13\":{\"type\":\"result\",\"order\":\"Quixam\",\"name\":\"Quixam\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixam\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"14\":{\"type\":\"result\",\"order\":\"Quixan\",\"name\":\"Quixan\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixan\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"15\":{\"type\":\"result\",\"order\":\"Quixao\",\"name\":\"Quixao\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixao\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"16\":{\"type\":\"result\",\"order\":\"Quixap\",\"name\":\"Quixap\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixap\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"17\":{\"type\":\"result\",\"order\":\"Quixaq\",\"name\":\"Quixaq\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixaq\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"18\":{\"type\":\"result\",\"order\":\"Quixar\",\"name\":\"Quixar\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixar\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"19\":{\"type\":\"result\",\"order\":\"Quixas\",\"name\":\"Quixas\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixas\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"20\":{\"type\":\"result\",\"order\":\"Quixat\",\"name\":\"Quixat\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixat\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"21\":{\"type\":\"result\",\"order\":\"Quixau\",\"name\":\"Quixau\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixau\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"22\":{\"type\":\"result\",\"order\":\"Quixav\",\"name\":\"Quixav\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixav\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"23\":{\"type\":\"result\",\"order\":\"Quixaw\",\"name\":\"Quixaw\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixaw\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"24\":{\"type\":\"result\",\"order\":\"Quixax\",\"name\":\"Quixax\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixax\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"25\":{\"type\":\"result\",\"order\":\"Quixay\",\"name\":\"Quixay\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixay\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"26\":{\"type\":\"result\",\"order\":\"Quixaz\",\"name\":\"Quixaz\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixaz\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"27\":{\"type\":\"result\",\"order\":\"Quixba\",\"name\":\"Quixba\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixba\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"28\":{\"type\":\"result\",\"order\":\"Quixbb\",\"name\":\"Quixbb\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbb\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"29\":{\"type\":\"result\",\"order\":\"Quixbc\",\"name\":\"Quixbc\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbc\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"30\":{\"type\":\"result\",\"order\":\"Quixbd\",\"name\":\"Quixbd\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbd\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"31\":{\"type\":\"result\",\"order\":\"Quixbe\",\"name\":\"Quixbe\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbe\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"32\":{\"type\":\"result\",\"order\":\"Quixbf\",\"name\":\"Quixbf\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbf\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"33\":{\"type\":\"result\",\"order\":\"Quixbg\",\"name\":\"Quixbg\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbg\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"34\":{\"type\":\"result\",\"order\":\"Quixbh\",\"name\":\"Quixbh\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbh\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"35\":{\"type\":\"result\",\"order\":\"Quixbi\",\"name\":\"Quixbi\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbi\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"36\":{\"type\":\"result\",\"order\":\"Quixbj\",\"name\":\"Quixbj\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbj\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"37\":{\"type\":\"result\",\"order\":\"Quixbk\",\"name\":\"Quixbk\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbk\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"38\":{\"type\":\"result\",\"order\":\"Quixbl\",\"name\":\"Quixbl\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbl\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"39\":{\"type\":\"result\",\"order\":\"Quixbm\",\"name\":\"Quixbm\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbm\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"40\":{\"type\":\"result\",\"order\":\"Quixbn\",\"name\":\"Quixbn\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbn\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"41\":{\"type\":\"result\",\"order\":\"Quixbo\",\"name\":\"Quixbo\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbo\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"42\":{\"type\":\"result\",\"order\":\"Quixbp\",\"name\":\"Quixbp\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbp\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"43\":{\"type\":\"result\",\"order\":\"Quixbq\",\"name\":\"Quixbq\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbq\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"44\":{\"type\":\"result\",\"order\":\"Quixbr\",\"name\":\"Quixbr\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbr\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"45\":{\"type\":\"result\",\"order\":\"Quixbs\",\"name\":\"Quixbs\",\"collected\":\"2025-04-14\",\"lab\":null,\"dx\":[],\"rows\":[[\"Quixbs\",\"3\",\"mmol/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"46\":{\"type\":\"labday\",\"ids\":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45]}},\"labs\":[{\"name\":\"Quixaa\",\"key\":\"csv:quixaa|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixab\",\"key\":\"csv:quixab|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixac\",\"key\":\"csv:quixac|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixad\",\"key\":\"csv:quixad|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixae\",\"key\":\"csv:quixae|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixaf\",\"key\":\"csv:quixaf|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixag\",\"key\":\"csv:quixag|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixah\",\"key\":\"csv:quixah|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixai\",\"key\":\"csv:quixai|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixaj\",\"key\":\"csv:quixaj|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixak\",\"key\":\"csv:quixak|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixal\",\"key\":\"csv:quixal|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixam\",\"key\":\"csv:quixam|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixan\",\"key\":\"csv:quixan|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixao\",\"key\":\"csv:quixao|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixap\",\"key\":\"csv:quixap|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixaq\",\"key\":\"csv:quixaq|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixar\",\"key\":\"csv:quixar|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixas\",\"key\":\"csv:quixas|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixat\",\"key\":\"csv:quixat|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixau\",\"key\":\"csv:quixau|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixav\",\"key\":\"csv:quixav|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixaw\",\"key\":\"csv:quixaw|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixax\",\"key\":\"csv:quixax|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixay\",\"key\":\"csv:quixay|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixaz\",\"key\":\"csv:quixaz|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixba\",\"key\":\"csv:quixba|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbb\",\"key\":\"csv:quixbb|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbc\",\"key\":\"csv:quixbc|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbd\",\"key\":\"csv:quixbd|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbe\",\"key\":\"csv:quixbe|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbf\",\"key\":\"csv:quixbf|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbg\",\"key\":\"csv:quixbg|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbh\",\"key\":\"csv:quixbh|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbi\",\"key\":\"csv:quixbi|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbj\",\"key\":\"csv:quixbj|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbk\",\"key\":\"csv:quixbk|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbl\",\"key\":\"csv:quixbl|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbm\",\"key\":\"csv:quixbm|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbn\",\"key\":\"csv:quixbn|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbo\",\"key\":\"csv:quixbo|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbp\",\"key\":\"csv:quixbp|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbq\",\"key\":\"csv:quixbq|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbr\",\"key\":\"csv:quixbr|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]},{\"name\":\"Quixbs\",\"key\":\"csv:quixbs|mmol/L\",\"unit\":\"mmol/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2025-04-14T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]}],\"costs\":[]},\"watch\":null,\"paths\":[\"b.csv\"],\"labs\":{\"listed\":[],\"auto\":{},\"ids\":{},\"targets\":[]},\"units\":{\"asked\":[{\"ref\":\"u:0\",\"of\":[0],\"kind\":\"chart\",\"test\":\"Quixaa\",\"name\":\"Quixaa\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixaa (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:1\",\"of\":[1],\"kind\":\"chart\",\"test\":\"Quixab\",\"name\":\"Quixab\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixab (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:2\",\"of\":[2],\"kind\":\"chart\",\"test\":\"Quixac\",\"name\":\"Quixac\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixac (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:3\",\"of\":[3],\"kind\":\"chart\",\"test\":\"Quixad\",\"name\":\"Quixad\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixad (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:4\",\"of\":[4],\"kind\":\"chart\",\"test\":\"Quixae\",\"name\":\"Quixae\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixae (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:5\",\"of\":[5],\"kind\":\"chart\",\"test\":\"Quixaf\",\"name\":\"Quixaf\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixaf (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:6\",\"of\":[6],\"kind\":\"chart\",\"test\":\"Quixag\",\"name\":\"Quixag\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixag (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:7\",\"of\":[7],\"kind\":\"chart\",\"test\":\"Quixah\",\"name\":\"Quixah\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixah (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:8\",\"of\":[8],\"kind\":\"chart\",\"test\":\"Quixai\",\"name\":\"Quixai\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixai (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:9\",\"of\":[9],\"kind\":\"chart\",\"test\":\"Quixaj\",\"name\":\"Quixaj\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixaj (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:10\",\"of\":[10],\"kind\":\"chart\",\"test\":\"Quixak\",\"name\":\"Quixak\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixak (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:11\",\"of\":[11],\"kind\":\"chart\",\"test\":\"Quixal\",\"name\":\"Quixal\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixal (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:12\",\"of\":[12],\"kind\":\"chart\",\"test\":\"Quixam\",\"name\":\"Quixam\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixam (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:13\",\"of\":[13],\"kind\":\"chart\",\"test\":\"Quixan\",\"name\":\"Quixan\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixan (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:14\",\"of\":[14],\"kind\":\"chart\",\"test\":\"Quixao\",\"name\":\"Quixao\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixao (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:15\",\"of\":[15],\"kind\":\"chart\",\"test\":\"Quixap\",\"name\":\"Quixap\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixap (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:16\",\"of\":[16],\"kind\":\"chart\",\"test\":\"Quixaq\",\"name\":\"Quixaq\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixaq (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:17\",\"of\":[17],\"kind\":\"chart\",\"test\":\"Quixar\",\"name\":\"Quixar\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixar (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:18\",\"of\":[18],\"kind\":\"chart\",\"test\":\"Quixas\",\"name\":\"Quixas\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixas (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:19\",\"of\":[19],\"kind\":\"chart\",\"test\":\"Quixat\",\"name\":\"Quixat\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixat (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:20\",\"of\":[20],\"kind\":\"chart\",\"test\":\"Quixau\",\"name\":\"Quixau\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixau (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:21\",\"of\":[21],\"kind\":\"chart\",\"test\":\"Quixav\",\"name\":\"Quixav\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixav (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:22\",\"of\":[22],\"kind\":\"chart\",\"test\":\"Quixaw\",\"name\":\"Quixaw\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixaw (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:23\",\"of\":[23],\"kind\":\"chart\",\"test\":\"Quixax\",\"name\":\"Quixax\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixax (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:24\",\"of\":[24],\"kind\":\"chart\",\"test\":\"Quixay\",\"name\":\"Quixay\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixay (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:25\",\"of\":[25],\"kind\":\"chart\",\"test\":\"Quixaz\",\"name\":\"Quixaz\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixaz (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:26\",\"of\":[26],\"kind\":\"chart\",\"test\":\"Quixba\",\"name\":\"Quixba\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixba (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:27\",\"of\":[27],\"kind\":\"chart\",\"test\":\"Quixbb\",\"name\":\"Quixbb\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbb (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:28\",\"of\":[28],\"kind\":\"chart\",\"test\":\"Quixbc\",\"name\":\"Quixbc\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbc (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:29\",\"of\":[29],\"kind\":\"chart\",\"test\":\"Quixbd\",\"name\":\"Quixbd\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbd (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:30\",\"of\":[30],\"kind\":\"chart\",\"test\":\"Quixbe\",\"name\":\"Quixbe\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbe (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:31\",\"of\":[31],\"kind\":\"chart\",\"test\":\"Quixbf\",\"name\":\"Quixbf\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbf (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:32\",\"of\":[32],\"kind\":\"chart\",\"test\":\"Quixbg\",\"name\":\"Quixbg\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbg (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:33\",\"of\":[33],\"kind\":\"chart\",\"test\":\"Quixbh\",\"name\":\"Quixbh\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbh (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:34\",\"of\":[34],\"kind\":\"chart\",\"test\":\"Quixbi\",\"name\":\"Quixbi\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbi (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:35\",\"of\":[35],\"kind\":\"chart\",\"test\":\"Quixbj\",\"name\":\"Quixbj\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbj (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:36\",\"of\":[36],\"kind\":\"chart\",\"test\":\"Quixbk\",\"name\":\"Quixbk\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbk (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:37\",\"of\":[37],\"kind\":\"chart\",\"test\":\"Quixbl\",\"name\":\"Quixbl\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbl (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:38\",\"of\":[38],\"kind\":\"chart\",\"test\":\"Quixbm\",\"name\":\"Quixbm\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbm (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:39\",\"of\":[39],\"kind\":\"chart\",\"test\":\"Quixbn\",\"name\":\"Quixbn\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbn (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:40\",\"of\":[40],\"kind\":\"chart\",\"test\":\"Quixbo\",\"name\":\"Quixbo\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbo (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:41\",\"of\":[41],\"kind\":\"chart\",\"test\":\"Quixbp\",\"name\":\"Quixbp\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbp (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:42\",\"of\":[42],\"kind\":\"chart\",\"test\":\"Quixbq\",\"name\":\"Quixbq\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbq (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:43\",\"of\":[43],\"kind\":\"chart\",\"test\":\"Quixbr\",\"name\":\"Quixbr\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbr (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false},{\"ref\":\"u:44\",\"of\":[44],\"kind\":\"chart\",\"test\":\"Quixbs\",\"name\":\"Quixbs\",\"unit\":\"mmol/L\",\"to_unit\":\"ng/mL\",\"loinc\":null,\"n\":1,\"exact\":false,\"sure\":false,\"may_alias\":false,\"targets\":[],\"apart\":\"Quixbs (mmol/L)\",\"new_chart\":false,\"renames\":false,\"moves\":false}],\"ids\":[]},\"choice\":null}"
+  },
+  {
+   "path": "profiles/2/previews/2",
+   "sealed": true,
+   "text": "{\"importer\":\"sanguity\",\"data\":{\"events\":[{\"id\":1,\"t\":\"2026-01-06T10:00:00\",\"k\":\"visit\",\"title\":\"Eye exam\",\"key\":\"fict:visit:1\"}],\"details\":{},\"labs\":[],\"costs\":[],\"corrections\":{},\"journal\":[{\"id\":1,\"kind\":\"note\",\"t\":\"2026-01-01T10:00\",\"title\":\"Kept\",\"note\":\"Fictional\",\"by\":\"r\",\"at\":1770000000}]},\"watch\":null,\"paths\":[\"README.txt\",\"data.json\",\"settings.json\"],\"labs\":{\"listed\":[],\"auto\":{},\"ids\":{},\"targets\":[]},\"units\":{\"asked\":[],\"ids\":[]},\"choice\":null,\"about\":{\"values\":{\"labNicknames\":{\"Quixotin\":\"Qx\",\"Plumbine\":\"Pb\"},\"ranges.overrides\":[{\"lab\":\"Quixotin\",\"unit\":\"ng/mL\",\"sex\":\"female\",\"ageFrom\":18,\"ageTo\":null,\"low\":1,\"high\":20}],\"person.birthDate\":\"2025-03-14\",\"person.sex\":\"female\"},\"units\":null,\"left\":[],\"unknown\":1},\"people\":[{\"name\":\"\",\"born\":\"2025-03-14\"}]}"
+  },
+  {
+   "path": "profiles/3/uploads/11/4290c99c0bf9ac3e5e8f11bb2a885b26",
+   "sealed": true,
+   "bytes": 64,
+   "sha256": "9fbf8e264f13cd6231a4e8a625c6f59f963c22c0b751d14a838b71254bbbefc1"
+  },
+  {
+   "path": "profiles/3/uploads/11/f2ccd03b6b74050de336abb210ef4b25",
+   "sealed": true,
+   "bytes": 880,
+   "sha256": "1700e2af44bce6e74073c0a226de7d21781e51630a31944ef356a9daa6922ee2"
+  },
+  {
+   "path": "profiles/1/uploads/1/be0f0a881305a31cf11b0e42531f32fa",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/1/uploads/1/62bc9ce0e15247f4546fcddae6454af2",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 1, \"t\": \"2026-01-06T10:00:00\", \"k\": \"visit\", \"title\": \"Eye exam\", \"key\": \"fict:visit:1\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}, \"journal\": [{\"id\": 1, \"kind\": \"note\", \"t\": \"2026-01-01T10:00\", \"title\": \"Kept\", \"note\": \"Fictional\", \"by\": \"r\", \"at\": 1770000000}]}"
+  },
+  {
+   "path": "profiles/1/uploads/1/26718ee98420a4bb658b1ae13a5f31d5",
+   "sealed": true,
+   "text": "{\"_format\": \"sanguity-settings/3\", \"person\": {\"birthDate\": \"2025-03-14\", \"sex\": \"female\"}, \"units\": {\"lab\": \"si\"}, \"labNicknames\": {\"Quixotin\": \"Qx\", \"Plumbine\": \"Pb\"}, \"ranges\": {\"overrides\": [{\"lab\": \"Quixotin\", \"unit\": \"ng/mL\", \"sex\": \"female\", \"ageFrom\": 18, \"ageTo\": null, \"low\": 1, \"high\": 20}]}}"
+  },
+  {
+   "path": "profiles/2/uploads/2/6db23d5a54984441b9eb82167b57ad21",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/2/uploads/2/4e0c8622917abd89e4e2002a2b11689c",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 1, \"t\": \"2026-01-06T10:00:00\", \"k\": \"visit\", \"title\": \"Eye exam\", \"key\": \"fict:visit:1\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}, \"journal\": [{\"id\": 1, \"kind\": \"note\", \"t\": \"2026-01-01T10:00\", \"title\": \"Kept\", \"note\": \"Fictional\", \"by\": \"r\", \"at\": 1770000000}]}"
+  },
+  {
+   "path": "profiles/2/uploads/2/e1ec6857e9db004fda03408520fab27f",
+   "sealed": true,
+   "text": "{\"_format\": \"sanguity-settings/3\", \"person\": {\"birthDate\": \"2025-03-14\", \"sex\": \"female\"}, \"units\": {\"lab\": \"si\"}, \"labNicknames\": {\"Quixotin\": \"Qx\", \"Plumbine\": \"Pb\"}, \"ranges\": {\"overrides\": [{\"lab\": \"Quixotin\", \"unit\": \"ng/mL\", \"sex\": \"female\", \"ageFrom\": 18, \"ageTo\": null, \"low\": 1, \"high\": 20}]}}"
+  },
+  {
+   "path": "profiles/3/uploads/3/dd8b32ec86f0fd7a74dd4b0a4e3c8963",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2026-03-02,Hemoglobin,13,g/dL,\n2026-03-02,Glucose,90,mg/dL,\n2026-03-02,TSH,2,mIU/L,\n2026-03-02,Quorvelin,5,ng/mL,\n2026-03-02,Zorblax,5,ng/mL,\n"
+  },
+  {
+   "path": "profiles/3/uploads/5/5b7f2589b627295bbd9edf1c271fe992",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2026-04-02,HGB,13,g/dL,\n2026-04-02,Hgb,130,g/L,\n2026-04-02,Fasting Glucose,90,mg/dL,\n2026-04-02,Thyroid Stimulating Hormone,2,mIU/L,\n2026-04-02,Quorvelin Level,5,pmol/L,\n"
+  },
+  {
+   "path": "profiles/4/uploads/6/1ca8b83f9cc114ca95a44f5bdd9c51a6",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2025-03-14,Quixotin Level,12,ng/mL,\n2025-03-14,Quixotin Serum,12,ng/mL,\n"
+  },
+  {
+   "path": "profiles/4/uploads/7/abdd503bb02a377ab5e1bc2ec05d718d",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2025-04-14,Quixotin,13,ng/mL,\n"
+  },
+  {
+   "path": "profiles/4/uploads/8/a4a7cb824a7e1401d5df6cc456db51b5",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2025-05-14,Quixotin,13,ng/mL,\n"
+  },
+  {
+   "path": "profiles/4/uploads/9/553bece1cdb5c2f3d9974cce627110eb",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2025-06-14,Quixotin,13,ng/mL,\n"
+  },
+  {
+   "path": "profiles/5/uploads/10/1b26f733c06df6a70c9ac14b706ac2e5",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2025-03-14,Hepatitis C Antibody,0.1,s/co,\n2025-04-14,HEPATITIS C ANTIBODY,0.2,s/co,\n2025-05-14,Hepatitis C Ab,0.3,s/co,\n"
+  },
+  {
+   "path": "profiles/3/uploads/11/8f9d1c45a92fd8e42b1eb3909159cf27",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2026-05-02,TSH,3,mIU/L,\n"
+  },
+  {
+   "path": "profiles/6/uploads/12/2c66fcf2a970f9f6181600298011e201",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2025-03-14,Quixaa,12,ng/mL,\n2025-03-14,Quixab,12,ng/mL,\n2025-03-14,Quixac,12,ng/mL,\n2025-03-14,Quixad,12,ng/mL,\n2025-03-14,Quixae,12,ng/mL,\n2025-03-14,Quixaf,12,ng/mL,\n2025-03-14,Quixag,12,ng/mL,\n2025-03-14,Quixah,12,ng/mL,\n2025-03-14,Quixai,12,ng/mL,\n2025-03-14,Quixaj,12,ng/mL,\n2025-03-14,Quixak,12,ng/mL,\n2025-03-14,Quixal,12,ng/mL,\n2025-03-14,Quixam,12,ng/mL,\n2025-03-14,Quixan,12,ng/mL,\n2025-03-14,Quixao,12,ng/mL,\n2025-03-14,Quixap,12,ng/mL,\n2025-03-14,Quixaq,12,ng/mL,\n2025-03-14,Quixar,12,ng/mL,\n2025-03-14,Quixas,12,ng/mL,\n2025-03-14,Quixat,12,ng/mL,\n2025-03-14,Quixau,12,ng/mL,\n2025-03-14,Quixav,12,ng/mL,\n2025-03-14,Quixaw,12,ng/mL,\n2025-03-14,Quixax,12,ng/mL,\n2025-03-14,Quixay,12,ng/mL,\n2025-03-14,Quixaz,12,ng/mL,\n2025-03-14,Quixba,12,ng/mL,\n2025-03-14,Quixbb,12,ng/mL,\n2025-03-14,Quixbc,12,ng/mL,\n2025-03-14,Quixbd,12,ng/mL,\n2025-03-14,Quixbe,12,ng/mL,\n2025-03-14,Quixbf,12,ng/mL,\n2025-03-14,Quixbg,12,ng/mL,\n2025-03-14,Quixbh,12,ng/mL,\n2025-03-14,Quixbi,12,ng/mL,\n2025-03-14,Quixbj,12,ng/mL,\n2025-03-14,Quixbk,12,ng/mL,\n2025-03-14,Quixbl,12,ng/mL,\n2025-03-14,Quixbm,12,ng/mL,\n2025-03-14,Quixbn,12,ng/mL,\n2025-03-14,Quixbo,12,ng/mL,\n2025-03-14,Quixbp,12,ng/mL,\n2025-03-14,Quixbq,12,ng/mL,\n2025-03-14,Quixbr,12,ng/mL,\n2025-03-14,Quixbs,12,ng/mL,\n"
+  },
+  {
+   "path": "profiles/6/uploads/13/8e21a11b99781ea3f35e4f2e445d6059",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2025-04-14,Quixaa,3,mmol/L,\n2025-04-14,Quixab,3,mmol/L,\n2025-04-14,Quixac,3,mmol/L,\n2025-04-14,Quixad,3,mmol/L,\n2025-04-14,Quixae,3,mmol/L,\n2025-04-14,Quixaf,3,mmol/L,\n2025-04-14,Quixag,3,mmol/L,\n2025-04-14,Quixah,3,mmol/L,\n2025-04-14,Quixai,3,mmol/L,\n2025-04-14,Quixaj,3,mmol/L,\n2025-04-14,Quixak,3,mmol/L,\n2025-04-14,Quixal,3,mmol/L,\n2025-04-14,Quixam,3,mmol/L,\n2025-04-14,Quixan,3,mmol/L,\n2025-04-14,Quixao,3,mmol/L,\n2025-04-14,Quixap,3,mmol/L,\n2025-04-14,Quixaq,3,mmol/L,\n2025-04-14,Quixar,3,mmol/L,\n2025-04-14,Quixas,3,mmol/L,\n2025-04-14,Quixat,3,mmol/L,\n2025-04-14,Quixau,3,mmol/L,\n2025-04-14,Quixav,3,mmol/L,\n2025-04-14,Quixaw,3,mmol/L,\n2025-04-14,Quixax,3,mmol/L,\n2025-04-14,Quixay,3,mmol/L,\n2025-04-14,Quixaz,3,mmol/L,\n2025-04-14,Quixba,3,mmol/L,\n2025-04-14,Quixbb,3,mmol/L,\n2025-04-14,Quixbc,3,mmol/L,\n2025-04-14,Quixbd,3,mmol/L,\n2025-04-14,Quixbe,3,mmol/L,\n2025-04-14,Quixbf,3,mmol/L,\n2025-04-14,Quixbg,3,mmol/L,\n2025-04-14,Quixbh,3,mmol/L,\n2025-04-14,Quixbi,3,mmol/L,\n2025-04-14,Quixbj,3,mmol/L,\n2025-04-14,Quixbk,3,mmol/L,\n2025-04-14,Quixbl,3,mmol/L,\n2025-04-14,Quixbm,3,mmol/L,\n2025-04-14,Quixbn,3,mmol/L,\n2025-04-14,Quixbo,3,mmol/L,\n2025-04-14,Quixbp,3,mmol/L,\n2025-04-14,Quixbq,3,mmol/L,\n2025-04-14,Quixbr,3,mmol/L,\n2025-04-14,Quixbs,3,mmol/L,\n"
+  },
+  {
+   "path": "profiles/3/previews/11",
+   "sealed": true,
+   "text": "{\"importer\":\"csv\",\"data\":{\"events\":[{\"id\":1,\"t\":\"2026-05-02T12:00:00\",\"k\":\"labitem\",\"title\":\"TSH\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:a89dda60c3b9db91\",\"hidden\":1},{\"id\":2,\"t\":\"2026-05-02T12:00:00\",\"k\":\"lab\",\"title\":\"1 lab result\",\"sub\":\"TSH\",\"key\":\"csv:labday:2026-05-02\",\"src\":\"CSV\"}],\"details\":{\"1\":{\"type\":\"result\",\"order\":\"TSH\",\"name\":\"TSH\",\"collected\":\"2026-05-02\",\"lab\":null,\"dx\":[],\"rows\":[[\"TSH\",\"3\",\"mIU/L\",\"\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"2\":{\"type\":\"labday\",\"ids\":[1]}},\"labs\":[{\"name\":\"TSH\",\"key\":\"loinc:3016-3\",\"unit\":\"mIU/L\",\"panel\":\"\",\"n\":1,\"pts\":[[\"2026-05-02T12:00:00\",3,null,null,\"\",\"3\",\"CSV\"]],\"txt\":[]}],\"costs\":[]},\"watch\":null,\"paths\":[\"c.csv\",\"letter.pdf\",\"picture.png\"],\"labs\":{\"listed\":[],\"auto\":{},\"ids\":{},\"targets\":[]},\"units\":{\"asked\":[],\"ids\":[]},\"choice\":null,\"unread_files\":[\"letter.pdf\",\"picture.png\"],\"keepable\":[\"picture.png\",\"letter.pdf\"],\"left_out\":[\"4290c99c0bf9ac3e5e8f11bb2a885b26\",\"f2ccd03b6b74050de336abb210ef4b25\"]}"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

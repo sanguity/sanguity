@@ -1,0 +1,57 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-10-11 8.15",
+    "CRP",
+    "7.0",
+    "ng/mL",
+    "a, b; c"
+   ],
+   [
+    "5/1/2001",
+    "Platelet Count",
+    "1O.2",
+    "x10^3/uL",
+    "normal"
+   ],
+   [
+    "28-Oct-02 8:15 PM",
+    "Sodium",
+    "4",
+    "mL/min/1.73 m2",
+    "normal"
+   ],
+   [
+    "28-Oct-02 8:15 PM",
+    "Sodium",
+    "4",
+    "mL/min/1.73 m2",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

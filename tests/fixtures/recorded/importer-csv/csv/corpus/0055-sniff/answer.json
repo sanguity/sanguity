@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "20001028",
+    "HGB",
+    "0,500",
+    "ng/mL",
+    ""
+   ],
+   [
+    "2001-08-04",
+    "Zorb",
+    "5.2 mg/dL",
+    "mm/hr",
+    ""
+   ],
+   [
+    "2001-08-04",
+    "Zorb",
+    "5.2 mg/dL",
+    "mm/hr",
+    ""
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "2003-06-04",
+    "Kalium",
+    "7.0",
+    "pg",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,396 @@
+{
+ "imports": {
+  "1": {
+   "label": "Lab results spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "csv",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2025-03-14T12:00:00",
+   "k": "labitem",
+   "title": "Hemoglobin",
+   "sub": "CBC",
+   "key": "csv:h:f65c1b41f6ded00c",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2025-03-14T12:00:00",
+   "k": "labitem",
+   "title": "Platelet Count",
+   "sub": "CBC",
+   "key": "csv:h:88bb13f4e55b48c4",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "t": "2025-03-14T12:00:00",
+   "k": "labitem",
+   "title": "HDL Cholesterol",
+   "sub": "Lipid Panel",
+   "key": "csv:h:90148e370c04cb02",
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 4,
+   "t": "2025-03-14T12:00:00",
+   "k": "labitem",
+   "title": "LDL Cholesterol",
+   "sub": "Lipid Panel",
+   "key": "csv:h:be1a93ee6f955c50",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 5,
+   "t": "2025-03-14T12:00:00",
+   "k": "labitem",
+   "title": "Urine Protein",
+   "sub": "Urinalysis",
+   "key": "csv:h:8869fbf83e97fcaa",
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 6,
+   "t": "2025-03-14T12:00:00",
+   "k": "lab",
+   "title": "5 lab results",
+   "sub": "CBC, Lipid Panel, Urinalysis",
+   "key": "csv:labday:2025-03-14",
+   "abn": 3,
+   "src": "CSV",
+   "imp": 1
+  },
+  {
+   "id": 7,
+   "t": "2025-04-02T12:00:00",
+   "k": "labitem",
+   "title": "Hemoglobin",
+   "sub": "CBC",
+   "key": "csv:h:7cafbd3ee882051d",
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 8,
+   "t": "2025-04-02T12:00:00",
+   "k": "labitem",
+   "title": "CRP",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:c5dcc9c1b9b9aded",
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 9,
+   "t": "2025-04-02T12:00:00",
+   "k": "lab",
+   "title": "2 lab results",
+   "sub": "CBC, CRP",
+   "key": "csv:labday:2025-04-02",
+   "src": "CSV",
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "result",
+   "order": "CBC",
+   "name": "Hemoglobin",
+   "collected": "2025-03-14",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin",
+     "12.9",
+     "g/dL",
+     "13.5 - 17.5",
+     "L"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "2": {
+   "type": "result",
+   "order": "CBC",
+   "name": "Platelet Count",
+   "collected": "2025-03-14",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Platelet Count",
+     "1,200",
+     "K/uL",
+     "150-400",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "3": {
+   "type": "result",
+   "order": "Lipid Panel",
+   "name": "HDL Cholesterol",
+   "collected": "2025-03-14",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "HDL Cholesterol",
+     "72",
+     "mg/dL",
+     ">40",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "4": {
+   "type": "result",
+   "order": "Lipid Panel",
+   "name": "LDL Cholesterol",
+   "collected": "2025-03-14",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "LDL Cholesterol",
+     "131",
+     "mg/dL",
+     "<100",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "5": {
+   "type": "result",
+   "order": "Urinalysis",
+   "name": "Urine Protein",
+   "collected": "2025-03-14",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Urine Protein",
+     "Negative",
+     "",
+     "Negative",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "6": {
+   "type": "labday",
+   "ids": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "7": {
+   "type": "result",
+   "order": "CBC",
+   "name": "Hemoglobin",
+   "collected": "2025-04-02",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Hemoglobin",
+     "13.8",
+     "g/dL",
+     "13.5 - 17.5",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "8": {
+   "type": "result",
+   "order": "CRP",
+   "name": "CRP",
+   "collected": "2025-04-02",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "CRP",
+     "<5",
+     "mg/L",
+     "<10",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV"
+  },
+  "9": {
+   "type": "labday",
+   "ids": [
+    7,
+    8
+   ]
+  }
+ },
+ "labs": [
+  {
+   "name": "Hemoglobin",
+   "key": "loinc:718-7",
+   "unit": "g/dL",
+   "panel": "CBC",
+   "n": 2,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-03-14T12:00:00",
+     12.9,
+     13.5,
+     17.5,
+     "L",
+     "12.9",
+     "CSV"
+    ],
+    [
+     "2025-04-02T12:00:00",
+     13.8,
+     13.5,
+     17.5,
+     "",
+     "13.8",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "CRP",
+   "key": "loinc:1988-5",
+   "unit": "mg/L",
+   "panel": "",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-04-02T12:00:00",
+     5,
+     null,
+     10,
+     "",
+     "<5",
+     "CSV",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "HDL Cholesterol",
+   "key": "loinc:2085-9",
+   "unit": "mg/dL",
+   "panel": "Lipid Panel",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-03-14T12:00:00",
+     72,
+     40,
+     null,
+     "",
+     "72",
+     "CSV",
+     ">"
+    ]
+   ]
+  },
+  {
+   "name": "LDL Cholesterol",
+   "key": "loinc:13457-7",
+   "unit": "mg/dL",
+   "panel": "Lipid Panel",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-03-14T12:00:00",
+     131,
+     null,
+     100,
+     "H",
+     "131",
+     "CSV",
+     "<"
+    ]
+   ]
+  },
+  {
+   "name": "Platelet Count",
+   "key": "loinc:777-3",
+   "unit": "K/uL",
+   "panel": "CBC",
+   "n": 1,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-03-14T12:00:00",
+     1200,
+     150,
+     400,
+     "H",
+     "1,200",
+     "CSV"
+    ]
+   ]
+  },
+  {
+   "name": "Urine Protein",
+   "key": "csv:urine protein|",
+   "unit": "",
+   "panel": "Urinalysis",
+   "n": 0,
+   "txt": [
+    [
+     "2025-03-14T12:00:00",
+     "Negative"
+    ]
+   ],
+   "imp": 1,
+   "pts": []
+  }
+ ],
+ "costs": []
+}

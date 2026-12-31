@@ -1,0 +1,763 @@
+{
+ "built": "2026-11-01T00:00:00+00:00",
+ "source": "made up",
+ "imports": {
+  "1": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744000,
+   "synced": null
+  },
+  "2": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744060,
+   "synced": null
+  },
+  "3": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744120,
+   "synced": null
+  },
+  "4": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744180,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [
+  {
+   "key": "here:0",
+   "name": "Value kept",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:1",
+   "name": "Value other",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-06T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:2",
+   "name": "Minutes fifteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-07T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:3",
+   "name": "Minutes sixteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-08T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:4",
+   "name": "Offsets fifteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-09T09:00:00-05:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:5",
+   "name": "Offsets sixteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-10T09:00:00-05:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:6",
+   "name": "Comparator same",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-11T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "<5"
+    ]
+   ]
+  },
+  {
+   "key": "here:7",
+   "name": "Comparator other",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-12T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "<5"
+    ]
+   ]
+  },
+  {
+   "key": "here:8",
+   "name": "Noon",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-13T12:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:9",
+   "name": "Midnight",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-14T00:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:10",
+   "name": "Noon passed",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-18T12:01:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:11",
+   "name": "Linked",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-15T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:12",
+   "name": "Decided not",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-16T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:13",
+   "name": "Undecided",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-01-17T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:c0",
+   "name": "Coded one",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "1111-1",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:c1",
+   "name": "Coded two",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "2222-2",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-02-02T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "here:f0",
+   "name": "Factor exact",
+   "unit": "g/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-01T09:00:00",
+     12.1,
+     null,
+     null,
+     "",
+     "12.1"
+    ]
+   ]
+  },
+  {
+   "key": "here:f1",
+   "name": "Factor off",
+   "unit": "g/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 1,
+   "pts": [
+    [
+     "2026-03-02T09:00:00",
+     12.1,
+     null,
+     null,
+     "",
+     "12.1"
+    ]
+   ]
+  },
+  {
+   "key": "there:0",
+   "name": "Value kept",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:1",
+   "name": "Value other",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-06T09:00:00",
+     11.0,
+     null,
+     null,
+     "",
+     "11"
+    ]
+   ]
+  },
+  {
+   "key": "there:2",
+   "name": "Minutes fifteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-07T09:15:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:3",
+   "name": "Minutes sixteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-08T09:16:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:4",
+   "name": "Offsets fifteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-09T14:15:00+00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:5",
+   "name": "Offsets sixteen",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-10T14:16:00+00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:6",
+   "name": "Comparator same",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-11T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "<5"
+    ]
+   ]
+  },
+  {
+   "key": "there:7",
+   "name": "Comparator other",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-12T09:00:00",
+     5.0,
+     null,
+     null,
+     "",
+     "5"
+    ]
+   ]
+  },
+  {
+   "key": "there:8",
+   "name": "Noon",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-13T16:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:9",
+   "name": "Midnight",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-14T16:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:10",
+   "name": "Noon passed",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-18T16:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:11",
+   "name": "Linked",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-15T09:15:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:12",
+   "name": "Decided not",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-16T09:15:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:13",
+   "name": "Undecided",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-01-17T09:15:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:c0",
+   "name": "Coded one elsewhere",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "1111-1",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-01T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:c1",
+   "name": "Coded two",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "loinc": "3333-3",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-02-02T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:f0",
+   "name": "Factor exact",
+   "unit": "g/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-03-01T09:00:00",
+     121.0,
+     null,
+     null,
+     "",
+     "121"
+    ]
+   ]
+  },
+  {
+   "key": "there:f1",
+   "name": "Factor off",
+   "unit": "g/L",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 2,
+   "pts": [
+    [
+     "2026-03-02T09:00:00",
+     122.0,
+     null,
+     null,
+     "",
+     "122"
+    ]
+   ]
+  },
+  {
+   "key": "third:0",
+   "name": "Linked",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-01-15T09:30:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "third:1",
+   "name": "Decided not",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-01-16T09:30:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "third:2",
+   "name": "Undecided",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 3,
+   "pts": [
+    [
+     "2026-01-17T09:30:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  },
+  {
+   "key": "there:0",
+   "name": "Value kept",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "n": 1,
+   "imp": 4,
+   "pts": [
+    [
+     "2026-01-05T09:00:00",
+     10.0,
+     null,
+     null,
+     "",
+     "10"
+    ]
+   ]
+  }
+ ],
+ "costs": []
+}

@@ -1,0 +1,30 @@
+{
+ "weird.csv": {
+  "headers": [
+   "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+   "Lab test",
+   "Number"
+  ],
+  "lookup_headers": [
+   "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+   "Lab test",
+   "Number"
+  ],
+  "files": {
+   "weird.csv": 0
+  },
+  "sample": [
+   [
+    "=cmd|' /C calc'!A0 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "Hemoglobin",
+    "14.2"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ }
+}

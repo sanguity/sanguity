@@ -1,0 +1,57 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Apr 11th 2000",
+    "HGB",
+    "1,250",
+    "high",
+    "normal"
+   ],
+   [
+    "",
+    "Zorb",
+    "4.1",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "2002-09-11",
+    "",
+    "4,1",
+    "",
+    "two lines"
+   ],
+   [
+    "2003-07-28",
+    "",
+    "4.1",
+    "normal",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

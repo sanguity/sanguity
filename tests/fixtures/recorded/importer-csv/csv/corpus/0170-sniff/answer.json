@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-06-13 14:05+01:00",
+    "HGB",
+    "4,1",
+    "high",
+    "a, b; c"
+   ],
+   [
+    "",
+    "Sodium",
+    "Positive",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "Dec 1",
+    "2002",
+    "Kalium",
+    "",
+    "min"
+   ],
+   [
+    "2003-11-04",
+    "Hemoglobin",
+    "1",
+    "250",
+    "high"
+   ],
+   [
+    "2004-08-11",
+    "Hemoglobin",
+    "Positive",
+    "normal",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

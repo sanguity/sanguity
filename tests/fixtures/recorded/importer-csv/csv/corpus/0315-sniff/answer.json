@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "12.08.2000 08:30",
+    "Sodium",
+    "<5",
+    "mm/hr",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "12.03.2001 8.15",
+    "",
+    "4",
+    "\u00b5mol/L",
+    "a, b; c"
+   ],
+   [
+    "2002-11-11 x",
+    "Sodium",
+    "7.0",
+    "g/dL",
+    ""
+   ],
+   [
+    "2003-09-28 14h30",
+    "",
+    "18,1 g/dL H",
+    "g/dL",
+    "two lines"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

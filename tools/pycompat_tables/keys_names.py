@@ -52,7 +52,7 @@ def _spreadsheet(text):
 
 def from_fixtures():
     for folder, folders, files in os.walk(os.path.join(ROOT, "tests", "fixtures")):
-        folders.sort()
+        folders[:] = sorted(f for f in folders if f != "recorded")   # what the server answered, not names to try
         for name in sorted(files):   # not the FHIR schema, which holds no record
             path, end = os.path.join(folder, name), os.path.splitext(name)[1]
             if end not in (".json", ".ndjson", ".xml", ".csv", ".tsv", ".txt") or name.endswith(".schema.subset.json"):

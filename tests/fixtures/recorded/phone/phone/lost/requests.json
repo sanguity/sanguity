@@ -1,0 +1,250 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Lost"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1
+  },
+  "reminders": {
+   "reminders": [],
+   "due": [],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "RGF0ZSxUZXN0LFJlc3VsdCxVbml0LFJhbmdlCjIwMjYtMTAtMDIsRmVycml0aW4sNDEsbmcvbUwsMjAtMjAwCg=="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "a.csv"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Lab results spreadsheet",
+   "from": "2026-10-02",
+   "to": "2026-10-02",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Ferritin",
+       "value": "41 ng/mL",
+       "day": "2026-10-02",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 1 record",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "130fe02ed33b7b970d265fb2fe937310"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/add",
+  "body": {
+   "mark": "130fe02ed33b7b970d265fb2fe937310"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Lab results spreadsheet",
+   "from": "2026-10-02",
+   "to": "2026-10-02",
+   "headline": "1 new record",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Ferritin",
+       "value": "41 ng/mL",
+       "day": "2026-10-02",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "e54a6ace53dca67d15cc5b56d4b23226"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Lab results spreadsheet",
+   "from": null,
+   "to": null,
+   "headline": "1 record added",
+   "already": null,
+   "groups": [],
+   "later": null,
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 1,
+   "keep": null,
+   "mark": "1f2732759df80d5a3ac9c77a1bdbcc11"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "rows": {
+   "jobs": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/export",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "path": "export/sanguity-lost-20261211.zip",
+   "name": "sanguity-lost-20261211.zip",
+   "said": null
+  },
+  "handed": {
+   "entries": [
+    [
+     "data.json",
+     "{\"imports\":{\"1\":{\"label\":\"Lab results spreadsheet\",\"origin\":\"upload\",\"format\":\"csv\",\"at\":1797008580,\"synced\":null}},\"events\":[{\"id\":1,\"t\":\"2026-10-02T12:00:00\",\"k\":\"labitem\",\"title\":\"Ferritin\",\"sub\":\"Imported spreadsheet\",\"key\":\"csv:h:7c2a17f1c8b98808\",\"hidden\":1,\"imp\":1},{\"id\":2,\"t\":\"2026-10-02T12:00:00\",\"k\":\"lab\",\"title\":\"1 lab result\",\"sub\":\"Ferritin\",\"key\":\"csv:labday:2026-10-02\",\"src\":\"CSV\",\"imp\":1}],\"details\":{\"1\":{\"type\":\"result\",\"order\":\"Ferritin\",\"name\":\"Ferritin\",\"collected\":\"2026-10-02\",\"lab\":null,\"dx\":[],\"rows\":[[\"Ferritin\",\"41\",\"ng/mL\",\"20-200\",\"\"]],\"report\":[],\"comments\":[],\"src\":\"CSV\"},\"2\":{\"type\":\"labday\",\"ids\":[1]}},\"labs\":[{\"name\":\"Ferritin\",\"key\":\"loinc:2276-4\",\"unit\":\"ng/mL\",\"panel\":\"\",\"n\":1,\"txt\":[],\"imp\":1,\"pts\":[[\"2026-10-02T12:00:00\",41,20,200,\"\",\"41\",\"CSV\"]]}],\"costs\":[]}",
+     "0600",
+     "2026-12-11T12:05:00"
+    ],
+    [
+     "settings.json",
+     "{\n \"_format\": \"sanguity-settings/3\"\n}",
+     "0600",
+     "2026-12-11T12:05:00"
+    ],
+    [
+     "activity.json",
+     "[\n {\n  \"at\": 1797008460,\n  \"actor\": \"phone\",\n  \"action\": \"create\",\n  \"detail\": {},\n  \"ip\": \"?\"\n },\n {\n  \"at\": 1797008520,\n  \"actor\": \"phone\",\n  \"action\": \"upload\",\n  \"detail\": {\n   \"upload\": 1,\n   \"files\": 1,\n   \"bytes\": 64\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1797008580,\n  \"actor\": \"phone\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"csv\",\n   \"counts\": {\n    \"events\": 1,\n    \"kinds\": {\n     \"lab\": 1\n    },\n    \"series\": 1,\n    \"results\": 1,\n    \"documents\": 0\n   },\n   \"job\": 1,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0\n  },\n  \"ip\": \"?\"\n }\n]",
+     "0600",
+     "2026-12-11T12:05:00"
+    ],
+    [
+     "README.txt",
+     "Sanguity export: Lost\nMade on a phone on 2026-12-11 at 12:05.\n\nThis file holds someone's health records, and anyone who has it can read them. Keep it somewhere private,\nand delete copies you no longer need.\n\nTo open it on another phone\n\n  Install Sanguity, make a person, tap Add records and choose this file.\n  Choose the zip file itself, not one of the files in it. Sanguity shows what's in it before anything is saved.\n\nWithout the app\n\n  There are no documents or photos in this file, so there's little in it to read without Sanguity.\n\nThe rest is for Sanguity to read:\n\n  data.json          the records, doses, reminders and notes\n  settings.json      the settings\n  activity.json      what was done in the app, and when\n\nOn a Sanguity server\n\n  For whoever runs one, to load all of this into an empty profile, or in place of one's records:\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\n  In Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\n",
+     "0600",
+     "2026-12-11T12:05:00"
+    ]
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/export/done",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "Not found."
+  },
+  "reminders": null
+ }
+]

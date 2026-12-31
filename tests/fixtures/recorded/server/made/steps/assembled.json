@@ -1,0 +1,311 @@
+{
+ "problems": [
+  {
+   "type": "Allergy",
+   "name": "No known allergies",
+   "noneKnown": true
+  }
+ ],
+ "imports": {
+  "1": {
+   "label": "Sanguity data file",
+   "origin": "upload",
+   "format": "sanguity-data",
+   "at": 1794744000,
+   "synced": null
+  },
+  "2": {
+   "label": "Sanguity data file",
+   "origin": "upload",
+   "format": "sanguity-data",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "k": "labitem",
+   "t": "2026-10-01T09:00:00",
+   "title": "Made-up results",
+   "key": "made:results",
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "k": "med",
+   "t": "2026-10-01T09:00:00",
+   "title": "Examplol 10 mg",
+   "key": "made:med",
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "k": "claim",
+   "t": "2026-10-01T09:00:00",
+   "title": "Made-up claim",
+   "key": "made:claim",
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "labitem",
+   "rows": [
+    [
+     "ALT (SGPT)",
+     "20",
+     "U/L",
+     "7-56",
+     ""
+    ],
+    [
+     "Made-up culture",
+     "Detected",
+     "",
+     "Not detected",
+     "A"
+    ]
+   ],
+   "series": [
+    "ALT",
+    null
+   ]
+  }
+ },
+ "labs": [
+  {
+   "name": "ALT",
+   "unit": "U/L",
+   "panel": "Made panel",
+   "key": "made:ALT (SGPT):U/L",
+   "imp": 1,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     20,
+     7,
+     56,
+     "",
+     "",
+     ""
+    ]
+   ],
+   "joinedFrom": "ALT (SGPT)",
+   "uk": "u/l"
+  },
+  {
+   "name": "Potassium",
+   "unit": "mmol/L",
+   "panel": "Made panel",
+   "key": "made:Potassium:mmol/L",
+   "imp": 1,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     4.1,
+     3.5,
+     5.1,
+     "",
+     "",
+     ""
+    ]
+   ],
+   "uk": "mmol/l"
+  },
+  {
+   "name": "Triglycerides",
+   "unit": "mg/dL",
+   "panel": "Made panel",
+   "key": "made:Triglycerides:mg/dL",
+   "imp": 1,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     100,
+     null,
+     null,
+     "",
+     "",
+     ""
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "name": "Made-up culture",
+   "unit": "",
+   "panel": "Made panel",
+   "key": "made:Made-up culture:",
+   "txt": [
+    [
+     "2026-10-01T09:00:00",
+     "Detected"
+    ]
+   ],
+   "imp": 1,
+   "pts": [],
+   "txtFlags": {
+    "0": {
+     "flag": "A",
+     "range": "Not detected"
+    }
+   },
+   "uk": ""
+  },
+  {
+   "name": "ALT",
+   "unit": "U/L",
+   "panel": "Made panel",
+   "key": "made:ALT:U/L",
+   "imp": 2,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     25,
+     7,
+     56,
+     "",
+     "",
+     ""
+    ]
+   ],
+   "uk": "u/l"
+  },
+  {
+   "name": "Potassium",
+   "unit": "mmol/L",
+   "panel": "Made panel",
+   "key": "made:Potassium:mmol/L",
+   "imp": 2,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     4.1,
+     3.5,
+     5.1,
+     "",
+     "",
+     ""
+    ]
+   ],
+   "rangeFrom": {
+    "0": 1
+   },
+   "uk": "mmol/l"
+  },
+  {
+   "name": "Triglycerides (U/L)",
+   "unit": "U/L",
+   "panel": "Made panel",
+   "key": "made:Triglycerides:U/L",
+   "imp": 2,
+   "pts": [
+    [
+     "2026-10-01T09:00:00",
+     30,
+     null,
+     null,
+     "",
+     "",
+     ""
+    ]
+   ],
+   "unitAsk": {
+    "test": "Triglycerides",
+    "to": "mg/dL",
+    "code": "2571-8",
+    "chosen": null
+   },
+   "uk": "u/l"
+  }
+ ],
+ "costs": [
+  {
+   "id": 3,
+   "d": "2026-10-01",
+   "billed": null,
+   "paid": 1,
+   "owe": 0,
+   "provider": "Made Clinic"
+  }
+ ],
+ "possible": [
+  {
+   "ref": "daa099243baa8598774fafad6f717053",
+   "a": {
+    "imp": 1,
+    "name": "Potassium",
+    "t": "2026-10-01T09:00:00",
+    "value": "4.1",
+    "unit": "mmol/L",
+    "row": null
+   },
+   "b": {
+    "imp": 2,
+    "name": "Potassium",
+    "t": "2026-10-01T09:00:00",
+    "value": "4.1",
+    "unit": "mmol/L",
+    "row": null
+   }
+  }
+ ],
+ "oop": {
+  "payments": [],
+  "claims": [],
+  "plans": [],
+  "years": [
+   {
+    "start": "2026-01-01",
+    "end": "2026-12-31",
+    "plan": null,
+    "deductible": null,
+    "oop": null,
+    "familyDeductible": null,
+    "familyOop": null,
+    "towardDeductible": 0,
+    "share": 0,
+    "claims": [],
+    "noSplit": 0,
+    "insurancePaid": 1.0,
+    "claimCount": 1,
+    "paid": 0,
+    "premiums": 0,
+    "notPaid": 0,
+    "unpaidShares": 0,
+    "unpaidBills": 0,
+    "hsa": 0,
+    "fsa": 0,
+    "outOfPocket": 0
+   }
+  ],
+  "bills": []
+ },
+ "hiddenMeds": [
+  {
+   "key": "examplol",
+   "name": "Examplol 10 mg",
+   "id": 1,
+   "start": "2026-10-01",
+   "stop": null
+  }
+ ],
+ "hiddenFamily": [
+  {
+   "key": "made:father",
+   "relation": "father",
+   "id": 1
+  }
+ ],
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

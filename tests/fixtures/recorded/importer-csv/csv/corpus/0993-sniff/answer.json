@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "13 June 2000",
+    "Creatinine",
+    "7.0",
+    "mEq/L",
+    "",
+    "?"
+   ],
+   [
+    "20010611",
+    "Glucose",
+    "4",
+    "mEq/L",
+    "adult 0-4",
+    "Critical High"
+   ],
+   [
+    "2002-05-02 14:05+01:00",
+    "",
+    "7.0",
+    "U/L",
+    "",
+    "normal"
+   ],
+   [
+    "Sep 4th 2003",
+    "Kalium",
+    "<5",
+    "%",
+    "<100",
+    ""
+   ],
+   [
+    "Oct 4",
+    "2004",
+    "CRP",
+    "5.2 mg/dL",
+    "U/L",
+    "up to 40"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

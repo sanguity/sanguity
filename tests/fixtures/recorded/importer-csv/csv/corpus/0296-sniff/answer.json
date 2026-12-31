@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "01.04.00",
+    "Sodium",
+    "9 or 90",
+    "U/L",
+    "3,5 - 5,1",
+    "?"
+   ],
+   [
+    "Oct 28th 2002",
+    "HGB",
+    "9 or 90",
+    "",
+    "(0-4)",
+    "Critical High"
+   ],
+   [
+    "31/31/2025",
+    "Creatinine",
+    "<5",
+    "\u00b5mol/L",
+    "(0-4)",
+    ""
+   ],
+   [
+    "",
+    "Kalium",
+    "9 or 90",
+    "\u03bcg/L",
+    "adult 0-4",
+    "?"
+   ],
+   [
+    "2007-06-11",
+    "",
+    "<5",
+    "U/L",
+    "13.5-17.5",
+    "Critical High"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

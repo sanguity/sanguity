@@ -1,0 +1,14 @@
+{
+ "importer": "csv",
+ "files": [
+  "u.csv"
+ ],
+ "call": "parse",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

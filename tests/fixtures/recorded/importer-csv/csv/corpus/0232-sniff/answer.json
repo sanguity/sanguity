@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "12/03/2000",
+    "Zorb",
+    "4,1",
+    "min",
+    ""
+   ],
+   [
+    "2001-02-04 14:05+01:00",
+    "CRP",
+    "7.0",
+    "abnormal",
+    "two lines"
+   ],
+   [
+    "2001-02-04 14:05+01:00",
+    "CRP",
+    "7.0",
+    "abnormal",
+    "two lines"
+   ],
+   [
+    "20020913",
+    "Hemoglobin",
+    "18,1 g/dL H",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "2003-05-11",
+    "CRP",
+    "1O.2",
+    "",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

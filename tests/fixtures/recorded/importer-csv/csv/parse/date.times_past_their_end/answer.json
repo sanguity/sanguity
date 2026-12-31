@@ -1,0 +1,179 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T08:15:00",
+    "k": "labitem",
+    "title": "Probe 6",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:792461694d58ed2a",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-14T08:15:00",
+    "k": "lab",
+    "title": "3 lab results",
+    "sub": "Probe 4, Probe 5, Probe 6",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T14:30:00",
+    "k": "labitem",
+    "title": "Probe 5",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:55b5c85c18369fb8",
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-03-14T23:59:59",
+    "k": "labitem",
+    "title": "Probe 4",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b2e118e9088d91fe",
+    "hidden": 1
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Probe 6",
+    "name": "Probe 6",
+    "collected": "2025-03-14 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 6",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "Probe 5",
+    "name": "Probe 5",
+    "collected": "2025-03-14 14:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 5",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "result",
+    "order": "Probe 4",
+    "name": "Probe 4",
+    "collected": "2025-03-14 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 4",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Probe 4",
+    "key": "csv:probe 4|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T23:59:59",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Probe 5",
+    "key": "csv:probe 5|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T14:30:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Probe 6",
+    "key": "csv:probe 6|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T08:15:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "Skipped 4 rows with a date that couldn't be read: l.csv line 2 ('2025-03-14'), l.csv line 3 ('2025-03-14'), l.csv line 4 ('2025-03-14'), l.csv line 5 ('2025-03-14')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

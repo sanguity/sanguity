@@ -1,0 +1,62 @@
+{
+ "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+ "zip": {
+  "entries": [
+   [
+    "2026-02-14 Lab Report.pdf",
+    {
+     "~bytes": [
+      35,
+      "2980c13d2c8c8a500489cfe4afd783317562cc3dbccc752911e2ef58f7b2e63e"
+     ]
+    },
+    "0600",
+    "2026-11-15T21:30:00"
+   ],
+   [
+    "2026-02-14 After Visit Summary.html",
+    {
+     "~bytes": [
+      67,
+      "84ad5978b2986ae55073cce263fa40b9847a3c86cec3be928bd47591f95f818f"
+     ]
+    },
+    "0600",
+    "2026-11-15T21:30:00"
+   ]
+  ]
+ },
+ "asked": {
+  "documents": [
+   "eb0iFhbKX3AGCOypFT0ogg",
+   "TxN-jNe5-uGnevqz2Eudxg"
+  ],
+  "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+  "zip": {
+   "entries": [
+    [
+     "2026-02-14 After Visit Summary.html",
+     {
+      "~bytes": [
+       67,
+       "84ad5978b2986ae55073cce263fa40b9847a3c86cec3be928bd47591f95f818f"
+      ]
+     },
+     "0600",
+     "2026-11-15T21:30:00"
+    ],
+    [
+     "2026-02-14 Lab Report.pdf",
+     {
+      "~bytes": [
+       35,
+       "2980c13d2c8c8a500489cfe4afd783317562cc3dbccc752911e2ef58f7b2e63e"
+      ]
+     },
+     "0600",
+     "2026-11-15T21:30:00"
+    ]
+   ]
+  }
+ }
+}

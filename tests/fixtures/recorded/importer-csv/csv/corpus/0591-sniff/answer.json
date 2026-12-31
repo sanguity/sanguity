@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "11.12.2000",
+    "Glucose",
+    "4,1",
+    "low",
+    "a, b; c"
+   ],
+   [
+    "2001-12-05",
+    "HGB",
+    "9 or 90",
+    "",
+    ""
+   ],
+   [
+    "2002-8-13",
+    "Sodium",
+    "<5",
+    "ok",
+    ""
+   ],
+   [
+    "Sep 1, 2003",
+    "Creatinine",
+    "9 or 90",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "12.03.2004",
+    "Platelet Count",
+    "12 H",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

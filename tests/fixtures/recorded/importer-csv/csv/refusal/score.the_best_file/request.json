@@ -1,0 +1,16 @@
+{
+ "importer": "csv",
+ "files": [
+  "a.csv",
+  "b.csv",
+  "c.csv"
+ ],
+ "call": "refusal",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

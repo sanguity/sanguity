@@ -1,0 +1,83 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2001-06-13T12:00:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b1d792fc9ab66fad",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2001-06-13T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Kalium",
+    "key": "csv:labday:2001-06-13",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Kalium",
+    "name": "Kalium",
+    "collected": "2001-06-13",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "<5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Kalium",
+    "key": "csv:kalium|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2001-06-13T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  "Skipped 1 row with a comma in the value and no quote marks around it (\"4,1\"): l.csv line 4 ('18,1 g/dL H').",
+  "Skipped 1 row with no test name: l.csv line 6."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,313 @@
+{
+ "page": {
+  "imports": {
+   "1": {
+    "label": "UnitedHealthcare claims (claims.json)",
+    "origin": "upload",
+    "format": "uhc",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2026-03-01T12:00:00",
+    "k": "claim",
+    "title": "OFFICE O/P EST MOD 30 MIN",
+    "sub": "Northfield Oncology Associates \u00b7 UnitedHealthcare",
+    "key": "uhc:UH26030100117",
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-03-03T12:00:00",
+    "k": "claim",
+    "title": "ROOM AND BOARD SEMI-PRIVATE",
+    "sub": "Northfield General Hospital \u00b7 UnitedHealthcare",
+    "end": "2026-03-05T12:00:00",
+    "key": "uhc:UH26030300452",
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2026-08-12T12:00:00",
+    "k": "claim",
+    "title": "BLOOD COUNT COMPLETE AUTO&AUTO DIFRNTL WBC",
+    "sub": "Valley Reference Laboratory \u00b7 UnitedHealthcare",
+    "key": "uhc:UH26081200981",
+    "imp": 1
+   },
+   {
+    "id": 4,
+    "t": "2026-09-02T12:00:00",
+    "k": "claim",
+    "title": "PET IMAGE W/CT SKULL-THIGH",
+    "sub": "Lakeside Imaging Center \u00b7 UnitedHealthcare \u00b7 denied",
+    "abn": 1,
+    "key": "uhc:UH26090200210",
+    "imp": 1
+   },
+   {
+    "id": 5,
+    "t": "2026-09-15T12:00:00",
+    "k": "rx",
+    "title": "Ondansetron 8mg tablet",
+    "sub": "Pharmacy fill \u00b7 CORNER PHARMACY #212 \u00b7 UnitedHealthcare",
+    "key": "uhc:UH26091500033",
+    "imp": 1
+   },
+   {
+    "id": 6,
+    "t": "2026-10-07T12:00:00",
+    "k": "claim",
+    "title": "CHEMO IV INFUSION 1 HR",
+    "sub": "Riverbend Infusion Clinic \u00b7 UnitedHealthcare",
+    "key": "uhc:UH26100700504",
+    "imp": 1
+   }
+  ],
+  "details": {},
+  "labs": [],
+  "costs": [
+   {
+    "id": 1,
+    "d": "2026-03-01",
+    "ins": "UnitedHealthcare",
+    "billed": 385.0,
+    "paid": 212.4,
+    "owe": 40.0,
+    "status": "PROCESSED",
+    "kind": "medical",
+    "cat": "Doctor visits",
+    "prov": "Northfield Oncology Associates",
+    "title": "OFFICE O/P EST MOD 30 MIN"
+   },
+   {
+    "id": 2,
+    "d": "2026-03-03",
+    "ins": "UnitedHealthcare",
+    "billed": 18420.55,
+    "paid": 9310.2,
+    "owe": 750.0,
+    "status": "PROCESSED",
+    "kind": "medical",
+    "cat": "Hospital outpatient (facility)",
+    "prov": "Northfield General Hospital",
+    "title": "ROOM AND BOARD SEMI-PRIVATE"
+   },
+   {
+    "id": 3,
+    "d": "2026-08-12",
+    "ins": "UnitedHealthcare",
+    "billed": 246.0,
+    "paid": 61.18,
+    "owe": 12.35,
+    "status": "PROCESSED",
+    "kind": "medical",
+    "cat": "Lab & pathology",
+    "prov": "Valley Reference Laboratory",
+    "title": "BLOOD COUNT COMPLETE AUTO&AUTO DIFRNTL WBC"
+   },
+   {
+    "id": 4,
+    "d": "2026-09-02",
+    "ins": "UnitedHealthcare",
+    "billed": 2150.0,
+    "paid": 0.0,
+    "owe": 2150.0,
+    "status": "DENIED",
+    "kind": "medical",
+    "cat": "Imaging & tests",
+    "prov": "Lakeside Imaging Center",
+    "title": "PET IMAGE W/CT SKULL-THIGH"
+   },
+   {
+    "id": 5,
+    "d": "2026-09-15",
+    "ins": "UnitedHealthcare",
+    "billed": 64.1,
+    "paid": 54.1,
+    "owe": 10.0,
+    "status": "PAID",
+    "kind": "pharmacy",
+    "cat": "Pharmacy",
+    "prov": "Corner Pharmacy #212",
+    "title": "Ondansetron 8mg tablet"
+   },
+   {
+    "id": 6,
+    "d": "2026-10-07",
+    "ins": "UnitedHealthcare",
+    "billed": 5320.0,
+    "paid": 4102.66,
+    "owe": 0.0,
+    "status": "PROCESSED",
+    "kind": "medical",
+    "cat": "Chemo, infusions & drugs",
+    "prov": "Riverbend Infusion Clinic",
+    "title": "CHEMO IV INFUSION 1 HR"
+   }
+  ],
+  "oop": {
+   "payments": [],
+   "claims": [
+    {
+     "id": 1,
+     "key": "uhc:UH26030100117",
+     "owe": 40.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 40.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 2,
+     "key": "uhc:UH26030300452",
+     "owe": 750.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 750.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 3,
+     "key": "uhc:UH26081200981",
+     "owe": 12.35,
+     "by": [],
+     "paid": 0.0,
+     "counted": 12.35,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 4,
+     "key": "uhc:UH26090200210",
+     "owe": 2150.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 2150.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    },
+    {
+     "id": 5,
+     "key": "uhc:UH26091500033",
+     "owe": 10.0,
+     "by": [],
+     "paid": 0.0,
+     "counted": 10.0,
+     "back": 0.0,
+     "hsa": null,
+     "marked": false
+    }
+   ],
+   "plans": [],
+   "years": [
+    {
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "plan": null,
+     "deductible": null,
+     "oop": null,
+     "familyDeductible": null,
+     "familyOop": null,
+     "towardDeductible": 0.0,
+     "share": 2962.35,
+     "claims": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "noSplit": 5,
+     "insurancePaid": 13740.54,
+     "claimCount": 6,
+     "paid": 0,
+     "premiums": 0,
+     "notPaid": 2962.35,
+     "unpaidShares": 2962.35,
+     "unpaidBills": 0,
+     "hsa": 0,
+     "fsa": 0,
+     "outOfPocket": 2962.35
+    }
+   ],
+   "bills": []
+  },
+  "medications": [
+   {
+    "name": "Ondansetron 8mg tablet",
+    "key": "ondansetron",
+    "rxnorm": [],
+    "spans": [],
+    "changes": [],
+    "fills": [
+     {
+      "t": "2026-09-15",
+      "id": 5,
+      "title": "Ondansetron 8mg tablet",
+      "pharmacy": "CORNER PHARMACY #212",
+      "supply": null,
+      "quantity": null,
+      "void": null
+     }
+    ],
+    "start": "2026-09-15",
+    "stop": null
+   }
+  ],
+  "labNames": {},
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "claim",
+    "insurer": "UnitedHealthcare",
+    "kind": "Medical",
+    "provider": "NORTHFIELD ONCOLOGY ASSOCIATES",
+    "claimId": "UH26030100117",
+    "billed": 385.0,
+    "paid": 212.4,
+    "owe": 40.0,
+    "status": "PROCESSED",
+    "lines": [
+     {
+      "date": "2026-03-01",
+      "desc": "OFFICE O/P EST MOD 30 MIN",
+      "code": "99214",
+      "billed": 385.0,
+      "denied": []
+     }
+    ],
+    "network": "IN_NETWORK",
+    "end": null,
+    "visit": {
+     "date": "2026-03-01",
+     "provider": "NORTHFIELD ONCOLOGY ASSOCIATES"
+    }
+   }
+  }
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": []
+ },
+ "journal": null
+}

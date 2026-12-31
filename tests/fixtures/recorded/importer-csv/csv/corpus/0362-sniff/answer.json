@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-7-4",
+    "Sodium",
+    ">200",
+    "pg",
+    "<100",
+    ""
+   ],
+   [
+    "2001-05-04 14:05+01:00",
+    "CRP",
+    "1O.2",
+    "fL",
+    ">= 60",
+    "normal"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "7.0",
+    "",
+    "3,5 - 5,1",
+    "low"
+   ],
+   [
+    "200305040830",
+    "Sodium",
+    "18,1 g/dL H",
+    "mL/min/1.73 m2",
+    "(0-4)",
+    "?"
+   ],
+   [
+    "200407130830",
+    "Kalium",
+    "4",
+    "1",
+    "pg",
+    "up to 40"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

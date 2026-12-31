@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "13-Oct-00 8:15 PM",
+    "Zorb",
+    "Positive",
+    "",
+    "17,5"
+   ],
+   [
+    "1 Apr 2001",
+    "Hemoglobin",
+    "9 or 90",
+    "",
+    "100"
+   ],
+   [
+    "04.03.2002 7:05 AM",
+    "",
+    "7.0",
+    "",
+    "17,5"
+   ],
+   [
+    "",
+    "Kalium",
+    ">200",
+    "3.5",
+    "100"
+   ],
+   [
+    "",
+    "HGB",
+    "12 H",
+    "3.5",
+    "5.1"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

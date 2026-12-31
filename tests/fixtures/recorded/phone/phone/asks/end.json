@@ -1,0 +1,1748 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 1,
+     "bytes": 58
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "job": 1,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008640,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 2,
+     "files": 1,
+     "bytes": 58
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "job": 2,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0,
+     "units": 1
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797009120,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797009180,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 3,
+     "files": 1,
+     "bytes": 80
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797009480,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "lab": 2
+      },
+      "series": 1,
+      "results": 2,
+      "documents": 0
+     },
+     "job": 3,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009540,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 4,
+     "files": 1,
+     "bytes": 80
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009720,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 11,
+    "at": 1797009780,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 5,
+     "files": 1,
+     "bytes": 786
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 12,
+    "at": 1797010080,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "action": "choose",
+     "importer": "payments-csv",
+     "job": 5,
+     "read": 9,
+     "kept": 9
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 13,
+    "at": 1797010140,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 14,
+    "at": 1797010200,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 6,
+     "files": 1,
+     "bytes": 786
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 15,
+    "at": 1797010320,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "action": "choose",
+     "importer": "payments-csv",
+     "job": 6,
+     "read": 9,
+     "kept": 2
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "csv_maps": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 2,
+    "lookup": "3bd01e812ea692c7a2f9b012bc74c053",
+    "mapping": {
+     "headers": [
+      "When",
+      "What",
+      "How much",
+      "Of"
+     ],
+     "columns": {
+      "0": "date",
+      "1": "test",
+      "2": "value"
+     },
+     "by": "phone"
+    },
+    "import_id": 3,
+    "used": 0,
+    "created": 1797009480,
+    "created_by": 1
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixotin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:9b0cf1a77f1fe2aa",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixotin",
+     "name": "Quixotin",
+     "collected": "2025-03-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixotin",
+       "12",
+       "ng/mL",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "17d755b45d6d57d1907ec9ade76efbe2"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2025-03-14T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Quixotin",
+     "key": "csv:labday:2025-03-14",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      1
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "86591c5cd7639741f4050f799aebbf12"
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "import_id": 2,
+    "body": {
+     "t": "2025-04-14T12:00:00",
+     "k": "labitem",
+     "title": "Quixotin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:c8cbabcb8a4cb3cc",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Quixotin",
+     "name": "Quixotin",
+     "collected": "2025-04-14",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Quixotin",
+       "3",
+       "mmol/L",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "b072e852c9ca856a87088eaf8d8615ae"
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "import_id": 2,
+    "body": {
+     "t": "2025-04-14T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Quixotin",
+     "key": "csv:labday:2025-04-14",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      3
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4d194c8367b30aef64b482817e849812"
+   },
+   {
+    "id": 5,
+    "profile_id": 2,
+    "import_id": 3,
+    "body": {
+     "t": "2025-04-01T12:00:00",
+     "k": "labitem",
+     "title": "Ferritin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:bb7c925fbcbe9fa5",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Ferritin",
+     "name": "Ferritin",
+     "collected": "2025-04-01",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Ferritin",
+       "41",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "59fa08dbf7421dea283ade739c2b5ed4"
+   },
+   {
+    "id": 6,
+    "profile_id": 2,
+    "import_id": 3,
+    "body": {
+     "t": "2025-04-01T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Ferritin",
+     "key": "csv:labday:2025-04-01",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      5
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "85bb4e62dab690a4e1679eb56f72cb7e"
+   },
+   {
+    "id": 7,
+    "profile_id": 2,
+    "import_id": 3,
+    "body": {
+     "t": "2025-05-02T12:00:00",
+     "k": "labitem",
+     "title": "Ferritin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:04773bf63c201e8e",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Ferritin",
+     "name": "Ferritin",
+     "collected": "2025-05-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Ferritin",
+       "43",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "99aa584d30dbc4e23851a121b468ddfb"
+   },
+   {
+    "id": 8,
+    "profile_id": 2,
+    "import_id": 3,
+    "body": {
+     "t": "2025-05-02T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Ferritin",
+     "key": "csv:labday:2025-05-02",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      7
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "60aee86b98ca714ab422eddd334a7e8f"
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "at": 1797008580,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "at": 1797009000,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {
+      "unit_choices": {
+       "1": "2dbc93df969aba96e849099cb8e4cc89ec1bfa6cb6f99c9be2096b6d38223e26"
+      }
+     },
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "at": 1797009480,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {
+      "csv_maps": {
+       "1": "362e7ca4380e6956a813d74e5489b7a9a3aac97997506813ecc061444609e20b"
+      }
+     },
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-03-14",
+      "to": "2025-03-14"
+     },
+     "title": "a.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 1,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": 1797008580,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "upload_id": 2,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-04-14",
+      "to": "2025-04-14"
+     },
+     "title": "b.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "unit_choices": 1,
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 2,
+    "created": 1797008640,
+    "started": 1797008640,
+    "finished": 1797009000,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": {
+     "u:0": {
+      "choice": "apart"
+     }
+    }
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "upload_id": 3,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "lab": 2
+      },
+      "series": 1,
+      "results": 2,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-04-01",
+      "to": "2025-05-02"
+     },
+     "title": "odd.csv",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 3,
+    "created": 1797009180,
+    "started": 1797009180,
+    "finished": 1797009480,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 4,
+    "profile_id": 2,
+    "upload_id": 4,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "csv",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "columns": {
+      "odd.csv": {
+       "headers": [
+        "When",
+        "What",
+        "How much",
+        "Of"
+       ],
+       "lookup_headers": [
+        "When",
+        "What",
+        "How much",
+        "Of"
+       ],
+       "files": {
+        "odd.csv": 0
+       },
+       "sample": [
+        [
+         "2026-04-01",
+         "Ferritin",
+         "41",
+         "ng/mL"
+        ],
+        [
+         "2026-05-02",
+         "Ferritin",
+         "43",
+         "ng/mL"
+        ]
+       ],
+       "guess": {
+        "0": {
+         "field": "date",
+         "guessed": false
+        },
+        "1": {
+         "field": "test",
+         "guessed": false
+        },
+        "2": {
+         "field": "value",
+         "guessed": false
+        }
+       },
+       "matched_map_id": 1
+      }
+     },
+     "new": false,
+     "counts": {},
+     "stamp": "1.3;4.8;1.3;0.0;0.0;0.0;0.0;0.0;about.01.<hash>;1;America/Chicago;0.0;0.0;1.1;labmaps.0.1;units.0.0.0;rule.6",
+     "title": "odd.csv",
+     "match_again": true
+    },
+    "import_id": null,
+    "created": 1797009540,
+    "started": 1797009540,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "upload_id": 5,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "payments-csv",
+    "message": null,
+    "warnings": [
+     "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 3 positive as refunds."
+    ],
+    "summary": {
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 0,
+      "results": 0,
+      "payments": 9,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-03-01",
+      "to": "2026-03-22"
+     },
+     "samples": {
+      "events": {},
+      "results": [],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [
+       {
+        "t": "2026-03-22",
+        "title": "Transfer from Checking \u00b7 $200.00 refund"
+       },
+       {
+        "t": "2026-03-22",
+        "title": "Transfer to Savings \u00b7 $200.00"
+       },
+       {
+        "t": "2026-03-21",
+        "title": "Northfield Dental (fictional) \u00b7 $95.00"
+       }
+      ],
+      "family": []
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "total": {
+      "events": 0,
+      "kinds": {},
+      "series": 0,
+      "results": 0,
+      "payments": 9
+     },
+     "new": true,
+     "possible": [],
+     "labs": [],
+     "lab_targets": [],
+     "units": [],
+     "labs_first": false,
+     "phone": {
+      "rows": {},
+      "vitals": 0,
+      "shown_as": [],
+      "possible": 0,
+      "from": "2026-03-01",
+      "to": "2026-03-22",
+      "chosen": [],
+      "back": null,
+      "meds": [],
+      "until": "2026-12-11T11:28",
+      "logged": [
+       0,
+       0,
+       0
+      ],
+      "cant": null,
+      "about": {
+       "rows": [],
+       "doses": 0,
+       "today": [
+        null,
+        0
+       ],
+       "doses_stay": 0,
+       "stay": false,
+       "stays": [],
+       "unfit": [],
+       "ranges_stay": false,
+       "judged": false,
+       "everyone": false,
+       "becomes": null,
+       "left": [],
+       "unknown": 0,
+       "born": null,
+       "may": false
+      }
+     },
+     "stamp": "0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;about.11.<hash>;0;America/Chicago;0.0;0.0;0.0;labmaps.0.1;units.0.0.0;rule.6",
+     "stamp_rev": 0,
+     "title": "actual.csv",
+     "signs": {
+      "actual.csv": {
+       "out": "negative",
+       "payments": 6,
+       "refunds": 3,
+       "chosen": false
+      }
+     },
+     "choices": {
+      "total": 9,
+      "from": "2026-03-01",
+      "to": "2026-03-22",
+      "lists": [
+       {
+        "key": "categories",
+        "label": "Categories",
+        "items": [
+         {
+          "name": "Medical",
+          "n": 2
+         },
+         {
+          "name": "Dental",
+          "n": 1
+         },
+         {
+          "name": "Groceries",
+          "n": 1
+         },
+         {
+          "name": "Income",
+          "n": 1
+         },
+         {
+          "name": "Pharmacy",
+          "n": 1
+         },
+         {
+          "name": "Rent",
+          "n": 1
+         }
+        ],
+        "more": 0
+       }
+      ],
+      "flags": [
+       {
+        "key": "all",
+        "label": "Every row is care",
+        "on": true
+       }
+      ],
+      "words": {
+       "label": "Payees with these words",
+       "of": 9,
+       "suggested": [
+        {
+         "word": "clinic",
+         "n": 2
+        },
+        {
+         "word": "dental",
+         "n": 1
+        },
+        {
+         "word": "pharmacy",
+         "n": 1
+        }
+       ]
+      }
+     },
+     "choice": {
+      "applied": {
+       "categories": [],
+       "words": [],
+       "all": true
+      },
+      "read": 9,
+      "kept": 9,
+      "left_out": []
+     },
+     "by_hand": true
+    },
+    "import_id": null,
+    "created": 1797009780,
+    "started": 1797009780,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 6,
+    "profile_id": 4,
+    "upload_id": 6,
+    "created_by": 1,
+    "state": "preview",
+    "stage": null,
+    "importer": "payments-csv",
+    "message": null,
+    "warnings": [
+     "actual.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the one positive as a refund."
+    ],
+    "summary": {
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 0,
+      "results": 0,
+      "payments": 2,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-03-02",
+      "to": "2026-03-20"
+     },
+     "samples": {
+      "events": {},
+      "results": [],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [
+       {
+        "t": "2026-03-20",
+        "title": "Lakeside Clinic (fictional) \u00b7 $15.00 refund"
+       },
+       {
+        "t": "2026-03-02",
+        "title": "Lakeside Clinic (fictional) \u00b7 $40.00"
+       }
+      ],
+      "family": []
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "total": {
+      "events": 0,
+      "kinds": {},
+      "series": 0,
+      "results": 0,
+      "payments": 2
+     },
+     "new": true,
+     "possible": [],
+     "labs": [],
+     "lab_targets": [],
+     "units": [],
+     "labs_first": false,
+     "phone": {
+      "rows": {},
+      "vitals": 0,
+      "shown_as": [],
+      "possible": 0,
+      "from": "2026-03-02",
+      "to": "2026-03-20",
+      "chosen": [],
+      "back": null,
+      "meds": [],
+      "until": "2026-12-11T11:32",
+      "logged": [
+       0,
+       0,
+       0
+      ],
+      "cant": null,
+      "about": {
+       "rows": [],
+       "doses": 0,
+       "today": [
+        null,
+        0
+       ],
+       "doses_stay": 0,
+       "stay": false,
+       "stays": [],
+       "unfit": [],
+       "ranges_stay": false,
+       "judged": false,
+       "everyone": false,
+       "becomes": null,
+       "left": [],
+       "unknown": 0,
+       "born": null,
+       "may": false
+      }
+     },
+     "stamp": "0.0;0.0;0.0;0.0;0.0;0.0;0.0;0.0;about.11.<hash>;0;America/Chicago;0.0;0.0;0.0;labmaps.0.1;units.0.0.0;rule.6",
+     "stamp_rev": 0,
+     "title": "actual.csv",
+     "signs": {
+      "actual.csv": {
+       "out": "negative",
+       "payments": 1,
+       "refunds": 1,
+       "chosen": false
+      }
+     },
+     "choices": {
+      "total": 9,
+      "from": "2026-03-01",
+      "to": "2026-03-22",
+      "lists": [
+       {
+        "key": "categories",
+        "label": "Categories",
+        "items": [
+         {
+          "name": "Medical",
+          "n": 2
+         },
+         {
+          "name": "Dental",
+          "n": 1
+         },
+         {
+          "name": "Groceries",
+          "n": 1
+         },
+         {
+          "name": "Income",
+          "n": 1
+         },
+         {
+          "name": "Pharmacy",
+          "n": 1
+         },
+         {
+          "name": "Rent",
+          "n": 1
+         }
+        ],
+        "more": 0
+       }
+      ],
+      "flags": [
+       {
+        "key": "all",
+        "label": "Every row is care",
+        "on": true
+       }
+      ],
+      "words": {
+       "label": "Payees with these words",
+       "of": 9,
+       "suggested": [
+        {
+         "word": "clinic",
+         "n": 2
+        },
+        {
+         "word": "dental",
+         "n": 1
+        },
+        {
+         "word": "pharmacy",
+         "n": 1
+        }
+       ]
+      }
+     },
+     "choice": {
+      "applied": {
+       "categories": [
+        "Medical"
+       ],
+       "words": [
+        "clinic"
+       ],
+       "all": false
+      },
+      "read": 9,
+      "kept": 2,
+      "left_out": []
+     },
+     "by_hand": true
+    },
+    "import_id": null,
+    "created": 1797010200,
+    "started": 1797010200,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 3,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 4,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "import_id": 0,
+    "at": 1797009120
+   },
+   {
+    "user_id": 1,
+    "profile_id": 3,
+    "import_id": 0,
+    "at": 1797009720
+   },
+   {
+    "user_id": 1,
+    "profile_id": 4,
+    "import_id": 0,
+    "at": 1797010140
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Unit",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 3,
+    "settings_seeded": 0,
+    "uid": "c7168a31b4c403e5ae3fa10fadc4ff55"
+   },
+   {
+    "id": 2,
+    "name": "Columns",
+    "created": 1797009120,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 1,
+    "settings_seeded": 0,
+    "uid": "f3ea91c2d867e485ea8772b11107dff1"
+   },
+   {
+    "id": 3,
+    "name": "Payments",
+    "created": 1797009720,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 0,
+    "settings_seeded": 0,
+    "uid": "1006d9f8c41177cf56f9dd774b644361"
+   },
+   {
+    "id": 4,
+    "name": "Both",
+    "created": 1797010140,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 0,
+    "settings_seeded": 0,
+    "uid": "c9fe941b26c7b9262ac338b030152e1f"
+   }
+  ]
+ },
+ "results": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 1,
+    "body": [
+     "2025-03-14T12:00:00",
+     12,
+     null,
+     null,
+     "",
+     "12",
+     "CSV"
+    ]
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 2,
+    "series_id": 2,
+    "body": [
+     "2025-04-14T12:00:00",
+     3,
+     null,
+     null,
+     "",
+     "3",
+     "CSV"
+    ]
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "import_id": 3,
+    "series_id": 3,
+    "body": [
+     "2025-04-01T12:00:00",
+     41,
+     null,
+     null,
+     "",
+     "41",
+     "CSV"
+    ]
+   },
+   {
+    "id": 4,
+    "profile_id": 2,
+    "import_id": 3,
+    "series_id": 3,
+    "body": [
+     "2025-05-02T12:00:00",
+     43,
+     null,
+     null,
+     "",
+     "43",
+     "CSV"
+    ]
+   }
+  ]
+ },
+ "series": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Quixotin",
+     "key": "csv:quixotin|ng/mL",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "47f13d7a11c7df7d777952949f67f9ac"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 2,
+    "body": {
+     "name": "Quixotin",
+     "key": "csv:quixotin|mmol/L",
+     "unit": "mmol/L",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "6b7eadcb2be726aa936d5b7ef9db943c"
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "import_id": 3,
+    "body": {
+     "name": "Ferritin",
+     "key": "loinc:2276-4",
+     "unit": "",
+     "panel": "",
+     "n": 2,
+     "txt": []
+    },
+    "key_hash": "6ac25d7b8658662fe992b678d9af125a"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 3
+   },
+   {
+    "name": "profiles",
+    "seq": 4
+   },
+   {
+    "name": "uploads",
+    "seq": 6
+   },
+   {
+    "name": "jobs",
+    "seq": 6
+   },
+   {
+    "name": "events",
+    "seq": 8
+   },
+   {
+    "name": "series",
+    "seq": 3
+   },
+   {
+    "name": "unit_choices",
+    "seq": 1
+   },
+   {
+    "name": "csv_maps",
+    "seq": 1
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 0
+   },
+   {
+    "name": "profiles",
+    "seq": 0
+   },
+   {
+    "name": "uploads",
+    "seq": 0
+   },
+   {
+    "name": "jobs",
+    "seq": 0
+   },
+   {
+    "name": "events",
+    "seq": 0
+   },
+   {
+    "name": "series",
+    "seq": 0
+   }
+  ]
+ },
+ "unit_choices": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "lookup": "935251f2a499c83a6268152fad5b739b",
+    "value": {
+     "test": "Quixotin",
+     "unit": "mmol/L",
+     "loinc": null,
+     "choice": "apart",
+     "to_unit": "ng/mL",
+     "by": "phone"
+    },
+    "import_id": 2,
+    "used": 0,
+    "created": 1797009000,
+    "created_by": 1,
+    "changed": null,
+    "changed_by": null
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 58,
+    "manifest": [
+     {
+      "f": "97e77a96a6f4ffbc2df803fcc8798e38",
+      "p": "a.csv",
+      "n": 58
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "created": 1797008640,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 58,
+    "manifest": [
+     {
+      "f": "657aec913426a99a1357930dcb9717f5",
+      "p": "b.csv",
+      "n": 58
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "created": 1797009180,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 80,
+    "manifest": [
+     {
+      "f": "4f02030296ed41e0c82027b981e83d3b",
+      "p": "odd.csv",
+      "n": 80
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 4,
+    "profile_id": 2,
+    "created": 1797009540,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 80,
+    "manifest": [
+     {
+      "f": "3b335be20732c7f3f66cbc664278132b",
+      "p": "odd.csv",
+      "n": 80
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 5,
+    "profile_id": 3,
+    "created": 1797009780,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 786,
+    "manifest": [
+     {
+      "f": "26fbc21f81f0e03996ad496d18d2c962",
+      "p": "actual.csv",
+      "n": 786
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 6,
+    "profile_id": 4,
+    "created": 1797010200,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 786,
+    "manifest": [
+     {
+      "f": "e745f140faf7af9f252ffe123723578e",
+      "p": "actual.csv",
+      "n": 786
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/uploads/1/97e77a96a6f4ffbc2df803fcc8798e38",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2025-03-14,Quixotin,12,ng/mL,\n"
+  },
+  {
+   "path": "profiles/1/uploads/2/657aec913426a99a1357930dcb9717f5",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2025-04-14,Quixotin,3,mmol/L,\n"
+  },
+  {
+   "path": "profiles/2/uploads/3/4f02030296ed41e0c82027b981e83d3b",
+   "sealed": true,
+   "text": "When,What,How much,Of\n2025-04-01,Ferritin,41,ng/mL\n2025-05-02,Ferritin,43,ng/mL\n"
+  },
+  {
+   "path": "profiles/2/uploads/4/3b335be20732c7f3f66cbc664278132b",
+   "sealed": true,
+   "text": "When,What,How much,Of\n2026-04-01,Ferritin,41,ng/mL\n2026-05-02,Ferritin,43,ng/mL\n"
+  },
+  {
+   "path": "profiles/3/uploads/5/26fbc21f81f0e03996ad496d18d2c962",
+   "sealed": true,
+   "text": "Account,Date,Payee,Notes,Category,Amount,Cleared,Reconciled\nChecking,2026-03-02,Lakeside Clinic (fictional),Copay,Medical,-40.00,true,false\nHSA card,2026-03-05,Corner Pharmacy (fictional),Prescription,Pharmacy,-12.50,true,false\nChecking,2026-03-06,Harbor Market (fictional),Weekly shop,Groceries,-86.20,true,false\nChecking,2026-03-01,Maple Court Rentals (fictional),March rent,Rent,-1450.00,true,true\nChecking,2026-03-15,Example Employer (fictional),Salary,Income,2300.00,true,false\nChecking,2026-03-20,Lakeside Clinic (fictional),Refund of overpayment,Medical,15.00,true,false\nChecking,2026-03-21,Northfield Dental (fictional),Cleaning,Dental,-95.00,false,false\nSavings,2026-03-22,Transfer from Checking,,,200.00,true,false\nChecking,2026-03-22,Transfer to Savings,,,-200.00,true,false\n"
+  },
+  {
+   "path": "profiles/4/uploads/6/e745f140faf7af9f252ffe123723578e",
+   "sealed": true,
+   "text": "Account,Date,Payee,Notes,Category,Amount,Cleared,Reconciled\nChecking,2026-03-02,Lakeside Clinic (fictional),Copay,Medical,-40.00,true,false\nHSA card,2026-03-05,Corner Pharmacy (fictional),Prescription,Pharmacy,-12.50,true,false\nChecking,2026-03-06,Harbor Market (fictional),Weekly shop,Groceries,-86.20,true,false\nChecking,2026-03-01,Maple Court Rentals (fictional),March rent,Rent,-1450.00,true,true\nChecking,2026-03-15,Example Employer (fictional),Salary,Income,2300.00,true,false\nChecking,2026-03-20,Lakeside Clinic (fictional),Refund of overpayment,Medical,15.00,true,false\nChecking,2026-03-21,Northfield Dental (fictional),Cleaning,Dental,-95.00,false,false\nSavings,2026-03-22,Transfer from Checking,,,200.00,true,false\nChecking,2026-03-22,Transfer to Savings,,,-200.00,true,false\n"
+  },
+  {
+   "path": "profiles/3/previews/5",
+   "sealed": true,
+   "text": "{\"importer\":\"payments-csv\",\"data\":{\"events\":[],\"details\":{},\"labs\":[],\"costs\":[],\"outOfPocket\":{\"payments\":[{\"d\":\"2026-03-01\",\"payee\":\"Maple Court Rentals (fictional)\",\"group\":\"Medical bills\",\"amount\":1450.0,\"account\":\"Checking\",\"memo\":\"March rent\",\"est\":false,\"key\":\"payments-csv:h:8f6d041f5063ff79\"},{\"d\":\"2026-03-02\",\"payee\":\"Lakeside Clinic (fictional)\",\"group\":\"Medical bills\",\"amount\":40.0,\"account\":\"Checking\",\"memo\":\"Copay\",\"est\":false,\"key\":\"payments-csv:h:1b6162654b6a8d7f\"},{\"d\":\"2026-03-05\",\"payee\":\"Corner Pharmacy (fictional)\",\"group\":\"Pharmacy\",\"amount\":12.5,\"account\":\"HSA card\",\"memo\":\"Prescription\",\"est\":false,\"key\":\"payments-csv:h:6f507161837d98c7\"},{\"d\":\"2026-03-06\",\"payee\":\"Harbor Market (fictional)\",\"group\":\"Medical bills\",\"amount\":86.2,\"account\":\"Checking\",\"memo\":\"Weekly shop\",\"est\":false,\"key\":\"payments-csv:h:800a3b8a1bcfb45a\"},{\"d\":\"2026-03-15\",\"payee\":\"Example Employer (fictional)\",\"group\":\"Medical bills\",\"amount\":-2300.0,\"account\":\"Checking\",\"memo\":\"Salary\",\"est\":false,\"key\":\"payments-csv:h:a783ac514d85b00b\"},{\"d\":\"2026-03-20\",\"payee\":\"Lakeside Clinic (fictional)\",\"group\":\"Medical bills\",\"amount\":-15.0,\"account\":\"Checking\",\"memo\":\"Refund of overpayment\",\"est\":false,\"key\":\"payments-csv:h:48946c9b99dea357\"},{\"d\":\"2026-03-21\",\"payee\":\"Northfield Dental (fictional)\",\"group\":\"Dental\",\"amount\":95.0,\"account\":\"Checking\",\"memo\":\"Cleaning\",\"est\":false,\"key\":\"payments-csv:h:73bac4ad3f5c05ef\"},{\"d\":\"2026-03-22\",\"payee\":\"Transfer from Checking\",\"group\":\"Medical bills\",\"amount\":-200.0,\"account\":\"Savings\",\"memo\":\"\",\"est\":false,\"key\":\"payments-csv:h:44609bf4f8452584\"},{\"d\":\"2026-03-22\",\"payee\":\"Transfer to Savings\",\"group\":\"Medical bills\",\"amount\":200.0,\"account\":\"Checking\",\"memo\":\"\",\"est\":false,\"key\":\"payments-csv:h:319fb7c735c2a392\"}]}},\"watch\":null,\"paths\":[\"actual.csv\"],\"labs\":{\"listed\":[],\"auto\":{},\"ids\":{},\"targets\":[]},\"units\":{\"asked\":[],\"ids\":[]},\"choice\":{\"applied\":{\"categories\":[],\"words\":[],\"all\":true},\"read\":9,\"kept\":9,\"left_out\":[]}}"
+  },
+  {
+   "path": "profiles/4/previews/6",
+   "sealed": true,
+   "text": "{\"importer\":\"payments-csv\",\"data\":{\"events\":[],\"details\":{},\"labs\":[],\"costs\":[],\"outOfPocket\":{\"payments\":[{\"d\":\"2026-03-02\",\"payee\":\"Lakeside Clinic (fictional)\",\"group\":\"Medical bills\",\"amount\":40.0,\"account\":\"Checking\",\"memo\":\"Copay\",\"est\":false,\"key\":\"payments-csv:h:1b6162654b6a8d7f\"},{\"d\":\"2026-03-20\",\"payee\":\"Lakeside Clinic (fictional)\",\"group\":\"Medical bills\",\"amount\":-15.0,\"account\":\"Checking\",\"memo\":\"Refund of overpayment\",\"est\":false,\"key\":\"payments-csv:h:48946c9b99dea357\"}]}},\"watch\":null,\"paths\":[\"actual.csv\"],\"labs\":{\"listed\":[],\"auto\":{},\"ids\":{},\"targets\":[]},\"units\":{\"asked\":[],\"ids\":[]},\"choice\":{\"applied\":{\"categories\":[\"Medical\"],\"words\":[\"clinic\"],\"all\":false},\"read\":9,\"kept\":2,\"left_out\":[]}}"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

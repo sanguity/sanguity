@@ -1,0 +1,218 @@
+{
+ "page": {
+  "source": "FHIR import",
+  "upcoming": [],
+  "problems": [],
+  "outOfPocket": {
+   "payments": []
+  },
+  "milestones": [],
+  "clinicWeights": [],
+  "imports": {
+   "1": {
+    "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "origin": "upload",
+    "format": "fhir",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-02-03T08:00:00-06:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "abn": 1,
+    "hidden": 1,
+    "key": "fhir:labitem:2025-02-03",
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-02-03T08:00:00-06:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lab results",
+    "abn": 1,
+    "key": "fhir:labday:2025-02-03",
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-05-06T08:00:00-05:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "hidden": 1,
+    "key": "fhir:labitem:2025-05-06",
+    "imp": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-05-06T08:00:00-05:00",
+    "k": "lab",
+    "title": "2 lab results",
+    "sub": "Lab results",
+    "key": "fhir:labday:2025-05-06",
+    "imp": 1
+   }
+  ],
+  "details": {
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Creatinine",
+    "unit": "mg/dL",
+    "panel": "Metabolic",
+    "n": 1,
+    "loinc": "2160-0",
+    "key": "loinc:2160-0",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-05-06T08:00:00-05:00",
+      0.9,
+      null,
+      null,
+      "",
+      "0.9",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/dl",
+    "conv": {
+     "si": [
+      "\u00b5mol/L",
+      88.4016973125884,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Glucose, Blood",
+    "unit": "mg/dL",
+    "panel": "Metabolic",
+    "n": 1,
+    "loinc": "2345-7",
+    "key": "loinc:2345-7|mg/dL",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-02-03T08:00:00-06:00",
+      101,
+      70,
+      99,
+      "H",
+      "101",
+      "FHIR"
+     ]
+    ],
+    "uk": "mg/dl",
+    "conv": {
+     "si": [
+      "mmol/L",
+      0.055507449099669176,
+      0
+     ]
+    }
+   },
+   {
+    "name": "Glucose, Blood (mmol/L)",
+    "unit": "mmol/L",
+    "panel": "",
+    "n": 1,
+    "loinc": "2345-7",
+    "key": "loinc:2345-7|mmol/L",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-05-06T08:00:00-05:00",
+      5.4,
+      3.9,
+      5.5,
+      "",
+      "5.4",
+      "FHIR"
+     ]
+    ],
+    "uk": "mmol/l",
+    "conv": {
+     "conventional": [
+      "mg/dL",
+      18.0156,
+      0
+     ]
+    }
+   }
+  ],
+  "costs": [],
+  "labNames": {
+   "Glucose, Blood": "Glucose",
+   "Glucose, Blood (mmol/L)": "Glucose (mmol/L)"
+  },
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2025-02-03 08:00",
+    "resulted": "2025-02-03",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "101",
+      "mg/dL",
+      "70 - 99",
+      "H"
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/u1"
+    ],
+    "report": [],
+    "comments": [],
+    "series": [
+     "Glucose, Blood"
+    ]
+   }
+  }
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": []
+ },
+ "journal": null
+}

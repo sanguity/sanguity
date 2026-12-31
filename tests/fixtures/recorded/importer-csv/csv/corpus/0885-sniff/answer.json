@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-12-13",
+    "Glucose",
+    "0,500",
+    "",
+    "normal"
+   ],
+   [
+    "01.06.2001",
+    "Kalium",
+    "140",
+    "mL/min/1.73 m2",
+    "xxxxx"
+   ],
+   [
+    "20020201",
+    "Kalium",
+    "4.1",
+    "mIU/L",
+    "two lines"
+   ],
+   [
+    "2003-12-13",
+    "CRP",
+    "<5",
+    "U/L",
+    "xxxxx"
+   ],
+   [
+    "2004-12-04",
+    "Glucose",
+    "Positive",
+    "%",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

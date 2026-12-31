@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-02-01",
+    "Platelet Count",
+    "140",
+    "",
+    "100"
+   ],
+   [
+    "04-01-2001",
+    "Hemoglobin",
+    "4,1",
+    "",
+    "17"
+   ],
+   [
+    "2002-02-28T08:30:00Z",
+    "HGB",
+    "9 or 90",
+    "10",
+    "17"
+   ],
+   [
+    "2003-06-13",
+    "HGB",
+    "18,1 g/dL H",
+    "3.5",
+    ""
+   ],
+   [
+    "2003-06-13",
+    "HGB",
+    "18,1 g/dL H",
+    "3.5",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

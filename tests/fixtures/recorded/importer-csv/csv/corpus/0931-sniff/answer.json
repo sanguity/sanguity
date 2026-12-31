@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "4-Sep-00 8:15 PM",
+    "Platelet Count",
+    "5.2 mg/dL",
+    "ok",
+    ""
+   ],
+   [
+    "200102130830",
+    "Creatinine",
+    "4.1",
+    "abnormal",
+    "normal"
+   ],
+   [
+    "11-Aug-02 8:15 PM",
+    "Glucose",
+    "18,1 g/dL H",
+    "H",
+    ""
+   ],
+   [
+    "Dec 1st 2003",
+    "Kalium",
+    "4,1",
+    "",
+    "normal"
+   ],
+   [
+    "4-Jan-04 8:15 PM",
+    "Platelet Count",
+    "4.1",
+    "min",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

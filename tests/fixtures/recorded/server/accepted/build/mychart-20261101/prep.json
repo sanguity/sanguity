@@ -1,0 +1,69 @@
+{
+ "people": [
+  {
+   "role": "owner",
+   "today": "2026-11-15",
+   "view": {
+    "role": "owner",
+    "only_me": false,
+    "general": {
+     "items": []
+    },
+    "preps": []
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-03-01",
+      "visit": true
+     },
+     "journal": [],
+     "journal_more": 0,
+     "results": [
+      {
+       "name": "Hemoglobin",
+       "unit": "g/dL",
+       "d": "2026-05-02",
+       "value": "10.1",
+       "range": "12\u201316",
+       "flag": "Low",
+       "in": false
+      },
+      {
+       "name": "Sodium, Blood",
+       "unit": "mmol/L",
+       "d": "2026-03-02",
+       "value": "133",
+       "range": "135\u2013145",
+       "flag": "Low",
+       "in": false
+      },
+      {
+       "name": "Blood culture",
+       "unit": "",
+       "d": "2026-05-02",
+       "value": "No growth",
+       "range": "",
+       "flag": null,
+       "words": true,
+       "in": false
+      }
+     ],
+     "results_more": 0,
+     "followups": []
+    }
+   },
+   "offers": {},
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  }
+ ]
+}

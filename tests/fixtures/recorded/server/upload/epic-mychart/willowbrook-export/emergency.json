@@ -1,0 +1,39 @@
+{
+ "suggestions": [
+  {
+   "key": "002996a4edbbdcb9",
+   "section": "details",
+   "text": "72.6 kg (160 lb) on Mar 8, 2026",
+   "from": "records",
+   "field": "weight",
+   "new": false
+  },
+  {
+   "key": "07248a1b88574477",
+   "section": "careteam",
+   "text": "Dr. Rowan Ellis, Willowbrook Medical Center",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

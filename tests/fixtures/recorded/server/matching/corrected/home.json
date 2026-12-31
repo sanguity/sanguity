@@ -1,0 +1,372 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [
+    {
+     "med": "steadyol",
+     "name": "Steadyol 5 mg tablet",
+     "at": "08:00",
+     "amount": null,
+     "unit": "tablet",
+     "logged": null,
+     "tz": "UTC"
+    }
+   ],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "11.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": [
+   {
+    "id": 1,
+    "kind": "unit",
+    "test": "Fictional titer",
+    "unit": "BAU/mL",
+    "choice": "alias",
+    "to_unit": "AU/mL",
+    "by": null,
+    "at": 1700000011
+   }
+  ]
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 3,
+       "kinds": {
+        "contact": 1,
+        "med": 2,
+        "visit": 3
+       }
+      },
+      "range": {
+       "from": "2020-01-01",
+       "to": "2025-04-20"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 3,
+     "kinds": {
+      "contact": 1,
+      "med": 2,
+      "visit": 3
+     }
+    },
+    "range": {
+     "from": "2020-01-01",
+     "to": "2025-04-20"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 2,
+   "brought": {
+    "imports": [
+     {
+      "id": 2,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {
+        "visit": 1
+       }
+      },
+      "range": {
+       "from": "2025-07-01",
+       "to": "2025-07-01"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {
+      "visit": 1
+     }
+    },
+    "range": {
+     "from": "2025-07-01",
+     "to": "2025-07-01"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 3,
+   "brought": {
+    "imports": [
+     {
+      "id": 3,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794744120,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 4,
+   "brought": {
+    "imports": [
+     {
+      "id": 4,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794744180,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 0,
+       "kinds": {}
+      },
+      "range": null
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 4,
+   "name": null,
+   "at": 1794744180,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 4,
+   "upload": 4,
+   "files": [
+    "data.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "takes_back": 4,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 3,
+   "name": null,
+   "at": 1794744120,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 3,
+   "upload": 3,
+   "files": [
+    "data.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "takes_back": 5,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 2,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 2,
+   "upload": 2,
+   "files": [
+    "data.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "visit": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-07-01",
+    "to": "2025-07-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "takes_back": 1,
+   "takes_back_meds": 2,
+   "state": "active",
+   "can_undo": true,
+   "note": null,
+   "also": {
+    "records": 1
+   }
+  },
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "data.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 8,
+    "kinds": {
+     "letter": 1,
+     "med": 2,
+     "visit": 5
+    },
+    "series": 4,
+    "results": 4,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-04-01",
+    "to": "2025-05-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

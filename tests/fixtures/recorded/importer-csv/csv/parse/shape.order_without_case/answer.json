@@ -1,0 +1,226 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "alpha",
+    "key": "csv:h:d70e8b38b673ba77",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Quux",
+    "sub": "Beta",
+    "key": "csv:h:4ecc1ccccde840b1",
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "pH",
+    "sub": "Urinalysis",
+    "key": "csv:h:06eae0df0cb42390",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Protein",
+    "sub": "Urinalysis",
+    "key": "csv:h:980c783dfa05c88f",
+    "hidden": 1
+   },
+   {
+    "id": 5,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "4 lab results",
+    "sub": "Beta, Urinalysis, alpha",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "alpha",
+    "name": "Zorb",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "Beta",
+    "name": "Quux",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Quux",
+      "1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "pH",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "pH",
+      "6",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "Protein",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Protein",
+      "1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "5": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Protein",
+    "key": "csv:protein|",
+    "unit": "",
+    "panel": "Urinalysis",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      1,
+      null,
+      null,
+      "",
+      "1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Quux",
+    "key": "csv:quux|",
+    "unit": "",
+    "panel": "Beta",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      1,
+      null,
+      null,
+      "",
+      "1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|",
+    "unit": "",
+    "panel": "alpha",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      1,
+      null,
+      null,
+      "",
+      "1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "pH",
+    "key": "csv:ph|",
+    "unit": "",
+    "panel": "Urinalysis",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      6,
+      null,
+      null,
+      "",
+      "6",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

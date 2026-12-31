@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "HGB",
+    "negativ",
+    "\u03bcg/L",
+    "xxxxx"
+   ],
+   [
+    "28-Apr-01 8:15 PM",
+    "Glucose",
+    "0,500",
+    "g/dL",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2005-07-11 08:30",
+    "Platelet Count",
+    "1,250",
+    "g/dL",
+    "two lines"
+   ],
+   [
+    "12-05-2006",
+    "Sodium",
+    "9 or 90",
+    "x10^3/uL",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

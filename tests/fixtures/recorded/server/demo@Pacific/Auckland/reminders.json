@@ -1,0 +1,1173 @@
+{
+ "listing": [
+  {
+   "id": 1,
+   "med": "acyclovir",
+   "name": "Acyclovir 400 mg tablet",
+   "times": [
+    "08:00",
+    "20:00"
+   ],
+   "amounts": [
+    {
+     "amount": 1.0,
+     "unit": "tablet"
+    },
+    {
+     "amount": 1.0,
+     "unit": "tablet"
+    }
+   ],
+   "days": [
+    "mo",
+    "tu",
+    "we",
+    "th",
+    "fr",
+    "sa",
+    "su"
+   ],
+   "from": "2026-10-18",
+   "until": null,
+   "tz": "",
+   "asneeded": false,
+   "dose": null,
+   "on": true,
+   "paused": false,
+   "by": "demo",
+   "at": 1792308600,
+   "changed": null,
+   "changed_by": null,
+   "rev": "7aaed7a524b3f205ae97"
+  },
+  {
+   "id": 2,
+   "med": "allopurinol",
+   "name": "Allopurinol 300 mg tablet",
+   "times": [
+    "08:00"
+   ],
+   "amounts": [
+    {
+     "amount": 1.0,
+     "unit": "tablet"
+    }
+   ],
+   "days": [
+    "mo",
+    "tu",
+    "we",
+    "th",
+    "fr",
+    "sa",
+    "su"
+   ],
+   "from": "2026-10-18",
+   "until": null,
+   "tz": "",
+   "asneeded": false,
+   "dose": null,
+   "on": true,
+   "paused": false,
+   "by": "demo",
+   "at": 1792308600,
+   "changed": null,
+   "changed_by": null,
+   "rev": "58702c53fd03bae282e5"
+  },
+  {
+   "id": 3,
+   "med": "ondansetron",
+   "name": "Ondansetron 8 mg tablet",
+   "times": [],
+   "amounts": [],
+   "days": [
+    "mo",
+    "tu",
+    "we",
+    "th",
+    "fr",
+    "sa",
+    "su"
+   ],
+   "from": "2026-10-18",
+   "until": null,
+   "tz": "",
+   "asneeded": true,
+   "dose": {
+    "amount": 1.0,
+    "unit": "tablet"
+   },
+   "on": false,
+   "paused": false,
+   "by": "demo",
+   "at": 1792308600,
+   "changed": null,
+   "changed_by": null,
+   "rev": "d9fd4f9ecd425369826f"
+  }
+ ],
+ "moments": [
+  {
+   "line": 1,
+   "day": "2026-10-29",
+   "time": "20:00",
+   "at": 1793257200.0,
+   "local": "2026-10-29T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-10-30",
+   "time": "08:00",
+   "at": 1793300400.0,
+   "local": "2026-10-30T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-10-30",
+   "time": "08:00",
+   "at": 1793300400.0,
+   "local": "2026-10-30T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-10-30",
+   "time": "20:00",
+   "at": 1793343600.0,
+   "local": "2026-10-30T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-10-31",
+   "time": "08:00",
+   "at": 1793386800.0,
+   "local": "2026-10-31T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-10-31",
+   "time": "08:00",
+   "at": 1793386800.0,
+   "local": "2026-10-31T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-10-31",
+   "time": "20:00",
+   "at": 1793430000.0,
+   "local": "2026-10-31T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-01",
+   "time": "08:00",
+   "at": 1793473200.0,
+   "local": "2026-11-01T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-01",
+   "time": "08:00",
+   "at": 1793473200.0,
+   "local": "2026-11-01T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-01",
+   "time": "20:00",
+   "at": 1793516400.0,
+   "local": "2026-11-01T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-02",
+   "time": "08:00",
+   "at": 1793559600.0,
+   "local": "2026-11-02T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-02",
+   "time": "08:00",
+   "at": 1793559600.0,
+   "local": "2026-11-02T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-02",
+   "time": "20:00",
+   "at": 1793602800.0,
+   "local": "2026-11-02T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-03",
+   "time": "08:00",
+   "at": 1793646000.0,
+   "local": "2026-11-03T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-03",
+   "time": "08:00",
+   "at": 1793646000.0,
+   "local": "2026-11-03T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-03",
+   "time": "20:00",
+   "at": 1793689200.0,
+   "local": "2026-11-03T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-04",
+   "time": "08:00",
+   "at": 1793732400.0,
+   "local": "2026-11-04T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-04",
+   "time": "08:00",
+   "at": 1793732400.0,
+   "local": "2026-11-04T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-04",
+   "time": "20:00",
+   "at": 1793775600.0,
+   "local": "2026-11-04T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-05",
+   "time": "08:00",
+   "at": 1793818800.0,
+   "local": "2026-11-05T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-05",
+   "time": "08:00",
+   "at": 1793818800.0,
+   "local": "2026-11-05T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-05",
+   "time": "20:00",
+   "at": 1793862000.0,
+   "local": "2026-11-05T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-06",
+   "time": "08:00",
+   "at": 1793905200.0,
+   "local": "2026-11-06T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-06",
+   "time": "08:00",
+   "at": 1793905200.0,
+   "local": "2026-11-06T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-06",
+   "time": "20:00",
+   "at": 1793948400.0,
+   "local": "2026-11-06T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-07",
+   "time": "08:00",
+   "at": 1793991600.0,
+   "local": "2026-11-07T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-07",
+   "time": "08:00",
+   "at": 1793991600.0,
+   "local": "2026-11-07T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-07",
+   "time": "20:00",
+   "at": 1794034800.0,
+   "local": "2026-11-07T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-08",
+   "time": "08:00",
+   "at": 1794078000.0,
+   "local": "2026-11-08T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-08",
+   "time": "08:00",
+   "at": 1794078000.0,
+   "local": "2026-11-08T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-08",
+   "time": "20:00",
+   "at": 1794121200.0,
+   "local": "2026-11-08T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-09",
+   "time": "08:00",
+   "at": 1794164400.0,
+   "local": "2026-11-09T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-09",
+   "time": "08:00",
+   "at": 1794164400.0,
+   "local": "2026-11-09T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-09",
+   "time": "20:00",
+   "at": 1794207600.0,
+   "local": "2026-11-09T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-10",
+   "time": "08:00",
+   "at": 1794250800.0,
+   "local": "2026-11-10T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-10",
+   "time": "08:00",
+   "at": 1794250800.0,
+   "local": "2026-11-10T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-10",
+   "time": "20:00",
+   "at": 1794294000.0,
+   "local": "2026-11-10T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-11",
+   "time": "08:00",
+   "at": 1794337200.0,
+   "local": "2026-11-11T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-11",
+   "time": "08:00",
+   "at": 1794337200.0,
+   "local": "2026-11-11T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-11",
+   "time": "20:00",
+   "at": 1794380400.0,
+   "local": "2026-11-11T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-12",
+   "time": "08:00",
+   "at": 1794423600.0,
+   "local": "2026-11-12T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-12",
+   "time": "08:00",
+   "at": 1794423600.0,
+   "local": "2026-11-12T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-12",
+   "time": "20:00",
+   "at": 1794466800.0,
+   "local": "2026-11-12T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-13",
+   "time": "08:00",
+   "at": 1794510000.0,
+   "local": "2026-11-13T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-13",
+   "time": "08:00",
+   "at": 1794510000.0,
+   "local": "2026-11-13T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-13",
+   "time": "20:00",
+   "at": 1794553200.0,
+   "local": "2026-11-13T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-14",
+   "time": "08:00",
+   "at": 1794596400.0,
+   "local": "2026-11-14T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-14",
+   "time": "08:00",
+   "at": 1794596400.0,
+   "local": "2026-11-14T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-14",
+   "time": "20:00",
+   "at": 1794639600.0,
+   "local": "2026-11-14T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-15",
+   "time": "08:00",
+   "at": 1794682800.0,
+   "local": "2026-11-15T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-15",
+   "time": "08:00",
+   "at": 1794682800.0,
+   "local": "2026-11-15T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-15",
+   "time": "20:00",
+   "at": 1794726000.0,
+   "local": "2026-11-15T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-16",
+   "time": "08:00",
+   "at": 1794769200.0,
+   "local": "2026-11-16T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-16",
+   "time": "08:00",
+   "at": 1794769200.0,
+   "local": "2026-11-16T08:00:00+13:00"
+  }
+ ],
+ "open": [
+  {
+   "line": 1,
+   "day": "2026-11-15",
+   "time": "08:00",
+   "at": 1794682800.0,
+   "local": "2026-11-15T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-15",
+   "time": "08:00",
+   "at": 1794682800.0,
+   "local": "2026-11-15T08:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-15",
+   "time": "20:00",
+   "at": 1794726000.0,
+   "local": "2026-11-15T20:00:00+13:00"
+  },
+  {
+   "line": 1,
+   "day": "2026-11-16",
+   "time": "08:00",
+   "at": 1794769200.0,
+   "local": "2026-11-16T08:00:00+13:00"
+  },
+  {
+   "line": 2,
+   "day": "2026-11-16",
+   "time": "08:00",
+   "at": 1794769200.0,
+   "local": "2026-11-16T08:00:00+13:00"
+  }
+ ],
+ "sent": [],
+ "scheduled": {
+  "acyclovir": {
+   "2026-10-29": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-10-30": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-10-31": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-01": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-02": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-03": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-04": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-05": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-06": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-07": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-08": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-09": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-10": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-11": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-12": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-13": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-14": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-15": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-16": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    [
+     "20:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ]
+  },
+  "allopurinol": {
+   "2026-10-29": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-10-30": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-10-31": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-01": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-02": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-03": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-04": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-05": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-06": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-07": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-08": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-09": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-10": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-11": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-12": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-13": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-14": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-15": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ],
+   "2026-11-16": [
+    [
+     "08:00",
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ]
+   ]
+  },
+  "ondansetron": {
+   "2026-10-29": [],
+   "2026-10-30": [],
+   "2026-10-31": [],
+   "2026-11-01": [],
+   "2026-11-02": [],
+   "2026-11-03": [],
+   "2026-11-04": [],
+   "2026-11-05": [],
+   "2026-11-06": [],
+   "2026-11-07": [],
+   "2026-11-08": [],
+   "2026-11-09": [],
+   "2026-11-10": [],
+   "2026-11-11": [],
+   "2026-11-12": [],
+   "2026-11-13": [],
+   "2026-11-14": [],
+   "2026-11-15": [],
+   "2026-11-16": []
+  }
+ },
+ "counts": {
+  "acyclovir": {
+   "scheduled": 37,
+   "taken": 33,
+   "late": 1,
+   "skipped": 1,
+   "other": 0
+  },
+  "allopurinol": {
+   "scheduled": 19,
+   "taken": 17,
+   "late": 1,
+   "skipped": 0,
+   "other": 0
+  },
+  "ondansetron": {
+   "scheduled": 0,
+   "taken": 0,
+   "late": 0,
+   "skipped": 0,
+   "other": 1
+  }
+ },
+ "supply": [
+  {
+   "key": "acyclovir",
+   "name": "Acyclovir 400 mg tablet",
+   "basis": "units",
+   "end": "2026-11-20",
+   "days_left": 4,
+   "left": 8.0,
+   "unit": "tablet",
+   "fill": {
+    "t": "2026-11-05",
+    "supply": 30,
+    "quantity": "30 TAB",
+    "ids": [
+     321
+    ],
+    "pharmacies": [
+     "Corner Pharmacy"
+    ]
+   },
+   "low": true,
+   "ended": false,
+   "lead": 7,
+   "other": {
+    "basis": "days",
+    "end": "2026-12-05",
+    "left": null,
+    "unit": null
+   },
+   "notes": [],
+   "why_none": null,
+   "remind": false,
+   "off": false
+  },
+  {
+   "key": "allopurinol",
+   "name": "Allopurinol 300 mg tablet",
+   "basis": "days",
+   "end": "2026-12-05",
+   "days_left": 19,
+   "left": null,
+   "unit": null,
+   "fill": {
+    "t": "2026-11-05",
+    "supply": 30,
+    "quantity": null,
+    "ids": [
+     320
+    ],
+    "pharmacies": [
+     "Corner Pharmacy"
+    ]
+   },
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": null,
+   "remind": false,
+   "off": false
+  },
+  {
+   "key": "ondansetron",
+   "name": "Ondansetron 8 mg tablet",
+   "basis": "count",
+   "end": null,
+   "days_left": null,
+   "left": 17.0,
+   "unit": "tablet",
+   "fill": {
+    "t": "2026-11-01",
+    "supply": 30,
+    "quantity": null,
+    "ids": [
+     319
+    ],
+    "pharmacies": [
+     "Corner Pharmacy"
+    ]
+   },
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": {
+    "basis": "days",
+    "end": "2026-12-01",
+    "left": null,
+    "unit": null
+   },
+   "notes": [],
+   "why_none": null,
+   "remind": false,
+   "off": false
+  },
+  {
+   "key": "own:de300001",
+   "name": "Vitamin D3 1,000 IU capsule",
+   "basis": "none",
+   "end": null,
+   "days_left": null,
+   "left": null,
+   "unit": null,
+   "fill": null,
+   "low": false,
+   "ended": false,
+   "lead": 7,
+   "other": null,
+   "notes": [],
+   "why_none": "No fill in the records",
+   "remind": false,
+   "off": false
+  }
+ ],
+ "remind_due": [],
+ "feed": {
+  "address": "api/profiles/2/calendar.ics?token=y2MyLLo0sUF7TUtVOZCmK1AvJdFZU1IoilUMNjqHtDM",
+  "minimal": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VEVENT\r\nUID:93d4fd67d3fcea7a9dec069752ee8d28@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261127\r\nDTEND;VALUE=DATE:20261128\r\nSUMMARY:Appointment\r\nDESCRIPTION:Details are in Sanguity: http://sanguity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c24a0c80a4d313cad019792778cff2b2@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261127\r\nDTEND;VALUE=DATE:20261128\r\nSUMMARY:Appointment\r\nDESCRIPTION:Details are in Sanguity: http://sanguity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:cb231446f9d91ea9053d29f2ea4c4ff5@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20270218\r\nDTEND;VALUE=DATE:20270219\r\nSUMMARY:Appointment\r\nDESCRIPTION:Details are in Sanguity: http://sanguity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:45a1245358aca7e5bb7ce3566911fb77@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261216\r\nDTEND;VALUE=DATE:20261217\r\nSUMMARY:Labs expected\r\nDESCRIPTION:Expected\\, not scheduled: a guess from the usual rhythm of past\r\n  draws. Details are in Sanguity: http://sanguity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:TENTATIVE\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:622e3989a81e531a016f787215b2f20f@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART:20261018T080000\r\nDTEND:20261018T081500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Medication\r\nDESCRIPTION:A reminder set in Sanguity. Details are in Sanguity: http://san\r\n guity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Medication\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:f7f0de3852fde81dffae316539339f4d@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART:20261018T200000\r\nDTEND:20261018T201500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Medication\r\nDESCRIPTION:A reminder set in Sanguity. Details are in Sanguity: http://san\r\n guity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Medication\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:3f01a21725b2bcef24d1eba580dda7e0@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART:20261018T080000\r\nDTEND:20261018T081500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Medication\r\nDESCRIPTION:A reminder set in Sanguity. Details are in Sanguity: http://san\r\n guity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Medication\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c71e114f008b96bbac5acaa46057f22c@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261215\r\nDTEND;VALUE=DATE:20261216\r\nSUMMARY:Sanguity follow-up\r\nDESCRIPTION:A follow-up you noted. Details are in Sanguity.\\nOpen Sanguity:\r\n  http://sanguity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:10534070cd233b56adc954f41738bf13@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261205\r\nDTEND;VALUE=DATE:20261206\r\nSUMMARY:Sanguity records request\r\nDESCRIPTION:The response date of the rule you picked for a records request.\r\n  Details are in Sanguity.\\nOpen Sanguity: http://sanguity.example/?profile\r\n =2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:f00c12f7f304a830b738ba78aaa07ecc@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261210\r\nDTEND;VALUE=DATE:20261211\r\nSUMMARY:Sanguity appeal\r\nDESCRIPTION:A date from the rule picked for an appeal of a claim or a dispu\r\n te of a bill. Details are in Sanguity.\\nOpen Sanguity: http://sanguity.exa\r\n mple/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "full": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity \u00b7 Demo (fictional)\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VEVENT\r\nUID:93d4fd67d3fcea7a9dec069752ee8d28@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261127\r\nDTEND;VALUE=DATE:20261128\r\nSUMMARY:Follow-up visit\r\nDESCRIPTION:With Dr. Avery Lin\\nFrom Sanguity data file\\nOpen Sanguity: htt\r\n p://sanguity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nLOCATION:Riverbend Cancer Center\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c24a0c80a4d313cad019792778cff2b2@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261127\r\nDTEND;VALUE=DATE:20261128\r\nSUMMARY:Lab draw\r\nDESCRIPTION:With Dr. Avery Lin\\nFrom Sanguity data file\\nOpen Sanguity: htt\r\n p://sanguity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nLOCATION:Riverbend Cancer Center\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:cb231446f9d91ea9053d29f2ea4c4ff5@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20270218\r\nDTEND;VALUE=DATE:20270219\r\nSUMMARY:CT chest abdomen pelvis\r\nDESCRIPTION:With Dr. Avery Lin\\nFrom Sanguity data file\\nOpen Sanguity: htt\r\n p://sanguity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nLOCATION:Northfield General Hospital\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:45a1245358aca7e5bb7ce3566911fb77@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261216\r\nDTEND;VALUE=DATE:20261217\r\nSUMMARY:Labs expected (CBC WITH DIFFERENTIAL)\r\nDESCRIPTION:Expected\\, not scheduled. These labs have been drawn about ever\r\n y 2 months\\; the last was on 2026-10-17. Nothing is booked: check with you\r\n r care team.\\nOpen Sanguity: http://sanguity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:TENTATIVE\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:622e3989a81e531a016f787215b2f20f@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART:20261018T080000\r\nDTEND:20261018T081500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Acyclovir 400 mg tablet \u00b7 1 tablet\r\nDESCRIPTION:A reminder set in Sanguity.\\nAmount: 1 tablet\\nAs the records l\r\n ist it: Take 1 tablet twice daily\\nOpen Sanguity: http://sanguity.example/\r\n ?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Acyclovir 400 mg tablet \u00b7 1 tablet\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:f7f0de3852fde81dffae316539339f4d@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART:20261018T200000\r\nDTEND:20261018T201500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Acyclovir 400 mg tablet \u00b7 1 tablet\r\nDESCRIPTION:A reminder set in Sanguity.\\nAmount: 1 tablet\\nAs the records l\r\n ist it: Take 1 tablet twice daily\\nOpen Sanguity: http://sanguity.example/\r\n ?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Acyclovir 400 mg tablet \u00b7 1 tablet\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:3f01a21725b2bcef24d1eba580dda7e0@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART:20261018T080000\r\nDTEND:20261018T081500\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Allopurinol 300 mg tablet \u00b7 1 tablet\r\nDESCRIPTION:A reminder set in Sanguity.\\nAmount: 1 tablet\\nAs the records l\r\n ist it: Take 1 tablet daily\\nOpen Sanguity: http://sanguity.example/?profi\r\n le=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Allopurinol 300 mg tablet \u00b7 1 tablet\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c71e114f008b96bbac5acaa46057f22c@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261215\r\nDTEND;VALUE=DATE:20261216\r\nSUMMARY:Sanguity follow-up\r\nDESCRIPTION:A follow-up you noted. Details are in Sanguity.\\nOpen Sanguity:\r\n  http://sanguity.example/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:10534070cd233b56adc954f41738bf13@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261205\r\nDTEND;VALUE=DATE:20261206\r\nSUMMARY:Sanguity records request\r\nDESCRIPTION:The response date of the rule you picked for a records request.\r\n  Details are in Sanguity.\\nOpen Sanguity: http://sanguity.example/?profile\r\n =2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:f00c12f7f304a830b738ba78aaa07ecc@sanguity\r\nDTSTAMP:20261116T023000Z\r\nDTSTART;VALUE=DATE:20261210\r\nDTEND;VALUE=DATE:20261211\r\nSUMMARY:Sanguity appeal\r\nDESCRIPTION:A date from the rule picked for an appeal of a claim or a dispu\r\n te of a bill. Details are in Sanguity.\\nOpen Sanguity: http://sanguity.exa\r\n mple/?profile=2\r\nURL:http://sanguity.example/?profile=2\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+ }
+}

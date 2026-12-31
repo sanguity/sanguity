@@ -1,0 +1,745 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-11-05T23:59:59",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Urinalysis",
+    "key": "csv:h:c4bce3aa5052b35f",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-11-05T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2000-11-05",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2002-02-04T23:59:59",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Urinalysis \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:6a3eb7685934ffe5",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2002-02-04T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2002-02-04",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2003-08-12T07:05:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "CBC",
+    "key": "csv:h:27f296982c300b1f",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2003-08-12T07:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "csv:labday:2003-08-12",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2004-06-12T00:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Lipid panel",
+    "key": "csv:h:f26d4e84bafa0aed",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2004-06-12T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2004-06-12",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2005-04-11T00:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "CSF panel",
+    "key": "csv:h:3b2f6d20bd778771",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2005-04-11T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2005-04-11",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2007-06-04T00:00:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Urine \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:c6a1faecdf3dbddb",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2007-06-04T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urine",
+    "key": "csv:labday:2007-06-04",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2008-03-28T08:15:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:18483eb8471f96e3",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2008-03-28T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CRP",
+    "key": "csv:labday:2008-03-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2009-06-11T08:15:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "Lipid panel",
+    "key": "csv:h:9a0bdd10c0be0f7f",
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2009-06-11T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2009-06-11",
+    "src": "CSV"
+   },
+   {
+    "id": 17,
+    "t": "2010-02-04T08:30:00+00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "CMP",
+    "key": "csv:h:580d7c3db86f858d",
+    "hidden": 1
+   },
+   {
+    "id": 18,
+    "t": "2010-02-04T08:30:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP",
+    "key": "csv:labday:2010-02-04",
+    "src": "CSV"
+   },
+   {
+    "id": 19,
+    "t": "2011-12-28T08:15:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Lipid panel",
+    "key": "csv:h:5c362070309333cf",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 20,
+    "t": "2011-12-28T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2011-12-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 21,
+    "t": "2012-11-12T23:59:59",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "CBC \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:3bacce7ad92e8af6",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 22,
+    "t": "2012-11-12T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "csv:labday:2012-11-12",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 23,
+    "t": "2015-12-12T08:30:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Lipid panel",
+    "key": "csv:h:f771d3c59963e6a5",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 24,
+    "t": "2015-12-12T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2015-12-12",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "Sodium",
+    "collected": "2000-11-05 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "18,1 g/dL H",
+      "x10^3/uL",
+      ">=3.5",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "CRP",
+    "collected": "2002-02-04 23:59",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "5.2 mg/dL",
+      "K/uL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "CBC",
+    "name": "Hemoglobin",
+    "collected": "2003-08-12 07:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "9 or 90",
+      "ng/mL",
+      "3.5 - 100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Sodium",
+    "collected": "2004-06-12 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "<5",
+      "mL/min/1.73 m2",
+      ">=3.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Creatinine",
+    "collected": "2005-04-11 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "7.0",
+      "mL/min/1.73 m2",
+      "10 - 5.1",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Urine",
+    "name": "HGB",
+    "collected": "2007-06-04 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "1O.2",
+      "mmol/L",
+      "",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "CRP",
+    "name": "CRP",
+    "collected": "2008-03-28 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "0,500",
+      "mmol/L",
+      "10 - 100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "CRP",
+    "collected": "2009-06-11 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "4.1",
+      "pg",
+      ">=3.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "17": {
+    "type": "result",
+    "order": "CMP",
+    "name": "Platelet Count",
+    "collected": "2010-02-04 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "1O.2",
+      "fL",
+      ">=10",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "19": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "HGB",
+    "collected": "2011-12-28 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "18,1 g/dL H",
+      "\u03bcg/L",
+      "3.5 - 5.1",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "20": {
+    "type": "labday",
+    "ids": [
+     19
+    ]
+   },
+   "21": {
+    "type": "result",
+    "order": "CBC",
+    "name": "CRP",
+    "collected": "2012-11-12 23:59",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "<5",
+      "mg/dL",
+      "3.5 - 17.5",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "22": {
+    "type": "labday",
+    "ids": [
+     21
+    ]
+   },
+   "23": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "HGB",
+    "collected": "2015-12-12 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "18,1 g/dL H",
+      "pg",
+      "<=17.5",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "24": {
+    "type": "labday",
+    "ids": [
+     23
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "CRP",
+    "key": "loinc:1988-5",
+    "unit": "pg",
+    "panel": "Lipid panel",
+    "n": 1,
+    "pts": [
+     [
+      "2009-06-11T08:15:00",
+      4.1,
+      3.5,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "CRP (mg/dl)",
+    "key": "csv:crp (mg/dl)|mg/dL",
+    "unit": "mg/dL",
+    "panel": "CBC",
+    "n": 1,
+    "pts": [
+     [
+      "2012-11-12T23:59:59",
+      5,
+      3.5,
+      17.5,
+      "L",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine (CSF)",
+    "key": "csv:creatinine (csf)|mL/min/1.73 m2",
+    "unit": "mL/min/1.73 m2",
+    "panel": "CSF panel",
+    "n": 1,
+    "pts": [
+     [
+      "2005-04-11T00:00:00",
+      7.0,
+      10,
+      5.1,
+      "H",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3|mL/min/1.73 m2",
+    "unit": "mL/min/1.73 m2",
+    "panel": "Lipid panel",
+    "n": 1,
+    "pts": [
+     [
+      "2004-06-12T00:00:00",
+      5,
+      3.5,
+      null,
+      "",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2015-12-12T08:30:00",
+      "18,1 g/dL H"
+     ]
+    ]
+   },
+   {
+    "name": "Potassium, Blood (mmol/l)",
+    "key": "loinc:2823-3|mmol/L",
+    "unit": "mmol/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2008-03-28T08:15:00",
+      0.5,
+      10,
+      100,
+      "H",
+      "0,500",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "CRP (urine)",
+    "key": "csv:crp (urine)|K/uL",
+    "unit": "K/uL",
+    "panel": "Urinalysis",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2002-02-04T23:59:59",
+      "5.2 mg/dL"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "x10^3/uL",
+    "panel": "Urinalysis",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-11-05T23:59:59",
+      "18,1 g/dL H"
+     ],
+     [
+      "2003-08-12T07:05:00",
+      "9 or 90"
+     ],
+     [
+      "2011-12-28T08:15:00",
+      "18,1 g/dL H"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin (urine)",
+    "key": "csv:hemoglobin (urine)|mmol/L",
+    "unit": "mmol/L",
+    "panel": "Urine",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2007-06-04T00:00:00",
+      "1O.2"
+     ]
+    ]
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "fL",
+    "panel": "CMP",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2010-02-04T08:30:00+00:00",
+      "1O.2"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03.04.2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Left out 1 result that appeared twice (same test, date and value).",
+  "Skipped 1 row with no value: l.csv line 4.",
+  "Skipped 1 row with no date: l.csv line 10.",
+  "Skipped 2 rows with a date that couldn't be read: l.csv line 17 ('04.09.2013 12:00 a.m.'), l.csv line 18 ('31/31/2025').",
+  "7 values aren't a number, so they were kept as a text result, not charted: l.csv line 3 ('18,1 g/dL H'), l.csv line 5 ('5.2 mg/dL'), l.csv line 6 ('9 or 90'), l.csv line 11 ('1O.2'), l.csv line 14 ('1O.2') and 2 more."
+ ],
+ "dates": {
+  "l.csv": {
+   ".": {
+    "sample": "12.11.2012",
+    "items": [
+     "11 December 2012, month first",
+     "12 November 2012, day first"
+    ],
+    "n": 2,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

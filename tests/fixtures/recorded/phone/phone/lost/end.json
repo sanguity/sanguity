@@ -1,0 +1,335 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 1,
+     "bytes": 64
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "csv",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "lab": 1
+      },
+      "series": 1,
+      "results": 1,
+      "documents": 0
+     },
+     "job": 1,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "export",
+    "detail": null,
+    "ip": null,
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-10-02T12:00:00",
+     "k": "labitem",
+     "title": "Ferritin",
+     "sub": "Imported spreadsheet",
+     "key": "csv:h:7c2a17f1c8b98808",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "Ferritin",
+     "name": "Ferritin",
+     "collected": "2026-10-02",
+     "lab": null,
+     "dx": [],
+     "rows": [
+      [
+       "Ferritin",
+       "41",
+       "ng/mL",
+       "20-200",
+       ""
+      ]
+     ],
+     "report": [],
+     "comments": [],
+     "src": "CSV"
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "a2b17f23871be5a0bc26ed1657c92c17"
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "t": "2026-10-02T12:00:00",
+     "k": "lab",
+     "title": "1 lab result",
+     "sub": "Ferritin",
+     "key": "csv:labday:2026-10-02",
+     "src": "CSV"
+    },
+    "detail": {
+     "type": "labday",
+     "ids": [
+      1
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "15326f0aa93d516b82a2e3bb366ac73b"
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "at": 1797008580,
+    "origin": "upload",
+    "format": "csv",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Lost",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 1,
+    "settings_seeded": 0,
+    "uid": "c7322a255191100192c490082b1750fb"
+   }
+  ]
+ },
+ "results": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "series_id": 1,
+    "body": [
+     "2026-10-02T12:00:00",
+     41,
+     20,
+     200,
+     "",
+     "41",
+     "CSV"
+    ]
+   }
+  ]
+ },
+ "series": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "name": "Ferritin",
+     "key": "loinc:2276-4",
+     "unit": "ng/mL",
+     "panel": "",
+     "n": 1,
+     "txt": []
+    },
+    "key_hash": "6ac25d7b8658662fe992b678d9af125a"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 1
+   },
+   {
+    "name": "profiles",
+    "seq": 1
+   },
+   {
+    "name": "uploads",
+    "seq": 1
+   },
+   {
+    "name": "jobs",
+    "seq": 1
+   },
+   {
+    "name": "events",
+    "seq": 2
+   },
+   {
+    "name": "series",
+    "seq": 1
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 0
+   },
+   {
+    "name": "profiles",
+    "seq": 0
+   },
+   {
+    "name": "uploads",
+    "seq": 0
+   },
+   {
+    "name": "jobs",
+    "seq": 0
+   },
+   {
+    "name": "events",
+    "seq": 0
+   },
+   {
+    "name": "series",
+    "seq": 0
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 64,
+    "manifest": [
+     {
+      "f": "87bcd03828552e88de1b3f87f42593fa",
+      "p": "a.csv",
+      "n": 64
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/uploads/1/87bcd03828552e88de1b3f87f42593fa",
+   "sealed": true,
+   "text": "Date,Test,Result,Unit,Range\n2026-10-02,Ferritin,41,ng/mL,20-200\n"
+  }
+ ],
+ "folders": [],
+ "temporary": [
+  "export/sanguity-lost-20261211.zip"
+ ]
+}

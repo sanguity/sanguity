@@ -1,0 +1,76 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-12-11T14:30:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Thyroid",
+    "key": "csv:h:ccd19ce5e1347640",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-12-11T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2000-12-11",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Platelet Count",
+    "collected": "2000-12-11 14:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "negativ",
+      "U/L",
+      "<=100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "U/L",
+    "panel": "Thyroid",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-12-11T14:30:00",
+      "negativ"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 2 ('negativ')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

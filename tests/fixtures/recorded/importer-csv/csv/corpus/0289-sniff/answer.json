@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-03-04",
+    "HGB",
+    "12 H",
+    "mL/min/1.73 m2",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "Kalium",
+    "18,1 g/dL H",
+    "fL",
+    "two lines"
+   ],
+   [
+    "2003-05-13",
+    "Sodium",
+    "7.0",
+    "mL/min/1.73 m2",
+    "normal"
+   ],
+   [
+    "",
+    "Kalium",
+    "1O.2",
+    "%",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

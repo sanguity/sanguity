@@ -1,0 +1,187 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Potassium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:3492172ea73cc1ba",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-01-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Potassium",
+    "key": "csv:labday:2025-01-01",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2025-01-02T12:00:00",
+    "k": "labitem",
+    "title": "Potassium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d51fb6aa95d9c40f",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-01-02T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Potassium",
+    "key": "csv:labday:2025-01-02",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2025-01-03T12:00:00",
+    "k": "labitem",
+    "title": "Potassium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:8ec136db024f84a4",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2025-01-03T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Potassium",
+    "key": "csv:labday:2025-01-03",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Potassium",
+    "name": "Potassium",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Potassium",
+      "4.4",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Potassium",
+    "name": "Potassium",
+    "collected": "2025-01-02",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Potassium",
+      "9.9",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Potassium",
+    "name": "Potassium",
+    "collected": "2025-01-03",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Potassium",
+      "4.5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "",
+    "panel": "",
+    "n": 3,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      4.4,
+      null,
+      null,
+      "",
+      "4.4",
+      "CSV"
+     ],
+     [
+      "2025-01-02T12:00:00",
+      9.9,
+      null,
+      null,
+      "",
+      "9.9",
+      "CSV"
+     ],
+     [
+      "2025-01-03T12:00:00",
+      4.5,
+      null,
+      null,
+      "",
+      "4.5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "n.csv: the columns \u201cUrteil\u201d (column 4), \u201cNotiz\u201d (column 5), \u201cComment\u201d (column 6) weren't read."
+ ],
+ "took": [
+  "n.csv"
+ ],
+ "problem": false
+}

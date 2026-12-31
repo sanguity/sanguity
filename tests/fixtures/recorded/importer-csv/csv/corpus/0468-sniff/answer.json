@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "28-Feb-00 8:15 PM",
+    "Creatinine",
+    "4.1",
+    "ok",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2002-01-11",
+    "Hemoglobin",
+    "9 or 90",
+    "H",
+    "two lines"
+   ],
+   [
+    "2003-4-28",
+    "Zorb",
+    "12 H",
+    "abnormal",
+    ""
+   ],
+   [
+    "2004-05-13 7:05 AM",
+    "CRP",
+    "0,500",
+    "low",
+    "two lines"
+   ]
+  ],
+  "guess": {}
+ }
+}

@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-11-28 14:05+01:00",
+    "Platelet Count",
+    "12 H",
+    "ng/mL",
+    "13.5-17.5",
+    "?"
+   ],
+   [
+    "2001-11-11T08:30:00Z",
+    "Glucose",
+    "4",
+    "K/uL",
+    "3.5 - 5.1",
+    "?"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "12-Feb-03 8:15 PM",
+    "Creatinine",
+    "140",
+    "%",
+    "adult 0-4",
+    "low"
+   ],
+   [
+    "28 May 2004",
+    "CRP",
+    "",
+    "mL/min/1.73 m2",
+    "3.5 - 5.1",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

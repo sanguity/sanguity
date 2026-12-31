@@ -24,7 +24,8 @@ def read(*path):
 def known(name):
     """{case: its layers} as the recorder of that recording would write them today."""
     if name == "server":
-        layers = {m.NAME for m in record.found("layers")}
+        folder = os.path.join(record.HERE, "layers")   # as record.main names them; a layer imports the server
+        layers = {n[:-3] for n in os.listdir(folder) if n.endswith(".py") and n[0] != "_"}
         return {c.id: layers | {"case"} for c in record.all_cases(FIXTURES)}
     if name == "phone":
         phone = next(m for m in record.found("cases") if m.__name__ == "recorder_cases_phone")

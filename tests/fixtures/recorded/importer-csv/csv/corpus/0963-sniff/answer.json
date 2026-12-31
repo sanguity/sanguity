@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "3/11/2000",
+    "Hemoglobin",
+    "<5",
+    "",
+    "two lines"
+   ],
+   [
+    "12 Oct 2001",
+    "Glucose",
+    "1,250",
+    "x10E3/uL",
+    ""
+   ],
+   [
+    "",
+    "Hemoglobin",
+    "negativ",
+    "mmol/L",
+    "two lines"
+   ],
+   [
+    "2004-09-28T08:30:00Z",
+    "Sodium",
+    "7.0",
+    "mIU/L",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "200501190830",
+    "Creatinine",
+    "",
+    "mg/dL",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

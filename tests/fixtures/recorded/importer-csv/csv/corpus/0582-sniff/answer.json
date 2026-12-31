@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "11-12-2000",
+    "14h30",
+    "CRP",
+    "<5",
+    "mmol/L",
+    "3",
+    "5",
+    "100",
+    "A",
+    "CSF panel",
+    "Northfield Lab (made up)"
+   ],
+   [
+    "4-Apr-01 8:15 PM",
+    "",
+    "Hemoglobin",
+    ">200",
+    "mmol/L",
+    "3.5",
+    "17",
+    "5",
+    "Critical High",
+    "CMP + UA",
+    "Northfield Lab (made up)"
+   ],
+   [
+    "7.11.2002",
+    "8:30 PM",
+    "HGB",
+    "negativ",
+    "10^9/L",
+    "",
+    "5.1",
+    "Critical High",
+    "CSF panel",
+    "Northfield Lab (made up)",
+    "718-7"
+   ],
+   [
+    "2003-07-13",
+    "x",
+    "Hemoglobin",
+    "4",
+    "1",
+    "mL/min/1.73 m2",
+    "10",
+    "5.1",
+    "low",
+    "Urinalysis",
+    ""
+   ],
+   [
+    "2003-07-13",
+    "x",
+    "Hemoglobin",
+    "4",
+    "1",
+    "mL/min/1.73 m2",
+    "10",
+    "5.1",
+    "low",
+    "Urinalysis",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

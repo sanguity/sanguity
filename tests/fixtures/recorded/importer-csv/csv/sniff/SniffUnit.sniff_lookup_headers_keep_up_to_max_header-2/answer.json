@@ -1,0 +1,30 @@
+{
+ "b.csv": {
+  "headers": [
+   "Very long column name Very long column name Very long column name Very long colu",
+   "Lab test",
+   "Number"
+  ],
+  "lookup_headers": [
+   "Very long column name Very long column name Very long column name Very long column name beta",
+   "Lab test",
+   "Number"
+  ],
+  "files": {
+   "b.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "Hemoglobin",
+    "14.2"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": false
+   }
+  }
+ }
+}

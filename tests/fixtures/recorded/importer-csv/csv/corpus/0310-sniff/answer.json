@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Jan 11th 2000",
+    "Kalium",
+    "0,500",
+    "",
+    "normal"
+   ],
+   [
+    "2001-01-11T08:30:00Z",
+    "Kalium",
+    "7.0",
+    "low",
+    ""
+   ],
+   [
+    "11-01-02",
+    "Zorb",
+    "4,1",
+    "normal",
+    "a, b; c"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "01.05.2004 08:30",
+    "",
+    "18,1 g/dL H",
+    "normal",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-05-13T08:30:00Z",
+    "Kalium",
+    "5.2 mg/dL",
+    "normal",
+    "normal"
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "Jul 24th 2002",
+    "Zorb",
+    "5.2 mg/dL",
+    "high",
+    ""
+   ],
+   [
+    "2003-08-11T08:30:00Z",
+    "Kalium",
+    "9 or 90",
+    "ok",
+    "xxxxx"
+   ],
+   [
+    "2004-11-01 14:05+01:00",
+    "Glucose",
+    "4",
+    "abnormal",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

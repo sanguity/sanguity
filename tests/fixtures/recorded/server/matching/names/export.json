@@ -1,0 +1,75 @@
+{
+ "filename": "sanguity-fictional-20261115.zip",
+ "zip": {
+  "entries": [
+   [
+    "data.json",
+    "{\"built\":\"2026-11-01T00:00:00+00:00\",\"source\":\"made up\",\"imports\":{\"1\":{\"label\":\"Sanguity data or export\",\"origin\":\"upload\",\"format\":\"sanguity\",\"at\":1794744000,\"synced\":null},\"2\":{\"label\":\"Sanguity data or export\",\"origin\":\"upload\",\"format\":\"sanguity\",\"at\":1794744060,\"synced\":null},\"3\":{\"label\":\"Sanguity data or export\",\"origin\":\"upload\",\"format\":\"sanguity\",\"at\":1794744120,\"synced\":null},\"4\":{\"label\":\"Sanguity data or export\",\"origin\":\"upload\",\"format\":\"sanguity\",\"at\":1794744180,\"synced\":null}},\"events\":[],\"details\":{},\"labs\":[{\"key\":\"made:hgb\",\"name\":\"Hemoglobin\",\"unit\":\"g/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":1,\"pts\":[[\"2026-01-05T09:00:00\",13.0,null,null,\"\",\"13\"]]},{\"key\":\"made:ferritin\",\"name\":\"Ferritin\",\"unit\":\"ng/mL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":1,\"pts\":[[\"2026-01-05T09:00:00\",40.0,null,null,\"\",\"40\"]]},{\"key\":\"made:glucose\",\"name\":\"Glucose\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":1,\"pts\":[[\"2026-01-06T09:00:00\",100.0,null,null,\"\",\"100\"]]},{\"key\":\"made:urine\",\"name\":\"Glucose (urine)\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":1,\"pts\":[[\"2026-01-07T09:00:00\",50.0,null,null,\"\",\"50\"]]},{\"key\":\"made:titer\",\"name\":\"Made titer\",\"unit\":\"\",\"panel\":\"Made panel\",\"txt\":[[\"2026-01-08T09:00:00\",\"7,5\"],[\"2026-01-09T09:00:00\",\"8,0\"]],\"n\":0,\"imp\":1,\"pts\":[]},{\"key\":\"made:hdl\",\"name\":\"HDL\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"loinc\":\"2085-9\",\"n\":1,\"imp\":1,\"pts\":[[\"2026-01-10T09:00:00\",55.0,null,null,\"\",\"55\"]]},{\"key\":\"made:alpha\",\"name\":\"Alpha made thing\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"loinc\":\"9999-1\",\"n\":1,\"imp\":1,\"pts\":[[\"2026-01-11T09:00:00\",3.0,null,null,\"\",\"3\"]]},{\"key\":\"made:zorbin\",\"name\":\"Zorbin level\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":1,\"pts\":[[\"2026-01-12T09:00:00\",4.0,null,null,\"\",\"4\"]]},{\"key\":\"made:vex\",\"name\":\"Vexin\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":1,\"pts\":[[\"2026-01-13T09:00:00\",6.0,null,null,\"\",\"6\"]]},{\"key\":\"made:zolone\",\"name\":\"Madeupazolone\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":1,\"pts\":[[\"2026-01-14T09:00:00\",7.0,null,null,\"\",\"7\"]]},{\"key\":\"loinc:2276-4\",\"name\":\"Ferritin\",\"unit\":\"ug/L\",\"panel\":\"Made panel\",\"loinc\":\"2276-4\",\"n\":1,\"imp\":2,\"pts\":[[\"2026-01-05T09:00:00\",40.0,null,null,\"\",\"40\"]]},{\"key\":\"made:urine\",\"name\":\"Glucose (urine)\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":2,\"pts\":[[\"2026-01-06T09:00:00\",100.0,null,null,\"\",\"100\"]]},{\"key\":\"made:titer\",\"name\":\"Made titer\",\"unit\":\"\",\"panel\":\"Made panel\",\"n\":1,\"imp\":2,\"pts\":[[\"2026-01-09T09:00:00\",8.1,null,null,\"\",\"8.1\"]]},{\"key\":\"new:hdl\",\"name\":\"HDL\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"reported\":\"HDL Cholesterol\",\"n\":1,\"imp\":3,\"pts\":[[\"2026-02-01T09:00:00\",56.0,null,null,\"\",\"56\"]]},{\"key\":\"new:hdl-molar\",\"name\":\"HDL Cholesterol\",\"unit\":\"mmol/L\",\"panel\":\"Made panel\",\"n\":1,\"imp\":3,\"pts\":[[\"2026-02-02T09:00:00\",1.4,null,null,\"\",\"1.4\"]]},{\"key\":\"new:code\",\"name\":\"Beta made thing\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"loinc\":\"9999-1\",\"n\":1,\"imp\":3,\"pts\":[[\"2026-02-03T09:00:00\",3.1,null,null,\"\",\"3.1\"]]},{\"key\":\"new:other-code\",\"name\":\"Gamma made thing\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"loinc\":\"9999-2\",\"n\":1,\"imp\":3,\"pts\":[[\"2026-02-04T09:00:00\",3.2,null,null,\"\",\"3.2\"]]},{\"key\":\"new:written\",\"name\":\"Zorbin, level\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":3,\"pts\":[[\"2026-02-05T09:00:00\",4.1,null,null,\"\",\"4.1\"]]},{\"key\":\"new:told\",\"name\":\"Free Madeupazolone\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":3,\"pts\":[[\"2026-02-06T09:00:00\",7.2,null,null,\"\",\"7.2\"]]},{\"key\":\"new:quux\",\"name\":\"Vexin\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"reported\":\"Quux A\",\"n\":1,\"imp\":3,\"pts\":[[\"2026-02-07T09:00:00\",6.1,null,null,\"\",\"6.1\"]]},{\"key\":\"new:checked\",\"name\":\"Vexin\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"reported\":\"Quux C\",\"n\":1,\"imp\":3,\"pts\":[[\"2026-02-08T09:00:00\",6.2,null,null,\"\",\"6.2\"]]},{\"key\":\"new:once\",\"name\":\"Quux B\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":3,\"pts\":[[\"2026-02-09T09:00:00\",6.3,null,null,\"\",\"6.3\"]]},{\"key\":\"new:similar\",\"name\":\"Zorbinn level\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":3,\"pts\":[[\"2026-02-10T09:00:00\",4.3,null,null,\"\",\"4.3\"]]},{\"key\":\"later:quux\",\"name\":\"Vexin\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"reported\":\"Quux A\",\"n\":1,\"imp\":4,\"pts\":[[\"2026-03-07T09:00:00\",6.4,null,null,\"\",\"6.4\"]]},{\"key\":\"later:checked\",\"name\":\"Quux C\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":4,\"pts\":[[\"2026-03-08T09:00:00\",6.5,null,null,\"\",\"6.5\"]]},{\"key\":\"later:once\",\"name\":\"Quux B\",\"unit\":\"mg/dL\",\"panel\":\"Made panel\",\"n\":1,\"imp\":4,\"pts\":[[\"2026-03-09T09:00:00\",6.6,null,null,\"\",\"6.6\"]]}],\"costs\":[],\"corrections\":{\"edits\":[],\"same\":[],\"marks\":[],\"labmaps\":[{\"importer\":\"sanguity\",\"name\":\"Quux A\",\"unit\":\"mg/dL\",\"loinc\":\"\",\"target\":\"Vexin\",\"checked\":true,\"at\":1794744120,\"by\":\"recorder\"},{\"importer\":\"sanguity\",\"name\":\"Quux C\",\"unit\":\"mg/dL\",\"loinc\":\"\",\"target\":\"Vexin\",\"checked\":false,\"at\":1794744120,\"by\":\"recorder\"}]}}",
+    "0600",
+    "2026-11-15T12:03:00"
+   ],
+   [
+    "settings.json",
+    "{\n \"_format\": \"sanguity-settings/3\"\n}",
+    "0600",
+    "2026-11-15T12:03:00"
+   ],
+   [
+    "uploads/1/data.json",
+    {
+     "~bytes": [
+      1629,
+      "352f3e5b72708d5174a993e478f92f2fca2f01914ff449e6cffec3ded2fa2ea1"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:03:00"
+   ],
+   [
+    "uploads/2/data.json",
+    {
+     "~bytes": [
+      843,
+      "5b44173aee5aed4d6faee20d5e44911a78da9774b0bdce2165f8d9de664fc298"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:03:00"
+   ],
+   [
+    "uploads/3/data.json",
+    {
+     "~bytes": [
+      1642,
+      "6c32acebab854a5a1bb28bfcfe6616be29eeaaba6814f5df9abb565abe7c6ace"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:03:00"
+   ],
+   [
+    "uploads/4/data.json",
+    {
+     "~bytes": [
+      543,
+      "ab336fc4e42ee3b5b315bef05a10c29fef800f9bc6c5ed34b361ac1cf627105b"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:03:00"
+   ],
+   [
+    "activity.json",
+    "[\n {\n  \"at\": 1794744000,\n  \"actor\": \"recorder\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"sanguity\",\n   \"counts\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"series\": 10,\n    \"results\": 11,\n    \"documents\": 0\n   },\n   \"job\": 1,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1794744060,\n  \"actor\": \"recorder\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"sanguity\",\n   \"counts\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"series\": 3,\n    \"results\": 3,\n    \"documents\": 0\n   },\n   \"job\": 2,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 3,\n    \"other\": 0\n   },\n   \"kept\": 0\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1794744120,\n  \"actor\": \"recorder\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"sanguity\",\n   \"counts\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"series\": 10,\n    \"results\": 10,\n    \"documents\": 0\n   },\n   \"job\": 3,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0,\n   \"labs\": {\n    \"matched\": 3,\n    \"remembered\": 2\n   }\n  },\n  \"ip\": null\n },\n {\n  \"at\": 1794744180,\n  \"actor\": \"recorder\",\n  \"action\": \"import\",\n  \"detail\": {\n   \"importer\": \"sanguity\",\n   \"counts\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"series\": 3,\n    \"results\": 3,\n    \"documents\": 0\n   },\n   \"job\": 4,\n   \"skipped\": {\n    \"events\": 0,\n    \"kinds\": {},\n    \"results\": 0,\n    \"other\": 0\n   },\n   \"kept\": 0,\n   \"labs\": {\n    \"matched\": 1,\n    \"remembered\": 0\n   }\n  },\n  \"ip\": null\n }\n]",
+    "0600",
+    "2026-11-15T12:03:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity export: Fictional\nExported 2026-11-15 12:03 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\n  data.json          the records as they were imported (0 documents linked), hidden and merged ones too,\n                     with the corrections made to them in Sanguity (\"corrections\": 0 edits, 0 same-result\n                     decisions, 0 Costs marks, 0 Waiting for you answers, 0 spreadsheet column matches, 0 unit choices), the journal (\"journal\": 0 entries),\n                     the medication log (\"doses\": 0 logged; a phone's are in watch/daily.json) and\n                     the medication reminders (\"reminders\": 0) and the medications of\n                     your own and your changes to those of the records (\"medEntries\": 0),\n                     each medication's supply settings (\"supply\": 0),\n                     and the plan years and bills typed in on Costs (\"costPlans\": 0,\n                     \"costBills\": 0; a bill's file is among the documents),\n                     the family history of your own and the records' you hid (\"familyEntries\": 0),\n                     the insurance plans (\"insurance\": 0),\n                     the follow-ups noted (\"followups\": 0), the records\n                     requests (\"requests\": 0) and the appeals of claims and disputes of bills (\"appeals\":\n                     0); data.json also holds the documents'\n                     catalogue, tags and rules (\"docCatalog\": 0, \"docTags\": 0, \"docRules\": 0)\n                     and the links between documents and records (\"docLinks\": 0),\n                     and the visit preps with their shared questions and notes (\"prep\": 0)\n  prep/only-me.json  your own Only me questions and notes for visits, when you have any (no count here: this file stays\n                     in an upload of it, which other editors' Export everything holds)\n  settings.json     the profile's settings (none set: all at their defaults)\n  documents/         the documents, one folder each, each named by its date and title (an HTML record by its own name)\n  watch/daily.json   watch and scale summary (none)\n  uploads/           the files uploaded to import, as they were sent (zips unpacked): 4 upload(s)\n                     (an Apple Health export among them without its cycle records: they weren't ticked in)\n  activity.json      who opened, shared or changed this profile, and when\n\nTo load it into a Sanguity install (into an empty profile, or replacing one's records):\n  python -m server.manage create-profile \"Name\" USERNAME      (prints the new profile's number)\n  python -m server.manage import PROFILE_NUMBER /path/to/this.zip\nIn Docker, copy this zip to the backups folder first, and give its place in the container:\n  docker compose exec app python -m server.manage import PROFILE_NUMBER /backups/THIS.zip\nIt asks before it replaces the records of a profile that has some.\nThat brings back the records, the corrections made to them (which can still be undone there), the journal and its\nphotos, the medication log and reminders, the insurance cards, visit prep's shared items, the settings, documents, watch data and uploads. Uploaded on a profile's\nimport page instead, the records with their documents, corrections, journal, medication log and reminders are added\nto that profile's, visit prep's too (your Only me ones only for you), but not the settings, nor the watch data and home\nreadings. Neither brings back the activity log, who the profile is shared with, share links, calendar\nfeeds, connected sources and their sign-ins, the watch receiver's key, or which import each record came from (they\narrive as one import).\n",
+    "0600",
+    "2026-11-15T12:03:00"
+   ]
+  ]
+ }
+}

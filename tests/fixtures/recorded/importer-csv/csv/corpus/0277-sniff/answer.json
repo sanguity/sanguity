@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "20000524",
+    "Sodium",
+    "18,1 g/dL H",
+    "H",
+    "normal"
+   ],
+   [
+    "Jan 12, 2001",
+    "Hemoglobin",
+    "negativ",
+    "normal",
+    "normal"
+   ],
+   [
+    "200203110830",
+    "Zorb",
+    "",
+    "min",
+    "xxxxx"
+   ],
+   [
+    "28.10.2003 7:05 AM",
+    "",
+    "140",
+    "H",
+    ""
+   ],
+   [
+    "",
+    "Platelet Count",
+    "4.1",
+    "min",
+    "normal"
+   ]
+  ],
+  "guess": {}
+ }
+}

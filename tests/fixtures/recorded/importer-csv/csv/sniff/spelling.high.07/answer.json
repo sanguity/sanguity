@@ -1,0 +1,45 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "max"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "max"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "1",
+    "1",
+    "1",
+    "1"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

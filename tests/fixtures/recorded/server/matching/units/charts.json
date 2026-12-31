@@ -1,0 +1,865 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "5477ec364485c309da0d9d940df8",
+    "name": "Zorbin",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 90.0,
+      "said": "90",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "5477ec364485c309da0d9d940df8"
+    ],
+    "recorded": "Zorbin",
+    "code": "",
+    "labs": [
+     0
+    ],
+    "test": "Zorbin"
+   },
+   {
+    "key": "61a7e8fc05355bec3e869d940df8",
+    "name": "Wibble",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 90.0,
+      "said": "90",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 90.0,
+      "said": "90.0",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": "0.9 g/L",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        10,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "61a7e8fc05355bec3e869d940df8",
+     "c58e1a7d58e80e77bfc99d940df8"
+    ],
+    "recorded": "Wibble",
+    "code": "",
+    "labs": [
+     1,
+     10
+    ],
+    "test": "Wibble"
+   },
+   {
+    "key": "0cfa9a3cce38ecd762aa9d940df8",
+    "name": "Quib",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 90.0,
+      "said": "90",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 90.0,
+      "said": "90.0",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": "0.9 g/L",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        11,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "0cfa9a3cce38ecd762aa9d940df8",
+     "48d0184798d5c8508d999d940df8"
+    ],
+    "recorded": "Quib",
+    "code": "",
+    "labs": [
+     2,
+     11
+    ],
+    "test": "Quib"
+   },
+   {
+    "key": "7dd6bfe608f700f7628d9d940df8",
+    "name": "Mox",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 90.0,
+      "said": "90",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 90.0,
+      "said": "90.0",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": "0.9 g/L",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        12,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "7dd6bfe608f700f7628d9d940df8",
+     "c52d038b8928fea9583d9d940df8"
+    ],
+    "recorded": "Mox",
+    "code": "",
+    "labs": [
+     3,
+     12
+    ],
+    "test": "Mox"
+   },
+   {
+    "key": "c29516cc64d5358d92ad9d940df8",
+    "name": "Tarn",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 90.0,
+      "said": "90",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "c29516cc64d5358d92ad9d940df8"
+    ],
+    "recorded": "Tarn",
+    "code": "",
+    "labs": [
+     4
+    ],
+    "test": "Tarn"
+   },
+   {
+    "key": "69956fee4efa13de3c259d940df8",
+    "name": "Vex",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 90.0,
+      "said": "90",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        5,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "69956fee4efa13de3c259d940df8"
+    ],
+    "recorded": "Vex",
+    "code": "",
+    "labs": [
+     5
+    ],
+    "test": "Vex"
+   },
+   {
+    "key": "78b67b91d9db6f2e691f9d940df8",
+    "name": "Panelin",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 90.0,
+      "said": "90",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        6,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "78b67b91d9db6f2e691f9d940df8"
+    ],
+    "recorded": "Panelin",
+    "code": "",
+    "labs": [
+     6
+    ],
+    "test": "Panelin"
+   },
+   {
+    "key": "4ef6404bd77cb1db1ede9d940df8",
+    "name": "Aliasin",
+    "panel": "Made panel",
+    "unit": "AU/mL",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 90.0,
+      "said": "90",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        7,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 91.0,
+      "said": "91",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": "91 BAU/mL; you said it's the same unit as AU/mL",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        17,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772355600000,
+      "day": "2026-03-01",
+      "value": 92.0,
+      "said": "92",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": "92 BAU/mL; you said it's the same unit as AU/mL",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        20,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "4ef6404bd77cb1db1ede9d940df8",
+     "dad4d523f876da1cfb089d940df8"
+    ],
+    "recorded": "Aliasin",
+    "code": "",
+    "labs": [
+     7,
+     17,
+     20
+    ],
+    "test": "Aliasin"
+   },
+   {
+    "key": "e9efac5a05b103b88dbd9d940df8",
+    "name": "Otherin",
+    "panel": "Made panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1767603600000,
+      "day": "2026-01-05",
+      "value": 5.0,
+      "said": "5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        8,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "e9efac5a05b103b88dbd9d940df8"
+    ],
+    "recorded": "Otherin",
+    "code": "",
+    "labs": [
+     8
+    ],
+    "test": "Otherin"
+   },
+   {
+    "key": "2e7158c1a6686de3031f9d940df8",
+    "name": "Zorbin (g/L)",
+    "panel": "Made panel",
+    "unit": "g/L",
+    "points": [
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 0.9,
+      "said": "0.9",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        9,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "2e7158c1a6686de3031f9d940df8"
+    ],
+    "recorded": "Zorbin (g/L)",
+    "code": "",
+    "labs": [
+     9
+    ],
+    "test": "Zorbin (g/L)"
+   },
+   {
+    "key": "921def0993540a9ccd5e9d940df8",
+    "name": "Tarn (mmol/L)",
+    "panel": "Made panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 5.0,
+      "said": "5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        13,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1770022800000,
+      "day": "2026-02-02",
+      "value": 5.0,
+      "said": "5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        14,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "921def0993540a9ccd5e9d940df8"
+    ],
+    "recorded": "Tarn (mmol/L)",
+    "code": "",
+    "labs": [
+     13,
+     14
+    ],
+    "test": "Tarn"
+   },
+   {
+    "key": "694e9900244314dd71bf9d940df8",
+    "name": "Vex (mmol/L)",
+    "panel": "Made panel",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 5.0,
+      "said": "5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        15,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772355600000,
+      "day": "2026-03-01",
+      "value": 5.0,
+      "said": "5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        18,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "694e9900244314dd71bf9d940df8"
+    ],
+    "recorded": "Vex (mmol/L)",
+    "code": "",
+    "labs": [
+     15,
+     18
+    ],
+    "test": "Vex"
+   },
+   {
+    "key": "9fa8cecb795dc3ddc4bd9d940df8",
+    "name": "Panelin (g/L)",
+    "panel": "Other",
+    "unit": "g/L",
+    "points": [
+     {
+      "t": 1769936400000,
+      "day": "2026-02-01",
+      "value": 0.9,
+      "said": "0.9",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        16,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "9fa8cecb795dc3ddc4bd9d940df8"
+    ],
+    "recorded": "Panelin (g/L)",
+    "code": "",
+    "labs": [
+     16
+    ],
+    "test": "Panelin (g/L)"
+   },
+   {
+    "key": "d8dffd5039152e4c38309d940df8",
+    "name": "Vex (kIU/L)",
+    "panel": "Made panel",
+    "unit": "kIU/L",
+    "points": [
+     {
+      "t": 1772442000000,
+      "day": "2026-03-02",
+      "value": 5.0,
+      "said": "5",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        19,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d8dffd5039152e4c38309d940df8"
+    ],
+    "recorded": "Vex (kIU/L)",
+    "code": "",
+    "labs": [
+     19
+    ],
+    "test": "Vex"
+   },
+   {
+    "key": "49eca16036956c6ed95c9d940df8",
+    "name": "Splitin",
+    "panel": "Made panel",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1772355600000,
+      "day": "2026-03-01",
+      "value": 90.0,
+      "said": "90",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        21,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "49eca16036956c6ed95c9d940df8"
+    ],
+    "recorded": "Splitin",
+    "code": "",
+    "labs": [
+     21
+    ],
+    "test": "Splitin"
+   },
+   {
+    "key": "bd5d11b8d1285644c29a9d940df8",
+    "name": "Splitin (g/L)",
+    "panel": "Made panel",
+    "unit": "g/L",
+    "points": [
+     {
+      "t": 1772442000000,
+      "day": "2026-03-02",
+      "value": 0.9,
+      "said": "0.9",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "Sanguity data or export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        22,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "bd5d11b8d1285644c29a9d940df8"
+    ],
+    "recorded": "Splitin (g/L)",
+    "code": "",
+    "labs": [
+     22
+    ],
+    "test": "Splitin (g/L)"
+   }
+  ]
+ }
+]

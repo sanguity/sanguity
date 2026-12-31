@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-02-13",
+    "Platelet Count",
+    "9 or 90",
+    "K/uL",
+    ""
+   ],
+   [
+    "12-4-2001",
+    "Sodium",
+    "4.1",
+    "g/dL",
+    "normal"
+   ],
+   [
+    "12-4-2001",
+    "Sodium",
+    "4.1",
+    "g/dL",
+    "normal"
+   ],
+   [
+    "",
+    "Platelet Count",
+    "9 or 90",
+    "g/dL",
+    "normal"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

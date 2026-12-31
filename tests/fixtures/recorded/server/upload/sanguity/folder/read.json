@@ -1,0 +1,354 @@
+{
+ "sanguity": {
+  "score": 0.9,
+  "cycle off": {
+   "importer": "sanguity",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "built": "2026-11-15T09:00:00+00:00",
+    "source": "mychart-20261101",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-01-10T12:00:00",
+      "k": "document",
+      "title": "Visit Summary",
+      "sub": "TXT"
+     },
+     {
+      "id": 2,
+      "t": "2026-02-03T12:00:00",
+      "k": "document",
+      "title": "Letter",
+      "sub": "PDF"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "file",
+      "url": "sanguity-example-20261115/files/visit-summary.txt",
+      "ext": "txt"
+     },
+     "2": {
+      "type": "file",
+      "url": null,
+      "ext": "pdf"
+     }
+    },
+    "labs": [],
+    "costs": [],
+    "upcoming": [
+     {
+      "t": "2026-12-01",
+      "title": "Doctor visit",
+      "who": "Dr. Avery Lin",
+      "where": "Riverbend Cancer Center",
+      "dx": "",
+      "procs": []
+     }
+    ]
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "1 document link points outside the upload (to the server's record folders); upload an export from the app to bring the documents along."
+   ],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "sanguity",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "built": "2026-11-15T09:00:00+00:00",
+    "source": "mychart-20261101",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-01-10T12:00:00",
+      "k": "document",
+      "title": "Visit Summary",
+      "sub": "TXT"
+     },
+     {
+      "id": 2,
+      "t": "2026-02-03T12:00:00",
+      "k": "document",
+      "title": "Letter",
+      "sub": "PDF"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "file",
+      "url": "sanguity-example-20261115/files/visit-summary.txt",
+      "ext": "txt"
+     },
+     "2": {
+      "type": "file",
+      "url": null,
+      "ext": "pdf"
+     }
+    },
+    "labs": [],
+    "costs": [],
+    "upcoming": [
+     {
+      "t": "2026-12-01",
+      "title": "Doctor visit",
+      "who": "Dr. Avery Lin",
+      "where": "Riverbend Cancer Center",
+      "dx": "",
+      "procs": []
+     }
+    ]
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "1 document link points outside the upload (to the server's record folders); upload an export from the app to bring the documents along."
+   ],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it). Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it). Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD). Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD). Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "sanguity-example-20261115/files/visit-summary.txt has no column for the date of service, the provider, the amount billed, what the plan paid and what you owe. Name the columns with a header such as the date of service: 'Date', 'Date Of Service', 'Service Date'; the provider: 'Provider', 'Provider Name', 'Doctor'; the amount billed: 'Billed', 'Amount Billed', 'Billed Amount'; what the plan paid: 'Plan Paid', 'Insurance Paid', 'Paid By Plan'; what you owe: 'Member Owes', 'You Owe', 'Your Share', or choose the columns by hand. Columns found: Fictional visit summary for an example patient.. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "sanguity-example-20261115/files/visit-summary.txt has no column for the date of service, the provider, the amount billed, what the plan paid and what you owe. Name the columns with a header such as the date of service: 'Date', 'Date Of Service', 'Service Date'; the provider: 'Provider', 'Provider Name', 'Doctor'; the amount billed: 'Billed', 'Amount Billed', 'Billed Amount'; what the plan paid: 'Plan Paid', 'Insurance Paid', 'Paid By Plan'; what you owe: 'Member Owes', 'You Owe', 'Your Share', or choose the columns by hand. Columns found: Fictional visit summary for an example patient.. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "sanguity-example-20261115/files/visit-summary.txt has no column for the date and the test name and the result value. Name the columns with a header such as the date: 'Date', 'Collected', 'Collection Date'; the test name: 'Test', 'Test Name', 'Tests'; the result value: 'Value', 'Result', 'Result Value'. Columns found: Fictional visit summary for an example patient.. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "sanguity-example-20261115/files/visit-summary.txt has no column for the date and the test name and the result value. Name the columns with a header such as the date: 'Date', 'Collected', 'Collection Date'; the test name: 'Test', 'Test Name', 'Tests'; the result value: 'Value', 'Result', 'Result Value'. Columns found: Fictional visit summary for an example patient.. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "fhir": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "payments-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "sanguity-example-20261115/files/visit-summary.txt has no column for the date, who was paid and the amount. Name the columns Date, Paid to and Amount (Paid with and Memo if it has them), or choose the columns by hand. Columns found: Fictional visit summary for an example patient.. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "sanguity-example-20261115/files/visit-summary.txt has no column for the date, who was paid and the amount. Name the columns Date, Paid to and Amount (Paid with and Memo if it has them), or choose the columns by hand. Columns found: Fictional visit summary for an example patient.. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found. Not read in this import: sanguity-example-20261115/data.json. Sanguity reads one kind of file at a time: add it again by itself."
+   ]
+  }
+ }
+}

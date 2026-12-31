@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "May 4",
+    "2000",
+    "8.15",
+    "Glucose",
+    "negativ",
+    "\u03bcg/L",
+    "3.5",
+    "5.1",
+    "N",
+    "CMP + UA",
+    "Northfield Lab (made up)"
+   ],
+   [
+    "01/04/2001",
+    "8.15",
+    "Kalium",
+    "negativ",
+    "",
+    "",
+    "17",
+    "5",
+    "Critical High",
+    "CSF panel",
+    ""
+   ],
+   [
+    "12-06-02",
+    "8.15",
+    "Creatinine",
+    "4.1",
+    "x10E3/uL",
+    "10",
+    "5.1",
+    "Critical High",
+    "Urinalysis",
+    "",
+    ""
+   ],
+   [
+    "09.05.03",
+    "",
+    "Glucose",
+    "negativ",
+    "mIU/L",
+    "3",
+    "5",
+    "17",
+    "5",
+    "A",
+    "Urinalysis"
+   ],
+   [
+    "Collected",
+    "Time",
+    "Analyte",
+    "Result",
+    "Units",
+    "Low",
+    "High",
+    "Flag",
+    "Panel",
+    "Lab",
+    "LOINC"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

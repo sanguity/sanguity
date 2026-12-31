@@ -1,0 +1,264 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008640,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "own.add"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008760,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "own.change"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008880,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.add",
+     "times": 1
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797008940,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "own.change"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.delete"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "own.delete"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797009120,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "own.add"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009180,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "med_doses": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "med": "own:457cd5ca7b7ef772",
+     "name": "Otheramide",
+     "t": "2026-12-11T12:13",
+     "status": "taken",
+     "note": "",
+     "slot": null,
+     "amount": null,
+     "unit": "",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009180,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "med_entries": {
+  "new": [
+   {
+    "id": 2,
+    "profile_id": 1,
+    "body": {
+     "key": "own:457cd5ca7b7ef772",
+     "own": true,
+     "name": "Otheramide",
+     "strength": "10 mg",
+     "dose": "1 tablet in the morning",
+     "route": "",
+     "start": "2026-11-02",
+     "stop": "",
+     "prescriber": "Dr. Ada Quorvane",
+     "note": "",
+     "reason": ""
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009120,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 9,
+    "settings_seeded": 0,
+    "uid": "979ed59c7313c15a607f4150ee45f1e7"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "profiles",
+    "seq": 1
+   },
+   {
+    "name": "med_reminders",
+    "seq": 1
+   },
+   {
+    "name": "med_doses",
+    "seq": 1
+   },
+   {
+    "name": "med_entries",
+    "seq": 2
+   }
+  ],
+  "gone": [
+   {
+    "name": "profiles",
+    "seq": 0
+   },
+   {
+    "name": "med_reminders",
+    "seq": 0
+   },
+   {
+    "name": "med_doses",
+    "seq": 0
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

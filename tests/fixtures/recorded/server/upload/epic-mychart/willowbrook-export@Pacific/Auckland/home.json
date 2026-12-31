@@ -1,0 +1,224 @@
+{
+ "day": "2026-11-16",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "1.1794796200",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794796200
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Epic MyChart export",
+      "name": null,
+      "at": 1794796200,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 7,
+       "kinds": {
+        "appt_msg": 1,
+        "auto_msg": 1,
+        "document": 2,
+        "imaging": 1,
+        "letter": 1,
+        "message": 1,
+        "procedure": 1,
+        "stay": 1,
+        "visit": 2
+       },
+       "documents": 2
+      },
+      "range": {
+       "from": "2026-02-14",
+       "to": "2026-03-12"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 7,
+     "documents": 2,
+     "kinds": {
+      "appt_msg": 1,
+      "auto_msg": 1,
+      "document": 2,
+      "imaging": 1,
+      "letter": 1,
+      "message": 1,
+      "procedure": 1,
+      "stay": 1,
+      "visit": 2
+     }
+    },
+    "range": {
+     "from": "2026-02-14",
+     "to": "2026-03-12"
+    },
+    "flagged": [
+     {
+      "series": "Potassium, Blood",
+      "unit": "mmol/L",
+      "t": "2026-03-09T05:30:00-05:00",
+      "day": "2026-03-09",
+      "value": "3.4",
+      "v": 3.4,
+      "flag": "L",
+      "lo": 3.5,
+      "hi": 5.1,
+      "edge": "",
+      "range": "3.5\u20135.1",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Sodium, Blood",
+      "unit": "mmol/L",
+      "t": "2026-03-09T05:30:00-05:00",
+      "day": "2026-03-09",
+      "value": "132",
+      "v": 132,
+      "flag": "L",
+      "lo": 135,
+      "hi": 145,
+      "edge": "",
+      "range": "135\u2013145",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "WBC",
+      "unit": "x10E3/uL",
+      "t": "2026-02-14T07:45:00-06:00",
+      "day": "2026-02-14",
+      "value": "11.8",
+      "v": 11.8,
+      "flag": "H",
+      "lo": 4,
+      "hi": 11,
+      "edge": "",
+      "range": "4\u201311",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794796200,
+   "origin": "upload",
+   "format": "epic-mychart",
+   "label": "Epic MyChart export",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "admissions.json",
+    "documents/2026-02-14_Lab_Report.pdf",
+    "documents/README.txt",
+    "documents/visit2/2026-02-14_After_Visit_Summary_2.html",
+    "letters/willowbrook_letters.json",
+    "messages/willowbrook_messages.json",
+    "messages/willowbrook_messages_long_conversations_full.json",
+    "test-results/willowbrook_test_results_raw.json",
+    "visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/DOC0001.XML",
+    "visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/DOC0002.XML",
+    "visit-records/willowbrook_visit_records/IHE_XDM/SUBSET01/METADATA.XML",
+    "visit-records/willowbrook_visit_records/README.TXT"
+   ],
+   "file_count": 12,
+   "counts": {
+    "events": 13,
+    "kinds": {
+     "appt_msg": 1,
+     "auto_msg": 1,
+     "document": 2,
+     "imaging": 1,
+     "lab": 2,
+     "letter": 1,
+     "message": 1,
+     "procedure": 1,
+     "stay": 1,
+     "visit": 2
+    },
+    "series": 5,
+    "results": 7,
+    "documents": 2
+   },
+   "range": {
+    "from": "2026-02-14",
+    "to": "2026-03-12"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

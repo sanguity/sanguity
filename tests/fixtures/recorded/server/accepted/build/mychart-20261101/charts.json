@@ -1,0 +1,423 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "d034c48e42d4c1a411d7965dfbe3",
+    "name": "Hemoglobin",
+    "panel": "CBC",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1768055400000,
+      "day": "2026-01-10",
+      "value": 11.2,
+      "said": "11.2",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": "low",
+      "place": 0.1499999999999999,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768921200000,
+      "day": "2026-01-20",
+      "value": 11.6,
+      "said": "11.6",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": "low",
+      "place": 0.19999999999999996,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1777629600000,
+      "day": "2026-05-01",
+      "value": 9.8,
+      "said": "9.8",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": "low",
+      "place": 0.0,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        2
+       ]
+      ]
+     },
+     {
+      "t": 1777716000000,
+      "day": "2026-05-02",
+      "value": 10.1,
+      "said": "10.1",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": "low",
+      "place": 0.012499999999999956,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        3
+       ]
+      ]
+     },
+     {
+      "t": 1781949600000,
+      "day": "2026-06-20",
+      "value": 12.4,
+      "said": "12.4",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": null,
+      "place": 0.30000000000000004,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        4
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d7965dfbe3"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     0
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "8d145e128adaed39aece965dfbe3",
+    "name": "Sodium",
+    "panel": "Other",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1768055400000,
+      "day": "2026-01-10",
+      "value": 139.0,
+      "said": "139",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": null,
+      "place": 0.45,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 133.0,
+      "said": "133",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": "low",
+      "place": 0.15,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        1
+       ]
+      ]
+     },
+     {
+      "t": 1772625600000,
+      "day": "2026-03-04",
+      "value": 136.0,
+      "said": "136",
+      "low": 135.0,
+      "high": 145.0,
+      "range_said": "135\u2013145",
+      "flag": null,
+      "place": 0.3,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        2
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "8d145e128adaed39aece965dfbe3"
+    ],
+    "recorded": "Sodium, Blood",
+    "code": "2951-2",
+    "labs": [
+     1
+    ],
+    "test": "Sodium, Blood"
+   },
+   {
+    "key": "952b683b6e7082f25ddc965dfbe3",
+    "name": "Potassium",
+    "panel": "Outside labs",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1768921200000,
+      "day": "2026-01-20",
+      "value": 4.0,
+      "said": "4.0",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": null,
+      "place": 0.40625,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1768921200000,
+      "day": "2026-01-20",
+      "value": 4.1,
+      "said": "4.1",
+      "low": 3.5,
+      "high": 5.1,
+      "range_said": "3.5\u20135.1",
+      "flag": null,
+      "place": 0.4374999999999999,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "952b683b6e7082f25ddc965dfbe3"
+    ],
+    "recorded": "Potassium, Blood",
+    "code": "2823-3",
+    "labs": [
+     2
+    ],
+    "test": "Potassium, Blood"
+   },
+   {
+    "key": "6d8abe21938dfd980004965dfbe3",
+    "name": "Platelets (External)",
+    "panel": "Outside labs",
+    "unit": "K/\u00b5L",
+    "points": [
+     {
+      "t": 1768921200000,
+      "day": "2026-01-20",
+      "value": 210.0,
+      "said": "210",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": null,
+      "place": 0.37,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6d8abe21938dfd980004965dfbe3"
+    ],
+    "recorded": "Platelets (External)",
+    "code": "777-3",
+    "labs": [
+     3
+    ],
+    "test": "Platelets (External)"
+   },
+   {
+    "key": "cd667597a48fe5b9dd0a965dfbe3",
+    "name": "WBC",
+    "panel": "CBC",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1768055400000,
+      "day": "2026-01-10",
+      "value": 6.1,
+      "said": "6.1",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.39999999999999997,
+      "source": "Epic MyChart export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cd667597a48fe5b9dd0a965dfbe3"
+    ],
+    "recorded": "WBC",
+    "code": "6690-2",
+    "labs": [
+     4
+    ],
+    "test": "WBC"
+   },
+   {
+    "key": "a6dc37e126e40357d642965dfbe3",
+    "name": "Blood culture",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1777730400000,
+      "day": "2026-05-02",
+      "said": "No growth",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Epic MyChart export",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "a6dc37e126e40357d642965dfbe3"
+    ],
+    "recorded": "Blood culture",
+    "code": "",
+    "labs": [
+     5
+    ],
+    "test": "Blood culture"
+   }
+  ]
+ }
+]

@@ -1,0 +1,134 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-01T12:00:00",
+    "k": "labitem",
+    "title": "Probe",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d6dde2a7c3fba310",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-01T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Probe",
+    "key": "csv:labday:2025-03-01",
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2025-03-02T12:00:00",
+    "k": "labitem",
+    "title": "Probe",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:83b6ce88853a4c03",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-02T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Probe",
+    "key": "csv:labday:2025-03-02",
+    "abn": 1,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Probe",
+    "name": "Probe",
+    "collected": "2025-03-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe",
+      "2.4",
+      "1",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "Probe",
+    "name": "Probe",
+    "collected": "2025-03-02",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe",
+      "3",
+      "1",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Probe",
+    "key": "csv:probe|1",
+    "unit": "1",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2025-03-01T12:00:00",
+      2.4,
+      null,
+      null,
+      "",
+      "2.4",
+      "CSV"
+     ],
+     [
+      "2025-03-02T12:00:00",
+      3,
+      null,
+      null,
+      "H",
+      "3",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

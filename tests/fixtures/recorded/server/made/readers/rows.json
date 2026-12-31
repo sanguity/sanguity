@@ -1,0 +1,6023 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "ccda",
+    "counts": {
+     "events": 7,
+     "kinds": {
+      "lab": 2,
+      "med": 2,
+      "stay": 1,
+      "visit": 2
+     },
+     "series": 10,
+     "results": 11,
+     "allergies": 1,
+     "problems": 2,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 2,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "share",
+   "detail": {
+    "username": "editor",
+    "role": "editor"
+   },
+   "ip": "192.0.2.7",
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 3,
+   "at": 1794744060,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "fhir",
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "lab": 1,
+      "med": 1,
+      "stay": 1,
+      "visit": 1
+     },
+     "series": 6,
+     "results": 6,
+     "problems": 2,
+     "upcoming": 1,
+     "documents": 2
+    },
+    "job": 2,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 4,
+   "at": 1794744060,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "settings",
+   "detail": {
+    "setting": "person.birthDate",
+    "label": "Birth date"
+   },
+   "ip": "192.0.2.7",
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 5,
+   "at": 1794744060,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "settings",
+   "detail": {
+    "setting": "person.sex",
+    "label": "Sex used for reference ranges"
+   },
+   "ip": "192.0.2.7",
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 6,
+   "at": 1794744060,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "settings",
+   "detail": {
+    "setting": "person.heights",
+    "label": "Height"
+   },
+   "ip": "192.0.2.7",
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 7,
+   "at": 1794744060,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "undo",
+   "detail": {
+    "import": 25,
+    "origin": "upload",
+    "importer": "sanguity-data",
+    "label": "Sanguity data file",
+    "counts": {
+     "events": 0,
+     "series": 1,
+     "results": 1,
+     "documents": 0
+    },
+    "uploads": []
+   },
+   "ip": "192.0.2.7",
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "position": 1,
+   "body": {
+    "match": "any",
+    "field": "either",
+    "on": true,
+    "words": "made-up",
+    "kind": "other"
+   },
+   "created_by": 1,
+   "created": 1794744060,
+   "changed_by": null,
+   "changed": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "position": 2,
+   "body": {
+    "match": "any",
+    "field": "name",
+    "on": true,
+    "words": "letter",
+    "from": "Maple Grove Clinic"
+   },
+   "created_by": 1,
+   "created": 1794744060,
+   "changed_by": null,
+   "changed": null
+  }
+ ],
+ "doc_tags": [],
+ "document_text": [
+  {
+   "doc_id": "8P4oK9S0koDHkBg6-19p-w",
+   "state": "found",
+   "source": "ocr",
+   "why": null,
+   "pages": 1,
+   "read": 1,
+   "capped": null,
+   "langs": "eng",
+   "tries": 1,
+   "at": 1794744000,
+   "body": "Made-up Eye Clinic\nVisit note\nDate: 2026-10-05\nSeen at Maple Grove Clinic\nR\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+  },
+  {
+   "doc_id": "a14kis7Iiutk8zvc-OhfjA",
+   "state": "found",
+   "source": "ocr",
+   "why": null,
+   "pages": 1,
+   "read": 1,
+   "capped": null,
+   "langs": "eng",
+   "tries": 1,
+   "at": 1794744000,
+   "body": "Made-up Eye Clinic\nVisit note\nDate: 2026-10-05\nSeen at Maple Grove Clinic\nR\u00e9sum\u00e9 of the visit, na\u00efve fa\u00e7ade, Zo\u00eb \u0141\u00f3d\u017a. Made-up pharmacy receipt and a made-up page."
+  }
+ ],
+ "documents": [
+  {
+   "id": "8P4oK9S0koDHkBg6-19p-w",
+   "profile_id": 1,
+   "path": "<data>/records/readers/scan.png",
+   "ext": "png",
+   "import_id": 2,
+   "sha": null,
+   "rules_run": 0
+  },
+  {
+   "id": "a14kis7Iiutk8zvc-OhfjA",
+   "profile_id": 1,
+   "path": "<data>/records/readers/letter.png",
+   "ext": "png",
+   "import_id": 2,
+   "sha": null,
+   "rules_run": 0
+  },
+  {
+   "id": "Y57wpf7BKrbv4GNLelNndA",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/uploads/2/513a9f950edc472eab136bdc8c307317",
+   "ext": "pdf",
+   "import_id": 3,
+   "sha": null,
+   "rules_run": 0
+  },
+  {
+   "id": "qw5JeT-ZOx1j6gwGGo7fTw",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/uploads/2/b6bd52ee41f35a41d63d4f08c0967cd7",
+   "ext": "pdf",
+   "import_id": 3,
+   "sha": null,
+   "rules_run": 0
+  }
+ ],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2025-01-15T12:00:00",
+    "k": "med",
+    "title": "Lisinopril 10 MG Oral Tablet",
+    "sub": "Take 1 tablet by mouth once daily \u00b7 Active",
+    "key": "ccda:2.16.840.1.113883.19.5.99999.30^MED-3001",
+    "ver": {
+     "source": "Maple Grove Clinic",
+     "of": "2026-06-10"
+    }
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "Take 1 tablet by mouth once daily",
+    "status": "Active",
+    "src": "Maple Grove Clinic",
+    "rxnorm": "314076"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "6b20554b589bb0013d7766c75872ef51"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T08:10:00-05:00",
+    "k": "labitem",
+    "title": "CBC panel - Blood by Automated count",
+    "sub": "Final \u00b7 Maple Grove Clinic",
+    "key": "ccda:2.16.840.1.113883.19.5.99999.20^LAB-2001",
+    "abn": 2,
+    "hidden": 1,
+    "ver": {
+     "source": "Maple Grove Clinic"
+    }
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC panel - Blood by Automated count",
+    "name": "CBC panel - Blood by Automated count",
+    "collected": "2026-03-02 08:10",
+    "resulted": null,
+    "provider": null,
+    "status": "Final",
+    "specimen": null,
+    "lab": "Maple Grove Clinic",
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "11.2",
+      "g/dL",
+      "13.5 - 17.5 g/dL",
+      "L"
+     ],
+     [
+      "WBC",
+      "7.1",
+      "10*3/uL",
+      "4.0 - 11.0",
+      ""
+     ],
+     [
+      "Platelets",
+      "455",
+      "10*3/uL",
+      "150 - 400",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "c2f164e6adff943dbc9abfdf946b4cc3"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T08:10:00-05:00",
+    "k": "labitem",
+    "title": "Basic metabolic panel",
+    "sub": "Final \u00b7 Maple Grove Clinic",
+    "key": "ccda:h:c2766a599fc4c901",
+    "abn": 1,
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "Basic metabolic panel",
+    "name": "Basic metabolic panel",
+    "collected": "2026-03-02 08:10",
+    "resulted": null,
+    "provider": null,
+    "status": "Final",
+    "specimen": null,
+    "lab": "Maple Grove Clinic",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "104",
+      "mg/dL",
+      "70 - 99",
+      "H"
+     ],
+     [
+      "Color of Urine",
+      "Yellow",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "aec9c6461236006ae3ee63b91016607f"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T08:10:00-05:00",
+    "k": "lab",
+    "title": "5 lab results \u00b7 Maple Grove Clinic",
+    "sub": "Basic metabolic panel, CBC panel - Blood by Automated count",
+    "key": "ccda:h:64b9f108e2de4371",
+    "abn": 3,
+    "src": "Maple Grove Clinic"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     2,
+     3
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "9271a6474478d25a67f2dbb562dfaafa"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-03-02T09:15:00-05:00",
+    "k": "visit",
+    "title": "Outpatient visit",
+    "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic",
+    "key": "ccda:2.16.840.1.113883.19.5.99999.10^ENC-1001",
+    "end": "2026-03-02T09:45:00-05:00",
+    "ver": {
+     "source": "Maple Grove Clinic",
+     "of": "2026-06-10"
+    }
+   },
+   "detail": {
+    "type": "visit",
+    "who": "Dr. Casey Fairweather",
+    "where": "Maple Grove Family Practice",
+    "dx": "Essential hypertension",
+    "src": "Maple Grove Clinic",
+    "procs": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "bcb1a21f9957d1dd768ac7b85fefef3d"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-10T12:00:00",
+    "k": "med",
+    "title": "Amoxicillin 500 MG Oral Capsule",
+    "sub": "Completed",
+    "key": "ccda:h:1213dab449c50c41"
+   },
+   "detail": {
+    "type": "med",
+    "instructions": null,
+    "status": "Completed",
+    "src": "Maple Grove Clinic",
+    "end": "2026-04-20T12:00:00",
+    "rxnorm": "308191"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "7544925175c93576798970573b68fbc9"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-10T14:30:00-05:00",
+    "k": "stay",
+    "title": "Hospital stay \u00b7 Maple Grove Clinic",
+    "sub": "Maple Grove Hospital, 4 West \u00b7 3 nights",
+    "key": "ccda:h:14a87887f17aef63:stay",
+    "end": "2026-04-13T11:00:00-05:00"
+   },
+   "detail": {
+    "type": "stay",
+    "admit": "2026-04-10T14:30:00-05:00",
+    "discharge": "2026-04-13T11:00:00-05:00",
+    "where": "Maple Grove Hospital, 4 West",
+    "how": "C-CDA encounter"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "4297ee4f14cf00acd8a5d4cae0b4c4ec"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-10T14:30:00-05:00",
+    "k": "visit",
+    "title": "Hospital admission",
+    "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic",
+    "key": "ccda:h:14a87887f17aef63",
+    "end": "2026-04-13T11:00:00-05:00"
+   },
+   "detail": {
+    "type": "visit",
+    "who": "",
+    "where": "Maple Grove Hospital, 4 West",
+    "dx": "",
+    "src": "Maple Grove Clinic",
+    "procs": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "01a941f3240db7fffa099f1303193e73"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-06-10T07:45:00-05:00",
+    "k": "labitem",
+    "title": "CBC panel - Blood by Automated count",
+    "sub": "Final \u00b7 Maple Grove Clinic",
+    "key": "ccda:h:2015a81304bd1a5e",
+    "hidden": 1
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC panel - Blood by Automated count",
+    "name": "CBC panel - Blood by Automated count",
+    "collected": "2026-06-10 07:45",
+    "resulted": null,
+    "provider": null,
+    "status": "Final",
+    "specimen": null,
+    "lab": "Maple Grove Clinic",
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "13.9",
+      "g/dL",
+      "13.5 - 17.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "17d3293e255ca245d83aa38499b98d2a"
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-06-10T07:45:00-05:00",
+    "k": "lab",
+    "title": "1 lab result \u00b7 Maple Grove Clinic",
+    "sub": "CBC panel - Blood by Automated count",
+    "key": "ccda:h:5fdc5dcc9a739046",
+    "src": "Maple Grove Clinic"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "65092f7117bc8877ed7021dbb7677e56"
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "k": "visit",
+    "t": "2026-11-10T09:00:00",
+    "title": "Made-up eye visit",
+    "key": "readers:1"
+   },
+   "detail": {
+    "who": "Dr. Made",
+    "where": "Made Eye Clinic"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "c0a15d8510c7dcd2916d4cfc0d94e6b2"
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "k": "procedure",
+    "t": "2026-09-02T10:00:00",
+    "title": "Made-up procedure",
+    "key": "readers:2"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "4d95c420591fd7b41c90dcd9d6dab784"
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "k": "claim",
+    "t": "2026-10-01T09:00:00",
+    "title": "Made-up claim",
+    "key": "readers:3"
+   },
+   "detail": null,
+   "cost": {
+    "id": 13,
+    "d": "2026-10-01",
+    "title": "Made-up claim",
+    "prov": "Made Clinic",
+    "billed": 200,
+    "paid": 150,
+    "owe": 50
+   },
+   "cost_seq": 0,
+   "key_hash": "94e8b6650759864238b3541a1f89d77f"
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "k": "document",
+    "t": "2026-10-06T09:00:00",
+    "title": "Made-up scan",
+    "key": "readers:4"
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/8P4oK9S0koDHkBg6-19p-w"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "b0624377ba375a9555e091f9aac4fb01"
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "k": "document",
+    "t": "2026-10-07T09:00:00",
+    "title": "Made-up letter",
+    "key": "readers:5"
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/a14kis7Iiutk8zvc-OhfjA"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "ac8b60a8ef76d77623cb91076398f434"
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2025-03-04T09:30:00-06:00",
+    "k": "visit",
+    "title": "Office visit",
+    "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic",
+    "end": "2025-03-04T10:00:00-06:00",
+    "key": "fhir:Encounter/enc-1",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "visit",
+    "who": "Dr. Casey Rivera",
+    "where": "Maple Grove Clinic, Suite 200",
+    "dx": "Annual physical",
+    "procs": [],
+    "src": "Maple Grove Clinic",
+    "note": ""
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "1d5d4789cf1b97c5ff6e811d233f9c94"
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "labitem",
+    "title": "CBC WITH DIFFERENTIAL",
+    "sub": "Dr. Casey Rivera \u00b7 Final \u00b7 Maple Grove Clinic",
+    "abn": 2,
+    "hidden": 1,
+    "key": "fhir:DiagnosticReport/dr-cbc"
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC WITH DIFFERENTIAL",
+    "name": "CBC WITH DIFFERENTIAL",
+    "collected": "2025-03-04 09:45",
+    "resulted": "2025-03-04",
+    "provider": "Dr. Casey Rivera",
+    "status": "Final",
+    "specimen": "",
+    "lab": "Maple Grove Clinic",
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "12.1",
+      "g/dL",
+      "13.5 - 17.5",
+      "L"
+     ],
+     [
+      "Platelet Count",
+      "455",
+      "10*3/uL",
+      "150 - 400",
+      "H"
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/obs-hgb",
+     "fhir:Observation/obs-plt"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "d3d45050687ccd5105e2eec265d10445"
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "abn": 1,
+    "hidden": 1,
+    "key": "fhir:labitem:2025-03-04"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lab results",
+    "name": "Lab results",
+    "collected": "2025-03-04 09:45",
+    "resulted": "2025-03-04",
+    "provider": "",
+    "status": "Final",
+    "specimen": "",
+    "lab": "",
+    "dx": [],
+    "rows": [
+     [
+      "LDL Cholesterol",
+      "162",
+      "mg/dL",
+      "<130 mg/dL",
+      "H"
+     ],
+     [
+      "Color of Urine",
+      "Yellow",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "keys": [
+     "fhir:Observation/obs-ldl",
+     "fhir:Observation/obs-ua"
+    ],
+    "report": [],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "05f0b3db7d1e6bc1c60f34cc5d230b4e"
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "lab",
+    "title": "4 lab results",
+    "sub": "CBC WITH DIFFERENTIAL, Lab results",
+    "abn": 3,
+    "key": "fhir:labday:2025-03-04"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     17,
+     18
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "ec32082e960707c8eac74ccd6d63ca97"
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2025-03-04T10:05:00-06:00",
+    "k": "med",
+    "title": "Atorvastatin 20 mg tablet",
+    "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+    "key": "fhir:MedicationRequest/med-1",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "med",
+    "instructions": "Take 1 tablet by mouth daily",
+    "status": "Active",
+    "src": "Dr. Casey Rivera",
+    "prescriber": "Dr. Casey Rivera"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "05e1c4dbe06b42a08574f5ccacb4a94e"
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2025-06-10T21:40:00-05:00",
+    "k": "stay",
+    "title": "Hospital stay \u00b7 Riverside General Hospital",
+    "sub": "Riverside General Hospital, 4 West \u00b7 3 nights",
+    "end": "2025-06-13T14:10:00-05:00",
+    "key": "fhir:Encounter/enc-2",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "stay",
+    "admit": "2025-06-10T21:40:00-05:00",
+    "discharge": "2025-06-13T14:10:00-05:00",
+    "where": "Riverside General Hospital, 4 West",
+    "how": "FHIR encounter"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "8739cf490d7e48b65b9af0fa011805c0"
+  },
+  {
+   "id": 22,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2025-06-11T08:00:00-05:00",
+    "k": "imaging",
+    "title": "XR chest 2 views",
+    "sub": "Final",
+    "key": "fhir:DiagnosticReport/dr-xr",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "result",
+    "order": "XR chest 2 views",
+    "name": "XR chest 2 views",
+    "collected": "2025-06-11 08:00",
+    "resulted": "2025-06-11",
+    "provider": "",
+    "status": "Final",
+    "lab": "",
+    "dx": [],
+    "rows": [],
+    "report": [
+     [
+      "impression",
+      "Right lower lobe opacity consistent with pneumonia. (Fictional test report.)",
+      0
+     ]
+    ],
+    "comments": []
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "b8507e9b69f103fb5eba313f2bad4fbb"
+  },
+  {
+   "id": 23,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2025-06-11T08:00:00-05:00",
+    "k": "document",
+    "title": "XR chest 2 views",
+    "sub": "PDF",
+    "key": "fhir:DiagnosticReport/dr-xr#presentedForm/1",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/Y57wpf7BKrbv4GNLelNndA",
+    "ext": "pdf"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "e13779c64188925b2b5b52fbbb73ad89"
+  },
+  {
+   "id": 24,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2025-06-13T15:00:00-05:00",
+    "k": "document",
+    "title": "Discharge summary",
+    "sub": "PDF",
+    "key": "fhir:DocumentReference/doc-1",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/qw5JeT-ZOx1j6gwGGo7fTw",
+    "ext": "pdf"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "fdec94638a5a390b5cbee625d0bb4463"
+  },
+  {
+   "id": 25,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "t": "2025-10-01T12:00:00",
+    "k": "immunization",
+    "title": "Influenza vaccine",
+    "sub": "",
+    "key": "fhir:Immunization/imm-1",
+    "ver": {
+     "of": "2025-10-01"
+    }
+   },
+   "detail": {
+    "type": "immunization",
+    "vaccine": "Influenza vaccine",
+    "status": "Completed",
+    "src": "FHIR"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "f8dfe117a2498ba915b82ba59540c310"
+  },
+  {
+   "id": 26,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "k": "procedure",
+    "t": "2026-11-14T09:00:00",
+    "title": "Made-up lab report",
+    "key": "readers:report"
+   },
+   "detail": {
+    "rows": [
+     [
+      "Made-up culture",
+      "Growth",
+      "",
+      "No growth",
+      "A"
+     ],
+     [
+      "Made-up screen",
+      "Detected",
+      "",
+      "Not detected",
+      ""
+     ]
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "1117287ee8ca6aeb9e949891a7da0c94"
+  },
+  {
+   "id": 27,
+   "profile_id": 1,
+   "import_id": 5,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-01T09:00:00",
+    "title": "Made-up visit 0",
+    "key": "readers:small-0"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "3b51eedaaea1b6eef1c3ea8bb0e1246b"
+  },
+  {
+   "id": 28,
+   "profile_id": 1,
+   "import_id": 6,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-02T09:00:00",
+    "title": "Made-up visit 1",
+    "key": "readers:small-1"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "c910716cbfec3347cc61dc02bdea469e"
+  },
+  {
+   "id": 29,
+   "profile_id": 1,
+   "import_id": 7,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-03T09:00:00",
+    "title": "Made-up visit 2",
+    "key": "readers:small-2"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "8a70d96714e13b8c9fa546089737c998"
+  },
+  {
+   "id": 30,
+   "profile_id": 1,
+   "import_id": 8,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-04T09:00:00",
+    "title": "Made-up visit 3",
+    "key": "readers:small-3"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "b86fbb540ace43ebe24d059e2b8c724d"
+  },
+  {
+   "id": 31,
+   "profile_id": 1,
+   "import_id": 9,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-05T09:00:00",
+    "title": "Made-up visit 4",
+    "key": "readers:small-4"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "6e238500f1cc7ffa71d5b4db24add53d"
+  },
+  {
+   "id": 32,
+   "profile_id": 1,
+   "import_id": 10,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-06T09:00:00",
+    "title": "Made-up visit 5",
+    "key": "readers:small-5"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "98188bbe46e84627140a7d6187025f2b"
+  },
+  {
+   "id": 33,
+   "profile_id": 1,
+   "import_id": 11,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-07T09:00:00",
+    "title": "Made-up visit 6",
+    "key": "readers:small-6"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "beee0d8e490b17c4b9cb911aeea0e939"
+  },
+  {
+   "id": 34,
+   "profile_id": 1,
+   "import_id": 12,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-08T09:00:00",
+    "title": "Made-up visit 7",
+    "key": "readers:small-7"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "46ef43d5d43d15030fd0ccdb371d0603"
+  },
+  {
+   "id": 35,
+   "profile_id": 1,
+   "import_id": 13,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-09T09:00:00",
+    "title": "Made-up visit 8",
+    "key": "readers:small-8"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "bb961d6c692be491453e7102719e4c7b"
+  },
+  {
+   "id": 36,
+   "profile_id": 1,
+   "import_id": 14,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-10T09:00:00",
+    "title": "Made-up visit 9",
+    "key": "readers:small-9"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "bd8ea7bd8e5afbd4f49367a679abb9be"
+  },
+  {
+   "id": 37,
+   "profile_id": 1,
+   "import_id": 15,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-11T09:00:00",
+    "title": "Made-up visit 10",
+    "key": "readers:small-10"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "892bd64c636385f17a2ae63eb29a576a"
+  },
+  {
+   "id": 38,
+   "profile_id": 1,
+   "import_id": 16,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-12T09:00:00",
+    "title": "Made-up visit 11",
+    "key": "readers:small-11"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "e898cc8c4378806c257919de7c619446"
+  },
+  {
+   "id": 39,
+   "profile_id": 1,
+   "import_id": 17,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-13T09:00:00",
+    "title": "Made-up visit 12",
+    "key": "readers:small-12"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "50d27b078a814853c2f2ec32c393e788"
+  },
+  {
+   "id": 40,
+   "profile_id": 1,
+   "import_id": 18,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-14T09:00:00",
+    "title": "Made-up visit 13",
+    "key": "readers:small-13"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "c8e1fd9429d03025a45662ee4b29c363"
+  },
+  {
+   "id": 41,
+   "profile_id": 1,
+   "import_id": 19,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-15T09:00:00",
+    "title": "Made-up visit 14",
+    "key": "readers:small-14"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "f5519a48eb800d78ee86fd7f00f41702"
+  },
+  {
+   "id": 42,
+   "profile_id": 1,
+   "import_id": 20,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-16T09:00:00",
+    "title": "Made-up visit 15",
+    "key": "readers:small-15"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "82b9ef15fc77aabc3e5d56f987988b0b"
+  },
+  {
+   "id": 43,
+   "profile_id": 1,
+   "import_id": 21,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-17T09:00:00",
+    "title": "Made-up visit 16",
+    "key": "readers:small-16"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "5027c40ed5675e550553d7b76890a820"
+  },
+  {
+   "id": 44,
+   "profile_id": 1,
+   "import_id": 22,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-18T09:00:00",
+    "title": "Made-up visit 17",
+    "key": "readers:small-17"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "9116b05fba9b522e94e2af692937e1a4"
+  },
+  {
+   "id": 45,
+   "profile_id": 1,
+   "import_id": 23,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-19T09:00:00",
+    "title": "Made-up visit 18",
+    "key": "readers:small-18"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "8fb49d2b6eb09232ac7072656c2dd902"
+  },
+  {
+   "id": 46,
+   "profile_id": 1,
+   "import_id": 24,
+   "body": {
+    "k": "visit",
+    "t": "2026-06-20T09:00:00",
+    "title": "Made-up visit 19",
+    "key": "readers:small-19"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "814e56c69bce257554ae5ba117249200"
+  }
+ ],
+ "family_entries": [],
+ "followups": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "text": "Ask about the made-up result",
+    "done": false,
+    "due": "2026-11-20",
+    "show_for": []
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  }
+ ],
+ "import_undos": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 25,
+   "at": 1794744060,
+   "by_id": 1,
+   "by_name": "recorder",
+   "entry": {
+    "id": 25,
+    "name": null,
+    "at": 1794744060,
+    "origin": "upload",
+    "format": "sanguity-data",
+    "label": "Sanguity data file",
+    "removal": false,
+    "by": "command line",
+    "job": null,
+    "upload": null,
+    "files": [],
+    "file_count": 0,
+    "counts": {
+     "events": 0,
+     "series": 1,
+     "results": 1,
+     "documents": 0
+    },
+    "range": null,
+    "watch": false,
+    "lab_matches": 0,
+    "connection": null,
+    "connection_id": null,
+    "changed": null,
+    "note": null
+   }
+  }
+ ],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "ccda",
+   "meta": {
+    "problems": [
+     {
+      "name": "Essential hypertension",
+      "type": "Problem",
+      "date": "2025-01-15",
+      "status": "Active",
+      "src": "Maple Grove Clinic",
+      "code": "38341003",
+      "system": "SNOMED CT",
+      "key": "ccda:2.16.840.1.113883.19.5.99999.40^PRB-4001",
+      "ver": {
+       "source": "Maple Grove Clinic",
+       "of": "2026-06-10"
+      }
+     },
+     {
+      "name": "Iron deficiency anemia, unspecified",
+      "type": "Diagnosis",
+      "date": "2026-03-02",
+      "status": "Resolved",
+      "src": "Maple Grove Clinic",
+      "code": "D50.9",
+      "system": "ICD-10-CM",
+      "key": "ccda:h:bcaf5271ef856cf0"
+     },
+     {
+      "name": "Allergy: Penicillin G (Hives)",
+      "type": "Allergy",
+      "date": "2010-01-01",
+      "status": "Active",
+      "src": "Maple Grove Clinic",
+      "substance": "Penicillin G",
+      "reactions": [
+       "Hives"
+      ],
+      "code": "7980",
+      "system": "RxNorm",
+      "key": "ccda:h:289d80756076a7f4"
+     }
+    ],
+    "clinicWeights": [
+     [
+      "2026-03-02T09:18:00-05:00",
+      176.4,
+      "Maple Grove Clinic"
+     ]
+    ]
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {
+    "problems": [
+     {
+      "name": "Type 2 diabetes mellitus",
+      "status": "active"
+     }
+    ],
+    "upcoming": [
+     {
+      "key": "readers:appt-1",
+      "t": "2026-11-10T09:00:00",
+      "title": "Made-up eye visit",
+      "who": "Dr. Made",
+      "where": "Made Eye Clinic"
+     },
+     {
+      "key": "readers:appt-2",
+      "t": "2026-12-01T09:30:00",
+      "title": "Made-up check-up",
+      "who": "Dr. Made",
+      "where": "Made Eye Clinic"
+     },
+     {
+      "key": "readers:appt-3",
+      "t": "2027-01-12T15:00:00",
+      "title": "Made-up eye exam",
+      "who": "Dr. Made",
+      "where": "Made Eye Clinic"
+     }
+    ]
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "fhir",
+   "meta": {
+    "source": "FHIR import",
+    "upcoming": [
+     {
+      "t": "2099-01-15T10:00:00-06:00",
+      "title": "Follow-up visit",
+      "who": "Dr. Casey Rivera",
+      "where": "Maple Grove Clinic",
+      "dx": "",
+      "procs": [],
+      "key": "fhir:Encounter/enc-3",
+      "ver": {
+       "of": "2025-10-01"
+      }
+     }
+    ],
+    "problems": [
+     {
+      "name": "Hyperlipidemia",
+      "type": "Diagnosis",
+      "date": "2024-11-20",
+      "status": "Active",
+      "src": "Dr. Casey Rivera",
+      "key": "fhir:Condition/cond-1",
+      "code": "55822004",
+      "system": "SNOMED CT",
+      "ver": {
+       "of": "2025-10-01"
+      }
+     },
+     {
+      "name": "Pneumonia",
+      "type": "Diagnosis",
+      "date": "2025-06-10",
+      "status": "Resolved",
+      "src": "",
+      "key": "fhir:Condition/cond-2",
+      "ver": {
+       "of": "2025-10-01"
+      }
+     }
+    ],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": [
+     [
+      "2025-03-04T09:35:00-06:00",
+      176.4,
+      "FHIR"
+     ]
+    ]
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 22,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 23,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 24,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "name": "Made Plan",
+    "member": "M1",
+    "group": "",
+    "phones": [],
+    "kind": "",
+    "order": "",
+    "holder": "",
+    "relation": "",
+    "start": "",
+    "end": "",
+    "rxbin": "",
+    "rxpcn": "",
+    "rxgroup": "",
+    "payer": "",
+    "website": "",
+    "years": [],
+    "payers": [],
+    "card": [],
+    "appeals": ""
+   },
+   "front": "a81531681517a6b81f5117a1a92ff527.img",
+   "front_type": "png",
+   "back": null,
+   "back_type": null,
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": 1,
+   "changed_name": "recorder",
+   "changed": 1794744060
+  }
+ ],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "ccda",
+   "message": null,
+   "warnings": [
+    "maple-grove-ccd.xml: left out Acetaminophen 500 MG Oral Tablet: it has no start date. Add it under Medications, with the date it was started, to keep it."
+   ],
+   "summary": {
+    "counts": {
+     "events": 7,
+     "kinds": {
+      "lab": 2,
+      "med": 2,
+      "stay": 1,
+      "visit": 2
+     },
+     "series": 10,
+     "results": 11,
+     "allergies": 1,
+     "problems": 2,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-01-15",
+     "to": "2026-06-10"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "upload_id": 2,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "fhir",
+   "message": null,
+   "warnings": [
+    "Skipped 1 record of kinds Sanguity doesn't import yet: social history notes (such as smoking) (1).",
+    "Skipped 1 attachment stored inside the records themselves; only attachments that come as separate files in the upload are imported for now."
+   ],
+   "summary": {
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "document": 2,
+      "imaging": 1,
+      "immunization": 1,
+      "lab": 1,
+      "med": 1,
+      "stay": 1,
+      "visit": 1
+     },
+     "series": 6,
+     "results": 6,
+     "problems": 2,
+     "upcoming": 1,
+     "documents": 2
+    },
+    "range": {
+     "from": "2025-03-04",
+     "to": "2025-10-01"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 3,
+   "created": 1794744060,
+   "started": 1794744060,
+   "finished": 1794744060,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "kind": "symptom",
+    "t": "2026-11-12T09:00",
+    "title": "Made-up headache",
+    "severity": 2,
+    "note": "",
+    "med": null,
+    "photos": [
+     {
+      "id": 1,
+      "alt": "A green square"
+     }
+    ]
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:00",
+    "title": "Made-up note 0",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:01",
+    "title": "Made-up note 1",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:02",
+    "title": "Made-up note 2",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:03",
+    "title": "Made-up note 3",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:04",
+    "title": "Made-up note 4",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:05",
+    "title": "Made-up note 5",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:06",
+    "title": "Made-up note 6",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:07",
+    "title": "Made-up note 7",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:08",
+    "title": "Made-up note 8",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:09",
+    "title": "Made-up note 9",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:10",
+    "title": "Made-up note 10",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:11",
+    "title": "Made-up note 11",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:12",
+    "title": "Made-up note 12",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:13",
+    "title": "Made-up note 13",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:14",
+    "title": "Made-up note 14",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:15",
+    "title": "Made-up note 15",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:16",
+    "title": "Made-up note 16",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:17",
+    "title": "Made-up note 17",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:18",
+    "title": "Made-up note 18",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:19",
+    "title": "Made-up note 19",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 22,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:20",
+    "title": "Made-up note 20",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 23,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:21",
+    "title": "Made-up note 21",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 24,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:22",
+    "title": "Made-up note 22",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 25,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:23",
+    "title": "Made-up note 23",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 26,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:24",
+    "title": "Made-up note 24",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 27,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:25",
+    "title": "Made-up note 25",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 28,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:26",
+    "title": "Made-up note 26",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 29,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:27",
+    "title": "Made-up note 27",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 30,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:28",
+    "title": "Made-up note 28",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 31,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:29",
+    "title": "Made-up note 29",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 32,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:30",
+    "title": "Made-up note 30",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 33,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:31",
+    "title": "Made-up note 31",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 34,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:32",
+    "title": "Made-up note 32",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 35,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:33",
+    "title": "Made-up note 33",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 36,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:34",
+    "title": "Made-up note 34",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 37,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:35",
+    "title": "Made-up note 35",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 38,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:36",
+    "title": "Made-up note 36",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 39,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:37",
+    "title": "Made-up note 37",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 40,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:38",
+    "title": "Made-up note 38",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 41,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:39",
+    "title": "Made-up note 39",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 42,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:40",
+    "title": "Made-up note 40",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 43,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:41",
+    "title": "Made-up note 41",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 44,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:42",
+    "title": "Made-up note 42",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 45,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:43",
+    "title": "Made-up note 43",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 46,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:44",
+    "title": "Made-up note 44",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 47,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:45",
+    "title": "Made-up note 45",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 48,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:46",
+    "title": "Made-up note 46",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 49,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:47",
+    "title": "Made-up note 47",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 50,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:48",
+    "title": "Made-up note 48",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 51,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:49",
+    "title": "Made-up note 49",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 52,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:50",
+    "title": "Made-up note 50",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 53,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-14T08:51",
+    "title": "Made-up note 51",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 54,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-11T08:52",
+    "title": "Made-up note 52",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 55,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-12T08:53",
+    "title": "Made-up note 53",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 56,
+   "profile_id": 1,
+   "body": {
+    "kind": "note",
+    "t": "2026-11-13T08:54",
+    "title": "Made-up note 54",
+    "note": "Made up"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  }
+ ],
+ "journal_photos": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "entry_id": 1,
+   "file": "bc7efe147a5eef710e32d9d9bf6f9fec.img",
+   "type": "png",
+   "bytes": 69,
+   "created": 1794744060,
+   "created_by": 1,
+   "spot_id": 1
+  }
+ ],
+ "journal_spots": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "name": "Left arm",
+   "created": 1794744060,
+   "created_by": 1
+  }
+ ],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "at": 1794744000
+  }
+ ],
+ "look_marks": [],
+ "med_doses": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "med": "own:aec0adf72f9eafbf",
+    "name": "Examplol",
+    "t": "2026-11-15T08:05",
+    "status": "taken",
+    "note": "",
+    "slot": "08:00",
+    "amount": 1.0,
+    "unit": "tablet"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "body": {
+    "med": "own:aec0adf72f9eafbf",
+    "name": "Examplol",
+    "t": "2026-11-15T11:45",
+    "status": "taken",
+    "note": "",
+    "slot": null,
+    "amount": 1.0,
+    "unit": "tablet"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "body": {
+    "med": "own:97aceabe0cc5643f",
+    "name": "Sampletin",
+    "t": "2026-11-15T09:00",
+    "status": "taken",
+    "note": "",
+    "slot": null,
+    "amount": 1.0,
+    "unit": "tablet",
+    "asneeded": true
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  }
+ ],
+ "med_entries": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "key": "own:aec0adf72f9eafbf",
+    "own": true,
+    "name": "Examplol",
+    "strength": "10 mg",
+    "start": "2026-09-01"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "body": {
+    "key": "own:97aceabe0cc5643f",
+    "own": true,
+    "name": "Sampletin",
+    "start": "2026-09-01"
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  }
+ ],
+ "med_reminders": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "med": "own:aec0adf72f9eafbf",
+    "name": "Examplol",
+    "times": [
+     "08:00"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-10-01",
+    "until": null,
+    "asneeded": false,
+    "dose": null,
+    "tz": ""
+   },
+   "remind": 1,
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null,
+   "paused": 0
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "body": {
+    "med": "own:97aceabe0cc5643f",
+    "name": "Sampletin",
+    "times": [],
+    "amounts": [],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-10-01",
+    "until": null,
+    "asneeded": true,
+    "dose": {
+     "amount": 1.0,
+     "unit": "tablet"
+    },
+    "tz": ""
+   },
+   "remind": 1,
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null,
+   "paused": 0
+  }
+ ],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  },
+  {
+   "user_id": 2,
+   "profile_id": 1,
+   "role": "editor"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  },
+  {
+   "user_id": 2,
+   "profile_id": 1,
+   "import_id": 2,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 94,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-03-02T08:10:00-05:00",
+    11.2,
+    13.5,
+    17.5,
+    "L",
+    "11.2",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-06-10T07:45:00-05:00",
+    13.9,
+    13.5,
+    17.5,
+    "",
+    "13.9",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-03-02T09:18:00-05:00",
+    82,
+    null,
+    null,
+    "",
+    "82 mm[Hg]",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2026-03-02T09:18:00-05:00",
+    128,
+    null,
+    null,
+    "",
+    "128 mm[Hg]",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 4,
+   "body": [
+    "2026-03-02T08:10:00-05:00",
+    104,
+    70,
+    99,
+    "H",
+    "104",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 5,
+   "body": [
+    "2026-03-02T09:18:00-05:00",
+    72,
+    null,
+    null,
+    "",
+    "72 /min",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 6,
+   "body": [
+    "2026-03-02T09:18:00-05:00",
+    68.9,
+    null,
+    null,
+    "",
+    "175 cm",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 7,
+   "body": [
+    "2026-03-02T08:10:00-05:00",
+    455,
+    150,
+    400,
+    "H",
+    "455",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 8,
+   "body": [
+    "2026-03-02T09:18:00-05:00",
+    98.6,
+    null,
+    null,
+    "",
+    "37 Cel",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 9,
+   "body": [
+    "2026-03-02T08:10:00-05:00",
+    7.1,
+    4,
+    11,
+    "",
+    "7.1",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 11,
+   "body": [
+    "2026-09-01T03:00:00Z",
+    90,
+    70,
+    99,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 11,
+   "body": [
+    "2026-10-20T09:00:00",
+    130,
+    70,
+    99,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 11,
+   "body": [
+    "2026-11-12T09:00:00",
+    101,
+    70,
+    99,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 12,
+   "body": [
+    "2026-11-01T09:00:00",
+    5.2,
+    3.9,
+    5.5,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 13,
+   "body": [
+    "2025-03-04T09:35:00-06:00",
+    82,
+    null,
+    null,
+    "",
+    "82",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 14,
+   "body": [
+    "2025-03-04T09:35:00-06:00",
+    128,
+    null,
+    null,
+    "",
+    "128",
+    "FHIR"
+   ]
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 15,
+   "body": [
+    "2025-03-04T09:45:00-06:00",
+    12.1,
+    13.5,
+    17.5,
+    "L",
+    "12.1",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 16,
+   "body": [
+    "2025-03-04T09:45:00-06:00",
+    162,
+    null,
+    130,
+    "H",
+    "162",
+    "FHIR",
+    "<"
+   ]
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 17,
+   "body": [
+    "2025-03-04T09:45:00-06:00",
+    455,
+    150,
+    400,
+    "H",
+    "455",
+    "Maple Grove Clinic"
+   ]
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 19,
+   "body": [
+    "2026-11-12T20:00:00Z",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 20,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 22,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 21,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 23,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 21,
+   "body": [
+    "2027-05-01T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 24,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 22,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 25,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 23,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 26,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 24,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 27,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 25,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 28,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 26,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 29,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 27,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 30,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 28,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 31,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 29,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 32,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 30,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 33,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 31,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 34,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 32,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 35,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 33,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 36,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 34,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 37,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 35,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 38,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 36,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 39,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 37,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 40,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 38,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 41,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 39,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 42,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 40,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 43,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 41,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 44,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 42,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 45,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 43,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 46,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 44,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 47,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 45,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 48,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 46,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 49,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 47,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 50,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 48,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 51,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 49,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 52,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 50,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 53,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 51,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 54,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 52,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 55,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 53,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 56,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 54,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 57,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 55,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 58,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 56,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 59,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 57,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 60,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 58,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 61,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 59,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 62,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 60,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 63,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 61,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 64,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 62,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 65,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 63,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 66,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 64,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 67,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 65,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 68,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 66,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 69,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 67,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 70,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 68,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 71,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 69,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 72,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 70,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 73,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 71,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 74,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 72,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 75,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 73,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 76,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 74,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 77,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 75,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 78,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 76,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 79,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 77,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 80,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 78,
+   "body": [
+    "2026-11-12T09:00:00",
+    9,
+    1,
+    2,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 81,
+   "profile_id": 1,
+   "import_id": 4,
+   "series_id": 79,
+   "body": [
+    "2026-11-14T09:00:00",
+    9,
+    null,
+    null,
+    "",
+    "",
+    ""
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC panel - Blood by Automated count",
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "n": 2,
+    "txt": []
+   },
+   "key_hash": "8360518184638f0482e9a5497199a085"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Blood pressure, diastolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "loinc": "8462-4",
+    "key": "loinc:8462-4",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "3e0591f50487dbc7613617f7365ef093"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Blood pressure, systolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "loinc": "8480-6",
+    "key": "loinc:8480-6",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "f4b5a459d09dc23c18a8be24ddf7e917"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Glucose, Blood",
+    "unit": "mg/dL",
+    "panel": "Basic metabolic panel",
+    "loinc": "2345-7",
+    "key": "loinc:2345-7",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "2db64def999510da4ac80b4ce0b9b36e"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Heart rate (clinic)",
+    "unit": "bpm",
+    "panel": "Vitals",
+    "loinc": "8867-4",
+    "key": "loinc:8867-4",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "898b3fc4b3f151f4dd93297037c600b2"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Height",
+    "unit": "in",
+    "panel": "Vitals",
+    "loinc": "8302-2",
+    "key": "loinc:8302-2",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "8559b51b03927e2b93f2e0409df0a05e"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Platelet Count",
+    "unit": "10*3/uL",
+    "panel": "CBC panel - Blood by Automated count",
+    "loinc": "777-3",
+    "key": "loinc:777-3",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "66e58ab3b69ed9cfb77449202cf69a00"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Temperature",
+    "unit": "\u00b0F",
+    "panel": "Vitals",
+    "loinc": "8310-5",
+    "key": "loinc:8310-5",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "034846a19fe88a1dca7b270c637bc48f"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "WBC",
+    "unit": "10*3/uL",
+    "panel": "CBC panel - Blood by Automated count",
+    "loinc": "6690-2",
+    "key": "loinc:6690-2",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "f3666c98076fb4614b542f6e235c4268"
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Color of Urine",
+    "unit": "",
+    "panel": "Basic metabolic panel",
+    "loinc": "5778-6",
+    "key": "loinc:5778-6",
+    "n": 0,
+    "txt": [
+     [
+      "2026-03-02T08:10:00-05:00",
+      "Yellow"
+     ]
+    ]
+   },
+   "key_hash": "5d6a2cd3d061aaa9499ae266948b6848"
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "name": "Glucose",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "key": "readers:glucose-1"
+   },
+   "key_hash": "a63e4a8ad04840a18d8d231ab14dca82"
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "name": "Glucose",
+    "unit": "mmol/L",
+    "panel": "Made panel",
+    "key": "readers:glucose-2"
+   },
+   "key_hash": "a12efa587b249d06c0efa099d5bacf98"
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "name": "Blood pressure, diastolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "loinc": "8462-4",
+    "key": "loinc:8462-4",
+    "txt": []
+   },
+   "key_hash": "3e0591f50487dbc7613617f7365ef093"
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "name": "Blood pressure, systolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "loinc": "8480-6",
+    "key": "loinc:8480-6",
+    "txt": []
+   },
+   "key_hash": "f4b5a459d09dc23c18a8be24ddf7e917"
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC WITH DIFFERENTIAL",
+    "n": 1,
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "txt": []
+   },
+   "key_hash": "8360518184638f0482e9a5497199a085"
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "name": "LDL Cholesterol",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "loinc": "13457-7",
+    "key": "loinc:13457-7",
+    "txt": []
+   },
+   "key_hash": "3fc40bb978adbcac25c6c3b2ed66edcf"
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "name": "Platelet Count",
+    "unit": "10*3/uL",
+    "panel": "CBC WITH DIFFERENTIAL",
+    "n": 1,
+    "loinc": "777-3",
+    "key": "loinc:777-3",
+    "txt": []
+   },
+   "key_hash": "66e58ab3b69ed9cfb77449202cf69a00"
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "name": "Color of Urine",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "loinc": "5778-6",
+    "key": "loinc:5778-6",
+    "txt": [
+     [
+      "2025-03-04T09:50:00-06:00",
+      "Yellow"
+     ]
+    ]
+   },
+   "key_hash": "5d6a2cd3d061aaa9499ae266948b6848"
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 1",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-1"
+   },
+   "key_hash": "3c540105c67c32215ca34bdd59f64e32"
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 2",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-2"
+   },
+   "key_hash": "1e959a584fbb4843918833bdd8403e4c"
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 3",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-3"
+   },
+   "key_hash": "227c0cea98610133f6e638bb9649acd9"
+  },
+  {
+   "id": 22,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 4",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-4"
+   },
+   "key_hash": "81f4f78ace8f7a892f674bff71bf4d4e"
+  },
+  {
+   "id": 23,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 5",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-5"
+   },
+   "key_hash": "c4c5f9a8f0d8903b33d7714ebca40166"
+  },
+  {
+   "id": 24,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 6",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-6"
+   },
+   "key_hash": "5e46b7371aaaa2393537c6ad35d751c2"
+  },
+  {
+   "id": 25,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 7",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-7"
+   },
+   "key_hash": "2bfc2647f9d314d62e60dfb6009dc21b"
+  },
+  {
+   "id": 26,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 8",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-8"
+   },
+   "key_hash": "9591d0a5c40857d5a61a7635c4b2697d"
+  },
+  {
+   "id": 27,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 9",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-9"
+   },
+   "key_hash": "c6b0c689a90c1a6e20dbc6ab9191b555"
+  },
+  {
+   "id": 28,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 10",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-10"
+   },
+   "key_hash": "8bdd8133ec7509ef41e0aee594e38333"
+  },
+  {
+   "id": 29,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 11",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-11"
+   },
+   "key_hash": "b8ec14b3af756e9e4014e10fdf7f1d6c"
+  },
+  {
+   "id": 30,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 12",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-12"
+   },
+   "key_hash": "a204f8312274245262bf179a36397877"
+  },
+  {
+   "id": 31,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 13",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-13"
+   },
+   "key_hash": "c4ef680db5d1769f8b43429002ae78e8"
+  },
+  {
+   "id": 32,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 14",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-14"
+   },
+   "key_hash": "54e917f901c62ecdb39ea0428bd54a34"
+  },
+  {
+   "id": 33,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 15",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-15"
+   },
+   "key_hash": "b720be651c7ffa36961fa57fee8933c2"
+  },
+  {
+   "id": 34,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 16",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-16"
+   },
+   "key_hash": "56c401c01e7de84575ffedc14655111b"
+  },
+  {
+   "id": 35,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 17",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-17"
+   },
+   "key_hash": "1a0126b55062b703628911e4aa0540b3"
+  },
+  {
+   "id": 36,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 18",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-18"
+   },
+   "key_hash": "735e1e6db98cef45a346d6c4dd60971e"
+  },
+  {
+   "id": 37,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 19",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-19"
+   },
+   "key_hash": "df2533dedbcfd1eda56f2e8ad3a877f2"
+  },
+  {
+   "id": 38,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 20",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-20"
+   },
+   "key_hash": "c9ea830f63ee8dab95780ee846ef2cb0"
+  },
+  {
+   "id": 39,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 21",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-21"
+   },
+   "key_hash": "25f4a433cb1079bae5c9a4e34c0c669b"
+  },
+  {
+   "id": 40,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 22",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-22"
+   },
+   "key_hash": "7a2ff60c472445276e209ba042facb35"
+  },
+  {
+   "id": 41,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 23",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-23"
+   },
+   "key_hash": "7038f411322f7898c9c4f8e17bf63f24"
+  },
+  {
+   "id": 42,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 24",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-24"
+   },
+   "key_hash": "e6426bbc8e9a772dd792baa143d3154f"
+  },
+  {
+   "id": 43,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 25",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-25"
+   },
+   "key_hash": "66e06c84bbf2760f0b6d9cc8d4dd2e28"
+  },
+  {
+   "id": 44,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 26",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-26"
+   },
+   "key_hash": "cc5bd576d49433a8ec69a17ad4812379"
+  },
+  {
+   "id": 45,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 27",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-27"
+   },
+   "key_hash": "a8b6e5b4c69bfc32787b2f5a4198648c"
+  },
+  {
+   "id": 46,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 28",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-28"
+   },
+   "key_hash": "13850ff6f2c79dab64e338b53e26f536"
+  },
+  {
+   "id": 47,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 29",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-29"
+   },
+   "key_hash": "32d8b27dffd87b54c2a860bf2fc70fb8"
+  },
+  {
+   "id": 48,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 30",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-30"
+   },
+   "key_hash": "39945d55444a074dd82c419a1e158438"
+  },
+  {
+   "id": 49,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 31",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-31"
+   },
+   "key_hash": "8c5f8a5df80a68ef95d61c9a6a0e096e"
+  },
+  {
+   "id": 50,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 32",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-32"
+   },
+   "key_hash": "b88443056db17ba5da8517c3dff2c072"
+  },
+  {
+   "id": 51,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 33",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-33"
+   },
+   "key_hash": "e0e2db959857dbcd83ee1744ed3fce98"
+  },
+  {
+   "id": 52,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 34",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-34"
+   },
+   "key_hash": "87790e6d8a3cd10521a89c81d28a41e8"
+  },
+  {
+   "id": 53,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 35",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-35"
+   },
+   "key_hash": "e27b9276aec4f58bb5919309852055c9"
+  },
+  {
+   "id": 54,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 36",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-36"
+   },
+   "key_hash": "4852ab5876bb46a2d74afe3d403bbd3f"
+  },
+  {
+   "id": 55,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 37",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-37"
+   },
+   "key_hash": "633eb13b76e371145e6d2f52f9832d4b"
+  },
+  {
+   "id": 56,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 38",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-38"
+   },
+   "key_hash": "41cec7b258d35dc9bb24b9131c808d57"
+  },
+  {
+   "id": 57,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 39",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-39"
+   },
+   "key_hash": "4fadc5931192a2f31ae3c7dc18b8ecde"
+  },
+  {
+   "id": 58,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 40",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-40"
+   },
+   "key_hash": "40b37d4b3d5d3b5f335f7796028cf9be"
+  },
+  {
+   "id": 59,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 41",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-41"
+   },
+   "key_hash": "b15e99e90ef725706dcc5f57199f00a6"
+  },
+  {
+   "id": 60,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 42",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-42"
+   },
+   "key_hash": "ba0a2fef4a28f657b3bca839f4a7f781"
+  },
+  {
+   "id": 61,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 43",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-43"
+   },
+   "key_hash": "c54ca37f9e793a363e083a0b6b7829b8"
+  },
+  {
+   "id": 62,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 44",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-44"
+   },
+   "key_hash": "1324dc3d63e0099576ef680bb5110ffc"
+  },
+  {
+   "id": 63,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 45",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-45"
+   },
+   "key_hash": "9f00444ab8fedcc96c372f2adc2c9613"
+  },
+  {
+   "id": 64,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 46",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-46"
+   },
+   "key_hash": "7b5d0ecebb13b85c91a0754d6ca75772"
+  },
+  {
+   "id": 65,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 47",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-47"
+   },
+   "key_hash": "e03a2a8f69fc2a2120dbdca57514b6cd"
+  },
+  {
+   "id": 66,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 48",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-48"
+   },
+   "key_hash": "2275c50d9de1cb5410df4ba131f88a36"
+  },
+  {
+   "id": 67,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 49",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-49"
+   },
+   "key_hash": "da7461a582b1725fff73b90c42d4cb35"
+  },
+  {
+   "id": 68,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 50",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-50"
+   },
+   "key_hash": "de79548a7810eb6ee33c304874233b89"
+  },
+  {
+   "id": 69,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 51",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-51"
+   },
+   "key_hash": "42a7588c71712b752ac34dff0f1b6160"
+  },
+  {
+   "id": 70,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 52",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-52"
+   },
+   "key_hash": "af4ccd7919435f10d2304a997e395bc4"
+  },
+  {
+   "id": 71,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 53",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-53"
+   },
+   "key_hash": "7b3e461475854a8dfb009b7e04937bf0"
+  },
+  {
+   "id": 72,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 54",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-54"
+   },
+   "key_hash": "2f1fa3c21413136ecaa8e108ef7cc7a3"
+  },
+  {
+   "id": 73,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 55",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-55"
+   },
+   "key_hash": "fc1c7871e21309536ffb3cb8fd27d9e4"
+  },
+  {
+   "id": 74,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 56",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-56"
+   },
+   "key_hash": "4d5b31410abaaaf07a14eaf5aaa0c1e4"
+  },
+  {
+   "id": 75,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 57",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-57"
+   },
+   "key_hash": "445a1f71721755c6736da45b538dc24e"
+  },
+  {
+   "id": 76,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 58",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-58"
+   },
+   "key_hash": "8e767125bc7d0a61a57a8b06b18bd746"
+  },
+  {
+   "id": 77,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 59",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-59"
+   },
+   "key_hash": "2ca52d3d4f68fb2d43f1e44e449f9018"
+  },
+  {
+   "id": 78,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up test 60",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:test-60"
+   },
+   "key_hash": "dd5ff0aade18a9b86b5281bc1f8a0526"
+  },
+  {
+   "id": 79,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up settings test",
+    "unit": "mg/L",
+    "panel": "Made panel",
+    "key": "readers:settings"
+   },
+   "key_hash": "d734a304550f1bb06703ae8c6ceb5674"
+  },
+  {
+   "id": 80,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up culture",
+    "unit": "",
+    "panel": "Made panel",
+    "key": "readers:culture",
+    "txt": [
+     [
+      "2026-11-14T09:00:00",
+      "Growth"
+     ]
+    ]
+   },
+   "key_hash": "43e87c072b5f381d33bd62a8cc06cb85"
+  },
+  {
+   "id": 81,
+   "profile_id": 1,
+   "import_id": 4,
+   "body": {
+    "name": "Made-up screen",
+    "unit": "",
+    "panel": "Made panel",
+    "key": "readers:screen",
+    "txt": [
+     [
+      "2026-11-14T09:00:00",
+      "Detected"
+     ]
+    ]
+   },
+   "key_hash": "4762c3c2e1e6f67af0eb97329a91d79f"
+  }
+ ],
+ "settings": [
+  {
+   "id": 1,
+   "key": "units",
+   "profile_id": null,
+   "user_id": 1,
+   "value": {
+    "lab": "si",
+    "weight": "reported",
+    "temperature": "reported",
+    "height": "reported"
+   },
+   "sealed": null,
+   "changed": 1794744000,
+   "changed_by": 1
+  },
+  {
+   "id": 2,
+   "key": "dates.timeZone",
+   "profile_id": null,
+   "user_id": 2,
+   "value": "Pacific/Auckland",
+   "sealed": null,
+   "changed": 1794744000,
+   "changed_by": 2
+  },
+  {
+   "id": 3,
+   "key": "person.birthDate",
+   "profile_id": 1,
+   "user_id": null,
+   "value": null,
+   "sealed": "1980-02-29",
+   "changed": 1794744060,
+   "changed_by": 1
+  },
+  {
+   "id": 4,
+   "key": "person.sex",
+   "profile_id": 1,
+   "user_id": null,
+   "value": null,
+   "sealed": "female",
+   "changed": 1794744060,
+   "changed_by": 1
+  },
+  {
+   "id": 5,
+   "key": "person.heights",
+   "profile_id": 1,
+   "user_id": null,
+   "value": null,
+   "sealed": [
+    {
+     "date": "2026-01-05",
+     "cm": 168,
+     "unit": "cm"
+    }
+   ],
+   "changed": 1794744060,
+   "changed_by": 1
+  },
+  {
+   "id": 6,
+   "key": "labNicknames",
+   "profile_id": 1,
+   "user_id": null,
+   "value": null,
+   "sealed": {
+    "Glucose": "Made sugar"
+   },
+   "changed": 1794744060,
+   "changed_by": 1
+  },
+  {
+   "id": 7,
+   "key": "ranges.overrides",
+   "profile_id": 1,
+   "user_id": null,
+   "value": null,
+   "sealed": [
+    {
+     "lab": "Made-up settings test",
+     "unit": "mg/L",
+     "sex": "any",
+     "ageFrom": null,
+     "ageTo": null,
+     "low": null,
+     "high": 5
+    }
+   ],
+   "changed": 1794744060,
+   "changed_by": 1
+  },
+  {
+   "id": 8,
+   "key": "household.start",
+   "profile_id": null,
+   "user_id": 1,
+   "value": true,
+   "sealed": null,
+   "changed": 1794744060,
+   "changed_by": 1
+  }
+ ],
+ "share_links": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created_by": 1,
+   "created_name": "recorder",
+   "token_hash": "eea3a597d4bdec291892e8cec8cbeefb1c5e236abb7c89a70231093a2b10f613",
+   "label": "For a made-up doctor",
+   "scope": {
+    "sections": [
+     "visits",
+     "results",
+     "medications",
+     "insurance"
+    ],
+    "labs": [],
+    "from": null,
+    "to": null,
+    "labsAs": "ticked"
+   },
+   "created": 1794744060,
+   "expires": 1794916860,
+   "revoked": null,
+   "revoked_name": null,
+   "views": 0,
+   "last_viewed": null,
+   "internet": 1
+  }
+ ],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 19638,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "maple-grove-ccd.xml",
+     "n": 19638
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "created": 1794744060,
+   "created_by": 1,
+   "state": "ready",
+   "files": 3,
+   "bytes": 8933,
+   "manifest": [
+    {
+     "f": "513a9f950edc472eab136bdc8c307317",
+     "p": "attachments/chest-xr.pdf",
+     "n": 102
+    },
+    {
+     "f": "b6bd52ee41f35a41d63d4f08c0967cd7",
+     "p": "attachments/discharge-summary.pdf",
+     "n": 102
+    },
+    {
+     "f": "56d645048ebaf773db33ba0340aa0fc1",
+     "p": "patient-everything.json",
+     "n": 8729
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  },
+  {
+   "id": 2,
+   "username": "editor",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [
+  {
+   "id": 1,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 0,
+   "body": {
+    "kind": "question",
+    "text": "A made-up question for both",
+    "ref": null,
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 2,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": 1,
+   "position": 1,
+   "body": {
+    "kind": "question",
+    "text": "A made-up question for the owner alone",
+    "ref": null,
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 3,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": 2,
+   "position": 2,
+   "body": {
+    "kind": "question",
+    "text": "A made-up question for the editor alone",
+    "ref": null,
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 2,
+   "created_name": "editor",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 4,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 3,
+   "body": {
+    "kind": "note",
+    "text": "A made-up note",
+    "ref": null,
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 5,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 4,
+   "body": {
+    "kind": "journal",
+    "text": "",
+    "ref": {
+     "id": 1
+    },
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 6,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 5,
+   "body": {
+    "kind": "journal",
+    "text": "",
+    "ref": {
+     "id": 57
+    },
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 7,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 6,
+   "body": {
+    "kind": "followup",
+    "text": "",
+    "ref": {
+     "id": 1
+    },
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 8,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 7,
+   "body": {
+    "kind": "result",
+    "text": "",
+    "ref": {
+     "name": "Made-up culture",
+     "unit": "",
+     "d": "2026-11-14",
+     "words": true
+    },
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 9,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 8,
+   "body": {
+    "kind": "result",
+    "text": "",
+    "ref": {
+     "name": "Made-up test 1",
+     "unit": "mg/L",
+     "d": "2026-11-12"
+    },
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 10,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 9,
+   "body": {
+    "kind": "result",
+    "text": "",
+    "ref": {
+     "name": "Made-up passing test",
+     "unit": "mg/L",
+     "d": "2026-11-13"
+    },
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 11,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 10,
+   "body": {
+    "kind": "result",
+    "text": "",
+    "ref": {
+     "name": "Made-up test 2",
+     "unit": "mg/L",
+     "d": "2026-11-01",
+     "was": "2026-11-12"
+    },
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 12,
+   "prep_id": 1,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 0,
+   "body": {
+    "kind": "question",
+    "text": "A made-up question for the past visit",
+    "ref": null,
+    "state": "not_asked",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 13,
+   "prep_id": null,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 0,
+   "body": {
+    "kind": "note",
+    "text": "A made-up general note",
+    "ref": null,
+    "state": "open",
+    "answer": ""
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 14,
+   "prep_id": 2,
+   "profile_id": 1,
+   "private_to": null,
+   "position": 11,
+   "body": {
+    "kind": "question",
+    "text": "A made-up question for the past visit",
+    "ref": null,
+    "state": "open",
+    "answer": "",
+    "carried_from": 12
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  }
+ ],
+ "visit_preps": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "appt": {
+     "ident": "upcoming|readers:appt-1",
+     "t": "2026-11-10T09:00:00",
+     "title": "Made-up eye visit",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    "visit": null,
+    "done": false
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "body": {
+    "appt": {
+     "ident": "upcoming|readers:appt-2",
+     "t": "2026-12-01T09:30:00",
+     "title": "Made-up check-up",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    "visit": null,
+    "done": false
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "body": {
+    "appt": {
+     "ident": "upcoming|readers:appt-4",
+     "t": "2026-12-20T10:00:00",
+     "title": "Made-up cancelled visit",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    "visit": null,
+    "done": false
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  }
+ ],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/records/readers/scan.png",
+   "content": {
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC"
+   }
+  },
+  {
+   "path": "<data>/records/readers/letter.png",
+   "content": {
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/2/513a9f950edc472eab136bdc8c307317",
+   "content": {
+    "base64": "JVBERi0xLjQKJSBGaWN0aW9uYWwgdGVzdCBkb2N1bWVudCwgbm90IGEgcmVhbCBwYXRpZW50LiBPbmx5IGl0cyBwcmVzZW5jZSBtYXR0ZXJzIHRvIHRoZSB0ZXN0cy4KJSVFT0YK"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/2/b6bd52ee41f35a41d63d4f08c0967cd7",
+   "content": {
+    "base64": "JVBERi0xLjQKJSBGaWN0aW9uYWwgdGVzdCBkb2N1bWVudCwgbm90IGEgcmVhbCBwYXRpZW50LiBPbmx5IGl0cyBwcmVzZW5jZSBtYXR0ZXJzIHRvIHRoZSB0ZXN0cy4KJSVFT0YK"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/insurance/a81531681517a6b81f5117a1a92ff527.img",
+   "content": {
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/journal/bc7efe147a5eef710e32d9d9bf6f9fec.img",
+   "content": {
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaGAAAAEEAIFw9selAAAAAElFTkSuQmCC"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCEtLSBGaWN0aW9uYWwgdGVzdCBkYXRhLiBNYXBsZSBHcm92ZSBDbGluaWMgYW5kIFJvYmluIEV4YW1wbGUgZG8gbm90IGV4aXN0LiBDQ0Qgc3VtbWFyeSBpbiB0aGUgc3R5bGUgb2YKICAgICBhIHBvcnRhbCB0aGF0IHNlbmRzIHNlY3Rpb24gdGVtcGxhdGVJZHMsIGRpc3BsYXlOYW1lcyBhbmQgbmFycmF0aXZlIHJlZmVyZW5jZXMuIC0tPgo8Q2xpbmljYWxEb2N1bWVudCB4bWxucz0idXJuOmhsNy1vcmc6djMiIHhtbG5zOnhzaT0iaHR0cDovL3d3dy53My5vcmcvMjAwMS9YTUxTY2hlbWEtaW5zdGFuY2UiIHhtbG5zOnNkdGM9InVybjpobDctb3JnOnNkdGMiPgogIDxyZWFsbUNvZGUgY29kZT0iVVMiLz4KICA8dHlwZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEuMyIgZXh0ZW5zaW9uPSJQT0NEX0hEMDAwMDQwIi8+CiAgPHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuMS4xIiBleHRlbnNpb249IjIwMTUtMDgtMDEiLz4KICA8dGVtcGxhdGVJZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xMC4yMC4yMi4xLjIiIGV4dGVuc2lvbj0iMjAxNS0wOC0wMSIvPgogIDxpZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xOS41Ljk5OTk5LjEiIGV4dGVuc2lvbj0iVEVTVC1DQ0QtMDAwMSIvPgogIDxjb2RlIGNvZGU9IjM0MTMzLTkiIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjYuMSIgZGlzcGxheU5hbWU9IlN1bW1hcml6YXRpb24gb2YgRXBpc29kZSBOb3RlIi8+CiAgPHRpdGxlPkhlYWx0aCBTdW1tYXJ5PC90aXRsZT4KICA8ZWZmZWN0aXZlVGltZSB2YWx1ZT0iMjAyNjA3MDEwOTMwMDAtMDUwMCIvPgogIDxjb25maWRlbnRpYWxpdHlDb2RlIGNvZGU9Ik4iIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjUuMjUiLz4KICA8cmVjb3JkVGFyZ2V0PgogICAgPHBhdGllbnRSb2xlPgogICAgICA8aWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTkuNS45OTk5OS4yIiBleHRlbnNpb249IjAwMDAwMCIvPgogICAgICA8cGF0aWVudD48bmFtZT48Z2l2ZW4+Um9iaW48L2dpdmVuPjxmYW1pbHk+RXhhbXBsZTwvZmFtaWx5PjwvbmFtZT48L3BhdGllbnQ+CiAgICA8L3BhdGllbnRSb2xlPgogIDwvcmVjb3JkVGFyZ2V0PgogIDxhdXRob3I+CiAgICA8dGltZSB2YWx1ZT0iMjAyNjA3MDEiLz4KICAgIDxhc3NpZ25lZEF1dGhvcj48aWQgbnVsbEZsYXZvcj0iTkkiLz48cmVwcmVzZW50ZWRPcmdhbml6YXRpb24+PG5hbWU+TWFwbGUgR3JvdmUgRUhSPC9uYW1lPjwvcmVwcmVzZW50ZWRPcmdhbml6YXRpb24+PC9hc3NpZ25lZEF1dGhvcj4KICA8L2F1dGhvcj4KICA8Y3VzdG9kaWFuPgogICAgPGFzc2lnbmVkQ3VzdG9kaWFuPjxyZXByZXNlbnRlZEN1c3RvZGlhbk9yZ2FuaXphdGlvbj48aWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTkuNS45OTk5OS4zIi8+PG5hbWU+TWFwbGUgR3JvdmUgQ2xpbmljPC9uYW1lPjwvcmVwcmVzZW50ZWRDdXN0b2RpYW5Pcmdhbml6YXRpb24+PC9hc3NpZ25lZEN1c3RvZGlhbj4KICA8L2N1c3RvZGlhbj4KICA8Y29tcG9uZW50PgogICAgPHN0cnVjdHVyZWRCb2R5PgoKICAgICAgPCEtLSA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0gRW5jb3VudGVycyAtLT4KICAgICAgPGNvbXBvbmVudD4KICAgICAgICA8c2VjdGlvbj4KICAgICAgICAgIDx0ZW1wbGF0ZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEwLjIwLjIyLjIuMjIuMSIgZXh0ZW5zaW9uPSIyMDE1LTA4LTAxIi8+CiAgICAgICAgICA8Y29kZSBjb2RlPSI0NjI0MC04IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiLz4KICAgICAgICAgIDx0aXRsZT5FbmNvdW50ZXJzPC90aXRsZT4KICAgICAgICAgIDx0ZXh0Pk9mZmljZSB2aXNpdCAyMDI2LTAzLTAyOyBob3NwaXRhbCBhZG1pc3Npb24gMjAyNi0wNC0xMCB0byAyMDI2LTA0LTEzLjwvdGV4dD4KICAgICAgICAgIDxlbnRyeT4KICAgICAgICAgICAgPGVuY291bnRlciBjbGFzc0NvZGU9IkVOQyIgbW9vZENvZGU9IkVWTiI+CiAgICAgICAgICAgICAgPHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuNC40OSIgZXh0ZW5zaW9uPSIyMDE1LTA4LTAxIi8+CiAgICAgICAgICAgICAgPGlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjE5LjUuOTk5OTkuMTAiIGV4dGVuc2lvbj0iRU5DLTEwMDEiLz4KICAgICAgICAgICAgICA8Y29kZSBjb2RlPSJBTUIiIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjUuNCIgZGlzcGxheU5hbWU9IkFtYnVsYXRvcnkiLz4KICAgICAgICAgICAgICA8ZWZmZWN0aXZlVGltZT48bG93IHZhbHVlPSIyMDI2MDMwMjA5MTUwMC0wNTAwIi8+PGhpZ2ggdmFsdWU9IjIwMjYwMzAyMDk0NTAwLTA1MDAiLz48L2VmZmVjdGl2ZVRpbWU+CiAgICAgICAgICAgICAgPHBlcmZvcm1lcj48YXNzaWduZWRFbnRpdHk+PGFzc2lnbmVkUGVyc29uPjxuYW1lPjxwcmVmaXg+RHIuPC9wcmVmaXg+PGdpdmVuPkNhc2V5PC9naXZlbj48ZmFtaWx5PkZhaXJ3ZWF0aGVyPC9mYW1pbHk+PC9uYW1lPjwvYXNzaWduZWRQZXJzb24+PC9hc3NpZ25lZEVudGl0eT48L3BlcmZvcm1lcj4KICAgICAgICAgICAgICA8cGFydGljaXBhbnQgdHlwZUNvZGU9IkxPQyI+PHBhcnRpY2lwYW50Um9sZSBjbGFzc0NvZGU9IlNETE9DIj48cGxheWluZ0VudGl0eSBjbGFzc0NvZGU9IlBMQyI+PG5hbWU+TWFwbGUgR3JvdmUgRmFtaWx5IFByYWN0aWNlPC9uYW1lPjwvcGxheWluZ0VudGl0eT48L3BhcnRpY2lwYW50Um9sZT48L3BhcnRpY2lwYW50PgogICAgICAgICAgICAgIDxlbnRyeVJlbGF0aW9uc2hpcCB0eXBlQ29kZT0iUlNPTiI+CiAgICAgICAgICAgICAgICA8YWN0IGNsYXNzQ29kZT0iQUNUIiBtb29kQ29kZT0iRVZOIj4KICAgICAgICAgICAgICAgICAgPHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuNC44MCIvPgogICAgICAgICAgICAgICAgICA8ZW50cnlSZWxhdGlvbnNoaXAgdHlwZUNvZGU9IlNVQkoiPgogICAgICAgICAgICAgICAgICAgIDxvYnNlcnZhdGlvbiBjbGFzc0NvZGU9Ik9CUyIgbW9vZENvZGU9IkVWTiI+CiAgICAgICAgICAgICAgICAgICAgICA8Y29kZSBjb2RlPSIyODIyOTEwMDkiIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjYuOTYiIGRpc3BsYXlOYW1lPSJEaWFnbm9zaXMiLz4KICAgICAgICAgICAgICAgICAgICAgIDx2YWx1ZSB4c2k6dHlwZT0iQ0QiIGNvZGU9IjM4MzQxMDAzIiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42Ljk2IiBkaXNwbGF5TmFtZT0iRXNzZW50aWFsIGh5cGVydGVuc2lvbiIvPgogICAgICAgICAgICAgICAgICAgIDwvb2JzZXJ2YXRpb24+CiAgICAgICAgICAgICAgICAgIDwvZW50cnlSZWxhdGlvbnNoaXA+CiAgICAgICAgICAgICAgICA8L2FjdD4KICAgICAgICAgICAgICA8L2VudHJ5UmVsYXRpb25zaGlwPgogICAgICAgICAgICA8L2VuY291bnRlcj4KICAgICAgICAgIDwvZW50cnk+CiAgICAgICAgICA8ZW50cnk+CiAgICAgICAgICAgIDxlbmNvdW50ZXIgY2xhc3NDb2RlPSJFTkMiIG1vb2RDb2RlPSJFVk4iPgogICAgICAgICAgICAgIDx0ZW1wbGF0ZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEwLjIwLjIyLjQuNDkiIGV4dGVuc2lvbj0iMjAxNS0wOC0wMSIvPgogICAgICAgICAgICAgIDxjb2RlIGNvZGU9IklNUCIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNS40IiBkaXNwbGF5TmFtZT0iSW5wYXRpZW50IEVuY291bnRlciIvPgogICAgICAgICAgICAgIDxlZmZlY3RpdmVUaW1lPjxsb3cgdmFsdWU9IjIwMjYwNDEwMTQzMDAwLTA1MDAiLz48aGlnaCB2YWx1ZT0iMjAyNjA0MTMxMTAwMDAtMDUwMCIvPjwvZWZmZWN0aXZlVGltZT4KICAgICAgICAgICAgICA8cGFydGljaXBhbnQgdHlwZUNvZGU9IkxPQyI+PHBhcnRpY2lwYW50Um9sZSBjbGFzc0NvZGU9IlNETE9DIj48cGxheWluZ0VudGl0eSBjbGFzc0NvZGU9IlBMQyI+PG5hbWU+TWFwbGUgR3JvdmUgSG9zcGl0YWwsIDQgV2VzdDwvbmFtZT48L3BsYXlpbmdFbnRpdHk+PC9wYXJ0aWNpcGFudFJvbGU+PC9wYXJ0aWNpcGFudD4KICAgICAgICAgICAgPC9lbmNvdW50ZXI+CiAgICAgICAgICA8L2VudHJ5PgogICAgICAgIDwvc2VjdGlvbj4KICAgICAgPC9jb21wb25lbnQ+CgogICAgICA8IS0tID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PSBSZXN1bHRzIC0tPgogICAgICA8Y29tcG9uZW50PgogICAgICAgIDxzZWN0aW9uPgogICAgICAgICAgPHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuMi4zLjEiIGV4dGVuc2lvbj0iMjAxNS0wOC0wMSIvPgogICAgICAgICAgPGNvZGUgY29kZT0iMzA5NTQtMiIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNi4xIi8+CiAgICAgICAgICA8dGl0bGU+UmVzdWx0czwvdGl0bGU+CiAgICAgICAgICA8dGV4dD4KICAgICAgICAgICAgPHRhYmxlPgogICAgICAgICAgICAgIDx0cj48dGQgSUQ9InJlcy1oZ2IiPkhlbW9nbG9iaW48L3RkPjx0ZD4xMS4yIGcvZEw8L3RkPjx0ZCBJRD0icm5nLWhnYiI+MTMuNSAtIDE3LjUgZy9kTDwvdGQ+PC90cj4KICAgICAgICAgICAgPC90YWJsZT4KICAgICAgICAgIDwvdGV4dD4KICAgICAgICAgIDxlbnRyeSB0eXBlQ29kZT0iRFJJViI+CiAgICAgICAgICAgIDxvcmdhbml6ZXIgY2xhc3NDb2RlPSJCQVRURVJZIiBtb29kQ29kZT0iRVZOIj4KICAgICAgICAgICAgICA8dGVtcGxhdGVJZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xMC4yMC4yMi40LjEiIGV4dGVuc2lvbj0iMjAxNS0wOC0wMSIvPgogICAgICAgICAgICAgIDxpZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xOS41Ljk5OTk5LjIwIiBleHRlbnNpb249IkxBQi0yMDAxIi8+CiAgICAgICAgICAgICAgPGNvZGUgY29kZT0iNTg0MTAtMiIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNi4xIiBkaXNwbGF5TmFtZT0iQ0JDIHBhbmVsIC0gQmxvb2QgYnkgQXV0b21hdGVkIGNvdW50Ii8+CiAgICAgICAgICAgICAgPHN0YXR1c0NvZGUgY29kZT0iY29tcGxldGVkIi8+CiAgICAgICAgICAgICAgPGVmZmVjdGl2ZVRpbWU+PGxvdyB2YWx1ZT0iMjAyNjAzMDIwODEwMDAtMDUwMCIvPjwvZWZmZWN0aXZlVGltZT4KICAgICAgICAgICAgICA8Y29tcG9uZW50PgogICAgICAgICAgICAgICAgPG9ic2VydmF0aW9uIGNsYXNzQ29kZT0iT0JTIiBtb29kQ29kZT0iRVZOIj4KICAgICAgICAgICAgICAgICAgPHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuNC4yIiBleHRlbnNpb249IjIwMTUtMDgtMDEiLz4KICAgICAgICAgICAgICAgICAgPGNvZGUgY29kZT0iNzE4LTciIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjYuMSI+PG9yaWdpbmFsVGV4dD48cmVmZXJlbmNlIHZhbHVlPSIjcmVzLWhnYiIvPjwvb3JpZ2luYWxUZXh0PjwvY29kZT4KICAgICAgICAgICAgICAgICAgPHN0YXR1c0NvZGUgY29kZT0iY29tcGxldGVkIi8+CiAgICAgICAgICAgICAgICAgIDxlZmZlY3RpdmVUaW1lIHZhbHVlPSIyMDI2MDMwMjA4MTAwMC0wNTAwIi8+CiAgICAgICAgICAgICAgICAgIDx2YWx1ZSB4c2k6dHlwZT0iUFEiIHZhbHVlPSIxMS4yIiB1bml0PSJnL2RMIi8+CiAgICAgICAgICAgICAgICAgIDxpbnRlcnByZXRhdGlvbkNvZGUgY29kZT0iTCIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNS44MyIvPgogICAgICAgICAgICAgICAgICA8cmVmZXJlbmNlUmFuZ2U+PG9ic2VydmF0aW9uUmFuZ2U+PHRleHQ+PHJlZmVyZW5jZSB2YWx1ZT0iI3JuZy1oZ2IiLz48L3RleHQ+CiAgICAgICAgICAgICAgICAgICAgPHZhbHVlIHhzaTp0eXBlPSJJVkxfUFEiPjxsb3cgdmFsdWU9IjEzLjUiIHVuaXQ9ImcvZEwiLz48aGlnaCB2YWx1ZT0iMTcuNSIgdW5pdD0iZy9kTCIvPjwvdmFsdWU+PC9vYnNlcnZhdGlvblJhbmdlPjwvcmVmZXJlbmNlUmFuZ2U+CiAgICAgICAgICAgICAgICA8L29ic2VydmF0aW9uPgogICAgICAgICAgICAgIDwvY29tcG9uZW50PgogICAgICAgICAgICAgIDxjb21wb25lbnQ+CiAgICAgICAgICAgICAgICA8b2JzZXJ2YXRpb24gY2xhc3NDb2RlPSJPQlMiIG1vb2RDb2RlPSJFVk4iPgogICAgICAgICAgICAgICAgICA8dGVtcGxhdGVJZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xMC4yMC4yMi40LjIiIGV4dGVuc2lvbj0iMjAxNS0wOC0wMSIvPgogICAgICAgICAgICAgICAgICA8Y29kZSBjb2RlPSI2NjkwLTIiIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjYuMSIgZGlzcGxheU5hbWU9IldCQyIvPgogICAgICAgICAgICAgICAgICA8c3RhdHVzQ29kZSBjb2RlPSJjb21wbGV0ZWQiLz4KICAgICAgICAgICAgICAgICAgPGVmZmVjdGl2ZVRpbWUgdmFsdWU9IjIwMjYwMzAyMDgxMDAwLTA1MDAiLz4KICAgICAgICAgICAgICAgICAgPHZhbHVlIHhzaTp0eXBlPSJQUSIgdmFsdWU9IjcuMSIgdW5pdD0iMTAqMy91TCIvPgogICAgICAgICAgICAgICAgICA8aW50ZXJwcmV0YXRpb25Db2RlIGNvZGU9Ik4iIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjUuODMiLz4KICAgICAgICAgICAgICAgICAgPHJlZmVyZW5jZVJhbmdlPjxvYnNlcnZhdGlvblJhbmdlPgogICAgICAgICAgICAgICAgICAgIDx2YWx1ZSB4c2k6dHlwZT0iSVZMX1BRIj48bG93IHZhbHVlPSI0LjAiIHVuaXQ9IjEwKjMvdUwiLz48aGlnaCB2YWx1ZT0iMTEuMCIgdW5pdD0iMTAqMy91TCIvPjwvdmFsdWU+PC9vYnNlcnZhdGlvblJhbmdlPjwvcmVmZXJlbmNlUmFuZ2U+CiAgICAgICAgICAgICAgICA8L29ic2VydmF0aW9uPgogICAgICAgICAgICAgIDwvY29tcG9uZW50PgogICAgICAgICAgICAgIDxjb21wb25lbnQ+CiAgICAgICAgICAgICAgICA8b2JzZXJ2YXRpb24gY2xhc3NDb2RlPSJPQlMiIG1vb2RDb2RlPSJFVk4iPgogICAgICAgICAgICAgICAgICA8dGVtcGxhdGVJZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xMC4yMC4yMi40LjIiIGV4dGVuc2lvbj0iMjAxNS0wOC0wMSIvPgogICAgICAgICAgICAgICAgICA8Y29kZSBjb2RlPSI3NzctMyIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNi4xIiBkaXNwbGF5TmFtZT0iUGxhdGVsZXRzIi8+CiAgICAgICAgICAgICAgICAgIDxzdGF0dXNDb2RlIGNvZGU9ImNvbXBsZXRlZCIvPgogICAgICAgICAgICAgICAgICA8ZWZmZWN0aXZlVGltZSB2YWx1ZT0iMjAyNjAzMDIwODEwMDAtMDUwMCIvPgogICAgICAgICAgICAgICAgICA8dmFsdWUgeHNpOnR5cGU9IlBRIiB2YWx1ZT0iNDU1IiB1bml0PSIxMCozL3VMIi8+CiAgICAgICAgICAgICAgICAgIDxyZWZlcmVuY2VSYW5nZT48b2JzZXJ2YXRpb25SYW5nZT4KICAgICAgICAgICAgICAgICAgICA8dmFsdWUgeHNpOnR5cGU9IklWTF9QUSI+PGxvdyB2YWx1ZT0iMTUwIiB1bml0PSIxMCozL3VMIi8+PGhpZ2ggdmFsdWU9IjQwMCIgdW5pdD0iMTAqMy91TCIvPjwvdmFsdWU+PC9vYnNlcnZhdGlvblJhbmdlPjwvcmVmZXJlbmNlUmFuZ2U+CiAgICAgICAgICAgICAgICA8L29ic2VydmF0aW9uPgogICAgICAgICAgICAgIDwvY29tcG9uZW50PgogICAgICAgICAgICA8L29yZ2FuaXplcj4KICAgICAgICAgIDwvZW50cnk+CiAgICAgICAgICA8ZW50cnkgdHlwZUNvZGU9IkRSSVYiPgogICAgICAgICAgICA8b3JnYW5pemVyIGNsYXNzQ29kZT0iQkFUVEVSWSIgbW9vZENvZGU9IkVWTiI+CiAgICAgICAgICAgICAgPHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuNC4xIiBleHRlbnNpb249IjIwMTUtMDgtMDEiLz4KICAgICAgICAgICAgICA8Y29kZSBjb2RlPSI1MTk5MC0wIiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiIGRpc3BsYXlOYW1lPSJCYXNpYyBtZXRhYm9saWMgcGFuZWwiLz4KICAgICAgICAgICAgICA8c3RhdHVzQ29kZSBjb2RlPSJjb21wbGV0ZWQiLz4KICAgICAgICAgICAgICA8ZWZmZWN0aXZlVGltZSB2YWx1ZT0iMjAyNjAzMDIwODEwMDAtMDUwMCIvPgogICAgICAgICAgICAgIDxjb21wb25lbnQ+CiAgICAgICAgICAgICAgICA8b2JzZXJ2YXRpb24gY2xhc3NDb2RlPSJPQlMiIG1vb2RDb2RlPSJFVk4iPgogICAgICAgICAgICAgICAgICA8Y29kZSBjb2RlPSIyMzQ1LTciIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjYuMSIgZGlzcGxheU5hbWU9IkdsdWNvc2UiLz4KICAgICAgICAgICAgICAgICAgPHN0YXR1c0NvZGUgY29kZT0iY29tcGxldGVkIi8+CiAgICAgICAgICAgICAgICAgIDx2YWx1ZSB4c2k6dHlwZT0iUFEiIHZhbHVlPSIxMDQiIHVuaXQ9Im1nL2RMIi8+CiAgICAgICAgICAgICAgICAgIDxpbnRlcnByZXRhdGlvbkNvZGUgY29kZT0iSCIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNS44MyIvPgogICAgICAgICAgICAgICAgICA8cmVmZXJlbmNlUmFuZ2U+PG9ic2VydmF0aW9uUmFuZ2U+CiAgICAgICAgICAgICAgICAgICAgPHZhbHVlIHhzaTp0eXBlPSJJVkxfUFEiPjxsb3cgdmFsdWU9IjcwIiB1bml0PSJtZy9kTCIvPjxoaWdoIHZhbHVlPSI5OSIgdW5pdD0ibWcvZEwiLz48L3ZhbHVlPjwvb2JzZXJ2YXRpb25SYW5nZT48L3JlZmVyZW5jZVJhbmdlPgogICAgICAgICAgICAgICAgPC9vYnNlcnZhdGlvbj4KICAgICAgICAgICAgICA8L2NvbXBvbmVudD4KICAgICAgICAgICAgICA8Y29tcG9uZW50PgogICAgICAgICAgICAgICAgPG9ic2VydmF0aW9uIGNsYXNzQ29kZT0iT0JTIiBtb29kQ29kZT0iRVZOIj4KICAgICAgICAgICAgICAgICAgPGNvZGUgY29kZT0iNTc3OC02IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiIGRpc3BsYXlOYW1lPSJDb2xvciBvZiBVcmluZSIvPgogICAgICAgICAgICAgICAgICA8c3RhdHVzQ29kZSBjb2RlPSJjb21wbGV0ZWQiLz4KICAgICAgICAgICAgICAgICAgPHZhbHVlIHhzaTp0eXBlPSJTVCI+WWVsbG93PC92YWx1ZT4KICAgICAgICAgICAgICAgIDwvb2JzZXJ2YXRpb24+CiAgICAgICAgICAgICAgPC9jb21wb25lbnQ+CiAgICAgICAgICAgIDwvb3JnYW5pemVyPgogICAgICAgICAgPC9lbnRyeT4KICAgICAgICAgIDxlbnRyeSB0eXBlQ29kZT0iRFJJViI+CiAgICAgICAgICAgIDxvcmdhbml6ZXIgY2xhc3NDb2RlPSJCQVRURVJZIiBtb29kQ29kZT0iRVZOIj4KICAgICAgICAgICAgICA8dGVtcGxhdGVJZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xMC4yMC4yMi40LjEiIGV4dGVuc2lvbj0iMjAxNS0wOC0wMSIvPgogICAgICAgICAgICAgIDxjb2RlIGNvZGU9IjU4NDEwLTIiIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjYuMSIgZGlzcGxheU5hbWU9IkNCQyBwYW5lbCAtIEJsb29kIGJ5IEF1dG9tYXRlZCBjb3VudCIvPgogICAgICAgICAgICAgIDxzdGF0dXNDb2RlIGNvZGU9ImNvbXBsZXRlZCIvPgogICAgICAgICAgICAgIDxlZmZlY3RpdmVUaW1lIHZhbHVlPSIyMDI2MDYxMDA3NDUwMC0wNTAwIi8+CiAgICAgICAgICAgICAgPGNvbXBvbmVudD4KICAgICAgICAgICAgICAgIDxvYnNlcnZhdGlvbiBjbGFzc0NvZGU9Ik9CUyIgbW9vZENvZGU9IkVWTiI+CiAgICAgICAgICAgICAgICAgIDxjb2RlIGNvZGU9IjcxOC03IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiIGRpc3BsYXlOYW1lPSJIZW1vZ2xvYmluIi8+CiAgICAgICAgICAgICAgICAgIDxzdGF0dXNDb2RlIGNvZGU9ImNvbXBsZXRlZCIvPgogICAgICAgICAgICAgICAgICA8dmFsdWUgeHNpOnR5cGU9IlBRIiB2YWx1ZT0iMTMuOSIgdW5pdD0iZy9kTCIvPgogICAgICAgICAgICAgICAgICA8aW50ZXJwcmV0YXRpb25Db2RlIGNvZGU9Ik4iIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjUuODMiLz4KICAgICAgICAgICAgICAgICAgPHJlZmVyZW5jZVJhbmdlPjxvYnNlcnZhdGlvblJhbmdlPgogICAgICAgICAgICAgICAgICAgIDx2YWx1ZSB4c2k6dHlwZT0iSVZMX1BRIj48bG93IHZhbHVlPSIxMy41IiB1bml0PSJnL2RMIi8+PGhpZ2ggdmFsdWU9IjE3LjUiIHVuaXQ9ImcvZEwiLz48L3ZhbHVlPjwvb2JzZXJ2YXRpb25SYW5nZT48L3JlZmVyZW5jZVJhbmdlPgogICAgICAgICAgICAgICAgPC9vYnNlcnZhdGlvbj4KICAgICAgICAgICAgICA8L2NvbXBvbmVudD4KICAgICAgICAgICAgPC9vcmdhbml6ZXI+CiAgICAgICAgICA8L2VudHJ5PgogICAgICAgIDwvc2VjdGlvbj4KICAgICAgPC9jb21wb25lbnQ+CgogICAgICA8IS0tID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PSBWaXRhbCBzaWducyAtLT4KICAgICAgPGNvbXBvbmVudD4KICAgICAgICA8c2VjdGlvbj4KICAgICAgICAgIDx0ZW1wbGF0ZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEwLjIwLjIyLjIuNC4xIiBleHRlbnNpb249IjIwMTUtMDgtMDEiLz4KICAgICAgICAgIDxjb2RlIGNvZGU9Ijg3MTYtMyIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNi4xIi8+CiAgICAgICAgICA8dGl0bGU+Vml0YWwgU2lnbnM8L3RpdGxlPgogICAgICAgICAgPHRleHQ+Vml0YWxzIDIwMjYtMDMtMDIuPC90ZXh0PgogICAgICAgICAgPGVudHJ5IHR5cGVDb2RlPSJEUklWIj4KICAgICAgICAgICAgPG9yZ2FuaXplciBjbGFzc0NvZGU9IkNMVVNURVIiIG1vb2RDb2RlPSJFVk4iPgogICAgICAgICAgICAgIDx0ZW1wbGF0ZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEwLjIwLjIyLjQuMjYiIGV4dGVuc2lvbj0iMjAxNS0wOC0wMSIvPgogICAgICAgICAgICAgIDxjb2RlIGNvZGU9IjQ2NjgwMDA1IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42Ljk2IiBkaXNwbGF5TmFtZT0iVml0YWwgc2lnbnMiLz4KICAgICAgICAgICAgICA8c3RhdHVzQ29kZSBjb2RlPSJjb21wbGV0ZWQiLz4KICAgICAgICAgICAgICA8ZWZmZWN0aXZlVGltZSB2YWx1ZT0iMjAyNjAzMDIwOTE4MDAtMDUwMCIvPgogICAgICAgICAgICAgIDxjb21wb25lbnQ+PG9ic2VydmF0aW9uIGNsYXNzQ29kZT0iT0JTIiBtb29kQ29kZT0iRVZOIj48Y29kZSBjb2RlPSIyOTQ2My03IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiIGRpc3BsYXlOYW1lPSJCb2R5IHdlaWdodCIvPgogICAgICAgICAgICAgICAgPHZhbHVlIHhzaTp0eXBlPSJQUSIgdmFsdWU9IjgwIiB1bml0PSJrZyIvPjwvb2JzZXJ2YXRpb24+PC9jb21wb25lbnQ+CiAgICAgICAgICAgICAgPGNvbXBvbmVudD48b2JzZXJ2YXRpb24gY2xhc3NDb2RlPSJPQlMiIG1vb2RDb2RlPSJFVk4iPjxjb2RlIGNvZGU9IjgzMDItMiIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNi4xIiBkaXNwbGF5TmFtZT0iQm9keSBoZWlnaHQiLz4KICAgICAgICAgICAgICAgIDx2YWx1ZSB4c2k6dHlwZT0iUFEiIHZhbHVlPSIxNzUiIHVuaXQ9ImNtIi8+PC9vYnNlcnZhdGlvbj48L2NvbXBvbmVudD4KICAgICAgICAgICAgICA8Y29tcG9uZW50PjxvYnNlcnZhdGlvbiBjbGFzc0NvZGU9Ik9CUyIgbW9vZENvZGU9IkVWTiI+PGNvZGUgY29kZT0iODQ4MC02IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiIGRpc3BsYXlOYW1lPSJTeXN0b2xpYyBibG9vZCBwcmVzc3VyZSIvPgogICAgICAgICAgICAgICAgPHZhbHVlIHhzaTp0eXBlPSJQUSIgdmFsdWU9IjEyOCIgdW5pdD0ibW1bSGddIi8+PC9vYnNlcnZhdGlvbj48L2NvbXBvbmVudD4KICAgICAgICAgICAgICA8Y29tcG9uZW50PjxvYnNlcnZhdGlvbiBjbGFzc0NvZGU9Ik9CUyIgbW9vZENvZGU9IkVWTiI+PGNvZGUgY29kZT0iODQ2Mi00IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiIGRpc3BsYXlOYW1lPSJEaWFzdG9saWMgYmxvb2QgcHJlc3N1cmUiLz4KICAgICAgICAgICAgICAgIDx2YWx1ZSB4c2k6dHlwZT0iUFEiIHZhbHVlPSI4MiIgdW5pdD0ibW1bSGddIi8+PC9vYnNlcnZhdGlvbj48L2NvbXBvbmVudD4KICAgICAgICAgICAgICA8Y29tcG9uZW50PjxvYnNlcnZhdGlvbiBjbGFzc0NvZGU9Ik9CUyIgbW9vZENvZGU9IkVWTiI+PGNvZGUgY29kZT0iODMxMC01IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiIGRpc3BsYXlOYW1lPSJCb2R5IHRlbXBlcmF0dXJlIi8+CiAgICAgICAgICAgICAgICA8dmFsdWUgeHNpOnR5cGU9IlBRIiB2YWx1ZT0iMzciIHVuaXQ9IkNlbCIvPjwvb2JzZXJ2YXRpb24+PC9jb21wb25lbnQ+CiAgICAgICAgICAgICAgPGNvbXBvbmVudD48b2JzZXJ2YXRpb24gY2xhc3NDb2RlPSJPQlMiIG1vb2RDb2RlPSJFVk4iPjxjb2RlIGNvZGU9Ijg4NjctNCIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNi4xIiBkaXNwbGF5TmFtZT0iSGVhcnQgcmF0ZSIvPgogICAgICAgICAgICAgICAgPHZhbHVlIHhzaTp0eXBlPSJQUSIgdmFsdWU9IjcyIiB1bml0PSIvbWluIi8+PC9vYnNlcnZhdGlvbj48L2NvbXBvbmVudD4KICAgICAgICAgICAgPC9vcmdhbml6ZXI+CiAgICAgICAgICA8L2VudHJ5PgogICAgICAgIDwvc2VjdGlvbj4KICAgICAgPC9jb21wb25lbnQ+CgogICAgICA8IS0tID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PSBNZWRpY2F0aW9ucyAtLT4KICAgICAgPGNvbXBvbmVudD4KICAgICAgICA8c2VjdGlvbj4KICAgICAgICAgIDx0ZW1wbGF0ZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEwLjIwLjIyLjIuMS4xIiBleHRlbnNpb249IjIwMTQtMDYtMDkiLz4KICAgICAgICAgIDxjb2RlIGNvZGU9IjEwMTYwLTAiIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjYuMSIvPgogICAgICAgICAgPHRpdGxlPk1lZGljYXRpb25zPC90aXRsZT4KICAgICAgICAgIDx0ZXh0PjxsaXN0PjxpdGVtIElEPSJzaWctbGlzIj5UYWtlIDEgdGFibGV0IGJ5IG1vdXRoIG9uY2UgZGFpbHk8L2l0ZW0+PC9saXN0PjwvdGV4dD4KICAgICAgICAgIDxlbnRyeT4KICAgICAgICAgICAgPHN1YnN0YW5jZUFkbWluaXN0cmF0aW9uIGNsYXNzQ29kZT0iU0JBRE0iIG1vb2RDb2RlPSJJTlQiPgogICAgICAgICAgICAgIDx0ZW1wbGF0ZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEwLjIwLjIyLjQuMTYiIGV4dGVuc2lvbj0iMjAxNC0wNi0wOSIvPgogICAgICAgICAgICAgIDxpZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xOS41Ljk5OTk5LjMwIiBleHRlbnNpb249Ik1FRC0zMDAxIi8+CiAgICAgICAgICAgICAgPHRleHQ+PHJlZmVyZW5jZSB2YWx1ZT0iI3NpZy1saXMiLz48L3RleHQ+CiAgICAgICAgICAgICAgPHN0YXR1c0NvZGUgY29kZT0iYWN0aXZlIi8+CiAgICAgICAgICAgICAgPGVmZmVjdGl2ZVRpbWUgeHNpOnR5cGU9IklWTF9UUyI+PGxvdyB2YWx1ZT0iMjAyNTAxMTUiLz48L2VmZmVjdGl2ZVRpbWU+CiAgICAgICAgICAgICAgPGVmZmVjdGl2ZVRpbWUgeHNpOnR5cGU9IlBJVkxfVFMiIGluc3RpdHV0aW9uU3BlY2lmaWVkPSJ0cnVlIiBvcGVyYXRvcj0iQSI+PHBlcmlvZCB2YWx1ZT0iMjQiIHVuaXQ9ImgiLz48L2VmZmVjdGl2ZVRpbWU+CiAgICAgICAgICAgICAgPGNvbnN1bWFibGU+PG1hbnVmYWN0dXJlZFByb2R1Y3QgY2xhc3NDb2RlPSJNQU5VIj48bWFudWZhY3R1cmVkTWF0ZXJpYWw+CiAgICAgICAgICAgICAgICA8Y29kZSBjb2RlPSIzMTQwNzYiIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjYuODgiIGRpc3BsYXlOYW1lPSJMaXNpbm9wcmlsIDEwIE1HIE9yYWwgVGFibGV0Ii8+CiAgICAgICAgICAgICAgPC9tYW51ZmFjdHVyZWRNYXRlcmlhbD48L21hbnVmYWN0dXJlZFByb2R1Y3Q+PC9jb25zdW1hYmxlPgogICAgICAgICAgICA8L3N1YnN0YW5jZUFkbWluaXN0cmF0aW9uPgogICAgICAgICAgPC9lbnRyeT4KICAgICAgICAgIDxlbnRyeT4KICAgICAgICAgICAgPHN1YnN0YW5jZUFkbWluaXN0cmF0aW9uIGNsYXNzQ29kZT0iU0JBRE0iIG1vb2RDb2RlPSJFVk4iPgogICAgICAgICAgICAgIDx0ZW1wbGF0ZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEwLjIwLjIyLjQuMTYiIGV4dGVuc2lvbj0iMjAxNC0wNi0wOSIvPgogICAgICAgICAgICAgIDxzdGF0dXNDb2RlIGNvZGU9ImNvbXBsZXRlZCIvPgogICAgICAgICAgICAgIDxlZmZlY3RpdmVUaW1lIHhzaTp0eXBlPSJJVkxfVFMiPjxsb3cgdmFsdWU9IjIwMjYwNDEwIi8+PGhpZ2ggdmFsdWU9IjIwMjYwNDIwIi8+PC9lZmZlY3RpdmVUaW1lPgogICAgICAgICAgICAgIDxjb25zdW1hYmxlPjxtYW51ZmFjdHVyZWRQcm9kdWN0IGNsYXNzQ29kZT0iTUFOVSI+PG1hbnVmYWN0dXJlZE1hdGVyaWFsPgogICAgICAgICAgICAgICAgPGNvZGUgY29kZT0iMzA4MTkxIiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42Ljg4IiBkaXNwbGF5TmFtZT0iQW1veGljaWxsaW4gNTAwIE1HIE9yYWwgQ2Fwc3VsZSIvPgogICAgICAgICAgICAgIDwvbWFudWZhY3R1cmVkTWF0ZXJpYWw+PC9tYW51ZmFjdHVyZWRQcm9kdWN0PjwvY29uc3VtYWJsZT4KICAgICAgICAgICAgPC9zdWJzdGFuY2VBZG1pbmlzdHJhdGlvbj4KICAgICAgICAgIDwvZW50cnk+CiAgICAgICAgICA8ZW50cnk+CiAgICAgICAgICAgIDxzdWJzdGFuY2VBZG1pbmlzdHJhdGlvbiBjbGFzc0NvZGU9IlNCQURNIiBtb29kQ29kZT0iSU5UIj4KICAgICAgICAgICAgICA8dGVtcGxhdGVJZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xMC4yMC4yMi40LjE2IiBleHRlbnNpb249IjIwMTQtMDYtMDkiLz4KICAgICAgICAgICAgICA8c3RhdHVzQ29kZSBjb2RlPSJhY3RpdmUiLz4KICAgICAgICAgICAgICA8ZWZmZWN0aXZlVGltZSB4c2k6dHlwZT0iSVZMX1RTIj48bG93IG51bGxGbGF2b3I9IlVOSyIvPjwvZWZmZWN0aXZlVGltZT4KICAgICAgICAgICAgICA8Y29uc3VtYWJsZT48bWFudWZhY3R1cmVkUHJvZHVjdCBjbGFzc0NvZGU9Ik1BTlUiPjxtYW51ZmFjdHVyZWRNYXRlcmlhbD4KICAgICAgICAgICAgICAgIDxjb2RlIGNvZGU9IjE5ODQ0MCIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNi44OCIgZGlzcGxheU5hbWU9IkFjZXRhbWlub3BoZW4gNTAwIE1HIE9yYWwgVGFibGV0Ii8+CiAgICAgICAgICAgICAgPC9tYW51ZmFjdHVyZWRNYXRlcmlhbD48L21hbnVmYWN0dXJlZFByb2R1Y3Q+PC9jb25zdW1hYmxlPgogICAgICAgICAgICA8L3N1YnN0YW5jZUFkbWluaXN0cmF0aW9uPgogICAgICAgICAgPC9lbnRyeT4KICAgICAgICA8L3NlY3Rpb24+CiAgICAgIDwvY29tcG9uZW50PgoKICAgICAgPCEtLSA9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0gUHJvYmxlbXMgLS0+CiAgICAgIDxjb21wb25lbnQ+CiAgICAgICAgPHNlY3Rpb24+CiAgICAgICAgICA8dGVtcGxhdGVJZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xMC4yMC4yMi4yLjUuMSIgZXh0ZW5zaW9uPSIyMDE1LTA4LTAxIi8+CiAgICAgICAgICA8Y29kZSBjb2RlPSIxMTQ1MC00IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiLz4KICAgICAgICAgIDx0aXRsZT5Qcm9ibGVtczwvdGl0bGU+CiAgICAgICAgICA8dGV4dD5Fc3NlbnRpYWwgaHlwZXJ0ZW5zaW9uIChhY3RpdmUpOyBpcm9uIGRlZmljaWVuY3kgYW5lbWlhIChyZXNvbHZlZCkuPC90ZXh0PgogICAgICAgICAgPGVudHJ5PgogICAgICAgICAgICA8YWN0IGNsYXNzQ29kZT0iQUNUIiBtb29kQ29kZT0iRVZOIj4KICAgICAgICAgICAgICA8dGVtcGxhdGVJZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xMC4yMC4yMi40LjMiIGV4dGVuc2lvbj0iMjAxNS0wOC0wMSIvPgogICAgICAgICAgICAgIDxpZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xOS41Ljk5OTk5LjQwIiBleHRlbnNpb249IlBSQi00MDAxIi8+CiAgICAgICAgICAgICAgPGNvZGUgY29kZT0iQ09OQyIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNS42Ii8+CiAgICAgICAgICAgICAgPHN0YXR1c0NvZGUgY29kZT0iYWN0aXZlIi8+CiAgICAgICAgICAgICAgPGVmZmVjdGl2ZVRpbWU+PGxvdyB2YWx1ZT0iMjAyNTAxMTUiLz48L2VmZmVjdGl2ZVRpbWU+CiAgICAgICAgICAgICAgPGVudHJ5UmVsYXRpb25zaGlwIHR5cGVDb2RlPSJTVUJKIj4KICAgICAgICAgICAgICAgIDxvYnNlcnZhdGlvbiBjbGFzc0NvZGU9Ik9CUyIgbW9vZENvZGU9IkVWTiI+CiAgICAgICAgICAgICAgICAgIDx0ZW1wbGF0ZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEwLjIwLjIyLjQuNCIgZXh0ZW5zaW9uPSIyMDE1LTA4LTAxIi8+CiAgICAgICAgICAgICAgICAgIDxjb2RlIGNvZGU9IjU1NjA3MDA2IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42Ljk2IiBkaXNwbGF5TmFtZT0iUHJvYmxlbSIvPgogICAgICAgICAgICAgICAgICA8c3RhdHVzQ29kZSBjb2RlPSJjb21wbGV0ZWQiLz4KICAgICAgICAgICAgICAgICAgPGVmZmVjdGl2ZVRpbWU+PGxvdyB2YWx1ZT0iMjAyNTAxMTUiLz48L2VmZmVjdGl2ZVRpbWU+CiAgICAgICAgICAgICAgICAgIDx2YWx1ZSB4c2k6dHlwZT0iQ0QiIGNvZGU9IjM4MzQxMDAzIiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42Ljk2IiBkaXNwbGF5TmFtZT0iRXNzZW50aWFsIGh5cGVydGVuc2lvbiIvPgogICAgICAgICAgICAgICAgPC9vYnNlcnZhdGlvbj4KICAgICAgICAgICAgICA8L2VudHJ5UmVsYXRpb25zaGlwPgogICAgICAgICAgICA8L2FjdD4KICAgICAgICAgIDwvZW50cnk+CiAgICAgICAgICA8ZW50cnk+CiAgICAgICAgICAgIDxhY3QgY2xhc3NDb2RlPSJBQ1QiIG1vb2RDb2RlPSJFVk4iPgogICAgICAgICAgICAgIDx0ZW1wbGF0ZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEwLjIwLjIyLjQuMyIgZXh0ZW5zaW9uPSIyMDE1LTA4LTAxIi8+CiAgICAgICAgICAgICAgPGNvZGUgY29kZT0iQ09OQyIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNS42Ii8+CiAgICAgICAgICAgICAgPHN0YXR1c0NvZGUgY29kZT0iY29tcGxldGVkIi8+CiAgICAgICAgICAgICAgPGVudHJ5UmVsYXRpb25zaGlwIHR5cGVDb2RlPSJTVUJKIj4KICAgICAgICAgICAgICAgIDxvYnNlcnZhdGlvbiBjbGFzc0NvZGU9Ik9CUyIgbW9vZENvZGU9IkVWTiI+CiAgICAgICAgICAgICAgICAgIDx0ZW1wbGF0ZUlkIHJvb3Q9IjIuMTYuODQwLjEuMTEzODgzLjEwLjIwLjIyLjQuNCIgZXh0ZW5zaW9uPSIyMDE1LTA4LTAxIi8+CiAgICAgICAgICAgICAgICAgIDxjb2RlIGNvZGU9IjI4MjI5MTAwOSIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNi45NiIgZGlzcGxheU5hbWU9IkRpYWdub3NpcyIvPgogICAgICAgICAgICAgICAgICA8c3RhdHVzQ29kZSBjb2RlPSJjb21wbGV0ZWQiLz4KICAgICAgICAgICAgICAgICAgPGVmZmVjdGl2ZVRpbWU+PGxvdyB2YWx1ZT0iMjAyNjAzMDIiLz48aGlnaCB2YWx1ZT0iMjAyNjA2MTAiLz48L2VmZmVjdGl2ZVRpbWU+CiAgICAgICAgICAgICAgICAgIDx2YWx1ZSB4c2k6dHlwZT0iQ0QiIGNvZGU9IkQ1MC45IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjkwIiBkaXNwbGF5TmFtZT0iSXJvbiBkZWZpY2llbmN5IGFuZW1pYSwgdW5zcGVjaWZpZWQiLz4KICAgICAgICAgICAgICAgIDwvb2JzZXJ2YXRpb24+CiAgICAgICAgICAgICAgPC9lbnRyeVJlbGF0aW9uc2hpcD4KICAgICAgICAgICAgPC9hY3Q+CiAgICAgICAgICA8L2VudHJ5PgogICAgICAgIDwvc2VjdGlvbj4KICAgICAgPC9jb21wb25lbnQ+CgogICAgICA8IS0tID09PT09PT09PT09PT09PT09PT09PT09PT09PT09PSBBbGxlcmdpZXMgLS0+CiAgICAgIDxjb21wb25lbnQ+CiAgICAgICAgPHNlY3Rpb24+CiAgICAgICAgICA8dGVtcGxhdGVJZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xMC4yMC4yMi4yLjYuMSIgZXh0ZW5zaW9uPSIyMDE1LTA4LTAxIi8+CiAgICAgICAgICA8Y29kZSBjb2RlPSI0ODc2NS0yIiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42LjEiLz4KICAgICAgICAgIDx0aXRsZT5BbGxlcmdpZXM8L3RpdGxlPgogICAgICAgICAgPHRleHQ+UGVuaWNpbGxpbjogaGl2ZXMuPC90ZXh0PgogICAgICAgICAgPGVudHJ5PgogICAgICAgICAgICA8YWN0IGNsYXNzQ29kZT0iQUNUIiBtb29kQ29kZT0iRVZOIj4KICAgICAgICAgICAgICA8dGVtcGxhdGVJZCByb290PSIyLjE2Ljg0MC4xLjExMzg4My4xMC4yMC4yMi40LjMwIiBleHRlbnNpb249IjIwMTUtMDgtMDEiLz4KICAgICAgICAgICAgICA8Y29kZSBjb2RlPSJDT05DIiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My41LjYiLz4KICAgICAgICAgICAgICA8c3RhdHVzQ29kZSBjb2RlPSJhY3RpdmUiLz4KICAgICAgICAgICAgICA8ZW50cnlSZWxhdGlvbnNoaXAgdHlwZUNvZGU9IlNVQkoiPgogICAgICAgICAgICAgICAgPG9ic2VydmF0aW9uIGNsYXNzQ29kZT0iT0JTIiBtb29kQ29kZT0iRVZOIj4KICAgICAgICAgICAgICAgICAgPHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuNC43IiBleHRlbnNpb249IjIwMTQtMDYtMDkiLz4KICAgICAgICAgICAgICAgICAgPGNvZGUgY29kZT0iQVNTRVJUSU9OIiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My41LjQiLz4KICAgICAgICAgICAgICAgICAgPGVmZmVjdGl2ZVRpbWU+PGxvdyB2YWx1ZT0iMjAxMCIvPjwvZWZmZWN0aXZlVGltZT4KICAgICAgICAgICAgICAgICAgPHZhbHVlIHhzaTp0eXBlPSJDRCIgY29kZT0iNDE5MTk5MDA3IiBjb2RlU3lzdGVtPSIyLjE2Ljg0MC4xLjExMzg4My42Ljk2IiBkaXNwbGF5TmFtZT0iQWxsZXJneSB0byBzdWJzdGFuY2UiLz4KICAgICAgICAgICAgICAgICAgPHBhcnRpY2lwYW50IHR5cGVDb2RlPSJDU00iPjxwYXJ0aWNpcGFudFJvbGUgY2xhc3NDb2RlPSJNQU5VIj48cGxheWluZ0VudGl0eSBjbGFzc0NvZGU9Ik1NQVQiPgogICAgICAgICAgICAgICAgICAgIDxjb2RlIGNvZGU9Ijc5ODAiIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjYuODgiIGRpc3BsYXlOYW1lPSJQZW5pY2lsbGluIEciLz4KICAgICAgICAgICAgICAgICAgPC9wbGF5aW5nRW50aXR5PjwvcGFydGljaXBhbnRSb2xlPjwvcGFydGljaXBhbnQ+CiAgICAgICAgICAgICAgICAgIDxlbnRyeVJlbGF0aW9uc2hpcCB0eXBlQ29kZT0iTUZTVCIgaW52ZXJzaW9uSW5kPSJ0cnVlIj4KICAgICAgICAgICAgICAgICAgICA8b2JzZXJ2YXRpb24gY2xhc3NDb2RlPSJPQlMiIG1vb2RDb2RlPSJFVk4iPgogICAgICAgICAgICAgICAgICAgICAgPHRlbXBsYXRlSWQgcm9vdD0iMi4xNi44NDAuMS4xMTM4ODMuMTAuMjAuMjIuNC45IiBleHRlbnNpb249IjIwMTQtMDYtMDkiLz4KICAgICAgICAgICAgICAgICAgICAgIDxjb2RlIGNvZGU9IkFTU0VSVElPTiIgY29kZVN5c3RlbT0iMi4xNi44NDAuMS4xMTM4ODMuNS40Ii8+CiAgICAgICAgICAgICAgICAgICAgICA8dmFsdWUgeHNpOnR5cGU9IkNEIiBjb2RlPSIyNDc0NzIwMDQiIGNvZGVTeXN0ZW09IjIuMTYuODQwLjEuMTEzODgzLjYuOTYiIGRpc3BsYXlOYW1lPSJIaXZlcyIvPgogICAgICAgICAgICAgICAgICAgIDwvb2JzZXJ2YXRpb24+CiAgICAgICAgICAgICAgICAgIDwvZW50cnlSZWxhdGlvbnNoaXA+CiAgICAgICAgICAgICAgICA8L29ic2VydmF0aW9uPgogICAgICAgICAgICAgIDwvZW50cnlSZWxhdGlvbnNoaXA+CiAgICAgICAgICAgIDwvYWN0PgogICAgICAgICAgPC9lbnRyeT4KICAgICAgICA8L3NlY3Rpb24+CiAgICAgIDwvY29tcG9uZW50PgoKICAgIDwvc3RydWN0dXJlZEJvZHk+CiAgPC9jb21wb25lbnQ+CjwvQ2xpbmljYWxEb2N1bWVudD4K"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/2/56d645048ebaf773db33ba0340aa0fc1",
+   "content": {
+    "base64": "ewogICJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwKICAidHlwZSI6ICJzZWFyY2hzZXQiLAogICJtZXRhIjogeyJ0YWciOiBbeyJkaXNwbGF5IjogIkZpY3Rpb25hbCB0ZXN0IGRhdGEgLSBub3QgYSByZWFsIHBhdGllbnQifV19LAogICJlbnRyeSI6IFsKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpwYXQtMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIlBhdGllbnQiLCAiaWQiOiAicGF0LTEiLCAibmFtZSI6IFt7ImdpdmVuIjogWyJSb2JpbiJdLCAiZmFtaWx5IjogIkV4YW1wbGUifV0sICJiaXJ0aERhdGUiOiAiMTk4MC0wNC0wMiJ9fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpvcmctMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9yZ2FuaXphdGlvbiIsICJpZCI6ICJvcmctMSIsICJuYW1lIjogIk1hcGxlIEdyb3ZlIENsaW5pYyJ9fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpwcmFjLTEiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJQcmFjdGl0aW9uZXIiLCAiaWQiOiAicHJhYy0xIiwgIm5hbWUiOiBbeyJwcmVmaXgiOiBbIkRyLiJdLCAiZ2l2ZW4iOiBbIkNhc2V5Il0sICJmYW1pbHkiOiAiUml2ZXJhIn1dfX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6bG9jLTEiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJMb2NhdGlvbiIsICJpZCI6ICJsb2MtMSIsICJuYW1lIjogIk1hcGxlIEdyb3ZlIENsaW5pYywgU3VpdGUgMjAwIn19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOmVuYy0xIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiRW5jb3VudGVyIiwgImlkIjogImVuYy0xIiwgInN0YXR1cyI6ICJmaW5pc2hlZCIsCiAgICAgICJjbGFzcyI6IHsic3lzdGVtIjogImh0dHA6Ly90ZXJtaW5vbG9neS5obDcub3JnL0NvZGVTeXN0ZW0vdjMtQWN0Q29kZSIsICJjb2RlIjogIkFNQiJ9LAogICAgICAidHlwZSI6IFt7InRleHQiOiAiT2ZmaWNlIHZpc2l0In1dLAogICAgICAicGVyaW9kIjogeyJzdGFydCI6ICIyMDI1LTAzLTA0VDA5OjMwOjAwLTA2OjAwIiwgImVuZCI6ICIyMDI1LTAzLTA0VDEwOjAwOjAwLTA2OjAwIn0sCiAgICAgICJwYXJ0aWNpcGFudCI6IFt7ImluZGl2aWR1YWwiOiB7InJlZmVyZW5jZSI6ICJ1cm46dXVpZDpwcmFjLTEifX1dLAogICAgICAibG9jYXRpb24iOiBbeyJsb2NhdGlvbiI6IHsicmVmZXJlbmNlIjogInVybjp1dWlkOmxvYy0xIn19XSwKICAgICAgInNlcnZpY2VQcm92aWRlciI6IHsicmVmZXJlbmNlIjogInVybjp1dWlkOm9yZy0xIn0sCiAgICAgICJyZWFzb25Db2RlIjogW3sidGV4dCI6ICJBbm51YWwgcGh5c2ljYWwifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDplbmMtMiIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkVuY291bnRlciIsICJpZCI6ICJlbmMtMiIsICJzdGF0dXMiOiAiZmluaXNoZWQiLAogICAgICAiY2xhc3MiOiB7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL3YzLUFjdENvZGUiLCAiY29kZSI6ICJJTVAiLCAiZGlzcGxheSI6ICJpbnBhdGllbnQgZW5jb3VudGVyIn0sCiAgICAgICJ0eXBlIjogW3sidGV4dCI6ICJIb3NwaXRhbCBhZG1pc3Npb24ifV0sCiAgICAgICJwZXJpb2QiOiB7InN0YXJ0IjogIjIwMjUtMDYtMTBUMjE6NDA6MDAtMDU6MDAiLCAiZW5kIjogIjIwMjUtMDYtMTNUMTQ6MTA6MDAtMDU6MDAifSwKICAgICAgImxvY2F0aW9uIjogW3sibG9jYXRpb24iOiB7ImRpc3BsYXkiOiAiUml2ZXJzaWRlIEdlbmVyYWwgSG9zcGl0YWwsIDQgV2VzdCJ9fV0sCiAgICAgICJzZXJ2aWNlUHJvdmlkZXIiOiB7ImRpc3BsYXkiOiAiUml2ZXJzaWRlIEdlbmVyYWwgSG9zcGl0YWwifSwKICAgICAgInJlYXNvbkNvZGUiOiBbeyJ0ZXh0IjogIlBuZXVtb25pYSJ9XX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOmVuYy0zIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiRW5jb3VudGVyIiwgImlkIjogImVuYy0zIiwgInN0YXR1cyI6ICJwbGFubmVkIiwKICAgICAgImNsYXNzIjogeyJjb2RlIjogIkFNQiJ9LCAidHlwZSI6IFt7InRleHQiOiAiRm9sbG93LXVwIHZpc2l0In1dLAogICAgICAicGVyaW9kIjogeyJzdGFydCI6ICIyMDk5LTAxLTE1VDEwOjAwOjAwLTA2OjAwIn0sCiAgICAgICJwYXJ0aWNpcGFudCI6IFt7ImluZGl2aWR1YWwiOiB7InJlZmVyZW5jZSI6ICJ1cm46dXVpZDpwcmFjLTEifX1dLAogICAgICAic2VydmljZVByb3ZpZGVyIjogeyJyZWZlcmVuY2UiOiAidXJuOnV1aWQ6b3JnLTEifX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy1oZ2IiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJPYnNlcnZhdGlvbiIsICJpZCI6ICJvYnMtaGdiIiwgInN0YXR1cyI6ICJmaW5hbCIsCiAgICAgICJjYXRlZ29yeSI6IFt7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL29ic2VydmF0aW9uLWNhdGVnb3J5IiwgImNvZGUiOiAibGFib3JhdG9yeSJ9XX1dLAogICAgICAiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICI3MTgtNyIsICJkaXNwbGF5IjogIkhlbW9nbG9iaW4gW01hc3Mvdm9sdW1lXSBpbiBCbG9vZCJ9XSwgInRleHQiOiAiSGVtb2dsb2JpbiJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo0NTowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDEyLjEsICJ1bml0IjogImcvZEwiLCAic3lzdGVtIjogImh0dHA6Ly91bml0c29mbWVhc3VyZS5vcmciLCAiY29kZSI6ICJnL2RMIn0sCiAgICAgICJpbnRlcnByZXRhdGlvbiI6IFt7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vdGVybWlub2xvZ3kuaGw3Lm9yZy9Db2RlU3lzdGVtL3YzLU9ic2VydmF0aW9uSW50ZXJwcmV0YXRpb24iLCAiY29kZSI6ICJMIn1dfV0sCiAgICAgICJyZWZlcmVuY2VSYW5nZSI6IFt7ImxvdyI6IHsidmFsdWUiOiAxMy41LCAidW5pdCI6ICJnL2RMIn0sICJoaWdoIjogeyJ2YWx1ZSI6IDE3LjUsICJ1bml0IjogImcvZEwifX1dfX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6b2JzLXBsdCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy1wbHQiLCAic3RhdHVzIjogImZpbmFsIiwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJsYWJvcmF0b3J5In1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjc3Ny0zIn1dLCAidGV4dCI6ICJQbGF0ZWxldCBDb3VudCJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo0NTowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDQ1NSwgInVuaXQiOiAiMTAqMy91TCIsICJjb2RlIjogIjEwKjMvdUwifSwKICAgICAgInJlZmVyZW5jZVJhbmdlIjogW3sibG93IjogeyJ2YWx1ZSI6IDE1MH0sICJoaWdoIjogeyJ2YWx1ZSI6IDQwMH19XX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy11YSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy11YSIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogImxhYm9yYXRvcnkifV19XSwKICAgICAgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiNTc3OC02In1dLCAidGV4dCI6ICJDb2xvciBvZiBVcmluZSJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo1MDowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVN0cmluZyI6ICJZZWxsb3cifX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6b2JzLWxkbCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy1sZGwiLCAic3RhdHVzIjogImZpbmFsIiwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJsYWJvcmF0b3J5In1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjEzNDU3LTcifV0sICJ0ZXh0IjogIkxETCBDaG9sZXN0ZXJvbCJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wMy0wNFQwOTo0NTowMC0wNjowMCIsCiAgICAgICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDE2MiwgInVuaXQiOiAibWcvZEwifSwKICAgICAgImludGVycHJldGF0aW9uIjogW3sidGV4dCI6ICJIaWdoIn1dLAogICAgICAicmVmZXJlbmNlUmFuZ2UiOiBbeyJ0ZXh0IjogIjwxMzAgbWcvZEwifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpkci1jYmMiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJEaWFnbm9zdGljUmVwb3J0IiwgImlkIjogImRyLWNiYyIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogIkxBQiJ9XX1dLAogICAgICAiY29kZSI6IHsidGV4dCI6ICJDQkMgV0lUSCBESUZGRVJFTlRJQUwifSwKICAgICAgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjUtMDMtMDRUMDk6NDU6MDAtMDY6MDAiLAogICAgICAicGVyZm9ybWVyIjogW3sicmVmZXJlbmNlIjogInVybjp1dWlkOm9yZy0xIn0sIHsicmVmZXJlbmNlIjogInVybjp1dWlkOnByYWMtMSJ9XSwKICAgICAgInJlc3VsdCI6IFt7InJlZmVyZW5jZSI6ICJ1cm46dXVpZDpvYnMtaGdiIn0sIHsicmVmZXJlbmNlIjogInVybjp1dWlkOm9icy1wbHQifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpkci14ciIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkRpYWdub3N0aWNSZXBvcnQiLCAiaWQiOiAiZHIteHIiLCAic3RhdHVzIjogImZpbmFsIiwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJSQUQifV19XSwKICAgICAgImNvZGUiOiB7InRleHQiOiAiWFIgY2hlc3QgMiB2aWV3cyJ9LAogICAgICAiZWZmZWN0aXZlRGF0ZVRpbWUiOiAiMjAyNS0wNi0xMVQwODowMDowMC0wNTowMCIsCiAgICAgICJjb25jbHVzaW9uIjogIlJpZ2h0IGxvd2VyIGxvYmUgb3BhY2l0eSBjb25zaXN0ZW50IHdpdGggcG5ldW1vbmlhLiAoRmljdGlvbmFsIHRlc3QgcmVwb3J0LikiLAogICAgICAicHJlc2VudGVkRm9ybSI6IFt7ImNvbnRlbnRUeXBlIjogImFwcGxpY2F0aW9uL3BkZiIsICJ1cmwiOiAiYXR0YWNobWVudHMvY2hlc3QteHIucGRmIn0sCiAgICAgICAgICAgICAgICAgICAgICAgIHsiY29udGVudFR5cGUiOiAidGV4dC9wbGFpbiIsICJkYXRhIjogIlJtbGpkR2x2Ym1Gc0lIUmxjM1FnY21Wd2IzSjBMZz09In1dfX0sCiAgICB7ImZ1bGxVcmwiOiAidXJuOnV1aWQ6b2JzLWJwIiwgInJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiT2JzZXJ2YXRpb24iLCAiaWQiOiAib2JzLWJwIiwgInN0YXR1cyI6ICJmaW5hbCIsCiAgICAgICJjYXRlZ29yeSI6IFt7ImNvZGluZyI6IFt7ImNvZGUiOiAidml0YWwtc2lnbnMifV19XSwKICAgICAgImNvZGUiOiB7ImNvZGluZyI6IFt7InN5c3RlbSI6ICJodHRwOi8vbG9pbmMub3JnIiwgImNvZGUiOiAiODUzNTQtOSJ9XSwgInRleHQiOiAiQmxvb2QgcHJlc3N1cmUifSwKICAgICAgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjUtMDMtMDRUMDk6MzU6MDAtMDY6MDAiLAogICAgICAiY29tcG9uZW50IjogWwogICAgICAgIHsiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICI4NDgwLTYifV0sICJ0ZXh0IjogIlN5c3RvbGljIGJsb29kIHByZXNzdXJlIn0sICJ2YWx1ZVF1YW50aXR5IjogeyJ2YWx1ZSI6IDEyOCwgInVuaXQiOiAibW1bSGddIn19LAogICAgICAgIHsiY29kZSI6IHsiY29kaW5nIjogW3sic3lzdGVtIjogImh0dHA6Ly9sb2luYy5vcmciLCAiY29kZSI6ICI4NDYyLTQifV0sICJ0ZXh0IjogIkRpYXN0b2xpYyBibG9vZCBwcmVzc3VyZSJ9LCAidmFsdWVRdWFudGl0eSI6IHsidmFsdWUiOiA4MiwgInVuaXQiOiAibW1bSGddIn19XX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy13dCIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy13dCIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogInZpdGFsLXNpZ25zIn1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL2xvaW5jLm9yZyIsICJjb2RlIjogIjI5NDYzLTcifV0sICJ0ZXh0IjogIkJvZHkgd2VpZ2h0In0sCiAgICAgICJlZmZlY3RpdmVEYXRlVGltZSI6ICIyMDI1LTAzLTA0VDA5OjM1OjAwLTA2OjAwIiwKICAgICAgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogODAsICJ1bml0IjogImtnIiwgImNvZGUiOiAia2cifX19LAogICAgeyJmdWxsVXJsIjogInVybjp1dWlkOm9icy1zbW9rZSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk9ic2VydmF0aW9uIiwgImlkIjogIm9icy1zbW9rZSIsICJzdGF0dXMiOiAiZmluYWwiLAogICAgICAiY2F0ZWdvcnkiOiBbeyJjb2RpbmciOiBbeyJjb2RlIjogInNvY2lhbC1oaXN0b3J5In1dfV0sCiAgICAgICJjb2RlIjogeyJ0ZXh0IjogIlRvYmFjY28gc21va2luZyBzdGF0dXMifSwgImVmZmVjdGl2ZURhdGVUaW1lIjogIjIwMjUtMDMtMDQiLAogICAgICAidmFsdWVDb2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiTmV2ZXIgc21va2VyIn19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpjb25kLTEiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJDb25kaXRpb24iLCAiaWQiOiAiY29uZC0xIiwKICAgICAgImNsaW5pY2FsU3RhdHVzIjogeyJjb2RpbmciOiBbeyJjb2RlIjogImFjdGl2ZSJ9XX0sCiAgICAgICJ2ZXJpZmljYXRpb25TdGF0dXMiOiB7ImNvZGluZyI6IFt7ImNvZGUiOiAiY29uZmlybWVkIn1dfSwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJwcm9ibGVtLWxpc3QtaXRlbSIsICJkaXNwbGF5IjogIlByb2JsZW0gTGlzdCBJdGVtIn1dfV0sCiAgICAgICJjb2RlIjogeyJjb2RpbmciOiBbeyJzeXN0ZW0iOiAiaHR0cDovL3Nub21lZC5pbmZvL3NjdCIsICJjb2RlIjogIjU1ODIyMDA0IiwgImRpc3BsYXkiOiAiSHlwZXJsaXBpZGVtaWEifV19LAogICAgICAib25zZXREYXRlVGltZSI6ICIyMDI0LTExLTIwIiwgInJlY29yZGVyIjogeyJyZWZlcmVuY2UiOiAidXJuOnV1aWQ6cHJhYy0xIn19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpjb25kLTIiLCAicmVzb3VyY2UiOiB7InJlc291cmNlVHlwZSI6ICJDb25kaXRpb24iLCAiaWQiOiAiY29uZC0yIiwKICAgICAgImNsaW5pY2FsU3RhdHVzIjogeyJjb2RpbmciOiBbeyJjb2RlIjogInJlc29sdmVkIn1dfSwKICAgICAgImNhdGVnb3J5IjogW3siY29kaW5nIjogW3siY29kZSI6ICJlbmNvdW50ZXItZGlhZ25vc2lzIn1dLCAidGV4dCI6ICJFbmNvdW50ZXIgRGlhZ25vc2lzIn1dLAogICAgICAiY29kZSI6IHsidGV4dCI6ICJQbmV1bW9uaWEifSwgIm9uc2V0RGF0ZVRpbWUiOiAiMjAyNS0wNi0xMFQyMTo0MDowMC0wNTowMCJ9fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDptZWQtMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25SZXF1ZXN0IiwgImlkIjogIm1lZC0xIiwgInN0YXR1cyI6ICJhY3RpdmUiLCAiaW50ZW50IjogIm9yZGVyIiwKICAgICAgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiQXRvcnZhc3RhdGluIDIwIG1nIHRhYmxldCJ9LAogICAgICAiYXV0aG9yZWRPbiI6ICIyMDI1LTAzLTA0VDEwOjA1OjAwLTA2OjAwIiwKICAgICAgInJlcXVlc3RlciI6IHsicmVmZXJlbmNlIjogInVybjp1dWlkOnByYWMtMSJ9LAogICAgICAiZG9zYWdlSW5zdHJ1Y3Rpb24iOiBbeyJ0ZXh0IjogIlRha2UgMSB0YWJsZXQgYnkgbW91dGggZGFpbHkifV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDpkb2MtMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkRvY3VtZW50UmVmZXJlbmNlIiwgImlkIjogImRvYy0xIiwgInN0YXR1cyI6ICJjdXJyZW50IiwKICAgICAgInR5cGUiOiB7InRleHQiOiAiRGlzY2hhcmdlIHN1bW1hcnkifSwgImRhdGUiOiAiMjAyNS0wNi0xM1QxNTowMDowMC0wNTowMCIsCiAgICAgICJjdXN0b2RpYW4iOiB7ImRpc3BsYXkiOiAiUml2ZXJzaWRlIEdlbmVyYWwgSG9zcGl0YWwifSwKICAgICAgImNvbnRlbnQiOiBbeyJhdHRhY2htZW50IjogeyJjb250ZW50VHlwZSI6ICJhcHBsaWNhdGlvbi9wZGYiLCAidXJsIjogImF0dGFjaG1lbnRzL2Rpc2NoYXJnZS1zdW1tYXJ5LnBkZiIsICJ0aXRsZSI6ICJEaXNjaGFyZ2Ugc3VtbWFyeSJ9fV19fSwKICAgIHsiZnVsbFVybCI6ICJ1cm46dXVpZDppbW0tMSIsICJyZXNvdXJjZSI6IHsicmVzb3VyY2VUeXBlIjogIkltbXVuaXphdGlvbiIsICJpZCI6ICJpbW0tMSIsICJzdGF0dXMiOiAiY29tcGxldGVkIiwKICAgICAgInZhY2NpbmVDb2RlIjogeyJ0ZXh0IjogIkluZmx1ZW56YSB2YWNjaW5lIn0sICJvY2N1cnJlbmNlRGF0ZVRpbWUiOiAiMjAyNS0xMC0wMSJ9fQogIF0KfQo="
+   }
+  }
+ ]
+}

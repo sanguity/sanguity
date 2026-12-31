@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "10/12/2000",
+    "Glucose",
+    "4,1",
+    "ng/mL",
+    "3.5 - 5.1",
+    "N"
+   ],
+   [
+    "2001-06-01",
+    "HGB",
+    "140",
+    "K/uL",
+    "<100",
+    "L"
+   ],
+   [
+    "2002-01-01",
+    "Kalium",
+    "0,500",
+    "ng/mL",
+    "up to 40",
+    "low"
+   ],
+   [
+    "Date",
+    "Test",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ],
+   [
+    "2004-11-01",
+    "Kalium",
+    "18,1 g/dL H",
+    "",
+    "adult 0-4",
+    "A"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,376 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "payments-qif",
+   "label": "QIF",
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "samples": {
+    "events": {},
+    "results": [],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [],
+    "family": []
+   },
+   "range": null,
+   "total": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": false,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": {
+    "total": 13,
+    "from": "2026-01-01",
+    "to": "2026-01-28",
+    "lists": [
+     {
+      "key": "categories",
+      "label": "Categories",
+      "items": [
+       {
+        "name": "Medical",
+        "n": 6,
+        "label": "Medical and its subcategories"
+       },
+       {
+        "name": "Medical:Doctor",
+        "n": 2
+       },
+       {
+        "name": "Medical:Pharmacy",
+        "n": 2
+       },
+       {
+        "name": "Dining",
+        "n": 1
+       },
+       {
+        "name": "Groceries",
+        "n": 1
+       },
+       {
+        "name": "Housing",
+        "n": 1,
+        "label": "Housing and its subcategories"
+       },
+       {
+        "name": "Housing:Rent",
+        "n": 1
+       },
+       {
+        "name": "Medical:Dental",
+        "n": 1
+       },
+       {
+        "name": "Medical:Vision",
+        "n": 1
+       },
+       {
+        "name": "Salary",
+        "n": 1
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [],
+    "words": null
+   },
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  },
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "payments-qif",
+   "label": "QIF",
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 9,
+    "documents": 0
+   },
+   "samples": {
+    "events": {},
+    "results": [],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [
+     {
+      "t": "2026-01-22",
+      "title": "CAF\u00c9 ROS\u00c9 (FICTIONAL) \u00b7 $23.75"
+     },
+     {
+      "t": "2026-01-20",
+      "title": "LAKESIDE CLINIC (FICTIONAL) \u00b7 $15.00 refund"
+     },
+     {
+      "t": "2026-01-17",
+      "title": "CORNER PHARMACY (FICTIONAL) \u00b7 $36.20"
+     }
+    ],
+    "family": []
+   },
+   "range": {
+    "from": "2026-01-02",
+    "to": "2026-01-22"
+   },
+   "total": {
+    "events": 0,
+    "kinds": {},
+    "series": 0,
+    "results": 0,
+    "payments": 9
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": {
+    "total": 13,
+    "from": "2026-01-01",
+    "to": "2026-01-28",
+    "lists": [
+     {
+      "key": "categories",
+      "label": "Categories",
+      "items": [
+       {
+        "name": "Medical",
+        "n": 6,
+        "label": "Medical and its subcategories"
+       },
+       {
+        "name": "Medical:Doctor",
+        "n": 2
+       },
+       {
+        "name": "Medical:Pharmacy",
+        "n": 2
+       },
+       {
+        "name": "Dining",
+        "n": 1
+       },
+       {
+        "name": "Groceries",
+        "n": 1
+       },
+       {
+        "name": "Housing",
+        "n": 1,
+        "label": "Housing and its subcategories"
+       },
+       {
+        "name": "Housing:Rent",
+        "n": 1
+       },
+       {
+        "name": "Medical:Dental",
+        "n": 1
+       },
+       {
+        "name": "Medical:Vision",
+        "n": 1
+       },
+       {
+        "name": "Salary",
+        "n": 1
+       }
+      ],
+      "more": 0
+     }
+    ],
+    "flags": [],
+    "words": null
+   },
+   "choice": {
+    "applied": {
+     "categories": [
+      "Dining",
+      "Groceries",
+      "Housing",
+      "Housing:Rent",
+      "Medical",
+      "Medical:Dental",
+      "Medical:Doctor",
+      "Medical:Pharmacy",
+      "Medical:Vision",
+      "Salary"
+     ]
+    },
+    "read": 13,
+    "kept": 9,
+    "left_out": [
+     {
+      "n": 3,
+      "what": "transfers"
+     },
+     {
+      "n": 1,
+      "what": "with no category"
+     }
+    ]
+   },
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "done",
+  "stage": null,
+  "importer": "payments-qif",
+  "label": "QIF",
+  "counts": {
+   "events": 0,
+   "kinds": {},
+   "series": 0,
+   "results": 0,
+   "payments": 9,
+   "documents": 0
+  },
+  "samples": null,
+  "range": {
+   "from": "2026-01-02",
+   "to": "2026-01-22"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 1,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": 1794744000,
+  "aside": null
+ }
+}

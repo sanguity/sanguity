@@ -1,0 +1,38 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "13.06.2000 x",
+    "Hemoglobin",
+    "1O.2",
+    "abnormal",
+    ""
+   ],
+   [
+    "01.01.2001 14h30",
+    "Kalium",
+    "Positive",
+    "ok",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

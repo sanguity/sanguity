@@ -1,0 +1,45 @@
+{
+ "importer": "csv",
+ "files": [
+  "00.csv",
+  "01.csv",
+  "02.csv"
+ ],
+ "call": "match",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": [
+  {
+   "id": 1,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 0"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 3,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 2"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  }
+ ],
+ "reported": null,
+ "edition": "server"
+}

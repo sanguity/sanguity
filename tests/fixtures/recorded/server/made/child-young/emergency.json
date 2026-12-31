@@ -1,0 +1,40 @@
+{
+ "suggestions": [
+  {
+   "key": "7307f69a68549ac4",
+   "section": "details",
+   "text": "Mar 1, 2020",
+   "from": "about",
+   "field": "dob",
+   "new": false
+  },
+  {
+   "key": "d02d7fd1adc55abc",
+   "section": "details",
+   "text": "9.3 kg (20 lb) on Sep 1, 2021",
+   "from": "records",
+   "field": "weight",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

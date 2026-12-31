@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "1-Aug-00 8:15 PM",
+    "Sodium",
+    "4.1",
+    "K/uL",
+    "a, b; c"
+   ],
+   [
+    "12-11-01",
+    "Platelet Count",
+    "",
+    "mmol/L",
+    "normal"
+   ],
+   [
+    "04-11-02",
+    "Glucose",
+    "",
+    "mmol/L",
+    "a, b; c"
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "2004-02-04",
+    "Kalium",
+    "4.1",
+    "10^9/L",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

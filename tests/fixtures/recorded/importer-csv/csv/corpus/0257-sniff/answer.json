@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-08-13T08:30:00Z",
+    "Glucose",
+    "Positive",
+    "min",
+    "a, b; c"
+   ],
+   [
+    "11.05.02",
+    "Zorb",
+    "12 H",
+    "normal",
+    "a, b; c"
+   ],
+   [
+    "",
+    "Kalium",
+    "1O.2",
+    "abnormal",
+    ""
+   ],
+   [
+    "2005-10-01",
+    "Creatinine",
+    "18,1 g/dL H",
+    "H",
+    "normal"
+   ],
+   [
+    "28.11.2006 7:05 AM",
+    "Sodium",
+    "4",
+    "",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

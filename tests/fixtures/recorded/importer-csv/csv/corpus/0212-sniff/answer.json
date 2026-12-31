@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "20001011",
+    "Platelet Count",
+    "4",
+    "1",
+    "x10E3/uL",
+    "adult 0-4"
+   ],
+   [
+    "11-10-2001",
+    "Hemoglobin",
+    "0,500",
+    "x10^3/uL",
+    "13.5-17.5",
+    "A"
+   ],
+   [
+    "March 4",
+    "2002",
+    "HGB",
+    "1,250",
+    "mg/dL",
+    "3.5 - 5.1"
+   ],
+   [
+    "02/02/03",
+    "Platelet Count",
+    "4,1",
+    "10^9/L",
+    "",
+    "N"
+   ],
+   [
+    "2004-01-11 x",
+    "Glucose",
+    "140",
+    "ng/mL",
+    "13.5-17.5",
+    "A"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

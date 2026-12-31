@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "11 Jan 2000",
+    "Kalium",
+    "<5",
+    "normal",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "200107280830",
+    "Zorb",
+    "5.2 mg/dL",
+    "min",
+    "normal"
+   ],
+   [
+    "2002-07-28",
+    "Hemoglobin",
+    "negativ",
+    "normal",
+    "normal"
+   ],
+   [
+    "01.04.03",
+    "Sodium",
+    "4,1",
+    "",
+    ""
+   ],
+   [
+    "2004-03-11",
+    "",
+    "18",
+    "1 g/dL H",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

@@ -1,0 +1,153 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "74fdc90809685263ea5c10837180",
+    "name": "Glucose",
+    "panel": "Other",
+    "unit": "mmol/L",
+    "points": [
+     {
+      "t": 1746091800000,
+      "day": "2025-05-01",
+      "value": 5.2,
+      "said": "5.2",
+      "low": 3.9,
+      "high": 5.5,
+      "range_said": "3.9\u20135.5",
+      "flag": null,
+      "place": 0.65625,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1747735500000,
+      "day": "2025-05-20",
+      "value": 6.1,
+      "said": "6,1",
+      "low": 3.9,
+      "high": 5.5,
+      "range_said": "3.9\u20135.5",
+      "flag": "high",
+      "place": 0.9374999999999999,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "74fdc90809685263ea5c10837180"
+    ],
+    "recorded": "Glucose, Blood",
+    "code": "2345-7",
+    "labs": [
+     0
+    ],
+    "test": "Glucose, Blood"
+   },
+   {
+    "key": "63a7e998a744ec903fdd10837180",
+    "name": "Vitamin D",
+    "panel": "Other",
+    "unit": "ng/mL",
+    "points": [
+     {
+      "t": 1746091800000,
+      "day": "2025-05-01",
+      "value": 150.0,
+      "said": ">150",
+      "low": 30.0,
+      "high": 100.0,
+      "range_said": "30\u2013100",
+      "flag": "high",
+      "place": 1.0,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "63a7e998a744ec903fdd10837180"
+    ],
+    "recorded": "Vitamin D",
+    "code": "",
+    "labs": [
+     1
+    ],
+    "test": "Vitamin D"
+   },
+   {
+    "key": "f7040be4cd912ba3aa1a10837180",
+    "name": "ANA titer",
+    "panel": "Other",
+    "unit": "",
+    "points": [],
+    "texts": [
+     {
+      "t": 1746091800000,
+      "day": "2025-05-01",
+      "said": "1:160",
+      "flag": null,
+      "range_said": null,
+      "unknown": false,
+      "other": false,
+      "source": "Lab results spreadsheet (CSV)",
+      "new": false,
+      "hidden": false,
+      "moved": null
+     }
+    ],
+    "keys": [
+     "f7040be4cd912ba3aa1a10837180"
+    ],
+    "recorded": "ANA titer",
+    "code": "",
+    "labs": [
+     2
+    ],
+    "test": "ANA titer"
+   }
+  ]
+ }
+]

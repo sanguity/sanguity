@@ -1,0 +1,38 @@
+{
+ "l.csv": {
+  "headers": [
+   "Test",
+   "Value",
+   "reported"
+  ],
+  "lookup_headers": [
+   "Test",
+   "Value",
+   "reported"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "1",
+    "1",
+    "1"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "test",
+    "guessed": false
+   },
+   "1": {
+    "field": "value",
+    "guessed": false
+   },
+   "2": {
+    "field": "date",
+    "guessed": false
+   }
+  }
+ }
+}

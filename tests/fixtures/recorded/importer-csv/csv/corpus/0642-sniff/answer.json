@@ -1,0 +1,43 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-02-16T08:30:00Z",
+    "Hemoglobin",
+    "4.1",
+    "mEq/L",
+    "normal"
+   ],
+   [
+    "18-07-2001",
+    "Kalium",
+    "18,1 g/dL H",
+    "mL/min/1.73 m2",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

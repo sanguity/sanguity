@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-11-13",
+    "Zorb",
+    "5.2 mg/dL",
+    "normal",
+    "a, b; c"
+   ],
+   [
+    "March 28th 2001",
+    "Glucose",
+    "12 H",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "March 28th 2001",
+    "Glucose",
+    "12 H",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "2002-09-01 x",
+    "Sodium",
+    "18,1 g/dL H",
+    "H",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "Nov 11th 2003",
+    "Creatinine",
+    "5.2 mg/dL",
+    "",
+    ""
+   ]
+  ],
+  "guess": {}
+ }
+}

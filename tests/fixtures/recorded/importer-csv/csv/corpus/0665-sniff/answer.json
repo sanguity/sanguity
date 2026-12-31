@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Oct 28th 2000",
+    "Zorb",
+    "5.2 mg/dL",
+    "",
+    "two lines"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "10/4/2002",
+    "Sodium",
+    "140",
+    "abnormal",
+    ""
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "2004-07-04 7:05 AM",
+    "Creatinine",
+    ">200",
+    "ok",
+    "xxxxx"
+   ]
+  ],
+  "guess": {}
+ }
+}

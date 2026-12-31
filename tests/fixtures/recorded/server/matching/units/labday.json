@@ -1,0 +1,767 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2026-01-05"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-01-05",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2024-01-05"
+    },
+    "results": [
+     {
+      "name": "Aliasin",
+      "label": "Aliasin",
+      "value": "90",
+      "unit": "AU/mL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Mox",
+      "label": "Mox",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Otherin",
+      "label": "Otherin",
+      "value": "5",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Panelin",
+      "label": "Panelin",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Quib",
+      "label": "Quib",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Tarn",
+      "label": "Tarn",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Vex",
+      "label": "Vex",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Wibble",
+      "label": "Wibble",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Zorbin",
+      "label": "Zorbin",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-01-05.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-01-05 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Jan 5, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Jan 5, 2026 \\(9\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Aliasin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (90 AU/mL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Mox) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (Otherin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (5 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 587.00 Td (Panelin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 587.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 587.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 587.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 576.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 546.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 561.00 Td (Quib) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 561.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 561.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 561.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 550.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 535.00 Td (Tarn) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 535.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 535.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 535.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 524.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 494.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 509.00 Td (Vex) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 509.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 509.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 509.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 498.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 483.00 Td (Wibble) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 483.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 483.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 483.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 472.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 442.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 457.00 Td (Zorbin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 457.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 457.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 457.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 446.00 Td (export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 431.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-01-05",
+    "charts": [
+     "Aliasin",
+     "Mox",
+     "Otherin"
+    ],
+    "more": [
+     "Panelin (g/L)",
+     "Splitin"
+    ],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-01-05",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2025-07-05"
+    },
+    "results": [
+     {
+      "name": "Aliasin",
+      "label": "Aliasin",
+      "value": "90",
+      "unit": "AU/mL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Mox",
+      "label": "Mox",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Otherin",
+      "label": "Otherin",
+      "value": "5",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Panelin",
+      "label": "Panelin",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Quib",
+      "label": "Quib",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Tarn",
+      "label": "Tarn",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Vex",
+      "label": "Vex",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Wibble",
+      "label": "Wibble",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Zorbin",
+      "label": "Zorbin",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Aliasin",
+      "label": "Aliasin",
+      "unit": "AU/mL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        90.0,
+        null,
+        null,
+        null,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Mox",
+      "label": "Mox",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        90.0,
+        null,
+        null,
+        null,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Otherin",
+      "label": "Otherin",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        5.0,
+        null,
+        null,
+        null,
+        null,
+        "5",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [
+     "Panelin (g/L)",
+     "Splitin"
+    ],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Jul 5, 2025 to Jan 5, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-01-05.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-01-05 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Jan 5, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Jan 5, 2026 \\(9\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Aliasin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (90 AU/mL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Mox) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (Otherin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (5 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 587.00 Td (Panelin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 587.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 587.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 587.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 576.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 546.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 561.00 Td (Quib) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 561.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 561.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 561.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 550.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 535.00 Td (Tarn) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 535.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 535.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 535.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 524.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 494.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 509.00 Td (Vex) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 509.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 509.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 509.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 498.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 483.00 Td (Wibble) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 483.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 483.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 483.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 472.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 442.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 457.00 Td (Zorbin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 457.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 457.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 457.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 446.00 Td (export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 431.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 411.00 Td (History, 6 months to Jan 5, 2026 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 406.00 m 566.00 406.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 387.00 Td (Aliasin \\(AU/mL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 293.85 m 300.00 293.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 291.65 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 314.93 m 300.00 314.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 312.73 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 336.00 m 300.00 336.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 333.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 357.07 m 300.00 357.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 354.87 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 378.15 m 300.00 378.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 375.95 Td (100) Tj ET\n0.420 0.420 0.420 RG 0.5 w 59.84 292.00 m 300.00 292.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 292.00 m 179.92 380.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 336.00 m 181.32 336.77 180.69 337.40 179.92 337.40 c 179.15 337.40 178.52 336.77 178.52 336.00 c 178.52 335.23 179.15 334.60 179.92 334.60 c 180.69 334.60 181.32 335.23 181.32 336.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.10 283.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 387.00 Td (Mox \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 293.85 m 566.00 293.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 291.65 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 314.93 m 566.00 314.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 312.73 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 336.00 m 566.00 336.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 333.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 357.07 m 566.00 357.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 354.87 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 378.15 m 566.00 378.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 375.95 Td (100) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 292.00 m 566.00 292.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 292.00 m 445.92 380.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 336.00 m 447.32 336.77 446.69 337.40 445.92 337.40 c 445.15 337.40 444.52 336.77 444.52 336.00 c 444.52 335.23 445.15 334.60 445.92 334.60 c 446.69 334.60 447.32 335.23 447.32 336.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 550.10 283.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 268.00 Td (Otherin \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 61.65 179.07 m 300.00 179.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 176.87 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 61.65 198.03 m 300.00 198.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 195.83 Td (4.75) Tj ET\n0.750 0.750 0.750 RG 0.3 w 61.65 217.00 m 300.00 217.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 56.04 214.80 Td (5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 61.65 235.97 m 300.00 235.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 233.77 Td (5.25) Tj ET\n0.750 0.750 0.750 RG 0.3 w 61.65 254.93 m 300.00 254.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 252.73 Td (5.5) Tj ET\n0.420 0.420 0.420 RG 0.5 w 61.65 173.00 m 300.00 173.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 180.82 173.00 m 180.82 261.00 l S [] 0 d\n0.165 0.471 0.839 rg 182.22 217.00 m 182.22 217.77 181.60 218.40 180.82 218.40 c 180.05 218.40 179.42 217.77 179.42 217.00 c 179.42 216.23 180.05 215.60 180.82 215.60 c 181.60 215.60 182.22 216.23 182.22 217.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.10 164.00 Td (Jan 5) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 151.00 Td (Charts: each result from Jul 5, 2025 to Jan 5, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 139.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\nBT /F1 8.5 Tf 0.100 0.100 0.100 rg 46.00 127.00 Td (No results of Panelin \\(g/L\\) in this span.) Tj ET\nBT /F1 8.5 Tf 0.100 0.100 0.100 rg 46.00 115.00 Td (No results of Splitin in this span.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-01-05",
+    "charts": [
+     "Aliasin",
+     "Mox",
+     "Otherin",
+     "Panelin",
+     "Quib",
+     "Tarn",
+     "Vex",
+     "Wibble",
+     "Zorbin"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-01-05",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Aliasin",
+      "label": "Aliasin",
+      "value": "90",
+      "unit": "AU/mL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Mox",
+      "label": "Mox",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Otherin",
+      "label": "Otherin",
+      "value": "5",
+      "unit": "mmol/L",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Panelin",
+      "label": "Panelin",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Quib",
+      "label": "Quib",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Tarn",
+      "label": "Tarn",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Vex",
+      "label": "Vex",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Wibble",
+      "label": "Wibble",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     },
+     {
+      "name": "Zorbin",
+      "label": "Zorbin",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "",
+      "own": "no range given",
+      "source": "Sanguity data or export"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Aliasin",
+      "label": "Aliasin",
+      "unit": "AU/mL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        90.0,
+        null,
+        null,
+        null,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Mox",
+      "label": "Mox",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        90.0,
+        null,
+        null,
+        null,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Otherin",
+      "label": "Otherin",
+      "unit": "mmol/L",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        5.0,
+        null,
+        null,
+        null,
+        null,
+        "5",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Panelin",
+      "label": "Panelin",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        90.0,
+        null,
+        null,
+        null,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Quib",
+      "label": "Quib",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        90.0,
+        null,
+        null,
+        null,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Tarn",
+      "label": "Tarn",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        90.0,
+        null,
+        null,
+        null,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Vex",
+      "label": "Vex",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        90.0,
+        null,
+        null,
+        null,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Wibble",
+      "label": "Wibble",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        90.0,
+        null,
+        null,
+        null,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Zorbin",
+      "label": "Zorbin",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-01-05",
+        90.0,
+        null,
+        null,
+        null,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Jan 5, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-01-05.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-01-05 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Jan 5, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Jan 5, 2026 \\(9\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Aliasin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (90 AU/mL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Mox) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (Otherin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (5 mmol/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 587.00 Td (Panelin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 587.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 587.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 587.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 576.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 546.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 561.00 Td (Quib) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 561.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 561.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 561.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 550.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 535.00 Td (Tarn) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 535.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 535.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 535.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 524.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 494.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 509.00 Td (Vex) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 509.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 509.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 509.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 498.00 Td (export) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 483.00 Td (Wibble) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 483.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 483.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 483.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 472.00 Td (export) Tj ET\n0.950 0.950 0.950 rg 46.00 442.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 457.00 Td (Zorbin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 457.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 457.00 Td (no range given) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 457.00 Td (Sanguity data or) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 446.00 Td (export) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 431.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 411.00 Td (History, everything to Jan 5, 2026 \\(9\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 406.00 m 566.00 406.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 387.00 Td (Aliasin \\(AU/mL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 293.85 m 300.00 293.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 291.65 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 314.93 m 300.00 314.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 312.73 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 336.00 m 300.00 336.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 333.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 357.07 m 300.00 357.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 354.87 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 378.15 m 300.00 378.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 375.95 Td (100) Tj ET\n0.420 0.420 0.420 RG 0.5 w 59.84 292.00 m 300.00 292.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 292.00 m 179.92 380.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 336.00 m 181.32 336.77 180.69 337.40 179.92 337.40 c 179.15 337.40 178.52 336.77 178.52 336.00 c 178.52 335.23 179.15 334.60 179.92 334.60 c 180.69 334.60 181.32 335.23 181.32 336.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.10 283.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 387.00 Td (Mox \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 293.85 m 566.00 293.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 291.65 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 314.93 m 566.00 314.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 312.73 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 336.00 m 566.00 336.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 333.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 357.07 m 566.00 357.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 354.87 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 378.15 m 566.00 378.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 375.95 Td (100) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 292.00 m 566.00 292.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 292.00 m 445.92 380.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 336.00 m 447.32 336.77 446.69 337.40 445.92 337.40 c 445.15 337.40 444.52 336.77 444.52 336.00 c 444.52 335.23 445.15 334.60 445.92 334.60 c 446.69 334.60 447.32 335.23 447.32 336.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 550.10 283.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 268.00 Td (Otherin \\(mmol/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 61.65 179.07 m 300.00 179.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 176.87 Td (4.5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 61.65 198.03 m 300.00 198.03 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 195.83 Td (4.75) Tj ET\n0.750 0.750 0.750 RG 0.3 w 61.65 217.00 m 300.00 217.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 56.04 214.80 Td (5) Tj ET\n0.750 0.750 0.750 RG 0.3 w 61.65 235.97 m 300.00 235.97 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 233.77 Td (5.25) Tj ET\n0.750 0.750 0.750 RG 0.3 w 61.65 254.93 m 300.00 254.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 252.73 Td (5.5) Tj ET\n0.420 0.420 0.420 RG 0.5 w 61.65 173.00 m 300.00 173.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 180.82 173.00 m 180.82 261.00 l S [] 0 d\n0.165 0.471 0.839 rg 182.22 217.00 m 182.22 217.77 181.60 218.40 180.82 218.40 c 180.05 218.40 179.42 217.77 179.42 217.00 c 179.42 216.23 180.05 215.60 180.82 215.60 c 181.60 215.60 182.22 216.23 182.22 217.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.10 164.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 268.00 Td (Panelin \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 174.85 m 566.00 174.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 172.65 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 195.93 m 566.00 195.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 193.73 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 217.00 m 566.00 217.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 214.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 238.07 m 566.00 238.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 235.87 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 259.15 m 566.00 259.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 256.95 Td (100) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 173.00 m 566.00 173.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 173.00 m 445.92 261.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 217.00 m 447.32 217.77 446.69 218.40 445.92 218.40 c 445.15 218.40 444.52 217.77 444.52 217.00 c 444.52 216.23 445.15 215.60 445.92 215.60 c 446.69 215.60 447.32 216.23 447.32 217.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 550.10 164.00 Td (Jan 5) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 2) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     },
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Lab results of Jan 5, 2026 \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 722.00 Td (Quib \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 628.85 m 300.00 628.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 626.65 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 649.93 m 300.00 649.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 647.73 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 671.00 m 300.00 671.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 668.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 692.07 m 300.00 692.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 689.87 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 713.15 m 300.00 713.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 710.95 Td (100) Tj ET\n0.420 0.420 0.420 RG 0.5 w 59.84 627.00 m 300.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 627.00 m 179.92 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 671.00 m 181.32 671.77 180.69 672.40 179.92 672.40 c 179.15 672.40 178.52 671.77 178.52 671.00 c 178.52 670.23 179.15 669.60 179.92 669.60 c 180.69 669.60 181.32 670.23 181.32 671.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.10 618.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 722.00 Td (Tarn \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 628.85 m 566.00 628.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 626.65 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 649.93 m 566.00 649.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 647.73 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 671.00 m 566.00 671.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 668.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 692.07 m 566.00 692.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 689.87 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 713.15 m 566.00 713.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 710.95 Td (100) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 627.00 m 566.00 627.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 627.00 m 445.92 715.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 671.00 m 447.32 671.77 446.69 672.40 445.92 672.40 c 445.15 672.40 444.52 671.77 444.52 671.00 c 444.52 670.23 445.15 669.60 445.92 669.60 c 446.69 669.60 447.32 670.23 447.32 671.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 550.10 618.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 603.00 Td (Vex \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 509.85 m 300.00 509.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 507.65 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 530.93 m 300.00 530.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 528.73 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 552.00 m 300.00 552.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 549.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 573.07 m 300.00 573.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 570.87 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 594.15 m 300.00 594.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 591.95 Td (100) Tj ET\n0.420 0.420 0.420 RG 0.5 w 59.84 508.00 m 300.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 508.00 m 179.92 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 552.00 m 181.32 552.77 180.69 553.40 179.92 553.40 c 179.15 553.40 178.52 552.77 178.52 552.00 c 178.52 551.23 179.15 550.60 179.92 550.60 c 180.69 550.60 181.32 551.23 181.32 552.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.10 499.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 603.00 Td (Wibble \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 509.85 m 566.00 509.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 507.65 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 530.93 m 566.00 530.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 528.73 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 552.00 m 566.00 552.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 549.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 573.07 m 566.00 573.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 316.61 570.87 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 325.84 594.15 m 566.00 594.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 591.95 Td (100) Tj ET\n0.420 0.420 0.420 RG 0.5 w 325.84 508.00 m 566.00 508.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.92 508.00 m 445.92 596.00 l S [] 0 d\n0.165 0.471 0.839 rg 447.32 552.00 m 447.32 552.77 446.69 553.40 445.92 553.40 c 445.15 553.40 444.52 552.77 444.52 552.00 c 444.52 551.23 445.15 550.60 445.92 550.60 c 446.69 550.60 447.32 551.23 447.32 552.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 550.10 499.00 Td (Jan 5) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 484.00 Td (Zorbin \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 390.85 m 300.00 390.85 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 388.65 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 411.93 m 300.00 411.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 409.73 Td (85) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 433.00 m 300.00 433.00 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 430.80 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 454.07 m 300.00 454.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 451.87 Td (95) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 475.15 m 300.00 475.15 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 472.95 Td (100) Tj ET\n0.420 0.420 0.420 RG 0.5 w 59.84 389.00 m 300.00 389.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 389.00 m 179.92 477.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 433.00 m 181.32 433.77 180.69 434.40 179.92 434.40 c 179.15 434.40 178.52 433.77 178.52 433.00 c 178.52 432.23 179.15 431.60 179.92 431.60 c 180.69 431.60 181.32 432.23 181.32 433.00 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.10 380.00 Td (Jan 5) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 367.00 Td (Charts: each result from the first to Jan 5, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on report\\224,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 355.00 Td (none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 2) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

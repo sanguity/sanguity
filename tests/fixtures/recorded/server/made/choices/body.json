@@ -1,0 +1,1908 @@
+{
+ "watch": {
+  "updated": "2026-11-15T12:05:00+00:00",
+  "tz": "America/Los_Angeles",
+  "last_payload": "2024-03-13T09:00:00+01:00",
+  "source": "apple-health",
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2024-03-09",
+      1200
+     ],
+     [
+      "2024-03-10",
+      700
+     ],
+     [
+      "2024-03-12",
+      300
+     ],
+     [
+      "2024-03-13",
+      50
+     ],
+     [
+      "2026-10-03",
+      900
+     ]
+    ]
+   },
+   {
+    "key": "distance_km",
+    "name": "Distance",
+    "unit": "km",
+    "group": "Activity",
+    "pts": [
+     [
+      "2024-03-09",
+      1.61
+     ]
+    ]
+   },
+   {
+    "key": "active_cal",
+    "name": "Active calories",
+    "unit": "kcal",
+    "group": "Activity",
+    "pts": [
+     [
+      "2024-03-09",
+      350.0
+     ]
+    ]
+   },
+   {
+    "key": "hr_rest",
+    "name": "Resting heart rate",
+    "unit": "bpm",
+    "group": "Heart",
+    "pts": [
+     [
+      "2024-03-09",
+      55.0
+     ]
+    ]
+   },
+   {
+    "key": "hr_avg",
+    "name": "Heart rate, daily average",
+    "unit": "bpm",
+    "group": "Heart",
+    "pts": [
+     [
+      "2024-03-09",
+      80.0
+     ]
+    ]
+   },
+   {
+    "key": "hr_min",
+    "name": "Heart rate, daily low",
+    "unit": "bpm",
+    "group": "Heart",
+    "pts": [
+     [
+      "2024-03-09",
+      60.0
+     ]
+    ]
+   },
+   {
+    "key": "hr_max",
+    "name": "Heart rate, daily high",
+    "unit": "bpm",
+    "group": "Heart",
+    "pts": [
+     [
+      "2024-03-09",
+      100.0
+     ]
+    ]
+   },
+   {
+    "key": "hrv",
+    "name": "HRV (SDNN)",
+    "unit": "ms",
+    "group": "Heart",
+    "pts": [
+     [
+      "2024-03-09",
+      42.5
+     ]
+    ]
+   },
+   {
+    "key": "spo2_avg",
+    "name": "SpO2, daily average",
+    "unit": "%",
+    "group": "Oxygen & breathing",
+    "pts": [
+     [
+      "2024-03-09",
+      96.0
+     ]
+    ]
+   },
+   {
+    "key": "spo2_min",
+    "name": "SpO2, daily low",
+    "unit": "%",
+    "group": "Oxygen & breathing",
+    "pts": [
+     [
+      "2024-03-09",
+      95.0
+     ]
+    ]
+   },
+   {
+    "key": "resp",
+    "name": "Respiratory rate",
+    "unit": "breaths/min",
+    "group": "Oxygen & breathing",
+    "pts": [
+     [
+      "2024-03-09",
+      14.0
+     ]
+    ]
+   },
+   {
+    "key": "sleep_h",
+    "name": "Sleep",
+    "unit": "hours",
+    "group": "Sleep",
+    "pts": [
+     [
+      "2024-03-09",
+      7.33
+     ]
+    ]
+   },
+   {
+    "key": "sleep_deep_min",
+    "name": "Deep sleep",
+    "unit": "min",
+    "group": "Sleep",
+    "pts": [
+     [
+      "2024-03-09",
+      40.0
+     ]
+    ]
+   },
+   {
+    "key": "sleep_rem_min",
+    "name": "REM sleep",
+    "unit": "min",
+    "group": "Sleep",
+    "pts": [
+     [
+      "2024-03-09",
+      100.0
+     ]
+    ]
+   },
+   {
+    "key": "sleep_light_min",
+    "name": "Light sleep",
+    "unit": "min",
+    "group": "Sleep",
+    "pts": [
+     [
+      "2024-03-09",
+      270.0
+     ]
+    ]
+   },
+   {
+    "key": "sleep_awake_min",
+    "name": "Awake during sleep",
+    "unit": "min",
+    "group": "Sleep",
+    "pts": [
+     [
+      "2024-03-09",
+      10.0
+     ]
+    ]
+   },
+   {
+    "key": "weight",
+    "name": "Weight",
+    "unit": "lb",
+    "group": "Body",
+    "pts": [
+     [
+      "2024-03-09",
+      176.37
+     ],
+     [
+      "2024-03-10",
+      175.0
+     ]
+    ]
+   },
+   {
+    "key": "body_fat",
+    "name": "Body fat",
+    "unit": "%",
+    "group": "Body",
+    "pts": [
+     [
+      "2024-03-09",
+      22.0
+     ]
+    ]
+   },
+   {
+    "key": "lean_mass",
+    "name": "Lean mass",
+    "unit": "lb",
+    "group": "Body",
+    "pts": [
+     [
+      "2024-03-09",
+      136.69
+     ]
+    ]
+   },
+   {
+    "key": "bp_sys",
+    "name": "Blood pressure, systolic, daily average",
+    "unit": "mmHg",
+    "group": "Blood pressure",
+    "pts": [
+     [
+      "2024-03-10",
+      128.5
+     ],
+     [
+      "2024-03-11",
+      119.0
+     ]
+    ]
+   },
+   {
+    "key": "bp_dia",
+    "name": "Blood pressure, diastolic, daily average",
+    "unit": "mmHg",
+    "group": "Blood pressure",
+    "pts": [
+     [
+      "2024-03-10",
+      84.5
+     ],
+     [
+      "2024-03-11",
+      78.0
+     ]
+    ]
+   },
+   {
+    "key": "bp_sys_max",
+    "name": "Blood pressure, systolic, daily highest",
+    "unit": "mmHg",
+    "group": "Blood pressure",
+    "pts": [
+     [
+      "2024-03-10",
+      133.0
+     ],
+     [
+      "2024-03-11",
+      119.0
+     ]
+    ]
+   },
+   {
+    "key": "bp_dia_max",
+    "name": "Blood pressure, diastolic, daily highest",
+    "unit": "mmHg",
+    "group": "Blood pressure",
+    "pts": [
+     [
+      "2024-03-10",
+      87.0
+     ],
+     [
+      "2024-03-11",
+      78.0
+     ]
+    ]
+   },
+   {
+    "key": "bp_n",
+    "name": "Blood pressure readings",
+    "unit": "readings",
+    "group": "Blood pressure",
+    "pts": [
+     [
+      "2024-03-10",
+      2
+     ],
+     [
+      "2024-03-11",
+      1
+     ]
+    ]
+   },
+   {
+    "key": "body_temp",
+    "name": "Body temperature, daily average",
+    "unit": "\u00b0C",
+    "group": "Body temperature",
+    "pts": [
+     [
+      "2024-03-09",
+      36.8
+     ],
+     [
+      "2024-03-11",
+      37.5
+     ]
+    ]
+   },
+   {
+    "key": "body_temp_max",
+    "name": "Body temperature, daily highest",
+    "unit": "\u00b0C",
+    "group": "Body temperature",
+    "pts": [
+     [
+      "2024-03-09",
+      36.8
+     ],
+     [
+      "2024-03-11",
+      37.5
+     ]
+    ]
+   },
+   {
+    "key": "glucose_meter",
+    "name": "Blood glucose, meter readings",
+    "unit": "mg/dL",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-09T07:30",
+      96.0
+     ],
+     [
+      "2024-03-09T12:45",
+      127.91
+     ]
+    ]
+   },
+   {
+    "key": "glucose_avg",
+    "name": "Blood glucose, daily average (CGM)",
+    "unit": "mg/dL",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      121.2
+     ]
+    ]
+   },
+   {
+    "key": "glucose_min",
+    "name": "Blood glucose, daily low (CGM)",
+    "unit": "mg/dL",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      52.25
+     ]
+    ]
+   },
+   {
+    "key": "glucose_max",
+    "name": "Blood glucose, daily high (CGM)",
+    "unit": "mg/dL",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      190.97
+     ]
+    ]
+   },
+   {
+    "key": "glucose_n",
+    "name": "CGM readings",
+    "unit": "readings",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      12
+     ]
+    ]
+   },
+   {
+    "key": "glucose_hours",
+    "name": "CGM hours with readings",
+    "unit": "hours",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      1.0
+     ]
+    ]
+   },
+   {
+    "key": "glucose_lt54",
+    "name": "CGM readings below 54 mg/dL",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      8.3
+     ]
+    ]
+   },
+   {
+    "key": "glucose_lt70",
+    "name": "CGM readings below 70 mg/dL (below 54 included)",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      16.7
+     ]
+    ]
+   },
+   {
+    "key": "glucose_in",
+    "name": "CGM readings 70\u2013180 mg/dL",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      75.0
+     ]
+    ]
+   },
+   {
+    "key": "glucose_gt180",
+    "name": "CGM readings above 180 mg/dL",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      8.3
+     ]
+    ]
+   },
+   {
+    "key": "glucose_dist",
+    "name": "CGM readings by whole mg/dL",
+    "unit": "readings",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      [
+       52,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       1
+      ]
+     ]
+    ]
+   },
+   {
+    "key": "glucose_hourly",
+    "name": "CGM readings by hour of the day: how many, and their 5th, 25th, 50th, 75th and 95th percentiles",
+    "unit": "mg/dL",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       12,
+       59,
+       85,
+       119,
+       161,
+       185,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     ]
+    ]
+   }
+  ],
+  "exercise": [
+   {
+    "key": "apple-health:workout:1aafd2ef4e5e5788",
+    "start": "2024-03-10T11:00:00+00:00",
+    "end": "2024-03-10T11:32:00+00:00",
+    "name": "Running",
+    "kind": "running",
+    "minutes": 32
+   },
+   {
+    "key": "apple-health:workout:4694f309f831d2ec",
+    "start": "2024-03-13T01:00:00+00:00",
+    "end": "2024-03-13T01:45:00+00:00",
+    "name": "Traditional strength training",
+    "kind": "traditional_strength_training",
+    "minutes": 45
+   }
+  ],
+  "ecg": [
+   {
+    "key": "ecg:682f8a18a654dde3",
+    "type": "ecg",
+    "start": "2026-09-12T12:15:04+00:00",
+    "end": "2026-09-12T12:15:34+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Sinus Rhythm",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   },
+   {
+    "key": "rhythm:97ca81145b6acb4a",
+    "type": "irregular_rhythm",
+    "start": "2026-10-03T03:05:00+00:00",
+    "end": "2026-10-03T05:15:00+00:00",
+    "device": "Fictional Watch",
+    "via": "Apple Health export"
+   },
+   {
+    "key": "ecg:3e85faa9065d3ef6",
+    "type": "ecg",
+    "start": "2026-10-04T01:40:31+00:00",
+    "end": "2026-10-04T01:41:01+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Atrial Fibrillation",
+    "symptoms": "Rapid, pounding, or fluttering heartbeat",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   },
+   {
+    "key": "rhythm:1aec89989193118b",
+    "type": "irregular_rhythm",
+    "start": "2026-10-19T07:30:00+00:00",
+    "end": "2026-10-19T09:10:00+00:00",
+    "device": "Fictional Watch",
+    "via": "Apple Health export"
+   },
+   {
+    "key": "ecg:aab3d14a0dc433ad",
+    "type": "ecg",
+    "start": "2026-10-20T11:02:50+00:00",
+    "end": "2026-10-20T11:03:20+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Inconclusive",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   }
+  ],
+  "bp_readings": [
+   [
+    "2024-03-10T12:00:00+00:00",
+    124,
+    82,
+    64,
+    "Test Cuff",
+    "Apple Health"
+   ],
+   [
+    "2024-03-11T00:30:00+00:00",
+    133,
+    87,
+    null,
+    "Test Cuff",
+    "Apple Health"
+   ],
+   [
+    "2024-03-11T11:30:00+00:00",
+    119,
+    78,
+    null,
+    "Other Cuff App",
+    "Apple Health"
+   ]
+  ],
+  "temp_readings": [
+   [
+    "2024-03-09T12:05:00+00:00",
+    36.8,
+    "Test Thermometer",
+    "Apple Health"
+   ],
+   [
+    "2024-03-11T11:10:00+00:00",
+    37.5,
+    "Test Thermometer",
+    "Apple Health"
+   ]
+  ],
+  "heights": [
+   [
+    "2024-03-09",
+    178.0,
+    "Test Phone",
+    "cm"
+   ],
+   [
+    "2024-03-12",
+    177.8,
+    "Test Phone",
+    "ftin"
+   ]
+  ]
+ },
+ "left": [],
+ "page": {
+  "updated": "2026-11-15T12:05:00+00:00",
+  "tz": "America/Los_Angeles",
+  "last_payload": "2024-03-13T09:00:00+01:00",
+  "source": "apple-health",
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2024-03-09",
+      1200
+     ],
+     [
+      "2024-03-10",
+      700
+     ],
+     [
+      "2024-03-12",
+      300
+     ],
+     [
+      "2024-03-13",
+      50
+     ],
+     [
+      "2026-10-03",
+      900
+     ]
+    ]
+   },
+   {
+    "key": "distance_km",
+    "name": "Distance",
+    "unit": "km",
+    "group": "Activity",
+    "pts": [
+     [
+      "2024-03-09",
+      1.61
+     ]
+    ]
+   },
+   {
+    "key": "active_cal",
+    "name": "Active calories",
+    "unit": "kcal",
+    "group": "Activity",
+    "pts": [
+     [
+      "2024-03-09",
+      350.0
+     ]
+    ]
+   },
+   {
+    "key": "hr_rest",
+    "name": "Resting heart rate",
+    "unit": "bpm",
+    "group": "Heart",
+    "pts": [
+     [
+      "2024-03-09",
+      55.0
+     ]
+    ]
+   },
+   {
+    "key": "hr_avg",
+    "name": "Heart rate, daily average",
+    "unit": "bpm",
+    "group": "Heart",
+    "pts": [
+     [
+      "2024-03-09",
+      80.0
+     ]
+    ]
+   },
+   {
+    "key": "hr_min",
+    "name": "Heart rate, daily low",
+    "unit": "bpm",
+    "group": "Heart",
+    "pts": [
+     [
+      "2024-03-09",
+      60.0
+     ]
+    ]
+   },
+   {
+    "key": "hr_max",
+    "name": "Heart rate, daily high",
+    "unit": "bpm",
+    "group": "Heart",
+    "pts": [
+     [
+      "2024-03-09",
+      100.0
+     ]
+    ]
+   },
+   {
+    "key": "hrv",
+    "name": "HRV (SDNN)",
+    "unit": "ms",
+    "group": "Heart",
+    "pts": [
+     [
+      "2024-03-09",
+      42.5
+     ]
+    ]
+   },
+   {
+    "key": "spo2_avg",
+    "name": "SpO2, daily average",
+    "unit": "%",
+    "group": "Oxygen & breathing",
+    "pts": [
+     [
+      "2024-03-09",
+      96.0
+     ]
+    ]
+   },
+   {
+    "key": "spo2_min",
+    "name": "SpO2, daily low",
+    "unit": "%",
+    "group": "Oxygen & breathing",
+    "pts": [
+     [
+      "2024-03-09",
+      95.0
+     ]
+    ]
+   },
+   {
+    "key": "resp",
+    "name": "Respiratory rate",
+    "unit": "breaths/min",
+    "group": "Oxygen & breathing",
+    "pts": [
+     [
+      "2024-03-09",
+      14.0
+     ]
+    ]
+   },
+   {
+    "key": "sleep_h",
+    "name": "Sleep",
+    "unit": "hours",
+    "group": "Sleep",
+    "pts": [
+     [
+      "2024-03-09",
+      7.33
+     ]
+    ]
+   },
+   {
+    "key": "sleep_deep_min",
+    "name": "Deep sleep",
+    "unit": "min",
+    "group": "Sleep",
+    "pts": [
+     [
+      "2024-03-09",
+      40.0
+     ]
+    ]
+   },
+   {
+    "key": "sleep_rem_min",
+    "name": "REM sleep",
+    "unit": "min",
+    "group": "Sleep",
+    "pts": [
+     [
+      "2024-03-09",
+      100.0
+     ]
+    ]
+   },
+   {
+    "key": "sleep_light_min",
+    "name": "Light sleep",
+    "unit": "min",
+    "group": "Sleep",
+    "pts": [
+     [
+      "2024-03-09",
+      270.0
+     ]
+    ]
+   },
+   {
+    "key": "sleep_awake_min",
+    "name": "Awake during sleep",
+    "unit": "min",
+    "group": "Sleep",
+    "pts": [
+     [
+      "2024-03-09",
+      10.0
+     ]
+    ]
+   },
+   {
+    "key": "weight",
+    "name": "Weight",
+    "unit": "lb",
+    "group": "Body",
+    "pts": [
+     [
+      "2024-03-09",
+      176.37
+     ],
+     [
+      "2024-03-10",
+      175.0
+     ]
+    ],
+    "conv": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   },
+   {
+    "key": "body_fat",
+    "name": "Body fat",
+    "unit": "%",
+    "group": "Body",
+    "pts": [
+     [
+      "2024-03-09",
+      22.0
+     ]
+    ]
+   },
+   {
+    "key": "lean_mass",
+    "name": "Lean mass",
+    "unit": "lb",
+    "group": "Body",
+    "pts": [
+     [
+      "2024-03-09",
+      136.69
+     ]
+    ],
+    "conv": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   },
+   {
+    "key": "bp_sys",
+    "name": "Blood pressure, systolic, daily average",
+    "unit": "mmHg",
+    "group": "Blood pressure",
+    "pts": [
+     [
+      "2024-03-10",
+      128.5
+     ],
+     [
+      "2024-03-11",
+      119.0
+     ]
+    ]
+   },
+   {
+    "key": "bp_dia",
+    "name": "Blood pressure, diastolic, daily average",
+    "unit": "mmHg",
+    "group": "Blood pressure",
+    "pts": [
+     [
+      "2024-03-10",
+      84.5
+     ],
+     [
+      "2024-03-11",
+      78.0
+     ]
+    ]
+   },
+   {
+    "key": "bp_sys_max",
+    "name": "Blood pressure, systolic, daily highest",
+    "unit": "mmHg",
+    "group": "Blood pressure",
+    "pts": [
+     [
+      "2024-03-10",
+      133.0
+     ],
+     [
+      "2024-03-11",
+      119.0
+     ]
+    ]
+   },
+   {
+    "key": "bp_dia_max",
+    "name": "Blood pressure, diastolic, daily highest",
+    "unit": "mmHg",
+    "group": "Blood pressure",
+    "pts": [
+     [
+      "2024-03-10",
+      87.0
+     ],
+     [
+      "2024-03-11",
+      78.0
+     ]
+    ]
+   },
+   {
+    "key": "bp_n",
+    "name": "Blood pressure readings",
+    "unit": "readings",
+    "group": "Blood pressure",
+    "pts": [
+     [
+      "2024-03-10",
+      2
+     ],
+     [
+      "2024-03-11",
+      1
+     ]
+    ]
+   },
+   {
+    "key": "body_temp",
+    "name": "Body temperature, daily average",
+    "unit": "\u00b0C",
+    "group": "Body temperature",
+    "pts": [
+     [
+      "2024-03-09",
+      36.8
+     ],
+     [
+      "2024-03-11",
+      37.5
+     ]
+    ],
+    "conv": {
+     "F": [
+      "\u00b0F",
+      1.8,
+      32
+     ]
+    }
+   },
+   {
+    "key": "body_temp_max",
+    "name": "Body temperature, daily highest",
+    "unit": "\u00b0C",
+    "group": "Body temperature",
+    "pts": [
+     [
+      "2024-03-09",
+      36.8
+     ],
+     [
+      "2024-03-11",
+      37.5
+     ]
+    ],
+    "conv": {
+     "F": [
+      "\u00b0F",
+      1.8,
+      32
+     ]
+    }
+   },
+   {
+    "key": "glucose_meter",
+    "name": "Blood glucose, meter readings",
+    "unit": "mg/dL",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-09T07:30",
+      96.0
+     ],
+     [
+      "2024-03-09T12:45",
+      127.91
+     ]
+    ],
+    "conv": {
+     "si": [
+      "mmol/L",
+      0.055507449099669176,
+      0
+     ]
+    }
+   },
+   {
+    "key": "glucose_avg",
+    "name": "Blood glucose, daily average (CGM)",
+    "unit": "mg/dL",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      121.2
+     ]
+    ],
+    "conv": {
+     "si": [
+      "mmol/L",
+      0.055507449099669176,
+      0
+     ]
+    }
+   },
+   {
+    "key": "glucose_min",
+    "name": "Blood glucose, daily low (CGM)",
+    "unit": "mg/dL",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      52.25
+     ]
+    ],
+    "conv": {
+     "si": [
+      "mmol/L",
+      0.055507449099669176,
+      0
+     ]
+    }
+   },
+   {
+    "key": "glucose_max",
+    "name": "Blood glucose, daily high (CGM)",
+    "unit": "mg/dL",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      190.97
+     ]
+    ],
+    "conv": {
+     "si": [
+      "mmol/L",
+      0.055507449099669176,
+      0
+     ]
+    }
+   },
+   {
+    "key": "glucose_n",
+    "name": "CGM readings",
+    "unit": "readings",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      12
+     ]
+    ]
+   },
+   {
+    "key": "glucose_hours",
+    "name": "CGM hours with readings",
+    "unit": "hours",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      1.0
+     ]
+    ]
+   },
+   {
+    "key": "glucose_lt54",
+    "name": "CGM readings below 54 mg/dL",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      8.3
+     ]
+    ]
+   },
+   {
+    "key": "glucose_lt70",
+    "name": "CGM readings below 70 mg/dL (below 54 included)",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      16.7
+     ]
+    ]
+   },
+   {
+    "key": "glucose_in",
+    "name": "CGM readings 70\u2013180 mg/dL",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      75.0
+     ]
+    ]
+   },
+   {
+    "key": "glucose_gt180",
+    "name": "CGM readings above 180 mg/dL",
+    "unit": "%",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      8.3
+     ]
+    ]
+   },
+   {
+    "key": "glucose_hourly",
+    "name": "CGM readings by hour of the day: how many, and their 5th, 25th, 50th, 75th and 95th percentiles",
+    "unit": "mg/dL",
+    "group": "Glucose",
+    "pts": [
+     [
+      "2024-03-11",
+      [
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       12,
+       59,
+       85,
+       119,
+       161,
+       185,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ]
+     ]
+    ]
+   }
+  ],
+  "exercise": [
+   {
+    "key": "apple-health:workout:1aafd2ef4e5e5788",
+    "start": "2024-03-10T11:00:00+00:00",
+    "end": "2024-03-10T11:32:00+00:00",
+    "name": "Running",
+    "kind": "running",
+    "minutes": 32
+   },
+   {
+    "key": "apple-health:workout:4694f309f831d2ec",
+    "start": "2024-03-13T01:00:00+00:00",
+    "end": "2024-03-13T01:45:00+00:00",
+    "name": "Traditional strength training",
+    "kind": "traditional_strength_training",
+    "minutes": 45
+   }
+  ],
+  "ecg": [
+   {
+    "key": "ecg:682f8a18a654dde3",
+    "type": "ecg",
+    "start": "2026-09-12T12:15:04+00:00",
+    "end": "2026-09-12T12:15:34+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Sinus Rhythm",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   },
+   {
+    "key": "rhythm:97ca81145b6acb4a",
+    "type": "irregular_rhythm",
+    "start": "2026-10-03T03:05:00+00:00",
+    "end": "2026-10-03T05:15:00+00:00",
+    "device": "Fictional Watch",
+    "via": "Apple Health export"
+   },
+   {
+    "key": "ecg:3e85faa9065d3ef6",
+    "type": "ecg",
+    "start": "2026-10-04T01:40:31+00:00",
+    "end": "2026-10-04T01:41:01+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Atrial Fibrillation",
+    "symptoms": "Rapid, pounding, or fluttering heartbeat",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   },
+   {
+    "key": "rhythm:1aec89989193118b",
+    "type": "irregular_rhythm",
+    "start": "2026-10-19T07:30:00+00:00",
+    "end": "2026-10-19T09:10:00+00:00",
+    "device": "Fictional Watch",
+    "via": "Apple Health export"
+   },
+   {
+    "key": "ecg:aab3d14a0dc433ad",
+    "type": "ecg",
+    "start": "2026-10-20T11:02:50+00:00",
+    "end": "2026-10-20T11:03:20+00:00",
+    "rate": 512,
+    "samples": 15360,
+    "unit": "\u00b5V",
+    "classification": "Inconclusive",
+    "software": "2.0",
+    "device": "Watch7,4",
+    "lead": "Lead I",
+    "via": "Apple Health export",
+    "wave": true
+   }
+  ],
+  "bp_readings": [
+   [
+    "2024-03-10T12:00:00+00:00",
+    124,
+    82,
+    64,
+    "Test Cuff",
+    "Apple Health"
+   ],
+   [
+    "2024-03-11T00:30:00+00:00",
+    133,
+    87,
+    null,
+    "Test Cuff",
+    "Apple Health"
+   ],
+   [
+    "2024-03-11T11:30:00+00:00",
+    119,
+    78,
+    null,
+    "Other Cuff App",
+    "Apple Health"
+   ]
+  ],
+  "temp_readings": [
+   [
+    "2024-03-09T12:05:00+00:00",
+    36.8,
+    "Test Thermometer",
+    "Apple Health"
+   ],
+   [
+    "2024-03-11T11:10:00+00:00",
+    37.5,
+    "Test Thermometer",
+    "Apple Health"
+   ]
+  ],
+  "heights": [
+   [
+    "2024-03-09",
+    178.0,
+    "Test Phone",
+    "cm"
+   ],
+   [
+    "2024-03-12",
+    177.8,
+    "Test Phone",
+    "ftin"
+   ]
+  ],
+  "hrZones": {
+   "basis": "age",
+   "maxHr": null,
+   "workouts": false
+  }
+ },
+ "cycle": {
+  "status": {
+   "on": false,
+   "can_change": true,
+   "since": null,
+   "ready": false,
+   "deletion": null,
+   "spans": [],
+   "marks": [],
+   "count": 0,
+   "updated": null
+  },
+  "summary": [],
+  "export": null
+ },
+ "tables": "e389f3c7b243c0a98077021fe5568d90775b6be2a3140499703ac8f850f58b5d",
+ "growth": {
+  "rows": [
+   {
+    "day": "2024-03-09",
+    "measure": "weight",
+    "value": 80.00008629690001,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2024-03-10",
+    "measure": "weight",
+    "value": 79.37866475,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2025-03-04",
+    "measure": "weight",
+    "value": 80.013694068,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-01-05",
+    "measure": "height",
+    "value": 168,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-02-14",
+    "measure": "bmi",
+    "value": 26.11563213045635,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-02-14",
+    "measure": "weight",
+    "value": 73.708760125,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-02",
+    "measure": "bmi",
+    "value": 24.122808509424605,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-02",
+    "measure": "weight",
+    "value": 68.084214737,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-08",
+    "measure": "bmi",
+    "value": 25.729924332837303,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-08",
+    "measure": "weight",
+    "value": 72.620138437,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-04-01",
+    "measure": "bmi",
+    "value": 23.913883452380958,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-04-01",
+    "measure": "weight",
+    "value": 67.494544656,
+    "age": null,
+    "pct": null,
+    "text": ""
+   }
+  ],
+  "bmi": {
+   "lead": [
+    "4 BMIs from the weights and heights \u00b7 latest 23.9 kg/m\u00b2"
+   ],
+   "cols": [
+    [
+     "Date",
+     "day",
+     70
+    ],
+    [
+     "Measure",
+     "text",
+     50
+    ],
+    [
+     "Value",
+     "text",
+     70
+    ],
+    [
+     "Percentile",
+     "text",
+     70
+    ],
+    [
+     "From",
+     "text",
+     null
+    ]
+   ],
+   "rows": [
+    [
+     "2026-04-01",
+     "BMI",
+     "23.9 kg/m\u00b2",
+     "",
+     "weight 148.8 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+    ],
+    [
+     "2026-03-08",
+     "BMI",
+     "25.7 kg/m\u00b2",
+     "",
+     "weight 160.1 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+    ],
+    [
+     "2026-03-02",
+     "BMI",
+     "24.1 kg/m\u00b2",
+     "",
+     "weight 150.1 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+    ],
+    [
+     "2026-02-14",
+     "BMI",
+     "26.1 kg/m\u00b2",
+     "",
+     "weight 162.5 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+    ]
+   ],
+   "total": 4,
+   "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+   "empty": "No weights with a height in this period.",
+   "history": false,
+   "of": "measurements"
+  }
+ },
+ "without tables": {
+  "rows": [
+   {
+    "day": "2024-03-09",
+    "measure": "weight",
+    "value": 80.00008629690001,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2024-03-10",
+    "measure": "weight",
+    "value": 79.37866475,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2025-03-04",
+    "measure": "weight",
+    "value": 80.013694068,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-01-05",
+    "measure": "height",
+    "value": 168,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-02-14",
+    "measure": "bmi",
+    "value": 26.11563213045635,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-02-14",
+    "measure": "weight",
+    "value": 73.708760125,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-02",
+    "measure": "bmi",
+    "value": 24.122808509424605,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-02",
+    "measure": "weight",
+    "value": 68.084214737,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-08",
+    "measure": "bmi",
+    "value": 25.729924332837303,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-03-08",
+    "measure": "weight",
+    "value": 72.620138437,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-04-01",
+    "measure": "bmi",
+    "value": 23.913883452380958,
+    "age": null,
+    "pct": null,
+    "text": ""
+   },
+   {
+    "day": "2026-04-01",
+    "measure": "weight",
+    "value": 67.494544656,
+    "age": null,
+    "pct": null,
+    "text": ""
+   }
+  ],
+  "bmi": {
+   "lead": [
+    "4 BMIs from the weights and heights \u00b7 latest 23.9 kg/m\u00b2"
+   ],
+   "cols": [
+    [
+     "Date",
+     "day",
+     70
+    ],
+    [
+     "Measure",
+     "text",
+     50
+    ],
+    [
+     "Value",
+     "text",
+     70
+    ],
+    [
+     "Percentile",
+     "text",
+     70
+    ],
+    [
+     "From",
+     "text",
+     null
+    ]
+   ],
+   "rows": [
+    [
+     "2026-04-01",
+     "BMI",
+     "23.9 kg/m\u00b2",
+     "",
+     "weight 148.8 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+    ],
+    [
+     "2026-03-08",
+     "BMI",
+     "25.7 kg/m\u00b2",
+     "",
+     "weight 160.1 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+    ],
+    [
+     "2026-03-02",
+     "BMI",
+     "24.1 kg/m\u00b2",
+     "",
+     "weight 150.1 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+    ],
+    [
+     "2026-02-14",
+     "BMI",
+     "26.1 kg/m\u00b2",
+     "",
+     "weight 162.5 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+    ]
+   ],
+   "total": 4,
+   "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+   "empty": "No weights with a height in this period.",
+   "history": false,
+   "of": "measurements"
+  }
+ }
+}

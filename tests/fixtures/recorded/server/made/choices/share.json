@@ -1,0 +1,7255 @@
+{
+ "made": {
+  "whole": {
+   "profile": "Fictional",
+   "expires": 1794830880,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-04-10T12:00:00",
+     "kind": "visit",
+     "title": "Hospital visit",
+     "end": null,
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-03-16T12:00:00",
+     "kind": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "end": null,
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-03-09T01:15:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-03-11T16:00:00",
+     "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Medical Center \u00b7 Willowbrook Health System"
+    },
+    {
+     "t": "2026-03-08T00:00:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Willowbrook Health System",
+     "end": "2026-03-11T23:59:00",
+     "sub": "Willowbrook Medical Center \u00b7 3 nights"
+    },
+    {
+     "t": "2026-03-02T12:00:00",
+     "kind": "visit",
+     "title": "Doctor visit",
+     "end": null,
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-02-14T13:30:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-02-14T14:15:00",
+     "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Hematology Clinic \u00b7 Willowbrook Health System"
+    },
+    {
+     "t": "2025-06-11T02:40:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Riverside General Hospital",
+     "end": "2025-06-13T19:10:00",
+     "sub": "Riverside General Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2025-03-04T15:30:00",
+     "kind": "visit",
+     "title": "Office visit",
+     "end": "2025-03-04T16:00:00",
+     "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [
+    {
+     "t": "2026-03-10T18:00:00",
+     "kind": "procedure",
+     "title": "Bone marrow biopsy"
+    },
+    {
+     "t": "2026-02-14T16:20:00",
+     "kind": "imaging",
+     "title": "XR Chest 2 Views"
+    },
+    {
+     "t": "2025-06-11T13:00:00",
+     "kind": "imaging",
+     "title": "XR chest 2 views"
+    }
+   ],
+   "medications": [
+    {
+     "name": "Atorvastatin 20 mg tablet",
+     "instructions": "Take 1 tablet by mouth daily",
+     "since": "2025-03-04",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Dexamethasone 4 mg tablet",
+     "instructions": "Take 2 tablets by mouth the day after infusion",
+     "since": "2026-03-16",
+     "until": "2026-03-16",
+     "status": "Completed"
+    },
+    {
+     "name": "Ondansetron 8 mg tablet",
+     "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+     "since": "2026-03-02",
+     "until": null,
+     "status": "Active"
+    }
+   ],
+   "results": [
+    {
+     "name": "ALT",
+     "label": "ALT",
+     "panel": "Hepatic Function Panel",
+     "unit": "U/L",
+     "results": [
+      {
+       "t": "2026-04-12T12:00:00",
+       "value": "88",
+       "v": 88,
+       "range": "7\u201335",
+       "lo": 7,
+       "hi": 35,
+       "flag": "High",
+       "critical": true
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "76",
+       "v": 76,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:35:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "118",
+       "v": 118,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:35:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "BMI",
+     "label": "BMI",
+     "panel": "Vitals",
+     "unit": "kg/m\u00b2",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "24.8",
+       "v": 24.8,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Cellularity",
+     "label": "Cellularity",
+     "panel": "Bone marrow biopsy",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-10T18:00:00",
+       "value": "40%"
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2025-03-04T15:50:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Creatinine",
+     "label": "Creatinine",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "0.9",
+       "v": 0.9,
+       "range": "0.6\u20131.1",
+       "lo": 0.6,
+       "hi": 1.1,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "CRP",
+     "label": "CRP",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "<0.5",
+       "v": 0.5,
+       "range": "< 1",
+       "lo": null,
+       "hi": 1.0,
+       "flag": null,
+       "edge": "<"
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "99",
+       "v": 99,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "105",
+       "v": 105,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+     "label": "Glucose (Lakeshore Oncology Associates)",
+     "panel": "Manual Differential",
+     "unit": "mmol/L",
+     "results": [
+      {
+       "t": "2026-04-01T12:45:00",
+       "offset": "UTC",
+       "value": "5.8",
+       "v": 5.8,
+       "range": "3.9\u20135.5",
+       "lo": 3.9,
+       "hi": 5.5,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "65",
+       "v": 65.0,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hematocrit",
+     "label": "Hematocrit",
+     "panel": "CBC with Differential",
+     "unit": "%",
+     "results": [
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "34.0",
+       "v": 34.0,
+       "range": "36\u201346",
+       "lo": 36,
+       "hi": 46,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC with Differential",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-04-01T12:45:00",
+       "offset": "UTC",
+       "value": "12.4",
+       "v": 12.4,
+       "range": "12\u201316",
+       "lo": 12,
+       "hi": 16,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "12\u201316",
+       "lo": 12,
+       "hi": 16,
+       "flag": "Low"
+      },
+      {
+       "t": "2026-02-14T13:45:00",
+       "offset": "UTC",
+       "value": "13.1",
+       "v": 13.1,
+       "range": "12\u201316",
+       "lo": 12,
+       "hi": 16,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "12.1",
+       "v": 12.1,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "LDL Cholesterol",
+     "label": "LDL cholesterol",
+     "panel": "Lipids",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "162",
+       "v": 162,
+       "range": "< 130",
+       "lo": null,
+       "hi": 130,
+       "flag": "High",
+       "edge": "<"
+      }
+     ]
+    },
+    {
+     "name": "Made-up enzyme",
+     "label": "Made-up enzyme",
+     "panel": "",
+     "unit": "U/L",
+     "results": [
+      {
+       "t": "2026-09-20T08:00:00",
+       "offset": "UTC",
+       "value": "31.0",
+       "v": 31.0,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null,
+       "reported": "31 Units/L"
+      },
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "30",
+       "v": 30,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up hidden test",
+     "label": "Made-up hidden test",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "7",
+       "v": 7,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 1",
+     "label": "Made-up test 1",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "1",
+       "v": 1,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 10",
+     "label": "Made-up test 10",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "10",
+       "v": 10,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 11",
+     "label": "Made-up test 11",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "11",
+       "v": 11,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 12",
+     "label": "Made-up test 12",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "12",
+       "v": 12,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 13",
+     "label": "Made-up test 13",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "13",
+       "v": 13,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 14",
+     "label": "Made-up test 14",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "14",
+       "v": 14,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 15",
+     "label": "Made-up test 15",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "15",
+       "v": 15,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 16",
+     "label": "Made-up test 16",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "16",
+       "v": 16,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 17",
+     "label": "Made-up test 17",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "17",
+       "v": 17,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 18",
+     "label": "Made-up test 18",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "18",
+       "v": 18,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 19",
+     "label": "Made-up test 19",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "19",
+       "v": 19,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 2",
+     "label": "Made-up test 2",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "2",
+       "v": 2,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 20",
+     "label": "Made-up test 20",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "20",
+       "v": 20,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 21",
+     "label": "Made-up test 21",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "21",
+       "v": 21,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 22",
+     "label": "Made-up test 22",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "22",
+       "v": 22,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 23",
+     "label": "Made-up test 23",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "23",
+       "v": 23,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 24",
+     "label": "Made-up test 24",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "24",
+       "v": 24,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 25",
+     "label": "Made-up test 25",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "25",
+       "v": 25,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 26",
+     "label": "Made-up test 26",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "26",
+       "v": 26,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 27",
+     "label": "Made-up test 27",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "27",
+       "v": 27,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 28",
+     "label": "Made-up test 28",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "28",
+       "v": 28,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 29",
+     "label": "Made-up test 29",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "29",
+       "v": 29,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 3",
+     "label": "Made-up test 3",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "3",
+       "v": 3,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 30",
+     "label": "Made-up test 30",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "30",
+       "v": 30,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 31",
+     "label": "Made-up test 31",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "31",
+       "v": 31,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 32",
+     "label": "Made-up test 32",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "32",
+       "v": 32,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 33",
+     "label": "Made-up test 33",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "33",
+       "v": 33,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 34",
+     "label": "Made-up test 34",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "34",
+       "v": 34,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 35",
+     "label": "Made-up test 35",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "35",
+       "v": 35,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 36",
+     "label": "Made-up test 36",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "36",
+       "v": 36,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 37",
+     "label": "Made-up test 37",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "37",
+       "v": 37,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 38",
+     "label": "Made-up test 38",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "38",
+       "v": 38,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 39",
+     "label": "Made-up test 39",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "39",
+       "v": 39,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 4",
+     "label": "Made-up test 4",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "4",
+       "v": 4,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 40",
+     "label": "Made-up test 40",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "40",
+       "v": 40,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 5",
+     "label": "Made-up test 5",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "5",
+       "v": 5,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 6",
+     "label": "Made-up test 6",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "6",
+       "v": 6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 7",
+     "label": "Made-up test 7",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "7",
+       "v": 7,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 8",
+     "label": "Made-up test 8",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "8",
+       "v": 8,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 9",
+     "label": "Made-up test 9",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "9",
+       "v": 9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC with Differential",
+     "unit": "x10E3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "210",
+       "v": 210,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC with Differential",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Potassium, Blood",
+     "label": "Potassium",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mmol/L",
+     "results": [
+      {
+       "t": "2026-03-09T10:30:00",
+       "offset": "UTC",
+       "value": "3.4",
+       "v": 3.4,
+       "range": "3.5\u20135.1",
+       "lo": 3.5,
+       "hi": 5.1,
+       "flag": "Low"
+      },
+      {
+       "t": "2026-03-09T10:30:00",
+       "offset": "UTC",
+       "value": "3.6",
+       "v": 3.6,
+       "range": "3.5\u20135.1",
+       "lo": 3.5,
+       "hi": 5.1,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "4.1",
+       "v": 4.1,
+       "range": "3.5\u20135.1",
+       "lo": 3.5,
+       "hi": 5.1,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Sodium, Blood",
+     "label": "Sodium",
+     "panel": "CBC w/ diff",
+     "unit": "mmol/L",
+     "results": [
+      {
+       "t": "2026-03-09T10:30:00",
+       "offset": "UTC",
+       "value": "132",
+       "v": 132,
+       "range": "135\u2013145",
+       "lo": 135,
+       "hi": 145,
+       "flag": "Low"
+      },
+      {
+       "t": "2026-02-14T13:45:00",
+       "offset": "UTC",
+       "value": "141",
+       "v": 141,
+       "range": "135\u2013145",
+       "lo": 135,
+       "hi": 145,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Urine color",
+     "label": "Urine color",
+     "panel": "Lab panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T14:40:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC with Differential",
+     "unit": "x10E3/uL",
+     "results": [
+      {
+       "t": "2026-04-01T12:45:00",
+       "offset": "UTC",
+       "value": "5.2",
+       "v": 5.2,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "6.1",
+       "v": 6.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      },
+      {
+       "t": "2026-02-14T13:45:00",
+       "offset": "UTC",
+       "value": "11.8",
+       "v": 11.8,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": "High"
+      }
+     ]
+    }
+   ],
+   "appointments": [
+    {
+     "t": "2027-01-12T15:30:00",
+     "title": "Made-up eye exam",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    {
+     "t": "2036-12-05",
+     "title": "Nurse visit",
+     "who": "Jordan Pike, RN",
+     "where": "Lakeshore Oncology - Main"
+    },
+    {
+     "t": "2099-01-15T16:00:00",
+     "offset": "UTC",
+     "title": "Follow-up visit",
+     "who": "Dr. Casey Rivera",
+     "where": "Maple Grove Clinic"
+    }
+   ],
+   "journal": [],
+   "costs": [
+    {
+     "t": "2026-08-20",
+     "title": "Biopsy of skin, single lesion",
+     "provider": "Northfield Surgical Group",
+     "billed": 1260.0,
+     "paid": 1008.0,
+     "owe": 252.0
+    },
+    {
+     "t": "2026-07-14",
+     "title": "Metformin Hcl Er 500 Mg Tablet",
+     "provider": "",
+     "billed": 22.4,
+     "paid": 17.4,
+     "owe": 5.0
+    },
+    {
+     "t": "2026-06-24",
+     "title": "Therapeutic exercises",
+     "provider": "Harbor Physical Therapy",
+     "billed": 640.0,
+     "paid": 0.0,
+     "owe": 0.0
+    },
+    {
+     "t": "2026-05-19",
+     "title": "Ct scan",
+     "provider": "Maple Grove Medical Center",
+     "billed": 4875.2,
+     "paid": 2210.04,
+     "owe": 300.0
+    },
+    {
+     "t": "2026-04-11",
+     "title": "Office visit, established patient",
+     "provider": "Dr. Avery Lin",
+     "billed": 310.0,
+     "paid": 188.62,
+     "owe": 35.0
+    }
+   ],
+   "home_bp": {
+    "lead": [
+     "3 readings \u00b7 average 125/82 mmHg \u00b7 highest systolic 133, highest diastolic 87"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:30",
+      "119/78",
+      "",
+      "Other Cuff App (Apple Health)"
+     ],
+     [
+      "2024-03-10T17:30",
+      "133/87",
+      "",
+      "Test Cuff (Apple Health)"
+     ],
+     [
+      "2024-03-10T05:00",
+      "124/82",
+      "64",
+      "Test Cuff (Apple Health)"
+     ]
+    ],
+    "total": 3,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [
+     "1 CGM day \u00b7 average 6.7 mmol/L \u00b7 time in the standard ranges: 75% 3.9\u201310.0, 17% below 3.9 (8.3% below 3.0), 8.3% above 10.0",
+     "2 meter readings \u00b7 average 6.2 mmol/L \u00b7 lowest 5.3, highest 7.1"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      86
+     ],
+     [
+      "Low\u2013high (mmol/L)",
+      "text",
+      86
+     ],
+     [
+      "Average",
+      "text",
+      46
+     ],
+     [
+      "3.9\u201310.0",
+      "text",
+      56
+     ],
+     [
+      "Below 3.9",
+      "text",
+      56
+     ],
+     [
+      "Below 3.0",
+      "text",
+      56
+     ],
+     [
+      "Above 10.0",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11",
+      "CGM: 12 in 1 h",
+      "2.9\u201310.6",
+      "6.7",
+      "75%",
+      "17%",
+      "8.3%",
+      "8.3%"
+     ],
+     [
+      "2024-03-09",
+      "Meter: 2",
+      "5.3\u20137.1",
+      "6.2",
+      "",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "total": 2,
+    "note": "Time in ranges: the share of the day's CGM readings in the standard published ranges for CGM (3.9\u201310.0 mmol/L, with below 3.9 and below 3.0 counted apart; the international consensus of 2019). Not advice, and not anyone's own targets. Sent by a phone app or typed in at home, as the meter or monitor measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "days and readings"
+   },
+   "temperature": {
+    "lead": [
+     "2 readings \u00b7 average 37.1 \u00b0C \u00b7 highest 37.5 \u00b0C"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:10",
+      "37.5",
+      "Test Thermometer (Apple Health)"
+     ],
+     [
+      "2024-03-09T04:05",
+      "36.8",
+      "Test Thermometer (Apple Health)"
+     ]
+    ],
+    "total": 2,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [
+     "1 day \u00b7 average 96% \u00b7 lowest 95%"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "96",
+      "95"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [
+     "1 day \u00b7 average 14 breaths/min"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate (breaths/min)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "14"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2025-10-01",
+      "Influenza vaccine",
+      "",
+      ""
+     ]
+    ],
+    "total": 1,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-10-20",
+      "ECG: Inconclusive",
+      "Watch7,4"
+     ],
+     [
+      "2026-10-19",
+      "Irregular rhythm notification",
+      "Fictional Watch"
+     ],
+     [
+      "2026-10-03",
+      "ECG: Atrial Fibrillation",
+      "Watch7,4"
+     ],
+     [
+      "2026-10-02",
+      "Irregular rhythm notification",
+      "Fictional Watch"
+     ],
+     [
+      "2026-09-12",
+      "ECG: Sinus Rhythm",
+      "Watch7,4"
+     ]
+    ],
+    "total": 5,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [
+     "4 BMIs from the weights and heights \u00b7 latest 23.9 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-04-01",
+      "BMI",
+      "23.9 kg/m\u00b2",
+      "",
+      "weight 148.8 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+     ],
+     [
+      "2026-03-08",
+      "BMI",
+      "25.7 kg/m\u00b2",
+      "",
+      "weight 160.1 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+     ],
+     [
+      "2026-03-02",
+      "BMI",
+      "24.1 kg/m\u00b2",
+      "",
+      "weight 150.1 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+     ],
+     [
+      "2026-02-14",
+      "BMI",
+      "26.1 kg/m\u00b2",
+      "",
+      "weight 162.5 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+     ]
+    ],
+    "total": 4,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [],
+   "about": {
+    "birthDate": "1980-02-29",
+    "sex": "Female",
+    "heights": [
+     {
+      "date": "2026-01-05",
+      "cm": 168,
+      "text": "168 cm (5 ft 6.1 in)"
+     }
+    ]
+   },
+   "cut": {}
+  },
+  "without insurance": {
+   "profile": "Fictional",
+   "expires": 1794830880,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-04-10T12:00:00",
+     "kind": "visit",
+     "title": "Hospital visit",
+     "end": null,
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-03-16T12:00:00",
+     "kind": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "end": null,
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-03-09T01:15:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-03-11T16:00:00",
+     "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Medical Center \u00b7 Willowbrook Health System"
+    },
+    {
+     "t": "2026-03-08T00:00:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Willowbrook Health System",
+     "end": "2026-03-11T23:59:00",
+     "sub": "Willowbrook Medical Center \u00b7 3 nights"
+    },
+    {
+     "t": "2026-03-02T12:00:00",
+     "kind": "visit",
+     "title": "Doctor visit",
+     "end": null,
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-02-14T13:30:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-02-14T14:15:00",
+     "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Hematology Clinic \u00b7 Willowbrook Health System"
+    },
+    {
+     "t": "2025-06-11T02:40:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Riverside General Hospital",
+     "end": "2025-06-13T19:10:00",
+     "sub": "Riverside General Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2025-03-04T15:30:00",
+     "kind": "visit",
+     "title": "Office visit",
+     "end": "2025-03-04T16:00:00",
+     "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [
+    {
+     "t": "2026-03-10T18:00:00",
+     "kind": "procedure",
+     "title": "Bone marrow biopsy"
+    },
+    {
+     "t": "2026-02-14T16:20:00",
+     "kind": "imaging",
+     "title": "XR Chest 2 Views"
+    },
+    {
+     "t": "2025-06-11T13:00:00",
+     "kind": "imaging",
+     "title": "XR chest 2 views"
+    }
+   ],
+   "medications": [
+    {
+     "name": "Atorvastatin 20 mg tablet",
+     "instructions": "Take 1 tablet by mouth daily",
+     "since": "2025-03-04",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Dexamethasone 4 mg tablet",
+     "instructions": "Take 2 tablets by mouth the day after infusion",
+     "since": "2026-03-16",
+     "until": "2026-03-16",
+     "status": "Completed"
+    },
+    {
+     "name": "Ondansetron 8 mg tablet",
+     "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+     "since": "2026-03-02",
+     "until": null,
+     "status": "Active"
+    }
+   ],
+   "results": [
+    {
+     "name": "ALT",
+     "label": "ALT",
+     "panel": "Hepatic Function Panel",
+     "unit": "U/L",
+     "results": [
+      {
+       "t": "2026-04-12T12:00:00",
+       "value": "88",
+       "v": 88,
+       "range": "7\u201335",
+       "lo": 7,
+       "hi": 35,
+       "flag": "High",
+       "critical": true
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "76",
+       "v": 76,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:35:00",
+       "offset": "UTC",
+       "value": "82",
+       "v": 82,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "118",
+       "v": 118,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:35:00",
+       "offset": "UTC",
+       "value": "128",
+       "v": 128,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "BMI",
+     "label": "BMI",
+     "panel": "Vitals",
+     "unit": "kg/m\u00b2",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "24.8",
+       "v": 24.8,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Cellularity",
+     "label": "Cellularity",
+     "panel": "Bone marrow biopsy",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-10T18:00:00",
+       "value": "40%"
+      }
+     ]
+    },
+    {
+     "name": "Color of Urine",
+     "label": "Color of Urine",
+     "panel": "",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2025-03-04T15:50:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "Creatinine",
+     "label": "Creatinine",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "0.9",
+       "v": 0.9,
+       "range": "0.6\u20131.1",
+       "lo": 0.6,
+       "hi": 1.1,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "CRP",
+     "label": "CRP",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "<0.5",
+       "v": 0.5,
+       "range": "< 1",
+       "lo": null,
+       "hi": 1.0,
+       "flag": null,
+       "edge": "<"
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "99",
+       "v": 99,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "105",
+       "v": 105,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+     "label": "Glucose (Lakeshore Oncology Associates)",
+     "panel": "Manual Differential",
+     "unit": "mmol/L",
+     "results": [
+      {
+       "t": "2026-04-01T12:45:00",
+       "offset": "UTC",
+       "value": "5.8",
+       "v": 5.8,
+       "range": "3.9\u20135.5",
+       "lo": 3.9,
+       "hi": 5.5,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "65",
+       "v": 65.0,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hematocrit",
+     "label": "Hematocrit",
+     "panel": "CBC with Differential",
+     "unit": "%",
+     "results": [
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "34.0",
+       "v": 34.0,
+       "range": "36\u201346",
+       "lo": 36,
+       "hi": 46,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC with Differential",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-04-01T12:45:00",
+       "offset": "UTC",
+       "value": "12.4",
+       "v": 12.4,
+       "range": "12\u201316",
+       "lo": 12,
+       "hi": 16,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "12\u201316",
+       "lo": 12,
+       "hi": 16,
+       "flag": "Low"
+      },
+      {
+       "t": "2026-02-14T13:45:00",
+       "offset": "UTC",
+       "value": "13.1",
+       "v": 13.1,
+       "range": "12\u201316",
+       "lo": 12,
+       "hi": 16,
+       "flag": null
+      },
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "12.1",
+       "v": 12.1,
+       "range": "13.5\u201317.5",
+       "lo": 13.5,
+       "hi": 17.5,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "LDL Cholesterol",
+     "label": "LDL cholesterol",
+     "panel": "Lipids",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "162",
+       "v": 162,
+       "range": "< 130",
+       "lo": null,
+       "hi": 130,
+       "flag": "High",
+       "edge": "<"
+      }
+     ]
+    },
+    {
+     "name": "Made-up enzyme",
+     "label": "Made-up enzyme",
+     "panel": "",
+     "unit": "U/L",
+     "results": [
+      {
+       "t": "2026-09-20T08:00:00",
+       "offset": "UTC",
+       "value": "31.0",
+       "v": 31.0,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null,
+       "reported": "31 Units/L"
+      },
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "30",
+       "v": 30,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up hidden test",
+     "label": "Made-up hidden test",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "7",
+       "v": 7,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 1",
+     "label": "Made-up test 1",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "1",
+       "v": 1,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 10",
+     "label": "Made-up test 10",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "10",
+       "v": 10,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 11",
+     "label": "Made-up test 11",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "11",
+       "v": 11,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 12",
+     "label": "Made-up test 12",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "12",
+       "v": 12,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 13",
+     "label": "Made-up test 13",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "13",
+       "v": 13,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 14",
+     "label": "Made-up test 14",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "14",
+       "v": 14,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 15",
+     "label": "Made-up test 15",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "15",
+       "v": 15,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 16",
+     "label": "Made-up test 16",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "16",
+       "v": 16,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 17",
+     "label": "Made-up test 17",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "17",
+       "v": 17,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 18",
+     "label": "Made-up test 18",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "18",
+       "v": 18,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 19",
+     "label": "Made-up test 19",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "19",
+       "v": 19,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 2",
+     "label": "Made-up test 2",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "2",
+       "v": 2,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 20",
+     "label": "Made-up test 20",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "20",
+       "v": 20,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 21",
+     "label": "Made-up test 21",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "21",
+       "v": 21,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 22",
+     "label": "Made-up test 22",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "22",
+       "v": 22,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 23",
+     "label": "Made-up test 23",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "23",
+       "v": 23,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 24",
+     "label": "Made-up test 24",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "24",
+       "v": 24,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 25",
+     "label": "Made-up test 25",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "25",
+       "v": 25,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 26",
+     "label": "Made-up test 26",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "26",
+       "v": 26,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 27",
+     "label": "Made-up test 27",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "27",
+       "v": 27,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 28",
+     "label": "Made-up test 28",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "28",
+       "v": 28,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 29",
+     "label": "Made-up test 29",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "29",
+       "v": 29,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 3",
+     "label": "Made-up test 3",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "3",
+       "v": 3,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 30",
+     "label": "Made-up test 30",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "30",
+       "v": 30,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 31",
+     "label": "Made-up test 31",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "31",
+       "v": 31,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 32",
+     "label": "Made-up test 32",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "32",
+       "v": 32,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 33",
+     "label": "Made-up test 33",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "33",
+       "v": 33,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 34",
+     "label": "Made-up test 34",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "34",
+       "v": 34,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 35",
+     "label": "Made-up test 35",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "35",
+       "v": 35,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 36",
+     "label": "Made-up test 36",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "36",
+       "v": 36,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 37",
+     "label": "Made-up test 37",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "37",
+       "v": 37,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 38",
+     "label": "Made-up test 38",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "38",
+       "v": 38,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 39",
+     "label": "Made-up test 39",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "39",
+       "v": 39,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 4",
+     "label": "Made-up test 4",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "4",
+       "v": 4,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 40",
+     "label": "Made-up test 40",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "40",
+       "v": 40,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 5",
+     "label": "Made-up test 5",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "5",
+       "v": 5,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 6",
+     "label": "Made-up test 6",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "6",
+       "v": 6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 7",
+     "label": "Made-up test 7",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "7",
+       "v": 7,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 8",
+     "label": "Made-up test 8",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "8",
+       "v": 8,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 9",
+     "label": "Made-up test 9",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "9",
+       "v": 9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC with Differential",
+     "unit": "x10E3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "210",
+       "v": 210,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC with Differential",
+     "unit": "10*3/uL",
+     "results": [
+      {
+       "t": "2025-03-04T15:45:00",
+       "offset": "UTC",
+       "value": "455",
+       "v": 455,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Potassium, Blood",
+     "label": "Potassium",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mmol/L",
+     "results": [
+      {
+       "t": "2026-03-09T10:30:00",
+       "offset": "UTC",
+       "value": "3.4",
+       "v": 3.4,
+       "range": "3.5\u20135.1",
+       "lo": 3.5,
+       "hi": 5.1,
+       "flag": "Low"
+      },
+      {
+       "t": "2026-03-09T10:30:00",
+       "offset": "UTC",
+       "value": "3.6",
+       "v": 3.6,
+       "range": "3.5\u20135.1",
+       "lo": 3.5,
+       "hi": 5.1,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "4.1",
+       "v": 4.1,
+       "range": "3.5\u20135.1",
+       "lo": 3.5,
+       "hi": 5.1,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Sodium, Blood",
+     "label": "Sodium",
+     "panel": "CBC w/ diff",
+     "unit": "mmol/L",
+     "results": [
+      {
+       "t": "2026-03-09T10:30:00",
+       "offset": "UTC",
+       "value": "132",
+       "v": 132,
+       "range": "135\u2013145",
+       "lo": 135,
+       "hi": 145,
+       "flag": "Low"
+      },
+      {
+       "t": "2026-02-14T13:45:00",
+       "offset": "UTC",
+       "value": "141",
+       "v": 141,
+       "range": "135\u2013145",
+       "lo": 135,
+       "hi": 145,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Urine color",
+     "label": "Urine color",
+     "panel": "Lab panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T14:40:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC with Differential",
+     "unit": "x10E3/uL",
+     "results": [
+      {
+       "t": "2026-04-01T12:45:00",
+       "offset": "UTC",
+       "value": "5.2",
+       "v": 5.2,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "6.1",
+       "v": 6.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      },
+      {
+       "t": "2026-02-14T13:45:00",
+       "offset": "UTC",
+       "value": "11.8",
+       "v": 11.8,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": "High"
+      }
+     ]
+    }
+   ],
+   "appointments": [
+    {
+     "t": "2027-01-12T15:30:00",
+     "title": "Made-up eye exam",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    {
+     "t": "2036-12-05",
+     "title": "Nurse visit",
+     "who": "Jordan Pike, RN",
+     "where": "Lakeshore Oncology - Main"
+    },
+    {
+     "t": "2099-01-15T16:00:00",
+     "offset": "UTC",
+     "title": "Follow-up visit",
+     "who": "Dr. Casey Rivera",
+     "where": "Maple Grove Clinic"
+    }
+   ],
+   "journal": [],
+   "costs": [
+    {
+     "t": "2026-08-20",
+     "title": "Biopsy of skin, single lesion",
+     "provider": "Northfield Surgical Group",
+     "billed": 1260.0,
+     "paid": 1008.0,
+     "owe": 252.0
+    },
+    {
+     "t": "2026-07-14",
+     "title": "Metformin Hcl Er 500 Mg Tablet",
+     "provider": "",
+     "billed": 22.4,
+     "paid": 17.4,
+     "owe": 5.0
+    },
+    {
+     "t": "2026-06-24",
+     "title": "Therapeutic exercises",
+     "provider": "Harbor Physical Therapy",
+     "billed": 640.0,
+     "paid": 0.0,
+     "owe": 0.0
+    },
+    {
+     "t": "2026-05-19",
+     "title": "Ct scan",
+     "provider": "Maple Grove Medical Center",
+     "billed": 4875.2,
+     "paid": 2210.04,
+     "owe": 300.0
+    },
+    {
+     "t": "2026-04-11",
+     "title": "Office visit, established patient",
+     "provider": "Dr. Avery Lin",
+     "billed": 310.0,
+     "paid": 188.62,
+     "owe": 35.0
+    }
+   ],
+   "home_bp": {
+    "lead": [
+     "3 readings \u00b7 average 125/82 mmHg \u00b7 highest systolic 133, highest diastolic 87"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:30",
+      "119/78",
+      "",
+      "Other Cuff App (Apple Health)"
+     ],
+     [
+      "2024-03-10T17:30",
+      "133/87",
+      "",
+      "Test Cuff (Apple Health)"
+     ],
+     [
+      "2024-03-10T05:00",
+      "124/82",
+      "64",
+      "Test Cuff (Apple Health)"
+     ]
+    ],
+    "total": 3,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [
+     "1 CGM day \u00b7 average 6.7 mmol/L \u00b7 time in the standard ranges: 75% 3.9\u201310.0, 17% below 3.9 (8.3% below 3.0), 8.3% above 10.0",
+     "2 meter readings \u00b7 average 6.2 mmol/L \u00b7 lowest 5.3, highest 7.1"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      86
+     ],
+     [
+      "Low\u2013high (mmol/L)",
+      "text",
+      86
+     ],
+     [
+      "Average",
+      "text",
+      46
+     ],
+     [
+      "3.9\u201310.0",
+      "text",
+      56
+     ],
+     [
+      "Below 3.9",
+      "text",
+      56
+     ],
+     [
+      "Below 3.0",
+      "text",
+      56
+     ],
+     [
+      "Above 10.0",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11",
+      "CGM: 12 in 1 h",
+      "2.9\u201310.6",
+      "6.7",
+      "75%",
+      "17%",
+      "8.3%",
+      "8.3%"
+     ],
+     [
+      "2024-03-09",
+      "Meter: 2",
+      "5.3\u20137.1",
+      "6.2",
+      "",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "total": 2,
+    "note": "Time in ranges: the share of the day's CGM readings in the standard published ranges for CGM (3.9\u201310.0 mmol/L, with below 3.9 and below 3.0 counted apart; the international consensus of 2019). Not advice, and not anyone's own targets. Sent by a phone app or typed in at home, as the meter or monitor measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "days and readings"
+   },
+   "temperature": {
+    "lead": [
+     "2 readings \u00b7 average 37.1 \u00b0C \u00b7 highest 37.5 \u00b0C"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:10",
+      "37.5",
+      "Test Thermometer (Apple Health)"
+     ],
+     [
+      "2024-03-09T04:05",
+      "36.8",
+      "Test Thermometer (Apple Health)"
+     ]
+    ],
+    "total": 2,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [
+     "1 day \u00b7 average 96% \u00b7 lowest 95%"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "96",
+      "95"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [
+     "1 day \u00b7 average 14 breaths/min"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate (breaths/min)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "14"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2025-10-01",
+      "Influenza vaccine",
+      "",
+      ""
+     ]
+    ],
+    "total": 1,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-10-20",
+      "ECG: Inconclusive",
+      "Watch7,4"
+     ],
+     [
+      "2026-10-19",
+      "Irregular rhythm notification",
+      "Fictional Watch"
+     ],
+     [
+      "2026-10-03",
+      "ECG: Atrial Fibrillation",
+      "Watch7,4"
+     ],
+     [
+      "2026-10-02",
+      "Irregular rhythm notification",
+      "Fictional Watch"
+     ],
+     [
+      "2026-09-12",
+      "ECG: Sinus Rhythm",
+      "Watch7,4"
+     ]
+    ],
+    "total": 5,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [
+     "4 BMIs from the weights and heights \u00b7 latest 23.9 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-04-01",
+      "BMI",
+      "23.9 kg/m\u00b2",
+      "",
+      "weight 148.8 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+     ],
+     [
+      "2026-03-08",
+      "BMI",
+      "25.7 kg/m\u00b2",
+      "",
+      "weight 160.1 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+     ],
+     [
+      "2026-03-02",
+      "BMI",
+      "24.1 kg/m\u00b2",
+      "",
+      "weight 150.1 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+     ],
+     [
+      "2026-02-14",
+      "BMI",
+      "26.1 kg/m\u00b2",
+      "",
+      "weight 162.5 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+     ]
+    ],
+    "total": 4,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "about": {
+    "birthDate": "1980-02-29",
+    "sex": "Female",
+    "heights": [
+     {
+      "date": "2026-01-05",
+      "cm": 168,
+      "text": "168 cm (5 ft 6.1 in)"
+     }
+    ]
+   },
+   "cut": {}
+  },
+  "visits": {
+   "visits": [
+    {
+     "t": "2026-04-10T12:00:00",
+     "kind": "visit",
+     "title": "Hospital visit",
+     "end": null,
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-03-16T12:00:00",
+     "kind": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "end": null,
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-03-09T01:15:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-03-11T16:00:00",
+     "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Medical Center \u00b7 Willowbrook Health System"
+    },
+    {
+     "t": "2026-03-08T00:00:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Willowbrook Health System",
+     "end": "2026-03-11T23:59:00",
+     "sub": "Willowbrook Medical Center \u00b7 3 nights"
+    },
+    {
+     "t": "2026-03-02T12:00:00",
+     "kind": "visit",
+     "title": "Doctor visit",
+     "end": null,
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-02-14T13:30:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-02-14T14:15:00",
+     "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Hematology Clinic \u00b7 Willowbrook Health System"
+    },
+    {
+     "t": "2025-06-11T02:40:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Riverside General Hospital",
+     "end": "2025-06-13T19:10:00",
+     "sub": "Riverside General Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2025-03-04T15:30:00",
+     "kind": "visit",
+     "title": "Office visit",
+     "end": "2025-03-04T16:00:00",
+     "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic"
+    }
+   ]
+  },
+  "procedures": {
+   "procedures": [
+    {
+     "t": "2026-03-10T18:00:00",
+     "kind": "procedure",
+     "title": "Bone marrow biopsy"
+    },
+    {
+     "t": "2026-02-14T16:20:00",
+     "kind": "imaging",
+     "title": "XR Chest 2 Views"
+    },
+    {
+     "t": "2025-06-11T13:00:00",
+     "kind": "imaging",
+     "title": "XR chest 2 views"
+    }
+   ]
+  },
+  "costs": {
+   "costs": [
+    {
+     "t": "2026-08-20",
+     "title": "Biopsy of skin, single lesion",
+     "provider": "Northfield Surgical Group",
+     "billed": 1260.0,
+     "paid": 1008.0,
+     "owe": 252.0
+    },
+    {
+     "t": "2026-07-14",
+     "title": "Metformin Hcl Er 500 Mg Tablet",
+     "provider": "",
+     "billed": 22.4,
+     "paid": 17.4,
+     "owe": 5.0
+    },
+    {
+     "t": "2026-06-24",
+     "title": "Therapeutic exercises",
+     "provider": "Harbor Physical Therapy",
+     "billed": 640.0,
+     "paid": 0.0,
+     "owe": 0.0
+    },
+    {
+     "t": "2026-05-19",
+     "title": "Ct scan",
+     "provider": "Maple Grove Medical Center",
+     "billed": 4875.2,
+     "paid": 2210.04,
+     "owe": 300.0
+    },
+    {
+     "t": "2026-04-11",
+     "title": "Office visit, established patient",
+     "provider": "Dr. Avery Lin",
+     "billed": 310.0,
+     "paid": 188.62,
+     "owe": 35.0
+    }
+   ]
+  },
+  "home_bp": {
+   "home_bp": {
+    "lead": [
+     "3 readings \u00b7 average 125/82 mmHg \u00b7 highest systolic 133, highest diastolic 87"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:30",
+      "119/78",
+      "",
+      "Other Cuff App (Apple Health)"
+     ],
+     [
+      "2024-03-10T17:30",
+      "133/87",
+      "",
+      "Test Cuff (Apple Health)"
+     ],
+     [
+      "2024-03-10T05:00",
+      "124/82",
+      "64",
+      "Test Cuff (Apple Health)"
+     ]
+    ],
+    "total": 3,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   }
+  },
+  "glucose": {
+   "glucose": {
+    "lead": [
+     "1 CGM day \u00b7 average 6.7 mmol/L \u00b7 time in the standard ranges: 75% 3.9\u201310.0, 17% below 3.9 (8.3% below 3.0), 8.3% above 10.0",
+     "2 meter readings \u00b7 average 6.2 mmol/L \u00b7 lowest 5.3, highest 7.1"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      86
+     ],
+     [
+      "Low\u2013high (mmol/L)",
+      "text",
+      86
+     ],
+     [
+      "Average",
+      "text",
+      46
+     ],
+     [
+      "3.9\u201310.0",
+      "text",
+      56
+     ],
+     [
+      "Below 3.9",
+      "text",
+      56
+     ],
+     [
+      "Below 3.0",
+      "text",
+      56
+     ],
+     [
+      "Above 10.0",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11",
+      "CGM: 12 in 1 h",
+      "2.9\u201310.6",
+      "6.7",
+      "75%",
+      "17%",
+      "8.3%",
+      "8.3%"
+     ],
+     [
+      "2024-03-09",
+      "Meter: 2",
+      "5.3\u20137.1",
+      "6.2",
+      "",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "total": 2,
+    "note": "Time in ranges: the share of the day's CGM readings in the standard published ranges for CGM (3.9\u201310.0 mmol/L, with below 3.9 and below 3.0 counted apart; the international consensus of 2019). Not advice, and not anyone's own targets. Sent by a phone app or typed in at home, as the meter or monitor measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "days and readings"
+   }
+  },
+  "temperature": {
+   "temperature": {
+    "lead": [
+     "2 readings \u00b7 average 37.1 \u00b0C \u00b7 highest 37.5 \u00b0C"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:10",
+      "37.5",
+      "Test Thermometer (Apple Health)"
+     ],
+     [
+      "2024-03-09T04:05",
+      "36.8",
+      "Test Thermometer (Apple Health)"
+     ]
+    ],
+    "total": 2,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   }
+  },
+  "oxygen": {
+   "oxygen": {
+    "lead": [
+     "1 day \u00b7 average 96% \u00b7 lowest 95%"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "96",
+      "95"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "respiratory": {
+   "respiratory": {
+    "lead": [
+     "1 day \u00b7 average 14 breaths/min"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate (breaths/min)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "14"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "vo2max": {
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   }
+  },
+  "immunizations": {
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2025-10-01",
+      "Influenza vaccine",
+      "",
+      ""
+     ]
+    ],
+    "total": 1,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   }
+  },
+  "ecg": {
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-10-20",
+      "ECG: Inconclusive",
+      "Watch7,4"
+     ],
+     [
+      "2026-10-19",
+      "Irregular rhythm notification",
+      "Fictional Watch"
+     ],
+     [
+      "2026-10-03",
+      "ECG: Atrial Fibrillation",
+      "Watch7,4"
+     ],
+     [
+      "2026-10-02",
+      "Irregular rhythm notification",
+      "Fictional Watch"
+     ],
+     [
+      "2026-09-12",
+      "ECG: Sinus Rhythm",
+      "Watch7,4"
+     ]
+    ],
+    "total": 5,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   }
+  },
+  "bmi": {
+   "bmi": {
+    "lead": [
+     "4 BMIs from the weights and heights \u00b7 latest 23.9 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-04-01",
+      "BMI",
+      "23.9 kg/m\u00b2",
+      "",
+      "weight 148.8 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+     ],
+     [
+      "2026-03-08",
+      "BMI",
+      "25.7 kg/m\u00b2",
+      "",
+      "weight 160.1 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+     ],
+     [
+      "2026-03-02",
+      "BMI",
+      "24.1 kg/m\u00b2",
+      "",
+      "weight 150.1 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+     ],
+     [
+      "2026-02-14",
+      "BMI",
+      "26.1 kg/m\u00b2",
+      "",
+      "weight 162.5 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+     ]
+    ],
+    "total": 4,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   }
+  },
+  "targets": {
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   }
+  },
+  "medlog": {
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   }
+  },
+  "ranged": {
+   "profile": "Fictional",
+   "expires": 1794830880,
+   "from": "2026-01-01",
+   "to": "2026-10-31",
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-04-10T12:00:00",
+     "kind": "visit",
+     "title": "Hospital visit",
+     "end": null,
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-03-16T12:00:00",
+     "kind": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "end": null,
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-03-09T01:15:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-03-11T16:00:00",
+     "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Medical Center \u00b7 Willowbrook Health System"
+    },
+    {
+     "t": "2026-03-08T00:00:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Willowbrook Health System",
+     "end": "2026-03-11T23:59:00",
+     "sub": "Willowbrook Medical Center \u00b7 3 nights"
+    },
+    {
+     "t": "2026-03-02T12:00:00",
+     "kind": "visit",
+     "title": "Doctor visit",
+     "end": null,
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-02-14T13:30:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-02-14T14:15:00",
+     "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Hematology Clinic \u00b7 Willowbrook Health System"
+    }
+   ],
+   "procedures": [
+    {
+     "t": "2026-03-10T18:00:00",
+     "kind": "procedure",
+     "title": "Bone marrow biopsy"
+    },
+    {
+     "t": "2026-02-14T16:20:00",
+     "kind": "imaging",
+     "title": "XR Chest 2 Views"
+    }
+   ],
+   "medications": [
+    {
+     "name": "Atorvastatin 20 mg tablet",
+     "instructions": "Take 1 tablet by mouth daily",
+     "since": "2025-03-04",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Dexamethasone 4 mg tablet",
+     "instructions": "Take 2 tablets by mouth the day after infusion",
+     "since": "2026-03-16",
+     "until": "2026-03-16",
+     "status": "Completed"
+    },
+    {
+     "name": "Ondansetron 8 mg tablet",
+     "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+     "since": "2026-03-02",
+     "until": null,
+     "status": "Active"
+    }
+   ],
+   "results": [
+    {
+     "name": "ALT",
+     "label": "ALT",
+     "panel": "Hepatic Function Panel",
+     "unit": "U/L",
+     "results": [
+      {
+       "t": "2026-04-12T12:00:00",
+       "value": "88",
+       "v": 88,
+       "range": "7\u201335",
+       "lo": 7,
+       "hi": 35,
+       "flag": "High",
+       "critical": true
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, diastolic",
+     "label": "Blood pressure, diastolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "76",
+       "v": 76,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Blood pressure, systolic",
+     "label": "Blood pressure, systolic",
+     "panel": "Vitals",
+     "unit": "mmHg",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "118",
+       "v": 118,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "BMI",
+     "label": "BMI",
+     "panel": "Vitals",
+     "unit": "kg/m\u00b2",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "24.8",
+       "v": 24.8,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Cellularity",
+     "label": "Cellularity",
+     "panel": "Bone marrow biopsy",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-10T18:00:00",
+       "value": "40%"
+      }
+     ]
+    },
+    {
+     "name": "Creatinine",
+     "label": "Creatinine",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "0.9",
+       "v": 0.9,
+       "range": "0.6\u20131.1",
+       "lo": 0.6,
+       "hi": 1.1,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "CRP",
+     "label": "CRP",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "<0.5",
+       "v": 0.5,
+       "range": "< 1",
+       "lo": null,
+       "hi": 1.0,
+       "flag": null,
+       "edge": "<"
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood",
+     "label": "Glucose",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mg/dL",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "99",
+       "v": 99,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "105",
+       "v": 105,
+       "range": "70\u201399",
+       "lo": 70,
+       "hi": 99,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Glucose, Blood (Lakeshore Oncology Associates)",
+     "label": "Glucose (Lakeshore Oncology Associates)",
+     "panel": "Manual Differential",
+     "unit": "mmol/L",
+     "results": [
+      {
+       "t": "2026-04-01T12:45:00",
+       "offset": "UTC",
+       "value": "5.8",
+       "v": 5.8,
+       "range": "3.9\u20135.5",
+       "lo": 3.9,
+       "hi": 5.5,
+       "flag": "High"
+      }
+     ]
+    },
+    {
+     "name": "Heart rate (clinic)",
+     "label": "Heart rate (clinic)",
+     "panel": "Vitals",
+     "unit": "bpm",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "72",
+       "v": 72,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Height",
+     "label": "Height",
+     "panel": "Vitals",
+     "unit": "in",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "65",
+       "v": 65.0,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Hematocrit",
+     "label": "Hematocrit",
+     "panel": "CBC with Differential",
+     "unit": "%",
+     "results": [
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "34.0",
+       "v": 34.0,
+       "range": "36\u201346",
+       "lo": 36,
+       "hi": 46,
+       "flag": "Low"
+      }
+     ]
+    },
+    {
+     "name": "Hemoglobin",
+     "label": "Hemoglobin",
+     "panel": "CBC with Differential",
+     "unit": "g/dL",
+     "results": [
+      {
+       "t": "2026-04-01T12:45:00",
+       "offset": "UTC",
+       "value": "12.4",
+       "v": 12.4,
+       "range": "12\u201316",
+       "lo": 12,
+       "hi": 16,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "11.2",
+       "v": 11.2,
+       "range": "12\u201316",
+       "lo": 12,
+       "hi": 16,
+       "flag": "Low"
+      },
+      {
+       "t": "2026-02-14T13:45:00",
+       "offset": "UTC",
+       "value": "13.1",
+       "v": 13.1,
+       "range": "12\u201316",
+       "lo": 12,
+       "hi": 16,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up enzyme",
+     "label": "Made-up enzyme",
+     "panel": "",
+     "unit": "U/L",
+     "results": [
+      {
+       "t": "2026-09-20T08:00:00",
+       "offset": "UTC",
+       "value": "31.0",
+       "v": 31.0,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null,
+       "reported": "31 Units/L"
+      },
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "30",
+       "v": 30,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up hidden test",
+     "label": "Made-up hidden test",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "7",
+       "v": 7,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 1",
+     "label": "Made-up test 1",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "1",
+       "v": 1,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 10",
+     "label": "Made-up test 10",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "10",
+       "v": 10,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 11",
+     "label": "Made-up test 11",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "11",
+       "v": 11,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 12",
+     "label": "Made-up test 12",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "12",
+       "v": 12,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 13",
+     "label": "Made-up test 13",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "13",
+       "v": 13,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 14",
+     "label": "Made-up test 14",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "14",
+       "v": 14,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 15",
+     "label": "Made-up test 15",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "15",
+       "v": 15,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 16",
+     "label": "Made-up test 16",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "16",
+       "v": 16,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 17",
+     "label": "Made-up test 17",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "17",
+       "v": 17,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 18",
+     "label": "Made-up test 18",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "18",
+       "v": 18,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 19",
+     "label": "Made-up test 19",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "19",
+       "v": 19,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 2",
+     "label": "Made-up test 2",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "2",
+       "v": 2,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 20",
+     "label": "Made-up test 20",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "20",
+       "v": 20,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 21",
+     "label": "Made-up test 21",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "21",
+       "v": 21,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 22",
+     "label": "Made-up test 22",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "22",
+       "v": 22,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 23",
+     "label": "Made-up test 23",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "23",
+       "v": 23,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 24",
+     "label": "Made-up test 24",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "24",
+       "v": 24,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 25",
+     "label": "Made-up test 25",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "25",
+       "v": 25,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 26",
+     "label": "Made-up test 26",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "26",
+       "v": 26,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 27",
+     "label": "Made-up test 27",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "27",
+       "v": 27,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 28",
+     "label": "Made-up test 28",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "28",
+       "v": 28,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 29",
+     "label": "Made-up test 29",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "29",
+       "v": 29,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 3",
+     "label": "Made-up test 3",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "3",
+       "v": 3,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 30",
+     "label": "Made-up test 30",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "30",
+       "v": 30,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 31",
+     "label": "Made-up test 31",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "31",
+       "v": 31,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 32",
+     "label": "Made-up test 32",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "32",
+       "v": 32,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 33",
+     "label": "Made-up test 33",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "33",
+       "v": 33,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 34",
+     "label": "Made-up test 34",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "34",
+       "v": 34,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 35",
+     "label": "Made-up test 35",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "35",
+       "v": 35,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 36",
+     "label": "Made-up test 36",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "36",
+       "v": 36,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 37",
+     "label": "Made-up test 37",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "37",
+       "v": 37,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 38",
+     "label": "Made-up test 38",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "38",
+       "v": 38,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 39",
+     "label": "Made-up test 39",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "39",
+       "v": 39,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 4",
+     "label": "Made-up test 4",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "4",
+       "v": 4,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 40",
+     "label": "Made-up test 40",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "40",
+       "v": 40,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 5",
+     "label": "Made-up test 5",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "5",
+       "v": 5,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 6",
+     "label": "Made-up test 6",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "6",
+       "v": 6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 7",
+     "label": "Made-up test 7",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "7",
+       "v": 7,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 8",
+     "label": "Made-up test 8",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "8",
+       "v": 8,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Made-up test 9",
+     "label": "Made-up test 9",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "9",
+       "v": 9,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Platelet Count",
+     "label": "Platelets",
+     "panel": "CBC with Differential",
+     "unit": "x10E3/uL",
+     "results": [
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "210",
+       "v": 210,
+       "range": "150\u2013400",
+       "lo": 150,
+       "hi": 400,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Potassium, Blood",
+     "label": "Potassium",
+     "panel": "Comprehensive Metabolic Panel",
+     "unit": "mmol/L",
+     "results": [
+      {
+       "t": "2026-03-09T10:30:00",
+       "offset": "UTC",
+       "value": "3.4",
+       "v": 3.4,
+       "range": "3.5\u20135.1",
+       "lo": 3.5,
+       "hi": 5.1,
+       "flag": "Low"
+      },
+      {
+       "t": "2026-03-09T10:30:00",
+       "offset": "UTC",
+       "value": "3.6",
+       "v": 3.6,
+       "range": "3.5\u20135.1",
+       "lo": 3.5,
+       "hi": 5.1,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:31:00",
+       "offset": "UTC",
+       "value": "4.1",
+       "v": 4.1,
+       "range": "3.5\u20135.1",
+       "lo": 3.5,
+       "hi": 5.1,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Sodium, Blood",
+     "label": "Sodium",
+     "panel": "CBC w/ diff",
+     "unit": "mmol/L",
+     "results": [
+      {
+       "t": "2026-03-09T10:30:00",
+       "offset": "UTC",
+       "value": "132",
+       "v": 132,
+       "range": "135\u2013145",
+       "lo": 135,
+       "hi": 145,
+       "flag": "Low"
+      },
+      {
+       "t": "2026-02-14T13:45:00",
+       "offset": "UTC",
+       "value": "141",
+       "v": 141,
+       "range": "135\u2013145",
+       "lo": 135,
+       "hi": 145,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Temperature",
+     "label": "Temperature",
+     "panel": "Vitals",
+     "unit": "\u00b0F",
+     "results": [
+      {
+       "t": "2026-03-02T12:00:00",
+       "value": "98.6",
+       "v": 98.6,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    },
+    {
+     "name": "Urine color",
+     "label": "Urine color",
+     "panel": "Lab panel",
+     "unit": "",
+     "results": [],
+     "texts": [
+      {
+       "t": "2026-03-02T14:40:00",
+       "value": "Yellow"
+      }
+     ]
+    },
+    {
+     "name": "WBC",
+     "label": "WBC",
+     "panel": "CBC with Differential",
+     "unit": "x10E3/uL",
+     "results": [
+      {
+       "t": "2026-04-01T12:45:00",
+       "offset": "UTC",
+       "value": "5.2",
+       "v": 5.2,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      },
+      {
+       "t": "2026-03-02T14:30:00",
+       "offset": "UTC",
+       "value": "6.1",
+       "v": 6.1,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": null
+      },
+      {
+       "t": "2026-02-14T13:45:00",
+       "offset": "UTC",
+       "value": "11.8",
+       "v": 11.8,
+       "range": "4\u201311",
+       "lo": 4,
+       "hi": 11,
+       "flag": "High"
+      }
+     ]
+    }
+   ],
+   "appointments": [],
+   "journal": [],
+   "costs": [
+    {
+     "t": "2026-08-20",
+     "title": "Biopsy of skin, single lesion",
+     "provider": "Northfield Surgical Group",
+     "billed": 1260.0,
+     "paid": 1008.0,
+     "owe": 252.0
+    },
+    {
+     "t": "2026-07-14",
+     "title": "Metformin Hcl Er 500 Mg Tablet",
+     "provider": "",
+     "billed": 22.4,
+     "paid": 17.4,
+     "owe": 5.0
+    },
+    {
+     "t": "2026-06-24",
+     "title": "Therapeutic exercises",
+     "provider": "Harbor Physical Therapy",
+     "billed": 640.0,
+     "paid": 0.0,
+     "owe": 0.0
+    },
+    {
+     "t": "2026-05-19",
+     "title": "Ct scan",
+     "provider": "Maple Grove Medical Center",
+     "billed": 4875.2,
+     "paid": 2210.04,
+     "owe": 300.0
+    },
+    {
+     "t": "2026-04-11",
+     "title": "Office visit, established patient",
+     "provider": "Dr. Avery Lin",
+     "billed": 310.0,
+     "paid": 188.62,
+     "owe": 35.0
+    }
+   ],
+   "home_bp": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      180
+     ],
+     [
+      "Low\u2013high (mmol/L)",
+      "text",
+      100
+     ],
+     [
+      "Average (mmol/L)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Sent by a phone app or typed in at home, as the meter (finger-stick) measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "temperature": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate (breaths/min)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-10-20",
+      "ECG: Inconclusive",
+      "Watch7,4"
+     ],
+     [
+      "2026-10-19",
+      "Irregular rhythm notification",
+      "Fictional Watch"
+     ],
+     [
+      "2026-10-03",
+      "ECG: Atrial Fibrillation",
+      "Watch7,4"
+     ],
+     [
+      "2026-10-02",
+      "Irregular rhythm notification",
+      "Fictional Watch"
+     ],
+     [
+      "2026-09-12",
+      "ECG: Sinus Rhythm",
+      "Watch7,4"
+     ]
+    ],
+    "total": 5,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [
+     "4 BMIs from the weights and heights \u00b7 latest 23.9 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-04-01",
+      "BMI",
+      "23.9 kg/m\u00b2",
+      "",
+      "weight 148.8 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+     ],
+     [
+      "2026-03-08",
+      "BMI",
+      "25.7 kg/m\u00b2",
+      "",
+      "weight 160.1 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+     ],
+     [
+      "2026-03-02",
+      "BMI",
+      "24.1 kg/m\u00b2",
+      "",
+      "weight 150.1 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+     ],
+     [
+      "2026-02-14",
+      "BMI",
+      "26.1 kg/m\u00b2",
+      "",
+      "weight 162.5 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+     ]
+    ],
+    "total": 4,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [],
+   "about": {
+    "birthDate": "1980-02-29",
+    "sex": "Female",
+    "heights": [
+     {
+      "date": "2026-01-05",
+      "cm": 168,
+      "text": "168 cm (5 ft 6.1 in)"
+     }
+    ]
+   },
+   "cut": {}
+  },
+  "chosen labs": {
+   "profile": "Fictional",
+   "expires": 1794830880,
+   "from": null,
+   "to": null,
+   "sections": [
+    {
+     "id": "visits",
+     "label": "Visits and hospital stays",
+     "what": "Each visit and hospital stay, with its details."
+    },
+    {
+     "id": "results",
+     "label": "Lab results",
+     "what": "Each test's latest result, in the unit shown. A test's name opens its history."
+    },
+    {
+     "id": "medications",
+     "label": "Medications",
+     "what": "Each medication, with its instructions and dates."
+    },
+    {
+     "id": "procedures",
+     "label": "Procedures, imaging and reports",
+     "what": "Each procedure, imaging study and report, by date and title."
+    },
+    {
+     "id": "appointments",
+     "label": "Upcoming appointments",
+     "what": "Appointments from today on."
+    },
+    {
+     "id": "journal",
+     "label": "Journal",
+     "what": "Notes, symptoms, side effects and moods the person wrote."
+    },
+    {
+     "id": "journal_photos",
+     "label": "Photos in the journal",
+     "what": "Photos attached to the journal entries."
+    },
+    {
+     "id": "costs",
+     "label": "Costs and claims",
+     "what": "Each claim: what was billed, what insurance paid and the person's share."
+    },
+    {
+     "id": "insurance",
+     "label": "Insurance cards",
+     "what": "Each insurance plan, with its card's numbers and photos."
+    },
+    {
+     "id": "about",
+     "label": "About this person",
+     "what": "Birth date, the sex labs base reference ranges on, and heights."
+    },
+    {
+     "id": "home_bp",
+     "label": "Blood pressure at home",
+     "what": "Blood pressure readings taken at home."
+    },
+    {
+     "id": "glucose",
+     "label": "Blood glucose at home",
+     "what": "Each day's glucose readings at home, and readings typed in."
+    },
+    {
+     "id": "temperature",
+     "label": "Body temperature at home",
+     "what": "Temperature readings taken at home."
+    },
+    {
+     "id": "oxygen",
+     "label": "Blood oxygen at home",
+     "what": "The watch's daily blood oxygen, and single readings at home."
+    },
+    {
+     "id": "respiratory",
+     "label": "Respiratory rate from the watch",
+     "what": "Each day's breathing rate from the watch or phone."
+    },
+    {
+     "id": "vo2max",
+     "label": "Cardio fitness (VO2 max)",
+     "what": "Each cardio fitness estimate from the watch."
+    },
+    {
+     "id": "immunizations",
+     "label": "Immunizations",
+     "what": "Each vaccine the records say was given."
+    },
+    {
+     "id": "ecg",
+     "label": "ECGs and irregular rhythm notifications",
+     "what": "What the watch said each ECG or rhythm notification showed. Not the traces."
+    },
+    {
+     "id": "bmi",
+     "label": "BMI and growth",
+     "what": "Each weight with its BMI; for a child, where it falls on the growth charts."
+    },
+    {
+     "id": "targets",
+     "label": "Your targets for home readings",
+     "what": "The targets for home readings and how the readings compared."
+    },
+    {
+     "id": "medlog",
+     "label": "Medication log",
+     "what": "Each dose logged as taken, taken late or skipped."
+    }
+   ],
+   "visits": [
+    {
+     "t": "2026-04-10T12:00:00",
+     "kind": "visit",
+     "title": "Hospital visit",
+     "end": null,
+     "sub": "Dr. Morgan Vale \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-03-16T12:00:00",
+     "kind": "visit",
+     "title": "Infusion, chemo 1st hr",
+     "end": null,
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-03-09T01:15:00",
+     "kind": "visit",
+     "title": "Hospital admission",
+     "end": "2026-03-11T16:00:00",
+     "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Medical Center \u00b7 Willowbrook Health System"
+    },
+    {
+     "t": "2026-03-08T00:00:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Willowbrook Health System",
+     "end": "2026-03-11T23:59:00",
+     "sub": "Willowbrook Medical Center \u00b7 3 nights"
+    },
+    {
+     "t": "2026-03-02T12:00:00",
+     "kind": "visit",
+     "title": "Doctor visit",
+     "end": null,
+     "sub": "Dr. Avery Quill \u00b7 Lakeshore Oncology Associates"
+    },
+    {
+     "t": "2026-02-14T13:30:00",
+     "kind": "visit",
+     "title": "Outpatient visit",
+     "end": "2026-02-14T14:15:00",
+     "sub": "Dr. Rowan Ellis \u00b7 Willowbrook Hematology Clinic \u00b7 Willowbrook Health System"
+    },
+    {
+     "t": "2025-06-11T02:40:00",
+     "kind": "stay",
+     "title": "Hospital stay \u00b7 Riverside General Hospital",
+     "end": "2025-06-13T19:10:00",
+     "sub": "Riverside General Hospital, 4 West \u00b7 3 nights"
+    },
+    {
+     "t": "2025-03-04T15:30:00",
+     "kind": "visit",
+     "title": "Office visit",
+     "end": "2025-03-04T16:00:00",
+     "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic"
+    }
+   ],
+   "procedures": [
+    {
+     "t": "2026-03-10T18:00:00",
+     "kind": "procedure",
+     "title": "Bone marrow biopsy"
+    },
+    {
+     "t": "2026-02-14T16:20:00",
+     "kind": "imaging",
+     "title": "XR Chest 2 Views"
+    },
+    {
+     "t": "2025-06-11T13:00:00",
+     "kind": "imaging",
+     "title": "XR chest 2 views"
+    }
+   ],
+   "medications": [
+    {
+     "name": "Atorvastatin 20 mg tablet",
+     "instructions": "Take 1 tablet by mouth daily",
+     "since": "2025-03-04",
+     "until": null,
+     "status": "Active"
+    },
+    {
+     "name": "Dexamethasone 4 mg tablet",
+     "instructions": "Take 2 tablets by mouth the day after infusion",
+     "since": "2026-03-16",
+     "until": "2026-03-16",
+     "status": "Completed"
+    },
+    {
+     "name": "Ondansetron 8 mg tablet",
+     "instructions": "Take 1 tablet by mouth every 8 hours as needed for nausea",
+     "since": "2026-03-02",
+     "until": null,
+     "status": "Active"
+    }
+   ],
+   "results": [
+    {
+     "name": "Made-up test 1",
+     "label": "Made-up test 1",
+     "panel": "",
+     "unit": "mg/L",
+     "results": [
+      {
+       "t": "2026-08-20T08:00:00",
+       "offset": "UTC",
+       "value": "1",
+       "v": 1,
+       "range": "",
+       "lo": null,
+       "hi": null,
+       "flag": null
+      }
+     ]
+    }
+   ],
+   "appointments": [
+    {
+     "t": "2027-01-12T15:30:00",
+     "title": "Made-up eye exam",
+     "who": "Dr. Made",
+     "where": "Made Eye Clinic"
+    },
+    {
+     "t": "2036-12-05",
+     "title": "Nurse visit",
+     "who": "Jordan Pike, RN",
+     "where": "Lakeshore Oncology - Main"
+    },
+    {
+     "t": "2099-01-15T16:00:00",
+     "offset": "UTC",
+     "title": "Follow-up visit",
+     "who": "Dr. Casey Rivera",
+     "where": "Maple Grove Clinic"
+    }
+   ],
+   "journal": [],
+   "costs": [
+    {
+     "t": "2026-08-20",
+     "title": "Biopsy of skin, single lesion",
+     "provider": "Northfield Surgical Group",
+     "billed": 1260.0,
+     "paid": 1008.0,
+     "owe": 252.0
+    },
+    {
+     "t": "2026-07-14",
+     "title": "Metformin Hcl Er 500 Mg Tablet",
+     "provider": "",
+     "billed": 22.4,
+     "paid": 17.4,
+     "owe": 5.0
+    },
+    {
+     "t": "2026-06-24",
+     "title": "Therapeutic exercises",
+     "provider": "Harbor Physical Therapy",
+     "billed": 640.0,
+     "paid": 0.0,
+     "owe": 0.0
+    },
+    {
+     "t": "2026-05-19",
+     "title": "Ct scan",
+     "provider": "Maple Grove Medical Center",
+     "billed": 4875.2,
+     "paid": 2210.04,
+     "owe": 300.0
+    },
+    {
+     "t": "2026-04-11",
+     "title": "Office visit, established patient",
+     "provider": "Dr. Avery Lin",
+     "billed": 310.0,
+     "paid": 188.62,
+     "owe": 35.0
+    }
+   ],
+   "home_bp": {
+    "lead": [
+     "3 readings \u00b7 average 125/82 mmHg \u00b7 highest systolic 133, highest diastolic 87"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Systolic/diastolic (mmHg)",
+      "text",
+      130
+     ],
+     [
+      "Pulse (bpm)",
+      "text",
+      70
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:30",
+      "119/78",
+      "",
+      "Other Cuff App (Apple Health)"
+     ],
+     [
+      "2024-03-10T17:30",
+      "133/87",
+      "",
+      "Test Cuff (Apple Health)"
+     ],
+     [
+      "2024-03-10T05:00",
+      "124/82",
+      "64",
+      "Test Cuff (Apple Health)"
+     ]
+    ],
+    "total": 3,
+    "note": "Taken at home, sent by a phone app or typed in, as the device measured them. Readings taken at visits are in the records.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "glucose": {
+    "lead": [
+     "1 CGM day \u00b7 average 6.7 mmol/L \u00b7 time in the standard ranges: 75% 3.9\u201310.0, 17% below 3.9 (8.3% below 3.0), 8.3% above 10.0",
+     "2 meter readings \u00b7 average 6.2 mmol/L \u00b7 lowest 5.3, highest 7.1"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      60
+     ],
+     [
+      "Readings",
+      "text",
+      86
+     ],
+     [
+      "Low\u2013high (mmol/L)",
+      "text",
+      86
+     ],
+     [
+      "Average",
+      "text",
+      46
+     ],
+     [
+      "3.9\u201310.0",
+      "text",
+      56
+     ],
+     [
+      "Below 3.9",
+      "text",
+      56
+     ],
+     [
+      "Below 3.0",
+      "text",
+      56
+     ],
+     [
+      "Above 10.0",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11",
+      "CGM: 12 in 1 h",
+      "2.9\u201310.6",
+      "6.7",
+      "75%",
+      "17%",
+      "8.3%",
+      "8.3%"
+     ],
+     [
+      "2024-03-09",
+      "Meter: 2",
+      "5.3\u20137.1",
+      "6.2",
+      "",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "total": 2,
+    "note": "Time in ranges: the share of the day's CGM readings in the standard published ranges for CGM (3.9\u201310.0 mmol/L, with below 3.9 and below 3.0 counted apart; the international consensus of 2019). Not advice, and not anyone's own targets. Sent by a phone app or typed in at home, as the meter or monitor measured them.",
+    "empty": "No glucose in this period.",
+    "history": false,
+    "of": "days and readings"
+   },
+   "temperature": {
+    "lead": [
+     "2 readings \u00b7 average 37.1 \u00b0C \u00b7 highest 37.5 \u00b0C"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Temperature (\u00b0C)",
+      "text",
+      110
+     ],
+     [
+      "Device",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-11T04:10",
+      "37.5",
+      "Test Thermometer (Apple Health)"
+     ],
+     [
+      "2024-03-09T04:05",
+      "36.8",
+      "Test Thermometer (Apple Health)"
+     ]
+    ],
+    "total": 2,
+    "note": "Taken at home, sent by a phone app or typed in, as the thermometer measured them.",
+    "empty": "No readings at home in this period.",
+    "history": false,
+    "of": "readings"
+   },
+   "oxygen": {
+    "lead": [
+     "1 day \u00b7 average 96% \u00b7 lowest 95%"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Average (%)",
+      "text",
+      90
+     ],
+     [
+      "Lowest (%)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "96",
+      "95"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's readings through each day (SpO2), as it measured them, sent by a phone app.",
+    "empty": "No blood oxygen in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "respiratory": {
+    "lead": [
+     "1 day \u00b7 average 14 breaths/min"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "Rate (breaths/min)",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2024-03-09",
+      "14"
+     ]
+    ],
+    "total": 1,
+    "note": "The watch's or phone's daily respiratory rate, as it measured it.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "vo2max": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      90
+     ],
+     [
+      "VO2 max",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "Estimated by the watch from heart rate and movement, as it gave them.",
+    "empty": "None from the watch in this period.",
+    "history": false,
+    "of": "days"
+   },
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2025-10-01",
+      "Influenza vaccine",
+      "",
+      ""
+     ]
+    ],
+    "total": 1,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "ecg": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "What the watch said",
+      "text",
+      220
+     ],
+     [
+      "Details",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-10-20",
+      "ECG: Inconclusive",
+      "Watch7,4"
+     ],
+     [
+      "2026-10-19",
+      "Irregular rhythm notification",
+      "Fictional Watch"
+     ],
+     [
+      "2026-10-03",
+      "ECG: Atrial Fibrillation",
+      "Watch7,4"
+     ],
+     [
+      "2026-10-02",
+      "Irregular rhythm notification",
+      "Fictional Watch"
+     ],
+     [
+      "2026-09-12",
+      "ECG: Sinus Rhythm",
+      "Watch7,4"
+     ]
+    ],
+    "total": 5,
+    "note": "As the watch classified each one; the traces themselves aren't included.",
+    "empty": "No ECGs or irregular rhythm notifications in this period.",
+    "history": false,
+    "of": "ECGs and notifications"
+   },
+   "bmi": {
+    "lead": [
+     "4 BMIs from the weights and heights \u00b7 latest 23.9 kg/m\u00b2"
+    ],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-04-01",
+      "BMI",
+      "23.9 kg/m\u00b2",
+      "",
+      "weight 148.8 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+     ],
+     [
+      "2026-03-08",
+      "BMI",
+      "25.7 kg/m\u00b2",
+      "",
+      "weight 160.1 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+     ],
+     [
+      "2026-03-02",
+      "BMI",
+      "24.1 kg/m\u00b2",
+      "",
+      "weight 150.1 lb (clinic visit (Lakeshore Oncology Associates)), height 168 cm"
+     ],
+     [
+      "2026-02-14",
+      "BMI",
+      "26.1 kg/m\u00b2",
+      "",
+      "weight 162.5 lb (clinic visit (Willowbrook Health System)), height 168 cm"
+     ]
+    ],
+    "total": 4,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "targets": {
+    "lead": [],
+    "cols": [
+     [
+      "Measure",
+      "text",
+      92
+     ],
+     [
+      "Your target",
+      "text",
+      100
+     ],
+     [
+      "Set by",
+      "text",
+      104
+     ],
+     [
+      "Set on",
+      "day",
+      54
+     ],
+     [
+      "In this period",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
+    "empty": "No targets entered.",
+    "history": false,
+    "of": "targets"
+   },
+   "medlog": {
+    "lead": [],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   },
+   "insurance": [],
+   "about": {
+    "birthDate": "1980-02-29",
+    "sex": "Female",
+    "heights": [
+     {
+      "date": "2026-01-05",
+      "cm": 168,
+      "text": "168 cm (5 ft 6.1 in)"
+     }
+    ]
+   },
+   "cut": {}
+  }
+ },
+ "kept": []
+}

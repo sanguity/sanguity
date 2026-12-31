@@ -1,0 +1,208 @@
+{
+ "suggestions": [
+  {
+   "key": "ca583ed3482de269",
+   "section": "details",
+   "text": "79.8 kg (176 lb) on Aug 14, 2026",
+   "from": "records",
+   "field": "weight",
+   "new": false
+  },
+  {
+   "key": "84dab09a3e51b9e3",
+   "section": "allergies",
+   "text": "Peanuts (Anaphylaxis, Rash), severe",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "96adf65739a71e3f",
+   "section": "allergies",
+   "text": "Penicillin (Hives, Itching)",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "f9b7d413ac289a29",
+   "section": "allergies",
+   "text": "Penicillin G (Hives), moderate, criticality high",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "b743e4c9bb819405",
+   "section": "allergies",
+   "text": "Sulfa drugs (Rash)",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "417f7d135abc034b",
+   "section": "medications",
+   "text": "Atorvastatin 20 mg tablet: Take 1 tablet by mouth daily",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "e5af168067773291",
+   "section": "medications",
+   "text": "Lisinopril 10 MG Oral Tablet: Take 1 tablet by mouth once daily",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "0a3355f0af52de62",
+   "section": "medications",
+   "text": "Metformin 500 mg tablet: Take 1 tablet by mouth daily with breakfast",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "d27779c0d985fa74",
+   "section": "medications",
+   "text": "Ondansetron 8 mg tablet: Take 1 tablet by mouth every 8 hours as needed for nausea (listed Mar 2, 2026)",
+   "from": "records",
+   "note": "The records list another strength, no longer taken, and don't say whether one replaced the other.",
+   "new": false
+  },
+  {
+   "key": "fdf7331b9a6594d8",
+   "section": "conditions",
+   "text": "Essential hypertension",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "fe6b4246925b7b94",
+   "section": "conditions",
+   "text": "Hyperlipidemia",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "285a50bc4b9753bc",
+   "section": "conditions",
+   "text": "Iron deficiency anemia",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "fb234d6f889e3434",
+   "section": "conditions",
+   "text": "Low sodium (hyponatremia)",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "cc9e9ae5795f4087",
+   "section": "conditions",
+   "text": "Malignant neoplasm of breast",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "f71e42c53e36fcc6",
+   "section": "conditions",
+   "text": "Prediabetes",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "e1e3a78bf7bcaa69",
+   "section": "conditions",
+   "text": "Seasonal allergic rhinitis",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "45b027a1444c7251",
+   "section": "careteam",
+   "text": "Dr. Casey Rivera, Maple Grove Clinic",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "3cb39c367d54f775",
+   "section": "careteam",
+   "text": "Jordan Pike, RN, Lakeshore Oncology - Main",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "de90687194b37eba",
+   "section": "careteam",
+   "text": "Dr. Priya Lindqvist, Harbor View Clinic, Building B",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "0556e4b081b078d3",
+   "section": "careteam",
+   "text": "Dr. Avery Lin, Riverbend Cancer Center",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "a2e05f78ab8d45f4",
+   "section": "careteam",
+   "text": "Morgan Quill MD, Riverbend Emergency Department",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "0e908a2b9e758112",
+   "section": "careteam",
+   "text": "Maple Grove Hospital, 4 West",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "fbe5332a476335da",
+   "section": "careteam",
+   "text": "Dr. Morgan Vale, Harbor Point Hospital",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "59d5c60812eee885",
+   "section": "careteam",
+   "text": "Dr. Avery Quill, Lakeshore Oncology - Infusion",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "07248a1b88574477",
+   "section": "careteam",
+   "text": "Dr. Rowan Ellis, Willowbrook Medical Center",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "f7d02efe261f5c8d",
+   "section": "careteam",
+   "text": "Dr. Casey Fairweather, Maple Grove Family Practice",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

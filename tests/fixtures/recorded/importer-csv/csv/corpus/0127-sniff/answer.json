@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-8-1",
+    "Sodium",
+    "4,1",
+    "",
+    ""
+   ],
+   [
+    "1-March-01 8:15 PM",
+    "Zorb",
+    "negativ",
+    "3.5",
+    "100"
+   ],
+   [
+    "1-March-01 8:15 PM",
+    "Zorb",
+    "negativ",
+    "3.5",
+    "100"
+   ],
+   [
+    "2002-03-11",
+    "CRP",
+    "5.2 mg/dL",
+    "",
+    "5.1"
+   ],
+   [
+    "13.04.03",
+    "Hemoglobin",
+    "7.0",
+    "10",
+    "5.1"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

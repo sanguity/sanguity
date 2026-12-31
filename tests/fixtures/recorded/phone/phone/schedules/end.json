@@ -1,0 +1,366 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008940,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "dose.add",
+     "status": "taken"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.change",
+     "times": 2
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797009180,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.on"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797009240,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.off"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797009300,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.pause"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797009360,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.resume"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797009420,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.on"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797009480,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.add",
+     "times": 1
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797009600,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.delete"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "med_doses": {
+  "new": [
+   {
+    "id": 3,
+    "profile_id": 1,
+    "body": {
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "t": "2026-12-11T08:00",
+     "status": "taken",
+     "note": "",
+     "slot": "08:00",
+     "amount": 1.0,
+     "unit": "tablet",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008940,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null
+   }
+  ]
+ },
+ "med_reminders": {
+  "new": [
+   {
+    "id": 4,
+    "profile_id": 1,
+    "body": {
+     "id": 1,
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "times": [
+      "08:00",
+      "18:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": "2026-12-11",
+     "tz": "America/New_York",
+     "asneeded": false,
+     "dose": null,
+     "by": "phone",
+     "at": 1797008460,
+     "changed": null,
+     "changed_by": null,
+     "rev": "bb2633abbfa6a93e29e8"
+    },
+    "remind": 0,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008460,
+    "changed_by": 1,
+    "changed_name": "phone",
+    "changed": 1797009000,
+    "paused": 0
+   },
+   {
+    "id": 5,
+    "profile_id": 1,
+    "body": {
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "times": [
+      "21:00"
+     ],
+     "amounts": [
+      {
+       "amount": 2.0,
+       "unit": "tablets"
+      }
+     ],
+     "days": [
+      "mo",
+      "we"
+     ],
+     "from": "2026-12-11",
+     "until": "2027-01-31",
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York",
+     "answered": {
+      "latest": "2024-03-04",
+      "taken": [
+       {
+        "strength": "500mg",
+        "stopped": null,
+        "end": null
+       }
+      ]
+     }
+    },
+    "remind": 1,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797009480,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "med": "metformin",
+     "name": "Metformin 500 mg",
+     "times": [
+      "08:00",
+      "18:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      },
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/New_York"
+    },
+    "remind": 0,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008460,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008940"
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 15,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 6,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "med_reminders",
+    "seq": 5
+   },
+   {
+    "name": "med_doses",
+    "seq": 3
+   }
+  ],
+  "gone": [
+   {
+    "name": "med_reminders",
+    "seq": 3
+   },
+   {
+    "name": "med_doses",
+    "seq": 2
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

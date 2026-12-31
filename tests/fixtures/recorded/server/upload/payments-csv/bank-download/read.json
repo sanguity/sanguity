@@ -1,0 +1,1584 @@
+{
+ "payments-csv": {
+  "score": 0.85,
+  "cycle off": {
+   "importer": "payments-csv",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-02",
+       "payee": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:831e7c406345391d"
+      },
+      {
+       "d": "2026-03-03",
+       "payee": "HARBOR MARKET (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:9816e7ed2aec1e3d"
+      },
+      {
+       "d": "2026-03-04",
+       "payee": "CORNER PHARMACY (FICTIONAL) CARD \u20261111",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:04bb19918072a614",
+       "before": "payments-csv:h:b06dc43de9e15b2e"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "MAPLE COURT RENTALS (FICTIONAL) ACH \u20264471",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:4f63ba9577cae055",
+       "before": "payments-csv:h:21d6d413f430c000"
+      },
+      {
+       "d": "2026-03-06",
+       "payee": "PAYROLL EXAMPLE CO (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": -2500.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:2b4f0731e4220c75"
+      },
+      {
+       "d": "2026-03-09",
+       "payee": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+       "group": "Medical bills",
+       "amount": -15.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:59cc8e04d02012a5"
+      },
+      {
+       "d": "2026-03-10",
+       "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+       "group": "Dental",
+       "amount": 95.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:f6100a792b6be7c1"
+      },
+      {
+       "d": "2026-03-13",
+       "payee": "RIVERSIDE FUEL (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 38.4,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:19c31ca1b8ac42c6"
+      }
+     ]
+    }
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "transactions.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 2 positive as refunds."
+   ],
+   "signs": {
+    "transactions.csv": {
+     "out": "negative",
+     "payments": 6,
+     "refunds": 2,
+     "chosen": false
+    }
+   },
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": {
+    "total": 8,
+    "from": "2026-03-02",
+    "to": "2026-03-13",
+    "lists": [],
+    "flags": [
+     {
+      "key": "all",
+      "label": "Every row is care",
+      "on": true
+     }
+    ],
+    "words": {
+     "label": "Payees with these words",
+     "of": 8,
+     "suggested": [
+      {
+       "word": "clinic",
+       "n": 2
+      },
+      {
+       "word": "dental",
+       "n": 1
+      },
+      {
+       "word": "pharmacy",
+       "n": 1
+      }
+     ]
+    }
+   },
+   "choice": {
+    "applied": {
+     "all": true
+    },
+    "read": 8,
+    "kept": 8,
+    "left_out": []
+   }
+  },
+  "cycle on": {
+   "importer": "payments-csv",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [],
+    "details": {},
+    "labs": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-03-02",
+       "payee": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+       "group": "Medical bills",
+       "amount": 40.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:831e7c406345391d"
+      },
+      {
+       "d": "2026-03-03",
+       "payee": "HARBOR MARKET (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 86.2,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:9816e7ed2aec1e3d"
+      },
+      {
+       "d": "2026-03-04",
+       "payee": "CORNER PHARMACY (FICTIONAL) CARD \u20261111",
+       "group": "Pharmacy",
+       "amount": 12.5,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:04bb19918072a614",
+       "before": "payments-csv:h:b06dc43de9e15b2e"
+      },
+      {
+       "d": "2026-03-05",
+       "payee": "MAPLE COURT RENTALS (FICTIONAL) ACH \u20264471",
+       "group": "Medical bills",
+       "amount": 1450.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:4f63ba9577cae055",
+       "before": "payments-csv:h:21d6d413f430c000"
+      },
+      {
+       "d": "2026-03-06",
+       "payee": "PAYROLL EXAMPLE CO (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": -2500.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:2b4f0731e4220c75"
+      },
+      {
+       "d": "2026-03-09",
+       "payee": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+       "group": "Medical bills",
+       "amount": -15.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:59cc8e04d02012a5"
+      },
+      {
+       "d": "2026-03-10",
+       "payee": "NORTHFIELD DENTAL (FICTIONAL)",
+       "group": "Dental",
+       "amount": 95.0,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:f6100a792b6be7c1"
+      },
+      {
+       "d": "2026-03-13",
+       "payee": "RIVERSIDE FUEL (FICTIONAL)",
+       "group": "Medical bills",
+       "amount": 38.4,
+       "account": "",
+       "memo": "",
+       "est": false,
+       "key": "payments-csv:h:19c31ca1b8ac42c6"
+      }
+     ]
+    }
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [
+    "transactions.csv: most amounts are negative, as a bank or budgeting app writes money paid out, so they were read as payments and the other 2 positive as refunds."
+   ],
+   "signs": {
+    "transactions.csv": {
+     "out": "negative",
+     "payments": 6,
+     "refunds": 2,
+     "chosen": false
+    }
+   },
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": {
+    "total": 8,
+    "from": "2026-03-02",
+    "to": "2026-03-13",
+    "lists": [],
+    "flags": [
+     {
+      "key": "all",
+      "label": "Every row is care",
+      "on": true
+     }
+    ],
+    "words": {
+     "label": "Payees with these words",
+     "of": 8,
+     "suggested": [
+      {
+       "word": "clinic",
+       "n": 2
+      },
+      {
+       "word": "dental",
+       "n": 1
+      },
+      {
+       "word": "pharmacy",
+       "n": 1
+      }
+     ]
+    }
+   },
+   "choice": {
+    "applied": {
+     "all": true
+    },
+    "read": 8,
+    "kept": 8,
+    "left_out": []
+   }
+  }
+ },
+ "csv": {
+  "score": 0.5,
+  "cycle off": {
+   "importer": "csv",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-03-02T12:00:00",
+      "k": "labitem",
+      "title": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:438647226055cf94",
+      "hidden": 1
+     },
+     {
+      "id": 2,
+      "t": "2026-03-02T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+      "key": "csv:labday:2026-03-02",
+      "src": "CSV"
+     },
+     {
+      "id": 3,
+      "t": "2026-03-03T12:00:00",
+      "k": "labitem",
+      "title": "HARBOR MARKET (FICTIONAL)",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:2e0e55bbc677dd99",
+      "hidden": 1
+     },
+     {
+      "id": 4,
+      "t": "2026-03-03T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "HARBOR MARKET (FICTIONAL)",
+      "key": "csv:labday:2026-03-03",
+      "src": "CSV"
+     },
+     {
+      "id": 5,
+      "t": "2026-03-04T12:00:00",
+      "k": "labitem",
+      "title": "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:e64a26363123366b",
+      "hidden": 1
+     },
+     {
+      "id": 6,
+      "t": "2026-03-04T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+      "key": "csv:labday:2026-03-04",
+      "src": "CSV"
+     },
+     {
+      "id": 7,
+      "t": "2026-03-05T12:00:00",
+      "k": "labitem",
+      "title": "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:3b0c7abd6e12072e",
+      "hidden": 1
+     },
+     {
+      "id": 8,
+      "t": "2026-03-05T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+      "key": "csv:labday:2026-03-05",
+      "src": "CSV"
+     },
+     {
+      "id": 9,
+      "t": "2026-03-06T12:00:00",
+      "k": "labitem",
+      "title": "PAYROLL EXAMPLE CO (FICTIONAL)",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:8a60e28f3f481fff",
+      "hidden": 1
+     },
+     {
+      "id": 10,
+      "t": "2026-03-06T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "PAYROLL EXAMPLE CO (FICTIONAL)",
+      "key": "csv:labday:2026-03-06",
+      "src": "CSV"
+     },
+     {
+      "id": 11,
+      "t": "2026-03-09T12:00:00",
+      "k": "labitem",
+      "title": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:e3860059f71a3236",
+      "hidden": 1
+     },
+     {
+      "id": 12,
+      "t": "2026-03-09T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+      "key": "csv:labday:2026-03-09",
+      "src": "CSV"
+     },
+     {
+      "id": 13,
+      "t": "2026-03-10T12:00:00",
+      "k": "labitem",
+      "title": "NORTHFIELD DENTAL (FICTIONAL)",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:5da968b011d07d96",
+      "hidden": 1
+     },
+     {
+      "id": 14,
+      "t": "2026-03-10T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "NORTHFIELD DENTAL (FICTIONAL)",
+      "key": "csv:labday:2026-03-10",
+      "src": "CSV"
+     },
+     {
+      "id": 15,
+      "t": "2026-03-13T12:00:00",
+      "k": "labitem",
+      "title": "RIVERSIDE FUEL (FICTIONAL)",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:6b60b1ad82fe3a3c",
+      "hidden": 1
+     },
+     {
+      "id": 16,
+      "t": "2026-03-13T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "RIVERSIDE FUEL (FICTIONAL)",
+      "key": "csv:labday:2026-03-13",
+      "src": "CSV"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+      "name": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+      "collected": "2026-03-02",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "LAKESIDE CLINIC (FICTIONAL) COPAY",
+        "-40.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "2": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "3": {
+      "type": "result",
+      "order": "HARBOR MARKET (FICTIONAL)",
+      "name": "HARBOR MARKET (FICTIONAL)",
+      "collected": "2026-03-03",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "HARBOR MARKET (FICTIONAL)",
+        "-86.20",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "4": {
+      "type": "labday",
+      "ids": [
+       3
+      ]
+     },
+     "5": {
+      "type": "result",
+      "order": "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+      "name": "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+      "collected": "2026-03-04",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+        "-12.50",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "6": {
+      "type": "labday",
+      "ids": [
+       5
+      ]
+     },
+     "7": {
+      "type": "result",
+      "order": "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+      "name": "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+      "collected": "2026-03-05",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+        "-1450.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "8": {
+      "type": "labday",
+      "ids": [
+       7
+      ]
+     },
+     "9": {
+      "type": "result",
+      "order": "PAYROLL EXAMPLE CO (FICTIONAL)",
+      "name": "PAYROLL EXAMPLE CO (FICTIONAL)",
+      "collected": "2026-03-06",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "PAYROLL EXAMPLE CO (FICTIONAL)",
+        "2500.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "10": {
+      "type": "labday",
+      "ids": [
+       9
+      ]
+     },
+     "11": {
+      "type": "result",
+      "order": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+      "name": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+      "collected": "2026-03-09",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "LAKESIDE CLINIC (FICTIONAL) REFUND",
+        "15.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "12": {
+      "type": "labday",
+      "ids": [
+       11
+      ]
+     },
+     "13": {
+      "type": "result",
+      "order": "NORTHFIELD DENTAL (FICTIONAL)",
+      "name": "NORTHFIELD DENTAL (FICTIONAL)",
+      "collected": "2026-03-10",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "NORTHFIELD DENTAL (FICTIONAL)",
+        "-95.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "14": {
+      "type": "labday",
+      "ids": [
+       13
+      ]
+     },
+     "15": {
+      "type": "result",
+      "order": "RIVERSIDE FUEL (FICTIONAL)",
+      "name": "RIVERSIDE FUEL (FICTIONAL)",
+      "collected": "2026-03-13",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "RIVERSIDE FUEL (FICTIONAL)",
+        "-38.40",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "16": {
+      "type": "labday",
+      "ids": [
+       15
+      ]
+     }
+    },
+    "labs": [
+     {
+      "name": "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+      "key": "csv:corner pharmacy (fictional) card 4111111111111111|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-04T12:00:00",
+        -12.5,
+        null,
+        null,
+        "",
+        "-12.50",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "HARBOR MARKET (FICTIONAL)",
+      "key": "csv:harbor market (fictional)|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-03T12:00:00",
+        -86.2,
+        null,
+        null,
+        "",
+        "-86.20",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+      "key": "csv:lakeside clinic (fictional) copay|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T12:00:00",
+        -40.0,
+        null,
+        null,
+        "",
+        "-40.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+      "key": "csv:lakeside clinic (fictional) refund|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-09T12:00:00",
+        15.0,
+        null,
+        null,
+        "",
+        "15.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+      "key": "csv:maple court rentals (fictional) ach 000123454471|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-05T12:00:00",
+        -1450.0,
+        null,
+        null,
+        "",
+        "-1450.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "NORTHFIELD DENTAL (FICTIONAL)",
+      "key": "csv:northfield dental (fictional)|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-10T12:00:00",
+        -95.0,
+        null,
+        null,
+        "",
+        "-95.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "PAYROLL EXAMPLE CO (FICTIONAL)",
+      "key": "csv:payroll example co (fictional)|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-06T12:00:00",
+        2500.0,
+        null,
+        null,
+        "",
+        "2500.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "RIVERSIDE FUEL (FICTIONAL)",
+      "key": "csv:riverside fuel (fictional)|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-13T12:00:00",
+        -38.4,
+        null,
+        null,
+        "",
+        "-38.40",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "costs": []
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "csv",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-03-02T12:00:00",
+      "k": "labitem",
+      "title": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:438647226055cf94",
+      "hidden": 1
+     },
+     {
+      "id": 2,
+      "t": "2026-03-02T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+      "key": "csv:labday:2026-03-02",
+      "src": "CSV"
+     },
+     {
+      "id": 3,
+      "t": "2026-03-03T12:00:00",
+      "k": "labitem",
+      "title": "HARBOR MARKET (FICTIONAL)",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:2e0e55bbc677dd99",
+      "hidden": 1
+     },
+     {
+      "id": 4,
+      "t": "2026-03-03T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "HARBOR MARKET (FICTIONAL)",
+      "key": "csv:labday:2026-03-03",
+      "src": "CSV"
+     },
+     {
+      "id": 5,
+      "t": "2026-03-04T12:00:00",
+      "k": "labitem",
+      "title": "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:e64a26363123366b",
+      "hidden": 1
+     },
+     {
+      "id": 6,
+      "t": "2026-03-04T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+      "key": "csv:labday:2026-03-04",
+      "src": "CSV"
+     },
+     {
+      "id": 7,
+      "t": "2026-03-05T12:00:00",
+      "k": "labitem",
+      "title": "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:3b0c7abd6e12072e",
+      "hidden": 1
+     },
+     {
+      "id": 8,
+      "t": "2026-03-05T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+      "key": "csv:labday:2026-03-05",
+      "src": "CSV"
+     },
+     {
+      "id": 9,
+      "t": "2026-03-06T12:00:00",
+      "k": "labitem",
+      "title": "PAYROLL EXAMPLE CO (FICTIONAL)",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:8a60e28f3f481fff",
+      "hidden": 1
+     },
+     {
+      "id": 10,
+      "t": "2026-03-06T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "PAYROLL EXAMPLE CO (FICTIONAL)",
+      "key": "csv:labday:2026-03-06",
+      "src": "CSV"
+     },
+     {
+      "id": 11,
+      "t": "2026-03-09T12:00:00",
+      "k": "labitem",
+      "title": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:e3860059f71a3236",
+      "hidden": 1
+     },
+     {
+      "id": 12,
+      "t": "2026-03-09T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+      "key": "csv:labday:2026-03-09",
+      "src": "CSV"
+     },
+     {
+      "id": 13,
+      "t": "2026-03-10T12:00:00",
+      "k": "labitem",
+      "title": "NORTHFIELD DENTAL (FICTIONAL)",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:5da968b011d07d96",
+      "hidden": 1
+     },
+     {
+      "id": 14,
+      "t": "2026-03-10T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "NORTHFIELD DENTAL (FICTIONAL)",
+      "key": "csv:labday:2026-03-10",
+      "src": "CSV"
+     },
+     {
+      "id": 15,
+      "t": "2026-03-13T12:00:00",
+      "k": "labitem",
+      "title": "RIVERSIDE FUEL (FICTIONAL)",
+      "sub": "Imported spreadsheet",
+      "key": "csv:h:6b60b1ad82fe3a3c",
+      "hidden": 1
+     },
+     {
+      "id": 16,
+      "t": "2026-03-13T12:00:00",
+      "k": "lab",
+      "title": "1 lab result",
+      "sub": "RIVERSIDE FUEL (FICTIONAL)",
+      "key": "csv:labday:2026-03-13",
+      "src": "CSV"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "result",
+      "order": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+      "name": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+      "collected": "2026-03-02",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "LAKESIDE CLINIC (FICTIONAL) COPAY",
+        "-40.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "2": {
+      "type": "labday",
+      "ids": [
+       1
+      ]
+     },
+     "3": {
+      "type": "result",
+      "order": "HARBOR MARKET (FICTIONAL)",
+      "name": "HARBOR MARKET (FICTIONAL)",
+      "collected": "2026-03-03",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "HARBOR MARKET (FICTIONAL)",
+        "-86.20",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "4": {
+      "type": "labday",
+      "ids": [
+       3
+      ]
+     },
+     "5": {
+      "type": "result",
+      "order": "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+      "name": "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+      "collected": "2026-03-04",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+        "-12.50",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "6": {
+      "type": "labday",
+      "ids": [
+       5
+      ]
+     },
+     "7": {
+      "type": "result",
+      "order": "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+      "name": "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+      "collected": "2026-03-05",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+        "-1450.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "8": {
+      "type": "labday",
+      "ids": [
+       7
+      ]
+     },
+     "9": {
+      "type": "result",
+      "order": "PAYROLL EXAMPLE CO (FICTIONAL)",
+      "name": "PAYROLL EXAMPLE CO (FICTIONAL)",
+      "collected": "2026-03-06",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "PAYROLL EXAMPLE CO (FICTIONAL)",
+        "2500.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "10": {
+      "type": "labday",
+      "ids": [
+       9
+      ]
+     },
+     "11": {
+      "type": "result",
+      "order": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+      "name": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+      "collected": "2026-03-09",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "LAKESIDE CLINIC (FICTIONAL) REFUND",
+        "15.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "12": {
+      "type": "labday",
+      "ids": [
+       11
+      ]
+     },
+     "13": {
+      "type": "result",
+      "order": "NORTHFIELD DENTAL (FICTIONAL)",
+      "name": "NORTHFIELD DENTAL (FICTIONAL)",
+      "collected": "2026-03-10",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "NORTHFIELD DENTAL (FICTIONAL)",
+        "-95.00",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "14": {
+      "type": "labday",
+      "ids": [
+       13
+      ]
+     },
+     "15": {
+      "type": "result",
+      "order": "RIVERSIDE FUEL (FICTIONAL)",
+      "name": "RIVERSIDE FUEL (FICTIONAL)",
+      "collected": "2026-03-13",
+      "lab": null,
+      "dx": [],
+      "rows": [
+       [
+        "RIVERSIDE FUEL (FICTIONAL)",
+        "-38.40",
+        "",
+        "",
+        ""
+       ]
+      ],
+      "report": [],
+      "comments": [],
+      "src": "CSV"
+     },
+     "16": {
+      "type": "labday",
+      "ids": [
+       15
+      ]
+     }
+    },
+    "labs": [
+     {
+      "name": "CORNER PHARMACY (FICTIONAL) CARD 4111111111111111",
+      "key": "csv:corner pharmacy (fictional) card 4111111111111111|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-04T12:00:00",
+        -12.5,
+        null,
+        null,
+        "",
+        "-12.50",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "HARBOR MARKET (FICTIONAL)",
+      "key": "csv:harbor market (fictional)|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-03T12:00:00",
+        -86.2,
+        null,
+        null,
+        "",
+        "-86.20",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "LAKESIDE CLINIC (FICTIONAL) COPAY",
+      "key": "csv:lakeside clinic (fictional) copay|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-02T12:00:00",
+        -40.0,
+        null,
+        null,
+        "",
+        "-40.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "LAKESIDE CLINIC (FICTIONAL) REFUND",
+      "key": "csv:lakeside clinic (fictional) refund|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-09T12:00:00",
+        15.0,
+        null,
+        null,
+        "",
+        "15.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "MAPLE COURT RENTALS (FICTIONAL) ACH 000123454471",
+      "key": "csv:maple court rentals (fictional) ach 000123454471|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-05T12:00:00",
+        -1450.0,
+        null,
+        null,
+        "",
+        "-1450.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "NORTHFIELD DENTAL (FICTIONAL)",
+      "key": "csv:northfield dental (fictional)|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-10T12:00:00",
+        -95.0,
+        null,
+        null,
+        "",
+        "-95.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "PAYROLL EXAMPLE CO (FICTIONAL)",
+      "key": "csv:payroll example co (fictional)|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-06T12:00:00",
+        2500.0,
+        null,
+        null,
+        "",
+        "2500.00",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     },
+     {
+      "name": "RIVERSIDE FUEL (FICTIONAL)",
+      "key": "csv:riverside fuel (fictional)|",
+      "unit": "",
+      "panel": "",
+      "n": 1,
+      "pts": [
+       [
+        "2026-03-13T12:00:00",
+        -38.4,
+        null,
+        null,
+        "",
+        "-38.40",
+        "CSV"
+       ]
+      ],
+      "txt": []
+     }
+    ],
+    "costs": []
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  }
+ },
+ "bcbs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no Blue Cross Blue Shield claims.json: no JSON file of claim details was found."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "transactions.csv has no column for the provider, the amount billed, what the plan paid and what you owe. Name the columns with a header such as the provider: 'Provider', 'Provider Name', 'Doctor'; the amount billed: 'Billed', 'Amount Billed', 'Billed Amount'; what the plan paid: 'Plan Paid', 'Insurance Paid', 'Paid By Plan'; what you owe: 'Member Owes', 'You Owe', 'Your Share', or choose the columns by hand. Columns found: Date, Description, Amount."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "transactions.csv has no column for the provider, the amount billed, what the plan paid and what you owe. Name the columns with a header such as the provider: 'Provider', 'Provider Name', 'Doctor'; the amount billed: 'Billed', 'Amount Billed', 'Billed Amount'; what the plan paid: 'Plan Paid', 'Insurance Paid', 'Paid By Plan'; what you owe: 'Member Owes', 'You Owe', 'Your Share', or choose the columns by hand. Columns found: Date, Description, Amount."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  }
+ },
+ "fhir": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  }
+ }
+}

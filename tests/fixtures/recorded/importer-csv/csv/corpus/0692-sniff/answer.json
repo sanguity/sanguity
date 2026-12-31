@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000.5.1",
+    "Zorb",
+    "5.2 mg/dL",
+    "mL/min/1.73 m2",
+    "",
+    ""
+   ],
+   [
+    "2001-12-01 14:05+01:00",
+    "Kalium",
+    "140",
+    "\u00b5mol/L",
+    "13.5-17.5",
+    "L"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "12/10/03",
+    "Zorb",
+    "9 or 90",
+    "g/dL",
+    "3,5 - 5,1",
+    "Critical High"
+   ],
+   [
+    "6-13-2004",
+    "",
+    "<5",
+    "",
+    "(0-4)",
+    "L"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

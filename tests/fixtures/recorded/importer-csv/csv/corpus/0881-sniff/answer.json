@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-10-04T08:30:00Z",
+    "Glucose",
+    "9 or 90",
+    "fL",
+    "two lines"
+   ],
+   [
+    "20010113",
+    "Glucose",
+    "4",
+    "mm/hr",
+    "a, b; c"
+   ],
+   [
+    "2002-10-01T08:30:00Z",
+    "Glucose",
+    "4.1",
+    "",
+    "xxxxx"
+   ],
+   [
+    "Investigation",
+    "Drawn on",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "2025-03-14",
+    "Kalium",
+    "4",
+    "mmol/L",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

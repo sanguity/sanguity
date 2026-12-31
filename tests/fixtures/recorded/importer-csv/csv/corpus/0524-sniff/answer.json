@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "Jul 13th 2000",
+    "Hemoglobin",
+    "negativ",
+    "mmol/L",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "6.11.2003",
+    "Glucose",
+    ">200",
+    "x10E3/uL",
+    ""
+   ],
+   [
+    "10 Dec 2004",
+    "CRP",
+    "",
+    "mL/min/1.73 m2",
+    ""
+   ],
+   [
+    "18-Oct-05 8:15 PM",
+    "Zorb",
+    "7.0",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

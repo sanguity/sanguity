@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "12 March 2000",
+    "Zorb",
+    "0",
+    "500",
+    "10"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "Kalium",
+    "9 or 90",
+    "",
+    "17"
+   ],
+   [
+    "12.11.2003 23:59:59.5",
+    "Zorb",
+    "7.0",
+    "10",
+    "5.1"
+   ],
+   [
+    "28-Feb-04 8:15 PM",
+    "Zorb",
+    "5.2 mg/dL",
+    "3.5",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

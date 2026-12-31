@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-08-01",
+    "",
+    "CRP",
+    ">200",
+    "x10^3/uL",
+    "10",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "2001.8.11",
+    "x",
+    "Creatinine",
+    "9 or 90",
+    "K/uL",
+    "",
+    "100",
+    "low",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "4.13.2002",
+    "14h30",
+    "CRP",
+    "7.0",
+    "mg/dL",
+    "3.5",
+    "5.1",
+    "Critical High",
+    "Lipid panel",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "1.28.2003",
+    "8.15",
+    "Kalium",
+    "4.1",
+    "g/dL",
+    "",
+    "100",
+    "Critical High",
+    "CBC",
+    "",
+    "718-7"
+   ],
+   [
+    "Collected",
+    "Time",
+    "Analyte",
+    "Result",
+    "Units",
+    "Low",
+    "High",
+    "Flag",
+    "Panel",
+    "Lab",
+    "LOINC"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

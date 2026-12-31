@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000/9/12",
+    "Hemoglobin",
+    "<5",
+    "min",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "Dec 5, 2001",
+    "",
+    "9 or 90",
+    "H",
+    "normal"
+   ],
+   [
+    "12/05/02",
+    "HGB",
+    "Positive",
+    "H",
+    "normal"
+   ],
+   [
+    "20030704",
+    "",
+    "4,1",
+    "high",
+    ""
+   ],
+   [
+    "2004-09-04 14:05+01:00",
+    "Glucose",
+    "1O.2",
+    "H",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

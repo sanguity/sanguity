@@ -1,0 +1,485 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Probe 0",
+    "sub": "Panel number 00 with a long name of its own",
+    "key": "csv:h:f190e0dd29397ac6",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Probe 1",
+    "sub": "Panel number 01 with a long name of its own",
+    "key": "csv:h:95285e2d5c9869d8",
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Probe 2",
+    "sub": "Panel number 02 with a long name of its own",
+    "key": "csv:h:88c1d8e4e1f4503f",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Probe 3",
+    "sub": "Panel number 03 with a long name of its own",
+    "key": "csv:h:1ab02a5bc3ac6153",
+    "hidden": 1
+   },
+   {
+    "id": 5,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Probe 4",
+    "sub": "Panel number 04 with a long name of its own",
+    "key": "csv:h:d882f9e39313fbb5",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Probe 5",
+    "sub": "Panel number 05 with a long name of its own",
+    "key": "csv:h:e826cc076b2f5ac0",
+    "hidden": 1
+   },
+   {
+    "id": 7,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Probe 6",
+    "sub": "Panel number 06 with a long name of its own",
+    "key": "csv:h:7f65ec48372108fe",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Probe 7",
+    "sub": "Panel number 07 with a long name of its own",
+    "key": "csv:h:834db1a15033e407",
+    "hidden": 1
+   },
+   {
+    "id": 9,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "8 lab results",
+    "sub": "Panel number 00 with a long name of its own, Panel number 01 with a long name of its own, Panel number 02 with a long name of its own, \u2026",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   },
+   {
+    "id": 10,
+    "t": "2025-03-15T12:00:00",
+    "k": "labitem",
+    "title": "Probe",
+    "sub": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "key": "csv:h:b0d4ef25ec90b0d5",
+    "hidden": 1
+   },
+   {
+    "id": 11,
+    "t": "2025-03-15T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "key": "csv:labday:2025-03-15",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Panel number 00 with a long name of its own",
+    "name": "Probe 0",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 0",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "Panel number 01 with a long name of its own",
+    "name": "Probe 1",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 1",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "result",
+    "order": "Panel number 02 with a long name of its own",
+    "name": "Probe 2",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 2",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "result",
+    "order": "Panel number 03 with a long name of its own",
+    "name": "Probe 3",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 3",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "5": {
+    "type": "result",
+    "order": "Panel number 04 with a long name of its own",
+    "name": "Probe 4",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 4",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "result",
+    "order": "Panel number 05 with a long name of its own",
+    "name": "Probe 5",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 5",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "7": {
+    "type": "result",
+    "order": "Panel number 06 with a long name of its own",
+    "name": "Probe 6",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 6",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "result",
+    "order": "Panel number 07 with a long name of its own",
+    "name": "Probe 7",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe 7",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "9": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   "10": {
+    "type": "result",
+    "order": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "name": "Probe",
+    "collected": "2025-03-15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Probe",
+      "5",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "11": {
+    "type": "labday",
+    "ids": [
+     10
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Probe",
+    "key": "csv:probe|",
+    "unit": "",
+    "panel": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-15T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Probe 0",
+    "key": "csv:probe 0|",
+    "unit": "",
+    "panel": "Panel number 00 with a long name of its own",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Probe 1",
+    "key": "csv:probe 1|",
+    "unit": "",
+    "panel": "Panel number 01 with a long name of its own",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Probe 2",
+    "key": "csv:probe 2|",
+    "unit": "",
+    "panel": "Panel number 02 with a long name of its own",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Probe 3",
+    "key": "csv:probe 3|",
+    "unit": "",
+    "panel": "Panel number 03 with a long name of its own",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Probe 4",
+    "key": "csv:probe 4|",
+    "unit": "",
+    "panel": "Panel number 04 with a long name of its own",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Probe 5",
+    "key": "csv:probe 5|",
+    "unit": "",
+    "panel": "Panel number 05 with a long name of its own",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Probe 6",
+    "key": "csv:probe 6|",
+    "unit": "",
+    "panel": "Panel number 06 with a long name of its own",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Probe 7",
+    "key": "csv:probe 7|",
+    "unit": "",
+    "panel": "Panel number 07 with a long name of its own",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-08-10 14h30",
+    "CRP",
+    "0,500",
+    "H",
+    ""
+   ],
+   [
+    "Jul 15th 2001",
+    "HGB",
+    "4,1",
+    "ok",
+    "two lines"
+   ],
+   [
+    "31/31/2025",
+    "Hemoglobin",
+    "7.0",
+    "abnormal",
+    ""
+   ],
+   [
+    "",
+    "CRP",
+    "4.1",
+    "H",
+    "normal"
+   ],
+   [
+    "Jul 4th 2004",
+    "Platelet Count",
+    "",
+    "normal",
+    "normal"
+   ]
+  ],
+  "guess": {}
+ }
+}

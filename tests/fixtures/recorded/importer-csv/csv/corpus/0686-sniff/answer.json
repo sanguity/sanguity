@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "28/03/2000",
+    "Creatinine",
+    "18,1 g/dL H",
+    "",
+    ""
+   ],
+   [
+    "15-Nov-01 8:15 PM",
+    "Sodium",
+    "1,250",
+    "ok",
+    ""
+   ],
+   [
+    "2002-05-12",
+    "Kalium",
+    "4,1",
+    "low",
+    ""
+   ],
+   [
+    "2003/11/4",
+    "Kalium",
+    "4",
+    "H",
+    "normal"
+   ],
+   [
+    "2004-10-28 14h30",
+    "Kalium",
+    "4.1",
+    "normal",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

@@ -1,0 +1,49 @@
+{
+ "zone": "UTC",
+ "instant": "2026-11-15T12:00:00Z",
+ "files": [
+  "card.qif"
+ ],
+ "choices": [
+  {
+   "dates": [
+    "month first",
+    "day first"
+   ],
+   "whole": [
+    "card.qif"
+   ],
+   "words": [
+    "clinic",
+    "lab"
+   ]
+  }
+ ],
+ "random": [
+  "f5b165224a58b791df6af1d8",
+  "303e61cdc4bb86c3d1c427103c344c41",
+  "89eb2f1ed5d47e",
+  "446fcec2a3d811736110e578",
+  "1bcccea696762e6116c6e9c9",
+  "2d99bf350718",
+  "822ce47ca8c74107e66cb0e4",
+  "b2b3f4d58d82ca6386d2c96e",
+  "760e819b85c924c3597164c4",
+  "a6058a0022b2",
+  "2de50472433d2e44fed8b6b8",
+  "357e44cd3129903ac1d45597",
+  "a242fdf11f8f2b1a39f3c3e6",
+  "93114351dcbed407e3e6b605",
+  "b99e8306dda748a61e029a8a",
+  "3f415b024a146cf0d98a98e1",
+  "cf999661f967bdafdf0e7337",
+  "420c13f8",
+  "752c9d9299736aaab50c07372017d7d7",
+  "40d99b7c9cbe6a0c6ecc37ac",
+  "1ce50d5a4068da6409821c05",
+  "6dae3aa44f3de8a81f908943",
+  "1f33e65c2ed458baee7ea571",
+  "y2MyLLo0sUF7TUtVOZCmK1AvJdFZU1IoilUMNjqHtDM",
+  "583d1e9a6398b6c87383fe6272947c1d7cdf27cbf0ab2b706d4ea6bcb5940e73"
+ ]
+}

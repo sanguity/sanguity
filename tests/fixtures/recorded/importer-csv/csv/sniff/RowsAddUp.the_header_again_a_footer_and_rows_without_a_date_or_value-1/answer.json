@@ -1,0 +1,50 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "14.03.2025",
+    "Kalium",
+    "4,1"
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis"
+   ],
+   [
+    "15.03.2025",
+    "Kalium",
+    "4,2"
+   ],
+   [
+    "",
+    "Kalium",
+    "4,3"
+   ],
+   [
+    "16.03.2025",
+    "Kalium",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

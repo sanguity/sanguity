@@ -1,0 +1,69 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2025-01-01",
+    "Probe",
+    "5 mg/dL",
+    "mg/dL"
+   ],
+   [
+    "2025-01-02",
+    "Probe",
+    "5 mg/dl H",
+    "mg/dL"
+   ],
+   [
+    "2025-01-03",
+    "Probe",
+    "5 H",
+    "mg/dL"
+   ],
+   [
+    "2025-01-04",
+    "Probe",
+    "2 L",
+    "mg/dL"
+   ],
+   [
+    "2025-01-05",
+    "Probe",
+    "5 g/L",
+    "mg/dL"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

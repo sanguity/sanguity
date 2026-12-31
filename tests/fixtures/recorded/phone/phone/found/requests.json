@@ -1,0 +1,7100 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-12",
+      "title": "Office visit",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "letter",
+      "t": "2026-02-14",
+      "title": "Letter about your sugar",
+      "sub": ""
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Found",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-02-12T08:30:00",
+      99,
+      70,
+      99,
+      "",
+      "99",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 1
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 2
+    },
+    {
+     "name": "series",
+     "seq": 1
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-12",
+      "title": "Office visit",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "k": "letter",
+      "t": "2026-02-14",
+      "title": "Letter about your sugar",
+      "sub": ""
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-01T09:30:00",
+      "title": "Phone visit",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "imaging",
+      "t": "2026-12-02",
+      "title": "Chest X-ray",
+      "sub": ""
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Found",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 2,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 2
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 1
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008580,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "problems": [
+       {
+        "type": "Allergy",
+        "name": "Penicillin G",
+        "status": "Active"
+       },
+       {
+        "type": "Problem",
+        "name": "Asthma",
+        "status": "Active"
+       }
+      ]
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Found",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 3,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 3
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 1
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-12",
+     "rows": [
+      {
+       "id": 4,
+       "kind": "imaging",
+       "title": "Chest X-ray",
+       "under": "Imaging",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-02",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "visit",
+       "title": "Phone visit",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 2,
+       "kind": "letter",
+       "title": "Letter about your sugar",
+       "under": "Letter",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-14",
+       "docs": []
+      },
+      {
+       "id": 1,
+       "kind": "visit",
+       "title": "Office visit",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-12",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 4,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 2
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=sugar",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 2,
+       "kind": "letter",
+       "title": "Letter about your sugar",
+       "under": "Letter",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-14",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 1,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     }
+    ],
+    "later": 0
+   },
+   "tests": [
+    {
+     "key": "6c4e4cac2f50ca19e5a79464dde2",
+     "name": "Glucose",
+     "under": "99 mg/dL, Feb 12, 2026"
+    }
+   ],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=glucose",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [],
+   "next": null,
+   "counts": {
+    "all": 0,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 0
+     }
+    ],
+    "later": 0
+   },
+   "tests": [
+    {
+     "key": "6c4e4cac2f50ca19e5a79464dde2",
+     "name": "Glucose",
+     "under": "99 mg/dL, Feb 12, 2026"
+    }
+   ],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=glucose&kind=visit",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [],
+   "next": null,
+   "counts": {
+    "all": 0,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 0
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": "Nothing of this kind has it. 1 test does.",
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=penicillin",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [],
+   "next": null,
+   "counts": {
+    "all": 0,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 0
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": "Penicillin G is among the allergies, under More, Also saved. No record or document has it.",
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=asthma",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [],
+   "next": null,
+   "counts": {
+    "all": 0,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 0
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": "Asthma is among the conditions, under More, Also saved. No record or document has it.",
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=pe",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [],
+   "next": null,
+   "counts": {
+    "all": 0,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 0
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": "Penicillin G is among the allergies, under More, Also saved. No record or test has this in its name. Type three letters or more to search messages, comments, reports, letters, notes and documents too.",
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?added=2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-12",
+     "rows": [
+      {
+       "id": 4,
+       "kind": "imaging",
+       "title": "Chest X-ray",
+       "under": "Imaging",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-02",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "visit",
+       "title": "Phone visit",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-01",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 2,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": {
+    "title": "Health records file",
+    "day": "2026-12-11",
+    "said": "2 records"
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?added=2&kind=visit",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-12",
+     "rows": [
+      {
+       "id": 3,
+       "kind": "visit",
+       "title": "Phone visit",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-01",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 2,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 1
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": {
+    "title": "Health records file",
+    "day": "2026-12-11",
+    "said": "2 records"
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?added=2&q=walrus",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [],
+   "next": null,
+   "counts": {
+    "all": 0,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 0
+     },
+     {
+      "kind": "imaging",
+      "label": "Imaging",
+      "n": 0
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": "Nothing from this import has this as you typed it. Searched: the names of records, tests, allergies, conditions, medications and appointments, messages, comments, reports, letters, notes, and the documents Sanguity can read.",
+   "added": {
+    "title": "Health records file",
+    "day": "2026-12-11",
+    "said": "2 records"
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?added=3",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [],
+   "next": null,
+   "counts": {
+    "all": 0,
+    "kinds": [],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": {
+    "title": "Health records file",
+    "day": "2026-12-11",
+    "said": "0 records"
+   }
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/imports/1/undo",
+  "body": {},
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "name": null,
+   "at": 1797008460,
+   "origin": "upload",
+   "format": "fhir",
+   "label": "Health records file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 2,
+    "series": 1,
+    "results": 1,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "undone",
+   "can_undo": false,
+   "note": null,
+   "undone_at": 1797008640,
+   "undone_by": "phone",
+   "file": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?added=1",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "What was added isn't here any more. It may have been undone."
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1797008400
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797008640
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Found",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 4,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many",
+     "created": 1797008640,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "6a230cdbc444aee6d3266b09ddbf275f"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 3
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 2
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 1
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-01T09:30:00",
+      "title": "Phone visit",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "imaging",
+      "t": "2026-12-02",
+      "title": "Chest X-ray",
+      "sub": ""
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-24",
+      "title": "Visit 1",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-20",
+      "title": "Visit 2",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-16",
+      "title": "Visit 3",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-12",
+      "title": "Visit 4",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-08",
+      "title": "Visit 5",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-28",
+      "title": "Visit 6",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-24",
+      "title": "Visit 7",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-20",
+      "title": "Visit 8",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 13,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-16",
+      "title": "Visit 9",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 14,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-12",
+      "title": "Visit 10",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 15,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-08",
+      "title": "Visit 11",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 16,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-28",
+      "title": "Visit 12",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 17,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-24",
+      "title": "Visit 13",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 18,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-20",
+      "title": "Visit 14",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 19,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-16",
+      "title": "Visit 15",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 20,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-12",
+      "title": "Visit 16",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 21,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-08",
+      "title": "Visit 17",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 22,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-28",
+      "title": "Visit 18",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 23,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-24",
+      "title": "Visit 19",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 24,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-20",
+      "title": "Visit 20",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 25,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-16",
+      "title": "Visit 21",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 26,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-12",
+      "title": "Visit 22",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 27,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-08",
+      "title": "Visit 23",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 28,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-28",
+      "title": "Visit 24",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 29,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-24",
+      "title": "Visit 25",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 30,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-20",
+      "title": "Visit 26",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 31,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-16",
+      "title": "Visit 27",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 32,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-12",
+      "title": "Visit 28",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 33,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-08",
+      "title": "Visit 29",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 34,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-28",
+      "title": "Visit 30",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 35,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-24",
+      "title": "Visit 31",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 36,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-20",
+      "title": "Visit 32",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 37,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-16",
+      "title": "Visit 33",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 38,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-12",
+      "title": "Visit 34",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 39,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-08",
+      "title": "Visit 35",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 40,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-28",
+      "title": "Visit 36",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 41,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-24",
+      "title": "Visit 37",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 42,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-20",
+      "title": "Visit 38",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 43,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-16",
+      "title": "Visit 39",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 44,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-12",
+      "title": "Visit 40",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 45,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-08",
+      "title": "Visit 41",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 46,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-28",
+      "title": "Visit 42",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 47,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-24",
+      "title": "Visit 43",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 48,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-20",
+      "title": "Visit 44",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 49,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-16",
+      "title": "Visit 45",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 50,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-12",
+      "title": "Visit 46",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 51,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-08",
+      "title": "Visit 47",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 52,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-28",
+      "title": "Visit 48",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 53,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-24",
+      "title": "Visit 49",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 54,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-20",
+      "title": "Visit 50",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 55,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-16",
+      "title": "Visit 51",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 56,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-12",
+      "title": "Visit 52",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 57,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-08",
+      "title": "Visit 53",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 58,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-28",
+      "title": "Visit 54",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 59,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-24",
+      "title": "Visit 55",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 60,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-20",
+      "title": "Visit 56",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 61,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-16",
+      "title": "Visit 57",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 62,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-12",
+      "title": "Visit 58",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 63,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-08",
+      "title": "Visit 59",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 64,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-28",
+      "title": "Visit 60",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 65,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-24",
+      "title": "Visit 61",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 66,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-20",
+      "title": "Visit 62",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 67,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-16",
+      "title": "Visit 63",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 68,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-12",
+      "title": "Visit 64",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 69,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-08",
+      "title": "Visit 65",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 70,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-28",
+      "title": "Visit 66",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 71,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-24",
+      "title": "Visit 67",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 72,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-20",
+      "title": "Visit 68",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 73,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-16",
+      "title": "Visit 69",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 74,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-12",
+      "title": "Visit 70",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 75,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-08",
+      "title": "Visit 71",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 76,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-28",
+      "title": "Visit 72",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 77,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-24",
+      "title": "Visit 73",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 78,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-20",
+      "title": "Visit 74",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 79,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-16",
+      "title": "Visit 75",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 80,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-12",
+      "title": "Visit 76",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 81,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-08",
+      "title": "Visit 77",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 82,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-28",
+      "title": "Visit 78",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 83,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-24",
+      "title": "Visit 79",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 84,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-20",
+      "title": "Visit 80",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 85,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-16",
+      "title": "Visit 81",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 86,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-12",
+      "title": "Visit 82",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 87,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-08",
+      "title": "Visit 83",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 88,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-28",
+      "title": "Visit 84",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 89,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-24",
+      "title": "Visit 85",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 90,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-20",
+      "title": "Visit 86",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 91,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-16",
+      "title": "Visit 87",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 92,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-12",
+      "title": "Visit 88",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 93,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-08",
+      "title": "Visit 89",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 94,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-28",
+      "title": "Visit 90",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 95,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-24",
+      "title": "Visit 91",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 96,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-20",
+      "title": "Visit 92",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 97,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-16",
+      "title": "Visit 93",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 98,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-12",
+      "title": "Visit 94",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 99,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-08",
+      "title": "Visit 95",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 100,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-28",
+      "title": "Visit 96",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 101,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-24",
+      "title": "Visit 97",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 102,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-20",
+      "title": "Visit 98",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 103,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-16",
+      "title": "Visit 99",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 104,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-12",
+      "title": "Visit 100",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 105,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-08",
+      "title": "Visit 101",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 106,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-28",
+      "title": "Visit 102",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 107,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-24",
+      "title": "Visit 103",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 108,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-20",
+      "title": "Visit 104",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 109,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-16",
+      "title": "Visit 105",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 110,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-12",
+      "title": "Visit 106",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 111,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-08",
+      "title": "Visit 107",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 112,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-28",
+      "title": "Visit 108",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 113,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-24",
+      "title": "Visit 109",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 114,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-20",
+      "title": "Visit 110",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 115,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-16",
+      "title": "Visit 111",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 116,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-12",
+      "title": "Visit 112",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 117,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-08",
+      "title": "Visit 113",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 118,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-28",
+      "title": "Visit 114",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 119,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-24",
+      "title": "Visit 115",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 120,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-20",
+      "title": "Visit 116",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 121,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-16",
+      "title": "Visit 117",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 122,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-12",
+      "title": "Visit 118",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 123,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-08",
+      "title": "Visit 119",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 124,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-04-28",
+      "title": "Visit 120",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008580,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "problems": [
+       {
+        "type": "Allergy",
+        "name": "Penicillin G",
+        "status": "Active"
+       },
+       {
+        "type": "Problem",
+        "name": "Asthma",
+        "status": "Active"
+       }
+      ]
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "at": 1797008700,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Found",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 4,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many",
+     "created": 1797008640,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "6a230cdbc444aee6d3266b09ddbf275f"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 4
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 2
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 124
+    },
+    {
+     "name": "series",
+     "seq": 1
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-12",
+     "rows": [
+      {
+       "id": 5,
+       "kind": "visit",
+       "title": "Visit 1",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-24",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "visit",
+       "title": "Visit 2",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-20",
+       "docs": []
+      },
+      {
+       "id": 7,
+       "kind": "visit",
+       "title": "Visit 3",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-16",
+       "docs": []
+      },
+      {
+       "id": 8,
+       "kind": "visit",
+       "title": "Visit 4",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-12",
+       "docs": []
+      },
+      {
+       "id": 9,
+       "kind": "visit",
+       "title": "Visit 5",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-11",
+     "rows": [
+      {
+       "id": 10,
+       "kind": "visit",
+       "title": "Visit 6",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-11-28",
+       "docs": []
+      },
+      {
+       "id": 11,
+       "kind": "visit",
+       "title": "Visit 7",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-11-24",
+       "docs": []
+      },
+      {
+       "id": 12,
+       "kind": "visit",
+       "title": "Visit 8",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-11-20",
+       "docs": []
+      },
+      {
+       "id": 13,
+       "kind": "visit",
+       "title": "Visit 9",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-11-16",
+       "docs": []
+      },
+      {
+       "id": 14,
+       "kind": "visit",
+       "title": "Visit 10",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-11-12",
+       "docs": []
+      },
+      {
+       "id": 15,
+       "kind": "visit",
+       "title": "Visit 11",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-11-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-10",
+     "rows": [
+      {
+       "id": 16,
+       "kind": "visit",
+       "title": "Visit 12",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-28",
+       "docs": []
+      },
+      {
+       "id": 17,
+       "kind": "visit",
+       "title": "Visit 13",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-24",
+       "docs": []
+      },
+      {
+       "id": 18,
+       "kind": "visit",
+       "title": "Visit 14",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-20",
+       "docs": []
+      },
+      {
+       "id": 19,
+       "kind": "visit",
+       "title": "Visit 15",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-16",
+       "docs": []
+      },
+      {
+       "id": 20,
+       "kind": "visit",
+       "title": "Visit 16",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-12",
+       "docs": []
+      },
+      {
+       "id": 21,
+       "kind": "visit",
+       "title": "Visit 17",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-09",
+     "rows": [
+      {
+       "id": 22,
+       "kind": "visit",
+       "title": "Visit 18",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-09-28",
+       "docs": []
+      },
+      {
+       "id": 23,
+       "kind": "visit",
+       "title": "Visit 19",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-09-24",
+       "docs": []
+      },
+      {
+       "id": 24,
+       "kind": "visit",
+       "title": "Visit 20",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-09-20",
+       "docs": []
+      },
+      {
+       "id": 25,
+       "kind": "visit",
+       "title": "Visit 21",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-09-16",
+       "docs": []
+      },
+      {
+       "id": 26,
+       "kind": "visit",
+       "title": "Visit 22",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-09-12",
+       "docs": []
+      },
+      {
+       "id": 27,
+       "kind": "visit",
+       "title": "Visit 23",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-09-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-08",
+     "rows": [
+      {
+       "id": 28,
+       "kind": "visit",
+       "title": "Visit 24",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-08-28",
+       "docs": []
+      },
+      {
+       "id": 29,
+       "kind": "visit",
+       "title": "Visit 25",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-08-24",
+       "docs": []
+      },
+      {
+       "id": 30,
+       "kind": "visit",
+       "title": "Visit 26",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-08-20",
+       "docs": []
+      },
+      {
+       "id": 31,
+       "kind": "visit",
+       "title": "Visit 27",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-08-16",
+       "docs": []
+      },
+      {
+       "id": 32,
+       "kind": "visit",
+       "title": "Visit 28",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-08-12",
+       "docs": []
+      },
+      {
+       "id": 33,
+       "kind": "visit",
+       "title": "Visit 29",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-08-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-07",
+     "rows": [
+      {
+       "id": 34,
+       "kind": "visit",
+       "title": "Visit 30",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-07-28",
+       "docs": []
+      },
+      {
+       "id": 35,
+       "kind": "visit",
+       "title": "Visit 31",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-07-24",
+       "docs": []
+      },
+      {
+       "id": 36,
+       "kind": "visit",
+       "title": "Visit 32",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-07-20",
+       "docs": []
+      },
+      {
+       "id": 37,
+       "kind": "visit",
+       "title": "Visit 33",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-07-16",
+       "docs": []
+      },
+      {
+       "id": 38,
+       "kind": "visit",
+       "title": "Visit 34",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-07-12",
+       "docs": []
+      },
+      {
+       "id": 39,
+       "kind": "visit",
+       "title": "Visit 35",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-07-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-06",
+     "rows": [
+      {
+       "id": 40,
+       "kind": "visit",
+       "title": "Visit 36",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-06-28",
+       "docs": []
+      },
+      {
+       "id": 41,
+       "kind": "visit",
+       "title": "Visit 37",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-06-24",
+       "docs": []
+      },
+      {
+       "id": 42,
+       "kind": "visit",
+       "title": "Visit 38",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-06-20",
+       "docs": []
+      },
+      {
+       "id": 43,
+       "kind": "visit",
+       "title": "Visit 39",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-06-16",
+       "docs": []
+      },
+      {
+       "id": 44,
+       "kind": "visit",
+       "title": "Visit 40",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-06-12",
+       "docs": []
+      },
+      {
+       "id": 45,
+       "kind": "visit",
+       "title": "Visit 41",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-06-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-05",
+     "rows": [
+      {
+       "id": 46,
+       "kind": "visit",
+       "title": "Visit 42",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-05-28",
+       "docs": []
+      },
+      {
+       "id": 47,
+       "kind": "visit",
+       "title": "Visit 43",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-05-24",
+       "docs": []
+      },
+      {
+       "id": 48,
+       "kind": "visit",
+       "title": "Visit 44",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-05-20",
+       "docs": []
+      },
+      {
+       "id": 49,
+       "kind": "visit",
+       "title": "Visit 45",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-05-16",
+       "docs": []
+      },
+      {
+       "id": 50,
+       "kind": "visit",
+       "title": "Visit 46",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-05-12",
+       "docs": []
+      },
+      {
+       "id": 51,
+       "kind": "visit",
+       "title": "Visit 47",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-05-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-04",
+     "rows": [
+      {
+       "id": 52,
+       "kind": "visit",
+       "title": "Visit 48",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-28",
+       "docs": []
+      },
+      {
+       "id": 53,
+       "kind": "visit",
+       "title": "Visit 49",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-24",
+       "docs": []
+      },
+      {
+       "id": 54,
+       "kind": "visit",
+       "title": "Visit 50",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-20",
+       "docs": []
+      },
+      {
+       "id": 55,
+       "kind": "visit",
+       "title": "Visit 51",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-16",
+       "docs": []
+      },
+      {
+       "id": 56,
+       "kind": "visit",
+       "title": "Visit 52",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-12",
+       "docs": []
+      },
+      {
+       "id": 57,
+       "kind": "visit",
+       "title": "Visit 53",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-04-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 58,
+       "kind": "visit",
+       "title": "Visit 54",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-28",
+       "docs": []
+      },
+      {
+       "id": 59,
+       "kind": "visit",
+       "title": "Visit 55",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-24",
+       "docs": []
+      },
+      {
+       "id": 60,
+       "kind": "visit",
+       "title": "Visit 56",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-20",
+       "docs": []
+      },
+      {
+       "id": 61,
+       "kind": "visit",
+       "title": "Visit 57",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-16",
+       "docs": []
+      },
+      {
+       "id": 62,
+       "kind": "visit",
+       "title": "Visit 58",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-12",
+       "docs": []
+      },
+      {
+       "id": 63,
+       "kind": "visit",
+       "title": "Visit 59",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 64,
+       "kind": "visit",
+       "title": "Visit 60",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-28",
+       "docs": []
+      },
+      {
+       "id": 65,
+       "kind": "visit",
+       "title": "Visit 61",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-24",
+       "docs": []
+      },
+      {
+       "id": 66,
+       "kind": "visit",
+       "title": "Visit 62",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-20",
+       "docs": []
+      },
+      {
+       "id": 67,
+       "kind": "visit",
+       "title": "Visit 63",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-16",
+       "docs": []
+      },
+      {
+       "id": 68,
+       "kind": "visit",
+       "title": "Visit 64",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-12",
+       "docs": []
+      },
+      {
+       "id": 69,
+       "kind": "visit",
+       "title": "Visit 65",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 70,
+       "kind": "visit",
+       "title": "Visit 66",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-28",
+       "docs": []
+      },
+      {
+       "id": 71,
+       "kind": "visit",
+       "title": "Visit 67",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-24",
+       "docs": []
+      },
+      {
+       "id": 72,
+       "kind": "visit",
+       "title": "Visit 68",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-20",
+       "docs": []
+      },
+      {
+       "id": 73,
+       "kind": "visit",
+       "title": "Visit 69",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-16",
+       "docs": []
+      },
+      {
+       "id": 74,
+       "kind": "visit",
+       "title": "Visit 70",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-12",
+       "docs": []
+      },
+      {
+       "id": 75,
+       "kind": "visit",
+       "title": "Visit 71",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-12",
+     "rows": [
+      {
+       "id": 76,
+       "kind": "visit",
+       "title": "Visit 72",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-12-28",
+       "docs": []
+      },
+      {
+       "id": 77,
+       "kind": "visit",
+       "title": "Visit 73",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-12-24",
+       "docs": []
+      },
+      {
+       "id": 78,
+       "kind": "visit",
+       "title": "Visit 74",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-12-20",
+       "docs": []
+      },
+      {
+       "id": 79,
+       "kind": "visit",
+       "title": "Visit 75",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-12-16",
+       "docs": []
+      },
+      {
+       "id": 80,
+       "kind": "visit",
+       "title": "Visit 76",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-12-12",
+       "docs": []
+      },
+      {
+       "id": 81,
+       "kind": "visit",
+       "title": "Visit 77",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-12-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-11",
+     "rows": [
+      {
+       "id": 82,
+       "kind": "visit",
+       "title": "Visit 78",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-11-28",
+       "docs": []
+      },
+      {
+       "id": 83,
+       "kind": "visit",
+       "title": "Visit 79",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-11-24",
+       "docs": []
+      },
+      {
+       "id": 84,
+       "kind": "visit",
+       "title": "Visit 80",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-11-20",
+       "docs": []
+      },
+      {
+       "id": 85,
+       "kind": "visit",
+       "title": "Visit 81",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-11-16",
+       "docs": []
+      },
+      {
+       "id": 86,
+       "kind": "visit",
+       "title": "Visit 82",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-11-12",
+       "docs": []
+      },
+      {
+       "id": 87,
+       "kind": "visit",
+       "title": "Visit 83",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-11-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-10",
+     "rows": [
+      {
+       "id": 88,
+       "kind": "visit",
+       "title": "Visit 84",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-10-28",
+       "docs": []
+      },
+      {
+       "id": 89,
+       "kind": "visit",
+       "title": "Visit 85",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-10-24",
+       "docs": []
+      },
+      {
+       "id": 90,
+       "kind": "visit",
+       "title": "Visit 86",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-10-20",
+       "docs": []
+      },
+      {
+       "id": 91,
+       "kind": "visit",
+       "title": "Visit 87",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-10-16",
+       "docs": []
+      },
+      {
+       "id": 92,
+       "kind": "visit",
+       "title": "Visit 88",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-10-12",
+       "docs": []
+      },
+      {
+       "id": 93,
+       "kind": "visit",
+       "title": "Visit 89",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-10-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-09",
+     "rows": [
+      {
+       "id": 94,
+       "kind": "visit",
+       "title": "Visit 90",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-09-28",
+       "docs": []
+      },
+      {
+       "id": 95,
+       "kind": "visit",
+       "title": "Visit 91",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-09-24",
+       "docs": []
+      },
+      {
+       "id": 96,
+       "kind": "visit",
+       "title": "Visit 92",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-09-20",
+       "docs": []
+      },
+      {
+       "id": 97,
+       "kind": "visit",
+       "title": "Visit 93",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-09-16",
+       "docs": []
+      },
+      {
+       "id": 98,
+       "kind": "visit",
+       "title": "Visit 94",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-09-12",
+       "docs": []
+      },
+      {
+       "id": 99,
+       "kind": "visit",
+       "title": "Visit 95",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-09-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-08",
+     "rows": [
+      {
+       "id": 100,
+       "kind": "visit",
+       "title": "Visit 96",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-08-28",
+       "docs": []
+      },
+      {
+       "id": 101,
+       "kind": "visit",
+       "title": "Visit 97",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-08-24",
+       "docs": []
+      },
+      {
+       "id": 102,
+       "kind": "visit",
+       "title": "Visit 98",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-08-20",
+       "docs": []
+      },
+      {
+       "id": 103,
+       "kind": "visit",
+       "title": "Visit 99",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-08-16",
+       "docs": []
+      },
+      {
+       "id": 104,
+       "kind": "visit",
+       "title": "Visit 100",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-08-12",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": "MTc1NTAxNDQwMDAwMC4xMDQ",
+   "counts": {
+    "all": 120,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 120
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/timeline?after=MTc1NTAxNDQwMDAwMC4xMDQ",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2025-08",
+     "rows": [
+      {
+       "id": 105,
+       "kind": "visit",
+       "title": "Visit 101",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-08-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-07",
+     "rows": [
+      {
+       "id": 106,
+       "kind": "visit",
+       "title": "Visit 102",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-07-28",
+       "docs": []
+      },
+      {
+       "id": 107,
+       "kind": "visit",
+       "title": "Visit 103",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-07-24",
+       "docs": []
+      },
+      {
+       "id": 108,
+       "kind": "visit",
+       "title": "Visit 104",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-07-20",
+       "docs": []
+      },
+      {
+       "id": 109,
+       "kind": "visit",
+       "title": "Visit 105",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-07-16",
+       "docs": []
+      },
+      {
+       "id": 110,
+       "kind": "visit",
+       "title": "Visit 106",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-07-12",
+       "docs": []
+      },
+      {
+       "id": 111,
+       "kind": "visit",
+       "title": "Visit 107",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-07-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-06",
+     "rows": [
+      {
+       "id": 112,
+       "kind": "visit",
+       "title": "Visit 108",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-06-28",
+       "docs": []
+      },
+      {
+       "id": 113,
+       "kind": "visit",
+       "title": "Visit 109",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-06-24",
+       "docs": []
+      },
+      {
+       "id": 114,
+       "kind": "visit",
+       "title": "Visit 110",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-06-20",
+       "docs": []
+      },
+      {
+       "id": 115,
+       "kind": "visit",
+       "title": "Visit 111",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-06-16",
+       "docs": []
+      },
+      {
+       "id": 116,
+       "kind": "visit",
+       "title": "Visit 112",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-06-12",
+       "docs": []
+      },
+      {
+       "id": 117,
+       "kind": "visit",
+       "title": "Visit 113",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-06-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-05",
+     "rows": [
+      {
+       "id": 118,
+       "kind": "visit",
+       "title": "Visit 114",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-05-28",
+       "docs": []
+      },
+      {
+       "id": 119,
+       "kind": "visit",
+       "title": "Visit 115",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-05-24",
+       "docs": []
+      },
+      {
+       "id": 120,
+       "kind": "visit",
+       "title": "Visit 116",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-05-20",
+       "docs": []
+      },
+      {
+       "id": 121,
+       "kind": "visit",
+       "title": "Visit 117",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-05-16",
+       "docs": []
+      },
+      {
+       "id": 122,
+       "kind": "visit",
+       "title": "Visit 118",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-05-12",
+       "docs": []
+      },
+      {
+       "id": 123,
+       "kind": "visit",
+       "title": "Visit 119",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-05-08",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-04",
+     "rows": [
+      {
+       "id": 124,
+       "kind": "visit",
+       "title": "Visit 120",
+       "under": "Dr. Avery Lin",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-04-28",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 120,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 120
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1797008400
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797008640
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "import_id": 0,
+     "at": 1797008700
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Found",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 4,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many",
+     "created": 1797008640,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "6a230cdbc444aee6d3266b09ddbf275f"
+    },
+    {
+     "id": 3,
+     "name": "New",
+     "created": 1797008700,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "079d72e7c0d7a223205b78ffed4a9216"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 4
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 3
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 124
+    },
+    {
+     "name": "series",
+     "seq": 1
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [],
+   "next": null,
+   "counts": {
+    "all": 0,
+    "kinds": [],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1797008400
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797008640
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "import_id": 0,
+     "at": 1797008700
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "import_id": 0,
+     "at": 1797008700
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Found",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 4,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many",
+     "created": 1797008640,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "6a230cdbc444aee6d3266b09ddbf275f"
+    },
+    {
+     "id": 3,
+     "name": "New",
+     "created": 1797008700,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "079d72e7c0d7a223205b78ffed4a9216"
+    },
+    {
+     "id": 4,
+     "name": "Long",
+     "created": 1797008700,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "87d15e766d1a4744e76c04f390307516"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 4
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 4
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 124
+    },
+    {
+     "name": "series",
+     "seq": 1
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-01T09:30:00",
+      "title": "Phone visit",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "k": "imaging",
+      "t": "2026-12-02",
+      "title": "Chest X-ray",
+      "sub": ""
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-24",
+      "title": "Visit 1",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-20",
+      "title": "Visit 2",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-16",
+      "title": "Visit 3",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-12",
+      "title": "Visit 4",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-08",
+      "title": "Visit 5",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-28",
+      "title": "Visit 6",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-24",
+      "title": "Visit 7",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-20",
+      "title": "Visit 8",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 13,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-16",
+      "title": "Visit 9",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 14,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-12",
+      "title": "Visit 10",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 15,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-11-08",
+      "title": "Visit 11",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 16,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-28",
+      "title": "Visit 12",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 17,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-24",
+      "title": "Visit 13",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 18,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-20",
+      "title": "Visit 14",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 19,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-16",
+      "title": "Visit 15",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 20,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-12",
+      "title": "Visit 16",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 21,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-10-08",
+      "title": "Visit 17",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 22,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-28",
+      "title": "Visit 18",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 23,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-24",
+      "title": "Visit 19",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 24,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-20",
+      "title": "Visit 20",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 25,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-16",
+      "title": "Visit 21",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 26,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-12",
+      "title": "Visit 22",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 27,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-09-08",
+      "title": "Visit 23",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 28,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-28",
+      "title": "Visit 24",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 29,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-24",
+      "title": "Visit 25",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 30,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-20",
+      "title": "Visit 26",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 31,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-16",
+      "title": "Visit 27",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 32,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-12",
+      "title": "Visit 28",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 33,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-08-08",
+      "title": "Visit 29",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 34,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-28",
+      "title": "Visit 30",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 35,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-24",
+      "title": "Visit 31",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 36,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-20",
+      "title": "Visit 32",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 37,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-16",
+      "title": "Visit 33",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 38,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-12",
+      "title": "Visit 34",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 39,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-07-08",
+      "title": "Visit 35",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 40,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-28",
+      "title": "Visit 36",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 41,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-24",
+      "title": "Visit 37",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 42,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-20",
+      "title": "Visit 38",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 43,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-16",
+      "title": "Visit 39",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 44,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-12",
+      "title": "Visit 40",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 45,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-06-08",
+      "title": "Visit 41",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 46,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-28",
+      "title": "Visit 42",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 47,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-24",
+      "title": "Visit 43",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 48,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-20",
+      "title": "Visit 44",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 49,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-16",
+      "title": "Visit 45",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 50,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-12",
+      "title": "Visit 46",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 51,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-05-08",
+      "title": "Visit 47",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 52,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-28",
+      "title": "Visit 48",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 53,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-24",
+      "title": "Visit 49",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 54,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-20",
+      "title": "Visit 50",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 55,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-16",
+      "title": "Visit 51",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 56,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-12",
+      "title": "Visit 52",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 57,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-04-08",
+      "title": "Visit 53",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 58,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-28",
+      "title": "Visit 54",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 59,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-24",
+      "title": "Visit 55",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 60,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-20",
+      "title": "Visit 56",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 61,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-16",
+      "title": "Visit 57",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 62,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-12",
+      "title": "Visit 58",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 63,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-03-08",
+      "title": "Visit 59",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 64,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-28",
+      "title": "Visit 60",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 65,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-24",
+      "title": "Visit 61",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 66,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-20",
+      "title": "Visit 62",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 67,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-16",
+      "title": "Visit 63",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 68,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-12",
+      "title": "Visit 64",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 69,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-02-08",
+      "title": "Visit 65",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 70,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-28",
+      "title": "Visit 66",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 71,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-24",
+      "title": "Visit 67",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 72,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-20",
+      "title": "Visit 68",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 73,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-16",
+      "title": "Visit 69",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 74,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-12",
+      "title": "Visit 70",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 75,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2026-01-08",
+      "title": "Visit 71",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 76,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-28",
+      "title": "Visit 72",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 77,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-24",
+      "title": "Visit 73",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 78,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-20",
+      "title": "Visit 74",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 79,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-16",
+      "title": "Visit 75",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 80,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-12",
+      "title": "Visit 76",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 81,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-12-08",
+      "title": "Visit 77",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 82,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-28",
+      "title": "Visit 78",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 83,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-24",
+      "title": "Visit 79",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 84,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-20",
+      "title": "Visit 80",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 85,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-16",
+      "title": "Visit 81",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 86,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-12",
+      "title": "Visit 82",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 87,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-11-08",
+      "title": "Visit 83",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 88,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-28",
+      "title": "Visit 84",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 89,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-24",
+      "title": "Visit 85",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 90,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-20",
+      "title": "Visit 86",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 91,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-16",
+      "title": "Visit 87",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 92,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-12",
+      "title": "Visit 88",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 93,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-10-08",
+      "title": "Visit 89",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 94,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-28",
+      "title": "Visit 90",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 95,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-24",
+      "title": "Visit 91",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 96,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-20",
+      "title": "Visit 92",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 97,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-16",
+      "title": "Visit 93",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 98,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-12",
+      "title": "Visit 94",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 99,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-09-08",
+      "title": "Visit 95",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 100,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-28",
+      "title": "Visit 96",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 101,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-24",
+      "title": "Visit 97",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 102,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-20",
+      "title": "Visit 98",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 103,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-16",
+      "title": "Visit 99",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 104,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-12",
+      "title": "Visit 100",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 105,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-08-08",
+      "title": "Visit 101",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 106,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-28",
+      "title": "Visit 102",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 107,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-24",
+      "title": "Visit 103",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 108,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-20",
+      "title": "Visit 104",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 109,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-16",
+      "title": "Visit 105",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 110,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-12",
+      "title": "Visit 106",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 111,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-07-08",
+      "title": "Visit 107",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 112,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-28",
+      "title": "Visit 108",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 113,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-24",
+      "title": "Visit 109",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 114,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-20",
+      "title": "Visit 110",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 115,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-16",
+      "title": "Visit 111",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 116,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-12",
+      "title": "Visit 112",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 117,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-06-08",
+      "title": "Visit 113",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 118,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-28",
+      "title": "Visit 114",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 119,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-24",
+      "title": "Visit 115",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 120,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-20",
+      "title": "Visit 116",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 121,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-16",
+      "title": "Visit 117",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 122,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-12",
+      "title": "Visit 118",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 123,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-05-08",
+      "title": "Visit 119",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 124,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "k": "visit",
+      "t": "2025-04-28",
+      "title": "Visit 120",
+      "sub": "Dr. Avery Lin"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 125,
+     "profile_id": 4,
+     "import_id": 5,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-03T09:15:00",
+      "title": "Bartholomewin-Featherstonehaugh antibodies, immunoglobulin G, quantitative, by immunoassayBartholomewin-Featherstonehaugh antibodies, immunoglobulin G, quantitative, by immunoassayBartholomewin-Featherstonehaugh antibodies, immunoglobulin G, quantitative, by immunoassay",
+      "sub": "Riverbend Community Hospital and Clinics"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008580,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "problems": [
+       {
+        "type": "Allergy",
+        "name": "Penicillin G",
+        "status": "Active"
+       },
+       {
+        "type": "Problem",
+        "name": "Asthma",
+        "status": "Active"
+       }
+      ]
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "at": 1797008700,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 5,
+     "profile_id": 4,
+     "at": 1797008760,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Found",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 4,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Many",
+     "created": 1797008640,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "6a230cdbc444aee6d3266b09ddbf275f"
+    },
+    {
+     "id": 3,
+     "name": "New",
+     "created": 1797008700,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "079d72e7c0d7a223205b78ffed4a9216"
+    },
+    {
+     "id": 4,
+     "name": "Long",
+     "created": 1797008700,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "87d15e766d1a4744e76c04f390307516"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 5
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 4
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 125
+    },
+    {
+     "name": "series",
+     "seq": 1
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-12",
+     "rows": [
+      {
+       "id": 125,
+       "kind": "visit",
+       "title": "Bartholomewin-Featherstonehaugh antibodies, immunoglobulin G, quantitative, by immunoassayBartholomewin-Featherstonehaugh antibodies, immunoglobulin G, quantitative, by immunoassayBartholomewin-Featherstonehaugh antibodies, immunoglobulin G, quantitative, by immunoassay",
+       "under": "Riverbend Community Hospital and Clinics",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-12-03",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 1,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 1
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ }
+]

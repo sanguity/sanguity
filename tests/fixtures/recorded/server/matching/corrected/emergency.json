@@ -1,0 +1,38 @@
+{
+ "suggestions": [
+  {
+   "key": "7e693be67f41a28f",
+   "section": "medications",
+   "text": "Otheramide 5 mg tablet",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "b6629f6bbbc90456",
+   "section": "medications",
+   "text": "Steadyol 5 mg tablet: 2 tablets at night",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

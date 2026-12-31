@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28/08/2000",
+    "Sodium",
+    "9 or 90",
+    "3",
+    "5"
+   ],
+   [
+    "2001-04-17",
+    "Glucose",
+    "",
+    "3",
+    "5"
+   ],
+   [
+    "1 Jan 2002",
+    "Creatinine",
+    "0,500",
+    "3",
+    "5"
+   ],
+   [
+    "2003/8/12",
+    "Creatinine",
+    "Positive",
+    "",
+    "5.1"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

@@ -1,0 +1,380 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "A",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c6d0f8c56c89a341",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "B",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:96971147505fb1cd",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "C",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:bca5e3e02d626ced",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "D",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:79e9503e2ea31be8",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 5,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "E",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:0c4adbada8e51e95",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "F",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:73624a878f2ba52d",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 7,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "G",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c7cc069a55d65870",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2025-01-01T12:00:00",
+    "k": "lab",
+    "title": "7 lab results",
+    "sub": "A, B, C, D, E, F, G",
+    "key": "csv:labday:2025-01-01",
+    "abn": 6,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "A",
+    "name": "A",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "A",
+      "5",
+      "",
+      "1-10",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "B",
+    "name": "B",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "B",
+      "5",
+      "",
+      "1-10",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "result",
+    "order": "C",
+    "name": "C",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "C",
+      "12",
+      "",
+      "1-10",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "result",
+    "order": "D",
+    "name": "D",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "D",
+      "5",
+      "",
+      "",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "5": {
+    "type": "result",
+    "order": "E",
+    "name": "E",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "E",
+      "5",
+      "",
+      "1-10",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "result",
+    "order": "F",
+    "name": "F",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "F",
+      "12",
+      "",
+      "1-10",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "7": {
+    "type": "result",
+    "order": "G",
+    "name": "G",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "G",
+      "0.5",
+      "",
+      "1-10",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "A",
+    "key": "csv:a|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      5,
+      1,
+      10,
+      "A",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "B",
+    "key": "csv:b|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      5,
+      1,
+      10,
+      "A",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "C",
+    "key": "csv:c|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      12,
+      1,
+      10,
+      "H",
+      "12",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "D",
+    "key": "csv:d|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      5,
+      null,
+      null,
+      "A",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "E",
+    "key": "csv:e|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      5,
+      1,
+      10,
+      "",
+      "5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "F",
+    "key": "csv:f|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      12,
+      1,
+      10,
+      "H",
+      "12",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "G",
+    "key": "csv:g|",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      0.5,
+      1,
+      10,
+      "L",
+      "0.5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "y.csv"
+ ],
+ "problem": false
+}

@@ -1,0 +1,124 @@
+{
+ "reviews": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "state": "preview",
+   "stage": null,
+   "importer": "csv",
+   "label": "Lab results spreadsheet (CSV)",
+   "counts": {},
+   "samples": null,
+   "range": null,
+   "total": null,
+   "duplicates": null,
+   "new": false,
+   "skipped": null,
+   "labs": null,
+   "lab_targets": null,
+   "lab_names": null,
+   "units": null,
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": {
+    "odd_headers.csv": {
+     "headers": [
+      "When",
+      "What",
+      "How much",
+      "Measured in"
+     ],
+     "sample": [
+      [
+       "2025-06-01",
+       "Magnesium",
+       "1.9",
+       "mg/dL"
+      ]
+     ],
+     "guess": {},
+     "files": 1
+    }
+   },
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": null,
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 1,
+  "profile_id": 1,
+  "upload_id": 1,
+  "state": "preview",
+  "stage": null,
+  "importer": "csv",
+  "label": "Lab results spreadsheet (CSV)",
+  "counts": {},
+  "samples": null,
+  "range": null,
+  "total": null,
+  "duplicates": null,
+  "new": false,
+  "skipped": null,
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": null,
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": {
+   "odd_headers.csv": {
+    "headers": [
+     "When",
+     "What",
+     "How much",
+     "Measured in"
+    ],
+    "sample": [
+     [
+      "2025-06-01",
+      "Magnesium",
+      "1.9",
+      "mg/dL"
+     ]
+    ],
+    "guess": {},
+    "files": 1
+   }
+  },
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": null,
+  "created": 1794744000,
+  "started": 1794744000,
+  "finished": null,
+  "aside": null
+ }
+}

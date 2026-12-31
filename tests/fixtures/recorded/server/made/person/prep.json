@@ -1,0 +1,158 @@
+{
+ "people": [
+  {
+   "role": "owner",
+   "today": "2026-11-15",
+   "view": {
+    "role": "owner",
+    "only_me": true,
+    "general": {
+     "items": []
+    },
+    "preps": [
+     {
+      "id": 1,
+      "appt": {
+       "ident": "upcoming|made:next",
+       "t": "2026-12-01T09:00:00",
+       "title": "Made-up check-up",
+       "who": "Dr. Made",
+       "where": "Made Clinic"
+      },
+      "status": "upcoming",
+      "visit": null,
+      "done": false,
+      "done_at": null,
+      "by": "recorder",
+      "at": 1794744000,
+      "changed": null,
+      "changed_by": null,
+      "rev": "1a833beb03e6b20f1794",
+      "items": [
+       {
+        "id": 1,
+        "kind": "question",
+        "text": "A shared question",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": false,
+        "mine": true,
+        "position": 0,
+        "by": "recorder",
+        "at": 1794744000,
+        "changed": null,
+        "changed_by": null,
+        "rev": "28531534bdab9f00baf1"
+       },
+       {
+        "id": 2,
+        "kind": "question",
+        "text": "A question for me only",
+        "ref": null,
+        "state": "open",
+        "answer": "",
+        "followup": null,
+        "carried_from": null,
+        "private": true,
+        "mine": true,
+        "position": 1,
+        "by": "recorder",
+        "at": 1794744000,
+        "changed": null,
+        "changed_by": null,
+        "rev": "aed4242e9a455a4448b6"
+       }
+      ]
+     }
+    ]
+   },
+   "candidates": {
+    "general": {
+     "since": {
+      "date": "2026-10-03",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 1,
+       "kind": "symptom",
+       "t": "2026-11-10T09:00",
+       "title": "Made-up rash",
+       "severity": 3,
+       "in": false
+      }
+     ],
+     "journal_more": 0,
+     "results": [],
+     "results_more": 0,
+     "followups": [
+      {
+       "id": 1,
+       "text": "Ask about the made-up result",
+       "due": "2026-12-01",
+       "in": false
+      }
+     ]
+    },
+    "prep 1": {
+     "since": {
+      "date": "2026-10-03",
+      "visit": true
+     },
+     "journal": [
+      {
+       "id": 1,
+       "kind": "symptom",
+       "t": "2026-11-10T09:00",
+       "title": "Made-up rash",
+       "severity": 3,
+       "in": false
+      }
+     ],
+     "journal_more": 0,
+     "results": [],
+     "results_more": 0,
+     "followups": [
+      {
+       "id": 1,
+       "text": "Ask about the made-up result",
+       "due": "2026-12-01",
+       "in": false
+      }
+     ]
+    }
+   },
+   "offers": {
+    "prep 1": []
+   },
+   "print": [
+    {
+     "appointment": null,
+     "rows": {
+      "questions": [],
+      "notes": [],
+      "mention": []
+     }
+    },
+    {
+     "appointment": "upcoming|made:next",
+     "rows": {
+      "questions": [
+       {
+        "text": "A shared question"
+       },
+       {
+        "text": "A question for me only"
+       }
+      ],
+      "notes": [],
+      "mention": []
+     }
+    }
+   ]
+  }
+ ]
+}

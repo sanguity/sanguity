@@ -1,0 +1,6519 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Daysol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-11-20",
+      "k": "rx",
+      "title": "Daysol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30",
+      "pharmacy": "Corner Pharmacy",
+      "quantity": "30 tablets",
+      "prescriber": "Dr. Avery Lin"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-10-28",
+      "k": "rx",
+      "title": "Daysol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Unitol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet daily",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-11-30",
+      "k": "rx",
+      "title": "Unitol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "quantity": "60 tablets"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Countol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet daily",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Offol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Lowol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-09-01",
+      "k": "rx",
+      "title": "Lowol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Nofillol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2024-01-01",
+      "k": "rx",
+      "title": "Fillonly 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2025-01-01",
+      "k": "med",
+      "title": "Stopol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "",
+      "status": "Stopped"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 13,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Todayol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active",
+      "end": "2026-12-11"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 14,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Twol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 15,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-02-01",
+      "k": "med",
+      "title": "Twol 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Two a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 16,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "",
+      "k": "med",
+      "title": "Undated 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 17,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01T09:00:00+00:00",
+      "k": "med",
+      "title": "Shortol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 18,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Skipol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 19,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Lastol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "unitol",
+      "name": "Unitol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "countol",
+      "name": "Countol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "body": {
+      "med": "daysol",
+      "name": "Daysol 5 mg",
+      "times": [
+       "08:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": null,
+        "unit": ""
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "body": {
+      "med": "lowol",
+      "name": "Lowol 5 mg",
+      "times": [
+       "09:00",
+       "09:00"
+      ],
+      "amounts": [
+       {
+        "amount": null,
+        "unit": ""
+       },
+       {
+        "amount": null,
+        "unit": ""
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "body": {
+      "med": "offol",
+      "name": "Offol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "body": {
+      "med": "shortol",
+      "name": "Shortol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "body": {
+      "med": "skipol",
+      "name": "Skipol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "body": {
+      "med": "lastol",
+      "name": "Lastol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "med_supply": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "daysol",
+      "name": "daysol",
+      "usual_days": 30,
+      "usual_qty": null,
+      "counts": [],
+      "lead": 25,
+      "remind": true,
+      "off": false
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "unitol",
+      "name": "unitol",
+      "usual_days": null,
+      "usual_qty": {
+       "amount": 60.0,
+       "unit": "tablets"
+      },
+      "counts": [],
+      "lead": null,
+      "remind": false,
+      "off": false
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "body": {
+      "med": "countol",
+      "name": "countol",
+      "usual_days": null,
+      "usual_qty": null,
+      "counts": [
+       {
+        "day": "2026-12-01",
+        "amount": 20.0,
+        "unit": "tablets"
+       }
+      ],
+      "lead": null,
+      "remind": false,
+      "off": false
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "body": {
+      "med": "offol",
+      "name": "offol",
+      "usual_days": null,
+      "usual_qty": null,
+      "counts": [],
+      "lead": null,
+      "remind": false,
+      "off": true
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "body": {
+      "med": "skipol",
+      "name": "skipol",
+      "usual_days": null,
+      "usual_qty": null,
+      "counts": [],
+      "lead": null,
+      "remind": false,
+      "off": true
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "body": {
+      "med": "shortol",
+      "name": "shortol",
+      "usual_days": null,
+      "usual_qty": null,
+      "counts": [
+       {
+        "day": "2026-11-01",
+        "amount": 5.0,
+        "unit": "tablets"
+       }
+      ],
+      "lead": null,
+      "remind": false,
+      "off": false
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "body": {
+      "med": "twol",
+      "name": "twol",
+      "usual_days": null,
+      "usual_qty": null,
+      "counts": [
+       {
+        "day": "2026-11-01",
+        "amount": 5.0,
+        "unit": "tablets"
+       }
+      ],
+      "lead": null,
+      "remind": false,
+      "off": false
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "body": {
+      "med": "lowol",
+      "name": "lowol",
+      "usual_days": 30,
+      "usual_qty": null,
+      "counts": [],
+      "lead": null,
+      "remind": false,
+      "off": false
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "body": {
+      "med": "nofillol",
+      "name": "nofillol",
+      "usual_days": 30,
+      "usual_qty": null,
+      "counts": [],
+      "lead": null,
+      "remind": false,
+      "off": false
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 18,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 1
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 19
+    },
+    {
+     "name": "series",
+     "seq": 0
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 8
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    },
+    {
+     "name": "med_supply",
+     "seq": 9
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Daysol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-11-20",
+      "k": "rx",
+      "title": "Daysol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30",
+      "pharmacy": "Corner Pharmacy",
+      "quantity": "30 tablets",
+      "prescriber": "Dr. Avery Lin"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-10-28",
+      "k": "rx",
+      "title": "Daysol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Unitol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet daily",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-11-30",
+      "k": "rx",
+      "title": "Unitol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "quantity": "60 tablets"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Countol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet daily",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Offol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Lowol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-09-01",
+      "k": "rx",
+      "title": "Lowol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 10,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Nofillol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 11,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2024-01-01",
+      "k": "rx",
+      "title": "Fillonly 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "daysSupply": "30"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 12,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2025-01-01",
+      "k": "med",
+      "title": "Stopol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "",
+      "status": "Stopped"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 13,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Todayol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active",
+      "end": "2026-12-11"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 14,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Twol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 15,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-02-01",
+      "k": "med",
+      "title": "Twol 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Two a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 16,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "",
+      "k": "med",
+      "title": "Undated 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 17,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01T09:00:00+00:00",
+      "k": "med",
+      "title": "Shortol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 18,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Skipol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 19,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "t": "2026-01-01",
+      "k": "med",
+      "title": "Lastol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 20,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "t": "2026-12-11",
+      "k": "med",
+      "title": "Lastol 5 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "One a day",
+      "status": "Stopped"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "med_entries": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "key": "offol",
+      "stop": "2026-12-11",
+      "status": "Stopped",
+      "marked": {
+       "day": "2026-12-11",
+       "at": 1797008520
+      }
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 20,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 2
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 20
+    },
+    {
+     "name": "series",
+     "seq": 0
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 8
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    },
+    {
+     "name": "med_supply",
+     "seq": 9
+    },
+    {
+     "name": "med_entries",
+     "seq": 1
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.dde109b5.77be97be0007abd0",
+     "key": "77be97be0007abd0",
+     "name": "Countol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Countol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T08:00.1.8926857c.a7a2a12f82fbdf81",
+     "key": "a7a2a12f82fbdf81",
+     "name": "Daysol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Daysol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T08:00.1.e775f2ca.9abe9c2a8b61356c",
+     "key": "9abe9c2a8b61356c",
+     "name": "Lastol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lastol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T08:00.1.029ca201.27f4a80b8e517b89",
+     "key": "27f4a80b8e517b89",
+     "name": "Shortol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Shortol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T08:00.1.3edd8855.d23be66261c56fa2",
+     "key": "d23be66261c56fa2",
+     "name": "Skipol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Skipol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T08:00.1.03ce2982.d35fc1293d50abc6",
+     "key": "d35fc1293d50abc6",
+     "name": "Unitol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Unitol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T09:00.1.e6bd5568.1ec6f4f3059795d3",
+     "key": "1ec6f4f3059795d3",
+     "name": "Lowol 5 mg",
+     "at": "09:00",
+     "at_said": "9:00\u00a0AM",
+     "amount_said": null,
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lowol 5 mg, 9:00\u00a0AM, first of 2",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T09:00.2.16a9291b.1ec6f4f3059795d3",
+     "key": "1ec6f4f3059795d3",
+     "name": "Lowol 5 mg",
+     "at": "09:00",
+     "at_said": "9:00\u00a0AM",
+     "amount_said": null,
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lowol 5 mg, 9:00\u00a0AM, second of 2",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T20:00.1.bca11535.a7a2a12f82fbdf81",
+     "key": "a7a2a12f82fbdf81",
+     "name": "Daysol 5 mg",
+     "at": "20:00",
+     "at_said": "8:00\u00a0PM",
+     "amount_said": null,
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Daysol 5 mg, 8:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.7e074fd8.5acc3d71a12d258a",
+     "at_said": "Any time",
+     "amount_said": null,
+     "key": "5acc3d71a12d258a",
+     "name": "Nofillol 5 mg",
+     "logged": [],
+     "do_said": "Mark taken",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11.9ecccdb2.359f3d0d5a06ecae",
+     "at_said": "Any time",
+     "amount_said": null,
+     "key": "359f3d0d5a06ecae",
+     "name": "Twol 10 mg",
+     "logged": [],
+     "do_said": "Mark taken",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 0 of 44 scheduled doses taken",
+   "now": [
+    {
+     "key": "77be97be0007abd0",
+     "name": "Countol 5 mg",
+     "under": "Take 1 tablet daily \u00b7 Since Jan 1, 2026",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": "about 10 days left",
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "a7a2a12f82fbdf81",
+     "name": "Daysol 5 mg",
+     "under": "One a day \u00b7 Since Jan 1, 2026",
+     "schedule_said": "1 tablet at 8:00\u00a0AM, and 8:00\u00a0PM without an amount, every day",
+     "supply_said": "about 16 days left",
+     "low_said": "Running low",
+     "paused_said": null
+    },
+    {
+     "key": "1ec6f4f3059795d3",
+     "name": "Lowol 5 mg",
+     "under": "One a day \u00b7 Since Jan 1, 2026",
+     "schedule_said": "2 doses at 9:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "5acc3d71a12d258a",
+     "name": "Nofillol 5 mg",
+     "under": "One a day \u00b7 Since Jan 1, 2026",
+     "schedule_said": null,
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "27f4a80b8e517b89",
+     "name": "Shortol 5 mg",
+     "under": "One a day \u00b7 Since Jan 1, 2026",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": "by this count, ran out about Dec 6, 2026",
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "d23be66261c56fa2",
+     "name": "Skipol 5 mg",
+     "under": "One a day \u00b7 Since Jan 1, 2026",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "359f3d0d5a06ecae",
+     "name": "Twol 10 mg",
+     "under": "Twol 10 mg \u00b7 Two a day (listed Feb 1, 2026); also listed: Twol 5 mg \u00b7 One a day (listed Jan 1, 2026) \u00b7 Since Jan 1, 2026",
+     "schedule_said": null,
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "d35fc1293d50abc6",
+     "name": "Unitol 5 mg",
+     "under": "Take 1 tablet daily \u00b7 Since Jan 1, 2026",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": "about 50 days left, by the schedule and the doses logged",
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [
+    {
+     "key": "9abe9c2a8b61356c",
+     "name": "Lastol 5 mg",
+     "under": "Jan 1, 2026 \u2013 Dec 11, 2026"
+    },
+    {
+     "key": "a280ffe6830a3160",
+     "name": "Offol 5 mg",
+     "under": "Jan 1, 2026 \u2013 Dec 11, 2026"
+    },
+    {
+     "key": "4dc8da5ef7e65852",
+     "name": "Todayol 5 mg",
+     "under": "Jan 1, 2026 \u2013 Dec 11, 2026"
+    },
+    {
+     "key": "504bb717c21b95a5",
+     "name": "Stopol 5 mg",
+     "under": "Jan 1, 2025 \u2013 listed as stopped"
+    },
+    {
+     "key": "59a6deb7574197d7",
+     "name": "Fillonly 5 mg",
+     "under": "pharmacy fills, Jan 1, 2024 \u2013 Jan 1, 2024"
+    }
+   ],
+   "ended_next": null,
+   "ended_n": 5,
+   "doses_said": null,
+   "unsure_said": [
+    "For \u201cTwol 10 mg\u201d, the records list more than one strength and don't say whether one replaced another."
+   ],
+   "damaged": null
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "c6042abeaf458cea",
+     "at": "2026-12-12T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0efc9f2806aad4a0",
+     "at": "2026-12-12T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "4d659bbe4df5a6f9",
+     "at": "2026-12-13T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e859b96d5ac648be",
+     "at": "2026-12-13T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "114e6f07c9a9c52a",
+     "at": "2026-12-14T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "440d06467a5a9041",
+     "at": "2026-12-14T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ace63ad1b7b00b59",
+     "at": "2026-12-15T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7f2769af50d9fcab",
+     "at": "2026-12-15T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "85915fb1374e8f1b",
+     "at": "2026-12-16T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cec29493efdf4916",
+     "at": "2026-12-16T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2b959744548a92f4",
+     "at": "2026-12-17T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90208f521e1d6a2d",
+     "at": "2026-12-17T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bd643b59e06fd6a4",
+     "at": "2026-12-18T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e5480906c41efb60",
+     "at": "2026-12-18T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "10460c2422d49df7",
+     "at": "2026-12-19T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "dce53f6ff7fe7c57",
+     "at": "2026-12-19T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "17a8ca536013c0e7",
+     "at": "2026-12-20T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "27774c5cf7107f73",
+     "at": "2026-12-20T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e96d59f05175f851",
+     "at": "2026-12-21T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0b005d303eb87b61",
+     "at": "2026-12-21T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c925a3bf71b0bdfd",
+     "at": "2026-12-22T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9b2699d2f275f23b",
+     "at": "2026-12-22T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e30951d7a707065b",
+     "at": "2026-12-23T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "93f402d128c9b413",
+     "at": "2026-12-23T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d9247c19e8b5ad52",
+     "at": "2026-12-24T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e725934d0ed89a3",
+     "at": "2026-12-24T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12bb0c0bb0b35333",
+     "at": "2026-12-25T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9c0451193d655d12",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "04ff6c673e5c8028",
+     "at": "2026-12-25T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4ba3db7dd7819cd6",
+     "at": "2026-12-26T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0da4c68420aad2c3",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "add023904acf3f1d",
+     "at": "2026-12-26T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "86618ac8f2c171bb",
+     "at": "2026-12-27T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b01939d56d39acc",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "05c1b5ee83a695ab",
+     "at": "2026-12-27T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f16ccc3343112afa",
+     "at": "2026-12-28T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ee1e1d01764232bc",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ed93bf4008353e57",
+     "at": "2026-12-28T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "38db1f2f0e2b42a2",
+     "at": "2026-12-29T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c4aa6dbe322aa553",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1ca1968b49b4fc07",
+     "at": "2026-12-29T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d98a9ab59bc0b9d3",
+     "at": "2026-12-30T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8243c2a7e7444c7f",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0ecfe402e0645a7d",
+     "at": "2026-12-30T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "736e697ae656da5d",
+     "at": "2026-12-31T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e7de9703595e677f",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "665e8a9e0915d0a3",
+     "at": "2026-12-31T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "97801dd1640dcd21",
+     "at": "2027-01-01T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c958e3a6d8f84da5",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e28236212db16842",
+     "at": "2027-01-01T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "d22fb37c2538841f",
+     "at": "2026-12-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7be21fa2b0e90612",
+     "at": "2026-12-11T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/77be97be0007abd0",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "77be97be0007abd0",
+   "name": "Countol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "Take 1 tablet daily",
+   "unsure_said": null,
+   "found": "Listed since Jan 1, 2026 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "Take 1 tablet daily",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 2,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "By this count, enough until about Dec 21, 2026, 10 days from now.",
+     "From the count of 20 tablets noted on Dec 1, 2026, by the schedule and the doses logged."
+    ],
+    "low_said": null,
+    "counts": [
+     "20 tablets left on Dec 1, 2026"
+    ]
+   },
+   "log": {
+    "week_said": "This week: 0 of 5 scheduled doses taken",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.0b8cacd8.77be97be0007abd0.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.0b8cacd8.77be97be0007abd0.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-10T08:00.1.2e9fe048.77be97be0007abd0.y",
+       "at": "08:00",
+       "at_said": "8:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Countol 5 mg, 1 tablet at 8:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-01-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/77be97be0007abd0/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 2,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "11ed2dc4a4eb6a0c5f58"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/a7a2a12f82fbdf81",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "a7a2a12f82fbdf81",
+   "name": "Daysol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "One a day",
+   "unsure_said": null,
+   "found": "Listed since Jan 1, 2026 with no end in the records; 2 pharmacy fills, the last on Nov 20, 2026.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "One a day",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [
+     {
+      "day": "2026-11-20",
+      "said": "30 days\u2019 supply",
+      "when": "Nov 20, 2026",
+      "under": "Corner Pharmacy"
+     },
+     {
+      "day": "2026-10-28",
+      "said": "30 days\u2019 supply",
+      "when": "Oct 28, 2026",
+      "under": null
+     }
+    ],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 3,
+     "said": "1 tablet at 8:00\u00a0AM, and 8:00\u00a0PM without an amount, every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "By this count, enough until about Dec 27, 2026, 16 days from now.",
+     "From the Nov 20, 2026 fill's 30-day supply plus 7 days left from the fill before.",
+     "The dose changed on Dec 1, 2026, after this fill (the schedule)."
+    ],
+    "low_said": "Running low",
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 0 of 9 scheduled doses taken",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.139841c7.a7a2a12f82fbdf81.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.139841c7.a7a2a12f82fbdf81.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-10T08:00.1.569e59f4.a7a2a12f82fbdf81.y",
+       "at": "08:00",
+       "at_said": "8:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Daysol 5 mg, 1 tablet at 8:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      },
+      {
+       "id": "2026-12-10T20:00.1.ba7f7681.a7a2a12f82fbdf81.y",
+       "at": "20:00",
+       "at_said": "8:00\u00a0PM",
+       "amount_said": null,
+       "what": "Daysol 5 mg, 8:00\u00a0PM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-01-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/a7a2a12f82fbdf81/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 3,
+     "said": "1 tablet at 8:00\u00a0AM, and 8:00\u00a0PM without an amount, every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      },
+      {
+       "at": "20:00",
+       "amount": null,
+       "unit": ""
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "eb386a4b83743ee27c6a"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/1ec6f4f3059795d3",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "1ec6f4f3059795d3",
+   "name": "Lowol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "One a day",
+   "unsure_said": null,
+   "found": "Listed since Jan 1, 2026 with no end in the records; 1 pharmacy fill, on Sep 1, 2026.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "One a day",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [
+     {
+      "day": "2026-09-01",
+      "said": "30 days\u2019 supply",
+      "when": "Sep 1, 2026",
+      "under": null
+     }
+    ],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 4,
+     "said": "2 doses at 9:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "Counted to Oct 1, 2026; no fill in the records since.",
+     "From the Sep 1, 2026 fill's 30-day supply.",
+     "The dose changed on Dec 1, 2026, after this fill (the schedule)."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 0 of 10 scheduled doses taken",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.7215b80e.1ec6f4f3059795d3.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.7215b80e.1ec6f4f3059795d3.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-10T09:00.1.47fbf1ed.1ec6f4f3059795d3.y",
+       "at": "09:00",
+       "at_said": "9:00\u00a0AM",
+       "amount_said": null,
+       "what": "Lowol 5 mg, 9:00\u00a0AM, first of 2, yesterday",
+       "seen": [],
+       "before_said": null
+      },
+      {
+       "id": "2026-12-10T09:00.2.57ac7e9f.1ec6f4f3059795d3.y",
+       "at": "09:00",
+       "at_said": "9:00\u00a0AM",
+       "amount_said": null,
+       "what": "Lowol 5 mg, 9:00\u00a0AM, second of 2, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-01-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/1ec6f4f3059795d3/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 4,
+     "said": "2 doses at 9:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "09:00",
+       "amount": null,
+       "unit": ""
+      },
+      {
+       "at": "09:00",
+       "amount": null,
+       "unit": ""
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "8cdefb19f0b97b93ce9a"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/5acc3d71a12d258a",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "5acc3d71a12d258a",
+   "name": "Nofillol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "One a day",
+   "unsure_said": null,
+   "found": "Listed since Jan 1, 2026 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "One a day",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [],
+   "supply": {
+    "lines": [
+     "Can't be counted: these records have no pharmacy fill."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": null,
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.eef51356.5acc3d71a12d258a.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.eef51356.5acc3d71a12d258a.y",
+     "seen": [],
+     "open": []
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-01-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/5acc3d71a12d258a/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/27f4a80b8e517b89",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "27f4a80b8e517b89",
+   "name": "Shortol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "One a day",
+   "unsure_said": null,
+   "found": "Listed since Jan 1, 2026 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "One a day",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 6,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "By this count it ran out about Dec 6, 2026, 5 days ago.",
+     "From the count of 5 tablets noted on Nov 1, 2026, by the schedule and the doses logged.",
+     "The dose changed on Dec 1, 2026, after this fill (the schedule)."
+    ],
+    "low_said": null,
+    "counts": [
+     "5 tablets left on Nov 1, 2026"
+    ]
+   },
+   "log": {
+    "week_said": "This week: 0 of 5 scheduled doses taken",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.3c47f218.27f4a80b8e517b89.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.3c47f218.27f4a80b8e517b89.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-10T08:00.1.283a030f.27f4a80b8e517b89.y",
+       "at": "08:00",
+       "at_said": "8:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Shortol 5 mg, 1 tablet at 8:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-01-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/27f4a80b8e517b89/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 6,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "d8001d1ee4ad532256e7"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/d23be66261c56fa2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "d23be66261c56fa2",
+   "name": "Skipol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "One a day",
+   "unsure_said": null,
+   "found": "Listed since Jan 1, 2026 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "One a day",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 7,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "Not counted: you chose not to count this one."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 0 of 5 scheduled doses taken",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.4e2e4f50.d23be66261c56fa2.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.4e2e4f50.d23be66261c56fa2.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-10T08:00.1.b2adb7db.d23be66261c56fa2.y",
+       "at": "08:00",
+       "at_said": "8:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Skipol 5 mg, 1 tablet at 8:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-01-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/d23be66261c56fa2/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 7,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "6bb7c8b86cacd5c70a7c"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/359f3d0d5a06ecae",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "359f3d0d5a06ecae",
+   "name": "Twol 10 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "Twol 10 mg \u00b7 Two a day (listed Feb 1, 2026); also listed: Twol 5 mg \u00b7 One a day (listed Jan 1, 2026)",
+   "unsure_said": "The records list more than one strength and don't say whether one replaced another.",
+   "found": "Listed since Jan 1, 2026 with no end in the records; 1 dose change; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "Twol 5 mg \u00b7 One a day",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     },
+     {
+      "day": "2026-02-01",
+      "said": "Two a day",
+      "when": "Feb 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [
+     {
+      "day": "2026-02-01",
+      "said": "Twol 5 mg \u00b7 One a day \u2192 Twol 10 mg \u00b7 Two a day",
+      "when": "Feb 1, 2026"
+     }
+    ],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [],
+   "supply": {
+    "lines": [
+     "Can't be counted: these records have no pharmacy fill."
+    ],
+    "low_said": null,
+    "counts": [
+     "5 tablets left on Nov 1, 2026"
+    ]
+   },
+   "log": {
+    "week_said": null,
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.1fe1d93f.359f3d0d5a06ecae.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.1fe1d93f.359f3d0d5a06ecae.y",
+     "seen": [],
+     "open": []
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-02-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/359f3d0d5a06ecae/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/d35fc1293d50abc6",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "d35fc1293d50abc6",
+   "name": "Unitol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "Take 1 tablet daily",
+   "unsure_said": null,
+   "found": "Listed since Jan 1, 2026 with no end in the records; 1 pharmacy fill, on Nov 30, 2026.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "Take 1 tablet daily",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [
+     {
+      "day": "2026-11-30",
+      "said": "Filled",
+      "when": "Nov 30, 2026",
+      "under": null
+     }
+    ],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "By this count, enough until about Jan 30, 2027, 50 days from now.",
+     "From 60 tablets filled on Nov 30, 2026, by the schedule and the doses logged.",
+     "The dose changed on Dec 1, 2026, after this fill (the schedule)."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 0 of 5 scheduled doses taken",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.caa7b5fb.d35fc1293d50abc6.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.caa7b5fb.d35fc1293d50abc6.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-10T08:00.1.531dbf66.d35fc1293d50abc6.y",
+       "at": "08:00",
+       "at_said": "8:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Unitol 5 mg, 1 tablet at 8:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-01-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/d35fc1293d50abc6/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "0f7fa81b638cc9e88133"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/9abe9c2a8b61356c",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "9abe9c2a8b61356c",
+   "name": "Lastol 5 mg",
+   "kind_said": "Medication history",
+   "current": false,
+   "dose_said": "One a day",
+   "unsure_said": null,
+   "found": "Listed from Jan 1, 2026; stopped Dec 11, 2026; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "One a day",
+      "when": "Jan 1, 2026 \u2013 Dec 11, 2026",
+      "under": "Stopped \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 8,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026 until Dec 11, 2026, when the medicine stops",
+     "state": "ended",
+     "state_said": "Ends today: this medication stops today",
+     "remind": null,
+     "from_said": null
+    }
+   ],
+   "supply": null,
+   "log": {
+    "week_said": "This week: 0 of 5 scheduled doses taken",
+    "rows": [],
+    "next": null
+   },
+   "damaged": null,
+   "taking": {
+    "can": "again",
+    "button": "Started again",
+    "under": "The time before is kept. A schedule that ended with it goes on from that day.",
+    "day": {
+     "label": "The day it started again",
+     "first": "2026-12-11",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": null,
+    "save": "Mark as started again",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/9abe9c2a8b61356c/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 8,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026 until Dec 11, 2026, when the medicine stops",
+     "state": "ended",
+     "state_said": "Ends today: this medication stops today",
+     "from_said": null,
+     "can": [
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "4e8814430dc75d0e3b3d"
+    }
+   ],
+   "new": null,
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/a280ffe6830a3160",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "a280ffe6830a3160",
+   "name": "Offol 5 mg",
+   "kind_said": "Medication history",
+   "current": false,
+   "dose_said": "One a day",
+   "unsure_said": null,
+   "found": "Listed from Jan 1, 2026; stopped Dec 11, 2026; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": [
+    {
+     "label": "Stopped",
+     "said": "Dec 11, 2026",
+     "listed": "None"
+    },
+    {
+     "label": "Status",
+     "said": "Stopped",
+     "listed": "Active"
+    }
+   ],
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "One a day",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 5,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026 until Dec 11, 2026, when the medicine stops",
+     "state": "ended",
+     "state_said": "Ended Dec 11, 2026: this medication stopped then",
+     "remind": null,
+     "from_said": null
+    }
+   ],
+   "supply": null,
+   "log": {
+    "week_said": "This week: 0 of 5 scheduled doses taken",
+    "rows": [],
+    "next": null
+   },
+   "damaged": null,
+   "taking": {
+    "can": "again",
+    "button": "Started again",
+    "under": "The time before is kept. A schedule that ended with it goes on from that day.",
+    "day": {
+     "label": "The day it started again",
+     "first": "2026-12-11",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": null,
+    "save": "Mark as started again",
+    "was": "49e0e60acdbf26eec018"
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/a280ffe6830a3160/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 5,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026 until Dec 11, 2026, when the medicine stops",
+     "state": "ended",
+     "state_said": "Ended Dec 11, 2026: this medication stopped then",
+     "from_said": null,
+     "can": [
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "57634121feae0f06038c"
+    }
+   ],
+   "new": null,
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/4dc8da5ef7e65852",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "4dc8da5ef7e65852",
+   "name": "Todayol 5 mg",
+   "kind_said": "Medication history",
+   "current": false,
+   "dose_said": "One a day",
+   "unsure_said": null,
+   "found": "Listed from Jan 1, 2026; stopped Dec 11, 2026; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "One a day",
+      "when": "Jan 1, 2026 \u2013 Dec 11, 2026",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [],
+   "supply": null,
+   "log": {
+    "week_said": null,
+    "rows": [],
+    "next": null
+   },
+   "damaged": null,
+   "taking": {
+    "can": "again",
+    "button": "Started again",
+    "under": "The time before is kept.",
+    "day": {
+     "label": "The day it started again",
+     "first": "2026-12-11",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": null,
+    "save": "Mark as started again",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/4dc8da5ef7e65852/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [],
+   "new": null,
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/504bb717c21b95a5",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "504bb717c21b95a5",
+   "name": "Stopol 5 mg",
+   "kind_said": "Medication history",
+   "current": false,
+   "dose_said": null,
+   "unsure_said": null,
+   "found": "Listed from Jan 1, 2025; stopped Jan 1, 2025; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2025-01-01",
+      "said": "Stopol 5 mg",
+      "when": "Jan 1, 2025 \u00b7 listed as stopped, no end date",
+      "under": "Stopped \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [],
+   "supply": null,
+   "log": {
+    "week_said": null,
+    "rows": [],
+    "next": null
+   },
+   "damaged": null,
+   "taking": {
+    "can": "again",
+    "button": "Started again",
+    "under": "The time before is kept.",
+    "day": {
+     "label": "The day it started again",
+     "first": "2025-01-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": null,
+    "save": "Mark as started again",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/504bb717c21b95a5/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [],
+   "new": null,
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/59a6deb7574197d7",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "59a6deb7574197d7",
+   "name": "Fillonly 5 mg",
+   "kind_said": "Medication history",
+   "current": false,
+   "dose_said": null,
+   "unsure_said": null,
+   "found": "No listing in the records; 1 pharmacy fill, on Jan 1, 2024.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [
+     {
+      "day": "2024-01-01",
+      "said": "30 days\u2019 supply",
+      "when": "Jan 1, 2024",
+      "under": null
+     }
+    ],
+    "next": null
+   },
+   "schedule": [],
+   "supply": null,
+   "log": {
+    "week_said": null,
+    "rows": [],
+    "next": null
+   },
+   "damaged": null,
+   "taking": null,
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/59a6deb7574197d7/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [],
+   "new": null,
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "rows": {
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "unitol",
+      "name": "Unitol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "countol",
+      "name": "Countol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "body": {
+      "med": "daysol",
+      "name": "Daysol 5 mg",
+      "times": [
+       "08:00",
+       "20:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": null,
+        "unit": ""
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "body": {
+      "med": "lowol",
+      "name": "Lowol 5 mg",
+      "times": [
+       "09:00",
+       "09:00"
+      ],
+      "amounts": [
+       {
+        "amount": null,
+        "unit": ""
+       },
+       {
+        "amount": null,
+        "unit": ""
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 5,
+     "profile_id": 1,
+     "body": {
+      "med": "offol",
+      "name": "Offol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 6,
+     "profile_id": 1,
+     "body": {
+      "med": "shortol",
+      "name": "Shortol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 7,
+     "profile_id": 1,
+     "body": {
+      "med": "skipol",
+      "name": "Skipol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 8,
+     "profile_id": 1,
+     "body": {
+      "med": "lastol",
+      "name": "Lastol 5 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008460,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 9,
+     "profile_id": 1,
+     "body": {
+      "med": "countol",
+      "name": "Countol 5 mg",
+      "times": [
+       "21:00"
+      ],
+      "amounts": [
+       {
+        "amount": null,
+        "unit": ""
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008580,
+     "changed_by": 1,
+     "changed_name": "phone",
+     "changed": 1797008580,
+     "paused": 1
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 22,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 2
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 20
+    },
+    {
+     "name": "series",
+     "seq": 0
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 9
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    },
+    {
+     "name": "med_supply",
+     "seq": 9
+    },
+    {
+     "name": "med_entries",
+     "seq": 1
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/77be97be0007abd0/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 2,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "11ed2dc4a4eb6a0c5f58"
+    },
+    {
+     "id": 9,
+     "said": "9:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "paused",
+     "state_said": "Paused: not on Today, and no reminders, until you resume it.",
+     "from_said": null,
+     "can": [
+      "edit",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "21:00",
+       "amount": null,
+       "unit": ""
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": true,
+     "was": "8beaf09506ecff3b3c59"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "method": "PUT",
+  "path": "/api/profiles/1/phone/medications/77be97be0007abd0/schedule/9",
+  "body": {
+   "id": 9,
+   "said": "9:00\u00a0PM every day, from Dec 1, 2026, no end date",
+   "state": "paused",
+   "state_said": "Paused: not on Today, and no reminders, until you resume it.",
+   "from_said": null,
+   "can": [
+    "edit",
+    "pause",
+    "remove"
+   ],
+   "times": [
+    "22:00"
+   ],
+   "days": [
+    "mo",
+    "tu",
+    "we",
+    "th",
+    "fr",
+    "sa",
+    "su"
+   ],
+   "from": "2026-12-01",
+   "until": null,
+   "asneeded": false,
+   "usual": null,
+   "on": true,
+   "paused": true,
+   "was": "8beaf09506ecff3b3c59"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give each time as HH:MM, on a 24-hour clock.",
+   "field": "times"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "No lab results yet",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T08:00.1.dde109b5.77be97be0007abd0",
+      "key": "77be97be0007abd0",
+      "name": "Countol 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Countol 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.8926857c.a7a2a12f82fbdf81",
+      "key": "a7a2a12f82fbdf81",
+      "name": "Daysol 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Daysol 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.e775f2ca.9abe9c2a8b61356c",
+      "key": "9abe9c2a8b61356c",
+      "name": "Lastol 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Lastol 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.029ca201.27f4a80b8e517b89",
+      "key": "27f4a80b8e517b89",
+      "name": "Shortol 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Shortol 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.3edd8855.d23be66261c56fa2",
+      "key": "d23be66261c56fa2",
+      "name": "Skipol 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Skipol 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.03ce2982.d35fc1293d50abc6",
+      "key": "d35fc1293d50abc6",
+      "name": "Unitol 5 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Unitol 5 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T09:00.1.e6bd5568.1ec6f4f3059795d3",
+      "key": "1ec6f4f3059795d3",
+      "name": "Lowol 5 mg",
+      "at": "09:00",
+      "at_said": "9:00\u00a0AM",
+      "amount_said": null,
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Lowol 5 mg, 9:00\u00a0AM, first of 2",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T09:00.2.16a9291b.1ec6f4f3059795d3",
+      "key": "1ec6f4f3059795d3",
+      "name": "Lowol 5 mg",
+      "at": "09:00",
+      "at_said": "9:00\u00a0AM",
+      "amount_said": null,
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Lowol 5 mg, 9:00\u00a0AM, second of 2",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T20:00.1.bca11535.a7a2a12f82fbdf81",
+      "key": "a7a2a12f82fbdf81",
+      "name": "Daysol 5 mg",
+      "at": "20:00",
+      "at_said": "8:00\u00a0PM",
+      "amount_said": null,
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Daysol 5 mg, 8:00\u00a0PM",
+      "seen": []
+     }
+    ],
+    "any_time": [
+     {
+      "id": "2026-12-11.7e074fd8.5acc3d71a12d258a",
+      "at_said": "Any time",
+      "amount_said": null,
+      "key": "5acc3d71a12d258a",
+      "name": "Nofillol 5 mg",
+      "logged": [],
+      "do_said": "Mark taken",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11.9ecccdb2.359f3d0d5a06ecae",
+      "at_said": "Any time",
+      "amount_said": null,
+      "key": "359f3d0d5a06ecae",
+      "name": "Twol 10 mg",
+      "logged": [],
+      "do_said": "Mark taken",
+      "seen": []
+     }
+    ],
+    "week_said": "This week: 0 of 44 scheduled doses taken",
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: csv-labs, csv-labs",
+    "under": "15 medications, 5 pharmacy fills",
+    "import": 2
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=daysol",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-11",
+     "rows": [
+      {
+       "id": 2,
+       "kind": "med",
+       "title": "Daysol 5 mg",
+       "under": "Pharmacy fill",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-11-20",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-10",
+     "rows": [
+      {
+       "id": 3,
+       "kind": "med",
+       "title": "Daysol 5 mg",
+       "under": "Pharmacy fill",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-28",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 1,
+       "kind": "med",
+       "title": "Daysol 5 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-01",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 3,
+    "kinds": [
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 3
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline?q=daysol",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-11",
+     "rows": [
+      {
+       "id": 2,
+       "kind": "med",
+       "title": "Daysol 5 mg",
+       "under": "Pharmacy fill",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-11-20",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-10",
+     "rows": [
+      {
+       "id": 3,
+       "kind": "med",
+       "title": "Daysol 5 mg",
+       "under": "Pharmacy fill",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-28",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 1,
+       "kind": "med",
+       "title": "Daysol 5 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-01",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 3,
+    "kinds": [
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 3
+     }
+    ],
+    "later": 0
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 2,
+   "kind": "med",
+   "kind_said": "Pharmacy fill",
+   "title": "Daysol 5 mg",
+   "under": "Pharmacy fill",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-11-20",
+   "at": null,
+   "end": null,
+   "lines": [
+    {
+     "label": "Pharmacy",
+     "said": "Corner Pharmacy"
+    },
+    {
+     "label": "Quantity",
+     "said": "30 tablets"
+    },
+    {
+     "label": "Days' supply",
+     "said": "30"
+    },
+    {
+     "label": "Prescribed by",
+     "said": "Dr. Avery Lin"
+    },
+    {
+     "label": "Filled",
+     "said": "2026-11-20",
+     "date": true
+    },
+    {
+     "label": "Source",
+     "said": "csv-labs"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/3",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 3,
+   "kind": "med",
+   "kind_said": "Pharmacy fill",
+   "title": "Daysol 5 mg",
+   "under": "Pharmacy fill",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-10-28",
+   "at": null,
+   "end": null,
+   "lines": [
+    {
+     "label": "Days' supply",
+     "said": "30"
+    },
+    {
+     "label": "Filled",
+     "said": "2026-10-28",
+     "date": true
+    },
+    {
+     "label": "Source",
+     "said": "csv-labs"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/records/1",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "kind": "med",
+   "kind_said": "Medication",
+   "title": "Daysol 5 mg",
+   "under": "Medication",
+   "flag": null,
+   "flag_said": null,
+   "day": "2026-01-01",
+   "at": null,
+   "end": null,
+   "lines": [
+    {
+     "label": "Instructions",
+     "said": "One a day"
+    },
+    {
+     "label": "Status",
+     "said": "Active"
+    },
+    {
+     "label": "Listed since",
+     "said": "2026-01-01",
+     "date": true
+    },
+    {
+     "label": "Note",
+     "said": "From the clinic's medication list. The date is when it was recorded there, not necessarily when you started it."
+    },
+    {
+     "label": "Source",
+     "said": "csv-labs"
+    }
+   ],
+   "can": [
+    "rename",
+    "date",
+    "hide"
+   ],
+   "docs": [],
+   "edits": [],
+   "same": [],
+   "possible": []
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-12T05:05:00Z"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/27f4a80b8e517b89",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "27f4a80b8e517b89",
+   "name": "Shortol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "One a day",
+   "unsure_said": null,
+   "found": "Listed since Jan 1, 2026 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "One a day",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 6,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "By this count it ran out about Dec 6, 2026, 6 days ago.",
+     "From the count of 5 tablets noted on Nov 1, 2026, by the schedule and the doses logged.",
+     "The dose changed on Dec 1, 2026, after this fill (the schedule)."
+    ],
+    "low_said": null,
+    "counts": [
+     "5 tablets left on Nov 1, 2026"
+    ]
+   },
+   "log": {
+    "week_said": "This week: 0 of 5 scheduled doses taken",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-12",
+     "id": "2026-12-12.3c47f218.27f4a80b8e517b89.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.3c47f218.27f4a80b8e517b89.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-11T08:00.1.283a030f.27f4a80b8e517b89.y",
+       "at": "08:00",
+       "at_said": "8:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Shortol 5 mg, 1 tablet at 8:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-01-01",
+     "value": "2026-12-12",
+     "last": "2027-12-13"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0efc9f2806aad4a0",
+     "at": "2026-12-12T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "4d659bbe4df5a6f9",
+     "at": "2026-12-13T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e859b96d5ac648be",
+     "at": "2026-12-13T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "114e6f07c9a9c52a",
+     "at": "2026-12-14T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "440d06467a5a9041",
+     "at": "2026-12-14T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ace63ad1b7b00b59",
+     "at": "2026-12-15T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7f2769af50d9fcab",
+     "at": "2026-12-15T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "85915fb1374e8f1b",
+     "at": "2026-12-16T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cec29493efdf4916",
+     "at": "2026-12-16T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2b959744548a92f4",
+     "at": "2026-12-17T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90208f521e1d6a2d",
+     "at": "2026-12-17T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bd643b59e06fd6a4",
+     "at": "2026-12-18T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e5480906c41efb60",
+     "at": "2026-12-18T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "10460c2422d49df7",
+     "at": "2026-12-19T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "dce53f6ff7fe7c57",
+     "at": "2026-12-19T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "17a8ca536013c0e7",
+     "at": "2026-12-20T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "27774c5cf7107f73",
+     "at": "2026-12-20T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e96d59f05175f851",
+     "at": "2026-12-21T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0b005d303eb87b61",
+     "at": "2026-12-21T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c925a3bf71b0bdfd",
+     "at": "2026-12-22T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9b2699d2f275f23b",
+     "at": "2026-12-22T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e30951d7a707065b",
+     "at": "2026-12-23T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "93f402d128c9b413",
+     "at": "2026-12-23T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d9247c19e8b5ad52",
+     "at": "2026-12-24T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e725934d0ed89a3",
+     "at": "2026-12-24T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12bb0c0bb0b35333",
+     "at": "2026-12-25T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9c0451193d655d12",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "04ff6c673e5c8028",
+     "at": "2026-12-25T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4ba3db7dd7819cd6",
+     "at": "2026-12-26T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0da4c68420aad2c3",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "add023904acf3f1d",
+     "at": "2026-12-26T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "86618ac8f2c171bb",
+     "at": "2026-12-27T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b01939d56d39acc",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "05c1b5ee83a695ab",
+     "at": "2026-12-27T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f16ccc3343112afa",
+     "at": "2026-12-28T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ee1e1d01764232bc",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ed93bf4008353e57",
+     "at": "2026-12-28T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "38db1f2f0e2b42a2",
+     "at": "2026-12-29T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c4aa6dbe322aa553",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1ca1968b49b4fc07",
+     "at": "2026-12-29T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d98a9ab59bc0b9d3",
+     "at": "2026-12-30T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8243c2a7e7444c7f",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0ecfe402e0645a7d",
+     "at": "2026-12-30T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "736e697ae656da5d",
+     "at": "2026-12-31T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e7de9703595e677f",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "665e8a9e0915d0a3",
+     "at": "2026-12-31T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "97801dd1640dcd21",
+     "at": "2027-01-01T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c958e3a6d8f84da5",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e28236212db16842",
+     "at": "2027-01-01T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4be111bcac3a4047",
+     "at": "2027-01-02T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "c6042abeaf458cea",
+     "at": "2026-12-12T01:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-12T05:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11T08:00.1.283a030f.27f4a80b8e517b89.y",
+   "state": "late",
+   "seen": []
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give the time it was, as HH:MM."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-12T05:07:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11T08:00.1.283a030f.27f4a80b8e517b89.y",
+   "state": "taken",
+   "seen": []
+  },
+  "status": 201,
+  "answer": {
+   "day": "2026-12-12",
+   "today": [
+    {
+     "id": "2026-12-12T08:00.1.dde109b5.77be97be0007abd0",
+     "key": "77be97be0007abd0",
+     "name": "Countol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Countol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-12T08:00.1.8926857c.a7a2a12f82fbdf81",
+     "key": "a7a2a12f82fbdf81",
+     "name": "Daysol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Daysol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-12T08:00.1.029ca201.27f4a80b8e517b89",
+     "key": "27f4a80b8e517b89",
+     "name": "Shortol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Shortol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-12T08:00.1.3edd8855.d23be66261c56fa2",
+     "key": "d23be66261c56fa2",
+     "name": "Skipol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Skipol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-12T08:00.1.03ce2982.d35fc1293d50abc6",
+     "key": "d35fc1293d50abc6",
+     "name": "Unitol 5 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Unitol 5 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-12T09:00.1.e6bd5568.1ec6f4f3059795d3",
+     "key": "1ec6f4f3059795d3",
+     "name": "Lowol 5 mg",
+     "at": "09:00",
+     "at_said": "9:00\u00a0AM",
+     "amount_said": null,
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lowol 5 mg, 9:00\u00a0AM, first of 2",
+     "seen": []
+    },
+    {
+     "id": "2026-12-12T09:00.2.16a9291b.1ec6f4f3059795d3",
+     "key": "1ec6f4f3059795d3",
+     "name": "Lowol 5 mg",
+     "at": "09:00",
+     "at_said": "9:00\u00a0AM",
+     "amount_said": null,
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lowol 5 mg, 9:00\u00a0AM, second of 2",
+     "seen": []
+    },
+    {
+     "id": "2026-12-12T20:00.1.bca11535.a7a2a12f82fbdf81",
+     "key": "a7a2a12f82fbdf81",
+     "name": "Daysol 5 mg",
+     "at": "20:00",
+     "at_said": "8:00\u00a0PM",
+     "amount_said": null,
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Daysol 5 mg, 8:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-12.7e074fd8.5acc3d71a12d258a",
+     "at_said": "Any time",
+     "amount_said": null,
+     "key": "5acc3d71a12d258a",
+     "name": "Nofillol 5 mg",
+     "logged": [],
+     "do_said": "Mark taken",
+     "seen": []
+    },
+    {
+     "id": "2026-12-12.9ecccdb2.359f3d0d5a06ecae",
+     "at_said": "Any time",
+     "amount_said": null,
+     "key": "359f3d0d5a06ecae",
+     "name": "Twol 10 mg",
+     "logged": [],
+     "do_said": "Mark taken",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 1 of 40 scheduled doses taken",
+   "logged_id": 1,
+   "logged_said": "Logged. Taken: Shortol 5 mg, 1 tablet at 8:00\u00a0AM, yesterday."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-12T05:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11.3c47f218.27f4a80b8e517b89.y",
+   "state": "taken",
+   "seen": []
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give the time it was, as HH:MM."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/d23be66261c56fa2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "d23be66261c56fa2",
+   "name": "Skipol 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "One a day",
+   "unsure_said": null,
+   "found": "Listed since Jan 1, 2026 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-01-01",
+      "said": "One a day",
+      "when": "Jan 1, 2026 \u2013 no end in the records",
+      "under": "Active \u00b7 csv-labs"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 7,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "Not counted: you chose not to count this one."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 0 of 5 scheduled doses taken",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-12",
+     "id": "2026-12-12.4e2e4f50.d23be66261c56fa2.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.4e2e4f50.d23be66261c56fa2.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-11T08:00.1.b2adb7db.d23be66261c56fa2.y",
+       "at": "08:00",
+       "at_said": "8:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Skipol 5 mg, 1 tablet at 8:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-01-01",
+     "value": "2026-12-12",
+     "last": "2027-12-13"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-12T05:09:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11.4e2e4f50.d23be66261c56fa2.y",
+   "state": "taken",
+   "seen": []
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give the time it was, as HH:MM."
+  },
+  "reminders": null
+ }
+]

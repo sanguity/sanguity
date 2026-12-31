@@ -1,0 +1,160 @@
+{
+ "imports": {
+  "1": {
+   "label": "Lab results spreadsheet (CSV)",
+   "origin": "upload",
+   "format": "csv",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2025-01-15T12:00:00",
+   "k": "labitem",
+   "title": "Triglycerides",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:00d3d099f283b81c",
+   "abn": 1,
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2025-01-15T12:00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Triglycerides",
+   "key": "csv:labday:2025-01-15",
+   "abn": 1,
+   "src": "CSV",
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "t": "2025-01-22T12:00:00",
+   "k": "labitem",
+   "title": "Triglycerides",
+   "sub": "Imported spreadsheet",
+   "key": "csv:h:870d5b2b307b5e55",
+   "hidden": 1,
+   "imp": 1
+  },
+  {
+   "id": 4,
+   "t": "2025-01-22T12:00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Triglycerides",
+   "key": "csv:labday:2025-01-22",
+   "src": "CSV",
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "result",
+   "order": "Triglycerides",
+   "name": "Triglycerides",
+   "collected": "2025-01-15",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Triglycerides",
+     "180",
+     "mg/dL",
+     "<150",
+     "H"
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV",
+   "series": [
+    "Triglycerides"
+   ]
+  },
+  "2": {
+   "type": "labday",
+   "ids": [
+    1
+   ]
+  },
+  "3": {
+   "type": "result",
+   "order": "Triglycerides",
+   "name": "Triglycerides",
+   "collected": "2025-01-22",
+   "lab": null,
+   "dx": [],
+   "rows": [
+    [
+     "Triglycerides",
+     "140",
+     "mg/dL",
+     "<150",
+     ""
+    ]
+   ],
+   "report": [],
+   "comments": [],
+   "src": "CSV",
+   "series": [
+    "Triglycerides"
+   ]
+  },
+  "4": {
+   "type": "labday",
+   "ids": [
+    3
+   ]
+  }
+ },
+ "labs": [
+  {
+   "name": "Triglycerides",
+   "key": "loinc:2571-8",
+   "unit": "mg/dL",
+   "panel": "Lipids",
+   "n": 2,
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-01-15T12:00:00",
+     180,
+     null,
+     150,
+     "H",
+     "180",
+     "CSV",
+     "<"
+    ],
+    [
+     "2025-01-22T12:00:00",
+     140,
+     null,
+     150,
+     "",
+     "140",
+     "CSV",
+     "<"
+    ]
+   ],
+   "uk": "mg/dl"
+  }
+ ],
+ "costs": [],
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

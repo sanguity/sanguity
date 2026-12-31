@@ -1,0 +1,69 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Time",
+   "Test",
+   "Value"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Time",
+   "Test",
+   "Value"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2025-03-14",
+    "08:30",
+    "Probe 0",
+    "5"
+   ],
+   [
+    "2025-03-14",
+    "8:30 PM",
+    "Probe 1",
+    "5"
+   ],
+   [
+    "2025-03-14",
+    "12:15 am",
+    "Probe 2",
+    "5"
+   ],
+   [
+    "2025-03-14",
+    "24:00",
+    "Probe 3",
+    "5"
+   ],
+   [
+    "2025-03-14",
+    "x",
+    "Probe 4",
+    "5"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   }
+  }
+ }
+}

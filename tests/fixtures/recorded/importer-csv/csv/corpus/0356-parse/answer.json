@@ -1,0 +1,77 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-12-05T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Urinalysis",
+    "key": "csv:h:b074481464de1bb1",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-12-05T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2000-12-05",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "Platelet Count",
+    "collected": "2000-12-05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "Positive",
+      "g/dL",
+      "3.5 - 100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Platelets (urine)",
+    "key": "csv:platelets (urine)|g/dL",
+    "unit": "g/dL",
+    "panel": "Urinalysis",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2000-12-05T12:00:00",
+      "Positive"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: line 6 names the columns again in another order, so it and the 2 rows after it weren't read. Upload them as a file of their own.",
+  "1 value isn't a number, so it was kept as a text result, not charted: l.csv line 3 ('Positive')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

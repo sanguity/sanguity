@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "11.07.2000 12:00 a.m.",
+    "Creatinine",
+    ">200",
+    "mIU/L",
+    "adult 0-4",
+    "normal"
+   ],
+   [
+    "Date",
+    "Test",
+    "Value",
+    "Unit",
+    "Reference range",
+    "Flag"
+   ],
+   [
+    "Jul 12th 2003",
+    "Platelet Count",
+    "negativ",
+    "ng/mL",
+    "13.5-17.5",
+    "normal"
+   ],
+   [
+    "2004.9.1",
+    "Kalium",
+    "5.2 mg/dL",
+    "x10^3/uL",
+    "3.5 - 5.1",
+    "N"
+   ],
+   [
+    "",
+    "Creatinine",
+    "Positive",
+    "U/L",
+    "3,5 - 5,1",
+    "Critical High"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

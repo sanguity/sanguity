@@ -1,0 +1,39 @@
+{
+ "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+ "zip": {
+  "entries": [
+   [
+    "2026-01-10 Visit Summary.pdf",
+    {
+     "~bytes": [
+      27,
+      "64ff6ab91d91f42f823d0d957494b99dc988ec3d335b2f4357034c059b3bfe53"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ },
+ "asked": {
+  "documents": [
+   "3xEaOz3yRa2pCAI4mnjNwg"
+  ],
+  "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+  "zip": {
+   "entries": [
+    [
+     "2026-01-10 Visit Summary.pdf",
+     {
+      "~bytes": [
+       27,
+       "64ff6ab91d91f42f823d0d957494b99dc988ec3d335b2f4357034c059b3bfe53"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ]
+   ]
+  }
+ }
+}

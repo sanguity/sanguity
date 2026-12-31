@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "Sep 4th 2000",
+    "Hemoglobin",
+    "140",
+    "U/L",
+    "normal"
+   ],
+   [
+    "Apr 13, 2001",
+    "CRP",
+    "4",
+    "",
+    "normal"
+   ],
+   [
+    "Apr 13, 2001",
+    "CRP",
+    "4",
+    "",
+    "normal"
+   ],
+   [
+    "2002-06-28 14:05+01:00",
+    "Glucose",
+    "140",
+    "mmol/L",
+    "a, b; c"
+   ],
+   [
+    "2002-06-28 14:05+01:00",
+    "Glucose",
+    "140",
+    "mmol/L",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

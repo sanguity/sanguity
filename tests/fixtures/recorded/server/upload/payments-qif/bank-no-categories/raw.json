@@ -1,0 +1,85 @@
+{
+ "outOfPocket": {
+  "payments": [
+   {
+    "d": "2026-03-02",
+    "payee": "POS DEBIT LAKESIDE CLINIC (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 40.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:ca6c78b687dde3b9",
+    "via": "1"
+   },
+   {
+    "d": "2026-03-05",
+    "payee": "POS DEBIT HARBOR MARKET (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 86.2,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:70a9402816ec2a20",
+    "via": "1"
+   },
+   {
+    "d": "2026-03-09",
+    "payee": "CHECK 1042",
+    "group": "Medical bills",
+    "amount": 95.0,
+    "account": "",
+    "memo": "Check 1042",
+    "est": false,
+    "key": "payments-qif:h:6dbade904b91e09f",
+    "via": "1"
+   },
+   {
+    "d": "2026-03-25",
+    "payee": "CORNER PHARMACY (FICTIONAL)",
+    "group": "Pharmacy",
+    "amount": 12.5,
+    "account": "",
+    "memo": "RX 0042",
+    "est": false,
+    "key": "payments-qif:h:9ac2c6ed82754aa4",
+    "via": "1"
+   },
+   {
+    "d": "2026-03-27",
+    "payee": "ATM WITHDRAWAL",
+    "group": "Medical bills",
+    "amount": 60.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:8ef1aab690c63ca2",
+    "via": "1"
+   },
+   {
+    "d": "2026-03-31",
+    "payee": "MAPLE COURT RENTALS (FICTIONAL)",
+    "group": "Medical bills",
+    "amount": 1450.0,
+    "account": "",
+    "memo": "",
+    "est": false,
+    "key": "payments-qif:h:2ef962cf8b0171c5",
+    "via": "1"
+   }
+  ]
+ },
+ "imports": {
+  "1": {
+   "label": "QIF",
+   "origin": "upload",
+   "format": "payments-qif",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": []
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "28.04.2000 23:59:59.5",
+    "Glucose",
+    "12 H",
+    "U/L",
+    ""
+   ],
+   [
+    "12.10.2002",
+    "Sodium",
+    "1O.2",
+    "\u00b5mol/L",
+    ""
+   ],
+   [
+    "",
+    "Platelet Count",
+    "4.1",
+    "mEq/L",
+    ""
+   ],
+   [
+    "2004-09-28",
+    "Sodium",
+    "4.1",
+    "",
+    "two lines"
+   ],
+   [
+    "2005-11-12",
+    "Glucose",
+    "4.1",
+    "mL/min/1.73 m2",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

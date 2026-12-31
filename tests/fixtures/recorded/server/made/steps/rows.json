@@ -1,0 +1,421 @@
+{
+ "activity": [],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "k": "labitem",
+    "t": "2026-10-01T09:00:00",
+    "title": "Made-up results",
+    "key": "made:results"
+   },
+   "detail": {
+    "type": "labitem",
+    "rows": [
+     [
+      "ALT (SGPT)",
+      "20",
+      "U/L",
+      "7-56",
+      ""
+     ],
+     [
+      "Made-up culture",
+      "Detected",
+      "",
+      "Not detected",
+      "A"
+     ]
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "c4836b2965df285c12cd555a7ce4f2fb"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "k": "med",
+    "t": "2026-10-01T09:00:00",
+    "title": "Examplol 10 mg",
+    "key": "made:med"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "5e46b2a9f31bab7482492402f35cad6d"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "k": "claim",
+    "t": "2026-10-01T09:00:00",
+    "title": "Made-up claim",
+    "key": "made:claim"
+   },
+   "detail": null,
+   "cost": {
+    "id": 3,
+    "d": "2026-10-01",
+    "billed": 1e+308,
+    "paid": 1,
+    "owe": 0,
+    "provider": "Made Clinic"
+   },
+   "cost_seq": 0,
+   "key_hash": "ca60f28e792c4361459d0d72e8d8cd95"
+  }
+ ],
+ "family_entries": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "key": "made:father",
+    "hidden": true
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744000,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  }
+ ],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {
+    "problems": [
+     {
+      "type": "Allergy",
+      "name": "No known allergies"
+     }
+    ],
+    "familyHistory": [
+     {
+      "key": "made:father",
+      "relation": "father",
+      "conditions": [
+       {
+        "name": "Made-up condition"
+       }
+      ]
+     }
+    ]
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "key": "examplol",
+    "hidden": true
+   },
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744000,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  }
+ ],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 4,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-10-01T09:00:00",
+    20,
+    7,
+    56,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-10-01T09:00:00",
+    4.1,
+    3.5,
+    5.1,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2026-10-01T09:00:00",
+    100,
+    null,
+    null,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 5,
+   "body": [
+    "2026-10-01T09:00:00",
+    25,
+    7,
+    56,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 6,
+   "body": [
+    "2026-10-01T09:00:00",
+    4.1,
+    null,
+    null,
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 7,
+   "body": [
+    "2026-10-01T09:00:00",
+    30,
+    null,
+    null,
+    "",
+    "",
+    ""
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "ALT (SGPT)",
+    "unit": "U/L",
+    "panel": "Made panel",
+    "key": "made:ALT (SGPT):U/L"
+   },
+   "key_hash": "f169cf52f2f30051466006b20ff1e47f"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Potassium",
+    "unit": "mmol/L",
+    "panel": "Made panel",
+    "key": "made:Potassium:mmol/L"
+   },
+   "key_hash": "678fcd1e6b4b7e12d4739807425e154a"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Triglycerides",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "key": "made:Triglycerides:mg/dL"
+   },
+   "key_hash": "874050cfc3bd9936fd8a11a9a7e8760e"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Made-up culture",
+    "unit": "",
+    "panel": "Made panel",
+    "key": "made:Made-up culture:",
+    "txt": [
+     [
+      "2026-10-01T09:00:00",
+      "Detected"
+     ]
+    ]
+   },
+   "key_hash": "c908a02525933b399552ff2d7f11b83a"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "name": "ALT",
+    "unit": "U/L",
+    "panel": null,
+    "key": "made:ALT:U/L"
+   },
+   "key_hash": "523bfada249d609fa195e253b92a0e0b"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "name": "Potassium",
+    "unit": "mmol/L",
+    "panel": "Made panel",
+    "key": "made:Potassium:mmol/L"
+   },
+   "key_hash": "678fcd1e6b4b7e12d4739807425e154a"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "name": "Triglycerides",
+    "unit": "U/L",
+    "panel": "Made panel",
+    "key": "made:Triglycerides:U/L"
+   },
+   "key_hash": "fb1669b8cb66767612cb0f3806599789"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": []
+}

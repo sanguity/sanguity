@@ -1,0 +1,42 @@
+{
+ "filename": "sanguity-fictional-20261115-fhir.zip",
+ "documents": "by id",
+ "zip": {
+  "entries": [
+   [
+    "bundle.json",
+    "{\"resourceType\": \"Bundle\", \"id\": \"550b0d28-5b1d-5ab0-af77-5b833e7dad2b\", \"meta\": {\"lastUpdated\": \"2026-11-15T12:00:00+00:00\"}, \"type\": \"collection\", \"timestamp\": \"2026-11-15T12:00:00+00:00\", \"entry\": [\n{\"fullUrl\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\",\"resource\":{\"resourceType\":\"Patient\",\"id\":\"d24ebfc6-77ce-5a16-bc29-33577c2cdb82\",\"name\":[{\"text\":\"Fictional\"}]}},\n{\"fullUrl\":\"urn:uuid:aee5a13f-19d8-5dee-9709-3247c5a3b0ef\",\"resource\":{\"resourceType\":\"Encounter\",\"id\":\"aee5a13f-19d8-5dee-9709-3247c5a3b0ef\",\"status\":\"finished\",\"class\":{\"system\":\"http://terminology.hl7.org/CodeSystem/v3-ActCode\",\"code\":\"AMB\",\"display\":\"ambulatory\"},\"type\":[{\"text\":\"Visit note (fictional)\"}],\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"period\":{\"start\":\"2026-11-02T10:00:00+00:00\"}}},\n{\"fullUrl\":\"urn:uuid:9a39c13a-d968-5904-8794-121e44d3c27b\",\"resource\":{\"resourceType\":\"DocumentReference\",\"id\":\"9a39c13a-d968-5904-8794-121e44d3c27b\",\"status\":\"current\",\"type\":{\"text\":\"Letter from Dr. Lin (fictional)\"},\"category\":[{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#record-kinds\",\"code\":\"letter\",\"display\":\"Letter\"}]}],\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"date\":\"2026-10-26T09:00:00+00:00\",\"description\":\"Letter from Dr. Lin (fictional)\",\"content\":[{\"attachment\":{\"contentType\":\"application/pdf\",\"url\":\"documents/3xEaOz3yRa2pCAI4mnjNwg/2026-10-26%20Letter%20from%20Dr.%20Lin%20%28fictional%29.pdf#page=1\",\"title\":\"Letter from Dr. Lin (fictional)\"}}]}},\n{\"fullUrl\":\"urn:uuid:e8449401-5ab0-57ba-915c-03aa397e8053\",\"resource\":{\"resourceType\":\"DocumentReference\",\"id\":\"e8449401-5ab0-57ba-915c-03aa397e8053\",\"status\":\"current\",\"type\":{\"text\":\"Visit note (fictional)\"},\"category\":[{\"coding\":[{\"system\":\"https://github.com/sanguity/sanguity/blob/main/docs/fhir-export.md#record-kinds\",\"code\":\"visit\",\"display\":\"Visit\"}]}],\"subject\":{\"reference\":\"urn:uuid:d24ebfc6-77ce-5a16-bc29-33577c2cdb82\"},\"date\":\"2026-11-02T10:00:00+00:00\",\"description\":\"Visit note (fictional)\",\"content\":[{\"attachment\":{\"contentType\":\"text/html\",\"url\":\"documents/2Ykv7XVZgAW6xIpqnoJr1g/fed8b6b8357e44cd3129903ac1d45597.htm\",\"title\":\"Visit note (fictional)\"}}]}}\n]}\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/3xEaOz3yRa2pCAI4mnjNwg/2026-10-26 Letter from Dr. Lin (fictional).pdf",
+    {
+     "~bytes": [
+      32,
+      "d0fa5607b032aa8d46efc07f38ab47f9d33f0a12c93151d9358f002f3c59978c"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "documents/2Ykv7XVZgAW6xIpqnoJr1g/fed8b6b8357e44cd3129903ac1d45597.htm",
+    {
+     "~bytes": [
+      55,
+      "0ae5510e8e562a7d4eb7b9154e1685711e492a73a8c187840d1184b9fb7072fd"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "README.txt",
+    "Sanguity FHIR export: Fictional\nExported 2026-11-15 12:00 by recorder.\n\nThis file holds someone's health records. Keep it somewhere private, ideally encrypted, and delete copies you\nno longer need.\n\nbundle.json is a FHIR R4 Bundle (type \"collection\") that other health apps can read; the documents' files are\nbeside it, in documents/ and letters/, where each DocumentReference points. docs/fhir-export.md in Sanguity's\nsource says what each record became. Another Sanguity reads it too, through its FHIR importer (upload this zip).\n\nWhat it holds:\n  DocumentReference         2\n  Encounter                 1\n  Patient                   1\n\nNot in it, as Sanguity's FHIR export has no place for them: the journal, settings (other than About this person), workouts, out-of-pocket payments, logged doses, dose schedules, medications' supply settings, visit questions and notes (Only me ones aren't counted), follow-ups, records requests, appeals of claims and disputes of bills, bills and plan years typed in, insurance plans and cards, documents' tags, notes, links and rules, the activity log, the original uploads.\n\nTo keep everything, settings and the journal included, use Export everything's Sanguity zip instead.\n",
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ }
+}

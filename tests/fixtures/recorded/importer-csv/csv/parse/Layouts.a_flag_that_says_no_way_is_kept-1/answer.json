@@ -1,0 +1,477 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Basophils",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:221d8c40b62c866c",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Eosinophils",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:1ea3921914c7eab5",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Fibrinogen",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:0d74d25732a75011",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "MCH",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:e1e76423d8edfb86",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 5,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "MCV",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:76cdfab3d8dff178",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "MPV",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:6436e2673e44531a",
+    "hidden": 1
+   },
+   {
+    "id": 7,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Neutrophils",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:161b53dbbc1d6181",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "RDW",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:c58bfc7b3a6fc4cf",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 9,
+    "t": "2025-01-01T12:00:00",
+    "k": "labitem",
+    "title": "Urine culture",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:4464e37b166266b4",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2025-01-01T12:00:00",
+    "k": "lab",
+    "title": "9 lab results",
+    "sub": "Basophils, Eosinophils, Fibrinogen, MCH, MCV, MPV, Neutrophils, RDW, Urine culture",
+    "key": "csv:labday:2025-01-01",
+    "abn": 8,
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Basophils",
+    "name": "Basophils",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Basophils",
+      "1",
+      "%",
+      "0-2",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "Eosinophils",
+    "name": "Eosinophils",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Eosinophils",
+      "9",
+      "%",
+      "0-6",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "result",
+    "order": "Fibrinogen",
+    "name": "Fibrinogen",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Fibrinogen",
+      "300",
+      "mg/dL",
+      "",
+      "AA"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "result",
+    "order": "MCH",
+    "name": "MCH",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "MCH",
+      "35.0",
+      "pg",
+      "27.0-33.0",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "5": {
+    "type": "result",
+    "order": "MCV",
+    "name": "MCV",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "MCV",
+      "70",
+      "fL",
+      "80-100",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "result",
+    "order": "MPV",
+    "name": "MPV",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "MPV",
+      "9.9",
+      "fL",
+      "7.5-12.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "7": {
+    "type": "result",
+    "order": "Neutrophils",
+    "name": "Neutrophils",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Neutrophils",
+      "58",
+      "%",
+      "40-74",
+      "AA"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "result",
+    "order": "RDW",
+    "name": "RDW",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "RDW",
+      "13.1",
+      "%",
+      "11.0-15.0",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "9": {
+    "type": "result",
+    "order": "Urine culture",
+    "name": "Urine culture",
+    "collected": "2025-01-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Urine culture",
+      "Positive",
+      "",
+      "",
+      "A"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Basophils",
+    "key": "csv:basophils|%",
+    "unit": "%",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      1,
+      0,
+      2,
+      "A",
+      "1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Eosinophils",
+    "key": "csv:eosinophils|%",
+    "unit": "%",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      9,
+      0,
+      6,
+      "H",
+      "9",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Fibrinogen",
+    "key": "loinc:3255-7",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      300,
+      null,
+      null,
+      "AA",
+      "300",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "MCH",
+    "key": "loinc:785-6",
+    "unit": "pg",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      35.0,
+      27.0,
+      33.0,
+      "H",
+      "35.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "MCV",
+    "key": "loinc:787-2",
+    "unit": "fL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      70,
+      80,
+      100,
+      "L",
+      "70",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "MPV",
+    "key": "csv:mpv|fL",
+    "unit": "fL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      9.9,
+      7.5,
+      12.5,
+      "",
+      "9.9",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Neutrophils",
+    "key": "csv:neutrophils|%",
+    "unit": "%",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      58,
+      40,
+      74,
+      "AA",
+      "58",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "RDW",
+    "key": "csv:rdw|%",
+    "unit": "%",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-01-01T12:00:00",
+      13.1,
+      11.0,
+      15.0,
+      "A",
+      "13.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Urine culture",
+    "key": "csv:urine culture|",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2025-01-01T12:00:00",
+      "Positive"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "1 value isn't a number, so it was kept as a text result, not charted: a.csv line 10 ('Positive')."
+ ],
+ "took": [
+  "a.csv"
+ ],
+ "problem": false
+}

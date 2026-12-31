@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-06-11T08:30:00Z",
+    "Zorb",
+    "140",
+    "ok",
+    "two lines"
+   ],
+   [
+    "20010413",
+    "",
+    "140",
+    "ok",
+    "normal"
+   ],
+   [
+    "2002-12-12 14:05+01:00",
+    "Glucose",
+    "1,250",
+    "normal",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "31/31/2025",
+    "HGB",
+    "",
+    "high",
+    "normal"
+   ],
+   [
+    "13-Jul-04 8:15 PM",
+    "Hemoglobin",
+    "",
+    "abnormal",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

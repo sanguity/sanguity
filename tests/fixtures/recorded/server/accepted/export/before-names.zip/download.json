@@ -1,0 +1,62 @@
+{
+ "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+ "zip": {
+  "entries": [
+   [
+    "2026-10-26 Letter from Dr. Lin (fictional).pdf",
+    {
+     "~bytes": [
+      32,
+      "d0fa5607b032aa8d46efc07f38ab47f9d33f0a12c93151d9358f002f3c59978c"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ],
+   [
+    "2026-11-02 Visit note (fictional).htm",
+    {
+     "~bytes": [
+      55,
+      "0ae5510e8e562a7d4eb7b9154e1685711e492a73a8c187840d1184b9fb7072fd"
+     ]
+    },
+    "0600",
+    "2026-11-15T12:00:00"
+   ]
+  ]
+ },
+ "asked": {
+  "documents": [
+   "2Ykv7XVZgAW6xIpqnoJr1g",
+   "3xEaOz3yRa2pCAI4mnjNwg"
+  ],
+  "disposition": "attachment; filename=\"Documents 2026-11-15.zip\"; filename*=UTF-8''Documents%202026-11-15.zip",
+  "zip": {
+   "entries": [
+    [
+     "2026-11-02 Visit note (fictional).htm",
+     {
+      "~bytes": [
+       55,
+       "0ae5510e8e562a7d4eb7b9154e1685711e492a73a8c187840d1184b9fb7072fd"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ],
+    [
+     "2026-10-26 Letter from Dr. Lin (fictional).pdf",
+     {
+      "~bytes": [
+       32,
+       "d0fa5607b032aa8d46efc07f38ab47f9d33f0a12c93151d9358f002f3c59978c"
+      ]
+     },
+     "0600",
+     "2026-11-15T12:00:00"
+    ]
+   ]
+  }
+ }
+}

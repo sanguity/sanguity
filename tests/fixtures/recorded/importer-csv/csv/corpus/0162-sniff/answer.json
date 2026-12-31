@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "200011110830",
+    "Glucose",
+    "12 H",
+    "high",
+    "a, b; c"
+   ],
+   [
+    "1.12.2001",
+    "Kalium",
+    "5.2 mg/dL",
+    "",
+    "two lines"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "4 Apr 2003",
+    "HGB",
+    ">200",
+    "low",
+    "normal"
+   ],
+   [
+    "20040313",
+    "Creatinine",
+    "4",
+    "1",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

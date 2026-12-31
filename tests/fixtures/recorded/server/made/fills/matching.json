@@ -1,0 +1,529 @@
+[
+ {
+  "rows": {
+   "activity": [],
+   "calendar_feeds": [],
+   "claim_appeals": [],
+   "connect_pending": [],
+   "connections": [],
+   "cost_bills": [],
+   "cost_marks": [],
+   "cost_plans": [],
+   "csv_maps": [],
+   "doc_catalog": [],
+   "doc_links": [],
+   "doc_rules": [],
+   "doc_tags": [],
+   "document_text": [],
+   "documents": [],
+   "edits": [],
+   "events": [],
+   "family_entries": [],
+   "followups": [],
+   "import_undos": [],
+   "imports": [],
+   "insurance_plans": [],
+   "jobs": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "created_by": 1,
+     "state": "running",
+     "stage": "parsing",
+     "importer": "fhir",
+     "message": null,
+     "warnings": null,
+     "summary": null,
+     "import_id": null,
+     "created": 1794195000,
+     "started": 1794195000,
+     "finished": null,
+     "confirmed_by": null,
+     "keep": null,
+     "labs": null,
+     "same": null,
+     "aside": null,
+     "units": null
+    }
+   ],
+   "journal": [],
+   "journal_photos": [],
+   "journal_spots": [],
+   "labmap_changes": [],
+   "labmaps": [],
+   "latest_seen": [],
+   "look_marks": [],
+   "med_doses": [],
+   "med_entries": [],
+   "med_reminders": [],
+   "med_supply": [],
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 0,
+     "at": 1794195000
+    }
+   ],
+   "notify_optins": [],
+   "notify_sent": [],
+   "notify_topics": [],
+   "outside_contacts": [],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Fictional",
+     "created": 1794195000,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+    }
+   ],
+   "records_requests": [],
+   "results": [],
+   "same_results": [],
+   "series": [],
+   "settings": [],
+   "share_links": [],
+   "sync_changes": [],
+   "sync_removed": [],
+   "sync_skipped": [],
+   "unit_choices": [],
+   "upload_files": [],
+   "uploads": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "created": 1794195000,
+     "created_by": 1,
+     "state": "ready",
+     "files": 1,
+     "bytes": 3734,
+     "manifest": [
+      {
+       "f": "303e61cdc4bb86c3d1c427103c344c41",
+       "p": "fills.json",
+       "n": 3734
+      }
+     ],
+     "put_back": 0
+    }
+   ],
+   "users": [
+    {
+     "id": 1,
+     "username": "recorder",
+     "is_admin": 0,
+     "disabled": 0,
+     "created": 1794195000
+    }
+   ],
+   "visit_prep_items": [],
+   "visit_preps": [],
+   "cycle_owed": false,
+   "files": [
+    {
+     "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+     "content": {
+      "base64": "eyJyZXNvdXJjZVR5cGUiOiAiQnVuZGxlIiwgInR5cGUiOiAiY29sbGVjdGlvbiIsICJlbnRyeSI6IFt7InJlc291cmNlIjogeyJyZXNvdXJjZVR5cGUiOiAiUGF0aWVudCIsICJpZCI6ICJwIiwgIm5hbWUiOiBbeyJmYW1pbHkiOiAiRXhhbXBsZSIsICJnaXZlbiI6IFsiUm9iaW4iXX1dLCAiYmlydGhEYXRlIjogIjE5ODAtMDEtMDEifX0sIHsicmVzb3VyY2UiOiB7InN1YmplY3QiOiB7InJlZmVyZW5jZSI6ICJQYXRpZW50L3AifSwgInJlc291cmNlVHlwZSI6ICJNZWRpY2F0aW9uUmVxdWVzdCIsICJpZCI6ICJyMCIsICJzdGF0dXMiOiAiYWN0aXZlIiwgImludGVudCI6ICJvcmRlciIsICJtZWRpY2F0aW9uQ29kZWFibGVDb25jZXB0IjogeyJ0ZXh0IjogIkZpbGxvbmx5IDEwIG1nIHRhYmxldCJ9LCAiYXV0aG9yZWRPbiI6ICIyMDI2LTA5LTAxIn19LCB7InJlc291cmNlIjogeyJzdWJqZWN0IjogeyJyZWZlcmVuY2UiOiAiUGF0aWVudC9wIn0sICJyZXNvdXJjZVR5cGUiOiAiTWVkaWNhdGlvblJlcXVlc3QiLCAiaWQiOiAicjEiLCAic3RhdHVzIjogImFjdGl2ZSIsICJpbnRlbnQiOiAib3JkZXIiLCAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsidGV4dCI6ICJGaWxsc2NoZWQgNSBtZyB0YWJsZXQifSwgImF1dGhvcmVkT24iOiAiMjAyNi0wOS0wMSJ9fSwgeyJyZXNvdXJjZSI6IHsic3ViamVjdCI6IHsicmVmZXJlbmNlIjogIlBhdGllbnQvcCJ9LCAicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25SZXF1ZXN0IiwgImlkIjogInIyIiwgInN0YXR1cyI6ICJhY3RpdmUiLCAiaW50ZW50IjogIm9yZGVyIiwgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiRmlsbG5pbmV0eSAxMCBtZyB0YWJsZXQifSwgImF1dGhvcmVkT24iOiAiMjAyNi0wOS0wMSJ9fSwgeyJyZXNvdXJjZSI6IHsic3ViamVjdCI6IHsicmVmZXJlbmNlIjogIlBhdGllbnQvcCJ9LCAicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25SZXF1ZXN0IiwgImlkIjogInIzIiwgInN0YXR1cyI6ICJhY3RpdmUiLCAiaW50ZW50IjogIm9yZGVyIiwgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiRmlsbHR3aWNlIDIwIG1nIHRhYmxldCJ9LCAiYXV0aG9yZWRPbiI6ICIyMDI2LTA5LTAxIn19LCB7InJlc291cmNlIjogeyJzdWJqZWN0IjogeyJyZWZlcmVuY2UiOiAiUGF0aWVudC9wIn0sICJyZXNvdXJjZVR5cGUiOiAiTWVkaWNhdGlvbkRpc3BlbnNlIiwgImlkIjogImQxIiwgInN0YXR1cyI6ICJjb21wbGV0ZWQiLCAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsidGV4dCI6ICJGaWxsb25seSAxMCBtZyB0YWJsZXQifSwgIndoZW5IYW5kZWRPdmVyIjogIjIwMjYtMTAtMDFUMTI6MDA6MDBaIiwgInF1YW50aXR5IjogeyJ2YWx1ZSI6IDMwLCAidW5pdCI6ICJ0YWJsZXQifSwgImRheXNTdXBwbHkiOiB7InZhbHVlIjogMzAsICJ1bml0IjogImRheXMifX19LCB7InJlc291cmNlIjogeyJzdWJqZWN0IjogeyJyZWZlcmVuY2UiOiAiUGF0aWVudC9wIn0sICJyZXNvdXJjZVR5cGUiOiAiTWVkaWNhdGlvbkRpc3BlbnNlIiwgImlkIjogImQyIiwgInN0YXR1cyI6ICJjb21wbGV0ZWQiLCAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsidGV4dCI6ICJGaWxsb25seSAxMCBtZyB0YWJsZXQifSwgIndoZW5IYW5kZWRPdmVyIjogIjIwMjYtMTAtMjVUMTI6MDA6MDBaIiwgInF1YW50aXR5IjogeyJ2YWx1ZSI6IDMwLCAidW5pdCI6ICJ0YWJsZXQifSwgImRheXNTdXBwbHkiOiB7InZhbHVlIjogMzAsICJ1bml0IjogImRheXMifX19LCB7InJlc291cmNlIjogeyJzdWJqZWN0IjogeyJyZWZlcmVuY2UiOiAiUGF0aWVudC9wIn0sICJyZXNvdXJjZVR5cGUiOiAiTWVkaWNhdGlvbkRpc3BlbnNlIiwgImlkIjogImQzIiwgInN0YXR1cyI6ICJjb21wbGV0ZWQiLCAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsidGV4dCI6ICJGaWxsc2NoZWQgNSBtZyB0YWJsZXQifSwgIndoZW5IYW5kZWRPdmVyIjogIjIwMjYtMTAtMDFUMTI6MDA6MDBaIiwgInF1YW50aXR5IjogeyJ2YWx1ZSI6IDYwLCAidW5pdCI6ICJ0YWJsZXQifSwgImRheXNTdXBwbHkiOiB7InZhbHVlIjogMzAsICJ1bml0IjogImRheXMifX19LCB7InJlc291cmNlIjogeyJzdWJqZWN0IjogeyJyZWZlcmVuY2UiOiAiUGF0aWVudC9wIn0sICJyZXNvdXJjZVR5cGUiOiAiTWVkaWNhdGlvbkRpc3BlbnNlIiwgImlkIjogImQ0IiwgInN0YXR1cyI6ICJjb21wbGV0ZWQiLCAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsidGV4dCI6ICJGaWxsc2NoZWQgNSBtZyB0YWJsZXQifSwgIndoZW5IYW5kZWRPdmVyIjogIjIwMjYtMTAtMjhUMTI6MDA6MDBaIiwgInF1YW50aXR5IjogeyJ2YWx1ZSI6IDYwLCAidW5pdCI6ICJ0YWJsZXQifSwgImRheXNTdXBwbHkiOiB7InZhbHVlIjogMzAsICJ1bml0IjogImRheXMifX19LCB7InJlc291cmNlIjogeyJzdWJqZWN0IjogeyJyZWZlcmVuY2UiOiAiUGF0aWVudC9wIn0sICJyZXNvdXJjZVR5cGUiOiAiTWVkaWNhdGlvbkRpc3BlbnNlIiwgImlkIjogImQ1IiwgInN0YXR1cyI6ICJjb21wbGV0ZWQiLCAibWVkaWNhdGlvbkNvZGVhYmxlQ29uY2VwdCI6IHsidGV4dCI6ICJGaWxsbmluZXR5IDEwIG1nIHRhYmxldCJ9LCAid2hlbkhhbmRlZE92ZXIiOiAiMjAyNi0xMC0wMVQxMjowMDowMFoiLCAicXVhbnRpdHkiOiB7InZhbHVlIjogOTAsICJ1bml0IjogInRhYmxldCJ9LCAiZGF5c1N1cHBseSI6IHsidmFsdWUiOiA5MCwgInVuaXQiOiAiZGF5cyJ9fX0sIHsicmVzb3VyY2UiOiB7InN1YmplY3QiOiB7InJlZmVyZW5jZSI6ICJQYXRpZW50L3AifSwgInJlc291cmNlVHlwZSI6ICJNZWRpY2F0aW9uRGlzcGVuc2UiLCAiaWQiOiAiZDYiLCAic3RhdHVzIjogImNvbXBsZXRlZCIsICJtZWRpY2F0aW9uQ29kZWFibGVDb25jZXB0IjogeyJ0ZXh0IjogIkZpbGxuaW5ldHkgMTAgbWcgdGFibGV0In0sICJ3aGVuSGFuZGVkT3ZlciI6ICIyMDI2LTEwLTIwVDEyOjAwOjAwWiIsICJxdWFudGl0eSI6IHsidmFsdWUiOiAzMCwgInVuaXQiOiAidGFibGV0In0sICJkYXlzU3VwcGx5IjogeyJ2YWx1ZSI6IDMwLCAidW5pdCI6ICJkYXlzIn19fSwgeyJyZXNvdXJjZSI6IHsic3ViamVjdCI6IHsicmVmZXJlbmNlIjogIlBhdGllbnQvcCJ9LCAicmVzb3VyY2VUeXBlIjogIk1lZGljYXRpb25EaXNwZW5zZSIsICJpZCI6ICJkNyIsICJzdGF0dXMiOiAiY29tcGxldGVkIiwgIm1lZGljYXRpb25Db2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiRmlsbHR3aWNlIDIwIG1nIHRhYmxldCJ9LCAid2hlbkhhbmRlZE92ZXIiOiAiMjAyNi0xMC0xMFQxMjowMDowMFoiLCAicXVhbnRpdHkiOiB7InZhbHVlIjogMzAsICJ1bml0IjogInRhYmxldCJ9LCAiZGF5c1N1cHBseSI6IHsidmFsdWUiOiAzMCwgInVuaXQiOiAiZGF5cyJ9fX0sIHsicmVzb3VyY2UiOiB7InN1YmplY3QiOiB7InJlZmVyZW5jZSI6ICJQYXRpZW50L3AifSwgInJlc291cmNlVHlwZSI6ICJNZWRpY2F0aW9uRGlzcGVuc2UiLCAiaWQiOiAiZDgiLCAic3RhdHVzIjogImNvbXBsZXRlZCIsICJtZWRpY2F0aW9uQ29kZWFibGVDb25jZXB0IjogeyJ0ZXh0IjogIkZpbGx0d2ljZSAyMCBtZyB0YWJsZXQifSwgIndoZW5IYW5kZWRPdmVyIjogIjIwMjYtMTAtMTJUMTI6MDA6MDBaIiwgInF1YW50aXR5IjogeyJ2YWx1ZSI6IDMwLCAidW5pdCI6ICJ0YWJsZXQifSwgImRheXNTdXBwbHkiOiB7InZhbHVlIjogMzAsICJ1bml0IjogImRheXMifX19XX0="
+     }
+    }
+   ]
+  },
+  "parsed": {
+   "importer": "fhir",
+   "data": {
+    "source": "FHIR import",
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Fillonly 10 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r0"
+     },
+     {
+      "id": 2,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Fillsched 5 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r1"
+     },
+     {
+      "id": 3,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Fillninety 10 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r2"
+     },
+     {
+      "id": 4,
+      "t": "2026-09-01T12:00:00",
+      "k": "med",
+      "title": "Filltwice 20 mg tablet",
+      "sub": "Active",
+      "key": "fhir:MedicationRequest/r3"
+     },
+     {
+      "id": 5,
+      "t": "2026-10-01T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillonly 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d1"
+     },
+     {
+      "id": 7,
+      "t": "2026-10-01T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillsched 5 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d3"
+     },
+     {
+      "id": 9,
+      "t": "2026-10-01T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillninety 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 90-day supply",
+      "key": "fhir:MedicationDispense/d5"
+     },
+     {
+      "id": 11,
+      "t": "2026-10-10T12:00:00+00:00",
+      "k": "rx",
+      "title": "Filltwice 20 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d7"
+     },
+     {
+      "id": 12,
+      "t": "2026-10-12T12:00:00+00:00",
+      "k": "rx",
+      "title": "Filltwice 20 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d8"
+     },
+     {
+      "id": 10,
+      "t": "2026-10-20T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillninety 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d6"
+     },
+     {
+      "id": 6,
+      "t": "2026-10-25T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillonly 10 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d2"
+     },
+     {
+      "id": 8,
+      "t": "2026-10-28T12:00:00+00:00",
+      "k": "rx",
+      "title": "Fillsched 5 mg tablet",
+      "sub": "Pharmacy fill \u00b7 30-day supply",
+      "key": "fhir:MedicationDispense/d4"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "2": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "3": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "4": {
+      "type": "med",
+      "instructions": "",
+      "status": "Active",
+      "src": ""
+     },
+     "5": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "6": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "7": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "60 tablet"
+     },
+     "8": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "60 tablet"
+     },
+     "9": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 90,
+      "quantity": "90 tablet"
+     },
+     "10": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "11": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     },
+     "12": {
+      "type": "med",
+      "status": "Completed",
+      "src": "FHIR",
+      "daysSupply": 30,
+      "quantity": "30 tablet"
+     }
+    },
+    "labs": [],
+    "upcoming": [],
+    "problems": [],
+    "costs": [],
+    "outOfPocket": {
+     "payments": []
+    },
+    "milestones": [],
+    "clinicWeights": []
+   },
+   "watch": null,
+   "paths": [
+    "fills.json"
+   ],
+   "people": [
+    {
+     "name": "Robin Example",
+     "born": "1980-01-01"
+    }
+   ]
+  },
+  "answers": {},
+  "plan": {
+   "labmap": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "labs": {
+    "listed": [],
+    "auto": {},
+    "ids": {},
+    "targets": []
+   },
+   "units": {
+    "asked": [],
+    "ids": []
+   },
+   "find": {
+    "events": [],
+    "points": {},
+    "txt": {},
+    "series": [],
+    "meta": {
+     "upcoming": [],
+     "problems": [],
+     "outOfPocket.payments": [],
+     "milestones": [],
+     "clinicWeights": []
+    },
+    "copies": {},
+    "brings": {},
+    "placed": {},
+    "known": {},
+    "updates": {},
+    "was": {},
+    "older": {},
+    "at": {},
+    "rows": {},
+    "changed": {
+     "events": [],
+     "meta": {},
+     "rows": {},
+     "entries": {}
+    }
+   },
+   "possible": [],
+   "report": {
+    "counts": {
+     "events": 12,
+     "kinds": {
+      "med": 4,
+      "rx": 8
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-09-01",
+     "to": "2026-10-28"
+    },
+    "samples": {
+     "events": {
+      "med": [
+       {
+        "t": "2026-09-01T12:00:00",
+        "title": "Fillonly 10 mg tablet"
+       },
+       {
+        "t": "2026-09-01T12:00:00",
+        "title": "Fillsched 5 mg tablet"
+       },
+       {
+        "t": "2026-09-01T12:00:00",
+        "title": "Fillninety 10 mg tablet"
+       }
+      ],
+      "rx": [
+       {
+        "t": "2026-10-28T12:00:00+00:00",
+        "title": "Fillsched 5 mg tablet"
+       },
+       {
+        "t": "2026-10-25T12:00:00+00:00",
+        "title": "Fillonly 10 mg tablet"
+       },
+       {
+        "t": "2026-10-20T12:00:00+00:00",
+        "title": "Fillninety 10 mg tablet"
+       }
+      ]
+     },
+     "results": [],
+     "allergies": [],
+     "problems": [],
+     "upcoming": [],
+     "payments": [],
+     "family": []
+    },
+    "duplicates": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0,
+     "changed": {
+      "n": 0,
+      "kinds": {},
+      "items": []
+     },
+     "items": [],
+     "more": 0,
+     "copies": 0,
+     "brings": {},
+     "updates": 0,
+     "updated": [],
+     "older": []
+    },
+    "total": {
+     "events": 12,
+     "kinds": {
+      "med": 4,
+      "rx": 8
+     },
+     "series": 0,
+     "results": 0
+    },
+    "new": true,
+    "possible": [],
+    "labs": [],
+    "lab_targets": [],
+    "units": [],
+    "labs_first": false,
+    "people": {
+     "text": [
+      "This upload says its records are of Robin Example, born Jan 1, 1980.",
+      "This profile has another name: Fictional."
+     ],
+     "differs": true
+    }
+   },
+   "saved": {
+    "units": {
+     "rename": {},
+     "keep": {},
+     "unit": [],
+     "n": 0
+    },
+    "names": {},
+    "find": {
+     "events": [],
+     "points": {},
+     "txt": {},
+     "series": [],
+     "meta": {
+      "upcoming": [],
+      "problems": [],
+      "outOfPocket.payments": [],
+      "milestones": [],
+      "clinicWeights": []
+     },
+     "copies": {},
+     "brings": {},
+     "placed": {},
+     "known": {},
+     "updates": {},
+     "was": {},
+     "older": {},
+     "at": {},
+     "rows": {},
+     "changed": {
+      "events": [],
+      "meta": {},
+      "rows": {},
+      "entries": {}
+     }
+    }
+   }
+  }
+ }
+]

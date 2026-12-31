@@ -1,0 +1,97 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797009480,
+    "profile_id": 17,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "date",
+     "title": "1 lab result"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797009540,
+    "profile_id": 17,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "edit",
+    "detail": {
+     "action": "date",
+     "title": "1 lab result"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "edits": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 17,
+    "target": "a89bed20a76e92df2a18428aab963190",
+    "target_key": "build:h:fa7301b03c904ceb",
+    "action": "date",
+    "other": null,
+    "other_key": null,
+    "value": {
+     "was": {
+      "k": "lab",
+      "t": "2026-11-19T08:30:00",
+      "title": "1 lab result"
+     },
+     "t": "2026-11-19T08:30:00",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "at": 1797009480
+   },
+   {
+    "id": 2,
+    "profile_id": 17,
+    "target": "8d6aa01358b294bb3e1476674884b8b1",
+    "target_key": "build:h:86add56ab09d6666",
+    "action": "date",
+    "other": null,
+    "other_key": null,
+    "value": {
+     "was": {
+      "k": "lab",
+      "t": "2026-08-01T08:30:00",
+      "title": "1 lab result"
+     },
+     "t": "2026-11-19T08:30:00",
+     "tz": "America/New_York"
+    },
+    "created_by": 1,
+    "at": 1797009540
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797009480"
+   },
+   {
+    "k": "phone.zone",
+    "sealed": false,
+    "v": "{\"year\": 2026, \"offsets\": [-18000000, -18000000, -18000000, -18000000, -18000000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -14400000, -18000000, -18000000, -18000000]}"
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

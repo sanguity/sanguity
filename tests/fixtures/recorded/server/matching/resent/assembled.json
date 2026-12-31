@@ -1,0 +1,802 @@
+{
+ "source": "made up",
+ "upcoming": [],
+ "problems": [
+  {
+   "name": "Made-up ache",
+   "type": "Diagnosis",
+   "date": "2026-01-10",
+   "status": "Resolved",
+   "src": "",
+   "key": "fhir:Condition/newer-problem"
+  },
+  {
+   "name": "Made-up itch",
+   "type": "Diagnosis",
+   "date": "2026-01-10",
+   "status": "Active",
+   "src": "",
+   "key": "fhir:Condition/older-problem"
+  }
+ ],
+ "outOfPocket": {
+  "payments": []
+ },
+ "milestones": [],
+ "clinicWeights": [],
+ "built": "2026-11-01T00:00:00+00:00",
+ "imports": {
+  "1": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794744000,
+   "synced": null
+  },
+  "2": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794744060,
+   "synced": null
+  },
+  "3": {
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "origin": "upload",
+   "format": "fhir",
+   "at": 1794744120,
+   "synced": null
+  },
+  "4": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744180,
+   "synced": null
+  },
+  "5": {
+   "label": "Sanguity data or export",
+   "origin": "upload",
+   "format": "sanguity",
+   "at": 1794744240,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 19,
+   "key": "made:two",
+   "t": "2025-04-01T09:00:00",
+   "k": "visit",
+   "title": "Made-up visit",
+   "sub": "",
+   "imp": 4
+  },
+  {
+   "id": 20,
+   "key": "made:two",
+   "t": "2025-04-01T09:00:00",
+   "k": "visit",
+   "title": "Made-up visit, the other",
+   "sub": "",
+   "imp": 5
+  },
+  {
+   "id": 1,
+   "t": "2026-01-10T12:00:00",
+   "k": "med",
+   "title": "Madeupine",
+   "sub": "Stopped",
+   "key": "fhir:MedicationRequest/newer-med",
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2026-01-10T12:00:00",
+   "k": "med",
+   "title": "Fakeprol",
+   "sub": "Active",
+   "key": "fhir:MedicationRequest/older-med",
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "t": "2026-01-10T12:00:00",
+   "k": "med",
+   "title": "Inventol",
+   "sub": "Active",
+   "key": "fhir:MedicationRequest/other-med",
+   "imp": 1
+  },
+  {
+   "id": 14,
+   "t": "2026-01-10T12:00:00",
+   "k": "med",
+   "title": "Inventol",
+   "sub": "Stopped",
+   "key": "fhir:https://b.example/fhir|MedicationRequest/other-med",
+   "imp": 3
+  },
+  {
+   "id": 4,
+   "t": "2026-02-01T09:00:00+00:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2026-02-01",
+   "imp": 1
+  },
+  {
+   "id": 5,
+   "t": "2026-02-01T09:00:00+00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "key": "fhir:labday:2026-02-01",
+   "imp": 1
+  },
+  {
+   "id": 6,
+   "t": "2026-02-03T09:00:00+00:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2026-02-03",
+   "imp": 1
+  },
+  {
+   "id": 7,
+   "t": "2026-02-03T09:00:00+00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "key": "fhir:labday:2026-02-03",
+   "imp": 1
+  },
+  {
+   "id": 8,
+   "t": "2026-02-05T09:00:00+00:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2026-02-05",
+   "imp": 1
+  },
+  {
+   "id": 9,
+   "t": "2026-02-05T09:00:00+00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "key": "fhir:labday:2026-02-05",
+   "imp": 1
+  },
+  {
+   "id": 10,
+   "t": "2026-02-07T09:00:00+00:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2026-02-07",
+   "imp": 1
+  },
+  {
+   "id": 11,
+   "t": "2026-02-07T09:00:00+00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "key": "fhir:labday:2026-02-07",
+   "imp": 1
+  },
+  {
+   "id": 15,
+   "t": "2026-02-07T09:00:00+00:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2026-02-07",
+   "abn": 1,
+   "imp": 3
+  },
+  {
+   "id": 16,
+   "t": "2026-02-07T09:00:00+00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "key": "fhir:labday:2026-02-07",
+   "abn": 1,
+   "imp": 3
+  },
+  {
+   "id": 12,
+   "t": "2026-02-09T09:00:00+00:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2026-02-09",
+   "imp": 1
+  },
+  {
+   "id": 13,
+   "t": "2026-02-09T09:00:00+00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "key": "fhir:labday:2026-02-09",
+   "imp": 1
+  },
+  {
+   "id": 17,
+   "t": "2026-02-09T09:00:00+00:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "hidden": 1,
+   "key": "fhir:labitem:2026-02-09",
+   "imp": 3
+  },
+  {
+   "id": 18,
+   "t": "2026-02-09T09:00:00+00:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "key": "fhir:labday:2026-02-09",
+   "imp": 3
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "med",
+   "instructions": "One a day",
+   "status": "Stopped",
+   "src": ""
+  },
+  "2": {
+   "type": "med",
+   "instructions": "",
+   "status": "Active",
+   "src": ""
+  },
+  "3": {
+   "type": "med",
+   "instructions": "",
+   "status": "Active",
+   "src": ""
+  },
+  "4": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2026-02-01 09:00",
+   "resulted": "2026-02-01",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Made updated",
+     "105",
+     "mg/dL",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/updated"
+   ],
+   "report": [],
+   "comments": [],
+   "series": [
+    "Made updated"
+   ]
+  },
+  "5": {
+   "type": "labday",
+   "ids": [
+    4
+   ]
+  },
+  "6": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2026-02-03 09:00",
+   "resulted": "2026-02-03",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Made older",
+     "100",
+     "mg/dL",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/older"
+   ],
+   "report": [],
+   "comments": [],
+   "series": [
+    "Made older"
+   ]
+  },
+  "7": {
+   "type": "labday",
+   "ids": [
+    6
+   ]
+  },
+  "8": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2026-02-05 09:00",
+   "resulted": "2026-02-05",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Made unsure",
+     "105",
+     "mg/dL",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/unsure"
+   ],
+   "report": [],
+   "comments": [],
+   "series": [
+    "Made unsure"
+   ]
+  },
+  "9": {
+   "type": "labday",
+   "ids": [
+    8
+   ]
+  },
+  "10": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2026-02-07 09:00",
+   "resulted": "2026-02-07",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Made unchanged",
+     "100",
+     "mg/dL",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/unchanged"
+   ],
+   "report": [],
+   "comments": [],
+   "series": [
+    "Made unchanged"
+   ]
+  },
+  "11": {
+   "type": "labday",
+   "ids": [
+    10
+   ]
+  },
+  "12": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2026-02-09 09:00",
+   "resulted": "2026-02-09",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Made elsewhere",
+     "100",
+     "mg/dL",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/elsewhere"
+   ],
+   "report": [],
+   "comments": [],
+   "series": [
+    "Made elsewhere"
+   ]
+  },
+  "13": {
+   "type": "labday",
+   "ids": [
+    12
+   ]
+  },
+  "14": {
+   "type": "med",
+   "instructions": "",
+   "status": "Stopped",
+   "src": ""
+  },
+  "15": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2026-02-07 09:00",
+   "resulted": "2026-02-07",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Made ranged",
+     "100",
+     "mg/dL",
+     "70 - 99",
+     "H"
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/ranged"
+   ],
+   "report": [],
+   "comments": [],
+   "series": [
+    "Made ranged"
+   ]
+  },
+  "16": {
+   "type": "labday",
+   "ids": [
+    15
+   ]
+  },
+  "17": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2026-02-09 09:00",
+   "resulted": "2026-02-09",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Made elsewhere",
+     "105",
+     "mg/dL",
+     "",
+     ""
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/elsewhere"
+   ],
+   "report": [],
+   "comments": [],
+   "series": [
+    "Made elsewhere"
+   ]
+  },
+  "18": {
+   "type": "labday",
+   "ids": [
+    17
+   ]
+  }
+ },
+ "labs": [
+  {
+   "name": "Made elsewhere",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "1005-5",
+   "key": "loinc:1005-5",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-02-09T09:00:00+00:00",
+     100,
+     null,
+     null,
+     "",
+     "100",
+     "FHIR"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "name": "Made older",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "1002-2",
+   "key": "loinc:1002-2",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-02-03T09:00:00+00:00",
+     100,
+     null,
+     null,
+     "",
+     "100",
+     "FHIR"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "name": "Made unchanged",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "1004-4",
+   "key": "loinc:1004-4",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-02-07T09:00:00+00:00",
+     100,
+     null,
+     null,
+     "",
+     "100",
+     "FHIR"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "name": "Made unsure",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "1003-3",
+   "key": "loinc:1003-3",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-02-05T09:00:00+00:00",
+     105,
+     null,
+     null,
+     "",
+     "105",
+     "FHIR"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "name": "Made updated",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "1001-1",
+   "key": "loinc:1001-1",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2026-02-01T09:00:00+00:00",
+     105,
+     null,
+     null,
+     "",
+     "105",
+     "FHIR"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "name": "Made elsewhere",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "1005-5",
+   "key": "loinc:1005-5",
+   "txt": [],
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-09T09:00:00+00:00",
+     105,
+     null,
+     null,
+     "",
+     "105",
+     "FHIR"
+    ]
+   ],
+   "uk": "mg/dl"
+  },
+  {
+   "name": "Made ranged",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "1004-4",
+   "key": "loinc:1004-4",
+   "txt": [],
+   "imp": 3,
+   "pts": [
+    [
+     "2026-02-07T09:00:00+00:00",
+     100,
+     70,
+     99,
+     "H",
+     "100",
+     "FHIR"
+    ]
+   ],
+   "uk": "mg/dl"
+  }
+ ],
+ "costs": [],
+ "possible": [
+  {
+   "ref": "6c40a297f6650a7a4c6469ceaecc3b3f",
+   "a": {
+    "imp": 1,
+    "name": "Made unchanged",
+    "t": "2026-02-07T09:00:00+00:00",
+    "value": "100",
+    "unit": "mg/dL",
+    "row": [
+     10,
+     0
+    ]
+   },
+   "b": {
+    "imp": 3,
+    "name": "Made ranged",
+    "t": "2026-02-07T09:00:00+00:00",
+    "value": "100",
+    "unit": "mg/dL",
+    "row": [
+     15,
+     0
+    ]
+   }
+  }
+ ],
+ "medications": [
+  {
+   "name": "Fakeprol",
+   "key": "fakeprol",
+   "rxnorm": [],
+   "spans": [
+    {
+     "from": "2026-01-10",
+     "to": null,
+     "open": true,
+     "stopped": false,
+     "dose": "",
+     "title": "Fakeprol",
+     "status": "Active",
+     "prescriber": null,
+     "sources": [],
+     "ids": [
+      2
+     ],
+     "rxnorm": null
+    }
+   ],
+   "changes": [],
+   "fills": [],
+   "start": "2026-01-10",
+   "stop": null
+  },
+  {
+   "name": "Inventol",
+   "key": "inventol",
+   "rxnorm": [],
+   "spans": [
+    {
+     "from": "2026-01-10",
+     "to": "2026-01-10",
+     "open": false,
+     "stopped": true,
+     "dose": "",
+     "title": "Inventol",
+     "status": "Stopped",
+     "prescriber": null,
+     "sources": [],
+     "ids": [
+      3,
+      14
+     ],
+     "rxnorm": null
+    }
+   ],
+   "changes": [],
+   "fills": [],
+   "start": "2026-01-10",
+   "stop": "2026-01-10"
+  },
+  {
+   "name": "Madeupine",
+   "key": "madeupine",
+   "rxnorm": [],
+   "spans": [
+    {
+     "from": "2026-01-10",
+     "to": "2026-01-10",
+     "open": false,
+     "stopped": true,
+     "dose": "One a day",
+     "title": "Madeupine",
+     "status": "Stopped",
+     "prescriber": null,
+     "sources": [],
+     "ids": [
+      1
+     ],
+     "rxnorm": null
+    }
+   ],
+   "changes": [],
+   "fills": [],
+   "start": "2026-01-10",
+   "stop": "2026-01-10"
+  }
+ ],
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

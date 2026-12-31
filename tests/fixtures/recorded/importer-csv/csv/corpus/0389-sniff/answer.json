@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-05-13",
+    "8:30 PM",
+    "Zorb",
+    "7.0",
+    "K/uL",
+    "",
+    "5.1",
+    "",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "20010601",
+    "14h30",
+    "Hemoglobin",
+    "12 H",
+    "ng/mL",
+    "3.5",
+    "17,5",
+    "normal",
+    "CMP",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "",
+    "8:30 PM",
+    "Sodium",
+    "1O.2",
+    "ng/mL",
+    "10",
+    "5.1",
+    "H",
+    "",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "2003-07-12 08:30",
+    "8.15",
+    "CRP",
+    "0,500",
+    "mEq/L",
+    "3,5",
+    "5.1",
+    "",
+    "CBC",
+    "",
+    "2823-3"
+   ],
+   [
+    "Jan 13th 2004",
+    "08:30",
+    "Creatinine",
+    ">200",
+    "\u00b5mol/L",
+    "3,5",
+    "",
+    "",
+    "Thyroid",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

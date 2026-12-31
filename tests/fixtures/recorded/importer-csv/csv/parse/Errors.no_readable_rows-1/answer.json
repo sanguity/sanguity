@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "No lab results could be read from the spreadsheet. Skipped 1 row with no value: e.csv line 2."
+ ]
+}

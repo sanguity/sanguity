@@ -1,0 +1,748 @@
+{
+ "bcbs": {
+  "score": 0.95,
+  "cycle off": {
+   "importer": "bcbs",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-04-11T12:00:00",
+      "k": "claim",
+      "title": "Office visit, established patient",
+      "sub": "Dr. Avery Lin \u00b7 Blue Cross Blue Shield",
+      "key": "bcbs:BC2026041100071"
+     },
+     {
+      "id": 2,
+      "t": "2026-05-19T12:00:00",
+      "k": "claim",
+      "title": "Ct scan",
+      "sub": "Maple Grove Medical Center \u00b7 Blue Cross Blue Shield",
+      "key": "bcbs:BC2026051900188"
+     },
+     {
+      "id": 3,
+      "t": "2026-06-24T12:00:00",
+      "k": "claim",
+      "title": "Therapeutic exercises",
+      "sub": "Harbor Physical Therapy \u00b7 Blue Cross Blue Shield \u00b7 denied",
+      "abn": 1,
+      "key": "bcbs:BC2026062400302"
+     },
+     {
+      "id": 4,
+      "t": "2026-07-14T12:00:00",
+      "k": "rx",
+      "title": "Metformin Hcl Er 500 Mg Tablet",
+      "sub": "Pharmacy fill \u00b7 Blue Cross Blue Shield",
+      "key": "bcbs:BC2026071400415"
+     },
+     {
+      "id": 5,
+      "t": "2026-08-20T12:00:00",
+      "k": "claim",
+      "title": "Biopsy of skin, single lesion",
+      "sub": "Northfield Surgical Group \u00b7 Blue Cross Blue Shield",
+      "key": "bcbs:BC2026082000529"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "claim",
+      "insurer": "Blue Cross Blue Shield",
+      "kind": "Medical",
+      "provider": "Dr. Avery Lin",
+      "claimId": "BC2026041100071",
+      "billed": 310.0,
+      "paid": 188.62,
+      "owe": 35.0,
+      "status": "Processed",
+      "lines": [
+       {
+        "date": "2026-04-11",
+        "desc": "Office visit, established patient",
+        "code": "99213",
+        "billed": 310.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-04-11",
+       "provider": "Dr. Avery Lin"
+      }
+     },
+     "2": {
+      "type": "claim",
+      "insurer": "Blue Cross Blue Shield",
+      "kind": "Medical",
+      "provider": "Maple Grove Medical Center",
+      "claimId": "BC2026051900188",
+      "billed": 4875.2,
+      "paid": 2210.04,
+      "owe": 300.0,
+      "status": "Processed",
+      "lines": [
+       {
+        "date": "2026-05-19",
+        "desc": "Ct scan",
+        "code": "00350",
+        "billed": 3400.0,
+        "denied": []
+       },
+       {
+        "date": "2026-05-19",
+        "desc": "Pharmacy",
+        "code": "00250",
+        "billed": 1475.2,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-05-19",
+       "provider": "Maple Grove Medical Center",
+       "facility": true
+      }
+     },
+     "3": {
+      "type": "claim",
+      "insurer": "Blue Cross Blue Shield",
+      "kind": "Medical",
+      "provider": "Harbor Physical Therapy",
+      "claimId": "BC2026062400302",
+      "billed": 640.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "DENIED",
+      "lines": [
+       {
+        "date": "2026-06-24",
+        "desc": "Therapeutic exercises",
+        "code": "97110",
+        "billed": 420.0,
+        "denied": [
+         "Visit limit reached for the plan year"
+        ]
+       },
+       {
+        "date": "2026-06-24",
+        "desc": "Gait training",
+        "code": "97116",
+        "billed": 220.0,
+        "denied": [
+         "Visit limit reached for the plan year"
+        ]
+       }
+      ],
+      "visit": {
+       "date": "2026-06-24",
+       "provider": "Harbor Physical Therapy"
+      }
+     },
+     "4": {
+      "type": "claim",
+      "insurer": "Blue Cross Blue Shield",
+      "kind": "Pharmacy",
+      "drug": "METFORMIN HCL ER 500 MG TABLET",
+      "billed": 22.4,
+      "paid": 17.4,
+      "owe": 5.0,
+      "status": "Paid",
+      "visit": {
+       "date": "2026-07-14"
+      }
+     },
+     "5": {
+      "type": "claim",
+      "insurer": "Blue Cross Blue Shield",
+      "kind": "Medical",
+      "provider": "Northfield Surgical Group",
+      "claimId": "BC2026082000529",
+      "billed": 1260.0,
+      "paid": 1008.0,
+      "owe": 252.0,
+      "status": "Processed",
+      "lines": [
+       {
+        "date": "2026-08-20",
+        "desc": "Biopsy of skin, single lesion",
+        "code": "11102",
+        "billed": 1260.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-08-20",
+       "provider": "Northfield Surgical Group"
+      }
+     }
+    },
+    "labs": [],
+    "costs": [
+     {
+      "id": 1,
+      "d": "2026-04-11",
+      "ins": "Blue Cross Blue Shield",
+      "billed": 310.0,
+      "paid": 188.62,
+      "owe": 35.0,
+      "status": "Processed",
+      "kind": "medical",
+      "cat": "Doctor visits",
+      "prov": "Dr. Avery Lin",
+      "title": "Office visit, established patient"
+     },
+     {
+      "id": 2,
+      "d": "2026-05-19",
+      "ins": "Blue Cross Blue Shield",
+      "billed": 4875.2,
+      "paid": 2210.04,
+      "owe": 300.0,
+      "status": "Processed",
+      "kind": "medical",
+      "cat": "Hospital outpatient (facility)",
+      "prov": "Maple Grove Medical Center",
+      "title": "Ct scan"
+     },
+     {
+      "id": 3,
+      "d": "2026-06-24",
+      "ins": "Blue Cross Blue Shield",
+      "billed": 640.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "DENIED",
+      "kind": "medical",
+      "cat": "Physical therapy",
+      "prov": "Harbor Physical Therapy",
+      "title": "Therapeutic exercises"
+     },
+     {
+      "id": 4,
+      "d": "2026-07-14",
+      "ins": "Blue Cross Blue Shield",
+      "billed": 22.4,
+      "paid": 17.4,
+      "owe": 5.0,
+      "status": "Paid",
+      "kind": "pharmacy",
+      "cat": "Pharmacy",
+      "prov": "",
+      "title": "Metformin Hcl Er 500 Mg Tablet"
+     },
+     {
+      "id": 5,
+      "d": "2026-08-20",
+      "ins": "Blue Cross Blue Shield",
+      "billed": 1260.0,
+      "paid": 1008.0,
+      "owe": 252.0,
+      "status": "Processed",
+      "kind": "medical",
+      "cat": "Procedures",
+      "prov": "Northfield Surgical Group",
+      "title": "Biopsy of skin, single lesion"
+     }
+    ]
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  },
+  "cycle on": {
+   "importer": "bcbs",
+   "tied": [],
+   "problems": [],
+   "cycle": false,
+   "data": {
+    "events": [
+     {
+      "id": 1,
+      "t": "2026-04-11T12:00:00",
+      "k": "claim",
+      "title": "Office visit, established patient",
+      "sub": "Dr. Avery Lin \u00b7 Blue Cross Blue Shield",
+      "key": "bcbs:BC2026041100071"
+     },
+     {
+      "id": 2,
+      "t": "2026-05-19T12:00:00",
+      "k": "claim",
+      "title": "Ct scan",
+      "sub": "Maple Grove Medical Center \u00b7 Blue Cross Blue Shield",
+      "key": "bcbs:BC2026051900188"
+     },
+     {
+      "id": 3,
+      "t": "2026-06-24T12:00:00",
+      "k": "claim",
+      "title": "Therapeutic exercises",
+      "sub": "Harbor Physical Therapy \u00b7 Blue Cross Blue Shield \u00b7 denied",
+      "abn": 1,
+      "key": "bcbs:BC2026062400302"
+     },
+     {
+      "id": 4,
+      "t": "2026-07-14T12:00:00",
+      "k": "rx",
+      "title": "Metformin Hcl Er 500 Mg Tablet",
+      "sub": "Pharmacy fill \u00b7 Blue Cross Blue Shield",
+      "key": "bcbs:BC2026071400415"
+     },
+     {
+      "id": 5,
+      "t": "2026-08-20T12:00:00",
+      "k": "claim",
+      "title": "Biopsy of skin, single lesion",
+      "sub": "Northfield Surgical Group \u00b7 Blue Cross Blue Shield",
+      "key": "bcbs:BC2026082000529"
+     }
+    ],
+    "details": {
+     "1": {
+      "type": "claim",
+      "insurer": "Blue Cross Blue Shield",
+      "kind": "Medical",
+      "provider": "Dr. Avery Lin",
+      "claimId": "BC2026041100071",
+      "billed": 310.0,
+      "paid": 188.62,
+      "owe": 35.0,
+      "status": "Processed",
+      "lines": [
+       {
+        "date": "2026-04-11",
+        "desc": "Office visit, established patient",
+        "code": "99213",
+        "billed": 310.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-04-11",
+       "provider": "Dr. Avery Lin"
+      }
+     },
+     "2": {
+      "type": "claim",
+      "insurer": "Blue Cross Blue Shield",
+      "kind": "Medical",
+      "provider": "Maple Grove Medical Center",
+      "claimId": "BC2026051900188",
+      "billed": 4875.2,
+      "paid": 2210.04,
+      "owe": 300.0,
+      "status": "Processed",
+      "lines": [
+       {
+        "date": "2026-05-19",
+        "desc": "Ct scan",
+        "code": "00350",
+        "billed": 3400.0,
+        "denied": []
+       },
+       {
+        "date": "2026-05-19",
+        "desc": "Pharmacy",
+        "code": "00250",
+        "billed": 1475.2,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-05-19",
+       "provider": "Maple Grove Medical Center",
+       "facility": true
+      }
+     },
+     "3": {
+      "type": "claim",
+      "insurer": "Blue Cross Blue Shield",
+      "kind": "Medical",
+      "provider": "Harbor Physical Therapy",
+      "claimId": "BC2026062400302",
+      "billed": 640.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "DENIED",
+      "lines": [
+       {
+        "date": "2026-06-24",
+        "desc": "Therapeutic exercises",
+        "code": "97110",
+        "billed": 420.0,
+        "denied": [
+         "Visit limit reached for the plan year"
+        ]
+       },
+       {
+        "date": "2026-06-24",
+        "desc": "Gait training",
+        "code": "97116",
+        "billed": 220.0,
+        "denied": [
+         "Visit limit reached for the plan year"
+        ]
+       }
+      ],
+      "visit": {
+       "date": "2026-06-24",
+       "provider": "Harbor Physical Therapy"
+      }
+     },
+     "4": {
+      "type": "claim",
+      "insurer": "Blue Cross Blue Shield",
+      "kind": "Pharmacy",
+      "drug": "METFORMIN HCL ER 500 MG TABLET",
+      "billed": 22.4,
+      "paid": 17.4,
+      "owe": 5.0,
+      "status": "Paid",
+      "visit": {
+       "date": "2026-07-14"
+      }
+     },
+     "5": {
+      "type": "claim",
+      "insurer": "Blue Cross Blue Shield",
+      "kind": "Medical",
+      "provider": "Northfield Surgical Group",
+      "claimId": "BC2026082000529",
+      "billed": 1260.0,
+      "paid": 1008.0,
+      "owe": 252.0,
+      "status": "Processed",
+      "lines": [
+       {
+        "date": "2026-08-20",
+        "desc": "Biopsy of skin, single lesion",
+        "code": "11102",
+        "billed": 1260.0,
+        "denied": []
+       }
+      ],
+      "visit": {
+       "date": "2026-08-20",
+       "provider": "Northfield Surgical Group"
+      }
+     }
+    },
+    "labs": [],
+    "costs": [
+     {
+      "id": 1,
+      "d": "2026-04-11",
+      "ins": "Blue Cross Blue Shield",
+      "billed": 310.0,
+      "paid": 188.62,
+      "owe": 35.0,
+      "status": "Processed",
+      "kind": "medical",
+      "cat": "Doctor visits",
+      "prov": "Dr. Avery Lin",
+      "title": "Office visit, established patient"
+     },
+     {
+      "id": 2,
+      "d": "2026-05-19",
+      "ins": "Blue Cross Blue Shield",
+      "billed": 4875.2,
+      "paid": 2210.04,
+      "owe": 300.0,
+      "status": "Processed",
+      "kind": "medical",
+      "cat": "Hospital outpatient (facility)",
+      "prov": "Maple Grove Medical Center",
+      "title": "Ct scan"
+     },
+     {
+      "id": 3,
+      "d": "2026-06-24",
+      "ins": "Blue Cross Blue Shield",
+      "billed": 640.0,
+      "paid": 0.0,
+      "owe": 0.0,
+      "status": "DENIED",
+      "kind": "medical",
+      "cat": "Physical therapy",
+      "prov": "Harbor Physical Therapy",
+      "title": "Therapeutic exercises"
+     },
+     {
+      "id": 4,
+      "d": "2026-07-14",
+      "ins": "Blue Cross Blue Shield",
+      "billed": 22.4,
+      "paid": 17.4,
+      "owe": 5.0,
+      "status": "Paid",
+      "kind": "pharmacy",
+      "cat": "Pharmacy",
+      "prov": "",
+      "title": "Metformin Hcl Er 500 Mg Tablet"
+     },
+     {
+      "id": 5,
+      "d": "2026-08-20",
+      "ins": "Blue Cross Blue Shield",
+      "billed": 1260.0,
+      "paid": 1008.0,
+      "owe": 252.0,
+      "status": "Processed",
+      "kind": "medical",
+      "cat": "Procedures",
+      "prov": "Northfield Surgical Group",
+      "title": "Biopsy of skin, single lesion"
+     }
+    ]
+   },
+   "withdrawn": [],
+   "unread": [],
+   "unchecked": [],
+   "warnings": [],
+   "signs": null,
+   "dates": null,
+   "people": [],
+   "check": [],
+   "choices": null,
+   "choice": null
+  }
+ },
+ "apple-health": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No export.xml found. In the Health app, tap your picture, then Export All Health Data, and upload the zip it makes (or the export.xml inside it)."
+   ]
+  }
+ },
+ "carespace": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This isn't a CareSpace export: there's no api/lab_results.json with api/lab_panels.json beside it."
+   ]
+  }
+ },
+ "ccda": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No C-CDA document was found. Upload the XML health summary from your patient portal (often called \"Download my record\" or a CCD)."
+   ]
+  }
+ },
+ "claims-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+   ]
+  }
+ },
+ "csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read lab results from."
+   ]
+  }
+ },
+ "epic-mychart": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This doesn't look like an Epic MyChart export: there's no test-results/, messages/ or letters/ folder with the JSON files the export tool writes."
+   ]
+  }
+ },
+ "fhir": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, NDJSON with one resource per line, or a folder of .json resources."
+   ]
+  }
+ },
+ "payments-csv": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no spreadsheet (.csv, .tsv or .txt file) to read payments from."
+   ]
+  }
+ },
+ "payments-firefly": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no Firefly III transactions export (.csv) to read."
+   ]
+  }
+ },
+ "payments-ofx": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no OFX or QFX file (.ofx, .qfx or .qbo) to read."
+   ]
+  }
+ },
+ "payments-qif": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "The upload has no QIF file (.qif) to read."
+   ]
+  }
+ },
+ "pdf-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "Lab report PDFs are read on their own: upload the PDFs without the other files."
+   ]
+  }
+ },
+ "sanguity": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "There's no data.json in this upload."
+   ]
+  }
+ },
+ "scan-labs": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "A document's results are read from that document alone."
+   ]
+  }
+ },
+ "uhc": {
+  "score": 0.0,
+  "cycle off": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  },
+  "cycle on": {
+   "~refused": [
+    "ValueError",
+    "This upload has no UnitedHealthcare claims.json: no JSON file with a list of claims was found."
+   ]
+  }
+ }
+}

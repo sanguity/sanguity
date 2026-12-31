@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Kalium",
+    ">200",
+    "",
+    "normal"
+   ],
+   [
+    "2001-4-4",
+    "Platelet Count",
+    "<5",
+    "abnormal",
+    ""
+   ],
+   [
+    "1-June-02 8:15 PM",
+    "Kalium",
+    "18,1 g/dL H",
+    "",
+    "two lines"
+   ],
+   [
+    "31/31/2025",
+    "Creatinine",
+    "Positive",
+    "min",
+    "normal"
+   ],
+   [
+    "13.04.2004 x",
+    "CRP",
+    "4",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

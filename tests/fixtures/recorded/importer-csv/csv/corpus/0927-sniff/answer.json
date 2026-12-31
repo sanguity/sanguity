@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "13/09/2000",
+    "HGB",
+    "5.2 mg/dL",
+    "high",
+    "a, b; c"
+   ],
+   [
+    "2001-08-28",
+    "CRP",
+    "Positive",
+    "high",
+    "a, b; c"
+   ],
+   [
+    "13 Dec 2002",
+    "Creatinine",
+    "4,1",
+    "ok",
+    ""
+   ],
+   [
+    "12.15.2003",
+    "Creatinine",
+    "",
+    "ok",
+    ""
+   ],
+   [
+    "05/06/2004",
+    "Glucose",
+    "4",
+    "low",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

@@ -1,0 +1,554 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "export",
+    "detail": null,
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "document",
+    "detail": {
+     "title": "A letter"
+    },
+    "ip": "?",
+    "session_id": 0,
+    "item": "vxf8ZhlfGcDg2OKxFFp6hw"
+   },
+   {
+    "id": 3,
+    "at": 1797009300,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797009360,
+    "profile_id": 3,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797009420,
+    "profile_id": 4,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797009480,
+    "profile_id": 5,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797009540,
+    "profile_id": 6,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797010080,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 2,
+     "files": 1,
+     "bytes": 960
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797010140,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 3,
+     "files": 1,
+     "bytes": 107
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797010200,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 4,
+     "files": 1,
+     "bytes": 107
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 11,
+    "at": 1797010320,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "export",
+    "detail": null,
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 12,
+    "at": 1797010440,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "export",
+    "detail": null,
+    "ip": null,
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": "<unopened>",
+    "detail": {
+     "type": "result",
+     "order": "CBC W/O DIFF",
+     "provider": "Dr. Avery Lin",
+     "status": "Final",
+     "rows": [
+      [
+       "Hemoglobin",
+       "11.4",
+       "g/dL",
+       "12.0 - 15.5",
+       "L"
+      ],
+      [
+       "Platelet Count",
+       "250",
+       "10*3/uL",
+       "150-400",
+       ""
+      ]
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": ""
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "body": {
+     "k": "labitem",
+     "t": "2026-03-02T08:30:00",
+     "title": "CBC W/O DIFF",
+     "sub": "Dr. Avery Lin \u00b7 Final",
+     "hidden": 1
+    },
+    "detail": {
+     "type": "result",
+     "order": "CBC W/O DIFF",
+     "provider": "Dr. Avery Lin",
+     "status": "Final",
+     "rows": [
+      [
+       "Hemoglobin",
+       "11.4",
+       "g/dL",
+       "12.0 - 15.5",
+       "L"
+      ],
+      [
+       "Platelet Count",
+       "250",
+       "10*3/uL",
+       "150-400",
+       ""
+      ]
+     ]
+    },
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": ""
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 2,
+    "created_by": 1,
+    "state": "queued",
+    "stage": null,
+    "importer": null,
+    "message": null,
+    "warnings": null,
+    "summary": {
+     "title": "Sanguity backup.sanguity"
+    },
+    "import_id": null,
+    "created": 1797010080,
+    "started": null,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "upload_id": 3,
+    "created_by": 1,
+    "state": "queued",
+    "stage": null,
+    "importer": null,
+    "message": null,
+    "warnings": null,
+    "summary": {
+     "title": "Sanguity backup.sanguity"
+    },
+    "import_id": null,
+    "created": 1797010140,
+    "started": null,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "upload_id": 4,
+    "created_by": 1,
+    "state": "queued",
+    "stage": null,
+    "importer": null,
+    "message": null,
+    "warnings": null,
+    "summary": {
+     "title": "Sanguity backup.sanguity"
+    },
+    "import_id": null,
+    "created": 1797010200,
+    "started": null,
+    "finished": null,
+    "confirmed_by": null,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 3,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 4,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 5,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 6,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008580"
+   },
+   {
+    "k": "phone.saved",
+    "sealed": false,
+    "v": "{\"at\": 1797009660, \"revs\": {\"1\": 4, \"2\": 0, \"3\": 0, \"4\": 0, \"5\": 0, \"6\": 0}, \"held\": {\"\": \"<digest>\", \"1\": \"<digest>\", \"2\": \"<digest>\", \"3\": \"<digest>\", \"4\": \"<digest>\", \"5\": \"<digest>\", \"6\": \"<digest>\"}, \"lacks\": null}"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "import_id": 0,
+    "at": 1797009300
+   },
+   {
+    "user_id": 1,
+    "profile_id": 3,
+    "import_id": 0,
+    "at": 1797009360
+   },
+   {
+    "user_id": 1,
+    "profile_id": 4,
+    "import_id": 0,
+    "at": 1797009420
+   },
+   {
+    "user_id": 1,
+    "profile_id": 5,
+    "import_id": 0,
+    "at": 1797009480
+   },
+   {
+    "user_id": 1,
+    "profile_id": 6,
+    "import_id": 0,
+    "at": 1797009540
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 2,
+    "name": "Ada",
+    "created": 1797009300,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 0,
+    "settings_seeded": 0,
+    "uid": "315c44f25236897516a4b7b231f7df3f"
+   },
+   {
+    "id": 3,
+    "name": "Bea",
+    "created": 1797009360,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 0,
+    "settings_seeded": 0,
+    "uid": "efb857a0415f75c2a42c07066956183f"
+   },
+   {
+    "id": 4,
+    "name": "Cleo",
+    "created": 1797009420,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 0,
+    "settings_seeded": 0,
+    "uid": "13842881c9a8247ea2ba7aba5d6e23dc"
+   },
+   {
+    "id": 5,
+    "name": "Dov",
+    "created": 1797009480,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 0,
+    "settings_seeded": 0,
+    "uid": "97336007896dd1c57d46ad4cb2fbabbb"
+   },
+   {
+    "id": 6,
+    "name": "Eda",
+    "created": 1797009540,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 0,
+    "settings_seeded": 0,
+    "uid": "5415bea975e2cd34c7c813bcf0fe3fba"
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797009960,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 1,
+    "bytes": 0,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 1,
+    "created": 1797010080,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 960,
+    "manifest": [
+     {
+      "f": "adc385a1a55c1450a5a1c94216a37250",
+      "p": "Sanguity backup.sanguity",
+      "n": 960
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 1,
+    "created": 1797010140,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 107,
+    "manifest": [
+     {
+      "f": "a0ec0123f0f72087fc82b42849bac19c",
+      "p": "Sanguity backup.sanguity",
+      "n": 107
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 4,
+    "profile_id": 1,
+    "created": 1797010200,
+    "created_by": 1,
+    "state": "ready",
+    "files": 1,
+    "bytes": 107,
+    "manifest": [
+     {
+      "f": "a7ccc65358b047054f28329ed7676edc",
+      "p": "Sanguity backup.sanguity",
+      "n": 107
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/1/imported/1/stored-0-a.txt",
+   "sealed": true,
+   "damaged": true
+  },
+  {
+   "path": "profiles/1/imported/1/stored-1-p.html",
+   "sealed": true,
+   "same": true
+  },
+  {
+   "path": "profiles/1/uploads/2/adc385a1a55c1450a5a1c94216a37250",
+   "sealed": true,
+   "text": "Sanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it saysSanguity backup, it says"
+  },
+  {
+   "path": "profiles/1/uploads/3/a0ec0123f0f72087fc82b42849bac19c",
+   "sealed": true,
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxSGBKUP1"
+  },
+  {
+   "path": "profiles/1/uploads/4/a7ccc65358b047054f28329ed7676edc",
+   "sealed": true,
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxSGBKUP2"
+  },
+  {
+   "path": "profiles/1/imported/1/dot.png",
+   "sealed": true,
+   "damaged": true
+  }
+ ],
+ "folders": [],
+ "temporary": [
+  "adding/0",
+  "backup/Sanguity-backup-2026-12-11.sanguity",
+  "export/sanguity-ben-20261211.zip"
+ ]
+}

@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000.10.13",
+    "Kalium",
+    "negativ",
+    "ng/mL",
+    "two lines"
+   ],
+   [
+    "6-13-2001",
+    "CRP",
+    "4.1",
+    "\u03bcg/L",
+    "normal"
+   ],
+   [
+    "28.08.2002 14h30",
+    "Hemoglobin",
+    "7.0",
+    "U/L",
+    "normal"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "7.12.2004",
+    "Sodium",
+    "12 H",
+    "\u00b5mol/L",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

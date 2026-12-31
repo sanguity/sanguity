@@ -1,0 +1,1206 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "sanguity",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 9,
+     "results": 9,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 2,
+   "at": 1794744060,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "sanguity",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 9,
+     "results": 9,
+     "documents": 0
+    },
+    "job": 2,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0,
+    "units": 6
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 3,
+   "at": 1794744120,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "sanguity",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 5,
+     "results": 5,
+     "documents": 0
+    },
+    "job": 3,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity",
+   "meta": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up"
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity",
+   "meta": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up"
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "at": 1794744120,
+   "origin": "upload",
+   "format": "sanguity",
+   "meta": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up"
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "sanguity",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 9,
+     "results": 9,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-01-05",
+     "to": "2026-01-05"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "upload_id": 2,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "sanguity",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 9,
+     "results": 9,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-02-01",
+     "to": "2026-02-02"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "unit_choices": 6,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 2,
+   "created": 1794744060,
+   "started": 1794744060,
+   "finished": 1794744060,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": {
+    "u:0": {
+     "choice": "apart"
+    },
+    "u:2": {
+     "choice": "together"
+    },
+    "u:4": {
+     "choice": "apart"
+    },
+    "u:6": {
+     "choice": "apart"
+    },
+    "u:7": {
+     "choice": "apart"
+    },
+    "u:8": {
+     "choice": "alias"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "upload_id": 3,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "sanguity",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 5,
+     "results": 5,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-03-01",
+     "to": "2026-03-02"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 3,
+   "created": 1794744120,
+   "started": 1794744120,
+   "finished": 1794744120,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [
+  {
+   "id": 1,
+   "lookup": "36bf8f717dd73827e8f4b789c26fa236",
+   "importer": "sanguity",
+   "source": {
+    "name": "Panelin",
+    "unit": "g/L",
+    "loinc": ""
+   },
+   "target": "Panelin (g/L)",
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null,
+   "import_id": 2,
+   "used": null,
+   "checked": 1794744060,
+   "profile_id": 1
+  },
+  {
+   "id": 2,
+   "lookup": "27ccd0e7d547d15fbe1f29643d85345d",
+   "importer": "sanguity",
+   "source": {
+    "name": "QUIB",
+    "unit": "g/L",
+    "loinc": ""
+   },
+   "target": "Quib",
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null,
+   "import_id": 2,
+   "used": null,
+   "checked": 1794744060,
+   "profile_id": 1
+  },
+  {
+   "id": 3,
+   "lookup": "baf7e53df062694d5115140f6ecd545e",
+   "importer": "sanguity",
+   "source": {
+    "name": "Zorbin",
+    "unit": "g/L",
+    "loinc": ""
+   },
+   "target": "Zorbin (g/L)",
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744060,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null,
+   "import_id": 2,
+   "used": null,
+   "checked": 1794744060,
+   "profile_id": 1
+  }
+ ],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 4,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-01-05T09:00:00",
+    90.0,
+    null,
+    null,
+    "",
+    "90"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-01-05T09:00:00",
+    90.0,
+    null,
+    null,
+    "",
+    "90"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2026-01-05T09:00:00",
+    90.0,
+    null,
+    null,
+    "",
+    "90"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 4,
+   "body": [
+    "2026-01-05T09:00:00",
+    90.0,
+    null,
+    null,
+    "",
+    "90"
+   ]
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 5,
+   "body": [
+    "2026-01-05T09:00:00",
+    90.0,
+    null,
+    null,
+    "",
+    "90"
+   ]
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 6,
+   "body": [
+    "2026-01-05T09:00:00",
+    90.0,
+    null,
+    null,
+    "",
+    "90"
+   ]
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 7,
+   "body": [
+    "2026-01-05T09:00:00",
+    90.0,
+    null,
+    null,
+    "",
+    "90"
+   ]
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 8,
+   "body": [
+    "2026-01-05T09:00:00",
+    90.0,
+    null,
+    null,
+    "",
+    "90"
+   ]
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 9,
+   "body": [
+    "2026-01-05T09:00:00",
+    5.0,
+    null,
+    null,
+    "",
+    "5"
+   ]
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 10,
+   "body": [
+    "2026-02-01T09:00:00",
+    0.9,
+    null,
+    null,
+    "",
+    "0.9"
+   ]
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 11,
+   "body": [
+    "2026-02-01T09:00:00",
+    0.9,
+    null,
+    null,
+    "",
+    "0.9"
+   ]
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 12,
+   "body": [
+    "2026-02-01T09:00:00",
+    0.9,
+    null,
+    null,
+    "",
+    "0.9"
+   ]
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 13,
+   "body": [
+    "2026-02-01T09:00:00",
+    0.9,
+    null,
+    null,
+    "",
+    "0.9"
+   ]
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 14,
+   "body": [
+    "2026-02-01T09:00:00",
+    5.0,
+    null,
+    null,
+    "",
+    "5"
+   ]
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 15,
+   "body": [
+    "2026-02-02T09:00:00",
+    5.0,
+    null,
+    null,
+    "",
+    "5"
+   ]
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 16,
+   "body": [
+    "2026-02-01T09:00:00",
+    5.0,
+    null,
+    null,
+    "",
+    "5"
+   ]
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 17,
+   "body": [
+    "2026-02-01T09:00:00",
+    0.9,
+    null,
+    null,
+    "",
+    "0.9"
+   ]
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 2,
+   "series_id": 18,
+   "body": [
+    "2026-02-01T09:00:00",
+    91.0,
+    null,
+    null,
+    "",
+    "91"
+   ]
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 19,
+   "body": [
+    "2026-03-01T09:00:00",
+    5.0,
+    null,
+    null,
+    "",
+    "5"
+   ]
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 20,
+   "body": [
+    "2026-03-02T09:00:00",
+    5.0,
+    null,
+    null,
+    "",
+    "5"
+   ]
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 21,
+   "body": [
+    "2026-03-01T09:00:00",
+    92.0,
+    null,
+    null,
+    "",
+    "92"
+   ]
+  },
+  {
+   "id": 22,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 22,
+   "body": [
+    "2026-03-01T09:00:00",
+    90.0,
+    null,
+    null,
+    "",
+    "90"
+   ]
+  },
+  {
+   "id": 23,
+   "profile_id": 1,
+   "import_id": 3,
+   "series_id": 23,
+   "body": [
+    "2026-03-02T09:00:00",
+    0.9,
+    null,
+    null,
+    "",
+    "0.9"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "fhir:made|coded",
+    "name": "Zorbin",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "39e8867ad8fc93bc21686a684fb983ea"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "fhir:made|wibble",
+    "name": "Wibble",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "47a342efbc6793465bbd7d812f527272"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "made:quib",
+    "name": "Quib",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "0f08f722a1724d9f1ad9704fae250e86"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "made:mox",
+    "name": "Mox",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "2a6f86256b4187d906c32ca26774ec58"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "made:tarn",
+    "name": "Tarn",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "18d0341b5d89d6ea0f5ee66ad37b09e4"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "made:vex",
+    "name": "Vex",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "34884312b9c5cfba8b2ea9d22c6b1565"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "made:panelin",
+    "name": "Panelin",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "9e6ee40d6e2ffe9683159900db837d5c"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "made:aliasin",
+    "name": "Aliasin",
+    "unit": "AU/mL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "054ef3f6f0838ab17a57ad970c1d7525"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "made:otherin",
+    "name": "Otherin",
+    "unit": "mmol/L",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "9a6972094f8d44aa8993cd6ce6036b78"
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "key": "fhir:made|other",
+    "name": "Zorbin (g/L)",
+    "unit": "g/L",
+    "panel": "Made panel",
+    "reported": "Zorbin",
+    "n": 1
+   },
+   "key_hash": "eb52f51e45e18c43bdb7fb4bbc3c9cbc"
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "key": "fhir:made|wibble",
+    "name": "Wibble",
+    "unit": "g/L",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "47a342efbc6793465bbd7d812f527272"
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "key": "made:quib2",
+    "name": "Quib",
+    "unit": "g/L",
+    "panel": "Made panel",
+    "reported": "QUIB",
+    "n": 1
+   },
+   "key_hash": "8688325d4276ed9e7c919b3027974cef"
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "key": "made:mox2",
+    "name": "Mox",
+    "unit": "g/L",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "d9e98971bddb5ce16a041bf29afc7b6d"
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "key": "made:tarn2",
+    "name": "Tarn",
+    "unit": "mmol/L",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "de9d5262aa48040fcaa145ae590e333a"
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "key": "made:tarn3",
+    "name": "Tarn",
+    "unit": "mmol/L",
+    "panel": "Another panel",
+    "n": 1
+   },
+   "key_hash": "b9226aa4d16144b6f66cde2ba6c48d2b"
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "key": "made:vex2",
+    "name": "Vex",
+    "unit": "mmol/L",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "ba892ef50bc07ea9e2cb203e34f3baad"
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "key": "made:panelin2",
+    "name": "Panelin (g/L)",
+    "unit": "g/L",
+    "panel": "Urinalysis",
+    "reported": "Panelin",
+    "n": 1
+   },
+   "key_hash": "e0c1091bd5ee51eb4aa247886eb608b6"
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "key": "made:aliasin2",
+    "name": "Aliasin",
+    "unit": "BAU/mL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "fb16171bd5590123ba69cc838c2295bc"
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "key": "made:vex3",
+    "name": "Vex",
+    "unit": "mmol/L",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "830c644d666ce7690d466a178151b1ba"
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "key": "made:vex4",
+    "name": "Vex",
+    "unit": "kIU/L",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "4692af288740bf148004568a986fd5cd"
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "key": "made:aliasin3",
+    "name": "Aliasin",
+    "unit": "BAU/mL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "2412547de619194b5d203ba1d0a0a7ef"
+  },
+  {
+   "id": 22,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "key": "made:splitin",
+    "name": "Splitin",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "5ae4fa03bbe3a2395b3f57d8bc2d4d20"
+  },
+  {
+   "id": 23,
+   "profile_id": 1,
+   "import_id": 3,
+   "body": {
+    "key": "made:splitin2",
+    "name": "Splitin (g/L)",
+    "unit": "g/L",
+    "panel": "Made panel",
+    "n": 1
+   },
+   "key_hash": "8f53e44829ff3d0701013de526a414c4"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "lookup": "bbf2013e5294142bf99f7bdd9e314b50",
+   "value": {
+    "test": "Aliasin",
+    "unit": "BAU/mL",
+    "loinc": null,
+    "choice": "alias",
+    "to_unit": "AU/mL",
+    "by": "recorder"
+   },
+   "import_id": 2,
+   "used": 1794744120,
+   "created": 1794744060,
+   "created_by": 1,
+   "changed": null,
+   "changed_by": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "lookup": "46807d3a272768e9f606d6803acd234c",
+   "value": {
+    "test": "Tarn",
+    "unit": "mmol/L",
+    "loinc": null,
+    "choice": "apart",
+    "to_unit": "mg/dL",
+    "by": "recorder"
+   },
+   "import_id": 2,
+   "used": 0,
+   "created": 1794744060,
+   "created_by": 1,
+   "changed": null,
+   "changed_by": null
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "lookup": "b2492ff1fb4e9b9c786a8a87f4fdbb34",
+   "value": {
+    "test": "Vex",
+    "unit": "mmol/L",
+    "loinc": null,
+    "choice": "apart",
+    "to_unit": "mg/dL",
+    "by": "recorder"
+   },
+   "import_id": 2,
+   "used": 1794744120,
+   "created": 1794744060,
+   "created_by": 1,
+   "changed": null,
+   "changed_by": null
+  }
+ ],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 1401,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "data.json",
+     "n": 1401
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "created": 1794744060,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 1394,
+   "manifest": [
+    {
+     "f": "4e0f27f9f7a910b6b6683480fc91baef",
+     "p": "data.json",
+     "n": 1394
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "created": 1794744120,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 831,
+   "manifest": [
+    {
+     "f": "963ced8d08ad2833f442e6f0535c3581",
+     "p": "data.json",
+     "n": 831
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAiZmhpcjptYWRlfGNvZGVkIiwgIm5hbWUiOiAiWm9yYmluIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA1VDA5OjAwOjAwIiwgOTAuMCwgbnVsbCwgbnVsbCwgIiIsICI5MCJdXX0sIHsia2V5IjogImZoaXI6bWFkZXx3aWJibGUiLCAibmFtZSI6ICJXaWJibGUiLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCA5MC4wLCBudWxsLCBudWxsLCAiIiwgIjkwIl1dfSwgeyJrZXkiOiAibWFkZTpxdWliIiwgIm5hbWUiOiAiUXVpYiIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0wNVQwOTowMDowMCIsIDkwLjAsIG51bGwsIG51bGwsICIiLCAiOTAiXV19LCB7ImtleSI6ICJtYWRlOm1veCIsICJuYW1lIjogIk1veCIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0wNVQwOTowMDowMCIsIDkwLjAsIG51bGwsIG51bGwsICIiLCAiOTAiXV19LCB7ImtleSI6ICJtYWRlOnRhcm4iLCAibmFtZSI6ICJUYXJuIiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA1VDA5OjAwOjAwIiwgOTAuMCwgbnVsbCwgbnVsbCwgIiIsICI5MCJdXX0sIHsia2V5IjogIm1hZGU6dmV4IiwgIm5hbWUiOiAiVmV4IiwgInVuaXQiOiAibWcvZEwiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAxLTA1VDA5OjAwOjAwIiwgOTAuMCwgbnVsbCwgbnVsbCwgIiIsICI5MCJdXX0sIHsia2V5IjogIm1hZGU6cGFuZWxpbiIsICJuYW1lIjogIlBhbmVsaW4iLCAidW5pdCI6ICJtZy9kTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDEtMDVUMDk6MDA6MDAiLCA5MC4wLCBudWxsLCBudWxsLCAiIiwgIjkwIl1dfSwgeyJrZXkiOiAibWFkZTphbGlhc2luIiwgIm5hbWUiOiAiQWxpYXNpbiIsICJ1bml0IjogIkFVL21MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0wNVQwOTowMDowMCIsIDkwLjAsIG51bGwsIG51bGwsICIiLCAiOTAiXV19LCB7ImtleSI6ICJtYWRlOm90aGVyaW4iLCAibmFtZSI6ICJPdGhlcmluIiwgInVuaXQiOiAibW1vbC9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMS0wNVQwOTowMDowMCIsIDUuMCwgbnVsbCwgbnVsbCwgIiIsICI1Il1dfV19"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/2/4e0f27f9f7a910b6b6683480fc91baef",
+   "content": {
+    "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAiZmhpcjptYWRlfG90aGVyIiwgIm5hbWUiOiAiWm9yYmluIiwgInVuaXQiOiAiZy9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMi0wMVQwOTowMDowMCIsIDAuOSwgbnVsbCwgbnVsbCwgIiIsICIwLjkiXV19LCB7ImtleSI6ICJmaGlyOm1hZGV8d2liYmxlIiwgIm5hbWUiOiAiV2liYmxlIiwgInVuaXQiOiAiZy9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMi0wMVQwOTowMDowMCIsIDAuOSwgbnVsbCwgbnVsbCwgIiIsICIwLjkiXV19LCB7ImtleSI6ICJtYWRlOnF1aWIyIiwgIm5hbWUiOiAiUVVJQiIsICJ1bml0IjogImcvTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDFUMDk6MDA6MDAiLCAwLjksIG51bGwsIG51bGwsICIiLCAiMC45Il1dfSwgeyJrZXkiOiAibWFkZTptb3gyIiwgIm5hbWUiOiAiTW94IiwgInVuaXQiOiAiZy9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMi0wMVQwOTowMDowMCIsIDAuOSwgbnVsbCwgbnVsbCwgIiIsICIwLjkiXV19LCB7ImtleSI6ICJtYWRlOnRhcm4yIiwgIm5hbWUiOiAiVGFybiIsICJ1bml0IjogIm1tb2wvTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDItMDFUMDk6MDA6MDAiLCA1LjAsIG51bGwsIG51bGwsICIiLCAiNSJdXX0sIHsia2V5IjogIm1hZGU6dGFybjMiLCAibmFtZSI6ICJUYXJuIiwgInVuaXQiOiAibW1vbC9MIiwgInBhbmVsIjogIkFub3RoZXIgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMi0wMlQwOTowMDowMCIsIDUuMCwgbnVsbCwgbnVsbCwgIiIsICI1Il1dfSwgeyJrZXkiOiAibWFkZTp2ZXgyIiwgIm5hbWUiOiAiVmV4IiwgInVuaXQiOiAibW1vbC9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMi0wMVQwOTowMDowMCIsIDUuMCwgbnVsbCwgbnVsbCwgIiIsICI1Il1dfSwgeyJrZXkiOiAibWFkZTpwYW5lbGluMiIsICJuYW1lIjogIlBhbmVsaW4iLCAidW5pdCI6ICJnL0wiLCAicGFuZWwiOiAiVXJpbmFseXNpcyIsICJwdHMiOiBbWyIyMDI2LTAyLTAxVDA5OjAwOjAwIiwgMC45LCBudWxsLCBudWxsLCAiIiwgIjAuOSJdXX0sIHsia2V5IjogIm1hZGU6YWxpYXNpbjIiLCAibmFtZSI6ICJBbGlhc2luIiwgInVuaXQiOiAiQkFVL21MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMi0wMVQwOTowMDowMCIsIDkxLjAsIG51bGwsIG51bGwsICIiLCAiOTEiXV19XX0="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/3/963ced8d08ad2833f442e6f0535c3581",
+   "content": {
+    "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFtdLCAiZGV0YWlscyI6IHt9LCAiY29zdHMiOiBbXSwgImxhYnMiOiBbeyJrZXkiOiAibWFkZTp2ZXgzIiwgIm5hbWUiOiAiVmV4IiwgInVuaXQiOiAibW1vbC9MIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMy0wMVQwOTowMDowMCIsIDUuMCwgbnVsbCwgbnVsbCwgIiIsICI1Il1dfSwgeyJrZXkiOiAibWFkZTp2ZXg0IiwgIm5hbWUiOiAiVmV4IiwgInVuaXQiOiAia0lVL0wiLCAicGFuZWwiOiAiTWFkZSBwYW5lbCIsICJwdHMiOiBbWyIyMDI2LTAzLTAyVDA5OjAwOjAwIiwgNS4wLCBudWxsLCBudWxsLCAiIiwgIjUiXV19LCB7ImtleSI6ICJtYWRlOmFsaWFzaW4zIiwgIm5hbWUiOiAiQWxpYXNpbiIsICJ1bml0IjogIkJBVS9tTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDMtMDFUMDk6MDA6MDAiLCA5Mi4wLCBudWxsLCBudWxsLCAiIiwgIjkyIl1dfSwgeyJrZXkiOiAibWFkZTpzcGxpdGluIiwgIm5hbWUiOiAiU3BsaXRpbiIsICJ1bml0IjogIm1nL2RMIiwgInBhbmVsIjogIk1hZGUgcGFuZWwiLCAicHRzIjogW1siMjAyNi0wMy0wMVQwOTowMDowMCIsIDkwLjAsIG51bGwsIG51bGwsICIiLCAiOTAiXV19LCB7ImtleSI6ICJtYWRlOnNwbGl0aW4yIiwgIm5hbWUiOiAiU3BsaXRpbiAoZy9MKSIsICJ1bml0IjogImcvTCIsICJwYW5lbCI6ICJNYWRlIHBhbmVsIiwgInB0cyI6IFtbIjIwMjYtMDMtMDJUMDk6MDA6MDAiLCAwLjksIG51bGwsIG51bGwsICIiLCAiMC45Il1dfV19"
+   }
+  }
+ ]
+}

@@ -1,0 +1,427 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2025-03-14"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2025-03-14",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2023-03-14"
+    },
+    "results": [
+     {
+      "name": "H\u00e4moglobin",
+      "label": "H\u00e4moglobin",
+      "value": "14,2",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "13.5\u201317.5",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "Kreatinin",
+      "label": "Kreatinin",
+      "value": "1,42",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "0.7\u20131.3",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "TSH; basal",
+      "label": "TSH; basal",
+      "value": "2,1",
+      "unit": "mU/L",
+      "reported": "",
+      "flag": null,
+      "range": "0.4\u20134",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2025-03-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2025-03-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 14, 2025) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Mar 14, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (H\\344moglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (14,2 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (13.5\\22617.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Kreatinin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (1,42 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 639.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (0.7\\2261.3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (spreadsheet \\(CSV\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (TSH; basal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (2,1 mU/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (0.4\\2264) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 587.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2025-03-14",
+    "charts": [
+     "H\u00e4moglobin",
+     "Kreatinin",
+     "TSH; basal"
+    ],
+    "more": [
+     "Ferritin"
+    ],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2025-03-14",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2024-09-14"
+    },
+    "results": [
+     {
+      "name": "H\u00e4moglobin",
+      "label": "H\u00e4moglobin",
+      "value": "14,2",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "13.5\u201317.5",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "Kreatinin",
+      "label": "Kreatinin",
+      "value": "1,42",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "0.7\u20131.3",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "TSH; basal",
+      "label": "TSH; basal",
+      "value": "2,1",
+      "unit": "mU/L",
+      "reported": "",
+      "flag": null,
+      "range": "0.4\u20134",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "H\u00e4moglobin",
+      "label": "H\u00e4moglobin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        14.2,
+        null,
+        13.5,
+        17.5,
+        null,
+        "14,2",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Kreatinin",
+      "label": "Kreatinin",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        1.42,
+        "High",
+        0.7,
+        1.3,
+        null,
+        "1,42",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "TSH; basal",
+      "label": "TSH; basal",
+      "unit": "mU/L",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        2.1,
+        null,
+        0.4,
+        4.0,
+        null,
+        "2,1",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [
+     "Ferritin"
+    ],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Sep 14, 2024 to Mar 14, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2025-03-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2025-03-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 14, 2025) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Mar 14, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (H\\344moglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (14,2 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (13.5\\22617.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Kreatinin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (1,42 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 639.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (0.7\\2261.3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (spreadsheet \\(CSV\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (TSH; basal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (2,1 mU/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (0.4\\2264) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 587.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 567.00 Td (History, 6 months to Mar 14, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 562.00 m 566.00 562.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 543.00 Td (H\\344moglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 463.55 m 300.00 463.55 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 461.35 Td (14) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 482.52 m 300.00 482.52 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 480.32 Td (15) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 501.48 m 300.00 501.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 499.28 Td (16) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 520.45 m 300.00 520.45 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 518.25 Td (17) Tj ET\n0.950 0.950 0.950 rg 56.23 454.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 454.07 m 300.00 454.07 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 529.93 m 300.00 529.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 448.00 m 300.00 448.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 448.00 m 178.11 536.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 467.34 m 179.51 468.12 178.89 468.74 178.11 468.74 c 177.34 468.74 176.71 468.12 176.71 467.34 c 176.71 466.57 177.34 465.94 178.11 465.94 c 178.89 465.94 179.51 466.57 179.51 467.34 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 116.38 523.75 Td (13.5\\22617.5 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 261.70 439.00 Td (Mar 14, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 543.00 Td (Kreatinin \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 464.61 m 566.00 464.61 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 462.41 Td (0.8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 485.68 m 566.00 485.68 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 483.48 Td (1) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 506.75 m 566.00 506.75 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 504.55 Td (1.2) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 527.82 m 566.00 527.82 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 525.62 Td (1.4) Tj ET\n0.950 0.950 0.950 rg 324.04 454.07 241.96 63.22 re f\n0.420 0.420 0.420 RG 0.4 w 324.04 454.07 m 566.00 454.07 l S\n0.420 0.420 0.420 RG 0.4 w 324.04 517.29 m 566.00 517.29 l S\n0.420 0.420 0.420 RG 0.5 w 324.04 448.00 m 566.00 448.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.02 448.00 m 445.02 536.00 l S [] 0 d\n0.660 0.110 0.180 rg 445.02 533.01 m 447.82 527.97 l 442.22 527.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 390.51 511.11 Td (0.7\\2261.3 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 527.70 439.00 Td (Mar 14, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 424.00 Td (TSH; basal \\(mU/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 347.71 m 300.00 347.71 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 345.51 Td (1) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 368.79 m 300.00 368.79 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 366.59 Td (2) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 389.86 m 300.00 389.86 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 387.66 Td (3) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 410.93 m 300.00 410.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 408.73 Td (4) Tj ET\n0.950 0.950 0.950 rg 52.61 335.07 247.39 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 52.61 335.07 m 300.00 335.07 l S\n0.420 0.420 0.420 RG 0.4 w 52.61 410.93 m 300.00 410.93 l S\n0.420 0.420 0.420 RG 0.5 w 52.61 329.00 m 300.00 329.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 176.31 329.00 m 176.31 417.00 l S [] 0 d\n0.165 0.471 0.839 rg 177.71 370.89 m 177.71 371.67 177.08 372.29 176.31 372.29 c 175.53 372.29 174.91 371.67 174.91 370.89 c 174.91 370.12 175.53 369.49 176.31 369.49 c 177.08 369.49 177.71 370.12 177.71 370.89 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 127.22 404.75 Td (0.4\\2264 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 261.70 320.00 Td (Mar 14, 2025) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 307.00 Td (Charts: each result from Sep 14, 2024 to Mar 14, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 295.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\nBT /F1 8.5 Tf 0.100 0.100 0.100 rg 46.00 283.00 Td (No results of Ferritin in this span.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2025-03-14",
+    "charts": [
+     "H\u00e4moglobin",
+     "Kreatinin",
+     "TSH; basal"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2025-03-14",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "H\u00e4moglobin",
+      "label": "H\u00e4moglobin",
+      "value": "14,2",
+      "unit": "g/dL",
+      "reported": "",
+      "flag": null,
+      "range": "13.5\u201317.5",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "Kreatinin",
+      "label": "Kreatinin",
+      "value": "1,42",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": "High",
+      "range": "0.7\u20131.3",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     },
+     {
+      "name": "TSH; basal",
+      "label": "TSH; basal",
+      "value": "2,1",
+      "unit": "mU/L",
+      "reported": "",
+      "flag": null,
+      "range": "0.4\u20134",
+      "own": "report range",
+      "source": "Lab results spreadsheet (CSV)"
+     }
+    ],
+    "charts": [
+     {
+      "name": "H\u00e4moglobin",
+      "label": "H\u00e4moglobin",
+      "unit": "g/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        14.2,
+        null,
+        13.5,
+        17.5,
+        null,
+        "14,2",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "Kreatinin",
+      "label": "Kreatinin",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        1.42,
+        "High",
+        0.7,
+        1.3,
+        null,
+        "1,42",
+        ""
+       ]
+      ]
+     },
+     {
+      "name": "TSH; basal",
+      "label": "TSH; basal",
+      "unit": "mU/L",
+      "added": false,
+      "spark": [
+       [
+        "2025-03-14",
+        2.1,
+        null,
+        0.4,
+        4.0,
+        null,
+        "2,1",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Mar 14, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2025-03-14.pdf",
+   "pdf": {
+    "title": "Lab results of 2025-03-14 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Mar 14, 2025) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Mar 14, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 650.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (H\\344moglobin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (14,2 g/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (13.5\\22617.5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 654.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 639.00 Td (Kreatinin) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 639.00 Td (1,42 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 318.00 639.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 639.00 Td (0.7\\2261.3) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 639.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 628.00 Td (spreadsheet \\(CSV\\)) Tj ET\n0.950 0.950 0.950 rg 46.00 598.00 520.00 25.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 613.00 Td (TSH; basal) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 613.00 Td (2,1 mU/L) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 613.00 Td (0.4\\2264) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 613.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 602.00 Td (spreadsheet \\(CSV\\)) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 587.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 567.00 Td (History, everything to Mar 14, 2025 \\(3\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 562.00 m 566.00 562.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 543.00 Td (H\\344moglobin \\(g/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 463.55 m 300.00 463.55 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 461.35 Td (14) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 482.52 m 300.00 482.52 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 480.32 Td (15) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 501.48 m 300.00 501.48 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 499.28 Td (16) Tj ET\n0.750 0.750 0.750 RG 0.3 w 56.23 520.45 m 300.00 520.45 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 518.25 Td (17) Tj ET\n0.950 0.950 0.950 rg 56.23 454.07 243.77 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 56.23 454.07 m 300.00 454.07 l S\n0.420 0.420 0.420 RG 0.4 w 56.23 529.93 m 300.00 529.93 l S\n0.420 0.420 0.420 RG 0.5 w 56.23 448.00 m 300.00 448.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 178.11 448.00 m 178.11 536.00 l S [] 0 d\n0.165 0.471 0.839 rg 179.51 467.34 m 179.51 468.12 178.89 468.74 178.11 468.74 c 177.34 468.74 176.71 468.12 176.71 467.34 c 176.71 466.57 177.34 465.94 178.11 465.94 c 178.89 465.94 179.51 466.57 179.51 467.34 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 116.38 523.75 Td (13.5\\22617.5 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 261.70 439.00 Td (Mar 14, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 312.00 543.00 Td (Kreatinin \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 464.61 m 566.00 464.61 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 462.41 Td (0.8) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 485.68 m 566.00 485.68 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 318.42 483.48 Td (1) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 506.75 m 566.00 506.75 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 504.55 Td (1.2) Tj ET\n0.750 0.750 0.750 RG 0.3 w 324.04 527.82 m 566.00 527.82 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 313.00 525.62 Td (1.4) Tj ET\n0.950 0.950 0.950 rg 324.04 454.07 241.96 63.22 re f\n0.420 0.420 0.420 RG 0.4 w 324.04 454.07 m 566.00 454.07 l S\n0.420 0.420 0.420 RG 0.4 w 324.04 517.29 m 566.00 517.29 l S\n0.420 0.420 0.420 RG 0.5 w 324.04 448.00 m 566.00 448.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 445.02 448.00 m 445.02 536.00 l S [] 0 d\n0.660 0.110 0.180 rg 445.02 533.01 m 447.82 527.97 l 442.22 527.97 l h f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 390.51 511.11 Td (0.7\\2261.3 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 527.70 439.00 Td (Mar 14, 2025) Tj ET\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 424.00 Td (TSH; basal \\(mU/L\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 347.71 m 300.00 347.71 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 345.51 Td (1) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 368.79 m 300.00 368.79 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 366.59 Td (2) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 389.86 m 300.00 389.86 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 387.66 Td (3) Tj ET\n0.750 0.750 0.750 RG 0.3 w 52.61 410.93 m 300.00 410.93 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 408.73 Td (4) Tj ET\n0.950 0.950 0.950 rg 52.61 335.07 247.39 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 52.61 335.07 m 300.00 335.07 l S\n0.420 0.420 0.420 RG 0.4 w 52.61 410.93 m 300.00 410.93 l S\n0.420 0.420 0.420 RG 0.5 w 52.61 329.00 m 300.00 329.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 176.31 329.00 m 176.31 417.00 l S [] 0 d\n0.165 0.471 0.839 rg 177.71 370.89 m 177.71 371.67 177.08 372.29 176.31 372.29 c 175.53 372.29 174.91 371.67 174.91 370.89 c 174.91 370.12 175.53 369.49 176.31 369.49 c 177.08 369.49 177.71 370.12 177.71 370.89 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 127.22 404.75 Td (0.4\\2264 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 261.70 320.00 Td (Mar 14, 2025) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 307.00 Td (Charts: each result from the first to Mar 14, 2025, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 295.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

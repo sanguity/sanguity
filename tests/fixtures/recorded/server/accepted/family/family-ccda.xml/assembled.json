@@ -1,0 +1,65 @@
+{
+ "problems": [],
+ "clinicWeights": [],
+ "imports": {
+  "1": {
+   "label": "C-CDA health summary (XML)",
+   "origin": "upload",
+   "format": "ccda",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [],
+ "details": {},
+ "labs": [],
+ "costs": [],
+ "familyHistory": [
+  {
+   "relation": "Father",
+   "code": "FTH",
+   "conditions": [
+    {
+     "name": "Hypertension",
+     "code": "38341003",
+     "system": "SNOMED CT",
+     "onset": "45"
+    },
+    {
+     "name": "Stroke",
+     "code": "230690007",
+     "system": "SNOMED CT",
+     "onset": "70",
+     "death": true
+    }
+   ],
+   "deceased": true,
+   "src": "Maple Grove Clinic",
+   "key": "ccda:7c2b1e1a-61a4-4a8e-9a3d-2f0b5e7c1001"
+  },
+  {
+   "relation": "Maternal grandmother",
+   "code": "MGRMTH",
+   "conditions": [
+    {
+     "name": "Breast cancer",
+     "code": "254837009",
+     "system": "SNOMED CT",
+     "onset": "61"
+    }
+   ],
+   "src": "Maple Grove Clinic",
+   "key": "ccda:h:7ac506e9e3a9fd08"
+  }
+ ],
+ "labNames": {},
+ "unitConv": {
+  "lb": {
+   "kg": [
+    "kg",
+    0.45359237,
+    0
+   ]
+  }
+ }
+}

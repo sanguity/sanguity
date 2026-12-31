@@ -1,0 +1,73 @@
+{
+ "watch": {
+  "updated": "2026-11-15T12:00:00+00:00",
+  "tz": "UTC+0000",
+  "last_payload": "2026-11-14T09:00:00+00:00",
+  "source": "apple-health",
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2026-11-10",
+      4200
+     ]
+    ]
+   }
+  ],
+  "exercise": []
+ },
+ "left": [],
+ "page": {
+  "updated": "2026-11-15T12:00:00+00:00",
+  "tz": "UTC+0000",
+  "last_payload": "2026-11-14T09:00:00+00:00",
+  "source": "apple-health",
+  "metrics": [
+   {
+    "key": "steps",
+    "name": "Steps",
+    "unit": "steps",
+    "group": "Activity",
+    "pts": [
+     [
+      "2026-11-10",
+      4200
+     ]
+    ]
+   }
+  ],
+  "exercise": [],
+  "hrZones": {
+   "basis": null,
+   "maxHr": null,
+   "workouts": false
+  }
+ },
+ "cycle": {
+  "status": {
+   "on": false,
+   "can_change": true,
+   "since": null,
+   "ready": false,
+   "deletion": {
+    "asked": 1794744000,
+    "done": null,
+    "uploads_left": true,
+    "unlisted": false
+   },
+   "spans": [],
+   "marks": [],
+   "count": 0,
+   "updated": null
+  },
+  "summary": [],
+  "export": null
+ },
+ "tables": null,
+ "growth": null,
+ "without tables": null
+}

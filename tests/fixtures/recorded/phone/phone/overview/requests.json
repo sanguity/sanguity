@@ -1,0 +1,7306 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2025-12-02T08:30:00",
+      12.0,
+      11.7,
+      15.5,
+      "",
+      "12.0",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-08-04T08:30:00",
+      11.5,
+      11.7,
+      15.5,
+      "",
+      "11.5",
+      ""
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-08-04T08:30:00",
+      0.9,
+      0.7,
+      1.3,
+      "",
+      "0.9",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 1
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 0
+    },
+    {
+     "name": "series",
+     "seq": 2
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 0
+    },
+    {
+     "name": "med_doses",
+     "seq": 0
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "t": "2024-03-04",
+      "k": "med",
+      "title": "Metformin 500 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet twice a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "t": "2023-06-12",
+      "k": "med",
+      "title": "Lisinopril 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet daily",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "t": "2025-02-01",
+      "k": "med",
+      "title": "Albuterol inhaler",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "2 puffs when needed",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "med_doses": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "lisinopril",
+      "name": "Lisinopril 10 mg",
+      "t": "2026-12-11T08:06",
+      "status": "taken",
+      "note": "",
+      "slot": "08:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "metformin",
+      "name": "Metformin 500 mg",
+      "times": [
+       "08:00",
+       "18:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 0,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "lisinopril",
+      "name": "Lisinopril 10 mg",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "body": {
+      "med": "albuterol",
+      "name": "Albuterol inhaler",
+      "times": [],
+      "amounts": [],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": true,
+      "dose": {
+       "amount": 2.0,
+       "unit": "puffs"
+      },
+      "tz": "America/New_York"
+     },
+     "remind": 0,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008520,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 6,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 2
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 3
+    },
+    {
+     "name": "series",
+     "seq": 2
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 1
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "PUT",
+  "path": "/api/profiles/1/news/seen",
+  "body": {
+   "import": 2
+  },
+  "status": 200,
+  "answer": {
+   "since": {
+    "import": 2,
+    "at": 1797008580
+   },
+   "imports": [],
+   "imports_more": 0,
+   "counts": {
+    "results": 0,
+    "kinds": {}
+   },
+   "range": null,
+   "flagged": [],
+   "flagged_more": 0,
+   "dated_ahead": 0
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9c0451193d655d12",
+     "at": "2026-12-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0da4c68420aad2c3",
+     "at": "2026-12-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b01939d56d39acc",
+     "at": "2026-12-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ee1e1d01764232bc",
+     "at": "2026-12-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c4aa6dbe322aa553",
+     "at": "2026-12-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8243c2a7e7444c7f",
+     "at": "2026-12-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e7de9703595e677f",
+     "at": "2026-12-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c958e3a6d8f84da5",
+     "at": "2027-01-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c29eb5e95d46c6fe",
+     "at": "2027-01-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "165eee6caee59896",
+     "at": "2027-01-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6013cfa10c41c160",
+     "at": "2027-01-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "33404543ab4a3793",
+     "at": "2027-01-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6e5b09f191ab153a",
+     "at": "2027-01-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fbdf3c433482d29e",
+     "at": "2027-01-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ed91b78997295750",
+     "at": "2027-01-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bd4e01ff93e519bd",
+     "at": "2027-01-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d9a34bc6cb627fda",
+     "at": "2027-01-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9ffd663eab38d752",
+     "at": "2027-01-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c25ede54090baf1c",
+     "at": "2027-01-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "29e3d9548f6963f8",
+     "at": "2027-01-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4c336d8fe0ee08ed",
+     "at": "2027-01-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6cced5b7c4e314d2",
+     "at": "2027-01-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f296d1b30fa9717e",
+     "at": "2027-01-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a3ebc359c0f86412",
+     "at": "2027-01-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d1773b5fa50e077f",
+     "at": "2027-01-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "992c023c2e4fd4bb",
+     "at": "2027-01-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6afee55b607e5218",
+     "at": "2027-01-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8b484ce4e13923c5",
+     "at": "2027-01-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ca21e1fe0e42ba09",
+     "at": "2027-01-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6945a6e61e6e0bec",
+     "at": "2027-01-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "bb893d3e131cb972",
+     "at": "2027-01-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ea27dbbe911bef5e",
+     "at": "2027-01-25T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d0b234b0b1f9f5e4",
+     "at": "2027-01-26T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a8e845c7ec63b05b",
+     "at": "2027-01-27T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e2e9c99751784d6",
+     "at": "2027-01-28T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "20c4559d4e78c6f3",
+     "at": "2027-01-29T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e771bd9873b9409",
+     "at": "2027-01-30T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "002b4bf2086e7f29",
+     "at": "2027-01-31T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5973ff418813e1e6",
+     "at": "2027-02-01T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9188fd9cc4b39d03",
+     "at": "2027-02-02T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4cd77acc278d6b23",
+     "at": "2027-02-03T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9d8528452c467ea2",
+     "at": "2027-02-04T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90d682d9638b9ed0",
+     "at": "2027-02-05T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e54038634d97769a",
+     "at": "2027-02-06T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8724c89ea942e900",
+     "at": "2027-02-07T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "62d28e6047a8d5b8",
+     "at": "2027-02-08T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6b1d8337ad5c50d6",
+     "at": "2027-02-09T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5e5e7e6853814625",
+     "at": "2027-02-10T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "554425a98928c602",
+     "at": "2027-02-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4cb1d86217294201",
+     "at": "2027-02-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "t": "2024-03-04",
+      "k": "med",
+      "title": "Metformin 500 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet twice a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "t": "2023-06-12",
+      "k": "med",
+      "title": "Lisinopril 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet daily",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "t": "2025-02-01",
+      "k": "med",
+      "title": "Albuterol inhaler",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "2 puffs when needed",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "t": "2026-12-09T10:00:00",
+      "k": "visit",
+      "title": "Office visit"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "upcoming": [
+       {
+        "t": "2026-12-18T09:30:00",
+        "title": "Annual physical",
+        "who": "Dr. Avery Lin"
+       }
+      ]
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 7,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2025-12-02T08:30:00",
+      12.0,
+      11.7,
+      15.5,
+      "",
+      "12.0",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-08-04T08:30:00",
+      11.5,
+      11.7,
+      15.5,
+      "",
+      "11.5",
+      ""
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-08-04T08:30:00",
+      0.9,
+      0.7,
+      1.3,
+      "",
+      "0.9",
+      ""
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 3,
+     "body": [
+      "2026-12-02T08:30:00",
+      104.0,
+      70,
+      99,
+      "",
+      "104",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 3
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 3
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 1
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "2 of 3 labs are outside their reference range at their latest results",
+   "under": null,
+   "empty": false,
+   "outside": [
+    {
+     "id": "c8c29204e164b4f5b4399464dde2",
+     "key": "c8c29204e164b4f5b4399464dde2",
+     "name": "Hemoglobin",
+     "value": {
+      "said": "11.5",
+      "unit": "g/dL",
+      "flag": "low",
+      "flag_said": "Low",
+      "range_said": "Range 11.7\u201315.5",
+      "place": 0.22368421052631587,
+      "day": "2026-08-04",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "Low on Aug 4, 2026"
+    },
+    {
+     "id": "6c4e4cac2f50ca19e5a79464dde2",
+     "key": "6c4e4cac2f50ca19e5a79464dde2",
+     "name": "Glucose",
+     "value": {
+      "said": "104",
+      "unit": "mg/dL",
+      "flag": "high",
+      "flag_said": "High",
+      "range_said": "Range 70\u201399",
+      "place": 0.8362068965517241,
+      "day": "2026-12-02",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "High on Dec 2, 2026"
+    }
+   ],
+   "outside_notes": [],
+   "outside_said": "Outside range (2)",
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+      "key": "78c50fa41383eee7",
+      "name": "Lisinopril 10 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T08:06",
+      "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+      "logged_id": 1,
+      "there_said": null,
+      "before_said": null,
+      "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": [
+       1
+      ]
+     },
+     {
+      "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "18:00",
+      "at_said": "6:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+      "seen": []
+     }
+    ],
+    "any_time": [
+     {
+      "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+      "at_said": "As needed",
+      "amount_said": "2 puffs",
+      "key": "7efd020a448e4190",
+      "name": "Albuterol inhaler",
+      "logged": [],
+      "do_said": "Log a dose",
+      "seen": []
+     }
+    ],
+    "week_said": "This week: 1 of 14 scheduled doses taken",
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "1 lab result, 1 visit",
+    "import": 3
+   },
+   "next": {
+    "said": "Next up: Annual physical with Dr. Avery Lin, Dec 18 (in 7 days).",
+    "day": "2026-12-18",
+    "record": null
+   },
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 1 of 14 scheduled doses taken",
+   "now": [
+    {
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "under": "2 puffs when needed \u00b7 Since Feb 1, 2025",
+     "schedule_said": "As needed, usually 2 puffs \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "under": "Take 1 tablet daily \u00b7 Since Jun 12, 2023",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "under": "Take 1 tablet twice a day \u00b7 Since Mar 4, 2024",
+     "schedule_said": "1 tablet at 8:00\u00a0AM and 1 tablet at 6:00\u00a0PM every day \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+   "state": "taken",
+   "seen": []
+  },
+  "status": 201,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:00",
+     "said": "Taken \u00b7 8:00\u00a0AM \u00b7 1 tablet",
+     "logged_id": 2,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      2
+     ]
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": [
+      2
+     ]
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 2 of 14 scheduled doses taken",
+   "logged_id": 2,
+   "logged_said": "Logged. Taken: Metformin 500 mg, 1 tablet at 8:00\u00a0AM."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "2 of 3 labs are outside their reference range at their latest results",
+   "under": null,
+   "empty": false,
+   "outside": [
+    {
+     "id": "c8c29204e164b4f5b4399464dde2",
+     "key": "c8c29204e164b4f5b4399464dde2",
+     "name": "Hemoglobin",
+     "value": {
+      "said": "11.5",
+      "unit": "g/dL",
+      "flag": "low",
+      "flag_said": "Low",
+      "range_said": "Range 11.7\u201315.5",
+      "place": 0.22368421052631587,
+      "day": "2026-08-04",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "Low on Aug 4, 2026"
+    },
+    {
+     "id": "6c4e4cac2f50ca19e5a79464dde2",
+     "key": "6c4e4cac2f50ca19e5a79464dde2",
+     "name": "Glucose",
+     "value": {
+      "said": "104",
+      "unit": "mg/dL",
+      "flag": "high",
+      "flag_said": "High",
+      "range_said": "Range 70\u201399",
+      "place": 0.8362068965517241,
+      "day": "2026-12-02",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "High on Dec 2, 2026"
+    }
+   ],
+   "outside_notes": [],
+   "outside_said": "Outside range (2)",
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+      "key": "78c50fa41383eee7",
+      "name": "Lisinopril 10 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T08:06",
+      "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+      "logged_id": 1,
+      "there_said": null,
+      "before_said": null,
+      "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": [
+       1
+      ]
+     },
+     {
+      "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T08:00",
+      "said": "Taken \u00b7 8:00\u00a0AM \u00b7 1 tablet",
+      "logged_id": 2,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": [
+       2
+      ]
+     },
+     {
+      "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "18:00",
+      "at_said": "6:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+      "seen": [
+       2
+      ]
+     }
+    ],
+    "any_time": [
+     {
+      "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+      "at_said": "As needed",
+      "amount_said": "2 puffs",
+      "key": "7efd020a448e4190",
+      "name": "Albuterol inhaler",
+      "logged": [],
+      "do_said": "Log a dose",
+      "seen": []
+     }
+    ],
+    "week_said": "This week: 2 of 14 scheduled doses taken",
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "1 lab result, 1 visit",
+    "import": 3
+   },
+   "next": {
+    "said": "Next up: Annual physical with Dr. Avery Lin, Dec 18 (in 7 days).",
+    "day": "2026-12-18",
+    "record": null
+   },
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:00",
+     "said": "Taken \u00b7 8:00\u00a0AM \u00b7 1 tablet",
+     "logged_id": 2,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      2
+     ]
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": [
+      2
+     ]
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 2 of 14 scheduled doses taken",
+   "now": [
+    {
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "under": "2 puffs when needed \u00b7 Since Feb 1, 2025",
+     "schedule_said": "As needed, usually 2 puffs \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "under": "Take 1 tablet daily \u00b7 Since Jun 12, 2023",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "under": "Take 1 tablet twice a day \u00b7 Since Mar 4, 2024",
+     "schedule_said": "1 tablet at 8:00\u00a0AM and 1 tablet at 6:00\u00a0PM every day \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+   "state": "taken",
+   "seen": []
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This dose is logged already.",
+   "doses": [
+    {
+     "id": 2,
+     "state": "taken",
+     "logged_at": "2026-12-11T08:00",
+     "said": "Taken \u00b7 8:00\u00a0AM \u00b7 1 tablet"
+    }
+   ],
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:00",
+     "said": "Taken \u00b7 8:00\u00a0AM \u00b7 1 tablet",
+     "logged_id": 2,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      2
+     ]
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": [
+      2
+     ]
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 2 of 14 scheduled doses taken"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/phone/doses/2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 1 of 14 scheduled doses taken",
+   "logged_said": "Undone: the dose is gone from the log."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/phone/doses/2",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such dose in the log."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:09:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+   "state": "taken",
+   "seen": [],
+   "at": "23:00"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "That time hasn't come yet."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:10:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11.84b70ca9.7efd020a448e4190",
+   "state": "taken",
+   "seen": []
+  },
+  "status": 201,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [
+      {
+       "id": 3,
+       "state": "taken",
+       "logged_at": "2026-12-11T12:10",
+       "said": "Taken \u00b7 12:10\u00a0PM \u00b7 2 puffs"
+      }
+     ],
+     "do_said": "Log a dose",
+     "seen": [
+      3
+     ]
+    }
+   ],
+   "week_said": "This week: 1 of 14 scheduled doses taken; 1 other dose logged",
+   "logged_id": 3,
+   "logged_said": "Logged. Taken: Albuterol inhaler."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:11:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/phone/doses/3",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 1 of 14 scheduled doses taken",
+   "logged_said": "Undone: the dose is gone from the log."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:12:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+   "state": "taken",
+   "seen": []
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This dose is for 6:00\u00a0PM. Did you take it now?",
+   "early": true,
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 1 of 14 scheduled doses taken"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:13:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+   "state": "taken",
+   "seen": [],
+   "early": true
+  },
+  "status": 201,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      4
+     ]
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T12:13",
+     "said": "Taken \u00b7 12:13\u00a0PM \u00b7 1 tablet",
+     "logged_id": 4,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": [
+      4
+     ]
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 2 of 15 scheduled doses taken",
+   "logged_id": 4,
+   "logged_said": "Logged. Taken: Metformin 500 mg, 1 tablet at 6:00\u00a0PM."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:14:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+   "state": "taken",
+   "seen": []
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Not logged. A dose of this is logged (12:13 PM, taken), which this page didn't show. If another was taken, log it again.",
+   "doses": [
+    {
+     "id": 4,
+     "state": "taken",
+     "logged_at": "2026-12-11T12:13",
+     "said": "Taken \u00b7 12:13\u00a0PM \u00b7 1 tablet"
+    }
+   ],
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      4
+     ]
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T12:13",
+     "said": "Taken \u00b7 12:13\u00a0PM \u00b7 1 tablet",
+     "logged_id": 4,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": [
+      4
+     ]
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 2 of 15 scheduled doses taken"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "2 of 3 labs are outside their reference range at their latest results",
+   "under": null,
+   "empty": false,
+   "outside": [
+    {
+     "id": "c8c29204e164b4f5b4399464dde2",
+     "key": "c8c29204e164b4f5b4399464dde2",
+     "name": "Hemoglobin",
+     "value": {
+      "said": "11.5",
+      "unit": "g/dL",
+      "flag": "low",
+      "flag_said": "Low",
+      "range_said": "Range 11.7\u201315.5",
+      "place": 0.22368421052631587,
+      "day": "2026-08-04",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "Low on Aug 4, 2026"
+    },
+    {
+     "id": "6c4e4cac2f50ca19e5a79464dde2",
+     "key": "6c4e4cac2f50ca19e5a79464dde2",
+     "name": "Glucose",
+     "value": {
+      "said": "104",
+      "unit": "mg/dL",
+      "flag": "high",
+      "flag_said": "High",
+      "range_said": "Range 70\u201399",
+      "place": 0.8362068965517241,
+      "day": "2026-12-02",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "High on Dec 2, 2026"
+    }
+   ],
+   "outside_notes": [],
+   "outside_said": "Outside range (2)",
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+      "key": "78c50fa41383eee7",
+      "name": "Lisinopril 10 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T08:06",
+      "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+      "logged_id": 1,
+      "there_said": null,
+      "before_said": null,
+      "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": [
+       1
+      ]
+     },
+     {
+      "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": [
+       4
+      ]
+     },
+     {
+      "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "18:00",
+      "at_said": "6:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T12:13",
+      "said": "Taken \u00b7 12:13\u00a0PM \u00b7 1 tablet",
+      "logged_id": 4,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+      "seen": [
+       4
+      ]
+     }
+    ],
+    "any_time": [
+     {
+      "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+      "at_said": "As needed",
+      "amount_said": "2 puffs",
+      "key": "7efd020a448e4190",
+      "name": "Albuterol inhaler",
+      "logged": [],
+      "do_said": "Log a dose",
+      "seen": []
+     }
+    ],
+    "week_said": "This week: 2 of 15 scheduled doses taken",
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "1 lab result, 1 visit",
+    "import": 3
+   },
+   "next": {
+    "said": "Next up: Annual physical with Dr. Avery Lin, Dec 18 (in 7 days).",
+    "day": "2026-12-18",
+    "record": null
+   },
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      4
+     ]
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T12:13",
+     "said": "Taken \u00b7 12:13\u00a0PM \u00b7 1 tablet",
+     "logged_id": 4,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": [
+      4
+     ]
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 2 of 15 scheduled doses taken",
+   "now": [
+    {
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "under": "2 puffs when needed \u00b7 Since Feb 1, 2025",
+     "schedule_said": "As needed, usually 2 puffs \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "under": "Take 1 tablet daily \u00b7 Since Jun 12, 2023",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "under": "Take 1 tablet twice a day \u00b7 Since Mar 4, 2024",
+     "schedule_said": "1 tablet at 8:00\u00a0AM and 1 tablet at 6:00\u00a0PM every day \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:15:00Z"
+ },
+ {
+  "method": "DELETE",
+  "path": "/api/profiles/1/phone/doses/4",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 1 of 14 scheduled doses taken",
+   "logged_said": "Undone: the dose is gone from the log."
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:16:00Z"
+ },
+ {
+  "method": "PUT",
+  "path": "/api/profiles/1/news/seen",
+  "body": {
+   "import": 3
+  },
+  "status": 200,
+  "answer": {
+   "since": {
+    "import": 3,
+    "at": 1797009360
+   },
+   "imports": [],
+   "imports_more": 0,
+   "counts": {
+    "results": 0,
+    "kinds": {}
+   },
+   "range": null,
+   "flagged": [],
+   "flagged_more": 0,
+   "dated_ahead": 0
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "2 of 3 labs are outside their reference range at their latest results",
+   "under": null,
+   "empty": false,
+   "outside": [
+    {
+     "id": "c8c29204e164b4f5b4399464dde2",
+     "key": "c8c29204e164b4f5b4399464dde2",
+     "name": "Hemoglobin",
+     "value": {
+      "said": "11.5",
+      "unit": "g/dL",
+      "flag": "low",
+      "flag_said": "Low",
+      "range_said": "Range 11.7\u201315.5",
+      "place": 0.22368421052631587,
+      "day": "2026-08-04",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "Low on Aug 4, 2026"
+    },
+    {
+     "id": "6c4e4cac2f50ca19e5a79464dde2",
+     "key": "6c4e4cac2f50ca19e5a79464dde2",
+     "name": "Glucose",
+     "value": {
+      "said": "104",
+      "unit": "mg/dL",
+      "flag": "high",
+      "flag_said": "High",
+      "range_said": "Range 70\u201399",
+      "place": 0.8362068965517241,
+      "day": "2026-12-02",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "High on Dec 2, 2026"
+    }
+   ],
+   "outside_notes": [],
+   "outside_said": "Outside range (2)",
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+      "key": "78c50fa41383eee7",
+      "name": "Lisinopril 10 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T08:06",
+      "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+      "logged_id": 1,
+      "there_said": null,
+      "before_said": null,
+      "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": [
+       1
+      ]
+     },
+     {
+      "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "18:00",
+      "at_said": "6:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+      "seen": []
+     }
+    ],
+    "any_time": [
+     {
+      "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+      "at_said": "As needed",
+      "amount_said": "2 puffs",
+      "key": "7efd020a448e4190",
+      "name": "Albuterol inhaler",
+      "logged": [],
+      "do_said": "Log a dose",
+      "seen": []
+     }
+    ],
+    "week_said": "This week: 1 of 14 scheduled doses taken",
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": null,
+   "next": {
+    "said": "Next up: Annual physical with Dr. Avery Lin, Dec 18 (in 7 days).",
+    "day": "2026-12-18",
+    "record": null
+   },
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "fault": "little-room",
+  "on": true
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "2 of 3 labs are outside their reference range at their latest results",
+   "under": null,
+   "empty": false,
+   "outside": [
+    {
+     "id": "c8c29204e164b4f5b4399464dde2",
+     "key": "c8c29204e164b4f5b4399464dde2",
+     "name": "Hemoglobin",
+     "value": {
+      "said": "11.5",
+      "unit": "g/dL",
+      "flag": "low",
+      "flag_said": "Low",
+      "range_said": "Range 11.7\u201315.5",
+      "place": 0.22368421052631587,
+      "day": "2026-08-04",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "Low on Aug 4, 2026"
+    },
+    {
+     "id": "6c4e4cac2f50ca19e5a79464dde2",
+     "key": "6c4e4cac2f50ca19e5a79464dde2",
+     "name": "Glucose",
+     "value": {
+      "said": "104",
+      "unit": "mg/dL",
+      "flag": "high",
+      "flag_said": "High",
+      "range_said": "Range 70\u201399",
+      "place": 0.8362068965517241,
+      "day": "2026-12-02",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "High on Dec 2, 2026"
+    }
+   ],
+   "outside_notes": [],
+   "outside_said": "Outside range (2)",
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+      "key": "78c50fa41383eee7",
+      "name": "Lisinopril 10 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T08:06",
+      "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+      "logged_id": 1,
+      "there_said": null,
+      "before_said": null,
+      "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": [
+       1
+      ]
+     },
+     {
+      "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "18:00",
+      "at_said": "6:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+      "seen": []
+     }
+    ],
+    "any_time": [
+     {
+      "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+      "at_said": "As needed",
+      "amount_said": "2 puffs",
+      "key": "7efd020a448e4190",
+      "name": "Albuterol inhaler",
+      "logged": [],
+      "do_said": "Log a dose",
+      "seen": []
+     }
+    ],
+    "week_said": "This week: 1 of 14 scheduled doses taken",
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": null,
+   "next": {
+    "said": "Next up: Annual physical with Dr. Avery Lin, Dec 18 (in 7 days).",
+    "day": "2026-12-18",
+    "record": null
+   },
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 1 of 14 scheduled doses taken",
+   "now": [
+    {
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "under": "2 puffs when needed \u00b7 Since Feb 1, 2025",
+     "schedule_said": "As needed, usually 2 puffs \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "under": "Take 1 tablet daily \u00b7 Since Jun 12, 2023",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "under": "Take 1 tablet twice a day \u00b7 Since Mar 4, 2024",
+     "schedule_said": "1 tablet at 8:00\u00a0AM and 1 tablet at 6:00\u00a0PM every day \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:17:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/doses",
+  "body": {
+   "dose": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+   "state": "taken",
+   "seen": [
+    1
+   ]
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This dose is logged already.",
+   "doses": [
+    {
+     "id": 1,
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet"
+    }
+   ],
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 1 of 14 scheduled doses taken"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "2 of 3 labs are outside their reference range at their latest results",
+   "under": null,
+   "empty": false,
+   "outside": [
+    {
+     "id": "c8c29204e164b4f5b4399464dde2",
+     "key": "c8c29204e164b4f5b4399464dde2",
+     "name": "Hemoglobin",
+     "value": {
+      "said": "11.5",
+      "unit": "g/dL",
+      "flag": "low",
+      "flag_said": "Low",
+      "range_said": "Range 11.7\u201315.5",
+      "place": 0.22368421052631587,
+      "day": "2026-08-04",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "Low on Aug 4, 2026"
+    },
+    {
+     "id": "6c4e4cac2f50ca19e5a79464dde2",
+     "key": "6c4e4cac2f50ca19e5a79464dde2",
+     "name": "Glucose",
+     "value": {
+      "said": "104",
+      "unit": "mg/dL",
+      "flag": "high",
+      "flag_said": "High",
+      "range_said": "Range 70\u201399",
+      "place": 0.8362068965517241,
+      "day": "2026-12-02",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "High on Dec 2, 2026"
+    }
+   ],
+   "outside_notes": [],
+   "outside_said": "Outside range (2)",
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+      "key": "78c50fa41383eee7",
+      "name": "Lisinopril 10 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T08:06",
+      "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+      "logged_id": 1,
+      "there_said": null,
+      "before_said": null,
+      "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": [
+       1
+      ]
+     },
+     {
+      "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+      "key": "c18f8cceb7aa87da",
+      "name": "Metformin 500 mg",
+      "at": "18:00",
+      "at_said": "6:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+      "seen": []
+     }
+    ],
+    "any_time": [
+     {
+      "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+      "at_said": "As needed",
+      "amount_said": "2 puffs",
+      "key": "7efd020a448e4190",
+      "name": "Albuterol inhaler",
+      "logged": [],
+      "do_said": "Log a dose",
+      "seen": []
+     }
+    ],
+    "week_said": "This week: 1 of 14 scheduled doses taken",
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": null,
+   "next": {
+    "said": "Next up: Annual physical with Dr. Avery Lin, Dec 18 (in 7 days).",
+    "day": "2026-12-18",
+    "record": null
+   },
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.4c2ba765.78c50fa41383eee7",
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T08:06",
+     "said": "Taken \u00b7 8:06\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Lisinopril 10 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T08:00.1.47f3a131.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T18:00.1.ab174fbd.c18f8cceb7aa87da",
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "at": "18:00",
+     "at_said": "6:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Metformin 500 mg, 1 tablet at 6:00\u00a0PM",
+     "seen": []
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.84b70ca9.7efd020a448e4190",
+     "at_said": "As needed",
+     "amount_said": "2 puffs",
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "logged": [],
+     "do_said": "Log a dose",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 1 of 14 scheduled doses taken",
+   "now": [
+    {
+     "key": "7efd020a448e4190",
+     "name": "Albuterol inhaler",
+     "under": "2 puffs when needed \u00b7 Since Feb 1, 2025",
+     "schedule_said": "As needed, usually 2 puffs \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "78c50fa41383eee7",
+     "name": "Lisinopril 10 mg",
+     "under": "Take 1 tablet daily \u00b7 Since Jun 12, 2023",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "c18f8cceb7aa87da",
+     "name": "Metformin 500 mg",
+     "under": "Take 1 tablet twice a day \u00b7 Since Mar 4, 2024",
+     "schedule_said": "1 tablet at 8:00\u00a0AM and 1 tablet at 6:00\u00a0PM every day \u00b7 no reminders",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "fault": "little-room",
+  "on": false
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 3,
+     "at": 1797009360
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797009420
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 3
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 2
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 3
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:18:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "upcoming": [
+       {
+        "t": "2026-12-18T09:30:00",
+        "title": "Annual physical",
+        "who": "Dr. Avery Lin"
+       }
+      ]
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "at": 1797009480,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2025-12-02T08:30:00",
+      12.0,
+      11.7,
+      15.5,
+      "",
+      "12.0",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-08-04T08:30:00",
+      11.5,
+      11.7,
+      15.5,
+      "",
+      "11.5",
+      ""
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-08-04T08:30:00",
+      0.9,
+      0.7,
+      1.3,
+      "",
+      "0.9",
+      ""
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 3,
+     "body": [
+      "2026-12-02T08:30:00",
+      104.0,
+      70,
+      99,
+      "",
+      "104",
+      ""
+     ]
+    },
+    {
+     "id": 5,
+     "profile_id": 2,
+     "import_id": 4,
+     "series_id": 4,
+     "body": [
+      "2026-11-19T08:30:00",
+      12.2,
+      1,
+      9,
+      "",
+      "12.2",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "name": "Ada's own marker",
+      "unit": "mg/L",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 4
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 2
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 4
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "The one lab is outside its reference range at its latest result",
+   "under": null,
+   "empty": false,
+   "outside": [
+    {
+     "id": "bf253c0f46f681fde3eb9464dde2",
+     "key": "bf253c0f46f681fde3eb9464dde2",
+     "name": "Ada's own marker",
+     "value": {
+      "said": "12.2",
+      "unit": "mg/L",
+      "flag": "high",
+      "flag_said": "High",
+      "range_said": "Range 1\u20139",
+      "place": 0.95,
+      "day": "2026-11-19",
+      "reported_said": null,
+      "note": null,
+      "ahead_said": null
+     },
+     "said": "High on Nov 19, 2026"
+    }
+   ],
+   "outside_notes": [],
+   "outside_said": "Outside range (1)",
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "1 lab result",
+    "import": 4
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/2/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [],
+   "week_said": null,
+   "now": [],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 3,
+     "at": 1797009360
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797009420
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "import_id": 0,
+     "at": 1797009480
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    },
+    {
+     "id": 3,
+     "name": "Fine",
+     "created": 1797009480,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "535cf916fa00533348aaabf7eae6e256"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 4
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 3
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 4
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:19:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "upcoming": [
+       {
+        "t": "2026-12-18T09:30:00",
+        "title": "Annual physical",
+        "who": "Dr. Avery Lin"
+       }
+      ]
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "at": 1797009480,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 5,
+     "profile_id": 3,
+     "at": 1797009540,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    },
+    {
+     "id": 3,
+     "name": "Fine",
+     "created": 1797009480,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "535cf916fa00533348aaabf7eae6e256"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2025-12-02T08:30:00",
+      12.0,
+      11.7,
+      15.5,
+      "",
+      "12.0",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-08-04T08:30:00",
+      11.5,
+      11.7,
+      15.5,
+      "",
+      "11.5",
+      ""
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-08-04T08:30:00",
+      0.9,
+      0.7,
+      1.3,
+      "",
+      "0.9",
+      ""
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 3,
+     "body": [
+      "2026-12-02T08:30:00",
+      104.0,
+      70,
+      99,
+      "",
+      "104",
+      ""
+     ]
+    },
+    {
+     "id": 5,
+     "profile_id": 2,
+     "import_id": 4,
+     "series_id": 4,
+     "body": [
+      "2026-11-19T08:30:00",
+      12.2,
+      1,
+      9,
+      "",
+      "12.2",
+      ""
+     ]
+    },
+    {
+     "id": 6,
+     "profile_id": 3,
+     "import_id": 5,
+     "series_id": 5,
+     "body": [
+      "2026-11-19T08:30:00",
+      80.0,
+      60,
+      120,
+      "",
+      "80",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "name": "Ada's own marker",
+      "unit": "mg/L",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 3,
+     "import_id": 5,
+     "body": {
+      "name": "Zinc",
+      "unit": "ug/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 5
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 3
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 5
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "The one lab isn't outside its reference range at its latest result",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "1 lab result",
+    "import": 5
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/3/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [],
+   "week_said": null,
+   "now": [],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 3,
+     "at": 1797009360
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797009420
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "import_id": 0,
+     "at": 1797009480
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "import_id": 0,
+     "at": 1797009540
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    },
+    {
+     "id": 3,
+     "name": "Fine",
+     "created": 1797009480,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "535cf916fa00533348aaabf7eae6e256"
+    },
+    {
+     "id": 4,
+     "name": "No range",
+     "created": 1797009540,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "5dd805bb909411257feb75552d4328c6"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 5
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 4
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 5
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:20:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "upcoming": [
+       {
+        "t": "2026-12-18T09:30:00",
+        "title": "Annual physical",
+        "who": "Dr. Avery Lin"
+       }
+      ]
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "at": 1797009480,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 5,
+     "profile_id": 3,
+     "at": 1797009540,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 6,
+     "profile_id": 4,
+     "at": 1797009600,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    },
+    {
+     "id": 3,
+     "name": "Fine",
+     "created": 1797009480,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "535cf916fa00533348aaabf7eae6e256"
+    },
+    {
+     "id": 4,
+     "name": "No range",
+     "created": 1797009540,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "5dd805bb909411257feb75552d4328c6"
+    }
+   ],
+   "results": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2025-12-02T08:30:00",
+      12.0,
+      11.7,
+      15.5,
+      "",
+      "12.0",
+      ""
+     ]
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 1,
+     "body": [
+      "2026-08-04T08:30:00",
+      11.5,
+      11.7,
+      15.5,
+      "",
+      "11.5",
+      ""
+     ]
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 1,
+     "series_id": 2,
+     "body": [
+      "2026-08-04T08:30:00",
+      0.9,
+      0.7,
+      1.3,
+      "",
+      "0.9",
+      ""
+     ]
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 3,
+     "series_id": 3,
+     "body": [
+      "2026-12-02T08:30:00",
+      104.0,
+      70,
+      99,
+      "",
+      "104",
+      ""
+     ]
+    },
+    {
+     "id": 5,
+     "profile_id": 2,
+     "import_id": 4,
+     "series_id": 4,
+     "body": [
+      "2026-11-19T08:30:00",
+      12.2,
+      1,
+      9,
+      "",
+      "12.2",
+      ""
+     ]
+    },
+    {
+     "id": 6,
+     "profile_id": 3,
+     "import_id": 5,
+     "series_id": 5,
+     "body": [
+      "2026-11-19T08:30:00",
+      80.0,
+      60,
+      120,
+      "",
+      "80",
+      ""
+     ]
+    },
+    {
+     "id": 7,
+     "profile_id": 4,
+     "import_id": 6,
+     "series_id": 6,
+     "body": [
+      "2026-11-19T08:30:00",
+      80.0,
+      null,
+      null,
+      "",
+      "80",
+      ""
+     ]
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "name": "Ada's own marker",
+      "unit": "mg/L",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 3,
+     "import_id": 5,
+     "body": {
+      "name": "Zinc",
+      "unit": "ug/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 4,
+     "import_id": 6,
+     "body": {
+      "name": "Zinc",
+      "unit": "ug/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 6
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 4
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 6
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "The one lab has no reference range at its latest result",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [
+    "No latest result here has a reference range to be outside of."
+   ],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "1 lab result",
+    "import": 6
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/4/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [],
+   "week_said": null,
+   "now": [],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 5,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 3,
+     "at": 1797009360
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797009420
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "import_id": 0,
+     "at": 1797009480
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "import_id": 0,
+     "at": 1797009540
+    },
+    {
+     "user_id": 1,
+     "profile_id": 5,
+     "import_id": 0,
+     "at": 1797009600
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    },
+    {
+     "id": 3,
+     "name": "Fine",
+     "created": 1797009480,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "535cf916fa00533348aaabf7eae6e256"
+    },
+    {
+     "id": 4,
+     "name": "No range",
+     "created": 1797009540,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "5dd805bb909411257feb75552d4328c6"
+    },
+    {
+     "id": 5,
+     "name": "Words",
+     "created": 1797009600,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "c41b2018b7ab90bf91a028e4b75c9603"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 6
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 5
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 6
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:21:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "upcoming": [
+       {
+        "t": "2026-12-18T09:30:00",
+        "title": "Annual physical",
+        "who": "Dr. Avery Lin"
+       }
+      ]
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "at": 1797009480,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 5,
+     "profile_id": 3,
+     "at": 1797009540,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 6,
+     "profile_id": 4,
+     "at": 1797009600,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 7,
+     "profile_id": 5,
+     "at": 1797009660,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    },
+    {
+     "id": 3,
+     "name": "Fine",
+     "created": 1797009480,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "535cf916fa00533348aaabf7eae6e256"
+    },
+    {
+     "id": 4,
+     "name": "No range",
+     "created": 1797009540,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "5dd805bb909411257feb75552d4328c6"
+    },
+    {
+     "id": 5,
+     "name": "Words",
+     "created": 1797009600,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "c41b2018b7ab90bf91a028e4b75c9603"
+    }
+   ],
+   "series": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Hemoglobin",
+      "unit": "g/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 1,
+     "body": {
+      "name": "Creatinine",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "import_id": 4,
+     "body": {
+      "name": "Ada's own marker",
+      "unit": "mg/L",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 3,
+     "import_id": 5,
+     "body": {
+      "name": "Zinc",
+      "unit": "ug/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 6,
+     "profile_id": 4,
+     "import_id": 6,
+     "body": {
+      "name": "Zinc",
+      "unit": "ug/dL",
+      "panel": "",
+      "txt": []
+     },
+     "key_hash": ""
+    },
+    {
+     "id": 7,
+     "profile_id": 5,
+     "import_id": 7,
+     "body": {
+      "name": "HIV 1/2 Antibody",
+      "unit": "",
+      "panel": "",
+      "txt": [
+       [
+        "2026-11-19T08:30:00",
+        "Non-reactive"
+       ]
+      ]
+     },
+     "key_hash": ""
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 7
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 5
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 7
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/5/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "No number is outside its reference range; 1 result is in words",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "1 lab result",
+    "import": 7
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/5/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [],
+   "week_said": null,
+   "now": [],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 5,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 6,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 3,
+     "at": 1797009360
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797009420
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "import_id": 0,
+     "at": 1797009480
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "import_id": 0,
+     "at": 1797009540
+    },
+    {
+     "user_id": 1,
+     "profile_id": 5,
+     "import_id": 0,
+     "at": 1797009600
+    },
+    {
+     "user_id": 1,
+     "profile_id": 6,
+     "import_id": 0,
+     "at": 1797009660
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    },
+    {
+     "id": 3,
+     "name": "Fine",
+     "created": 1797009480,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "535cf916fa00533348aaabf7eae6e256"
+    },
+    {
+     "id": 4,
+     "name": "No range",
+     "created": 1797009540,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "5dd805bb909411257feb75552d4328c6"
+    },
+    {
+     "id": 5,
+     "name": "Words",
+     "created": 1797009600,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "c41b2018b7ab90bf91a028e4b75c9603"
+    },
+    {
+     "id": 6,
+     "name": "Visits",
+     "created": 1797009660,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "bc980cae1b42bd49248823c358e60da1"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 7
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 6
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 4
+    },
+    {
+     "name": "series",
+     "seq": 7
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:22:00Z"
+ },
+ {
+  "rows": {
+   "events": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "t": "2024-03-04",
+      "k": "med",
+      "title": "Metformin 500 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet twice a day",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "t": "2023-06-12",
+      "k": "med",
+      "title": "Lisinopril 10 mg",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "Take 1 tablet daily",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "import_id": 2,
+     "body": {
+      "t": "2025-02-01",
+      "k": "med",
+      "title": "Albuterol inhaler",
+      "sub": ""
+     },
+     "detail": {
+      "type": "med",
+      "instructions": "2 puffs when needed",
+      "status": "Active"
+     },
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "import_id": 3,
+     "body": {
+      "t": "2026-12-09T10:00:00",
+      "k": "visit",
+      "title": "Office visit"
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    },
+    {
+     "id": 5,
+     "profile_id": 6,
+     "import_id": 8,
+     "body": {
+      "k": "visit",
+      "t": "2026-12-09T10:00:00",
+      "title": "Office visit",
+      "sub": ""
+     },
+     "detail": null,
+     "cost": null,
+     "cost_seq": null,
+     "key_hash": ""
+    }
+   ],
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "upcoming": [
+       {
+        "t": "2026-12-18T09:30:00",
+        "title": "Annual physical",
+        "who": "Dr. Avery Lin"
+       }
+      ]
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "at": 1797009480,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 5,
+     "profile_id": 3,
+     "at": 1797009540,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 6,
+     "profile_id": 4,
+     "at": 1797009600,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 7,
+     "profile_id": 5,
+     "at": 1797009660,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 8,
+     "profile_id": 6,
+     "at": 1797009720,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    },
+    {
+     "id": 3,
+     "name": "Fine",
+     "created": 1797009480,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "535cf916fa00533348aaabf7eae6e256"
+    },
+    {
+     "id": 4,
+     "name": "No range",
+     "created": 1797009540,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "5dd805bb909411257feb75552d4328c6"
+    },
+    {
+     "id": 5,
+     "name": "Words",
+     "created": 1797009600,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "c41b2018b7ab90bf91a028e4b75c9603"
+    },
+    {
+     "id": 6,
+     "name": "Visits",
+     "created": 1797009660,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "bc980cae1b42bd49248823c358e60da1"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 8
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 6
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 5
+    },
+    {
+     "name": "series",
+     "seq": 7
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/6/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "1 visit so far",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Health records file",
+    "under": "1 visit",
+    "import": 8
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/6/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [],
+   "week_said": null,
+   "now": [],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "rows": {
+   "memberships": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 5,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 6,
+     "role": "owner"
+    },
+    {
+     "user_id": 1,
+     "profile_id": 7,
+     "role": "owner"
+    }
+   ],
+   "news_seen": [
+    {
+     "user_id": 1,
+     "profile_id": 1,
+     "import_id": 3,
+     "at": 1797009360
+    },
+    {
+     "user_id": 1,
+     "profile_id": 2,
+     "import_id": 0,
+     "at": 1797009420
+    },
+    {
+     "user_id": 1,
+     "profile_id": 3,
+     "import_id": 0,
+     "at": 1797009480
+    },
+    {
+     "user_id": 1,
+     "profile_id": 4,
+     "import_id": 0,
+     "at": 1797009540
+    },
+    {
+     "user_id": 1,
+     "profile_id": 5,
+     "import_id": 0,
+     "at": 1797009600
+    },
+    {
+     "user_id": 1,
+     "profile_id": 6,
+     "import_id": 0,
+     "at": 1797009660
+    },
+    {
+     "user_id": 1,
+     "profile_id": 7,
+     "import_id": 0,
+     "at": 1797009720
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    },
+    {
+     "id": 3,
+     "name": "Fine",
+     "created": 1797009480,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "535cf916fa00533348aaabf7eae6e256"
+    },
+    {
+     "id": 4,
+     "name": "No range",
+     "created": 1797009540,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "5dd805bb909411257feb75552d4328c6"
+    },
+    {
+     "id": 5,
+     "name": "Words",
+     "created": 1797009600,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "c41b2018b7ab90bf91a028e4b75c9603"
+    },
+    {
+     "id": 6,
+     "name": "Visits",
+     "created": 1797009660,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "bc980cae1b42bd49248823c358e60da1"
+    },
+    {
+     "id": 7,
+     "name": "New",
+     "created": 1797009720,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 0,
+     "settings_seeded": 0,
+     "uid": "e76d80794f5f75dcd1699d721419fd68"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 8
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 7
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 5
+    },
+    {
+     "name": "series",
+     "seq": 7
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:23:00Z"
+ },
+ {
+  "rows": {
+   "imports": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "at": 1797008460,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "at": 1797008520,
+     "origin": "upload",
+     "format": "csv-labs",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "at": 1797008640,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {
+      "upcoming": [
+       {
+        "t": "2026-12-18T09:30:00",
+        "title": "Annual physical",
+        "who": "Dr. Avery Lin"
+       }
+      ]
+     },
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 4,
+     "profile_id": 2,
+     "at": 1797009480,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 5,
+     "profile_id": 3,
+     "at": 1797009540,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 6,
+     "profile_id": 4,
+     "at": 1797009600,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 7,
+     "profile_id": 5,
+     "at": 1797009660,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 8,
+     "profile_id": 6,
+     "at": 1797009720,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    },
+    {
+     "id": 9,
+     "profile_id": 7,
+     "at": 1797009780,
+     "origin": "upload",
+     "format": "fhir",
+     "meta": {},
+     "synced": null,
+     "connection_id": null,
+     "note": null,
+     "name": null,
+     "created_by": null
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008400,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 13,
+     "settings_seeded": 0,
+     "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+    },
+    {
+     "id": 2,
+     "name": "Ada",
+     "created": 1797009420,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "d68560b1bbdf6f9e1f6bd8723d1b60ea"
+    },
+    {
+     "id": 3,
+     "name": "Fine",
+     "created": 1797009480,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "535cf916fa00533348aaabf7eae6e256"
+    },
+    {
+     "id": 4,
+     "name": "No range",
+     "created": 1797009540,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "5dd805bb909411257feb75552d4328c6"
+    },
+    {
+     "id": 5,
+     "name": "Words",
+     "created": 1797009600,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "c41b2018b7ab90bf91a028e4b75c9603"
+    },
+    {
+     "id": 6,
+     "name": "Visits",
+     "created": 1797009660,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "bc980cae1b42bd49248823c358e60da1"
+    },
+    {
+     "id": 7,
+     "name": "New",
+     "created": 1797009720,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 1,
+     "settings_seeded": 0,
+     "uid": "e76d80794f5f75dcd1699d721419fd68"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 9
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 7
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 0
+    },
+    {
+     "name": "jobs",
+     "seq": 0
+    },
+    {
+     "name": "events",
+     "seq": 5
+    },
+    {
+     "name": "series",
+     "seq": 7
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 3
+    },
+    {
+     "name": "med_doses",
+     "seq": 4
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/7/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "No lab results yet",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [],
+    "any_time": [],
+    "week_said": null,
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": null,
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/7/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [],
+   "any_time": [],
+   "week_said": null,
+   "now": [],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ }
+]

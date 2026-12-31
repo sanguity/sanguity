@@ -1,0 +1,427 @@
+{
+ "page": {
+  "source": "FHIR import",
+  "upcoming": [
+   {
+    "t": "2099-01-15T10:00:00-06:00",
+    "title": "Follow-up visit",
+    "who": "Dr. Casey Rivera",
+    "where": "Maple Grove Clinic",
+    "dx": "",
+    "procs": [],
+    "key": "fhir:Encounter/enc-3"
+   }
+  ],
+  "problems": [
+   {
+    "name": "Hyperlipidemia",
+    "type": "Diagnosis",
+    "date": "2024-11-20",
+    "status": "Active",
+    "src": "Dr. Casey Rivera",
+    "key": "fhir:Condition/cond-1",
+    "code": "55822004",
+    "system": "SNOMED CT"
+   },
+   {
+    "name": "Pneumonia",
+    "type": "Diagnosis",
+    "date": "2025-06-10",
+    "status": "Resolved",
+    "src": "",
+    "key": "fhir:Condition/cond-2"
+   }
+  ],
+  "outOfPocket": {
+   "payments": []
+  },
+  "milestones": [],
+  "clinicWeights": [
+   [
+    "2025-03-04T09:35:00-06:00",
+    176.4,
+    "FHIR"
+   ]
+  ],
+  "imports": {
+   "1": {
+    "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "origin": "upload",
+    "format": "fhir",
+    "at": 1794744000,
+    "synced": null
+   }
+  },
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-04T09:30:00-06:00",
+    "k": "visit",
+    "title": "Office visit",
+    "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic",
+    "end": "2025-03-04T10:00:00-06:00",
+    "key": "fhir:Encounter/enc-1",
+    "imp": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "labitem",
+    "title": "CBC WITH DIFFERENTIAL",
+    "sub": "Dr. Casey Rivera \u00b7 Final \u00b7 Maple Grove Clinic",
+    "abn": 2,
+    "hidden": 1,
+    "key": "fhir:DiagnosticReport/dr-cbc",
+    "imp": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "labitem",
+    "title": "Lab results",
+    "sub": "Final",
+    "abn": 1,
+    "hidden": 1,
+    "key": "fhir:labitem:2025-03-04",
+    "imp": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-04T09:45:00-06:00",
+    "k": "lab",
+    "title": "4 lab results",
+    "sub": "CBC WITH DIFFERENTIAL, Lab results",
+    "abn": 3,
+    "key": "fhir:labday:2025-03-04",
+    "imp": 1
+   },
+   {
+    "id": 5,
+    "t": "2025-03-04T10:05:00-06:00",
+    "k": "med",
+    "title": "Atorvastatin 20 mg tablet",
+    "sub": "Take 1 tablet by mouth daily \u00b7 Active",
+    "key": "fhir:MedicationRequest/med-1",
+    "imp": 1
+   },
+   {
+    "id": 6,
+    "t": "2025-06-10T21:40:00-05:00",
+    "k": "stay",
+    "title": "Hospital stay \u00b7 Riverside General Hospital",
+    "sub": "Riverside General Hospital, 4 West \u00b7 3 nights",
+    "end": "2025-06-13T14:10:00-05:00",
+    "key": "fhir:Encounter/enc-2",
+    "imp": 1
+   },
+   {
+    "id": 7,
+    "t": "2025-06-11T08:00:00-05:00",
+    "k": "imaging",
+    "title": "XR chest 2 views",
+    "sub": "Final",
+    "key": "fhir:DiagnosticReport/dr-xr",
+    "imp": 1
+   },
+   {
+    "id": 8,
+    "t": "2025-06-11T08:00:00-05:00",
+    "k": "document",
+    "title": "XR chest 2 views",
+    "sub": "PDF",
+    "key": "fhir:DiagnosticReport/dr-xr#presentedForm/1",
+    "imp": 1,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 9,
+    "t": "2025-06-13T15:00:00-05:00",
+    "k": "document",
+    "title": "Discharge summary",
+    "sub": "PDF",
+    "key": "fhir:DocumentReference/doc-1",
+    "imp": 1,
+    "doc": {
+     "kind": "other",
+     "tags": []
+    }
+   },
+   {
+    "id": 10,
+    "t": "2025-10-01T12:00:00",
+    "k": "immunization",
+    "title": "Influenza vaccine",
+    "sub": "",
+    "key": "fhir:Immunization/imm-1",
+    "imp": 1
+   }
+  ],
+  "details": {
+   "4": {
+    "type": "labday",
+    "ids": [
+     2,
+     3
+    ]
+   },
+   "10": {
+    "type": "immunization",
+    "partial": true
+   }
+  },
+  "labs": [
+   {
+    "name": "Blood pressure, diastolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "loinc": "8462-4",
+    "key": "loinc:8462-4",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-03-04T09:35:00-06:00",
+      82,
+      null,
+      null,
+      "",
+      "82",
+      "FHIR"
+     ]
+    ],
+    "uk": "mmhg"
+   },
+   {
+    "name": "Blood pressure, systolic",
+    "unit": "mmHg",
+    "panel": "Vitals",
+    "n": 1,
+    "loinc": "8480-6",
+    "key": "loinc:8480-6",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-03-04T09:35:00-06:00",
+      128,
+      null,
+      null,
+      "",
+      "128",
+      "FHIR"
+     ]
+    ],
+    "uk": "mmhg"
+   },
+   {
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC WITH DIFFERENTIAL",
+    "n": 1,
+    "loinc": "718-7",
+    "key": "loinc:718-7",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-03-04T09:45:00-06:00",
+      12.1,
+      13.5,
+      17.5,
+      "L",
+      "12.1",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "g/dl",
+    "conv": {
+     "si": [
+      "g/L",
+      10.0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "LDL Cholesterol",
+    "unit": "mg/dL",
+    "panel": "Lipids",
+    "n": 1,
+    "loinc": "13457-7",
+    "key": "loinc:13457-7",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-03-04T09:45:00-06:00",
+      162,
+      null,
+      130,
+      "H",
+      "162",
+      "FHIR",
+      "<"
+     ]
+    ],
+    "uk": "mg/dl"
+   },
+   {
+    "name": "Platelet Count",
+    "unit": "10*3/uL",
+    "panel": "CBC WITH DIFFERENTIAL",
+    "n": 1,
+    "loinc": "777-3",
+    "key": "loinc:777-3",
+    "txt": [],
+    "imp": 1,
+    "pts": [
+     [
+      "2025-03-04T09:45:00-06:00",
+      455,
+      150,
+      400,
+      "H",
+      "455",
+      "Maple Grove Clinic"
+     ]
+    ],
+    "uk": "k/ul"
+   },
+   {
+    "name": "Color of Urine",
+    "unit": "",
+    "panel": "",
+    "n": 0,
+    "loinc": "5778-6",
+    "key": "loinc:5778-6",
+    "txt": [
+     [
+      "2025-03-04T09:50:00-06:00",
+      "Yellow"
+     ]
+    ],
+    "imp": 1,
+    "pts": [],
+    "uk": ""
+   }
+  ],
+  "costs": [],
+  "medications": [
+   {
+    "name": "Atorvastatin 20 mg tablet",
+    "key": "atorvastatin",
+    "rxnorm": [],
+    "spans": [
+     {
+      "from": "2025-03-04",
+      "to": null,
+      "open": true,
+      "stopped": false,
+      "dose": "Take 1 tablet by mouth daily",
+      "title": "Atorvastatin 20 mg tablet",
+      "status": "Active",
+      "prescriber": "Dr. Casey Rivera",
+      "sources": [
+       "Dr. Casey Rivera"
+      ],
+      "ids": [
+       5
+      ],
+      "rxnorm": null
+     }
+    ],
+    "changes": [],
+    "fills": [],
+    "start": "2025-03-04",
+    "stop": null
+   }
+  ],
+  "labNames": {
+   "LDL Cholesterol": "LDL cholesterol",
+   "Platelet Count": "Platelets"
+  },
+  "unitConv": {
+   "lb": {
+    "kg": [
+     "kg",
+     0.45359237,
+     0
+    ]
+   }
+  }
+ },
+ "details": {
+  "details": {
+   "1": {
+    "type": "visit",
+    "who": "Dr. Casey Rivera",
+    "where": "Maple Grove Clinic, Suite 200",
+    "dx": "Annual physical",
+    "procs": [],
+    "src": "Maple Grove Clinic",
+    "note": ""
+   }
+  }
+ },
+ "documents": {
+  "rev": "1.1794744000",
+  "docs": [
+   {
+    "doc": "4HnRuYc3bwe8uBKH_cjAOA",
+    "events": [
+     9
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "pdf",
+    "pages": null,
+    "text": "off",
+    "size": 102,
+    "delete": "import",
+    "links": [
+     {
+      "h": "381e9a3d0e9e7d8795ad0bc8e69a96f4",
+      "type": "event",
+      "id": 9,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   },
+   {
+    "doc": "ShRs8NmKmOHPmZZh-We9rw",
+    "events": [
+     8
+    ],
+    "kind": "other",
+    "cat": {
+     "kind": "other",
+     "tags": []
+    },
+    "ext": "pdf",
+    "pages": null,
+    "text": "off",
+    "size": 102,
+    "delete": "import",
+    "links": [
+     {
+      "h": "869be24d42e7eef022954982e9dbd28a",
+      "type": "event",
+      "id": 8,
+      "from": "import"
+     }
+    ],
+    "reading": true
+   }
+  ],
+  "ties": "by id"
+ },
+ "journal": null
+}

@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Kalium",
+    "4,1",
+    "10",
+    "5.1"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    ">200",
+    "",
+    "100"
+   ],
+   [
+    "11-Jan-02 8:15 PM",
+    "Platelet Count",
+    "4",
+    "10",
+    "17,5"
+   ],
+   [
+    "Feb 12, 2003",
+    "Zorb",
+    "4",
+    "10",
+    "17,5"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

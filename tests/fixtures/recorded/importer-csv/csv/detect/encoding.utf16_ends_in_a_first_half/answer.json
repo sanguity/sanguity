@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "UnicodeDecodeError",
+  "'utf-16-le' codec can't decode bytes in position 4-5: unexpected end of data"
+ ]
+}

@@ -1,0 +1,602 @@
+{
+ "steps": [
+  {
+   "step": "day 2",
+   "at": 1793606400.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "doses",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a dose is due for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793606400:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "day 3",
+   "at": 1793692800.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "doses",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a dose is due for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793606400:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400,
+     "who": "recorder"
+    },
+    {
+     "id": 2,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793692800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793693100,
+     "created": 1793692800,
+     "sent": 1793692800,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "ended: by the second upload",
+   "at": 1793696400.0,
+   "given": [],
+   "returned": null,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793606400:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400,
+     "who": "recorder"
+    },
+    {
+     "id": 2,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793692800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793693100,
+     "created": 1793692800,
+     "sent": 1793692800,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": [],
+   "line": {
+    "id": 1,
+    "med": "resumol",
+    "name": "Resumol 10 mg tablet",
+    "times": [
+     "08:00"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-10-01",
+    "until": null,
+    "tz": "UTC",
+    "asneeded": false,
+    "dose": null,
+    "answered": {
+     "latest": "2026-09-01",
+     "taken": [
+      {
+       "strength": "10mg",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793491200,
+    "changed": null,
+    "changed_by": null,
+    "rev": "c58fc93ce95e13d53fd9"
+   },
+   "medication": {
+    "current": true,
+    "stop": null,
+    "ended": "2026-11-03",
+    "ended_by": [
+     {
+      "day": "2026-11-03",
+      "record": "2026-11-03",
+      "strength": "20mg"
+     }
+    ],
+    "later": true
+   }
+  },
+  {
+   "step": "day 4",
+   "at": 1793779200.0,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793606400:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400,
+     "who": "recorder"
+    },
+    {
+     "id": 2,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793692800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793693100,
+     "created": 1793692800,
+     "sent": 1793692800,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "day 5",
+   "at": 1793865600.0,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793606400:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400,
+     "who": "recorder"
+    },
+    {
+     "id": 2,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793692800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793693100,
+     "created": 1793692800,
+     "sent": 1793692800,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "day 6",
+   "at": 1793952000.0,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793606400:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400,
+     "who": "recorder"
+    },
+    {
+     "id": 2,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793692800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793693100,
+     "created": 1793692800,
+     "sent": 1793692800,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "day 7",
+   "at": 1794038400.0,
+   "given": [],
+   "returned": 0,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793606400:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400,
+     "who": "recorder"
+    },
+    {
+     "id": 2,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793692800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793693100,
+     "created": 1793692800,
+     "sent": 1793692800,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "resumed: turned on",
+   "at": 1794121200.0,
+   "given": [],
+   "returned": null,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793606400:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400,
+     "who": "recorder"
+    },
+    {
+     "id": 2,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793692800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793693100,
+     "created": 1793692800,
+     "sent": 1793692800,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": [],
+   "line": {
+    "id": 1,
+    "med": "resumol",
+    "name": "Resumol 10 mg tablet",
+    "times": [
+     "08:00"
+    ],
+    "amounts": [
+     {
+      "amount": 1.0,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-10-01",
+    "until": null,
+    "tz": "UTC",
+    "asneeded": false,
+    "dose": null,
+    "resumed": [
+     [
+      "2026-11-03",
+      "2026-11-08"
+     ]
+    ],
+    "answered": {
+     "latest": "2026-11-03",
+     "taken": [
+      {
+       "strength": "10mg",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    },
+    "on": true,
+    "paused": false,
+    "by": "recorder",
+    "at": 1793491200,
+    "changed": 1794121200,
+    "changed_by": "recorder",
+    "rev": "bf464250c26ca5843f8f"
+   },
+   "medication": {
+    "current": true,
+    "stop": null,
+    "ended": "2026-11-03",
+    "ended_by": [
+     {
+      "day": "2026-11-03",
+      "record": "2026-11-03",
+      "strength": "20mg"
+     }
+    ],
+    "later": true
+   }
+  },
+  {
+   "step": "day 8",
+   "at": 1794124800.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "doses",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a dose is due for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793606400:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400,
+     "who": "recorder"
+    },
+    {
+     "id": 2,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793692800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793693100,
+     "created": 1793692800,
+     "sent": 1793692800,
+     "who": "recorder"
+    },
+    {
+     "id": 3,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1794124800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794125100,
+     "created": 1794124800,
+     "sent": 1794124800,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  },
+  {
+   "step": "day 9",
+   "at": 1794211200.0,
+   "given": [
+    {
+     "to": "recorder",
+     "kind": "doses",
+     "name": "Fictional",
+     "med": null,
+     "words": "Sanguity: a dose is due for Fictional",
+     "answer": "sent"
+    }
+   ],
+   "returned": 1,
+   "rows": [
+    {
+     "id": 1,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793606400:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793606700,
+     "created": 1793606400,
+     "sent": 1793606400,
+     "who": "recorder"
+    },
+    {
+     "id": 2,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1793692800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1793693100,
+     "created": 1793692800,
+     "sent": 1793692800,
+     "who": "recorder"
+    },
+    {
+     "id": 3,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1794124800:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794125100,
+     "created": 1794124800,
+     "sent": 1794124800,
+     "who": "recorder"
+    },
+    {
+     "id": 4,
+     "user_id": 1,
+     "profile_id": 1,
+     "kind": "doses",
+     "key": "doses:1:1794211200:1",
+     "state": "sent",
+     "tries": 1,
+     "next_at": 1794211500,
+     "created": 1794211200,
+     "sent": 1794211200,
+     "who": "recorder"
+    }
+   ],
+   "optins": {
+    "recorder": 1
+   },
+   "activity": []
+  }
+ ],
+ "days": [
+  {
+   "day": "2026-11-02",
+   "made": 1
+  },
+  {
+   "day": "2026-11-03",
+   "made": 1
+  },
+  {
+   "day": "2026-11-04",
+   "made": 0
+  },
+  {
+   "day": "2026-11-05",
+   "made": 0
+  },
+  {
+   "day": "2026-11-06",
+   "made": 0
+  },
+  {
+   "day": "2026-11-07",
+   "made": 0
+  },
+  {
+   "day": "2026-11-08",
+   "made": 1
+  },
+  {
+   "day": "2026-11-09",
+   "made": 1
+  }
+ ]
+}

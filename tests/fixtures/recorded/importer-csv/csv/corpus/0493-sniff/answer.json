@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "Aug 27, 2000",
+    "Hemoglobin",
+    "4",
+    "",
+    "normal"
+   ],
+   [
+    "11.07.2001 14h30",
+    "HGB",
+    "4,1",
+    "normal",
+    "normal"
+   ],
+   [
+    "11.07.2001 14h30",
+    "HGB",
+    "4,1",
+    "normal",
+    "normal"
+   ],
+   [
+    "200203280830",
+    "Zorb",
+    "140",
+    "normal",
+    "normal"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ]
+  ],
+  "guess": {}
+ }
+}

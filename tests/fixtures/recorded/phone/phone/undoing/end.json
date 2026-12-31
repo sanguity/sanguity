@@ -1,0 +1,797 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008460,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008520,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 1,
+     "files": 2,
+     "bytes": 290
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008580,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "med": 1,
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 1,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797008640,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "reminder.add",
+     "times": 1
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 5,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "undo",
+    "detail": {
+     "import": 1,
+     "origin": "upload",
+     "importer": "sanguity",
+     "label": "Sanguity export",
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "med": 1,
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "uploads": [
+      1
+     ]
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 6,
+    "at": 1797008760,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "create",
+    "detail": null,
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 7,
+    "at": 1797008820,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 2,
+     "files": 2,
+     "bytes": 286
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 8,
+    "at": 1797008880,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "visit": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "job": 2,
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 9,
+    "at": 1797008940,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "upload",
+    "detail": {
+     "upload": 3,
+     "files": 2,
+     "bytes": 295
+    },
+    "ip": null,
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 10,
+    "at": 1797009000,
+    "profile_id": 2,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "import",
+    "detail": {
+     "importer": "sanguity",
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 0,
+      "results": 0,
+      "documents": 0,
+      "changed": 1
+     },
+     "job": 3,
+     "skipped": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "results": 0,
+      "other": 0
+     },
+     "kept": 0
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "events": {
+  "new": [
+   {
+    "id": 3,
+    "profile_id": 2,
+    "import_id": 2,
+    "body": {
+     "t": "2026-01-05T10:00:00",
+     "k": "visit",
+     "title": "Office visit, amended",
+     "key": "fict:visit:1",
+     "ver": {
+      "of": "2026-01-06"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": 0,
+    "key_hash": "1f7e3127bdff8789b5d0b31c81a96498"
+   },
+   {
+    "id": 4,
+    "profile_id": 2,
+    "import_id": 2,
+    "body": {
+     "t": "2026-01-06T10:00:00",
+     "k": "visit",
+     "title": "Eye exam",
+     "key": "fict:visit:2",
+     "ver": {
+      "of": "2026-01-06"
+     }
+    },
+    "detail": null,
+    "cost": null,
+    "cost_seq": null,
+    "key_hash": "4fb88475f835b313db367cce2c1fa962"
+   }
+  ]
+ },
+ "import_undos": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "import_id": 1,
+    "at": 1797008700,
+    "by_id": 1,
+    "by_name": "phone",
+    "entry": {
+     "id": 1,
+     "name": null,
+     "at": 1797008580,
+     "origin": "upload",
+     "format": "sanguity",
+     "label": "Sanguity export",
+     "removal": false,
+     "by": "phone",
+     "job": 1,
+     "upload": 1,
+     "files": [
+      "README.txt",
+      "data.json"
+     ],
+     "file_count": 2,
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "med": 1,
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-01-05",
+      "to": "2026-10-01"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "note": "\u201cFictipril 5 mg\u201d isn't among your medications any more. The schedule you made for it stays, but its reminders have stopped.",
+     "notes": [
+      {
+       "open": true,
+       "said": "\u201cFictipril 5 mg\u201d isn't among your medications any more. The schedule you made for it stays, but its reminders have stopped.",
+       "read": false
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "imports": {
+  "new": [
+   {
+    "id": 2,
+    "profile_id": 2,
+    "at": 1797008880,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "at": 1797009000,
+    "origin": "upload",
+    "format": "sanguity",
+    "meta": {},
+    "synced": null,
+    "connection_id": null,
+    "note": {
+     "brought": {},
+     "made": {},
+     "used": {},
+     "replaced": [],
+     "removed": [],
+     "moved": {},
+     "of": {
+      "rows": {},
+      "sets": []
+     },
+     "stopped": [],
+     "named": {}
+    },
+    "name": null,
+    "created_by": null
+   }
+  ]
+ },
+ "jobs": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "med": 1,
+       "visit": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-01-05",
+      "to": "2026-10-01"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": null,
+    "created": 1797008520,
+    "started": 1797008520,
+    "finished": 1797008580,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 2,
+    "profile_id": 2,
+    "upload_id": 2,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 2,
+      "kinds": {
+       "visit": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-01-05",
+      "to": "2026-01-06"
+     },
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {},
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 2,
+    "created": 1797008820,
+    "started": 1797008820,
+    "finished": 1797008880,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "upload_id": 3,
+    "created_by": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "sanguity",
+    "message": null,
+    "warnings": [],
+    "summary": {
+     "counts": {
+      "events": 0,
+      "kinds": {},
+      "series": 0,
+      "results": 0,
+      "documents": 0,
+      "changed": 1
+     },
+     "range": null,
+     "title": "Sanguity-export.zip",
+     "phone": {},
+     "skipped": {
+      "events": 1,
+      "kinds": {
+       "visit": 1
+      },
+      "results": 0,
+      "other": 0
+     },
+     "held_by": {
+      "2": {
+       "records": 2
+      }
+     },
+     "about": [],
+     "lab_names": {
+      "matched": 0,
+      "remembered": 0
+     }
+    },
+    "import_id": 3,
+    "created": 1797008940,
+    "started": 1797008940,
+    "finished": 1797009000,
+    "confirmed_by": 1,
+    "keep": null,
+    "labs": null,
+    "same": null,
+    "aside": null,
+    "units": null
+   }
+  ]
+ },
+ "med_reminders": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "body": {
+     "med": "fictipril",
+     "name": "Fictipril 5 mg",
+     "times": [
+      "08:00"
+     ],
+     "amounts": [
+      {
+       "amount": 1.0,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-11",
+     "until": null,
+     "asneeded": false,
+     "dose": null,
+     "tz": "America/Chicago",
+     "answered": {
+      "latest": "2026-10-01",
+      "taken": [
+       {
+        "strength": "5mg",
+        "stopped": null,
+        "end": null
+       }
+      ]
+     }
+    },
+    "remind": 1,
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008640,
+    "changed_by": null,
+    "changed_name": null,
+    "changed": null,
+    "paused": 0
+   }
+  ]
+ },
+ "memberships": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "role": "owner"
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "role": "owner"
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008460"
+   }
+  ]
+ },
+ "news_seen": {
+  "new": [
+   {
+    "user_id": 1,
+    "profile_id": 1,
+    "import_id": 0,
+    "at": 1797008460
+   },
+   {
+    "user_id": 1,
+    "profile_id": 2,
+    "import_id": 0,
+    "at": 1797008760
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Stays",
+    "created": 1797008460,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 3,
+    "settings_seeded": 0,
+    "uid": "c5f34d66a88d0b20d425e8fde37c9611"
+   },
+   {
+    "id": 2,
+    "name": "Unread",
+    "created": 1797008760,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 3,
+    "settings_seeded": 0,
+    "uid": "d22130c94dc9fb12fd25a20651a5a05f"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "imports",
+    "seq": 3
+   },
+   {
+    "name": "profiles",
+    "seq": 2
+   },
+   {
+    "name": "uploads",
+    "seq": 3
+   },
+   {
+    "name": "jobs",
+    "seq": 3
+   },
+   {
+    "name": "events",
+    "seq": 4
+   },
+   {
+    "name": "med_reminders",
+    "seq": 1
+   }
+  ],
+  "gone": [
+   {
+    "name": "imports",
+    "seq": 0
+   },
+   {
+    "name": "profiles",
+    "seq": 0
+   },
+   {
+    "name": "uploads",
+    "seq": 0
+   },
+   {
+    "name": "jobs",
+    "seq": 0
+   },
+   {
+    "name": "events",
+    "seq": 0
+   },
+   {
+    "name": "med_reminders",
+    "seq": 0
+   }
+  ]
+ },
+ "sync_changes": {
+  "new": [
+   {
+    "id": 1,
+    "import_id": 3,
+    "event_id": 3,
+    "meta_import": null,
+    "previous": "<unopened>"
+   }
+  ]
+ },
+ "uploads": {
+  "new": [
+   {
+    "id": 1,
+    "profile_id": 1,
+    "created": 1797008520,
+    "created_by": 1,
+    "state": "discarded",
+    "files": 2,
+    "bytes": 290,
+    "manifest": null,
+    "put_back": 0
+   },
+   {
+    "id": 2,
+    "profile_id": 2,
+    "created": 1797008820,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 286,
+    "manifest": [
+     {
+      "f": "d4e17e5b7b756be49d4b37455795fef0",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "2eb89c71b99eefd37a5eacafbea7b592",
+      "p": "data.json",
+      "n": 269,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   },
+   {
+    "id": 3,
+    "profile_id": 2,
+    "created": 1797008940,
+    "created_by": 1,
+    "state": "ready",
+    "files": 2,
+    "bytes": 295,
+    "manifest": [
+     {
+      "f": "b4ab4ff14afdc8f43e324abb14483ad7",
+      "p": "README.txt",
+      "n": 17,
+      "z": "Sanguity-export.zip"
+     },
+     {
+      "f": "fd2cda4d9b9e3a55dc7bd5c4f552564b",
+      "p": "data.json",
+      "n": 278,
+      "z": "Sanguity-export.zip"
+     }
+    ],
+    "put_back": 0
+   }
+  ]
+ },
+ "files": [
+  {
+   "path": "profiles/2/uploads/2/d4e17e5b7b756be49d4b37455795fef0",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/2/uploads/2/2eb89c71b99eefd37a5eacafbea7b592",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 1, \"t\": \"2026-01-05T10:00:00\", \"k\": \"visit\", \"title\": \"Office visit\", \"key\": \"fict:visit:1\"}, {\"id\": 2, \"t\": \"2026-01-06T10:00:00\", \"k\": \"visit\", \"title\": \"Eye exam\", \"key\": \"fict:visit:2\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  },
+  {
+   "path": "profiles/2/uploads/3/b4ab4ff14afdc8f43e324abb14483ad7",
+   "sealed": true,
+   "text": "Sanguity export:\n"
+  },
+  {
+   "path": "profiles/2/uploads/3/fd2cda4d9b9e3a55dc7bd5c4f552564b",
+   "sealed": true,
+   "text": "{\"events\": [{\"id\": 1, \"t\": \"2026-01-05T10:00:00\", \"k\": \"visit\", \"title\": \"Office visit, amended\", \"key\": \"fict:visit:1\"}, {\"id\": 2, \"t\": \"2026-01-06T10:00:00\", \"k\": \"visit\", \"title\": \"Eye exam\", \"key\": \"fict:visit:2\"}], \"details\": {}, \"labs\": [], \"costs\": [], \"corrections\": {}}"
+  }
+ ],
+ "folders": [],
+ "temporary": []
+}

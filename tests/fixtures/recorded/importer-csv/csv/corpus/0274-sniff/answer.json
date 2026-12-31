@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-06-13",
+    "HGB",
+    "5.2 mg/dL",
+    "mg/dL",
+    "normal"
+   ],
+   [
+    "2001-10-28",
+    "",
+    "<5",
+    "ng/mL",
+    "a, b; c"
+   ],
+   [
+    "28.06.2002 14h30",
+    "HGB",
+    "4",
+    "x10E3/uL",
+    ""
+   ],
+   [
+    "20030812",
+    "Hemoglobin",
+    "",
+    "pg",
+    ""
+   ],
+   [
+    "2004-09-01",
+    "Sodium",
+    "<5",
+    "%",
+    "xxxxx"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

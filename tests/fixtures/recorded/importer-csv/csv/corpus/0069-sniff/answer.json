@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "20000111",
+    "Creatinine",
+    "5.2 mg/dL",
+    "10",
+    "17,5"
+   ],
+   [
+    "200104040830",
+    "Creatinine",
+    "1O.2",
+    "10",
+    "100"
+   ],
+   [
+    "200104040830",
+    "Creatinine",
+    "1O.2",
+    "10",
+    "100"
+   ],
+   [
+    "9-28-2002",
+    "HGB",
+    "5.2 mg/dL",
+    "10",
+    ""
+   ],
+   [
+    "2003-03-13",
+    "Platelet Count",
+    "1O.2",
+    "3,5",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

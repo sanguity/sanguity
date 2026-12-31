@@ -1,0 +1,494 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "bcbs",
+    "counts": {
+     "events": 5,
+     "kinds": {
+      "claim": 4,
+      "rx": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-04-11T12:00:00",
+    "k": "claim",
+    "title": "Office visit, established patient",
+    "sub": "Dr. Avery Lin \u00b7 Blue Cross Blue Shield",
+    "key": "bcbs:BC2026041100071",
+    "ver": {
+     "of": "2026-08-20"
+    }
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Blue Cross Blue Shield",
+    "kind": "Medical",
+    "provider": "Dr. Avery Lin",
+    "claimId": "BC2026041100071",
+    "billed": 310.0,
+    "paid": 188.62,
+    "owe": 35.0,
+    "status": "Processed",
+    "lines": [
+     {
+      "date": "2026-04-11",
+      "desc": "Office visit, established patient",
+      "code": "99213",
+      "billed": 310.0,
+      "denied": []
+     }
+    ],
+    "visit": {
+     "date": "2026-04-11",
+     "provider": "Dr. Avery Lin"
+    }
+   },
+   "cost": {
+    "id": 1,
+    "d": "2026-04-11",
+    "ins": "Blue Cross Blue Shield",
+    "billed": 310.0,
+    "paid": 188.62,
+    "owe": 35.0,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Doctor visits",
+    "prov": "Dr. Avery Lin",
+    "title": "Office visit, established patient"
+   },
+   "cost_seq": 0,
+   "key_hash": "cbe48822a88df41b01883c3cc578ea5d"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-19T12:00:00",
+    "k": "claim",
+    "title": "Ct scan",
+    "sub": "Maple Grove Medical Center \u00b7 Blue Cross Blue Shield",
+    "key": "bcbs:BC2026051900188",
+    "ver": {
+     "of": "2026-08-20"
+    }
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Blue Cross Blue Shield",
+    "kind": "Medical",
+    "provider": "Maple Grove Medical Center",
+    "claimId": "BC2026051900188",
+    "billed": 4875.2,
+    "paid": 2210.04,
+    "owe": 300.0,
+    "status": "Processed",
+    "lines": [
+     {
+      "date": "2026-05-19",
+      "desc": "Ct scan",
+      "code": "00350",
+      "billed": 3400.0,
+      "denied": []
+     },
+     {
+      "date": "2026-05-19",
+      "desc": "Pharmacy",
+      "code": "00250",
+      "billed": 1475.2,
+      "denied": []
+     }
+    ],
+    "visit": {
+     "date": "2026-05-19",
+     "provider": "Maple Grove Medical Center",
+     "facility": true
+    }
+   },
+   "cost": {
+    "id": 2,
+    "d": "2026-05-19",
+    "ins": "Blue Cross Blue Shield",
+    "billed": 4875.2,
+    "paid": 2210.04,
+    "owe": 300.0,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Hospital outpatient (facility)",
+    "prov": "Maple Grove Medical Center",
+    "title": "Ct scan"
+   },
+   "cost_seq": 1,
+   "key_hash": "0f07fa2d0449c0306216e9a4de87f138"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-06-24T12:00:00",
+    "k": "claim",
+    "title": "Therapeutic exercises",
+    "sub": "Harbor Physical Therapy \u00b7 Blue Cross Blue Shield \u00b7 denied",
+    "abn": 1,
+    "key": "bcbs:BC2026062400302",
+    "ver": {
+     "of": "2026-08-20"
+    }
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Blue Cross Blue Shield",
+    "kind": "Medical",
+    "provider": "Harbor Physical Therapy",
+    "claimId": "BC2026062400302",
+    "billed": 640.0,
+    "paid": 0.0,
+    "owe": 0.0,
+    "status": "DENIED",
+    "lines": [
+     {
+      "date": "2026-06-24",
+      "desc": "Therapeutic exercises",
+      "code": "97110",
+      "billed": 420.0,
+      "denied": [
+       "Visit limit reached for the plan year"
+      ]
+     },
+     {
+      "date": "2026-06-24",
+      "desc": "Gait training",
+      "code": "97116",
+      "billed": 220.0,
+      "denied": [
+       "Visit limit reached for the plan year"
+      ]
+     }
+    ],
+    "visit": {
+     "date": "2026-06-24",
+     "provider": "Harbor Physical Therapy"
+    }
+   },
+   "cost": {
+    "id": 3,
+    "d": "2026-06-24",
+    "ins": "Blue Cross Blue Shield",
+    "billed": 640.0,
+    "paid": 0.0,
+    "owe": 0.0,
+    "status": "DENIED",
+    "kind": "medical",
+    "cat": "Physical therapy",
+    "prov": "Harbor Physical Therapy",
+    "title": "Therapeutic exercises"
+   },
+   "cost_seq": 2,
+   "key_hash": "8cafc18074ef27d090cf08e73987f4c0"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-07-14T12:00:00",
+    "k": "rx",
+    "title": "Metformin Hcl Er 500 Mg Tablet",
+    "sub": "Pharmacy fill \u00b7 Blue Cross Blue Shield",
+    "key": "bcbs:BC2026071400415",
+    "ver": {
+     "of": "2026-08-20"
+    }
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Blue Cross Blue Shield",
+    "kind": "Pharmacy",
+    "drug": "METFORMIN HCL ER 500 MG TABLET",
+    "billed": 22.4,
+    "paid": 17.4,
+    "owe": 5.0,
+    "status": "Paid",
+    "visit": {
+     "date": "2026-07-14"
+    }
+   },
+   "cost": {
+    "id": 4,
+    "d": "2026-07-14",
+    "ins": "Blue Cross Blue Shield",
+    "billed": 22.4,
+    "paid": 17.4,
+    "owe": 5.0,
+    "status": "Paid",
+    "kind": "pharmacy",
+    "cat": "Pharmacy",
+    "prov": "",
+    "title": "Metformin Hcl Er 500 Mg Tablet"
+   },
+   "cost_seq": 3,
+   "key_hash": "d2d08d50214571e5fb201931a7df1796"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-08-20T12:00:00",
+    "k": "claim",
+    "title": "Biopsy of skin, single lesion",
+    "sub": "Northfield Surgical Group \u00b7 Blue Cross Blue Shield",
+    "key": "bcbs:BC2026082000529",
+    "ver": {
+     "of": "2026-08-20"
+    }
+   },
+   "detail": {
+    "type": "claim",
+    "insurer": "Blue Cross Blue Shield",
+    "kind": "Medical",
+    "provider": "Northfield Surgical Group",
+    "claimId": "BC2026082000529",
+    "billed": 1260.0,
+    "paid": 1008.0,
+    "owe": 252.0,
+    "status": "Processed",
+    "lines": [
+     {
+      "date": "2026-08-20",
+      "desc": "Biopsy of skin, single lesion",
+      "code": "11102",
+      "billed": 1260.0,
+      "denied": []
+     }
+    ],
+    "visit": {
+     "date": "2026-08-20",
+     "provider": "Northfield Surgical Group"
+    }
+   },
+   "cost": {
+    "id": 5,
+    "d": "2026-08-20",
+    "ins": "Blue Cross Blue Shield",
+    "billed": 1260.0,
+    "paid": 1008.0,
+    "owe": 252.0,
+    "status": "Processed",
+    "kind": "medical",
+    "cat": "Procedures",
+    "prov": "Northfield Surgical Group",
+    "title": "Biopsy of skin, single lesion"
+   },
+   "cost_seq": 4,
+   "key_hash": "91a72844e62dde6273c03cb6a4b291a1"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "bcbs",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "bcbs",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 5,
+     "kinds": {
+      "claim": 4,
+      "rx": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2026-04-11",
+     "to": "2026-08-20"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [],
+ "same_results": [],
+ "series": [],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 2464,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "claims.json",
+     "n": 2464
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "ewogImRldGFpbHMiOiB7CiAgIkMtMjAwMSI6IHsiY2xhaW1JZCI6ICJCQzIwMjYwNDExMDAwNzEiLCAiY2xhaW1UeXBlIjogIlByb2Zlc3Npb25hbCIsICJzZXJ2aWNlRnJvbURhdGUiOiAiMjAyNi0wNC0xMVQwMDowMDowMCIsCiAgICJjbGFpbVN0YXR1cyI6ICJQcm9jZXNzZWQiLCAiaXNDbGFpbURlbmllZCI6IGZhbHNlLAogICAiYmlsbGVkQ2hhcmdlQW1vdW50IjogMzEwLjAsICJiY2JzbmVQYWlkQW1vdW50IjogMTg4LjYyLCAibWVtYmVyUGF5YWJsZUFtb3VudCI6IDM1LjAsCiAgICJyZW5kZXJpbmdQcm92aWRlciI6IHsiZnVsbE5hbWUiOiAiRFIuIEFWRVJZIExJTiJ9LAogICAic2VydmljZUxpbmVzIjogW3sic2VydmljZVRpdGxlIjogIk9GRklDRSBWSVNJVCwgRVNUQUJMSVNIRUQgUEFUSUVOVCIsICJwcm9jZWR1cmVDb2RlIjogIjk5MjEzIiwgImJpbGxlZENoYXJnZUFtb3VudCI6IDMxMC4wfV19LAogICJDLTIwMDIiOiB7ImNsYWltSWQiOiAiQkMyMDI2MDUxOTAwMTg4IiwgImNsYWltVHlwZSI6ICJJbnN0aXR1dGlvbmFsIiwgInNlcnZpY2VGcm9tRGF0ZSI6ICIyMDI2LTA1LTE5VDAwOjAwOjAwIiwKICAgImNsYWltU3RhdHVzIjogIlByb2Nlc3NlZCIsICJpc0NsYWltRGVuaWVkIjogZmFsc2UsCiAgICJiaWxsZWRDaGFyZ2VBbW91bnQiOiAiNDg3NS4yMCIsICJiY2JzbmVQYWlkQW1vdW50IjogIjIyMTAuMDQiLCAibWVtYmVyUGF5YWJsZUFtb3VudCI6ICIzMDAuMDAiLAogICAicmVuZGVyaW5nUHJvdmlkZXIiOiB7ImZ1bGxOYW1lIjogIk1BUExFIEdST1ZFIE1FRElDQUwgQ0VOVEVSIn0sCiAgICJzZXJ2aWNlTGluZXMiOiBbeyJzZXJ2aWNlVGl0bGUiOiAiQ1QgU0NBTiIsICJwcm9jZWR1cmVDb2RlIjogIjAwMzUwIiwgImJpbGxlZENoYXJnZUFtb3VudCI6ICIzNDAwLjAwIn0sCiAgICAgICAgICAgICAgICAgICAgeyJzZXJ2aWNlRGVzY3JpcHRpb24iOiAiUEhBUk1BQ1kiLCAicHJvY2VkdXJlQ29kZSI6ICIwMDI1MCIsICJiaWxsZWRDaGFyZ2VBbW91bnQiOiAiMTQ3NS4yMCJ9XX0sCiAgIkMtMjAwMyI6IHsiY2xhaW1JZCI6ICJCQzIwMjYwNjI0MDAzMDIiLCAiY2xhaW1UeXBlIjogIlByb2Zlc3Npb25hbCIsICJzZXJ2aWNlRnJvbURhdGUiOiAiMjAyNi0wNi0yNFQwMDowMDowMCIsCiAgICJjbGFpbVN0YXR1cyI6ICJGaW5hbGl6ZWQiLCAiaXNDbGFpbURlbmllZCI6IHRydWUsCiAgICJiaWxsZWRDaGFyZ2VBbW91bnQiOiA2NDAuMCwgImJjYnNuZVBhaWRBbW91bnQiOiAwLCAibWVtYmVyUGF5YWJsZUFtb3VudCI6IDAsCiAgICJyZW5kZXJpbmdQcm92aWRlciI6IHsiZnVsbE5hbWUiOiAiSEFSQk9SIFBIWVNJQ0FMIFRIRVJBUFkifSwKICAgInNlcnZpY2VMaW5lcyI6IFt7InNlcnZpY2VUaXRsZSI6ICJUSEVSQVBFVVRJQyBFWEVSQ0lTRVMiLCAicHJvY2VkdXJlQ29kZSI6ICI5NzExMCIsICJiaWxsZWRDaGFyZ2VBbW91bnQiOiA0MjAuMCwKICAgICAgICAgICAgICAgICAgICAgImRlbmllZFJlYXNvbnMiOiBbIlZpc2l0IGxpbWl0IHJlYWNoZWQgZm9yIHRoZSBwbGFuIHllYXIiXX0sCiAgICAgICAgICAgICAgICAgICAgeyJzZXJ2aWNlVGl0bGUiOiAiR0FJVCBUUkFJTklORyIsICJwcm9jZWR1cmVDb2RlIjogIjk3MTE2IiwgImJpbGxlZENoYXJnZUFtb3VudCI6IDIyMC4wLAogICAgICAgICAgICAgICAgICAgICAiZGVuaWVkUmVhc29ucyI6IFsiVmlzaXQgbGltaXQgcmVhY2hlZCBmb3IgdGhlIHBsYW4geWVhciJdfV19LAogICJDLTIwMDQiOiB7ImNsYWltSWQiOiAiQkMyMDI2MDcxNDAwNDE1IiwgImNsYWltVHlwZSI6ICJQaGFybWFjeSIsICJzZXJ2aWNlRnJvbURhdGUiOiAiMjAyNi0wNy0xNFQwMDowMDowMCIsCiAgICJjbGFpbVN0YXR1cyI6ICJQYWlkIiwgImRydWdOYW1lIjogIk1FVEZPUk1JTiBIQ0wgRVIgNTAwIE1HIFRBQkxFVCIsCiAgICJiaWxsZWRDaGFyZ2VBbW91bnQiOiAyMi40LCAiYmNic25lUGFpZEFtb3VudCI6IDE3LjQsICJtZW1iZXJQYXlhYmxlQW1vdW50IjogNS4wfSwKICAiQy0yMDA1IjogeyJjbGFpbUlkIjogIkJDMjAyNjA4MjAwMDUyOSIsICJjbGFpbVR5cGUiOiAiUHJvZmVzc2lvbmFsIiwgInNlcnZpY2VGcm9tRGF0ZSI6ICIyMDI2LTA4LTIwVDAwOjAwOjAwIiwKICAgImNsYWltU3RhdHVzIjogIlByb2Nlc3NlZCIsICJpc0NsYWltRGVuaWVkIjogZmFsc2UsCiAgICJiaWxsZWRDaGFyZ2VBbW91bnQiOiAxMjYwLjAsICJiY2JzbmVQYWlkQW1vdW50IjogMTAwOC4wLCAibWVtYmVyUGF5YWJsZUFtb3VudCI6IDI1Mi4wLAogICAicmVuZGVyaW5nUHJvdmlkZXIiOiB7ImZ1bGxOYW1lIjogIk5PUlRIRklFTEQgU1VSR0lDQUwgR1JPVVAifSwKICAgInNlcnZpY2VMaW5lcyI6IFt7InNlcnZpY2VEZXNjcmlwdGlvbiI6ICJCaW9wc3kgb2Ygc2tpbiwgc2luZ2xlIGxlc2lvbiIsICJwcm9jZWR1cmVDb2RlIjogIjExMTAyIiwgImJpbGxlZENoYXJnZUFtb3VudCI6IDEyNjAuMH1dfQogfQp9Cg=="
+   }
+  }
+ ]
+}

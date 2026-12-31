@@ -1,0 +1,163 @@
+{
+ "activity": {
+  "new": [
+   {
+    "id": 1,
+    "at": 1797008700,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "taking.stop"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 2,
+    "at": 1797008760,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "taking.back"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 3,
+    "at": 1797008880,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "taking.stop"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   },
+   {
+    "id": 4,
+    "at": 1797009000,
+    "profile_id": 1,
+    "actor_id": 1,
+    "actor": "phone",
+    "action": "medication",
+    "detail": {
+     "change": "taking.again"
+    },
+    "ip": "?",
+    "session_id": null,
+    "item": null
+   }
+  ]
+ },
+ "med_entries": {
+  "new": [
+   {
+    "id": 2,
+    "profile_id": 1,
+    "body": {
+     "key": "metformin",
+     "stop": "2026-12-10",
+     "status": "Stopped",
+     "reason": "Upset stomach",
+     "marked": {
+      "day": "2026-12-10",
+      "at": 1797008880
+     },
+     "back": [
+      {
+       "of": "21cdddf13647b2eaf59a",
+       "was": {},
+       "n": 0,
+       "rest": []
+      },
+      {
+       "of": "84af77cebac62bfff898",
+       "was": {
+        "stop": "2026-12-10",
+        "reason": "Upset stomach",
+        "status": "Stopped",
+        "marked": {
+         "day": "2026-12-10",
+         "at": 1797008880
+        }
+       },
+       "n": 0,
+       "rest": []
+      }
+     ],
+     "again": [
+      {
+       "from": "2026-12-11",
+       "to": "",
+       "reason": ""
+      }
+     ]
+    },
+    "created_by": 1,
+    "created_name": "phone",
+    "created": 1797008880,
+    "changed_by": 1,
+    "changed_name": "phone",
+    "changed": 1797009000
+   }
+  ]
+ },
+ "meta": {
+  "new": [
+   {
+    "k": "activity_pruned",
+    "sealed": false,
+    "v": "1797008700"
+   }
+  ]
+ },
+ "profiles": {
+  "new": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 13,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ],
+  "gone": [
+   {
+    "id": 1,
+    "name": "Ben",
+    "created": 1797008400,
+    "linked_build": 0,
+    "build_mtime": null,
+    "watch_file": null,
+    "records_rev": 6,
+    "settings_seeded": 0,
+    "uid": "1ea169252fdd7bc8ccb61a028fc636df"
+   }
+  ]
+ },
+ "sqlite_sequence": {
+  "new": [
+   {
+    "name": "med_entries",
+    "seq": 2
+   }
+  ]
+ },
+ "files": [],
+ "folders": [],
+ "temporary": []
+}

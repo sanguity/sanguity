@@ -1,0 +1,17 @@
+{
+ "importer": "csv",
+ "files": [
+  "a.csv",
+  "b.tsv",
+  "c.TXT",
+  "d.md"
+ ],
+ "call": "refusal",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "phone"
+}

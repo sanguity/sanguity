@@ -1,0 +1,57 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "04.12.2000 08:30",
+    "Platelet Count",
+    "negativ",
+    "mIU/L",
+    "a, b; c"
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "2002-02-04",
+    "Kalium",
+    "12 H",
+    "\u03bcg/L",
+    "a, b; c"
+   ],
+   [
+    "4/27/2003",
+    "Hemoglobin",
+    "12 H",
+    "mL/min/1.73 m2",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

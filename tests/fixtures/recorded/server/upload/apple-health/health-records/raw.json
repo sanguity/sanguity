@@ -1,0 +1,231 @@
+{
+ "source": "FHIR import",
+ "upcoming": [],
+ "problems": [
+  {
+   "name": "Allergy: Sulfa drugs (Rash)",
+   "type": "Allergy",
+   "date": "2025-05-20",
+   "status": "Active",
+   "src": "",
+   "substance": "Sulfa drugs",
+   "reactions": [
+    "Rash"
+   ],
+   "key": "fhir:AllergyIntolerance/fict-allergy-5",
+   "ver": {
+    "of": "2025-06-02T08:00:00-07:00"
+   }
+  },
+  {
+   "name": "Prediabetes",
+   "type": "Diagnosis",
+   "date": "2025-05-20",
+   "status": "Active",
+   "src": "",
+   "key": "fhir:Condition/fict-cond-3",
+   "ver": {
+    "of": "2025-06-02T08:00:00-07:00"
+   }
+  }
+ ],
+ "outOfPocket": {
+  "payments": []
+ },
+ "milestones": [],
+ "clinicWeights": [],
+ "imports": {
+  "1": {
+   "label": "Apple Health (export.xml)",
+   "origin": "upload",
+   "format": "apple-health",
+   "at": 1794744000,
+   "synced": null
+  }
+ },
+ "events": [
+  {
+   "id": 1,
+   "t": "2024-10-08T14:00:00-07:00",
+   "k": "immunization",
+   "title": "COVID-19 vaccine, updated formula",
+   "sub": "Lakeside Community Pharmacy",
+   "key": "fhir:Immunization/fict-imm-6",
+   "ver": {
+    "of": "2025-06-02T08:00:00-07:00"
+   },
+   "imp": 1
+  },
+  {
+   "id": 2,
+   "t": "2025-03-11T09:00:00-07:00",
+   "k": "procedure",
+   "title": "Colonoscopy",
+   "sub": "",
+   "end": "2025-03-11T09:40:00-07:00",
+   "key": "fhir:Procedure/fict-proc-7",
+   "ver": {
+    "of": "2025-06-02T08:00:00-07:00"
+   },
+   "imp": 1
+  },
+  {
+   "id": 3,
+   "t": "2025-05-20T08:15:00-07:00",
+   "k": "labitem",
+   "title": "Lab results",
+   "sub": "Final",
+   "abn": 1,
+   "hidden": 1,
+   "key": "fhir:labitem:2025-05-20",
+   "imp": 1
+  },
+  {
+   "id": 4,
+   "t": "2025-05-20T08:15:00-07:00",
+   "k": "lab",
+   "title": "1 lab result",
+   "sub": "Lab results",
+   "abn": 1,
+   "key": "fhir:labday:2025-05-20",
+   "imp": 1
+  },
+  {
+   "id": 5,
+   "t": "2025-05-21T12:00:00",
+   "k": "med",
+   "title": "Metformin 500 mg tablet",
+   "sub": "Take 1 tablet by mouth daily with breakfast \u00b7 Active",
+   "key": "fhir:MedicationRequest/fict-med-4",
+   "ver": {
+    "of": "2025-06-02T08:00:00-07:00"
+   },
+   "imp": 1
+  }
+ ],
+ "details": {
+  "1": {
+   "type": "immunization",
+   "vaccine": "COVID-19 vaccine, updated formula",
+   "amount": "0.5 mL",
+   "lot": "FICT-LOT-7781",
+   "performer": "Lakeside Community Pharmacy",
+   "status": "Completed",
+   "src": "Lakeside Community Pharmacy"
+  },
+  "2": {
+   "type": "result",
+   "order": "Colonoscopy",
+   "name": "Colonoscopy",
+   "collected": "2025-03-11 09:00",
+   "resulted": "2025-03-11",
+   "provider": null,
+   "status": "Completed",
+   "lab": null,
+   "dx": [],
+   "rows": [],
+   "report": [
+    [
+     "Reason",
+     "Screening",
+     0
+    ],
+    [
+     "Outcome",
+     "Normal",
+     0
+    ],
+    [
+     "Notes",
+     "No polyps found.",
+     0
+    ]
+   ],
+   "comments": []
+  },
+  "3": {
+   "type": "result",
+   "order": "Lab results",
+   "name": "Lab results",
+   "collected": "2025-05-20 08:15",
+   "resulted": "2025-05-20",
+   "provider": "",
+   "status": "Final",
+   "specimen": "",
+   "lab": "",
+   "dx": [],
+   "rows": [
+    [
+     "Glucose",
+     "104",
+     "mg/dL",
+     "70 - 99",
+     "H"
+    ]
+   ],
+   "keys": [
+    "fhir:Observation/fict-obs-1"
+   ],
+   "report": [],
+   "comments": []
+  },
+  "4": {
+   "type": "labday",
+   "ids": [
+    3
+   ]
+  },
+  "5": {
+   "type": "med",
+   "instructions": "Take 1 tablet by mouth daily with breakfast",
+   "status": "Active",
+   "src": "Dr. Morgan Ellery",
+   "prescriber": "Dr. Morgan Ellery"
+  }
+ },
+ "labs": [
+  {
+   "name": "Glucose, Blood",
+   "unit": "mg/dL",
+   "panel": "",
+   "n": 1,
+   "loinc": "2345-7",
+   "key": "loinc:2345-7",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-05-20T08:15:00-07:00",
+     104,
+     70,
+     99,
+     "H",
+     "104",
+     "FHIR"
+    ]
+   ]
+  },
+  {
+   "name": "Heart rate (clinic)",
+   "unit": "bpm",
+   "panel": "Vitals",
+   "n": 1,
+   "loinc": "8867-4",
+   "key": "loinc:8867-4",
+   "txt": [],
+   "imp": 1,
+   "pts": [
+    [
+     "2025-05-20T08:05:00-07:00",
+     68,
+     null,
+     null,
+     "",
+     "68",
+     "FHIR"
+    ]
+   ]
+  }
+ ],
+ "costs": []
+}

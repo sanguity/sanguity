@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-09-01",
+    "8.15",
+    "HGB",
+    "12 H",
+    "K/uL",
+    "",
+    "17",
+    "5",
+    "L",
+    "Urinalysis",
+    "Northfield Lab (made up)"
+   ],
+   [
+    "200308010830",
+    "14h30",
+    "Hemoglobin",
+    "1O.2",
+    "fL",
+    "",
+    "100",
+    "?",
+    "CMP",
+    "",
+    ""
+   ],
+   [
+    "2006-08-11 14:05+01:00",
+    "8:30 PM",
+    "Creatinine",
+    "1O.2",
+    "x10E3/uL",
+    "10",
+    "5.1",
+    "A",
+    "CMP + UA",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "2006-08-11 14:05+01:00",
+    "8:30 PM",
+    "Creatinine",
+    "1O.2",
+    "x10E3/uL",
+    "10",
+    "5.1",
+    "A",
+    "CMP + UA",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "2007-08-28",
+    "12:00 a.m.",
+    "",
+    "12 H",
+    "%",
+    "10",
+    "",
+    "L",
+    "Urinalysis",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

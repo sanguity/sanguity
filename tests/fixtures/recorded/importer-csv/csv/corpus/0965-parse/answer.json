@@ -1,0 +1,934 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2000-06-28T20:15:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "CBC \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:39a61c598c4e3cc4",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2000-06-28T20:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "csv:labday:2000-06-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2001-05-13T00:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "5",
+    "key": "csv:h:031efc47e58b85c3",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2001-05-13T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "5",
+    "key": "csv:labday:2001-05-13",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2002-02-01T23:59:59",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "Lipid panel",
+    "key": "csv:h:f568157ea2ef0508",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2002-02-01T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2002-02-01",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2003-04-28T07:05:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "CMP \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:b58cc05d8c23d0b9",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2003-04-28T07:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP",
+    "key": "csv:labday:2003-04-28",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2004-01-04T23:59:59",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Urinalysis",
+    "key": "csv:h:86dcd3f9cd8a3e7b",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2004-01-04T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Urinalysis",
+    "key": "csv:labday:2004-01-04",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2005-07-28T00:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Thyroid \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:2049ead5efcb9085",
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2005-07-28T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2005-07-28",
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2008-02-13T20:30:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "CBC",
+    "key": "csv:h:459619e09a65a9b9",
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2008-02-13T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "csv:labday:2008-02-13",
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2010-08-28T08:30:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Thyroid",
+    "key": "csv:h:e985eb3fafafde5b",
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2010-08-28T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Creatinine",
+    "key": "csv:labday:2010-08-28",
+    "src": "CSV"
+   },
+   {
+    "id": 17,
+    "t": "2011-12-10T08:15:00",
+    "k": "labitem",
+    "title": "HGB",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d6f48e0d5f355848",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 18,
+    "t": "2011-12-10T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "HGB",
+    "key": "csv:labday:2011-12-10",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 19,
+    "t": "2012-01-16T08:30:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Thyroid \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:86c753cfc8d26d75",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 20,
+    "t": "2012-01-16T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Thyroid",
+    "key": "csv:labday:2012-01-16",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 21,
+    "t": "2013-11-13T07:05:00",
+    "k": "labitem",
+    "title": "Kalium",
+    "sub": "CMP + UA",
+    "key": "csv:h:b3e565d0681fdb76",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 22,
+    "t": "2013-11-13T07:05:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP + UA",
+    "key": "csv:labday:2013-11-13",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 23,
+    "t": "2015-07-04T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Lipid panel",
+    "key": "csv:h:1046b65a2697731c",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 24,
+    "t": "2015-07-04T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2015-07-04",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 25,
+    "t": "2018-09-13T23:59:59",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "CMP",
+    "key": "csv:h:4828912d9e611316",
+    "hidden": 1
+   },
+   {
+    "id": 26,
+    "t": "2018-09-13T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP",
+    "key": "csv:labday:2018-09-13",
+    "src": "CSV"
+   },
+   {
+    "id": 27,
+    "t": "2019-01-08T00:00:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "Lipid panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:4931506a42919616",
+    "hidden": 1
+   },
+   {
+    "id": 28,
+    "t": "2019-01-08T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2019-01-08",
+    "src": "CSV"
+   },
+   {
+    "id": 29,
+    "t": "2021-09-04T00:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Lipid panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:a0c0bcd6a604033d",
+    "hidden": 1
+   },
+   {
+    "id": 30,
+    "t": "2021-09-04T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Lipid panel",
+    "key": "csv:labday:2021-09-04",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "CBC",
+    "name": "Glucose",
+    "collected": "2000-06-28 20:15",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "12 H",
+      "mL/min/1.73 m2",
+      "",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "5",
+    "name": "Sodium",
+    "collected": "2001-05-13 00:00",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "7.0",
+      "\u03bcg/L",
+      "3 - 5",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Kalium",
+    "collected": "2002-02-01 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "negativ",
+      "pg",
+      ">=3.5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "CMP",
+    "name": "Zorb",
+    "collected": "2003-04-28 07:05",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "12 H",
+      "fL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "Urinalysis",
+    "name": "Glucose",
+    "collected": "2004-01-04 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "1O.2",
+      "x10^3/uL",
+      ">=10",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Zorb",
+    "collected": "2005-07-28 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "0,500",
+      "mm/hr",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "CBC",
+    "name": "Hemoglobin",
+    "collected": "2008-02-13 20:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "0,500",
+      "",
+      ">=10",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2010-08-28 08:30",
+    "lab": "Thyroid",
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "1O.2",
+      "mL/min/1.73 m2",
+      "10 - 17",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "17": {
+    "type": "result",
+    "order": "HGB",
+    "name": "HGB",
+    "collected": "2011-12-10 08:15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "HGB",
+      "4",
+      "ng/mL",
+      "10 - 5.1",
+      "HH"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "19": {
+    "type": "result",
+    "order": "Thyroid",
+    "name": "Zorb",
+    "collected": "2012-01-16 08:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "4.1",
+      "ng/mL",
+      "3.5 - 100",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "20": {
+    "type": "labday",
+    "ids": [
+     19
+    ]
+   },
+   "21": {
+    "type": "result",
+    "order": "CMP + UA",
+    "name": "Kalium",
+    "collected": "2013-11-13 07:05",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Kalium",
+      "4",
+      "x10^3/uL",
+      "3.5 - 100",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "22": {
+    "type": "labday",
+    "ids": [
+     21
+    ]
+   },
+   "23": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Glucose",
+    "collected": "2015-07-04",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "4,1",
+      "\u00b5mol/L",
+      "10 - 100",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "24": {
+    "type": "labday",
+    "ids": [
+     23
+    ]
+   },
+   "25": {
+    "type": "result",
+    "order": "CMP",
+    "name": "Platelet Count",
+    "collected": "2018-09-13 23:59",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "negativ",
+      "fL",
+      "10 - 100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "26": {
+    "type": "labday",
+    "ids": [
+     25
+    ]
+   },
+   "27": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Hemoglobin",
+    "collected": "2019-01-08 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "7.0",
+      "pg",
+      "<=100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "28": {
+    "type": "labday",
+    "ids": [
+     27
+    ]
+   },
+   "29": {
+    "type": "result",
+    "order": "Lipid panel",
+    "name": "Sodium",
+    "collected": "2021-09-04 00:00",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "negativ",
+      "mmol/L",
+      ">=10",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "30": {
+    "type": "labday",
+    "ids": [
+     29
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7|fL",
+    "unit": "fL",
+    "panel": "CMP",
+    "n": 1,
+    "pts": [
+     [
+      "2003-04-28T07:05:00",
+      12,
+      null,
+      null,
+      "",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2008-02-13T20:30:00",
+      "0,500"
+     ]
+    ]
+   },
+   {
+    "name": "Hemoglobin (ng/ml)",
+    "key": "loinc:718-7|ng/mL",
+    "unit": "ng/mL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2011-12-10T08:15:00",
+      4,
+      10,
+      5.1,
+      "HH",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (pg)",
+    "key": "loinc:718-7|pg",
+    "unit": "pg",
+    "panel": "Lipid panel",
+    "n": 1,
+    "pts": [
+     [
+      "2019-01-08T00:00:00",
+      7.0,
+      null,
+      100,
+      "",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (umol/l)",
+    "key": "loinc:718-7|\u00b5mol/L",
+    "unit": "\u00b5mol/L",
+    "panel": "Lipid panel",
+    "n": 1,
+    "pts": [
+     [
+      "2015-07-04T12:00:00",
+      4.1,
+      10,
+      100,
+      "L",
+      "4,1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3|mL/min/1.73 m2",
+    "unit": "mL/min/1.73 m2",
+    "panel": "CBC",
+    "n": 1,
+    "pts": [
+     [
+      "2000-06-28T20:15:00",
+      12,
+      null,
+      null,
+      "H",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2002-02-01T23:59:59",
+      "negativ"
+     ],
+     [
+      "2018-09-13T23:59:59",
+      "negativ"
+     ]
+    ]
+   },
+   {
+    "name": "Potassium, Blood (ng/ml)",
+    "key": "loinc:2823-3|ng/mL",
+    "unit": "ng/mL",
+    "panel": "Thyroid",
+    "n": 1,
+    "pts": [
+     [
+      "2012-01-16T08:30:00",
+      4.1,
+      3.5,
+      100,
+      "H",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Potassium, Blood (x10^3/ul)",
+    "key": "loinc:2823-3|x10^3/uL",
+    "unit": "x10^3/uL",
+    "panel": "CMP + UA",
+    "n": 1,
+    "pts": [
+     [
+      "2013-11-13T07:05:00",
+      4,
+      3.5,
+      100,
+      "L",
+      "4",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Sodium (LOINC Urine)",
+    "key": "loinc:Urine",
+    "unit": "\u03bcg/L",
+    "panel": "5",
+    "n": 1,
+    "pts": [
+     [
+      "2001-05-13T00:00:00",
+      7.0,
+      3,
+      5,
+      "H",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine (LOINC Northfield Lab (made)",
+    "key": "loinc:Northfield Lab (made up)",
+    "unit": "mL/min/1.73 m2",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2010-08-28T08:30:00",
+      "1O.2"
+     ]
+    ]
+   },
+   {
+    "name": "Glucose (urine)",
+    "key": "csv:glucose (urine)|x10^3/uL",
+    "unit": "x10^3/uL",
+    "panel": "Urinalysis",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2004-01-04T23:59:59",
+      "1O.2"
+     ]
+    ]
+   },
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "mmol/L",
+    "panel": "Lipid panel",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2021-09-04T00:00:00",
+      "negativ"
+     ]
+    ]
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|mm/hr",
+    "unit": "mm/hr",
+    "panel": "Thyroid",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2005-07-28T00:00:00",
+      "0,500"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  {
+   "~check": "l.csv: dates like 03-04-2025 could be read either way and nothing in the file settles it, so they were read as day/month. Check the dates if that's wrong."
+  },
+  "Skipped 2 rows with no date: l.csv line 9, l.csv line 12.",
+  "Skipped 1 row with a comma in the value and no quote marks around it (\"4,1\"): l.csv line 10 ('4,1').",
+  "Skipped 1 row with no test name: l.csv line 17.",
+  "Skipped 1 row with a date that couldn't be read: l.csv line 19 ('201608010830').",
+  "5 values aren't a number, so they were kept as a text result, not charted: l.csv line 5 ('negativ'), l.csv line 7 ('1O.2'), l.csv line 13 ('1O.2'), l.csv line 21 ('negativ'), l.csv line 24 ('negativ').",
+  "2 values couldn't be read as a number, so they were kept as text, not charted: l.csv line 8 ('0,500'), l.csv line 11 ('0,500')."
+ ],
+ "dates": {
+  "l.csv": {
+   "-": {
+    "sample": "12-10-2007",
+    "items": [
+     "10 December 2007, month first",
+     "12 October 2007, day first"
+    ],
+    "n": 1,
+    "as": "day first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

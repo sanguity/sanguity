@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "12-Oct-00 8:15 PM",
+    "Zorb",
+    "1O.2",
+    "",
+    "17,5"
+   ],
+   [
+    "200105180830",
+    "",
+    "4.1",
+    "",
+    "17,5"
+   ],
+   [
+    "12/08/2002",
+    "Hemoglobin",
+    ">200",
+    "10",
+    "100"
+   ],
+   [
+    "Feb 28, 2003",
+    "Creatinine",
+    "",
+    "",
+    "17,5"
+   ],
+   [
+    "12 Apr 2004",
+    "Glucose",
+    "1O.2",
+    "",
+    "17,5"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

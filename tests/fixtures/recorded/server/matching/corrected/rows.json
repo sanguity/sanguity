@@ -1,0 +1,1257 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "sanguity",
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "letter": 1,
+      "med": 2,
+      "visit": 5
+     },
+     "series": 4,
+     "results": 4,
+     "documents": 0
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 2,
+   "at": 1794744060,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "sanguity",
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "job": 2,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0,
+    "restored": {
+     "corrections": 1,
+     "medEntries": 1,
+     "supply": 1
+    }
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 3,
+   "at": 1794744120,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "sanguity",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "job": 3,
+    "skipped": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0,
+    "restored": {
+     "corrections": 5
+    }
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  },
+  {
+   "id": 4,
+   "at": 1794744180,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "sanguity",
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "job": 4,
+    "skipped": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0,
+    "restored": {
+     "corrections": 4
+    }
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "target": "68eab8642669b11e6c8ec8cf49a3978b",
+   "target_key": "f:v3",
+   "value": {
+    "hsa": "HSA"
+   },
+   "created_by": null,
+   "at": 1700000007
+  }
+ ],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "target": "81c0788ebc006e413d383c5f36ab1d8a",
+   "target_key": "f:v2",
+   "action": "rename",
+   "other": null,
+   "other_key": null,
+   "value": {
+    "was": {
+     "k": "visit",
+     "t": "2025-04-11T09:00:00",
+     "title": "Follow-up (fictional)"
+    },
+    "title": "Our own name"
+   },
+   "created_by": 1,
+   "at": 1794744000
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "target": "65ba781350612a6d014af43a78635f03",
+   "target_key": "f:m1",
+   "action": "rename",
+   "other": null,
+   "other_key": null,
+   "value": {
+    "was": {
+     "t": "2025-04-20",
+     "k": "med",
+     "title": "Fictionamide 10 mg tablet"
+    },
+    "title": "Otheramide 5 mg tablet"
+   },
+   "created_by": null,
+   "at": 1700000005
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "target": "39dabd196cab63b589dea4297b90e570",
+   "target_key": "f:v1",
+   "action": "hide",
+   "other": null,
+   "other_key": null,
+   "value": {
+    "was": {
+     "t": "2025-04-01T09:00:00",
+     "k": "visit",
+     "title": "Annual physical (fictional)"
+    }
+   },
+   "created_by": null,
+   "at": 1700000000
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "target": "773d2bb0bce9c81a1cda160d0efa8b86",
+   "target_key": "f:v3",
+   "action": "date",
+   "other": null,
+   "other_key": null,
+   "value": {
+    "was": {
+     "t": "2025-04-12T09:05:00",
+     "k": "visit",
+     "title": "Clinic visit (fictional)"
+    },
+    "t": "2020-01-01T09:00:00"
+   },
+   "created_by": null,
+   "at": 1700000002
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "target": "746956339baff884a6109ec283f9a930",
+   "target_key": "f:v4",
+   "action": "merge",
+   "other": "7fa8fbc98dd1dd706afb42cbd2ed62d7",
+   "other_key": "f:v5",
+   "value": {
+    "was": {
+     "t": "2025-04-13T09:00:00",
+     "k": "visit",
+     "title": "First desk (fictional)"
+    },
+    "other": {
+     "t": "2025-04-13T10:00:00",
+     "k": "visit",
+     "title": "Second desk (fictional)"
+    }
+   },
+   "created_by": null,
+   "at": 1700000003
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "target": "8b63f264e381249b40d1844527b3d7b5",
+   "target_key": "rule:fictional",
+   "action": "kind_rule",
+   "other": null,
+   "other_key": null,
+   "value": {
+    "k": "contact",
+    "from": "letter",
+    "title": "results letter (fictional)",
+    "source": "upload|sanguity",
+    "label": "Fictional",
+    "batch": "327fb3f3128c0b2b"
+   },
+   "created_by": null,
+   "at": 1700000004
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "target": "746956339baff884a6109ec283f9a930",
+   "target_key": "f:v4",
+   "action": "rename",
+   "other": null,
+   "other_key": null,
+   "value": {
+    "was": {
+     "t": "2025-04-13T09:00:00",
+     "k": "visit",
+     "title": "First desk (fictional)"
+    },
+    "title": "First desk (fictional)"
+   },
+   "created_by": null,
+   "at": 1700000008
+  }
+ ],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:v1",
+    "t": "2025-04-01T09:00:00",
+    "k": "visit",
+    "title": "Annual physical (fictional)",
+    "sub": "",
+    "ver": {
+     "of": "2025-05-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "0d8042b3b142f69b5f9cc356b10e97bd"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:v2",
+    "t": "2025-04-11T09:00:00",
+    "k": "visit",
+    "title": "Follow-up (fictional)",
+    "sub": "",
+    "ver": {
+     "of": "2025-05-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "603ea0cf2794a711e22aee54d686c9bf"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:v3",
+    "t": "2025-04-12T09:05:00",
+    "k": "visit",
+    "title": "Clinic visit (fictional)",
+    "sub": "",
+    "ver": {
+     "of": "2025-05-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "7b66a896c04eb5938175fb93f6e0e697"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:v4",
+    "t": "2025-04-13T09:00:00",
+    "k": "visit",
+    "title": "First desk (fictional)",
+    "sub": "",
+    "ver": {
+     "of": "2025-05-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "3c50fb8a3d0b41566df25acfb25222ad"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:v5",
+    "t": "2025-04-13T10:00:00",
+    "k": "visit",
+    "title": "Second desk (fictional)",
+    "sub": "",
+    "ver": {
+     "of": "2025-05-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "90224bfcb89013b37692d9acc7c3f5f2"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:l1",
+    "t": "2025-04-15T09:00:00",
+    "k": "letter",
+    "title": "Results letter (fictional)",
+    "sub": "",
+    "ver": {
+     "of": "2025-05-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "c37bf7ea19ffc8f7a0011d67a86c6fa4"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:m1",
+    "t": "2025-04-20",
+    "k": "med",
+    "title": "Fictionamide 10 mg tablet",
+    "sub": "",
+    "ver": {
+     "of": "2025-05-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "6e8cf01f060ca250d69f05295886a70b"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:m2",
+    "t": "2025-04-20",
+    "k": "med",
+    "title": "Steadyol 5 mg tablet",
+    "sub": "",
+    "ver": {
+     "of": "2025-05-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "5188afd72f14a907f077ed19c13b0a35"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 2,
+   "body": {
+    "key": "f:v9",
+    "t": "2025-07-01T09:00:00",
+    "k": "visit",
+    "title": "New visit (fictional)",
+    "sub": "",
+    "ver": {
+     "of": "2025-07-01"
+    }
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "22ba18229091d73a9e2502310203d0cd"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity",
+   "meta": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up"
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity",
+   "meta": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up"
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": {
+    "brought": {
+     "edits": {
+      "2": "1c748ea0a1a07ff2f98c7395072c5093dcd7fc0f952157e2df016870d79ad71a"
+     },
+     "med_entries": {
+      "1": "188116b746d5e90c7e5c0a4c611dab1fa325cc44b9fc155bc94c97e68a721318"
+     },
+     "med_supply": {
+      "1": "3fe8ea1a1a0da22338a01a4ba2ae04c8ad5bc8d1d8034c1cd6dffac1a3f0c53d"
+     }
+    },
+    "hung": {}
+   },
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "at": 1794744120,
+   "origin": "upload",
+   "format": "sanguity",
+   "meta": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up"
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": {
+    "brought": {
+     "edits": {
+      "3": "f3f0a840d7220158e64f3925dd41cc94424f3175115ed20bf33c408104dd62e4",
+      "4": "8ed60ef56ccbe3ac3c24ae55817c579d77715e3a7118664be7e890a18352a09f",
+      "5": "9089fcf0299590a74ad7e9c1fdd566729720b172c16e1ee7794df1a300b0044d",
+      "6": "9fd7f465a6c70a97ca505032ba5687659922e315eb565046a288c616957c07a9",
+      "7": "0da39e041cfe5b12402e84bf0f899ebf7c0edc17e9ebf879a9cdc288a92bdf1d"
+     }
+    },
+    "hung": {}
+   },
+   "name": null,
+   "created_by": null
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "at": 1794744180,
+   "origin": "upload",
+   "format": "sanguity",
+   "meta": {
+    "built": "2026-11-01T00:00:00+00:00",
+    "source": "made up"
+   },
+   "synced": null,
+   "connection_id": null,
+   "note": {
+    "brought": {
+     "same_results": {
+      "1": "8d472927c60976a3c07aaa845e57de0ad3a6b16d46634f9123c6990d9cdb2148"
+     },
+     "cost_marks": {
+      "1": "64dad45c7aa67c368ccdd42bfe5a9520a5e114f99a743240ac150b5630d8101d"
+     },
+     "labmap_changes": {
+      "1": "03f36f490cfaf06b7ea8b6012b0151a80fcd271a13aa59377c4ba002d5a60315"
+     },
+     "unit_choices": {
+      "1": "20b1ec0345d737bc60313111392029145a6bbfd7d3eee7de741dcecab3d09a39"
+     }
+    },
+    "counts": {
+     "labmap_changes": {
+      "1": 1
+     }
+    }
+   },
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "sanguity",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 8,
+     "kinds": {
+      "letter": 1,
+      "med": 2,
+      "visit": 5
+     },
+     "series": 4,
+     "results": 4,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-04-01",
+     "to": "2025-05-01"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "upload_id": 2,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "sanguity",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": {
+     "from": "2025-07-01",
+     "to": "2025-07-01"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "restored": {
+     "corrections": 1,
+     "medEntries": 1,
+     "supply": 1
+    },
+    "takes_back": 1,
+    "takes_back_meds": 2,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 2,
+   "created": 1794744060,
+   "started": 1794744060,
+   "finished": 1794744060,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "upload_id": 3,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "sanguity",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": null,
+    "skipped": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {
+     "2": {
+      "records": 1
+     }
+    },
+    "restored": {
+     "corrections": 5
+    },
+    "takes_back": 5,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 3,
+   "created": 1794744120,
+   "started": 1794744120,
+   "finished": 1794744120,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "upload_id": 4,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "sanguity",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 0,
+     "kinds": {},
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "range": null,
+    "skipped": {
+     "events": 1,
+     "kinds": {
+      "visit": 1
+     },
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {
+     "2": {
+      "records": 1
+     }
+    },
+    "restored": {
+     "corrections": 4
+    },
+    "takes_back": 4,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 4,
+   "created": 1794744180,
+   "started": 1794744180,
+   "finished": 1794744180,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "series": 1,
+   "value": {
+    "series": {
+     "2": "Hemoglobin"
+    },
+    "before": [],
+    "after": []
+   },
+   "created_by": null,
+   "at": 1794744180
+  }
+ ],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "key": "steadyol",
+    "own": false,
+    "dose": "2 tablets at night"
+   },
+   "created_by": null,
+   "created_name": "",
+   "created": 6,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  }
+ ],
+ "med_reminders": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "med": "fictionamide",
+    "name": "Fictionamide 10 mg tablet",
+    "times": [
+     "08:00"
+    ],
+    "amounts": [
+     {
+      "amount": null,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-10-01",
+    "until": null,
+    "asneeded": false,
+    "dose": null,
+    "tz": "UTC",
+    "answered": {
+     "latest": "2025-04-20",
+     "taken": [
+      {
+       "strength": "10mg",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    }
+   },
+   "remind": 1,
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744000,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null,
+   "paused": 0
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "body": {
+    "med": "steadyol",
+    "name": "Steadyol 5 mg tablet",
+    "times": [
+     "08:00"
+    ],
+    "amounts": [
+     {
+      "amount": null,
+      "unit": "tablet"
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-10-01",
+    "until": null,
+    "asneeded": false,
+    "dose": null,
+    "tz": "UTC",
+    "answered": {
+     "latest": "2025-04-20",
+     "taken": [
+      {
+       "strength": "5mg",
+       "stopped": null,
+       "end": null
+      }
+     ]
+    }
+   },
+   "remind": 1,
+   "created_by": 1,
+   "created_name": "recorder",
+   "created": 1794744000,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null,
+   "paused": 0
+  }
+ ],
+ "med_supply": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "body": {
+    "med": "steadyol",
+    "name": "Steadyol",
+    "usual_days": null,
+    "usual_qty": null,
+    "counts": [],
+    "lead": null,
+    "remind": false,
+    "off": true
+   },
+   "created_by": null,
+   "created_name": "",
+   "created": 7,
+   "changed_by": null,
+   "changed_name": null,
+   "changed": null
+  }
+ ],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 11,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2025-04-01T09:00:00",
+    13.5,
+    12,
+    16,
+    "",
+    "13.5"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2025-05-01T09:00:00",
+    13.1,
+    12,
+    16,
+    "",
+    "13.1"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2025-04-01T09:00:00",
+    13.5,
+    12,
+    16,
+    "",
+    "13.5"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 4,
+   "body": [
+    "2025-04-02T09:00:00",
+    13.5,
+    12,
+    16,
+    "",
+    "13.5"
+   ]
+  }
+ ],
+ "same_results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "pair": "7dbf87e5e1efb7b0e2d815972e35a79f",
+   "a_key": "pt\u001ff:hgb\u001fg/dl\u001f2025-04-01T09:00:00\u001f13.5",
+   "b_key": "pt\u001ff:hgbx\u001fg/dl\u001f2025-05-01T09:00:00\u001f13.1",
+   "same": 1,
+   "value": {},
+   "created_by": null,
+   "at": 1700000006
+  }
+ ],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:hgb",
+    "name": "Hemoglobin",
+    "unit": "g/dL",
+    "panel": "CBC",
+    "loinc": "718-7",
+    "n": 1
+   },
+   "key_hash": "01b6e6cce55dd1c7bb393d3d15864ba5"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:hgbx",
+    "name": "HGB-X",
+    "unit": "g/dL",
+    "panel": "CBC",
+    "n": 1
+   },
+   "key_hash": "097fe6cf02c9910627826d6828ed9e99"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:titer-au",
+    "name": "Fictional titer",
+    "unit": "AU/mL",
+    "panel": "CBC",
+    "n": 1
+   },
+   "key_hash": "3b9cc96a6d4eff4d3447d92318f71706"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "key": "f:titer-bau",
+    "name": "Fictional titer",
+    "unit": "BAU/mL",
+    "panel": "CBC",
+    "n": 1
+   },
+   "key_hash": "bd5f823dcb79138050d7cfa8e996222a"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "lookup": "1490190265de130ea78ebcd266260fa1",
+   "value": {
+    "test": "Fictional titer",
+    "unit": "BAU/mL",
+    "loinc": null,
+    "choice": "alias",
+    "to_unit": "AU/mL",
+    "by": null
+   },
+   "import_id": null,
+   "used": 0,
+   "created": 1700000011,
+   "created_by": null,
+   "changed": null,
+   "changed_by": null
+  }
+ ],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 1578,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "data.json",
+     "n": 1578
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "created": 1794744060,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 597,
+   "manifest": [
+    {
+     "f": "f6c1f9810d387dd45ce301e94a2599ab",
+     "p": "data.json",
+     "n": 597
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "created": 1794744120,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 1414,
+   "manifest": [
+    {
+     "f": "c790183afb5f69fb4d3226033d0141c5",
+     "p": "data.json",
+     "n": 1414
+    }
+   ],
+   "put_back": 0
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "created": 1794744180,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 707,
+   "manifest": [
+    {
+     "f": "18850bfaa7fc8635b82b2ff716ca0b9b",
+     "p": "data.json",
+     "n": 707
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogMSwgImtleSI6ICJmOnYxIiwgInQiOiAiMjAyNS0wNC0wMVQwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkFubnVhbCBwaHlzaWNhbCAoZmljdGlvbmFsKSIsICJzdWIiOiAiIn0sIHsiaWQiOiAyLCAia2V5IjogImY6djIiLCAidCI6ICIyMDI1LTA0LTExVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRm9sbG93LXVwIChmaWN0aW9uYWwpIiwgInN1YiI6ICIifSwgeyJpZCI6IDMsICJrZXkiOiAiZjp2MyIsICJ0IjogIjIwMjUtMDQtMTJUMDk6MDU6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJDbGluaWMgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNCwgImtleSI6ICJmOnY0IiwgInQiOiAiMjAyNS0wNC0xM1QwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkZpcnN0IGRlc2sgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNSwgImtleSI6ICJmOnY1IiwgInQiOiAiMjAyNS0wNC0xM1QxMDowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIlNlY29uZCBkZXNrIChmaWN0aW9uYWwpIiwgInN1YiI6ICIifSwgeyJpZCI6IDYsICJrZXkiOiAiZjpsMSIsICJ0IjogIjIwMjUtMDQtMTVUMDk6MDA6MDAiLCAiayI6ICJsZXR0ZXIiLCAidGl0bGUiOiAiUmVzdWx0cyBsZXR0ZXIgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9LCB7ImlkIjogNywgImtleSI6ICJmOm0xIiwgInQiOiAiMjAyNS0wNC0yMCIsICJrIjogIm1lZCIsICJ0aXRsZSI6ICJGaWN0aW9uYW1pZGUgMTAgbWcgdGFibGV0IiwgInN1YiI6ICIifSwgeyJpZCI6IDgsICJrZXkiOiAiZjptMiIsICJ0IjogIjIwMjUtMDQtMjAiLCAiayI6ICJtZWQiLCAidGl0bGUiOiAiU3RlYWR5b2wgNSBtZyB0YWJsZXQiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW3sia2V5IjogImY6aGdiIiwgIm5hbWUiOiAiSGVtb2dsb2JpbiIsICJ1bml0IjogImcvZEwiLCAicGFuZWwiOiAiQ0JDIiwgInB0cyI6IFtbIjIwMjUtMDQtMDFUMDk6MDA6MDAiLCAxMy41LCAxMiwgMTYsICIiLCAiMTMuNSJdXSwgImxvaW5jIjogIjcxOC03In0sIHsia2V5IjogImY6aGdieCIsICJuYW1lIjogIkhHQi1YIiwgInVuaXQiOiAiZy9kTCIsICJwYW5lbCI6ICJDQkMiLCAicHRzIjogW1siMjAyNS0wNS0wMVQwOTowMDowMCIsIDEzLjEsIDEyLCAxNiwgIiIsICIxMy4xIl1dfSwgeyJrZXkiOiAiZjp0aXRlci1hdSIsICJuYW1lIjogIkZpY3Rpb25hbCB0aXRlciIsICJ1bml0IjogIkFVL21MIiwgInBhbmVsIjogIkNCQyIsICJwdHMiOiBbWyIyMDI1LTA0LTAxVDA5OjAwOjAwIiwgMTMuNSwgMTIsIDE2LCAiIiwgIjEzLjUiXV19LCB7ImtleSI6ICJmOnRpdGVyLWJhdSIsICJuYW1lIjogIkZpY3Rpb25hbCB0aXRlciIsICJ1bml0IjogIkJBVS9tTCIsICJwYW5lbCI6ICJDQkMiLCAicHRzIjogW1siMjAyNS0wNC0wMlQwOTowMDowMCIsIDEzLjUsIDEyLCAxNiwgIiIsICIxMy41Il1dfV19"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/2/f6c1f9810d387dd45ce301e94a2599ab",
+   "content": {
+    "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogOTAsICJrZXkiOiAiZjp2OSIsICJ0IjogIjIwMjUtMDctMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJOZXcgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW10sICJtZWRFbnRyaWVzIjogW3sia2V5IjogInN0ZWFkeW9sIiwgIm93biI6IGZhbHNlLCAiZG9zZSI6ICIyIHRhYmxldHMgYXQgbmlnaHQiLCAiYXQiOiA2fV0sICJzdXBwbHkiOiBbeyJtZWQiOiAic3RlYWR5b2wiLCAibmFtZSI6ICJTdGVhZHlvbCIsICJvZmYiOiB0cnVlLCAiYXQiOiA3fV0sICJjb3JyZWN0aW9ucyI6IHsiZWRpdHMiOiBbeyJhY3Rpb24iOiAicmVuYW1lIiwgImtleSI6ICJmOm0xIiwgInZhbHVlIjogeyJ3YXMiOiB7InQiOiAiMjAyNS0wNC0yMCIsICJrIjogIm1lZCIsICJ0aXRsZSI6ICJGaWN0aW9uYW1pZGUgMTAgbWcgdGFibGV0In0sICJ0aXRsZSI6ICJPdGhlcmFtaWRlIDUgbWcgdGFibGV0In0sICJhdCI6IDE3MDAwMDAwMDV9XX19"
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/3/c790183afb5f69fb4d3226033d0141c5",
+   "content": {
+    "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogOTAsICJrZXkiOiAiZjp2OSIsICJ0IjogIjIwMjUtMDctMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJOZXcgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW10sICJjb3JyZWN0aW9ucyI6IHsiZWRpdHMiOiBbeyJhY3Rpb24iOiAiaGlkZSIsICJrZXkiOiAiZjp2MSIsICJ2YWx1ZSI6IHsid2FzIjogeyJ0IjogIjIwMjUtMDQtMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJBbm51YWwgcGh5c2ljYWwgKGZpY3Rpb25hbCkifX0sICJhdCI6IDE3MDAwMDAwMDB9LCB7ImFjdGlvbiI6ICJyZW5hbWUiLCAia2V5IjogImY6djIiLCAidmFsdWUiOiB7IndhcyI6IHsidCI6ICIyMDI1LTA0LTExVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRm9sbG93LXVwIChmaWN0aW9uYWwpIn0sICJ0aXRsZSI6ICJOb3QgYSBmb2xsb3ctdXAifSwgImF0IjogMTcwMDAwMDAwMX0sIHsiYWN0aW9uIjogImRhdGUiLCAia2V5IjogImY6djMiLCAidmFsdWUiOiB7IndhcyI6IHsidCI6ICIyMDI1LTA0LTEyVDA5OjA1OjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiQ2xpbmljIHZpc2l0IChmaWN0aW9uYWwpIn0sICJ0IjogIjIwMjAtMDEtMDFUMDk6MDA6MDAifSwgImF0IjogMTcwMDAwMDAwMn0sIHsiYWN0aW9uIjogIm1lcmdlIiwgImtleSI6ICJmOnY0IiwgInZhbHVlIjogeyJ3YXMiOiB7InQiOiAiMjAyNS0wNC0xM1QwOTowMDowMCIsICJrIjogInZpc2l0IiwgInRpdGxlIjogIkZpcnN0IGRlc2sgKGZpY3Rpb25hbCkifSwgIm90aGVyIjogeyJ0IjogIjIwMjUtMDQtMTNUMTA6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJTZWNvbmQgZGVzayAoZmljdGlvbmFsKSJ9fSwgImF0IjogMTcwMDAwMDAwMywgIm90aGVyIjogImY6djUifSwgeyJhY3Rpb24iOiAia2luZF9ydWxlIiwgImtleSI6ICJydWxlOmZpY3Rpb25hbCIsICJ2YWx1ZSI6IHsiayI6ICJjb250YWN0IiwgImZyb20iOiAibGV0dGVyIiwgInRpdGxlIjogInJlc3VsdHMgbGV0dGVyIChmaWN0aW9uYWwpIiwgInNvdXJjZSI6ICJ1cGxvYWR8c2FuZ3VpdHkiLCAibGFiZWwiOiAiRmljdGlvbmFsIn0sICJhdCI6IDE3MDAwMDAwMDR9LCB7ImFjdGlvbiI6ICJyZW5hbWUiLCAia2V5IjogImY6djQiLCAidmFsdWUiOiB7IndhcyI6IHsidCI6ICIyMDI1LTA0LTEzVDA5OjAwOjAwIiwgImsiOiAidmlzaXQiLCAidGl0bGUiOiAiRmlyc3QgZGVzayAoZmljdGlvbmFsKSJ9LCAidGl0bGUiOiAiRmlyc3QgZGVzayAoZmljdGlvbmFsKSJ9LCAiYXQiOiAxNzAwMDAwMDA4fV19fQ=="
+   }
+  },
+  {
+   "path": "<data>/profiles/1/uploads/4/18850bfaa7fc8635b82b2ff716ca0b9b",
+   "content": {
+    "base64": "eyJidWlsdCI6ICIyMDI2LTExLTAxVDAwOjAwOjAwKzAwOjAwIiwgInNvdXJjZSI6ICJtYWRlIHVwIiwgImV2ZW50cyI6IFt7ImlkIjogOTAsICJrZXkiOiAiZjp2OSIsICJ0IjogIjIwMjUtMDctMDFUMDk6MDA6MDAiLCAiayI6ICJ2aXNpdCIsICJ0aXRsZSI6ICJOZXcgdmlzaXQgKGZpY3Rpb25hbCkiLCAic3ViIjogIiJ9XSwgImRldGFpbHMiOiB7fSwgImNvc3RzIjogW10sICJsYWJzIjogW10sICJjb3JyZWN0aW9ucyI6IHsic2FtZSI6IFt7ImEiOiAicHRcdTAwMWZmOmhnYlx1MDAxZmcvZGxcdTAwMWYyMDI1LTA0LTAxVDA5OjAwOjAwXHUwMDFmMTMuNSIsICJiIjogInB0XHUwMDFmZjpoZ2J4XHUwMDFmZy9kbFx1MDAxZjIwMjUtMDUtMDFUMDk6MDA6MDBcdTAwMWYxMy4xIiwgInNhbWUiOiB0cnVlLCAiYXQiOiAxNzAwMDAwMDA2fV0sICJtYXJrcyI6IFt7ImtleSI6ICJmOnYzIiwgInZhbHVlIjogeyJoc2EiOiAiSFNBIn0sICJhdCI6IDE3MDAwMDAwMDd9XSwgInVuaXRzIjogW3sidGVzdCI6ICJGaWN0aW9uYWwgdGl0ZXIiLCAidW5pdCI6ICJCQVUvbUwiLCAibG9pbmMiOiBudWxsLCAiY2hvaWNlIjogImFsaWFzIiwgInRvX3VuaXQiOiAiQVUvbUwiLCAiYXQiOiAxNzAwMDAwMDExfV0sICJyZWZpbGVkIjogW3sia2V5IjogImY6aGdieCIsICJuYW1lIjogIkhHQi1YIiwgInVuaXQiOiAiZy9kTCIsICJhcyI6ICJIZW1vZ2xvYmluIn1dfX0="
+   }
+  }
+ ]
+}

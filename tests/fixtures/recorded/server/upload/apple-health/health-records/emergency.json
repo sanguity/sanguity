@@ -1,0 +1,45 @@
+{
+ "suggestions": [
+  {
+   "key": "b743e4c9bb819405",
+   "section": "allergies",
+   "text": "Sulfa drugs (Rash)",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "0a3355f0af52de62",
+   "section": "medications",
+   "text": "Metformin 500 mg tablet: Take 1 tablet by mouth daily with breakfast",
+   "from": "records",
+   "new": false
+  },
+  {
+   "key": "f71e42c53e36fcc6",
+   "section": "conditions",
+   "text": "Prediabetes",
+   "from": "records",
+   "new": false
+  }
+ ],
+ "gone": [],
+ "view": {
+  "name": "Fictional",
+  "profile": "Fictional",
+  "saved": "",
+  "updated": "Card not saved yet",
+  "parts": [],
+  "qr": {
+   "on": false,
+   "lock": false,
+   "text": "",
+   "left": [],
+   "lockText": "",
+   "lockLeft": [],
+   "most": 800
+  },
+  "pdfChanged": [],
+  "pdfLines": []
+ },
+ "version": "8532d2350e581ccf10fb"
+}

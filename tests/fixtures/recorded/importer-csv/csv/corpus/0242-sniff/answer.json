@@ -1,0 +1,59 @@
+{
+ "l.csv": {
+  "headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "lookup_headers": [
+   "Dato",
+   "Pr\u00f8ve",
+   "Svar",
+   "",
+   "Merknad"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "12.09.00",
+    "Kalium",
+    "18,1 g/dL H",
+    "low",
+    "a, b; c"
+   ],
+   [
+    "2001-05-13",
+    "Sodium",
+    "1,250",
+    "abnormal",
+    "a, b; c"
+   ],
+   [
+    "2002-05-28 14:05+01:00",
+    "Glucose",
+    "negativ",
+    "H",
+    "normal"
+   ],
+   [
+    "Dato",
+    "Pr\u00f8ve",
+    "Svar",
+    "",
+    "Merknad"
+   ],
+   [
+    "Jul 4, 2004",
+    "Kalium",
+    "140",
+    "high",
+    "two lines"
+   ]
+  ],
+  "guess": {}
+ }
+}

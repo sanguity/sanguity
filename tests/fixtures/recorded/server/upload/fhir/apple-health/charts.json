@@ -1,0 +1,56 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "011de1d874c7c13815cf9464dde2",
+    "name": "Cholesterol (total)",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1726128300000,
+      "day": "2024-09-12",
+      "value": 212.0,
+      "said": "212",
+      "low": null,
+      "high": 199.0,
+      "range_said": "\u2264 199",
+      "flag": "high",
+      "place": null,
+      "source": "FHIR records (Apple Health, Blue Button, patient portals)",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "011de1d874c7c13815cf9464dde2"
+    ],
+    "recorded": "Total Cholesterol",
+    "code": "2093-3",
+    "labs": [
+     0
+    ],
+    "test": "Total Cholesterol"
+   }
+  ]
+ }
+]

@@ -1,0 +1,714 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2001-01-28T08:15:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "5 \u00b7 H",
+    "key": "csv:h:ef094cd25f9d4228",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2001-01-28T08:15:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "5",
+    "key": "csv:labday:2001-01-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 3,
+    "t": "2002-04-11T12:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "CMP + UA \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:aad0fd9f38f7de76",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2002-04-11T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CMP + UA",
+    "key": "csv:labday:2002-04-11",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2003-12-01T14:30:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "5 \u00b7 Critical High",
+    "key": "csv:h:86c798e4a9f9bd49",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2003-12-01T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "5",
+    "key": "csv:labday:2003-12-01",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2010-09-28T14:30:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "CBC",
+    "key": "csv:h:852ffedbd458ba41",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2010-09-28T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CBC",
+    "key": "csv:labday:2010-09-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2015-01-04T20:30:00",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "CSF panel \u00b7 Northfield Lab (made up)",
+    "key": "csv:h:01038a6adbcc7c8f",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2015-01-04T20:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2015-01-04",
+    "src": "CSV"
+   },
+   {
+    "id": 11,
+    "t": "2016-08-12T00:00:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "A \u00b7 Urinalysis",
+    "key": "csv:h:247043f08627fd79",
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2016-08-12T00:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "A",
+    "key": "csv:labday:2016-08-12",
+    "src": "CSV"
+   },
+   {
+    "id": 13,
+    "t": "2019-08-01T08:30:00+00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "CSF panel",
+    "key": "csv:h:b2d59d612b0a8b3f",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 14,
+    "t": "2019-08-01T08:30:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2019-08-01",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 15,
+    "t": "2020-09-28T08:30:00",
+    "k": "labitem",
+    "title": "Hemoglobin",
+    "sub": "CSF panel",
+    "key": "csv:h:ab46dbec417945f7",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 16,
+    "t": "2020-09-28T08:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "CSF panel",
+    "key": "csv:labday:2020-09-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 17,
+    "t": "2022-04-28T14:30:00",
+    "k": "labitem",
+    "title": "Sodium",
+    "sub": "Northfield Lab (made up)",
+    "key": "csv:h:4dbb46974fa6ccc7",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 18,
+    "t": "2022-04-28T14:30:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Sodium",
+    "key": "csv:labday:2022-04-28",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 19,
+    "t": "2024-10-20T23:59:59",
+    "k": "labitem",
+    "title": "CRP",
+    "sub": "5 \u00b7 Critical High",
+    "key": "csv:h:ee37019d201de7b9",
+    "abn": 1,
+    "hidden": 1
+   },
+   {
+    "id": 20,
+    "t": "2024-10-20T23:59:59",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "5",
+    "key": "csv:labday:2024-10-20",
+    "abn": 1,
+    "src": "CSV"
+   },
+   {
+    "id": 21,
+    "t": "2026-07-28T08:30:00+00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Thyroid",
+    "key": "csv:h:3f9861d2dadda9bc",
+    "hidden": 1
+   },
+   {
+    "id": 22,
+    "t": "2026-07-28T08:30:00+00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2026-07-28",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "5",
+    "name": "Creatinine",
+    "collected": "2001-01-28 08:15",
+    "lab": "H",
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "140",
+      "pg",
+      "3 - 5",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   },
+   "3": {
+    "type": "result",
+    "order": "CMP + UA",
+    "name": "Sodium",
+    "collected": "2002-04-11",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "18,1 g/dL H",
+      "g/dL",
+      ">=10",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "5",
+    "name": "Creatinine",
+    "collected": "2003-12-01 14:30",
+    "lab": "Critical High",
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      ">200",
+      "mg/dL",
+      "3 - 5",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "CBC",
+    "name": "Zorb",
+    "collected": "2010-09-28 14:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "18,1 g/dL H",
+      "x10^3/uL",
+      "10 - 100",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "CRP",
+    "collected": "2015-01-04 20:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "18,1 g/dL H",
+      "x10^3/uL",
+      "10 - 100",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "labday",
+    "ids": [
+     9
+    ]
+   },
+   "11": {
+    "type": "result",
+    "order": "A",
+    "name": "Sodium",
+    "collected": "2016-08-12 00:00",
+    "lab": "Urinalysis",
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "9 or 90",
+      "g/dL",
+      "<=17",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     11
+    ]
+   },
+   "13": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Creatinine",
+    "collected": "2019-08-01 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "12 H",
+      "x10^3/uL",
+      "<=5.1",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "14": {
+    "type": "labday",
+    "ids": [
+     13
+    ]
+   },
+   "15": {
+    "type": "result",
+    "order": "CSF panel",
+    "name": "Hemoglobin",
+    "collected": "2020-09-28 08:30",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin",
+      "7.0",
+      "mL/min/1.73 m2",
+      "",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "16": {
+    "type": "labday",
+    "ids": [
+     15
+    ]
+   },
+   "17": {
+    "type": "result",
+    "order": "Sodium",
+    "name": "Sodium",
+    "collected": "2022-04-28 14:30",
+    "lab": "Northfield Lab (made up)",
+    "dx": [],
+    "rows": [
+     [
+      "Sodium",
+      "<5",
+      "%",
+      ">=10",
+      "L"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "18": {
+    "type": "labday",
+    "ids": [
+     17
+    ]
+   },
+   "19": {
+    "type": "result",
+    "order": "5",
+    "name": "CRP",
+    "collected": "2024-10-20 23:59",
+    "lab": "Critical High",
+    "dx": [],
+    "rows": [
+     [
+      "CRP",
+      "12 H",
+      "pg",
+      "3 - 5",
+      "H"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "20": {
+    "type": "labday",
+    "ids": [
+     19
+    ]
+   },
+   "21": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2026-07-28 08:30",
+    "lab": "Thyroid",
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "1O.2",
+      "x10^3/uL",
+      "3 - 5",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "22": {
+    "type": "labday",
+    "ids": [
+     21
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "CRP (LOINC CSF panel)",
+    "key": "loinc:CSF panel",
+    "unit": "pg",
+    "panel": "5",
+    "n": 1,
+    "pts": [
+     [
+      "2024-10-20T23:59:59",
+      12,
+      3,
+      5,
+      "H",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "mg/dL",
+    "panel": "5",
+    "n": 1,
+    "pts": [
+     [
+      "2003-12-01T14:30:00",
+      200,
+      3,
+      5,
+      "H",
+      ">200",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine (CSF)",
+    "key": "csv:creatinine (csf)|x10^3/uL",
+    "unit": "x10^3/uL",
+    "panel": "CSF panel",
+    "n": 1,
+    "pts": [
+     [
+      "2019-08-01T08:30:00+00:00",
+      12,
+      null,
+      5.1,
+      "H",
+      "12 H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine (LOINC Lipid panel)",
+    "key": "loinc:Lipid panel",
+    "unit": "pg",
+    "panel": "5",
+    "n": 1,
+    "pts": [
+     [
+      "2001-01-28T08:15:00",
+      140,
+      3,
+      5,
+      "H",
+      "140",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "%",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2022-04-28T14:30:00",
+      5,
+      10,
+      null,
+      "L",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Hemoglobin (CSF)",
+    "key": "csv:hemoglobin (csf)|mL/min/1.73 m2",
+    "unit": "mL/min/1.73 m2",
+    "panel": "CSF panel",
+    "n": 1,
+    "pts": [
+     [
+      "2020-09-28T08:30:00",
+      7.0,
+      null,
+      null,
+      "L",
+      "7.0",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "g/dL",
+    "panel": "CMP + UA",
+    "n": 1,
+    "pts": [
+     [
+      "2002-04-11T12:00:00",
+      18.1,
+      10,
+      null,
+      "H",
+      "18,1 g/dL H",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "x10^3/uL",
+    "panel": "",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2026-07-28T08:30:00+00:00",
+      "1O.2"
+     ]
+    ]
+   },
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "x10^3/uL",
+    "panel": "CSF panel",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2015-01-04T20:30:00",
+      "18,1 g/dL H"
+     ]
+    ]
+   },
+   {
+    "name": "Sodium (LOINC Northfield Lab (made)",
+    "key": "loinc:Northfield Lab (made up)",
+    "unit": "g/dL",
+    "panel": "A",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2016-08-12T00:00:00",
+      "9 or 90"
+     ]
+    ]
+   },
+   {
+    "name": "Zorb",
+    "key": "csv:zorb|x10^3/uL",
+    "unit": "x10^3/uL",
+    "panel": "CBC",
+    "n": 0,
+    "pts": [],
+    "txt": [
+     [
+      "2010-09-28T14:30:00",
+      "18,1 g/dL H"
+     ]
+    ]
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: 1 line above the column names wasn't read (line 1).",
+  "Left out 2 results that appeared twice (same test, date and value).",
+  "Skipped 2 rows with a comma in the value and no quote marks around it (\"4,1\"): l.csv line 3 ('1,250'), l.csv line 18 ('4,1').",
+  "Skipped 6 rows with a date that couldn't be read: l.csv line 8 ('Feb 1'), l.csv line 9 ('4-Sep-05 8:15 PM'), l.csv line 13 ('June 11'), l.csv line 22 ('23 Feb 2018'), l.csv line 30 ('31/31/2025') and 1 more.",
+  "Skipped 1 row with no date: l.csv line 10.",
+  "Skipped 6 rows repeating the column names: l.csv line 12, l.csv line 16, l.csv line 17, l.csv line 26, l.csv line 28 and 1 more.",
+  "Skipped 2 rows with no test name: l.csv line 15, l.csv line 21.",
+  "4 values aren't a number, so they were kept as a text result, not charted: l.csv line 14 ('18,1 g/dL H'), l.csv line 19 ('18,1 g/dL H'), l.csv line 20 ('9 or 90'), l.csv line 31 ('1O.2')."
+ ],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

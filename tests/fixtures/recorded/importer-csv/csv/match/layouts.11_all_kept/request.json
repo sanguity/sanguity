@@ -1,0 +1,179 @@
+{
+ "importer": "csv",
+ "files": [
+  "00.csv",
+  "01.csv",
+  "02.csv",
+  "03.csv",
+  "04.csv",
+  "05.csv",
+  "06.csv",
+  "07.csv",
+  "08.csv",
+  "09.csv",
+  "10.csv"
+ ],
+ "call": "match",
+ "mapping": null,
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": [
+  {
+   "id": 1,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 0"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 2,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 1"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 3,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 2"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 4,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 3"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 5,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 4"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 6,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 5"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 7,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 6"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 8,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 7"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 9,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 8"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 10,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 9"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  },
+  {
+   "id": 11,
+   "headers": [
+    "Date",
+    "Lab test",
+    "Number",
+    "Note 10"
+   ],
+   "columns": {
+    "0": "date",
+    "1": "test",
+    "2": "value"
+   }
+  }
+ ],
+ "reported": null,
+ "edition": "server"
+}

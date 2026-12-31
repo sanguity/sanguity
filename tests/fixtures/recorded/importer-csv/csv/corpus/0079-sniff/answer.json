@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "11.09.00",
+    "HGB",
+    "Positive",
+    "x10^3/uL",
+    "two lines"
+   ],
+   [
+    "11.09.2001 8:30 PM",
+    "Platelet Count",
+    "7.0",
+    "",
+    ""
+   ],
+   [
+    "",
+    "HGB",
+    "7.0",
+    "\u00b5mol/L",
+    ""
+   ],
+   [
+    "2003.9.27",
+    "Hemoglobin",
+    "negativ",
+    "\u00b5mol/L",
+    "two lines"
+   ],
+   [
+    "31/31/2025",
+    "Sodium",
+    "Positive",
+    "pg",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

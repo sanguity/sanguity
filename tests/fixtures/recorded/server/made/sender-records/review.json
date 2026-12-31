@@ -1,0 +1,324 @@
+{
+ "earlier": [
+  {
+   "reviews": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "upload_id": 1,
+     "state": "preview",
+     "stage": null,
+     "importer": "fhir",
+     "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+     "counts": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "samples": {
+      "events": {
+       "med": [
+        {
+         "t": "2026-09-01T12:00:00",
+         "title": "Resumol 10 mg tablet"
+        }
+       ]
+      },
+      "results": [],
+      "allergies": [],
+      "problems": [],
+      "upcoming": [],
+      "payments": [],
+      "family": []
+     },
+     "range": {
+      "from": "2026-09-01",
+      "to": "2026-09-01"
+     },
+     "total": {
+      "events": 1,
+      "kinds": {
+       "med": 1
+      },
+      "series": 0,
+      "results": 0
+     },
+     "duplicates": {
+      "events": 0,
+      "kinds": {},
+      "results": 0,
+      "other": 0,
+      "changed": {
+       "n": 0,
+       "kinds": {},
+       "items": []
+      },
+      "items": [],
+      "more": 0,
+      "copies": 0,
+      "brings": {},
+      "updates": 0,
+      "updated": [],
+      "older": []
+     },
+     "new": true,
+     "skipped": null,
+     "labs": [],
+     "lab_targets": [],
+     "lab_names": null,
+     "units": [],
+     "unit_choices": null,
+     "labs_first": false,
+     "signs": null,
+     "dates": null,
+     "choices": null,
+     "choice": null,
+     "columns": null,
+     "csv_map_used": null,
+     "csv_columns": null,
+     "possible": [],
+     "linked": null,
+     "scan": null,
+     "warnings": [],
+     "people": {
+      "text": [
+       "This upload says its records are of Robin Example, born Jan 1, 1980.",
+       "This profile has another name: Fictional."
+      ],
+      "differs": true
+     },
+     "check": [],
+     "message": null,
+     "import_id": null,
+     "created": 1793491200,
+     "started": 1793491200,
+     "finished": null,
+     "aside": null
+    }
+   ],
+   "saved": {
+    "id": 1,
+    "profile_id": 1,
+    "upload_id": 1,
+    "state": "done",
+    "stage": null,
+    "importer": "fhir",
+    "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+    "counts": {
+     "events": 1,
+     "kinds": {
+      "med": 1
+     },
+     "series": 0,
+     "results": 0,
+     "documents": 0
+    },
+    "samples": null,
+    "range": {
+     "from": "2026-09-01",
+     "to": "2026-09-01"
+    },
+    "total": null,
+    "duplicates": null,
+    "new": null,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "labs": null,
+    "lab_targets": null,
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    },
+    "units": null,
+    "unit_choices": null,
+    "labs_first": false,
+    "signs": null,
+    "dates": null,
+    "choices": null,
+    "choice": null,
+    "columns": null,
+    "csv_map_used": null,
+    "csv_columns": null,
+    "possible": [],
+    "linked": null,
+    "scan": null,
+    "warnings": [],
+    "people": null,
+    "check": [],
+    "message": null,
+    "import_id": 1,
+    "created": 1793491200,
+    "started": 1793491200,
+    "finished": 1793491200,
+    "aside": null
+   }
+  }
+ ],
+ "reviews": [
+  {
+   "id": 2,
+   "profile_id": 1,
+   "upload_id": 2,
+   "state": "preview",
+   "stage": null,
+   "importer": "fhir",
+   "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+   "counts": {
+    "events": 1,
+    "kinds": {
+     "med": 1
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "samples": {
+    "events": {
+     "med": [
+      {
+       "t": "2026-11-03T12:00:00",
+       "title": "Resumol 20 mg tablet"
+      }
+     ]
+    },
+    "results": [],
+    "allergies": [],
+    "problems": [],
+    "upcoming": [],
+    "payments": [],
+    "family": []
+   },
+   "range": {
+    "from": "2026-11-03",
+    "to": "2026-11-03"
+   },
+   "total": {
+    "events": 1,
+    "kinds": {
+     "med": 1
+    },
+    "series": 0,
+    "results": 0
+   },
+   "duplicates": {
+    "events": 0,
+    "kinds": {},
+    "results": 0,
+    "other": 0,
+    "changed": {
+     "n": 0,
+     "kinds": {},
+     "items": []
+    },
+    "items": [],
+    "more": 0,
+    "copies": 0,
+    "brings": {},
+    "updates": 0,
+    "updated": [],
+    "older": []
+   },
+   "new": true,
+   "skipped": null,
+   "labs": [],
+   "lab_targets": [],
+   "lab_names": null,
+   "units": [],
+   "unit_choices": null,
+   "labs_first": false,
+   "signs": null,
+   "dates": null,
+   "choices": null,
+   "choice": null,
+   "columns": null,
+   "csv_map_used": null,
+   "csv_columns": null,
+   "possible": [],
+   "linked": null,
+   "scan": null,
+   "warnings": [],
+   "people": {
+    "text": [
+     "This upload says its records are of Robin Example, born Jan 1, 1980.",
+     "This profile has another name: Fictional."
+    ],
+    "differs": true
+   },
+   "check": [],
+   "message": null,
+   "import_id": null,
+   "created": 1793696400,
+   "started": 1793696400,
+   "finished": null,
+   "aside": null
+  }
+ ],
+ "saved": {
+  "id": 2,
+  "profile_id": 1,
+  "upload_id": 2,
+  "state": "done",
+  "stage": null,
+  "importer": "fhir",
+  "label": "FHIR records (Apple Health, Blue Button, patient portals)",
+  "counts": {
+   "events": 1,
+   "kinds": {
+    "med": 1
+   },
+   "series": 0,
+   "results": 0,
+   "documents": 0
+  },
+  "samples": null,
+  "range": {
+   "from": "2026-11-03",
+   "to": "2026-11-03"
+  },
+  "total": null,
+  "duplicates": null,
+  "new": null,
+  "skipped": {
+   "events": 0,
+   "kinds": {},
+   "results": 0,
+   "other": 0
+  },
+  "labs": null,
+  "lab_targets": null,
+  "lab_names": {
+   "matched": 0,
+   "remembered": 0
+  },
+  "units": null,
+  "unit_choices": null,
+  "labs_first": false,
+  "signs": null,
+  "dates": null,
+  "choices": null,
+  "choice": null,
+  "columns": null,
+  "csv_map_used": null,
+  "csv_columns": null,
+  "possible": [],
+  "linked": null,
+  "scan": null,
+  "warnings": [],
+  "people": null,
+  "check": [],
+  "message": null,
+  "import_id": 2,
+  "created": 1793696400,
+  "started": 1793696400,
+  "finished": 1793696400,
+  "aside": null
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-08-01 14:05+01:00",
+    "Hemoglobin",
+    "Positive",
+    "3",
+    "5"
+   ],
+   [
+    "2001-02-28 23:59:59.5",
+    "Glucose",
+    "1O.2",
+    "",
+    "17"
+   ],
+   [
+    "May 1st 2002",
+    "CRP",
+    "9 or 90",
+    "10",
+    "5.1"
+   ],
+   [
+    "22/05/03",
+    "CRP",
+    "Positive",
+    "",
+    "100"
+   ],
+   [
+    "Aug 13th 2004",
+    "",
+    "<5",
+    "10",
+    "5.1"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

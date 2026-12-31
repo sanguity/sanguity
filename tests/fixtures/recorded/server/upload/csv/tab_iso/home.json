@@ -1,0 +1,167 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "1.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Lab results spreadsheet (CSV)",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 4,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2025-05-01",
+       "to": "2025-05-20"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 4,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2025-05-01",
+     "to": "2025-05-20"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mmol/L",
+      "t": "2025-05-20T10:05:00",
+      "day": "2025-05-20",
+      "value": "6,1",
+      "v": 6.1,
+      "flag": "H",
+      "lo": 3.9,
+      "hi": 5.5,
+      "edge": "",
+      "range": "3.9\u20135.5",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Vitamin D",
+      "unit": "ng/mL",
+      "t": "2025-05-01T09:30:00",
+      "day": "2025-05-01",
+      "value": ">150",
+      "v": 150,
+      "flag": "H",
+      "lo": 30,
+      "hi": 100,
+      "edge": "",
+      "range": "30\u2013100",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "csv",
+   "label": "Lab results spreadsheet (CSV)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "tab_iso.tsv"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 2,
+    "kinds": {
+     "lab": 2
+    },
+    "series": 3,
+    "results": 4,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-05-01",
+    "to": "2025-05-20"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

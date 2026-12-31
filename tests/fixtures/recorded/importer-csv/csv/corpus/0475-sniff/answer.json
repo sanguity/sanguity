@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "CRP",
+    "Positive",
+    "3.5",
+    ""
+   ],
+   [
+    "20011113",
+    "HGB",
+    "18,1 g/dL H",
+    "3.5",
+    "5.1"
+   ],
+   [
+    "2002-12-04 14:05+01:00",
+    "Glucose",
+    "",
+    "3.5",
+    ""
+   ],
+   [
+    "1-Feb-03 8:15 PM",
+    "Platelet Count",
+    "",
+    "3",
+    "5"
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

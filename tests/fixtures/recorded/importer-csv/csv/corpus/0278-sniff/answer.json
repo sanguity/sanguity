@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "20000826",
+    "Creatinine",
+    "0",
+    "500",
+    ""
+   ],
+   [
+    "2002-01-12",
+    "",
+    "negativ",
+    "",
+    ""
+   ],
+   [
+    "Datum",
+    "Analyse",
+    "Ergebnis",
+    "Urteil",
+    "Notiz"
+   ],
+   [
+    "2005-05-04",
+    "Platelet Count",
+    "9 or 90",
+    "high",
+    "xxxxx"
+   ],
+   [
+    "01.07.2006 08:30",
+    "CRP",
+    "4.1",
+    "",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

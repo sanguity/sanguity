@@ -1,0 +1,283 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "d-dimer quantitative",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:80cdf7be4ec0168f",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "nrbc",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:6aeb078e614effe7",
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2025-03-14T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:d70e8b38b673ba77",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2025-03-14T12:00:00",
+    "k": "lab",
+    "title": "3 lab results",
+    "sub": "Zorb, d-dimer quantitative, nrbc",
+    "key": "csv:labday:2025-03-14",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2025-03-15T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:003b132ee07cf79f",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2025-03-15T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2025-03-15",
+    "src": "CSV"
+   },
+   {
+    "id": 7,
+    "t": "2025-03-16T12:00:00",
+    "k": "labitem",
+    "title": "Zorb",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:6273c2aaff2b844e",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2025-03-16T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Zorb",
+    "key": "csv:labday:2025-03-16",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "d-dimer quantitative",
+    "name": "d-dimer quantitative",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "d-dimer quantitative",
+      "0.3",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "nrbc",
+    "name": "nrbc",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "nrbc",
+      "1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2025-03-14",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "1",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2025-03-15",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "2",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "labday",
+    "ids": [
+     5
+    ]
+   },
+   "7": {
+    "type": "result",
+    "order": "Zorb",
+    "name": "Zorb",
+    "collected": "2025-03-16",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Zorb",
+      "3",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     7
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Zorb",
+    "key": "loinc:2222-2",
+    "unit": "",
+    "panel": "",
+    "n": 3,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      1,
+      null,
+      null,
+      "",
+      "1",
+      "CSV"
+     ],
+     [
+      "2025-03-15T12:00:00",
+      2,
+      null,
+      null,
+      "",
+      "2",
+      "CSV"
+     ],
+     [
+      "2025-03-16T12:00:00",
+      3,
+      null,
+      null,
+      "",
+      "3",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "D-Dimer",
+    "key": "loinc:48065-7",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      0.3,
+      null,
+      null,
+      "",
+      "0.3",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "NRBC",
+    "key": "loinc:58413-6",
+    "unit": "",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2025-03-14T12:00:00",
+      1,
+      null,
+      null,
+      "",
+      "1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [],
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

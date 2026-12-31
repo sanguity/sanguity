@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000-03-25",
+    "08:30",
+    "Glucose",
+    ">200",
+    "U/L",
+    "3.5",
+    "",
+    "L",
+    "",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "200112040830",
+    "12:00 a.m.",
+    "Kalium",
+    "0,500",
+    "\u00b5mol/L",
+    "10",
+    "",
+    "low",
+    "Urine",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "2002-01-11 14h30",
+    "23:59:59.5",
+    "Creatinine",
+    "9 or 90",
+    "K/uL",
+    "10",
+    "5.1",
+    "",
+    "Lipid panel",
+    "",
+    ""
+   ],
+   [
+    "Apr 13",
+    "2003",
+    "14h30",
+    "Glucose",
+    "1O.2",
+    "mg/dL",
+    "3.5",
+    "100",
+    "Critical High",
+    "CSF panel",
+    "Northfield Lab (made up)"
+   ],
+   [
+    "7-11-2004",
+    "8:30 PM",
+    "Kalium",
+    "<5",
+    "ng/mL",
+    "",
+    "5.1",
+    "A",
+    "Lipid panel",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

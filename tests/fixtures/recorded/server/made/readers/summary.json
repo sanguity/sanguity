@@ -1,0 +1,1852 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [
+   {
+    "date": "2026-12-01",
+    "title": "Made-up check-up",
+    "who": "Dr. Made",
+    "where": "Made Eye Clinic",
+    "ident": "upcoming|readers:appt-2"
+   },
+   {
+    "date": "2027-01-12",
+    "title": "Made-up eye exam",
+    "who": "Dr. Made",
+    "where": "Made Eye Clinic",
+    "ident": "upcoming|readers:appt-3"
+   },
+   {
+    "date": "2099-01-15",
+    "title": "Follow-up visit",
+    "who": "Dr. Casey Rivera",
+    "where": "Maple Grove Clinic",
+    "ident": "upcoming|fhir:Encounter/enc-3"
+   }
+  ],
+  "visits": [
+   {
+    "date": "2026-11-10",
+    "title": "Made-up eye visit",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-20",
+    "title": "Made-up visit 19",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-19",
+    "title": "Made-up visit 18",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-18",
+    "title": "Made-up visit 17",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-17",
+    "title": "Made-up visit 16",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-16",
+    "title": "Made-up visit 15",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-15",
+    "title": "Made-up visit 14",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-14",
+    "title": "Made-up visit 13",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-13",
+    "title": "Made-up visit 12",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-12",
+    "title": "Made-up visit 11",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-11",
+    "title": "Made-up visit 10",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-10",
+    "title": "Made-up visit 9",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-09",
+    "title": "Made-up visit 8",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-08",
+    "title": "Made-up visit 7",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-07",
+    "title": "Made-up visit 6",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-06",
+    "title": "Made-up visit 5",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-05",
+    "title": "Made-up visit 4",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-04",
+    "title": "Made-up visit 3",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-03",
+    "title": "Made-up visit 2",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-02",
+    "title": "Made-up visit 1",
+    "sub": ""
+   },
+   {
+    "date": "2026-06-01",
+    "title": "Made-up visit 0",
+    "sub": ""
+   },
+   {
+    "date": "2026-04-10",
+    "title": "Hospital admission",
+    "sub": "Maple Grove Hospital, 4 West \u00b7 Maple Grove Clinic"
+   },
+   {
+    "date": "2026-03-02",
+    "title": "Outpatient visit",
+    "sub": "Dr. Casey Fairweather \u00b7 Maple Grove Family Practice \u00b7 Maple Grove Clinic"
+   },
+   {
+    "date": "2025-03-04",
+    "title": "Office visit",
+    "sub": "Dr. Casey Rivera \u00b7 Maple Grove Clinic, Suite 200 \u00b7 Maple Grove Clinic"
+   }
+  ],
+  "labs": [
+   {
+    "name": "Blood pressure, diastolic",
+    "label": "Blood pressure, diastolic"
+   },
+   {
+    "name": "Blood pressure, systolic",
+    "label": "Blood pressure, systolic"
+   },
+   {
+    "name": "Glucose, Blood",
+    "label": "Glucose, Blood"
+   },
+   {
+    "name": "Heart rate (clinic)",
+    "label": "Heart rate (clinic)"
+   },
+   {
+    "name": "Height",
+    "label": "Height"
+   },
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin"
+   },
+   {
+    "name": "LDL Cholesterol",
+    "label": "LDL cholesterol"
+   },
+   {
+    "name": "Glucose",
+    "label": "Made sugar"
+   },
+   {
+    "name": "Made-up settings test",
+    "label": "Made-up settings test"
+   },
+   {
+    "name": "Made-up test 1",
+    "label": "Made-up test 1"
+   },
+   {
+    "name": "Made-up test 10",
+    "label": "Made-up test 10"
+   },
+   {
+    "name": "Made-up test 11",
+    "label": "Made-up test 11"
+   },
+   {
+    "name": "Made-up test 12",
+    "label": "Made-up test 12"
+   },
+   {
+    "name": "Made-up test 13",
+    "label": "Made-up test 13"
+   },
+   {
+    "name": "Made-up test 14",
+    "label": "Made-up test 14"
+   },
+   {
+    "name": "Made-up test 15",
+    "label": "Made-up test 15"
+   },
+   {
+    "name": "Made-up test 16",
+    "label": "Made-up test 16"
+   },
+   {
+    "name": "Made-up test 17",
+    "label": "Made-up test 17"
+   },
+   {
+    "name": "Made-up test 18",
+    "label": "Made-up test 18"
+   },
+   {
+    "name": "Made-up test 19",
+    "label": "Made-up test 19"
+   },
+   {
+    "name": "Made-up test 2",
+    "label": "Made-up test 2"
+   },
+   {
+    "name": "Made-up test 20",
+    "label": "Made-up test 20"
+   },
+   {
+    "name": "Made-up test 21",
+    "label": "Made-up test 21"
+   },
+   {
+    "name": "Made-up test 22",
+    "label": "Made-up test 22"
+   },
+   {
+    "name": "Made-up test 23",
+    "label": "Made-up test 23"
+   },
+   {
+    "name": "Made-up test 24",
+    "label": "Made-up test 24"
+   },
+   {
+    "name": "Made-up test 25",
+    "label": "Made-up test 25"
+   },
+   {
+    "name": "Made-up test 26",
+    "label": "Made-up test 26"
+   },
+   {
+    "name": "Made-up test 27",
+    "label": "Made-up test 27"
+   },
+   {
+    "name": "Made-up test 28",
+    "label": "Made-up test 28"
+   },
+   {
+    "name": "Made-up test 29",
+    "label": "Made-up test 29"
+   },
+   {
+    "name": "Made-up test 3",
+    "label": "Made-up test 3"
+   },
+   {
+    "name": "Made-up test 30",
+    "label": "Made-up test 30"
+   },
+   {
+    "name": "Made-up test 31",
+    "label": "Made-up test 31"
+   },
+   {
+    "name": "Made-up test 32",
+    "label": "Made-up test 32"
+   },
+   {
+    "name": "Made-up test 33",
+    "label": "Made-up test 33"
+   },
+   {
+    "name": "Made-up test 34",
+    "label": "Made-up test 34"
+   },
+   {
+    "name": "Made-up test 35",
+    "label": "Made-up test 35"
+   },
+   {
+    "name": "Made-up test 36",
+    "label": "Made-up test 36"
+   },
+   {
+    "name": "Made-up test 37",
+    "label": "Made-up test 37"
+   },
+   {
+    "name": "Made-up test 38",
+    "label": "Made-up test 38"
+   },
+   {
+    "name": "Made-up test 39",
+    "label": "Made-up test 39"
+   },
+   {
+    "name": "Made-up test 4",
+    "label": "Made-up test 4"
+   },
+   {
+    "name": "Made-up test 40",
+    "label": "Made-up test 40"
+   },
+   {
+    "name": "Made-up test 41",
+    "label": "Made-up test 41"
+   },
+   {
+    "name": "Made-up test 42",
+    "label": "Made-up test 42"
+   },
+   {
+    "name": "Made-up test 43",
+    "label": "Made-up test 43"
+   },
+   {
+    "name": "Made-up test 44",
+    "label": "Made-up test 44"
+   },
+   {
+    "name": "Made-up test 45",
+    "label": "Made-up test 45"
+   },
+   {
+    "name": "Made-up test 46",
+    "label": "Made-up test 46"
+   },
+   {
+    "name": "Made-up test 47",
+    "label": "Made-up test 47"
+   },
+   {
+    "name": "Made-up test 48",
+    "label": "Made-up test 48"
+   },
+   {
+    "name": "Made-up test 49",
+    "label": "Made-up test 49"
+   },
+   {
+    "name": "Made-up test 5",
+    "label": "Made-up test 5"
+   },
+   {
+    "name": "Made-up test 50",
+    "label": "Made-up test 50"
+   },
+   {
+    "name": "Made-up test 51",
+    "label": "Made-up test 51"
+   },
+   {
+    "name": "Made-up test 52",
+    "label": "Made-up test 52"
+   },
+   {
+    "name": "Made-up test 53",
+    "label": "Made-up test 53"
+   },
+   {
+    "name": "Made-up test 54",
+    "label": "Made-up test 54"
+   },
+   {
+    "name": "Made-up test 55",
+    "label": "Made-up test 55"
+   },
+   {
+    "name": "Made-up test 56",
+    "label": "Made-up test 56"
+   },
+   {
+    "name": "Made-up test 57",
+    "label": "Made-up test 57"
+   },
+   {
+    "name": "Made-up test 58",
+    "label": "Made-up test 58"
+   },
+   {
+    "name": "Made-up test 59",
+    "label": "Made-up test 59"
+   },
+   {
+    "name": "Made-up test 6",
+    "label": "Made-up test 6"
+   },
+   {
+    "name": "Made-up test 60",
+    "label": "Made-up test 60"
+   },
+   {
+    "name": "Made-up test 7",
+    "label": "Made-up test 7"
+   },
+   {
+    "name": "Made-up test 8",
+    "label": "Made-up test 8"
+   },
+   {
+    "name": "Made-up test 9",
+    "label": "Made-up test 9"
+   },
+   {
+    "name": "Platelet Count",
+    "label": "Platelets"
+   },
+   {
+    "name": "Temperature",
+    "label": "Temperature"
+   },
+   {
+    "name": "WBC",
+    "label": "WBC"
+   }
+  ],
+  "keyLabs": [
+   "Hemoglobin",
+   "Platelet Count",
+   "WBC"
+  ],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   },
+   {
+    "id": "immunizations",
+    "label": "Immunizations",
+    "off": true
+   },
+   {
+    "id": "bmi",
+    "label": "BMI and growth",
+    "off": true
+   },
+   {
+    "id": "medlog",
+    "label": "Medication log",
+    "off": true
+   }
+  ],
+  "conditions": [
+   {
+    "name": "Essential hypertension",
+    "status": "Active"
+   },
+   {
+    "name": "Hyperlipidemia",
+    "status": "Active"
+   },
+   {
+    "name": "Type 2 diabetes mellitus",
+    "status": "active"
+   },
+   {
+    "name": "Iron deficiency anemia, unspecified",
+    "status": "Resolved"
+   },
+   {
+    "name": "Pneumonia",
+    "status": "Resolved"
+   }
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-11-10",
+   "label": "Made-up eye visit"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep",
+   "immunizations",
+   "bmi",
+   "medlog"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 64,
+   "all": 85
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [
+    {
+     "name": "Penicillin G",
+     "reactions": [
+      "Hives"
+     ],
+     "severity": "",
+     "criticality": "",
+     "date": "2010-01-01",
+     "src": "Maple Grove Clinic",
+     "level": ""
+    }
+   ],
+   "nka": "",
+   "nka_src": "",
+   "empty": ""
+  },
+  "conditions": {
+   "current": [
+    {
+     "name": "Essential hypertension",
+     "status": "Active",
+     "since": "2025-01-15",
+     "source": "Maple Grove Clinic",
+     "active": true
+    },
+    {
+     "name": "Hyperlipidemia",
+     "status": "Active",
+     "since": "2024-11-20",
+     "source": "Dr. Casey Rivera",
+     "active": true
+    },
+    {
+     "name": "Type 2 diabetes mellitus",
+     "status": "active",
+     "since": "",
+     "source": "",
+     "active": true
+    }
+   ],
+   "other": [
+    {
+     "name": "Iron deficiency anemia, unspecified",
+     "status": "Resolved",
+     "since": "2026-03-02",
+     "source": "Maple Grove Clinic",
+     "active": false
+    },
+    {
+     "name": "Pneumonia",
+     "status": "Resolved",
+     "since": "2025-06-10",
+     "source": "",
+     "active": false
+    }
+   ],
+   "more": 0,
+   "unticked": 0
+  },
+  "ahead": [
+   [
+    "Made-up test 3",
+    1
+   ]
+  ],
+  "not_judged": [
+   "Made-up screen"
+  ],
+  "not_expected": [
+   [
+    "Made-up screen",
+    [
+     [
+      "Detected",
+      null
+     ]
+    ],
+    0
+   ]
+  ],
+  "not_judged_said": "Given in words, not judged here: Made-up screen: Detected.",
+  "out_of_range": [
+   {
+    "name": "Made-up culture",
+    "label": "Made-up culture",
+    "value": "Growth",
+    "unit": "",
+    "flag": "Flagged",
+    "range": "No growth",
+    "date": "2026-11-14",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false,
+    "words": true
+   },
+   {
+    "name": "Made-up settings test",
+    "label": "Made-up settings test",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "\u2264 5 (settings)",
+    "date": "2026-11-14",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Glucose",
+    "label": "Made sugar",
+    "value": "101",
+    "unit": "mg/dL",
+    "flag": "High",
+    "range": "70\u201399",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 1",
+    "label": "Made-up test 1",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 10",
+    "label": "Made-up test 10",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 11",
+    "label": "Made-up test 11",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 12",
+    "label": "Made-up test 12",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 13",
+    "label": "Made-up test 13",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 14",
+    "label": "Made-up test 14",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 15",
+    "label": "Made-up test 15",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 16",
+    "label": "Made-up test 16",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 17",
+    "label": "Made-up test 17",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 18",
+    "label": "Made-up test 18",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 19",
+    "label": "Made-up test 19",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 2",
+    "label": "Made-up test 2",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 20",
+    "label": "Made-up test 20",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 21",
+    "label": "Made-up test 21",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 22",
+    "label": "Made-up test 22",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 23",
+    "label": "Made-up test 23",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 24",
+    "label": "Made-up test 24",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 25",
+    "label": "Made-up test 25",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 26",
+    "label": "Made-up test 26",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 27",
+    "label": "Made-up test 27",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 28",
+    "label": "Made-up test 28",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 29",
+    "label": "Made-up test 29",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 3",
+    "label": "Made-up test 3",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 2,
+    "of": 2,
+    "key": false
+   },
+   {
+    "name": "Made-up test 30",
+    "label": "Made-up test 30",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 31",
+    "label": "Made-up test 31",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 32",
+    "label": "Made-up test 32",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 33",
+    "label": "Made-up test 33",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 34",
+    "label": "Made-up test 34",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 35",
+    "label": "Made-up test 35",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 36",
+    "label": "Made-up test 36",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 37",
+    "label": "Made-up test 37",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 38",
+    "label": "Made-up test 38",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 39",
+    "label": "Made-up test 39",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 4",
+    "label": "Made-up test 4",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 40",
+    "label": "Made-up test 40",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 41",
+    "label": "Made-up test 41",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 42",
+    "label": "Made-up test 42",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 43",
+    "label": "Made-up test 43",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 44",
+    "label": "Made-up test 44",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 45",
+    "label": "Made-up test 45",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 46",
+    "label": "Made-up test 46",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 47",
+    "label": "Made-up test 47",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 48",
+    "label": "Made-up test 48",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 49",
+    "label": "Made-up test 49",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 5",
+    "label": "Made-up test 5",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 50",
+    "label": "Made-up test 50",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 51",
+    "label": "Made-up test 51",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 52",
+    "label": "Made-up test 52",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 53",
+    "label": "Made-up test 53",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 54",
+    "label": "Made-up test 54",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 55",
+    "label": "Made-up test 55",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 56",
+    "label": "Made-up test 56",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 57",
+    "label": "Made-up test 57",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 58",
+    "label": "Made-up test 58",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 59",
+    "label": "Made-up test 59",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 6",
+    "label": "Made-up test 6",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 60",
+    "label": "Made-up test 60",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 7",
+    "label": "Made-up test 7",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 8",
+    "label": "Made-up test 8",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   },
+   {
+    "name": "Made-up test 9",
+    "label": "Made-up test 9",
+    "value": "9",
+    "unit": "mg/L",
+    "flag": "High",
+    "range": "1\u20132",
+    "date": "2026-11-12",
+    "source": "Sanguity data file",
+    "out": 1,
+    "of": 1,
+    "key": false
+   }
+  ],
+  "trends": [
+   {
+    "name": "Hemoglobin",
+    "label": "Hemoglobin",
+    "unit": "g/dL",
+    "then": {
+     "value": "13.9",
+     "date": "2026-06-10",
+     "flag": null,
+     "own": [
+      "report range",
+      "13.5\u201317.5"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2025-03-04",
+      12.1,
+      "Low",
+      13.5,
+      17.5,
+      null,
+      "12.1",
+      ""
+     ],
+     [
+      "2026-03-02",
+      11.2,
+      "Low",
+      13.5,
+      17.5,
+      null,
+      "11.2",
+      ""
+     ],
+     [
+      "2026-06-10",
+      13.9,
+      null,
+      13.5,
+      17.5,
+      null,
+      "13.9",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "Platelet Count",
+    "label": "Platelets",
+    "unit": "10*3/uL",
+    "then": {
+     "value": "455",
+     "date": "2026-03-02",
+     "flag": "High",
+     "own": [
+      "report range",
+      "150\u2013400"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2025-03-04",
+      455,
+      "High",
+      150,
+      400,
+      null,
+      "455",
+      ""
+     ],
+     [
+      "2026-03-02",
+      455,
+      "High",
+      150,
+      400,
+      null,
+      "455",
+      ""
+     ]
+    ]
+   },
+   {
+    "name": "WBC",
+    "label": "WBC",
+    "unit": "10*3/uL",
+    "then": {
+     "value": "7.1",
+     "date": "2026-03-02",
+     "flag": null,
+     "own": [
+      "report range",
+      "4\u201311"
+     ]
+    },
+    "now": null,
+    "change": null,
+    "since": 0,
+    "spark": [
+     [
+      "2026-03-02",
+      7.1,
+      null,
+      4,
+      11,
+      null,
+      "7.1",
+      ""
+     ]
+    ]
+   }
+  ],
+  "medications": [
+   {
+    "name": "Atorvastatin 20 mg tablet",
+    "instructions": "Take 1 tablet by mouth daily",
+    "since": "2025-03-04",
+    "source": "Dr. Casey Rivera"
+   },
+   {
+    "name": "Examplol 10 mg",
+    "instructions": "",
+    "since": "2026-09-01",
+    "source": "Your own entry"
+   },
+   {
+    "name": "Lisinopril 10 MG Oral Tablet",
+    "instructions": "Take 1 tablet by mouth once daily",
+    "since": "2025-01-15",
+    "source": "Maple Grove Clinic"
+   },
+   {
+    "name": "Sampletin",
+    "instructions": "",
+    "since": "2026-09-01",
+    "source": "Your own entry"
+   }
+  ],
+  "family": [],
+  "appointments": [
+   {
+    "date": "2026-12-01",
+    "title": "Made-up check-up",
+    "who": "Dr. Made",
+    "where": "Made Eye Clinic",
+    "this": false
+   },
+   {
+    "date": "2027-01-12",
+    "title": "Made-up eye exam",
+    "who": "Dr. Made",
+    "where": "Made Eye Clinic",
+    "this": false
+   },
+   {
+    "date": "2099-01-15",
+    "title": "Follow-up visit",
+    "who": "Dr. Casey Rivera",
+    "where": "Maple Grove Clinic",
+    "this": false
+   }
+  ],
+  "prep": {
+   "questions": [],
+   "notes": [
+    {
+     "text": "A made-up general note"
+    }
+   ],
+   "mention": []
+  },
+  "measures": {
+   "immunizations": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      80
+     ],
+     [
+      "Vaccine",
+      "text",
+      220
+     ],
+     [
+      "Dose",
+      "text",
+      60
+     ],
+     [
+      "Where or by whom",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2025-10-01",
+      "Influenza vaccine",
+      "",
+      ""
+     ]
+    ],
+    "total": 1,
+    "note": "As the records say them.",
+    "empty": "No immunizations in the records.",
+    "history": true,
+    "of": "vaccines"
+   },
+   "bmi": {
+    "lead": [],
+    "cols": [
+     [
+      "Date",
+      "day",
+      70
+     ],
+     [
+      "Measure",
+      "text",
+      50
+     ],
+     [
+      "Value",
+      "text",
+      70
+     ],
+     [
+      "Percentile",
+      "text",
+      70
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [],
+    "total": 0,
+    "note": "BMI: each weight with the height in effect on its day (About this person); the number only, with no category.",
+    "empty": "No weights with a height in this period.",
+    "history": false,
+    "of": "measurements"
+   },
+   "medlog": {
+    "lead": [
+     "Examplol: 1 of 5 scheduled doses taken; 1 other dose logged",
+     "Sampletin: No scheduled doses in this period; 1 other dose logged"
+    ],
+    "cols": [
+     [
+      "Date and time",
+      "time",
+      110
+     ],
+     [
+      "Medication",
+      "text",
+      150
+     ],
+     [
+      "What happened",
+      "text",
+      80
+     ],
+     [
+      "Note",
+      "text",
+      150
+     ],
+     [
+      "From",
+      "text",
+      null
+     ]
+    ],
+    "rows": [
+     [
+      "2026-11-15T11:45",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-15T09:00",
+      "Sampletin",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ],
+     [
+      "2026-11-15T08:05",
+      "Examplol",
+      "Taken",
+      "",
+      "Typed in, 1 tablet"
+     ]
+    ],
+    "total": 3,
+    "note": "As logged, typed in or in Apple Health's Medications: what the person said happened, nothing more.",
+    "empty": "No doses logged in this period.",
+    "history": false,
+    "of": "doses"
+   }
+  },
+  "extra": [],
+  "settings_note": "(settings): a range from settings, set by you for results whose report gives none; not from the lab.",
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "out_of_range": "(2 of 3): how many of the results since then were out of range or flagged. Each is judged against the range printed on its own report, or, where its report gives none, the range from settings, its Range marked \u201c(settings)\u201d. A result given in words is listed where its own report flags it. Given in words, not judged here: Made-up screen: Detected. Dated ahead of today: Made-up test 3 (1 result).",
+   "trends": "Then: the last result on or before that day. Since: how many results since. High or Low (in red): outside the range on that result's own report. A Then judged against a range other than its row's (its Now's) gives it in its cell (\u201creport range\u201d or \u201csettings range\u201d and its numbers).",
+   "charts": "Charts: the last result on or before that day and each since (with none since, the last few), the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+  }
+ },
+ "fit": {
+  "pages": 2,
+  "fits": false,
+  "left_out": {
+   "trends": 3,
+   "medications": 4,
+   "family": 0,
+   "appointments": 3,
+   "prep": 1,
+   "immunizations": 1,
+   "bmi": 0,
+   "medlog": 3
+  },
+  "charts": false,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Nov 10, 2026 \\(Made-up eye visit\\)) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Allergies \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 664.00 Td (SUBSTANCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 188.00 664.00 Td (REACTIONS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 338.00 664.00 Td (SEVERITY) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 448.00 664.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 648.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Penicillin G) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 652.00 Td (Hives) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 448.00 652.00 Td (Maple Grove Clinic) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 629.00 Td (Conditions \\(5\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 624.00 m 566.00 624.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 611.00 Td (CONDITION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 611.00 Td (STATUS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 328.00 611.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 611.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 595.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 599.00 Td (Essential hypertension) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 599.00 Td (Active) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 599.00 Td (Jan 15, 2025) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 599.00 Td (Maple Grove Clinic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 584.00 Td (Hyperlipidemia) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 584.00 Td (Active) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 584.00 Td (Nov 20, 2024) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 584.00 Td (Dr. Casey Rivera) Tj ET\n0.950 0.950 0.950 rg 46.00 565.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 569.00 Td (Type 2 diabetes mellitus) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 569.00 Td (active) Tj ET\nBT /F2 10 Tf 0.100 0.100 0.100 rg 46.00 554.00 Td (Not active, as recorded) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 540.00 Td (CONDITION) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 238.00 540.00 Td (STATUS) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 328.00 540.00 Td (SINCE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 540.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 524.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 528.00 Td (Iron deficiency anemia, unspecified) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 528.00 Td (Resolved) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 528.00 Td (Mar 2, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 528.00 Td (Maple Grove Clinic) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 513.00 Td (Pneumonia) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 238.00 513.00 Td (Resolved) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 328.00 513.00 Td (Jun 10, 2025) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 498.00 Td (As the records list them, with the status each gives.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 478.00 Td (Out of range or flagged since Nov 10, 2026 \\(63\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 473.00 m 566.00 473.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 460.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 188.00 460.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 260.00 460.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 302.00 460.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 460.00 Td (DATE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 464.00 460.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 444.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 448.00 Td (Made-up culture) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 448.00 Td (Growth) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 448.00 Td (Flagged) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 448.00 Td (No growth) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 448.00 Td (Nov 14, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 448.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 433.00 Td (Made-up settings test) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 433.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 433.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 433.00 Td (<= 5 \\(settings\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 433.00 Td (Nov 14, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 433.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 414.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 418.00 Td (Made sugar) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 418.00 Td (101 mg/dL) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 418.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 418.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 418.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 418.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 403.00 Td (Made-up test 1) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 403.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 403.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 403.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 403.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 403.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 384.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 388.00 Td (Made-up test 10) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 388.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 388.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 388.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 388.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 388.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 373.00 Td (Made-up test 11) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 373.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 373.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 373.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 373.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 373.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 354.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 358.00 Td (Made-up test 12) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 358.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 358.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 358.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 358.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 358.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 343.00 Td (Made-up test 13) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 343.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 343.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 343.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 343.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 343.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 324.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 328.00 Td (Made-up test 14) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 328.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 328.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 328.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 328.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 328.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 313.00 Td (Made-up test 15) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 313.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 313.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 313.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 313.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 313.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 294.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 298.00 Td (Made-up test 16) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 298.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 298.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 298.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 298.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 298.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 283.00 Td (Made-up test 17) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 283.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 283.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 283.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 283.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 283.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 264.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 268.00 Td (Made-up test 18) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 268.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 268.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 268.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 268.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 268.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 253.00 Td (Made-up test 19) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 253.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 253.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 253.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 253.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 253.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 234.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 238.00 Td (Made-up test 2) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 238.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 238.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 238.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 238.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 238.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 223.00 Td (Made-up test 20) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 223.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 223.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 223.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 223.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 223.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 204.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 208.00 Td (Made-up test 21) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 208.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 208.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 208.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 208.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 208.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 193.00 Td (Made-up test 22) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 193.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 193.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 193.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 193.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 193.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 174.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 178.00 Td (Made-up test 23) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 178.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 178.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 178.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 178.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 178.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 163.00 Td (Made-up test 24) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 163.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 163.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 163.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 163.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 163.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 144.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 148.00 Td (Made-up test 25) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 148.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 148.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 148.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 148.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 148.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 133.00 Td (Made-up test 26) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 133.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 133.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 133.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 133.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 133.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 114.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 118.00 Td (Made-up test 27) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 118.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 118.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 118.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 118.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 118.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 103.00 Td (Made-up test 28) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 103.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 103.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 103.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 103.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 103.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 84.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 88.00 Td (Made-up test 29) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 88.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 88.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 88.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 88.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 88.00 Td (Sanguity data file) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 2) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   },
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 9 Tf 0.420 0.420 0.420 rg 46.00 746.00 Td (Visit summary \\267 Fictional) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 473.95 746.00 Td (prepared Nov 15, 2026) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 724.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 188.00 724.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 260.00 724.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 302.00 724.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 398.00 724.00 Td (DATE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 464.00 724.00 Td (SOURCE) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 712.00 Td (Made-up test 3  \\(2 of 2\\)) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 712.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 712.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 712.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 712.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 712.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 693.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 697.00 Td (Made-up test 30) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 697.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 697.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 697.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 697.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 697.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 682.00 Td (Made-up test 31) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 682.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 682.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 682.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 682.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 682.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 663.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 667.00 Td (Made-up test 32) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 667.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 667.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 667.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 667.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 667.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 652.00 Td (Made-up test 33) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 652.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 652.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 652.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 652.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 652.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 633.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 637.00 Td (Made-up test 34) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 637.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 637.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 637.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 637.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 637.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 622.00 Td (Made-up test 35) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 622.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 622.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 622.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 622.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 622.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 603.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 607.00 Td (Made-up test 36) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 607.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 607.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 607.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 607.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 607.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 592.00 Td (Made-up test 37) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 592.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 592.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 592.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 592.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 592.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 573.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 577.00 Td (Made-up test 38) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 577.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 577.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 577.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 577.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 577.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 562.00 Td (Made-up test 39) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 562.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 562.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 562.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 562.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 562.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 543.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 547.00 Td (Made-up test 4) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 547.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 547.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 547.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 547.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 547.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 532.00 Td (Made-up test 40) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 532.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 532.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 532.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 532.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 532.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 513.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 517.00 Td (Made-up test 41) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 517.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 517.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 517.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 517.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 517.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 502.00 Td (Made-up test 42) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 502.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 502.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 502.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 502.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 502.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 483.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 487.00 Td (Made-up test 43) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 487.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 487.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 487.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 487.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 487.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 472.00 Td (Made-up test 44) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 472.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 472.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 472.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 472.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 472.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 453.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 457.00 Td (Made-up test 45) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 457.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 457.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 457.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 457.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 457.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 442.00 Td (Made-up test 46) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 442.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 442.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 442.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 442.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 442.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 423.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 427.00 Td (Made-up test 47) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 427.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 427.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 427.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 427.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 427.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 412.00 Td (Made-up test 48) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 412.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 412.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 412.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 412.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 412.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 393.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 397.00 Td (Made-up test 49) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 397.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 397.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 397.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 397.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 397.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 382.00 Td (Made-up test 5) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 382.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 382.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 382.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 382.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 382.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 363.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 367.00 Td (Made-up test 50) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 367.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 367.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 367.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 367.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 367.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 352.00 Td (Made-up test 51) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 352.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 352.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 352.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 352.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 352.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 333.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 337.00 Td (Made-up test 52) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 337.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 337.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 337.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 337.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 337.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 322.00 Td (Made-up test 53) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 322.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 322.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 322.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 322.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 322.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 303.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 307.00 Td (Made-up test 54) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 307.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 307.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 307.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 307.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 307.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 292.00 Td (Made-up test 55) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 292.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 292.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 292.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 292.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 292.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 273.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 277.00 Td (Made-up test 56) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 277.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 277.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 277.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 277.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 277.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 262.00 Td (Made-up test 57) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 262.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 262.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 262.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 262.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 262.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 243.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 247.00 Td (Made-up test 58) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 247.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 247.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 247.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 247.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 247.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 232.00 Td (Made-up test 59) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 232.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 232.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 232.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 232.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 232.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 213.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 217.00 Td (Made-up test 6) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 217.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 217.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 217.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 217.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 217.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 202.00 Td (Made-up test 60) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 202.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 202.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 202.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 202.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 202.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 183.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 187.00 Td (Made-up test 7) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 187.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 187.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 187.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 187.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 187.00 Td (Sanguity data file) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 172.00 Td (Made-up test 8) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 172.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 172.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 172.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 172.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 172.00 Td (Sanguity data file) Tj ET\n0.950 0.950 0.950 rg 46.00 153.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 157.00 Td (Made-up test 9) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 188.00 157.00 Td (9 mg/L) Tj ET\nBT /F2 9 Tf 0.660 0.110 0.180 rg 260.00 157.00 Td (High) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 302.00 157.00 Td (1\\2262) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 398.00 157.00 Td (Nov 12, 2026) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 464.00 157.00 Td (Sanguity data file) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 142.00 Td (\\(2 of 3\\): how many of the results since then were out of range or flagged. Each is judged against the range printed on its own report, or, where its report) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 130.00 Td (gives none, the range from settings, its Range marked \\223\\(settings\\)\\224. A result given in words is listed where its own report flags it. Given in words, not judged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 118.00 Td (here: Made-up screen: Detected. Dated ahead of today: Made-up test 3 \\(1 result\\).) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 106.00 Td (\\(settings\\): a range from settings, set by you for results whose report gives none; not from the lab.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 2 of 2) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}

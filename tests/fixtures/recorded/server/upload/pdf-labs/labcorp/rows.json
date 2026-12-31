@@ -1,0 +1,1248 @@
+{
+ "activity": [
+  {
+   "id": 1,
+   "at": 1794744000,
+   "profile_id": 1,
+   "actor_id": 1,
+   "actor": "recorder",
+   "action": "import",
+   "detail": {
+    "importer": "pdf-labs",
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "document": 1,
+      "lab": 1
+     },
+     "series": 21,
+     "results": 21,
+     "documents": 1
+    },
+    "job": 1,
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "kept": 0
+   },
+   "ip": null,
+   "session_id": null,
+   "item": null
+  }
+ ],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [
+  {
+   "id": "pgWKAFgaIrIt5QRyQz0uRA",
+   "profile_id": 1,
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "ext": "pdf",
+   "import_id": 1,
+   "sha": null,
+   "rules_run": 0
+  }
+ ],
+ "edits": [],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T07:45:00-05:00",
+    "k": "document",
+    "title": "Labcorp lab report",
+    "sub": "P SALAZAR",
+    "key": "pdf-labs:file:2c63a886386c60ca",
+    "src": "Labcorp",
+    "ver": {
+     "of": "2026-05-02"
+    }
+   },
+   "detail": {
+    "type": "file",
+    "url": "api/profiles/1/documents/pgWKAFgaIrIt5QRyQz0uRA",
+    "ext": "pdf"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "f68b57745c40c7ddafc5acb68044164a"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T07:45:00-05:00",
+    "k": "labitem",
+    "title": "CBC With Differential/Platelet",
+    "sub": "Labcorp \u00b7 P SALAZAR",
+    "key": "pdf-labs:labcorp:126-418-2290-0|cbc with differential/platelet",
+    "abn": 1,
+    "hidden": 1,
+    "src": "Labcorp"
+   },
+   "detail": {
+    "type": "result",
+    "order": "CBC With Differential/Platelet",
+    "name": "CBC With Differential/Platelet",
+    "collected": "2026-05-02 07:45",
+    "provider": "P SALAZAR",
+    "lab": "Labcorp",
+    "specimen": "126-418-2290-0",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "WBC",
+      "7.2",
+      "x10E3/uL",
+      "3.4-10.8",
+      ""
+     ],
+     [
+      "RBC",
+      "4.09",
+      "x10E6/uL",
+      "4.14-5.80",
+      "Low"
+     ],
+     [
+      "Hemoglobin",
+      "13.9",
+      "g/dL",
+      "13.0-17.7",
+      ""
+     ],
+     [
+      "Hematocrit",
+      "41.5",
+      "%",
+      "37.5-51.0",
+      ""
+     ],
+     [
+      "MCV",
+      "90",
+      "fL",
+      "79-97",
+      ""
+     ],
+     [
+      "Platelets",
+      "212",
+      "x10E3/uL",
+      "150-450",
+      ""
+     ],
+     [
+      "Neutrophils",
+      "58",
+      "%",
+      "Not Estab.",
+      ""
+     ],
+     [
+      "Neutrophils (Absolute)",
+      "4.2",
+      "x10E3/uL",
+      "1.4-7.0",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Labcorp"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "9bcb6d6a87420fdadb15383703a07fff"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T07:45:00-05:00",
+    "k": "labitem",
+    "title": "Comp. Metabolic Panel (14)",
+    "sub": "Labcorp \u00b7 P SALAZAR",
+    "key": "pdf-labs:labcorp:126-418-2290-0|comp. metabolic panel (14)",
+    "abn": 1,
+    "hidden": 1,
+    "src": "Labcorp"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Comp. Metabolic Panel (14)",
+    "name": "Comp. Metabolic Panel (14)",
+    "collected": "2026-05-02 07:45",
+    "provider": "P SALAZAR",
+    "lab": "Labcorp",
+    "specimen": "126-418-2290-0",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "104",
+      "mg/dL",
+      "70-99",
+      "High"
+     ],
+     [
+      "BUN",
+      "16",
+      "mg/dL",
+      "6-24",
+      ""
+     ],
+     [
+      "Creatinine",
+      "1.01",
+      "mg/dL",
+      "0.76-1.27",
+      ""
+     ],
+     [
+      "eGFR",
+      "92",
+      "mL/min/1.73",
+      ">59",
+      ""
+     ],
+     [
+      "Sodium",
+      "139",
+      "mmol/L",
+      "134-144",
+      ""
+     ],
+     [
+      "Potassium",
+      "4.6",
+      "mmol/L",
+      "3.5-5.2",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Labcorp"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "e1b4ddab5dafd81f47b2886fb35b7621"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T07:45:00-05:00",
+    "k": "labitem",
+    "title": "Hemoglobin A1c",
+    "sub": "Labcorp \u00b7 P SALAZAR",
+    "key": "pdf-labs:labcorp:126-418-2290-0|hemoglobin a1c",
+    "abn": 1,
+    "hidden": 1,
+    "src": "Labcorp"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Hemoglobin A1c",
+    "name": "Hemoglobin A1c",
+    "collected": "2026-05-02 07:45",
+    "provider": "P SALAZAR",
+    "lab": "Labcorp",
+    "specimen": "126-418-2290-0",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "Hemoglobin A1c",
+      "5.9",
+      "%",
+      "4.8-5.6",
+      "High"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Labcorp"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "38762efb9fa922727a6093e7ceff2c21"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T07:45:00-05:00",
+    "k": "labitem",
+    "title": "Hepatitis C Virus Ab",
+    "sub": "Labcorp \u00b7 P SALAZAR",
+    "key": "pdf-labs:labcorp:126-418-2290-0|hepatitis c virus ab",
+    "hidden": 1,
+    "src": "Labcorp"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Hepatitis C Virus Ab",
+    "name": "Hepatitis C Virus Ab",
+    "collected": "2026-05-02 07:45",
+    "provider": "P SALAZAR",
+    "lab": "Labcorp",
+    "specimen": "126-418-2290-0",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "Hep C Virus Ab",
+      "Non Reactive",
+      "",
+      "Non Reactive",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Labcorp"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "38c782f60d2a53d6cf1796c7c4612383"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T07:45:00-05:00",
+    "k": "labitem",
+    "title": "Lipid Panel",
+    "sub": "Labcorp \u00b7 P SALAZAR",
+    "key": "pdf-labs:labcorp:126-418-2290-0|lipid panel",
+    "abn": 2,
+    "hidden": 1,
+    "src": "Labcorp"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Lipid Panel",
+    "name": "Lipid Panel",
+    "collected": "2026-05-02 07:45",
+    "provider": "P SALAZAR",
+    "lab": "Labcorp",
+    "specimen": "126-418-2290-0",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "Cholesterol, Total",
+      "188",
+      "mg/dL",
+      "100-199",
+      ""
+     ],
+     [
+      "Triglycerides",
+      "162",
+      "mg/dL",
+      "0-149",
+      "High"
+     ],
+     [
+      "HDL Cholesterol",
+      "44",
+      "mg/dL",
+      ">39",
+      ""
+     ],
+     [
+      "LDL Chol Calc (NIH)",
+      "114",
+      "mg/dL",
+      "0-99",
+      "High"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Labcorp"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "597bad3e198c46580d613d28edff76f8"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T07:45:00-05:00",
+    "k": "labitem",
+    "title": "Vitamin D, 25-Hydroxy",
+    "sub": "Labcorp \u00b7 P SALAZAR",
+    "key": "pdf-labs:labcorp:126-418-2290-0|vitamin d, 25-hydroxy",
+    "abn": 1,
+    "hidden": 1,
+    "src": "Labcorp"
+   },
+   "detail": {
+    "type": "result",
+    "order": "Vitamin D, 25-Hydroxy",
+    "name": "Vitamin D, 25-Hydroxy",
+    "collected": "2026-05-02 07:45",
+    "provider": "P SALAZAR",
+    "lab": "Labcorp",
+    "specimen": "126-418-2290-0",
+    "status": "Final",
+    "dx": [],
+    "rows": [
+     [
+      "Vitamin D, 25-Hydroxy",
+      "18.2",
+      "ng/mL",
+      "30.0-100.0",
+      "Low"
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "Labcorp"
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "d5501ee57dfa43708e8214fab8866e48"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "t": "2026-05-02T07:45:00-05:00",
+    "k": "lab",
+    "title": "21 lab results",
+    "sub": "CBC With Differential/Platelet, Comp. Metabolic Panel (14), Hemoglobin A1c, Hepatitis C Virus Ab, Lipid Panel, Vitamin D, 25-Hydroxy",
+    "key": "pdf-labs:labday:2026-05-02",
+    "abn": 6,
+    "src": "Labcorp"
+   },
+   "detail": {
+    "type": "labday",
+    "ids": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ]
+   },
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "47c0c014719ff51c49cfb60eba1def74"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "pdf-labs",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "upload_id": 1,
+   "created_by": 1,
+   "state": "done",
+   "stage": null,
+   "importer": "pdf-labs",
+   "message": null,
+   "warnings": [],
+   "summary": {
+    "counts": {
+     "events": 2,
+     "kinds": {
+      "document": 1,
+      "lab": 1
+     },
+     "series": 21,
+     "results": 21,
+     "documents": 1
+    },
+    "range": {
+     "from": "2026-05-02",
+     "to": "2026-05-02"
+    },
+    "skipped": {
+     "events": 0,
+     "kinds": {},
+     "results": 0,
+     "other": 0
+    },
+    "held_by": {},
+    "lab_names": {
+     "matched": 0,
+     "remembered": 0
+    }
+   },
+   "import_id": 1,
+   "created": 1794744000,
+   "started": 1794744000,
+   "finished": 1794744000,
+   "confirmed_by": 1,
+   "keep": null,
+   "labs": null,
+   "same": null,
+   "aside": null,
+   "units": null
+  }
+ ],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 1,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    4.2,
+    1.4,
+    7.0,
+    "",
+    "4.2",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 2,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    16,
+    6,
+    24,
+    "",
+    "16",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 3,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    1.01,
+    0.76,
+    1.27,
+    "",
+    "1.01",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 4,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    104,
+    70,
+    99,
+    "H",
+    "104",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 5,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    44,
+    39,
+    null,
+    "",
+    "44",
+    "Labcorp",
+    ">"
+   ]
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 6,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    41.5,
+    37.5,
+    51.0,
+    "",
+    "41.5",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 7,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    13.9,
+    13.0,
+    17.7,
+    "",
+    "13.9",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 8,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    5.9,
+    4.8,
+    5.6,
+    "H",
+    "5.9",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 9,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    114,
+    0,
+    99,
+    "H",
+    "114",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 10,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    90,
+    79,
+    97,
+    "",
+    "90",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 11,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    58,
+    null,
+    null,
+    "",
+    "58",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 12,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    212,
+    150,
+    450,
+    "",
+    "212",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 13,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    4.6,
+    3.5,
+    5.2,
+    "",
+    "4.6",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 14,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    4.09,
+    4.14,
+    5.8,
+    "L",
+    "4.09",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 15,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    139,
+    134,
+    144,
+    "",
+    "139",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 16,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    188,
+    100,
+    199,
+    "",
+    "188",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 17,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    162,
+    0,
+    149,
+    "H",
+    "162",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 18,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    18.2,
+    30.0,
+    100.0,
+    "L",
+    "18.2",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 19,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    7.2,
+    3.4,
+    10.8,
+    "",
+    "7.2",
+    "Labcorp"
+   ]
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 20,
+   "body": [
+    "2026-05-02T07:45:00-05:00",
+    92,
+    59,
+    null,
+    "",
+    "92",
+    "Labcorp",
+    ">"
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Automated Abs Neutrophil Cnt",
+    "key": "loinc:751-8",
+    "unit": "x10E3/uL",
+    "panel": "CBC With Differential/Platelet",
+    "n": 1,
+    "txt": [],
+    "loinc": "751-8"
+   },
+   "key_hash": "110b2fa147c2c66001912a22a0efd172"
+  },
+  {
+   "id": 2,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "BUN",
+    "key": "loinc:3094-0",
+    "unit": "mg/dL",
+    "panel": "Comp. Metabolic Panel (14)",
+    "n": 1,
+    "txt": [],
+    "loinc": "3094-0"
+   },
+   "key_hash": "a48627f66fcfe7f602c408c9bd73cbef"
+  },
+  {
+   "id": 3,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "mg/dL",
+    "panel": "Comp. Metabolic Panel (14)",
+    "n": 1,
+    "txt": [],
+    "loinc": "2160-0"
+   },
+   "key_hash": "9ffa1bc54437932e0ebe3f7e31af6b01"
+  },
+  {
+   "id": 4,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "mg/dL",
+    "panel": "Comp. Metabolic Panel (14)",
+    "n": 1,
+    "txt": [],
+    "loinc": "2345-7"
+   },
+   "key_hash": "2db64def999510da4ac80b4ce0b9b36e"
+  },
+  {
+   "id": 5,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "HDL Cholesterol",
+    "key": "loinc:2085-9",
+    "unit": "mg/dL",
+    "panel": "Lipid Panel",
+    "n": 1,
+    "txt": [],
+    "loinc": "2085-9"
+   },
+   "key_hash": "6dbbd93439a81b3aabfcb035220b8cbc"
+  },
+  {
+   "id": 6,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hematocrit",
+    "key": "loinc:4544-3",
+    "unit": "%",
+    "panel": "CBC With Differential/Platelet",
+    "n": 1,
+    "txt": [],
+    "loinc": "4544-3"
+   },
+   "key_hash": "39e6c8e1ce3f76a1a2b038654e5b8539"
+  },
+  {
+   "id": 7,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hemoglobin",
+    "key": "loinc:718-7",
+    "unit": "g/dL",
+    "panel": "CBC With Differential/Platelet",
+    "n": 1,
+    "txt": [],
+    "loinc": "718-7"
+   },
+   "key_hash": "8360518184638f0482e9a5497199a085"
+  },
+  {
+   "id": 8,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hemoglobin A1c",
+    "key": "loinc:4548-4",
+    "unit": "%",
+    "panel": "Hemoglobin A1c",
+    "n": 1,
+    "txt": [],
+    "loinc": "4548-4"
+   },
+   "key_hash": "8e47be45fcdf347a270d76fff58ce16f"
+  },
+  {
+   "id": 9,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "LDL Cholesterol",
+    "key": "loinc:13457-7",
+    "unit": "mg/dL",
+    "panel": "Lipid Panel",
+    "n": 1,
+    "txt": [],
+    "loinc": "13457-7"
+   },
+   "key_hash": "3fc40bb978adbcac25c6c3b2ed66edcf"
+  },
+  {
+   "id": 10,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "MCV",
+    "key": "loinc:787-2",
+    "unit": "fL",
+    "panel": "CBC With Differential/Platelet",
+    "n": 1,
+    "txt": [],
+    "loinc": "787-2"
+   },
+   "key_hash": "1e3dcd241ace9ce2d83fed3ba6935863"
+  },
+  {
+   "id": 11,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Neutrophils",
+    "key": "pdf-labs:neutrophils|%",
+    "unit": "%",
+    "panel": "CBC With Differential/Platelet",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "943b1de8fa4e8c05206a43c24fdad623"
+  },
+  {
+   "id": 12,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "x10E3/uL",
+    "panel": "CBC With Differential/Platelet",
+    "n": 1,
+    "txt": [],
+    "loinc": "777-3"
+   },
+   "key_hash": "66e58ab3b69ed9cfb77449202cf69a00"
+  },
+  {
+   "id": 13,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "mmol/L",
+    "panel": "Comp. Metabolic Panel (14)",
+    "n": 1,
+    "txt": [],
+    "loinc": "2823-3"
+   },
+   "key_hash": "99da12ab6cede3dfd40c7a432fd1ccfd"
+  },
+  {
+   "id": 14,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "RBC",
+    "key": "loinc:789-8",
+    "unit": "x10E6/uL",
+    "panel": "CBC With Differential/Platelet",
+    "n": 1,
+    "txt": [],
+    "loinc": "789-8"
+   },
+   "key_hash": "0211f31ddd697f296333b45f58c1b0a6"
+  },
+  {
+   "id": 15,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Sodium, Blood",
+    "key": "loinc:2951-2",
+    "unit": "mmol/L",
+    "panel": "Comp. Metabolic Panel (14)",
+    "n": 1,
+    "txt": [],
+    "loinc": "2951-2"
+   },
+   "key_hash": "5450e8160cd2043a22f1a1838204e3b4"
+  },
+  {
+   "id": 16,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Total Cholesterol",
+    "key": "loinc:2093-3",
+    "unit": "mg/dL",
+    "panel": "Lipid Panel",
+    "n": 1,
+    "txt": [],
+    "loinc": "2093-3"
+   },
+   "key_hash": "7319c779862985550e29f92a959a5dd5"
+  },
+  {
+   "id": 17,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Triglycerides",
+    "key": "loinc:2571-8",
+    "unit": "mg/dL",
+    "panel": "Lipid Panel",
+    "n": 1,
+    "txt": [],
+    "loinc": "2571-8"
+   },
+   "key_hash": "c355a9dfa891971a2d9fc36d3df1c317"
+  },
+  {
+   "id": 18,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Vitamin D, 25-Hydroxy",
+    "key": "loinc:62292-8",
+    "unit": "ng/mL",
+    "panel": "Vitamin D, 25-Hydroxy",
+    "n": 1,
+    "txt": [],
+    "loinc": "62292-8"
+   },
+   "key_hash": "d1359fac187be35e5612e1548a2e755a"
+  },
+  {
+   "id": 19,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "WBC",
+    "key": "loinc:6690-2",
+    "unit": "x10E3/uL",
+    "panel": "CBC With Differential/Platelet",
+    "n": 1,
+    "txt": [],
+    "loinc": "6690-2"
+   },
+   "key_hash": "f3666c98076fb4614b542f6e235c4268"
+  },
+  {
+   "id": 20,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "eGFR",
+    "key": "pdf-labs:egfr|mL/min/1.73",
+    "unit": "mL/min/1.73",
+    "panel": "Comp. Metabolic Panel (14)",
+    "n": 1,
+    "txt": []
+   },
+   "key_hash": "0d6b8045bbf892c40d60b204ce9554b6"
+  },
+  {
+   "id": 21,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Hep C Virus Ab",
+    "key": "pdf-labs:hep c virus ab|",
+    "unit": "",
+    "panel": "Hepatitis C Virus Ab",
+    "n": 0,
+    "txt": [
+     [
+      "2026-05-02T07:45:00-05:00",
+      "Non Reactive"
+     ]
+    ]
+   },
+   "key_hash": "76802123ad3d465e49029fedf5f4a4cd"
+  }
+ ],
+ "settings": [],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "created": 1794744000,
+   "created_by": 1,
+   "state": "ready",
+   "files": 1,
+   "bytes": 2749,
+   "manifest": [
+    {
+     "f": "303e61cdc4bb86c3d1c427103c344c41",
+     "p": "labcorp-report.pdf",
+     "n": 2749
+    }
+   ],
+   "put_back": 0
+  }
+ ],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": [
+  {
+   "path": "<data>/profiles/1/uploads/1/303e61cdc4bb86c3d1c427103c344c41",
+   "content": {
+    "base64": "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"
+   }
+  }
+ ]
+}

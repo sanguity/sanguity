@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "l.csv has no column for the test name and the result value. Name the columns with a header such as the test name: 'Test', 'Test Name', 'Tests'; the result value: 'Value', 'Result', 'Result Value'. Columns found: Date."
+ ]
+}

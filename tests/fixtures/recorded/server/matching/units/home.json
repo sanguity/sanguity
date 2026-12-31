@@ -1,0 +1,325 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "4.1794744000",
+  "units": [
+   {
+    "ref": "c2fa12a341b9f57821c0edf45d47c11f",
+    "test": "Vex",
+    "unit": "kIU/L",
+    "loinc": null,
+    "name": "Vex (kIU/L)",
+    "to_unit": "mg/dL",
+    "n": 1,
+    "imports": [
+     {
+      "id": 3,
+      "label": "Sanguity data or export"
+     }
+    ],
+    "first": "2026-03-02",
+    "last": "2026-03-02",
+    "may_alias": true,
+    "targets": []
+   }
+  ],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 1,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": [
+   {
+    "id": 3,
+    "kind": "unit",
+    "test": "Vex",
+    "unit": "mmol/L",
+    "choice": "apart",
+    "to_unit": "mg/dL",
+    "by": "recorder",
+    "at": 1794744060
+   },
+   {
+    "id": 2,
+    "kind": "unit",
+    "test": "Tarn",
+    "unit": "mmol/L",
+    "choice": "apart",
+    "to_unit": "mg/dL",
+    "by": "recorder",
+    "at": 1794744060
+   },
+   {
+    "id": 1,
+    "kind": "unit",
+    "test": "Aliasin",
+    "unit": "BAU/mL",
+    "choice": "alias",
+    "to_unit": "AU/mL",
+    "by": "recorder",
+    "at": 1794744060
+   }
+  ]
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 9,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2026-01-05",
+       "to": "2026-01-05"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 9,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2026-01-05",
+     "to": "2026-01-05"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 2,
+   "brought": {
+    "imports": [
+     {
+      "id": 2,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794744060,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 9,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2026-02-01",
+       "to": "2026-02-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 9,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2026-02-01",
+     "to": "2026-02-02"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  },
+  {
+   "import": 3,
+   "brought": {
+    "imports": [
+     {
+      "id": 3,
+      "label": "Sanguity data or export",
+      "name": null,
+      "at": 1794744120,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 5,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2026-03-01",
+       "to": "2026-03-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 5,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2026-03-01",
+     "to": "2026-03-02"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 3,
+   "name": null,
+   "at": 1794744120,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 3,
+   "upload": 3,
+   "files": [
+    "data.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 5,
+    "results": 5,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-03-01",
+    "to": "2026-03-02"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 2,
+   "name": null,
+   "at": 1794744060,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 2,
+   "upload": 2,
+   "files": [
+    "data.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 9,
+    "results": 9,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-02-01",
+    "to": "2026-02-02"
+   },
+   "watch": false,
+   "lab_matches": 3,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  },
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity data or export",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "data.json"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 0,
+    "kinds": {},
+    "series": 9,
+    "results": 9,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-01-05",
+    "to": "2026-01-05"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

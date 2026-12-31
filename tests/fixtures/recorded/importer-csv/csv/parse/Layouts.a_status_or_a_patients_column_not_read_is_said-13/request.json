@@ -1,0 +1,20 @@
+{
+ "importer": "csv",
+ "files": [
+  "n.csv"
+ ],
+ "call": "parse",
+ "mapping": {
+  "n.csv": {
+   "date": "Date",
+   "test": "Test",
+   "value": "Value"
+  }
+ },
+ "header_rows": null,
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

@@ -1,0 +1,146 @@
+{
+ "l.csv": {
+  "headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "lookup_headers": [
+   "Collected",
+   "Time",
+   "Analyte",
+   "Result",
+   "Units",
+   "Low",
+   "High",
+   "Flag",
+   "Panel",
+   "Lab",
+   "LOINC"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "200011120830",
+    "8.15",
+    "CRP",
+    "negativ",
+    "x10^3/uL",
+    "3.5",
+    "100",
+    "H",
+    "CBC",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "2001-06-10T08:30:00Z",
+    "12:00 a.m.",
+    "Zorb",
+    "negativ",
+    "mm/hr",
+    "",
+    "5.1",
+    "N",
+    "CSF panel",
+    "Northfield Lab (made up)",
+    ""
+   ],
+   [
+    "23-09-02",
+    "",
+    "Platelet Count",
+    "1O.2",
+    "\u03bcg/L",
+    "3",
+    "5",
+    "100",
+    "H",
+    "CSF panel",
+    ""
+   ],
+   [
+    "31/31/2025",
+    "",
+    "Glucose",
+    "0,500",
+    "10^9/L",
+    "",
+    "100",
+    "H",
+    "CSF panel",
+    "Northfield Lab (made up)",
+    "2823-3"
+   ],
+   [
+    "31/31/2025",
+    "08:30",
+    "Sodium",
+    "",
+    "mm/hr",
+    "",
+    "5.1",
+    "L",
+    "Lipid panel",
+    "Northfield Lab (made up)",
+    ""
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "time",
+    "guessed": false
+   },
+   "2": {
+    "field": "test",
+    "guessed": false
+   },
+   "3": {
+    "field": "value",
+    "guessed": false
+   },
+   "4": {
+    "field": "unit",
+    "guessed": false
+   },
+   "5": {
+    "field": "low",
+    "guessed": false
+   },
+   "6": {
+    "field": "high",
+    "guessed": false
+   },
+   "7": {
+    "field": "flag",
+    "guessed": false
+   },
+   "8": {
+    "field": "panel",
+    "guessed": false
+   },
+   "9": {
+    "field": "lab",
+    "guessed": false
+   },
+   "10": {
+    "field": "loinc",
+    "guessed": false
+   }
+  }
+ }
+}

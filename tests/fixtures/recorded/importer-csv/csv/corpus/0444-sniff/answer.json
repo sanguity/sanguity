@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-03-04 8:30 PM",
+    "Glucose",
+    "12 H",
+    "",
+    "xxxxx"
+   ],
+   [
+    "Nov 1, 2001",
+    "",
+    "1,250",
+    "normal",
+    "two lines"
+   ],
+   [
+    "",
+    "Glucose",
+    "0,500",
+    "ok",
+    "a, b; c"
+   ],
+   [
+    "200303280830",
+    "Hemoglobin",
+    "5.2 mg/dL",
+    "high",
+    ""
+   ],
+   [
+    "Ende",
+    "",
+    "",
+    "",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

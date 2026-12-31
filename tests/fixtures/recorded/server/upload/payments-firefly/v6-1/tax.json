@@ -1,0 +1,71 @@
+{
+ "years": [
+  {
+   "preview": {
+    "year": 2026,
+    "start": 1,
+    "label": "2026",
+    "from": "2026-01-01",
+    "to": "2026-12-31",
+    "total": -616.81,
+    "count": 9,
+    "care": -616.81,
+    "careCount": 9,
+    "premiums": 0,
+    "premiumCount": 0,
+    "receipts": 0,
+    "missing": 9
+   },
+   "filename": "sanguity-tax-year-2026.zip",
+   "zip": {
+    "entries": [
+     [
+      "summary.pdf",
+      {
+       "pdf": {
+        "title": "Payments for care and premiums, tax year 2026",
+        "producer": "Sanguity",
+        "pages": [
+         {
+          "size": [
+           0,
+           0,
+           612,
+           792
+          ],
+          "rotate": 0,
+          "content": [
+           "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2026) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2026 to Dec 31, 2026) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: -$616.81 in 9 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $0.00 in 0 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: -$616.81 in 9 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 9) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 634.00 Td (Paid with an HSA: $40.00 in 1 payment) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 620.00 Td (Refunds and adjustments, counted as they are: -$2,315.00 in 2 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 598.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 580.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 580.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 576.00 m 558.00 576.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 564.00 Td (Dental) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 564.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 564.00 Td ($95.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 550.00 Td (Pharmacy) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 550.00 Td (3) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 550.00 Td ($26.99) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 536.00 Td (Medical bills) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 536.00 Td (5) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 518.53 536.00 Td (-$738.80) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 514.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 496.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 496.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 492.00 m 558.00 492.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 480.00 Td (Maple Court Rentals \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 480.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 513.52 480.00 Td ($1,450.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 466.00 Td (Northfield Dental \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 466.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 466.00 Td ($95.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 452.00 Td (Harbor Market \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 452.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 452.00 Td ($86.20) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 438.00 Td (Corner Pharmacy \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 438.00 Td (3) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 438.00 Td ($26.99) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 424.00 Td (Lakeside Clinic \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 424.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 424.00 Td ($25.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 410.00 Td (Example Employer \\(fictional\\)) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 410.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 510.19 410.00 Td (-$2,300.00) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 386.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 374.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 362.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+          ],
+          "fonts": {
+           "/F1": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica",
+            "encoding": "/WinAnsiEncoding"
+           },
+           "/F2": {
+            "subtype": "/Type1",
+            "baseFont": "/Helvetica-Bold",
+            "encoding": "/WinAnsiEncoding"
+           }
+          },
+          "images": {},
+          "links": []
+         }
+        ]
+       }
+      },
+      "0600",
+      "2026-11-15T12:00:00"
+     ],
+     [
+      "payments.csv",
+      "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-03-01,Maple Court Rentals (fictional),Medical bills,1450.00,,From a Firefly III file you uploaded,\r\n2,2026-03-02,Lakeside Clinic (fictional),Medical bills,40.00,HSA,From a Firefly III file you uploaded,\r\n3,2026-03-05,Corner Pharmacy (fictional),Pharmacy,12.50,,From a Firefly III file you uploaded,\r\n4,2026-03-06,Harbor Market (fictional),Medical bills,86.20,,From a Firefly III file you uploaded,\r\n5,2026-03-15,Example Employer (fictional),Medical bills,-2300.00,,From a Firefly III file you uploaded,\r\n6,2026-03-20,Lakeside Clinic (fictional),Medical bills,-15.00,,From a Firefly III file you uploaded,\r\n7,2026-03-21,Northfield Dental (fictional),Dental,95.00,,From a Firefly III file you uploaded,\r\n8,2026-03-24,Corner Pharmacy (fictional),Pharmacy,4.50,,From a Firefly III file you uploaded,\r\n9,2026-03-24,Corner Pharmacy (fictional),Pharmacy,9.99,,From a Firefly III file you uploaded,\r\n",
+      "0600",
+      "2026-11-15T12:00:00"
+     ]
+    ]
+   }
+  }
+ ]
+}

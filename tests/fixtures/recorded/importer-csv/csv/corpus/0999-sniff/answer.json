@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "2000-2-13",
+    "CRP",
+    "5.2 mg/dL",
+    "U/L",
+    "a, b; c"
+   ],
+   [
+    "",
+    "Glucose",
+    "7.0",
+    "\u03bcg/L",
+    ""
+   ],
+   [
+    "2002-06-11T08:30:00Z",
+    "Hemoglobin",
+    "7.0",
+    "\u03bcg/L",
+    "a, b; c"
+   ],
+   [
+    "2002-06-11T08:30:00Z",
+    "Hemoglobin",
+    "7.0",
+    "\u03bcg/L",
+    "a, b; c"
+   ],
+   [
+    "",
+    "Zorb",
+    "<5",
+    "g/dL",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

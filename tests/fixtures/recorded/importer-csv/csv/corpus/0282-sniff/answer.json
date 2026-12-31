@@ -1,0 +1,91 @@
+{
+ "l.csv": {
+  "headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "lookup_headers": [
+   "Date",
+   "Test",
+   "Value",
+   "Unit",
+   "Reference range",
+   "Flag"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "04-01-00",
+    "Creatinine",
+    "12 H",
+    "ng/mL",
+    "3,5 - 5,1",
+    "?"
+   ],
+   [
+    "2001-06-11",
+    "Zorb",
+    "4",
+    "%",
+    "adult 0-4",
+    "Critical High"
+   ],
+   [
+    "2001-06-11",
+    "Zorb",
+    "4",
+    "%",
+    "adult 0-4",
+    "Critical High"
+   ],
+   [
+    "2002-10-13",
+    "Glucose",
+    "1O.2",
+    "g/dL",
+    "up to 40",
+    "?"
+   ],
+   [
+    "27.04.2003 12:00 a.m.",
+    "Sodium",
+    "",
+    "fL",
+    "adult 0-4",
+    "Critical High"
+   ]
+  ],
+  "guess": {
+   "0": {
+    "field": "date",
+    "guessed": false
+   },
+   "1": {
+    "field": "test",
+    "guessed": false
+   },
+   "2": {
+    "field": "value",
+    "guessed": false
+   },
+   "3": {
+    "field": "unit",
+    "guessed": false
+   },
+   "4": {
+    "field": "range",
+    "guessed": false
+   },
+   "5": {
+    "field": "flag",
+    "guessed": false
+   }
+  }
+ }
+}

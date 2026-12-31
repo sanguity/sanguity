@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "3.11.2000",
+    "Glucose",
+    "140",
+    "",
+    "a, b; c"
+   ],
+   [
+    "2001-5-1",
+    "Hemoglobin",
+    "negativ",
+    "high",
+    "two lines"
+   ],
+   [
+    "01/02/2002",
+    "Hemoglobin",
+    "Positive",
+    "",
+    ""
+   ],
+   [
+    "2003-03-21 14:05+01:00",
+    "CRP",
+    "4,1",
+    "low",
+    "a, b; c"
+   ],
+   [
+    "2004-07-12 12:00 a.m.",
+    "",
+    "<5",
+    "",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

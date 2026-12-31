@@ -12,8 +12,8 @@ import hashlib, io, json, os, re, shutil, sqlite3, subprocess, sys, tarfile, tem
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURES = os.path.join(ROOT, "tests", "fixtures", "old-installs")
 TOOL = os.path.join(ROOT, "tools", "recorder", "old_installs.py")
-SCHEMAS = {"0.2.0": 59, "0.2.1": 59, "0.3.0": 60, "0.3.7": 63, "0.4.0": 78}
-MOST_BYTES = 2_600_000   # the five together: what a public repository was agreed to hold
+SCHEMAS = {"0.2.0": 59, "0.2.1": 59, "0.3.0": 60, "0.3.7": 63, "0.4.0": 78, "0.4.2": 78}
+MOST_BYTES = 2_600_000   # all of them together: what a public repository was agreed to hold
 # each archive as it was made: they aren't repeatable, so a changed byte anywhere is damage (or a new one, made on
 # purpose, with its sum written here)
 SHA256 = {
@@ -22,6 +22,7 @@ SHA256 = {
     "0.3.0": "e9b207cf71e45f045f419b2f5622c1ab330a58175e36d3990a70fe6601f7e7d0",
     "0.3.7": "2feda45f87fbdf88e1f69047b699a0cfd27c02485b02ef13d3996138621a8ad6",
     "0.4.0": "616f1741400e29271e19fb0a594fd6763337dc5a400bdb1b872109a9c4648075",
+    "0.4.2": "7db8186fdf4c9c4a65d24100875e06b8974c569ad376d1aa2e099010eb140350",
 }
 SEALED_BACKUPS = "0.4.0"   # from this release on a backup carries a seal, and a restore takes no other
 # what each release's install holds: cutting or remaking one must lose none of these

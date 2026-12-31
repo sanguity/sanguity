@@ -1,0 +1,6160 @@
+[
+ {
+  "clock": "2026-12-11T17:01:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles",
+  "body": {
+   "name": "Ben"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1
+  },
+  "reminders": {
+   "reminders": [],
+   "due": [],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "UEsDBBQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAUkVBRE1FLnR4dAtOzEsvzSypVEitKMgvKrHiAgBQSwMEFAAAAAgAAAAhXEeCz1EGAgAASgcAAAkAAABkYXRhLmpzb26tlVtvmzAYhv+KxXWj2hxyuoumda3Uap26uyoXDjiNFR8iMFFR1P/ezxAiE0PHpkkIgo3f5zvnFLAjU6YIluj1FPAMnuQGBQaeQYjD6QSHExL/JniJ7RXA3t7uHXnBjX0z3AhmVx7Utiy4VvUnrLJLW56aZf3lkgQfN+gMCLuA6L8AQgcQdQFkgpMxgJ9b0GPosuFDIgcSe5DpGMj3iiH2TmU/IHYAiQeY+YDC0Kqjf6+LAzdUoHbHhyQOZOpB5j4k02kpoUo6oJeUDqRi6ujPHP1kSF+yrCO9Mjo/UnDAcIVCjOQbMnQj2EBWZg5v7vmzGJOVlz2Q0h1L9/2IuYNY/BvCJv4LwsIhEHyNINhHpIJy2UF8sytNLHs6ELuEbpMTDJA/5+UO1Pgh5wIlkJMBjNvpJPQw4V9gqPkK5HY8ibp1lozy51mUclNKiPcwBVp+DTsZM5QLOyZPQA0E3ZxHpqKy1vpV8ncN9WplSsVrW9TbrXy81i1gFsLSoZm5r2eD6yGIFxeDbeRUKUR7D+wZcNn+AnvaY/H1sajvWNQcW9fxag2uneeKjTA4HGFw3AOOW66NYKqLRqF5yXMGWdbqEtItlVxU97yA5q+a2OYMSsBOfDDlSZsdy61g68BK1cFOtcp4q+QkZFWYnaRN9lx3gNP+G7n6d7TVHxL8oUvTLweVuP74BFBLAQIUAxQAAAAIAAAAIVxl5B7VEwAAABEAAAAKAAAAAAAAAAAAAACAAQAAAABSRUFETUUudHh0UEsBAhQDFAAAAAgAAAAhXEeCz1EGAgAASgcAAAkAAAAAAAAAAAAAAIABOwAAAGRhdGEuanNvblBLBQYAAAAAAgACAG8AAABoAgAAAAA="
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:02:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 1
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2025-01-08",
+   "to": "2026-10-02",
+   "headline": "15 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 3,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "13 ng/mL",
+       "day": "2025-04-14",
+       "ahead": false
+      },
+      {
+       "what": "Quixotin",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      },
+      {
+       "what": "Plumbine",
+       "value": "4 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Medications",
+     "n": 4,
+     "rows": [
+      {
+       "what": "Fictiprilat 5 mg",
+       "value": null,
+       "day": "2026-10-02",
+       "ahead": false
+      },
+      {
+       "what": "Fictipril 5 mg",
+       "value": null,
+       "day": "2026-10-01",
+       "ahead": false
+      },
+      {
+       "what": "Plumbum 10 mg",
+       "value": null,
+       "day": "2025-05-01",
+       "ahead": false
+      }
+     ],
+     "more": 1
+    },
+    {
+     "name": "Visits",
+     "n": 7,
+     "rows": [
+      {
+       "what": "Infusion",
+       "value": null,
+       "day": "2026-03-14",
+       "ahead": false
+      },
+      {
+       "what": "Infusion",
+       "value": null,
+       "day": "2026-02-14",
+       "ahead": false
+      },
+      {
+       "what": "Skin check",
+       "value": null,
+       "day": "2026-01-09",
+       "ahead": false
+      }
+     ],
+     "more": 4
+    },
+    {
+     "name": "Letters and notes",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Scan",
+       "value": null,
+       "day": "2026-01-08",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 2 family history entries, 1 claim.",
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": "Add 15 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "dd77cae9811602dc7844712254bdc9fe"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:03:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/1/add",
+  "body": {
+   "mark": "dd77cae9811602dc7844712254bdc9fe"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Sanguity export",
+   "from": "2025-01-08",
+   "to": "2026-10-02",
+   "headline": "15 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Lab results",
+     "n": 3,
+     "rows": [
+      {
+       "what": "Quixotin",
+       "value": "13 ng/mL",
+       "day": "2025-04-14",
+       "ahead": false
+      },
+      {
+       "what": "Quixotin",
+       "value": "12 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      },
+      {
+       "what": "Plumbine",
+       "value": "4 ng/mL",
+       "day": "2025-03-14",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Medications",
+     "n": 4,
+     "rows": [
+      {
+       "what": "Fictiprilat 5 mg",
+       "value": null,
+       "day": "2026-10-02",
+       "ahead": false
+      },
+      {
+       "what": "Fictipril 5 mg",
+       "value": null,
+       "day": "2026-10-01",
+       "ahead": false
+      },
+      {
+       "what": "Plumbum 10 mg",
+       "value": null,
+       "day": "2025-05-01",
+       "ahead": false
+      }
+     ],
+     "more": 1
+    },
+    {
+     "name": "Visits",
+     "n": 7,
+     "rows": [
+      {
+       "what": "Infusion",
+       "value": null,
+       "day": "2026-03-14",
+       "ahead": false
+      },
+      {
+       "what": "Infusion",
+       "value": null,
+       "day": "2026-02-14",
+       "ahead": false
+      },
+      {
+       "what": "Skin check",
+       "value": null,
+       "day": "2026-01-09",
+       "ahead": false
+      }
+     ],
+     "more": 4
+    },
+    {
+     "name": "Letters and notes",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Scan",
+       "value": null,
+       "day": "2026-01-08",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 2 family history entries, 1 claim.",
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "4e34257d70fe48525cb2d374e5111fb8"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/1/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "15 records added",
+   "already": null,
+   "groups": [],
+   "later": "Saved, but not shown in this version: 2 family history entries and 1 claim",
+   "left": null,
+   "notes": [],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": 1,
+   "keep": null,
+   "mark": "0250d857e8098ffb428a90d9c6c91a60"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "due": [
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "clock": "2026-12-11T17:04:00Z"
+ },
+ {
+  "rows": {
+   "med_doses": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "fictipril",
+      "name": "Fictipril 5 mg",
+      "t": "2026-12-11T09:05",
+      "status": "taken",
+      "note": "",
+      "slot": "09:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "fictiprilat",
+      "name": "Fictiprilat 5 mg",
+      "t": "2026-12-11T10:05",
+      "status": "taken",
+      "note": "",
+      "slot": "10:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "body": {
+      "med": "plumbum",
+      "name": "Plumbum 10 mg",
+      "t": "2026-12-10T07:05",
+      "status": "taken",
+      "note": "",
+      "slot": "07:00",
+      "amount": 1.0,
+      "unit": "tablet"
+     },
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null
+    }
+   ],
+   "med_reminders": [
+    {
+     "id": 1,
+     "profile_id": 1,
+     "body": {
+      "med": "atorvastatin",
+      "name": "Atorvastatin 20 mg tablet",
+      "times": [
+       "08:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 2,
+     "profile_id": 1,
+     "body": {
+      "med": "fictipril",
+      "name": "Fictipril 5 mg",
+      "times": [
+       "09:00",
+       "21:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       },
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 3,
+     "profile_id": 1,
+     "body": {
+      "med": "fictiprilat",
+      "name": "Fictiprilat 5 mg",
+      "times": [
+       "10:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    },
+    {
+     "id": 4,
+     "profile_id": 1,
+     "body": {
+      "med": "plumbum",
+      "name": "Plumbum 10 mg",
+      "times": [
+       "07:00"
+      ],
+      "amounts": [
+       {
+        "amount": 1.0,
+        "unit": "tablet"
+       }
+      ],
+      "days": [
+       "mo",
+       "tu",
+       "we",
+       "th",
+       "fr",
+       "sa",
+       "su"
+      ],
+      "from": "2026-12-01",
+      "until": null,
+      "asneeded": false,
+      "dose": null,
+      "tz": "America/New_York"
+     },
+     "remind": 1,
+     "created_by": 1,
+     "created_name": "phone",
+     "created": 1797008640,
+     "changed_by": null,
+     "changed_name": null,
+     "changed": null,
+     "paused": 0
+    }
+   ],
+   "profiles": [
+    {
+     "id": 1,
+     "name": "Ben",
+     "created": 1797008460,
+     "linked_build": 0,
+     "build_mtime": null,
+     "watch_file": null,
+     "records_rev": 8,
+     "settings_seeded": 0,
+     "uid": "1c606f545a89819e1affaecd3bec5607"
+    }
+   ],
+   "sqlite_sequence": [
+    {
+     "name": "imports",
+     "seq": 1
+    },
+    {
+     "name": "users",
+     "seq": 1
+    },
+    {
+     "name": "profiles",
+     "seq": 1
+    },
+    {
+     "name": "sessions",
+     "seq": 0
+    },
+    {
+     "name": "passkeys",
+     "seq": 0
+    },
+    {
+     "name": "uploads",
+     "seq": 1
+    },
+    {
+     "name": "jobs",
+     "seq": 1
+    },
+    {
+     "name": "events",
+     "seq": 13
+    },
+    {
+     "name": "series",
+     "seq": 2
+    },
+    {
+     "name": "labmaps",
+     "seq": 0
+    },
+    {
+     "name": "smart_clients",
+     "seq": 0
+    },
+    {
+     "name": "connections",
+     "seq": 0
+    },
+    {
+     "name": "same_results",
+     "seq": 0
+    },
+    {
+     "name": "calendar_feeds",
+     "seq": 0
+    },
+    {
+     "name": "journal",
+     "seq": 0
+    },
+    {
+     "name": "share_links",
+     "seq": 0
+    },
+    {
+     "name": "journal_photos",
+     "seq": 0
+    },
+    {
+     "name": "med_reminders",
+     "seq": 4
+    },
+    {
+     "name": "med_doses",
+     "seq": 3
+    },
+    {
+     "name": "sync_skipped",
+     "seq": 0
+    },
+    {
+     "name": "visit_prep_items",
+     "seq": 0
+    },
+    {
+     "name": "edits",
+     "seq": 0
+    }
+   ]
+  }
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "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"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:05:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 2
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "fc746eb8adf022bc",
+     "at": "2026-12-12T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1ad6b7d0b5ec7b70",
+     "at": "2026-12-12T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0efc9f2806aad4a0",
+     "at": "2026-12-12T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "a3ebaf3f9fb2b9a8",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "b5e91fdd294986ce",
+     "at": "2026-12-13T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8c6e8f362ca1622c",
+     "at": "2026-12-13T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e859b96d5ac648be",
+     "at": "2026-12-13T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fdfe0e20ddbd6b16",
+     "at": "2026-12-13T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "74016cf87c0ba6bf",
+     "at": "2026-12-14T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "aae14f866a9b13be",
+     "at": "2026-12-14T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "440d06467a5a9041",
+     "at": "2026-12-14T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "3e7db132692a49e6",
+     "at": "2026-12-14T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9a37f98f0f982641",
+     "at": "2026-12-15T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1eadefd01366c52e",
+     "at": "2026-12-15T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7f2769af50d9fcab",
+     "at": "2026-12-15T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6ce216ed410cd977",
+     "at": "2026-12-15T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7e986fdc07a57020",
+     "at": "2026-12-16T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c1ee8aa1c7819ea7",
+     "at": "2026-12-16T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cec29493efdf4916",
+     "at": "2026-12-16T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c2314edba3bad3e4",
+     "at": "2026-12-16T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "185ea1dbf2a7d07c",
+     "at": "2026-12-17T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c32eb73094e3465f",
+     "at": "2026-12-17T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90208f521e1d6a2d",
+     "at": "2026-12-17T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "814daee7b0de9308",
+     "at": "2026-12-17T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9b3683f690d6152e",
+     "at": "2026-12-18T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2b7168ebb7e63361",
+     "at": "2026-12-18T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e5480906c41efb60",
+     "at": "2026-12-18T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a5a473a610d8b66b",
+     "at": "2026-12-18T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4676744fb43c574a",
+     "at": "2026-12-19T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "569d9ad48935c46b",
+     "at": "2026-12-19T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "dce53f6ff7fe7c57",
+     "at": "2026-12-19T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "b03b574a45781536",
+     "at": "2026-12-19T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "eea779c398082f3e",
+     "at": "2026-12-20T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "10d785b0447deed1",
+     "at": "2026-12-20T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "27774c5cf7107f73",
+     "at": "2026-12-20T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1156a2f028440e2d",
+     "at": "2026-12-20T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d84bfde9cb9fa2f4",
+     "at": "2026-12-21T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "35265c93bad1949c",
+     "at": "2026-12-21T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0b005d303eb87b61",
+     "at": "2026-12-21T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5a8b63d504ac861",
+     "at": "2026-12-21T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a69136a9a834de2a",
+     "at": "2026-12-22T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "57c0bfe00875e237",
+     "at": "2026-12-22T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9b2699d2f275f23b",
+     "at": "2026-12-22T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fbd0496a3ecff01c",
+     "at": "2026-12-22T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbfd90ad65ddd46f",
+     "at": "2026-12-23T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e59f1a831f8d2b50",
+     "at": "2026-12-23T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "93f402d128c9b413",
+     "at": "2026-12-23T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "701b659030fdcac6",
+     "at": "2026-12-23T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "3b7a185890cf828d",
+     "at": "2026-12-24T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c46df474b5f00cfd",
+     "at": "2026-12-24T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "fa2526ae601984d5",
+     "at": "2026-12-11T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d22fb37c2538841f",
+     "at": "2026-12-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-05-01",
+   "to": "2026-11-01",
+   "headline": "3 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Fictipril 10 mg",
+       "value": null,
+       "day": "2026-11-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Visits",
+     "n": 2,
+     "rows": [
+      {
+       "what": "New visit",
+       "value": null,
+       "day": "2026-05-02",
+       "ahead": false
+      },
+      {
+       "what": "Infusion",
+       "value": null,
+       "day": "2026-05-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 1 weight, 1 family history entry of your own, 1 document tag, 1 document rule, 2 journal entries, 1 plan year, 1 bill, 1 insurance plan, 1 follow-up, 1 records request, 1 appeal, 1 visit prep item, 1 visit prep note of your own.",
+   "left": "Some things can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "These files say their records are of someone born Mar 14, 1986.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "What was set for \u201cAtorvastatin 20 mg tablet\u201d will then be under \u201cAtorvastat 20 mg tablet\u201d: 1 tablet at 8:00 AM every day.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "What was set for \u201cFictiprilat 5 mg\u201d will then be under \u201cFictipril 10 mg\u201d, which you already have: 1 tablet at 10:00 AM every day; 1 logged dose.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "The schedule of \u201cPlumbum 10 mg\u201d and its reminders stop.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Renames to \u201cAtorvastat 20 mg tablet\u201d: \u201cAtorvastatin 20 mg tablet\u201d, Jan 8, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Renames to \u201cFictipril 5 mg\u201d: \u201cFictiprilat 5 mg\u201d, Oct 2, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Hides: \u201cPlumbum 10 mg\u201d, May 1, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes a medication (how it's taken \u201cHalf a tablet\u201d): \u201cAtorvastatin 20 mg tablet\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes the supply settings of a medication (usually 30 days and no reminder): \u201cAtorvastatin 20 mg tablet\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cAtorvastatin 20 mg tablet\u201d won't be listed in your medications any more",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cFictipril 5 mg\u201d will be called \u201cFictipril 10 mg\u201d",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cFictiprilat 5 mg\u201d won't be listed in your medications any more",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cPlumbum 10 mg\u201d won't be listed in your medications any more",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cAtorvastatin 20 mg tablet\u201d: 8:00 AM on Mon, from Jan 1, 2026 (paused)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cFictipril 5 mg\u201d: 1 tablet at 12:00 PM every day, from Dec 1, 2026 (reminders on)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cAtorvastatin 20 mg tablet\u201d: 10 logged doses (2 tablets, 3 tablets, 4 tablets, 5 tablets and 6 tablets), Nov 1, 2026 to Nov 12, 2026",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cAtorvastatin 20 mg tablet\u201d: 7 logged doses (7 tablets, 1 tablet and no amount), 1 of them skipped, Nov 6, 2026 to Dec 11, 2026, 2 of them today at 7:00 AM and 11:59 AM",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cFictipril 5 mg\u201d: 2 logged doses, Dec 11, 2026, 2 of them today at 8:30 AM and 11:30 AM",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Procedures, now and in later files: every \u201cInfusion\u201d from one source (2 records already here, 1 new)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Procedures: \u201cInfusion\u201d, Feb 14, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Procedures: \u201cInfusion\u201d, Mar 14, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Renames to \u201cCheck-up\u201d: \u201cOffice visit\u201d, Jan 5, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Hides: \u201cEye exam\u201d, Jan 6, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes the date to Jan 11, 2026: \u201cSkin check\u201d, Jan 9, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Says it wasn't a hospital stay and renames it to \u201cOverdose, brought in by police\u201d: \u201cHospital stay\u201d, Jan 7, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Joins into one: \u201cEye check\u201d, Jan 9, 2026 (already here) and \u201cSkin check\u201d, Jan 9, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Mar 15, 2025: \u201cQuixotin\u201d 12 ng/mL, Mar 14, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Keeps as two results: \u201cQuixotin\u201d 12 ng/mL, Mar 14, 2025 (already here) and \u201cQuixotin\u201d 13 ng/mL, Apr 14, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Keeps as two visits: \u201cOffice visit\u201d, Jan 5, 2026 (already here) and \u201cEye exam\u201d, Jan 6, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Marks whether it was paid from an HSA or FSA: \u201cClaimed\u201d, Jan 10, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Keeps \u201cQuixotin\u201d in ng/mL as its own chart (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Hides from the family history: \u201cMother (Ann)\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes a document's details (Kind \u201cReport\u201d, a note \u201cRead this first\u201d and tagged \u201cEyes\u201d): \u201cScan\u201d, Jan 8, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Links a document: \u201cScan\u201d, Jan 8, 2026 (already here) and \u201cOffice visit\u201d, Jan 5, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Shows \u201cPlumbine\u201d under \u201cLead\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Files \u201cHGB x\u201d under \u201cHemoglobin\u201d (for later imports)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Remembers what the columns are of spreadsheets with \u201cWhen\u201d, \u201cWhat\u201d, \u201cHow much\u201d and 1 more (for later imports)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "This export also adds 1 medication of your own.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 logged dose of this export can't be kept: it is dated later than now.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 document link of this export can't be kept: what they link to isn't in it.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 photo of this export can't be kept: the export doesn't hold them.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "This profile's own settings stay as they are.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "4 of the logged doses this export adds are from today, so a reminder of today may not come.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 photo of the journal is named in data.json but not among these files; the entries are kept without them.",
+     "read": true
+    },
+    {
+     "open": false,
+     "said": "This export also brings 1 earlier change to what isn't here yet: 1 correction.",
+     "read": false
+    }
+   ],
+   "asks": [],
+   "button": "Add 3 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "41de1c0c47037ca9702829081ce19567"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-05-01",
+   "to": "2026-11-01",
+   "headline": "3 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Fictipril 10 mg",
+       "value": null,
+       "day": "2026-11-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Visits",
+     "n": 2,
+     "rows": [
+      {
+       "what": "New visit",
+       "value": null,
+       "day": "2026-05-02",
+       "ahead": false
+      },
+      {
+       "what": "Infusion",
+       "value": null,
+       "day": "2026-05-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 1 weight, 1 family history entry of your own, 1 document tag, 1 document rule, 2 journal entries, 1 plan year, 1 bill, 1 insurance plan, 1 follow-up, 1 records request, 1 appeal, 1 visit prep item, 1 visit prep note of your own.",
+   "left": "Some things can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "These files say their records are of someone born Mar 14, 1986.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "What was set for \u201cAtorvastatin 20 mg tablet\u201d will then be under \u201cAtorvastat 20 mg tablet\u201d: 1 tablet at 8:00 AM every day.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "What was set for \u201cFictiprilat 5 mg\u201d will then be under \u201cFictipril 10 mg\u201d, which you already have: 1 tablet at 10:00 AM every day; 1 logged dose.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "The schedule of \u201cPlumbum 10 mg\u201d and its reminders stop.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Renames to \u201cAtorvastat 20 mg tablet\u201d: \u201cAtorvastatin 20 mg tablet\u201d, Jan 8, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Renames to \u201cFictipril 5 mg\u201d: \u201cFictiprilat 5 mg\u201d, Oct 2, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Hides: \u201cPlumbum 10 mg\u201d, May 1, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes a medication (how it's taken \u201cHalf a tablet\u201d): \u201cAtorvastatin 20 mg tablet\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes the supply settings of a medication (usually 30 days and no reminder): \u201cAtorvastatin 20 mg tablet\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cAtorvastatin 20 mg tablet\u201d won't be listed in your medications any more",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cFictipril 5 mg\u201d will be called \u201cFictipril 10 mg\u201d",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cFictiprilat 5 mg\u201d won't be listed in your medications any more",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cPlumbum 10 mg\u201d won't be listed in your medications any more",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cAtorvastatin 20 mg tablet\u201d: 8:00 AM on Mon, from Jan 1, 2026 (paused)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cFictipril 5 mg\u201d: 1 tablet at 12:00 PM every day, from Dec 1, 2026 (reminders on)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cAtorvastatin 20 mg tablet\u201d: 10 logged doses (2 tablets, 3 tablets, 4 tablets, 5 tablets and 6 tablets), Nov 1, 2026 to Nov 12, 2026",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cAtorvastatin 20 mg tablet\u201d: 7 logged doses (7 tablets, 1 tablet and no amount), 1 of them skipped, Nov 6, 2026 to Dec 11, 2026, 2 of them today at 7:00 AM and 11:59 AM",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cFictipril 5 mg\u201d: 2 logged doses, Dec 11, 2026, 2 of them today at 8:30 AM and 11:30 AM",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Procedures, now and in later files: every \u201cInfusion\u201d from one source (2 records already here, 1 new)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Procedures: \u201cInfusion\u201d, Feb 14, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Procedures: \u201cInfusion\u201d, Mar 14, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Renames to \u201cCheck-up\u201d: \u201cOffice visit\u201d, Jan 5, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Hides: \u201cEye exam\u201d, Jan 6, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes the date to Jan 11, 2026: \u201cSkin check\u201d, Jan 9, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Says it wasn't a hospital stay and renames it to \u201cOverdose, brought in by police\u201d: \u201cHospital stay\u201d, Jan 7, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Joins into one: \u201cEye check\u201d, Jan 9, 2026 (already here) and \u201cSkin check\u201d, Jan 9, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Mar 15, 2025: \u201cQuixotin\u201d 12 ng/mL, Mar 14, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Keeps as two results: \u201cQuixotin\u201d 12 ng/mL, Mar 14, 2025 (already here) and \u201cQuixotin\u201d 13 ng/mL, Apr 14, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Keeps as two visits: \u201cOffice visit\u201d, Jan 5, 2026 (already here) and \u201cEye exam\u201d, Jan 6, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Marks whether it was paid from an HSA or FSA: \u201cClaimed\u201d, Jan 10, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Keeps \u201cQuixotin\u201d in ng/mL as its own chart (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Hides from the family history: \u201cMother (Ann)\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes a document's details (Kind \u201cReport\u201d, a note \u201cRead this first\u201d and tagged \u201cEyes\u201d): \u201cScan\u201d, Jan 8, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Links a document: \u201cScan\u201d, Jan 8, 2026 (already here) and \u201cOffice visit\u201d, Jan 5, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Shows \u201cPlumbine\u201d under \u201cLead\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Files \u201cHGB x\u201d under \u201cHemoglobin\u201d (for later imports)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Remembers what the columns are of spreadsheets with \u201cWhen\u201d, \u201cWhat\u201d, \u201cHow much\u201d and 1 more (for later imports)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "This export also adds 1 medication of your own.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 logged dose of this export can't be kept: it is dated later than now.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 document link of this export can't be kept: what they link to isn't in it.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 photo of this export can't be kept: the export doesn't hold them.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "This profile's own settings stay as they are.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "4 of the logged doses this export adds are from today, so a reminder of today may not come.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 photo of the journal is named in data.json but not among these files; the entries are kept without them.",
+     "read": true
+    },
+    {
+     "open": false,
+     "said": "This export also brings 1 earlier change to what isn't here yet: 1 correction.",
+     "read": false
+    }
+   ],
+   "asks": [],
+   "button": "Add 3 records",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "41de1c0c47037ca9702829081ce19567"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:06:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/jobs/2/add",
+  "body": {
+   "mark": "41de1c0c47037ca9702829081ce19567"
+  },
+  "status": 200,
+  "answer": {
+   "state": "saving",
+   "title": "Sanguity export",
+   "from": "2026-05-01",
+   "to": "2026-11-01",
+   "headline": "3 new records",
+   "already": null,
+   "groups": [
+    {
+     "name": "Medications",
+     "n": 1,
+     "rows": [
+      {
+       "what": "Fictipril 10 mg",
+       "value": null,
+       "day": "2026-11-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    },
+    {
+     "name": "Visits",
+     "n": 2,
+     "rows": [
+      {
+       "what": "New visit",
+       "value": null,
+       "day": "2026-05-02",
+       "ahead": false
+      },
+      {
+       "what": "Infusion",
+       "value": null,
+       "day": "2026-05-01",
+       "ahead": false
+      }
+     ],
+     "more": 0
+    }
+   ],
+   "later": "Also in the file, and kept, but this version can't show it: 1 weight, 1 family history entry of your own, 1 document tag, 1 document rule, 2 journal entries, 1 plan year, 1 bill, 1 insurance plan, 1 follow-up, 1 records request, 1 appeal, 1 visit prep item, 1 visit prep note of your own.",
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "These files say their records are of someone born Mar 14, 1986.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "What was set for \u201cAtorvastatin 20 mg tablet\u201d will then be under \u201cAtorvastat 20 mg tablet\u201d: 1 tablet at 8:00 AM every day.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "What was set for \u201cFictiprilat 5 mg\u201d will then be under \u201cFictipril 10 mg\u201d, which you already have: 1 tablet at 10:00 AM every day; 1 logged dose.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "The schedule of \u201cPlumbum 10 mg\u201d and its reminders stop.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Renames to \u201cAtorvastat 20 mg tablet\u201d: \u201cAtorvastatin 20 mg tablet\u201d, Jan 8, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Renames to \u201cFictipril 5 mg\u201d: \u201cFictiprilat 5 mg\u201d, Oct 2, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Hides: \u201cPlumbum 10 mg\u201d, May 1, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes a medication (how it's taken \u201cHalf a tablet\u201d): \u201cAtorvastatin 20 mg tablet\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes the supply settings of a medication (usually 30 days and no reminder): \u201cAtorvastatin 20 mg tablet\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cAtorvastatin 20 mg tablet\u201d won't be listed in your medications any more",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cFictipril 5 mg\u201d will be called \u201cFictipril 10 mg\u201d",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cFictiprilat 5 mg\u201d won't be listed in your medications any more",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "\u201cPlumbum 10 mg\u201d won't be listed in your medications any more",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cAtorvastatin 20 mg tablet\u201d: 8:00 AM on Mon, from Jan 1, 2026 (paused)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cFictipril 5 mg\u201d: 1 tablet at 12:00 PM every day, from Dec 1, 2026 (reminders on)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cAtorvastatin 20 mg tablet\u201d: 10 logged doses (2 tablets, 3 tablets, 4 tablets, 5 tablets and 6 tablets), Nov 1, 2026 to Nov 12, 2026",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cAtorvastatin 20 mg tablet\u201d: 7 logged doses (7 tablets, 1 tablet and no amount), 1 of them skipped, Nov 6, 2026 to Dec 11, 2026, 2 of them today at 7:00 AM and 11:59 AM",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Adds to your \u201cFictipril 5 mg\u201d: 2 logged doses, Dec 11, 2026, 2 of them today at 8:30 AM and 11:30 AM",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Procedures, now and in later files: every \u201cInfusion\u201d from one source (2 records already here, 1 new)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Procedures: \u201cInfusion\u201d, Feb 14, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Procedures: \u201cInfusion\u201d, Mar 14, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Renames to \u201cCheck-up\u201d: \u201cOffice visit\u201d, Jan 5, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Hides: \u201cEye exam\u201d, Jan 6, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes the date to Jan 11, 2026: \u201cSkin check\u201d, Jan 9, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Says it wasn't a hospital stay and renames it to \u201cOverdose, brought in by police\u201d: \u201cHospital stay\u201d, Jan 7, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Joins into one: \u201cEye check\u201d, Jan 9, 2026 (already here) and \u201cSkin check\u201d, Jan 9, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Moves to Mar 15, 2025: \u201cQuixotin\u201d 12 ng/mL, Mar 14, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Keeps as two results: \u201cQuixotin\u201d 12 ng/mL, Mar 14, 2025 (already here) and \u201cQuixotin\u201d 13 ng/mL, Apr 14, 2025 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Keeps as two visits: \u201cOffice visit\u201d, Jan 5, 2026 (already here) and \u201cEye exam\u201d, Jan 6, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Marks whether it was paid from an HSA or FSA: \u201cClaimed\u201d, Jan 10, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Keeps \u201cQuixotin\u201d in ng/mL as its own chart (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Hides from the family history: \u201cMother (Ann)\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Changes a document's details (Kind \u201cReport\u201d, a note \u201cRead this first\u201d and tagged \u201cEyes\u201d): \u201cScan\u201d, Jan 8, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Links a document: \u201cScan\u201d, Jan 8, 2026 (already here) and \u201cOffice visit\u201d, Jan 5, 2026 (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Shows \u201cPlumbine\u201d under \u201cLead\u201d (already here)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Files \u201cHGB x\u201d under \u201cHemoglobin\u201d (for later imports)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Remembers what the columns are of spreadsheets with \u201cWhen\u201d, \u201cWhat\u201d, \u201cHow much\u201d and 1 more (for later imports)",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "This export also adds 1 medication of your own.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 logged dose of this export can't be kept: it is dated later than now.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 document link of this export can't be kept: what they link to isn't in it.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 photo of this export can't be kept: the export doesn't hold them.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "This profile's own settings stay as they are.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "4 of the logged doses this export adds are from today, so a reminder of today may not come.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 photo of the journal is named in data.json but not among these files; the entries are kept without them.",
+     "read": true
+    },
+    {
+     "open": false,
+     "said": "This export also brings 1 earlier change to what isn't here yet: 1 correction.",
+     "read": false
+    }
+   ],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "99a0e15787a04d2da805b79b6ac39d96"
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "3 records added",
+   "already": null,
+   "groups": [],
+   "later": "Saved, but not shown in this version: 1 weight, 2 family history entries of your own or changes to them, 1 document tag, 1 document rule, 2 journal entries, 1 plan year, 1 bill, 1 insurance plan, 1 follow-up, 1 records request, 1 appeal, 1 visit prep item and 1 visit prep note of your own",
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "Also from this export: 16 changes, 19 logged doses, 2 medication reminders, 2 medications of your own or changes to them, 1 medication supply setting, 1 document's details and 1 document link.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 logged dose of this export was left out: dated later than now.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 document link of this export was left out: what they link to isn't in it.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 photo of the journal is named in data.json but not among these files; the entries are kept without them.",
+     "read": true
+    }
+   ],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": "What was set for \u201cFictiprilat 5 mg\u201d will then be under it again, and no longer under \u201cFictipril 10 mg\u201d: 1 tablet at 10:00 AM every day; 1 logged dose. The schedule of \u201cPlumbum 10 mg\u201d will run again: 1 tablet at 7:00 AM every day. Part of the schedule of \u201cFictipril 5 mg\u201d and its reminders stop.",
+   "import": 2,
+   "keep": null,
+   "stays_notes": [
+    {
+     "open": true,
+     "said": "What was set for \u201cFictiprilat 5 mg\u201d will then be under it again, and no longer under \u201cFictipril 10 mg\u201d: 1 tablet at 10:00 AM every day; 1 logged dose.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "The schedule of \u201cPlumbum 10 mg\u201d will run again: 1 tablet at 7:00 AM every day.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Part of the schedule of \u201cFictipril 5 mg\u201d and its reminders stop.",
+     "read": false
+    }
+   ],
+   "mark": "0916f6a2b0679c4157c43d2947ab162e"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "fc746eb8adf022bc",
+     "at": "2026-12-12T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0efc9f2806aad4a0",
+     "at": "2026-12-12T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "a3ebaf3f9fb2b9a8",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "11db5b91f5107fc5",
+     "at": "2026-12-12T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "b5e91fdd294986ce",
+     "at": "2026-12-13T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e859b96d5ac648be",
+     "at": "2026-12-13T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fdfe0e20ddbd6b16",
+     "at": "2026-12-13T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2031719e2e1b0477",
+     "at": "2026-12-13T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "74016cf87c0ba6bf",
+     "at": "2026-12-14T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "440d06467a5a9041",
+     "at": "2026-12-14T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "3e7db132692a49e6",
+     "at": "2026-12-14T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f0471f051bbfb543",
+     "at": "2026-12-14T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9a37f98f0f982641",
+     "at": "2026-12-15T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7f2769af50d9fcab",
+     "at": "2026-12-15T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6ce216ed410cd977",
+     "at": "2026-12-15T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "235452f7588ad882",
+     "at": "2026-12-15T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7e986fdc07a57020",
+     "at": "2026-12-16T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cec29493efdf4916",
+     "at": "2026-12-16T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c2314edba3bad3e4",
+     "at": "2026-12-16T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c8cb30b4a2d2d6a1",
+     "at": "2026-12-16T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "185ea1dbf2a7d07c",
+     "at": "2026-12-17T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90208f521e1d6a2d",
+     "at": "2026-12-17T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "814daee7b0de9308",
+     "at": "2026-12-17T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "46e59e130f46e02c",
+     "at": "2026-12-17T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9b3683f690d6152e",
+     "at": "2026-12-18T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e5480906c41efb60",
+     "at": "2026-12-18T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a5a473a610d8b66b",
+     "at": "2026-12-18T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9ae43de976a81522",
+     "at": "2026-12-18T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4676744fb43c574a",
+     "at": "2026-12-19T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "dce53f6ff7fe7c57",
+     "at": "2026-12-19T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "b03b574a45781536",
+     "at": "2026-12-19T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8230d3073a5e44e8",
+     "at": "2026-12-19T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "eea779c398082f3e",
+     "at": "2026-12-20T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "27774c5cf7107f73",
+     "at": "2026-12-20T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1156a2f028440e2d",
+     "at": "2026-12-20T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "558e8b09cd317db4",
+     "at": "2026-12-20T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d84bfde9cb9fa2f4",
+     "at": "2026-12-21T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0b005d303eb87b61",
+     "at": "2026-12-21T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5a8b63d504ac861",
+     "at": "2026-12-21T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "23a2f71e853e47a1",
+     "at": "2026-12-21T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a69136a9a834de2a",
+     "at": "2026-12-22T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9b2699d2f275f23b",
+     "at": "2026-12-22T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fbd0496a3ecff01c",
+     "at": "2026-12-22T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c958c1d918088182",
+     "at": "2026-12-22T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbfd90ad65ddd46f",
+     "at": "2026-12-23T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "93f402d128c9b413",
+     "at": "2026-12-23T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "701b659030fdcac6",
+     "at": "2026-12-23T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ebb5f7b70edda862",
+     "at": "2026-12-23T17:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "3b7a185890cf828d",
+     "at": "2026-12-24T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4e725934d0ed89a3",
+     "at": "2026-12-24T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "d22fb37c2538841f",
+     "at": "2026-12-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T08:00.1.fd1b8db5.6f3271d613ff7f5f",
+     "key": "6f3271d613ff7f5f",
+     "name": "Atorvastat 20 mg tablet",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Atorvastat 20 mg tablet, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T09:00.1.3cf530d1.7fa4f35ca9e71fa1",
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 10 mg",
+     "at": "09:00",
+     "at_said": "9:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T09:05",
+     "said": "Taken \u00b7 9:05\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictipril 10 mg, 1 tablet at 9:00\u00a0AM",
+     "seen": [
+      19,
+      1,
+      2,
+      20
+     ]
+    },
+    {
+     "id": "2026-12-11T10:00.1.01b45ffd.7fa4f35ca9e71fa1",
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 10 mg",
+     "at": "10:00",
+     "at_said": "10:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T10:05",
+     "said": "Taken \u00b7 10:05\u00a0AM \u00b7 1 tablet",
+     "logged_id": 2,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictipril 10 mg, 1 tablet at 10:00\u00a0AM",
+     "seen": [
+      19,
+      1,
+      2,
+      20
+     ]
+    },
+    {
+     "id": "2026-12-11T12:00.1.3ae7ccd1.7fa4f35ca9e71fa1",
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 10 mg",
+     "at": "12:00",
+     "at_said": "12:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": "late",
+     "logged_at": "2026-12-11T11:30",
+     "said": "Taken late \u00b7 11:30\u00a0AM",
+     "logged_id": 20,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictipril 10 mg, 1 tablet at 12:00\u00a0PM",
+     "seen": [
+      19,
+      1,
+      2,
+      20
+     ]
+    },
+    {
+     "id": "2026-12-11T21:00.1.3c2ebc67.7fa4f35ca9e71fa1",
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 10 mg",
+     "at": "21:00",
+     "at_said": "9:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictipril 10 mg, 1 tablet at 9:00\u00a0PM",
+     "seen": [
+      19,
+      1,
+      2,
+      20
+     ]
+    }
+   ],
+   "any_time": [
+    {
+     "id": "2026-12-11.975f4ce5.7fa4f35ca9e71fa1",
+     "at_said": "Also",
+     "amount_said": null,
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 10 mg",
+     "logged": [
+      {
+       "id": 19,
+       "state": "taken",
+       "logged_at": "2026-12-11T08:30",
+       "said": "Taken \u00b7 8:30\u00a0AM"
+      }
+     ],
+     "do_said": "Mark taken",
+     "seen": [
+      19,
+      1,
+      2,
+      20
+     ]
+    },
+    {
+     "id": "2026-12-11.02ac025a.8e9149f68b4f71df",
+     "at_said": "Any time",
+     "amount_said": null,
+     "key": "8e9149f68b4f71df",
+     "name": "Fictin",
+     "logged": [],
+     "do_said": "Mark taken",
+     "seen": []
+    }
+   ],
+   "week_said": "This week: 3 of 24 scheduled doses taken (1 late); 1 other dose logged",
+   "now": [
+    {
+     "key": "6f3271d613ff7f5f",
+     "name": "Atorvastat 20 mg tablet",
+     "under": "Since Jan 8, 2025",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "8e9149f68b4f71df",
+     "name": "Fictin",
+     "under": "Since Jan 1, 2026",
+     "schedule_said": null,
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 10 mg",
+     "under": "Fictipril 10 mg (listed Nov 1, 2026); also listed: Fictipril 5 mg (listed Oct 2, 2026) \u00b7 Since Oct 1, 2026",
+     "schedule_said": "1 tablet at 9:00\u00a0AM and 1 tablet at 9:00\u00a0PM every day; 1 tablet at 10:00\u00a0AM every day; 1 tablet at 12:00\u00a0PM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [
+    "For \u201cFictipril 10 mg\u201d, the records list more than one strength and don't say whether one replaced another."
+   ],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/920edde59b13e5a5",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such medication."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/920edde59b13e5a5/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 5,
+     "said": "8:00\u00a0AM on Mon, from Jan 1, 2026, no end date",
+     "state": "unlisted",
+     "state_said": "This medication isn't listed now: no doses on Today and no reminders until it is",
+     "from_said": "From a file, by \u201crosalind\u201d",
+     "can": [
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": null,
+       "unit": ""
+      }
+     ],
+     "days": [
+      "mo"
+     ],
+     "from": "2026-01-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": true,
+     "was": "9986a54d213208d22af3"
+    }
+   ],
+   "new": null,
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/6f3271d613ff7f5f",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "6f3271d613ff7f5f",
+   "name": "Atorvastat 20 mg tablet",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": null,
+   "unsure_said": null,
+   "found": "Listed since Jan 8, 2025 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2025-01-08",
+      "said": "Atorvastat 20 mg tablet",
+      "when": "Jan 8, 2025 \u2013 no end in the records",
+      "under": "Sanguity export"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "Can't be counted: these records have no pharmacy fill."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 0 of 5 scheduled doses taken",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.33306da5.6f3271d613ff7f5f.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.33306da5.6f3271d613ff7f5f.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-10T08:00.1.5d790afd.6f3271d613ff7f5f.y",
+       "at": "08:00",
+       "at_said": "8:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Atorvastat 20 mg tablet, 1 tablet at 8:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2025-01-08",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/6f3271d613ff7f5f/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "81fb274b9c4bebcba0d1"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/7fa4f35ca9e71fa1",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "7fa4f35ca9e71fa1",
+   "name": "Fictipril 10 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": "Fictipril 10 mg (listed Nov 1, 2026); also listed: Fictipril 5 mg (listed Oct 2, 2026)",
+   "unsure_said": "The records list more than one strength and don't say whether one replaced another.",
+   "found": "Listed since Oct 1, 2026 with no end in the records; 1 dose change; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-10-01",
+      "said": "Fictipril 5 mg",
+      "when": "Oct 1, 2026 \u2013 no end in the records",
+      "under": "Sanguity export"
+     },
+     {
+      "day": "2026-11-01",
+      "said": "Fictipril 10 mg",
+      "when": "Nov 1, 2026 \u2013 no end in the records",
+      "under": "Sanguity export"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [
+     {
+      "day": "2026-11-01",
+      "said": "Fictipril 5 mg \u2192 Fictipril 10 mg",
+      "when": "Nov 1, 2026"
+     }
+    ],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 2,
+     "said": "1 tablet at 9:00\u00a0AM and 1 tablet at 9:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    },
+    {
+     "id": 3,
+     "said": "1 tablet at 10:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    },
+    {
+     "id": 6,
+     "said": "1 tablet at 12:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": "From a file, by \u201crosalind\u201d"
+    }
+   ],
+   "supply": {
+    "lines": [
+     "Can't be counted: these records have no pharmacy fill."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 3 of 19 scheduled doses taken (1 late); 1 other dose logged",
+    "rows": [
+     {
+      "id": 20,
+      "state": "late",
+      "logged_at": "2026-12-11T11:30",
+      "said": "Taken late \u00b7 Dec 11, 2026, 11:30\u00a0AM",
+      "from_said": "From a file, by \u201crosalind\u201d",
+      "note": null
+     },
+     {
+      "id": 2,
+      "state": "taken",
+      "logged_at": "2026-12-11T10:05",
+      "said": "Taken \u00b7 Dec 11, 2026, 10:05\u00a0AM \u00b7 1 tablet",
+      "from_said": "Scheduled at 10:00\u00a0AM",
+      "note": null
+     },
+     {
+      "id": 1,
+      "state": "taken",
+      "logged_at": "2026-12-11T09:05",
+      "said": "Taken \u00b7 Dec 11, 2026, 9:05\u00a0AM \u00b7 1 tablet",
+      "from_said": "Scheduled at 9:00\u00a0AM",
+      "note": null
+     },
+     {
+      "id": 19,
+      "state": "taken",
+      "logged_at": "2026-12-11T08:30",
+      "said": "Taken \u00b7 Dec 11, 2026, 8:30\u00a0AM",
+      "from_said": "From a file, by \u201crosalind\u201d",
+      "note": null
+     }
+    ],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.878e6f39.7fa4f35ca9e71fa1.p",
+     "seen": [
+      19,
+      1,
+      2,
+      20
+     ]
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.878e6f39.7fa4f35ca9e71fa1.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-10T09:00.1.b768c5eb.7fa4f35ca9e71fa1.y",
+       "at": "09:00",
+       "at_said": "9:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Fictipril 10 mg, 1 tablet at 9:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      },
+      {
+       "id": "2026-12-10T10:00.1.bbb6357f.7fa4f35ca9e71fa1.y",
+       "at": "10:00",
+       "at_said": "10:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Fictipril 10 mg, 1 tablet at 10:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      },
+      {
+       "id": "2026-12-10T12:00.1.67e6feb1.7fa4f35ca9e71fa1.y",
+       "at": "12:00",
+       "at_said": "12:00\u00a0PM",
+       "amount_said": "1 tablet",
+       "what": "Fictipril 10 mg, 1 tablet at 12:00\u00a0PM, yesterday",
+       "seen": [],
+       "before_said": null
+      },
+      {
+       "id": "2026-12-10T21:00.1.116b5619.7fa4f35ca9e71fa1.y",
+       "at": "21:00",
+       "at_said": "9:00\u00a0PM",
+       "amount_said": "1 tablet",
+       "what": "Fictipril 10 mg, 1 tablet at 9:00\u00a0PM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-11-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/7fa4f35ca9e71fa1/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 2,
+     "said": "1 tablet at 9:00\u00a0AM and 1 tablet at 9:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "09:00",
+       "amount": 1,
+       "unit": "tablet"
+      },
+      {
+       "at": "21:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "078e46eb95169e5dad8c"
+    },
+    {
+     "id": 3,
+     "said": "1 tablet at 10:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "10:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "d0f552291d419105d04a"
+    },
+    {
+     "id": 6,
+     "said": "1 tablet at 12:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": "From a file, by \u201crosalind\u201d",
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "12:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "830524f2be24ac239f23"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/changes",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "rows": [
+    {
+     "id": "same-1",
+     "said": "Marked as not the same result",
+     "under": "Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "same",
+      "id": 1
+     },
+     "again": "Undo lets you say again whether they're the same."
+    },
+    {
+     "id": "edit-11",
+     "said": "Hid \u201cPlumbum 10 mg\u201d, May 1, 2025",
+     "under": "Medication \u00b7 Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "edit",
+      "id": 11
+     },
+     "again": "Undo shows the record again."
+    },
+    {
+     "id": "edit-10",
+     "said": "Renamed \u201cFictiprilat 5 mg\u201d to \u201cFictipril 5 mg\u201d",
+     "under": "Medication, Oct 2, 2026 \u00b7 Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "edit",
+      "id": 10
+     },
+     "again": "Undo gives back the name \u201cFictiprilat 5 mg\u201d."
+    },
+    {
+     "id": "edit-9",
+     "said": "Renamed \u201cAtorvastatin 20 mg tablet\u201d to \u201cAtorvastat 20 mg tablet\u201d",
+     "under": "Medication, Jan 8, 2025 \u00b7 Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "edit",
+      "id": 9
+     },
+     "again": "Undo gives back the name \u201cAtorvastatin 20 mg tablet\u201d."
+    },
+    {
+     "id": "edit-8",
+     "said": "Date of a lab result changed from Mar 14, 2025 to Mar 15, 2025",
+     "under": "Lab result, Mar 14, 2025 \u00b7 Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "edit",
+      "id": 8
+     },
+     "again": "Undo puts the result back on Mar 14, 2025."
+    },
+    {
+     "id": "edit-7",
+     "said": "\u201cSkin check\u201d merged into \u201cA lie about it\u201d",
+     "under": "Visit, Jan 1, 2020 \u00b7 Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "edit",
+      "id": 7
+     },
+     "again": "Undo shows them as two records again."
+    },
+    {
+     "id": "edit-6",
+     "said": "\u201cA lie about it\u201d marked as not a hospital stay",
+     "under": "Visit, Jan 1, 2020 \u00b7 Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "edit",
+      "id": 6
+     },
+     "again": "Undo makes it a hospital stay again."
+    },
+    {
+     "id": "edit-5",
+     "said": "Date of \u201cA lie about it\u201d changed from Jan 1, 2020 to Jan 11, 2026, 10:00\u00a0AM",
+     "under": "Visit, Jan 1, 2020 \u00b7 Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "edit",
+      "id": 5
+     },
+     "again": "Undo puts back Jan 1, 2020."
+    },
+    {
+     "id": "edit-4",
+     "said": "Hid \u201cA lie about it\u201d, Jan 1, 2020",
+     "under": "Visit \u00b7 Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "edit",
+      "id": 4
+     },
+     "again": "Undo shows the record again."
+    },
+    {
+     "id": "edit-3",
+     "said": "Renamed \u201cA lie about it\u201d to \u201cCheck-up\u201d",
+     "under": "Visit, Jan 1, 2020 \u00b7 Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "edit",
+      "id": 3
+     },
+     "again": "Undo gives back the name \u201cA lie about it\u201d."
+    },
+    {
+     "id": "edit-2",
+     "said": "\u201cInfusion\u201d moved to Procedure",
+     "under": "Visit, May 1, 2026 \u00b7 Records added later too \u00b7 Came with an export",
+     "day": "2026-02-01",
+     "undo": {
+      "kind": "edit",
+      "id": 2
+     },
+     "again": "Undo moves it back to Visit."
+    }
+   ],
+   "next": null,
+   "said": null,
+   "unread": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/also",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "said": "Saved, but this version can't show them. They're in every backup and export.",
+   "kinds": [
+    {
+     "kind": "claim",
+     "n": 1,
+     "said": "1 claim"
+    },
+    {
+     "kind": "bills",
+     "n": 1,
+     "said": "1 bill"
+    },
+    {
+     "kind": "plans",
+     "n": 1,
+     "said": "1 plan year"
+    },
+    {
+     "kind": "appeals",
+     "n": 1,
+     "said": "1 appeal of a claim or dispute of a bill"
+    },
+    {
+     "kind": "costs",
+     "n": 1,
+     "said": "1 mark on a claim or payment"
+    },
+    {
+     "kind": "insurance",
+     "n": 1,
+     "said": "1 insurance plan"
+    },
+    {
+     "kind": "journal",
+     "n": 2,
+     "said": "2 journal entries"
+    },
+    {
+     "kind": "family",
+     "n": 3,
+     "said": "3 family history entries"
+    },
+    {
+     "kind": "weights",
+     "n": 1,
+     "said": "1 weight measured at a visit"
+    },
+    {
+     "kind": "followups",
+     "n": 1,
+     "said": "1 follow-up"
+    },
+    {
+     "kind": "requests",
+     "n": 1,
+     "said": "1 records request"
+    },
+    {
+     "kind": "prep",
+     "n": 2,
+     "said": "2 questions and notes for visits"
+    },
+    {
+     "kind": "rules",
+     "n": 1,
+     "said": "1 document rule"
+    }
+   ],
+   "allergies": [],
+   "allergies_said": null,
+   "allergies_none": false,
+   "conditions": [],
+   "conditions_said": null,
+   "unread": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/profile",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "fields": [
+    {
+     "key": "name",
+     "label": "Name",
+     "said": "Ben",
+     "value": "Ben",
+     "options": null,
+     "kind": "text",
+     "under": null
+    },
+    {
+     "key": "birthDate",
+     "label": "Birth date",
+     "said": "Not set",
+     "value": "",
+     "options": null,
+     "kind": "day",
+     "under": null
+    },
+    {
+     "key": "sex",
+     "label": "Sex used for reference ranges",
+     "said": "Not set",
+     "value": "",
+     "options": [
+      {
+       "value": "",
+       "said": "Not set"
+      },
+      {
+       "value": "female",
+       "said": "Female"
+      },
+      {
+       "value": "male",
+       "said": "Male"
+      }
+     ],
+     "kind": "choice",
+     "under": null
+    },
+    {
+     "key": "units.lab",
+     "label": "Lab tests",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "conventional",
+       "said": "mg/dL, g/dL (conventional)"
+      },
+      {
+       "value": "si",
+       "said": "mmol/L, g/L (SI)"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.weight",
+     "label": "Weight",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "lb",
+       "said": "lb"
+      },
+      {
+       "value": "kg",
+       "said": "kg"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.temperature",
+     "label": "Temperature",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "F",
+       "said": "\u00b0F"
+      },
+      {
+       "value": "C",
+       "said": "\u00b0C"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.height",
+     "label": "Height",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "cm",
+       "said": "cm"
+      },
+      {
+       "value": "ftin",
+       "said": "ft and in"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "ranges",
+     "label": "Ranges for results without one",
+     "said": "None",
+     "value": [],
+     "options": null,
+     "kind": "ranges",
+     "under": "Used only for results whose report gives none",
+     "rows": [],
+     "labs": [
+      {
+       "name": "Lead",
+       "unit": "ng/mL"
+      },
+      {
+       "name": "Quixotin",
+       "unit": "ng/mL"
+      }
+     ],
+     "columns": [
+      {
+       "key": "lab",
+       "label": "Lab",
+       "options": null
+      },
+      {
+       "key": "unit",
+       "label": "Unit",
+       "options": null
+      },
+      {
+       "key": "sex",
+       "label": "Sex",
+       "options": [
+        {
+         "value": "any",
+         "said": "Anyone"
+        },
+        {
+         "value": "female",
+         "said": "Female"
+        },
+        {
+         "value": "male",
+         "said": "Male"
+        }
+       ]
+      },
+      {
+       "key": "ageFrom",
+       "label": "Age from",
+       "options": null
+      },
+      {
+       "key": "ageTo",
+       "label": "Age to",
+       "options": null
+      },
+      {
+       "key": "low",
+       "label": "Low",
+       "options": null
+      },
+      {
+       "key": "high",
+       "label": "High",
+       "options": null
+      }
+     ]
+    }
+   ],
+   "removing": {
+    "said": "It can't be undone. This removes everything in \u201cBen\u201d from this phone: 16 records, 3 lab results, 5 files they came from, 6 medication reminders, 22 logged doses, 2 medications you added or changed, 1 medication's supply settings, 1 bill, 1 plan year, 1 appeal of a claim or dispute of a bill, 1 mark on a claim or payment, 1 insurance plan, 2 journal entries, 3 family history entries, 1 weight measured at a visit, 1 follow-up, 1 records request, 2 questions and notes for visits, 1 document rule and 12 corrections.",
+    "backup": "No backup has been saved.",
+    "confirm": "Type \u201cBen\u201d to remove these records."
+   },
+   "export": {
+    "said": "Anyone with this file can read these records."
+   },
+   "unread": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-11",
+     "rows": [
+      {
+       "id": 16,
+       "kind": "med",
+       "title": "Fictipril 10 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-11-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-10",
+     "rows": [
+      {
+       "id": 12,
+       "kind": "med",
+       "title": "Fictipril 5 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-02",
+       "docs": []
+      },
+      {
+       "id": 11,
+       "kind": "med",
+       "title": "Fictipril 5 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-05",
+     "rows": [
+      {
+       "id": 15,
+       "kind": "visit",
+       "title": "New visit",
+       "under": "Visit",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-05-02",
+       "docs": []
+      },
+      {
+       "id": 14,
+       "kind": "procedure",
+       "title": "Infusion",
+       "under": "Procedure",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-05-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 2,
+       "kind": "procedure",
+       "title": "Infusion",
+       "under": "Procedure",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-14",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 1,
+       "kind": "procedure",
+       "title": "Infusion",
+       "under": "Procedure",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-14",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 9,
+       "kind": "visit",
+       "title": "Eye check",
+       "under": "Visit",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-09",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "Scan",
+       "under": "Document",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-08",
+       "docs": []
+      },
+      {
+       "id": 5,
+       "kind": "visit",
+       "title": "Overdose, brought in by police",
+       "under": "Visit",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-07",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "visit",
+       "title": "Check-up",
+       "under": "Visit",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-05",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-01",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "med",
+       "title": "Atorvastat 20 mg tablet",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-01-08",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 12,
+    "kinds": [
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 4
+     },
+     {
+      "kind": "procedure",
+      "label": "Procedures",
+      "n": 3
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 4
+     }
+    ],
+    "later": 3
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "None of the 2 labs has a reference range at its latest result",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [
+    "No latest result here has a reference range to be outside of."
+   ],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T08:00.1.fd1b8db5.6f3271d613ff7f5f",
+      "key": "6f3271d613ff7f5f",
+      "name": "Atorvastat 20 mg tablet",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Atorvastat 20 mg tablet, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T09:00.1.3cf530d1.7fa4f35ca9e71fa1",
+      "key": "7fa4f35ca9e71fa1",
+      "name": "Fictipril 10 mg",
+      "at": "09:00",
+      "at_said": "9:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T09:05",
+      "said": "Taken \u00b7 9:05\u00a0AM \u00b7 1 tablet",
+      "logged_id": 1,
+      "there_said": null,
+      "before_said": null,
+      "what": "Fictipril 10 mg, 1 tablet at 9:00\u00a0AM",
+      "seen": [
+       19,
+       1,
+       2,
+       20
+      ]
+     },
+     {
+      "id": "2026-12-11T10:00.1.01b45ffd.7fa4f35ca9e71fa1",
+      "key": "7fa4f35ca9e71fa1",
+      "name": "Fictipril 10 mg",
+      "at": "10:00",
+      "at_said": "10:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T10:05",
+      "said": "Taken \u00b7 10:05\u00a0AM \u00b7 1 tablet",
+      "logged_id": 2,
+      "there_said": null,
+      "before_said": null,
+      "what": "Fictipril 10 mg, 1 tablet at 10:00\u00a0AM",
+      "seen": [
+       19,
+       1,
+       2,
+       20
+      ]
+     },
+     {
+      "id": "2026-12-11T12:00.1.3ae7ccd1.7fa4f35ca9e71fa1",
+      "key": "7fa4f35ca9e71fa1",
+      "name": "Fictipril 10 mg",
+      "at": "12:00",
+      "at_said": "12:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": "late",
+      "logged_at": "2026-12-11T11:30",
+      "said": "Taken late \u00b7 11:30\u00a0AM",
+      "logged_id": 20,
+      "there_said": null,
+      "before_said": null,
+      "what": "Fictipril 10 mg, 1 tablet at 12:00\u00a0PM",
+      "seen": [
+       19,
+       1,
+       2,
+       20
+      ]
+     },
+     {
+      "id": "2026-12-11T21:00.1.3c2ebc67.7fa4f35ca9e71fa1",
+      "key": "7fa4f35ca9e71fa1",
+      "name": "Fictipril 10 mg",
+      "at": "21:00",
+      "at_said": "9:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Fictipril 10 mg, 1 tablet at 9:00\u00a0PM",
+      "seen": [
+       19,
+       1,
+       2,
+       20
+      ]
+     }
+    ],
+    "any_time": [
+     {
+      "id": "2026-12-11.975f4ce5.7fa4f35ca9e71fa1",
+      "at_said": "Also",
+      "amount_said": null,
+      "key": "7fa4f35ca9e71fa1",
+      "name": "Fictipril 10 mg",
+      "logged": [
+       {
+        "id": 19,
+        "state": "taken",
+        "logged_at": "2026-12-11T08:30",
+        "said": "Taken \u00b7 8:30\u00a0AM"
+       }
+      ],
+      "do_said": "Mark taken",
+      "seen": [
+       19,
+       1,
+       2,
+       20
+      ]
+     },
+     {
+      "id": "2026-12-11.02ac025a.8e9149f68b4f71df",
+      "at_said": "Any time",
+      "amount_said": null,
+      "key": "8e9149f68b4f71df",
+      "name": "Fictin",
+      "logged": [],
+      "do_said": "Mark taken",
+      "seen": []
+     }
+    ],
+    "week_said": "This week: 3 of 24 scheduled doses taken (1 late); 1 other dose logged",
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Sanguity export, Sanguity export",
+    "under": "3 lab results, 4 visits, 3 procedures, 1 document, 4 medications",
+    "import": 2
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ },
+ {
+  "leave": {
+   "folder": "adding",
+   "files": [
+    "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"
+   ]
+  }
+ },
+ {
+  "clock": "2026-12-11T17:07:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/phone/add",
+  "body": {
+   "names": [
+    "Sanguity-export.zip"
+   ]
+  },
+  "status": 202,
+  "answer": {
+   "id": 3
+  },
+  "reminders": null
+ },
+ {
+  "work": "jobs"
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/3/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "review",
+   "title": "Sanguity export",
+   "from": "2026-05-01",
+   "to": "2026-11-01",
+   "headline": "More from your export",
+   "already": "4 are here already and won't be added again",
+   "groups": [],
+   "later": null,
+   "left": "Some things can't be added. See below.",
+   "notes": [
+    {
+     "open": true,
+     "said": "These files say their records are of someone born Mar 14, 1986.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "This export also adds 1 logged dose.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "The logged doses it also adds are for \u201cAtorvastatin 20 mg tablet\u201d.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 document link of this export can't be kept: what they link to isn't in it.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "This profile's own settings stay as they are.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "The logged dose this export adds is from today, so a reminder of today may not come.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 photo of the journal is named in data.json but not among these files; the entries are kept without them.",
+     "read": true
+    }
+   ],
+   "asks": [],
+   "button": "Add these",
+   "can_add": true,
+   "said": null,
+   "stays": null,
+   "import": null,
+   "keep": null,
+   "mark": "bf2b21e43f26bb33a8d2b0db38bbfc57"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/imports",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "can_undo": true,
+   "imports": [
+    {
+     "id": 2,
+     "name": null,
+     "at": 1797008760,
+     "origin": "upload",
+     "format": "sanguity",
+     "label": "Sanguity export",
+     "removal": false,
+     "by": "phone",
+     "job": 2,
+     "upload": 2,
+     "files": [
+      "README.txt",
+      "data.json",
+      "settings.json"
+     ],
+     "file_count": 3,
+     "counts": {
+      "events": 3,
+      "kinds": {
+       "med": 1,
+       "visit": 2
+      },
+      "series": 0,
+      "results": 0,
+      "documents": 0
+     },
+     "range": {
+      "from": "2026-05-01",
+      "to": "2026-11-01"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": true,
+     "note": "What was set for \u201cFictiprilat 5 mg\u201d will then be under it again, and no longer under \u201cFictipril 10 mg\u201d: 1 tablet at 10:00 AM every day; 1 logged dose. The schedule of \u201cPlumbum 10 mg\u201d will run again: 1 tablet at 7:00 AM every day. Part of the schedule of \u201cFictipril 5 mg\u201d and its reminders stop.",
+     "notes": [
+      {
+       "open": true,
+       "said": "What was set for \u201cFictiprilat 5 mg\u201d will then be under it again, and no longer under \u201cFictipril 10 mg\u201d: 1 tablet at 10:00 AM every day; 1 logged dose.",
+       "read": false
+      },
+      {
+       "open": true,
+       "said": "The schedule of \u201cPlumbum 10 mg\u201d will run again: 1 tablet at 7:00 AM every day.",
+       "read": false
+      },
+      {
+       "open": true,
+       "said": "Part of the schedule of \u201cFictipril 5 mg\u201d and its reminders stop.",
+       "read": false
+      }
+     ],
+     "file": "Sanguity-export.zip"
+    },
+    {
+     "id": 1,
+     "name": null,
+     "at": 1797008580,
+     "origin": "upload",
+     "format": "sanguity",
+     "label": "Sanguity export",
+     "removal": false,
+     "by": "phone",
+     "job": 1,
+     "upload": 1,
+     "files": [
+      "README.txt",
+      "data.json"
+     ],
+     "file_count": 2,
+     "counts": {
+      "events": 13,
+      "kinds": {
+       "claim": 1,
+       "document": 1,
+       "med": 4,
+       "stay": 1,
+       "visit": 6
+      },
+      "series": 2,
+      "results": 3,
+      "family": 2,
+      "documents": 0
+     },
+     "range": {
+      "from": "2025-01-08",
+      "to": "2026-10-02"
+     },
+     "watch": false,
+     "lab_matches": 0,
+     "connection": null,
+     "connection_id": null,
+     "changed": null,
+     "state": "active",
+     "can_undo": true,
+     "note": "The schedule \u201c1 tablet at 12:00 PM every day\u201d will be paused. It was set when \u201cFictipril 10 mg\u201d and \u201cFictiprilat 5 mg\u201d were one medication, and it will then be under \u201cFictipril 10 mg\u201d. If it belongs there, open that medication and resume it. What else was set while they were one will then be under \u201cFictipril 10 mg\u201d: 2 logged doses. Check then that it belongs there. What was set for \u201cAtorvastat 20 mg tablet\u201d will then be under \u201cAtorvastatin 20 mg tablet\u201d, which isn't among your medications: 1 tablet at 8:00 AM every day. The schedule of \u201cAtorvastat 20 mg tablet\u201d and its reminders stop. What was set for \u201cFictiprilat 5 mg\u201d will then be under it again: 1 tablet at 10:00 AM every day; 1 logged dose. Part of the schedule of \u201cFictipril 10 mg\u201d and its reminders stop. \u201cPlumbum 10 mg\u201d goes too. The schedule you made for it and its logged doses stay.",
+     "notes": [
+      {
+       "open": true,
+       "said": "The schedule \u201c1 tablet at 12:00 PM every day\u201d will be paused. It was set when \u201cFictipril 10 mg\u201d and \u201cFictiprilat 5 mg\u201d were one medication, and it will then be under \u201cFictipril 10 mg\u201d. If it belongs there, open that medication and resume it. What else was set while they were one will then be under \u201cFictipril 10 mg\u201d: 2 logged doses. Check then that it belongs there.",
+       "read": false
+      },
+      {
+       "open": true,
+       "said": "What was set for \u201cAtorvastat 20 mg tablet\u201d will then be under \u201cAtorvastatin 20 mg tablet\u201d, which isn't among your medications: 1 tablet at 8:00 AM every day.",
+       "read": false
+      },
+      {
+       "open": true,
+       "said": "The schedule of \u201cAtorvastat 20 mg tablet\u201d and its reminders stop.",
+       "read": false
+      },
+      {
+       "open": true,
+       "said": "What was set for \u201cFictiprilat 5 mg\u201d will then be under it again: 1 tablet at 10:00 AM every day; 1 logged dose.",
+       "read": false
+      },
+      {
+       "open": true,
+       "said": "Part of the schedule of \u201cFictipril 10 mg\u201d and its reminders stop.",
+       "read": false
+      },
+      {
+       "open": true,
+       "said": "\u201cPlumbum 10 mg\u201d goes too. The schedule you made for it and its logged doses stay.",
+       "read": false
+      }
+     ],
+     "file": "Sanguity-export.zip"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/jobs/2/review",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "state": "saved",
+   "title": "Sanguity export",
+   "from": null,
+   "to": null,
+   "headline": "3 records added",
+   "already": null,
+   "groups": [],
+   "later": "Saved, but not shown in this version: 1 weight, 2 family history entries of your own or changes to them, 1 document tag, 1 document rule, 2 journal entries, 1 plan year, 1 bill, 1 insurance plan, 1 follow-up, 1 records request, 1 appeal, 1 visit prep item and 1 visit prep note of your own",
+   "left": null,
+   "notes": [
+    {
+     "open": true,
+     "said": "Also from this export: 16 changes, 19 logged doses, 2 medication reminders, 2 medications of your own or changes to them, 1 medication supply setting, 1 document's details and 1 document link.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 logged dose of this export was left out: dated later than now.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 document link of this export was left out: what they link to isn't in it.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "1 photo of the journal is named in data.json but not among these files; the entries are kept without them.",
+     "read": true
+    }
+   ],
+   "asks": [],
+   "button": null,
+   "can_add": false,
+   "said": null,
+   "stays": "What was set for \u201cFictiprilat 5 mg\u201d will then be under it again, and no longer under \u201cFictipril 10 mg\u201d: 1 tablet at 10:00 AM every day; 1 logged dose. The schedule of \u201cPlumbum 10 mg\u201d will run again: 1 tablet at 7:00 AM every day. Part of the schedule of \u201cFictipril 5 mg\u201d and its reminders stop.",
+   "import": 2,
+   "keep": null,
+   "stays_notes": [
+    {
+     "open": true,
+     "said": "What was set for \u201cFictiprilat 5 mg\u201d will then be under it again, and no longer under \u201cFictipril 10 mg\u201d: 1 tablet at 10:00 AM every day; 1 logged dose.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "The schedule of \u201cPlumbum 10 mg\u201d will run again: 1 tablet at 7:00 AM every day.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Part of the schedule of \u201cFictipril 5 mg\u201d and its reminders stop.",
+     "read": false
+    }
+   ],
+   "mark": "0916f6a2b0679c4157c43d2947ab162e"
+  },
+  "reminders": null
+ },
+ {
+  "clock": "2026-12-11T17:08:00Z"
+ },
+ {
+  "method": "POST",
+  "path": "/api/profiles/1/imports/2/undo?at=1797008760",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "id": 2,
+   "name": null,
+   "at": 1797008760,
+   "origin": "upload",
+   "format": "sanguity",
+   "label": "Sanguity export",
+   "removal": false,
+   "by": "phone",
+   "job": 2,
+   "upload": 2,
+   "files": [
+    "README.txt",
+    "data.json",
+    "settings.json"
+   ],
+   "file_count": 3,
+   "counts": {
+    "events": 3,
+    "kinds": {
+     "med": 1,
+     "visit": 2
+    },
+    "series": 0,
+    "results": 0,
+    "documents": 0
+   },
+   "range": {
+    "from": "2026-05-01",
+    "to": "2026-11-01"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "undone",
+   "can_undo": false,
+   "note": "What was set for \u201cFictiprilat 5 mg\u201d is now under it again, and no longer under \u201cFictipril 10 mg\u201d: 1 tablet at 10:00 AM every day; 1 logged dose. The schedule of \u201cPlumbum 10 mg\u201d runs again: 1 tablet at 7:00 AM every day. Part of the schedule of \u201cFictipril 5 mg\u201d and its reminders have stopped.",
+   "notes": [
+    {
+     "open": true,
+     "said": "What was set for \u201cFictiprilat 5 mg\u201d is now under it again, and no longer under \u201cFictipril 10 mg\u201d: 1 tablet at 10:00 AM every day; 1 logged dose.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "The schedule of \u201cPlumbum 10 mg\u201d runs again: 1 tablet at 7:00 AM every day.",
+     "read": false
+    },
+    {
+     "open": true,
+     "said": "Part of the schedule of \u201cFictipril 5 mg\u201d and its reminders have stopped.",
+     "read": false
+    }
+   ],
+   "undone_at": 1797008880,
+   "undone_by": "phone",
+   "file": "Sanguity-export.zip"
+  },
+  "reminders": {
+   "reminders": [
+    {
+     "id": "fc746eb8adf022bc",
+     "at": "2026-12-12T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1ad6b7d0b5ec7b70",
+     "at": "2026-12-12T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "5eb1f3fe6a731144",
+     "at": "2026-12-12T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0efc9f2806aad4a0",
+     "at": "2026-12-12T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4a90bae7a0dc9b3d",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    },
+    {
+     "id": "a3ebaf3f9fb2b9a8",
+     "at": "2026-12-12T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "b5e91fdd294986ce",
+     "at": "2026-12-13T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "8c6e8f362ca1622c",
+     "at": "2026-12-13T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a86b4fc7bfede828",
+     "at": "2026-12-13T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e859b96d5ac648be",
+     "at": "2026-12-13T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fdfe0e20ddbd6b16",
+     "at": "2026-12-13T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "74016cf87c0ba6bf",
+     "at": "2026-12-14T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "aae14f866a9b13be",
+     "at": "2026-12-14T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "12cdd0950cd4d2f1",
+     "at": "2026-12-14T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "440d06467a5a9041",
+     "at": "2026-12-14T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "3e7db132692a49e6",
+     "at": "2026-12-14T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9a37f98f0f982641",
+     "at": "2026-12-15T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1eadefd01366c52e",
+     "at": "2026-12-15T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbcd42d26e97ff22",
+     "at": "2026-12-15T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7f2769af50d9fcab",
+     "at": "2026-12-15T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "6ce216ed410cd977",
+     "at": "2026-12-15T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "7e986fdc07a57020",
+     "at": "2026-12-16T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c1ee8aa1c7819ea7",
+     "at": "2026-12-16T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d59e589ca818b834",
+     "at": "2026-12-16T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cec29493efdf4916",
+     "at": "2026-12-16T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c2314edba3bad3e4",
+     "at": "2026-12-16T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "185ea1dbf2a7d07c",
+     "at": "2026-12-17T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c32eb73094e3465f",
+     "at": "2026-12-17T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "121f326069d9553d",
+     "at": "2026-12-17T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "90208f521e1d6a2d",
+     "at": "2026-12-17T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "814daee7b0de9308",
+     "at": "2026-12-17T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9b3683f690d6152e",
+     "at": "2026-12-18T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2b7168ebb7e63361",
+     "at": "2026-12-18T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0f537a1f9a5204ea",
+     "at": "2026-12-18T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e5480906c41efb60",
+     "at": "2026-12-18T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a5a473a610d8b66b",
+     "at": "2026-12-18T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "4676744fb43c574a",
+     "at": "2026-12-19T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "569d9ad48935c46b",
+     "at": "2026-12-19T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c944ad0f6060913c",
+     "at": "2026-12-19T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "dce53f6ff7fe7c57",
+     "at": "2026-12-19T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "b03b574a45781536",
+     "at": "2026-12-19T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "eea779c398082f3e",
+     "at": "2026-12-20T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "10d785b0447deed1",
+     "at": "2026-12-20T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "2bb6237b38927d2e",
+     "at": "2026-12-20T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "27774c5cf7107f73",
+     "at": "2026-12-20T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "1156a2f028440e2d",
+     "at": "2026-12-20T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d84bfde9cb9fa2f4",
+     "at": "2026-12-21T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "35265c93bad1949c",
+     "at": "2026-12-21T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5c0ab1eeeca1c1a",
+     "at": "2026-12-21T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "0b005d303eb87b61",
+     "at": "2026-12-21T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "f5a8b63d504ac861",
+     "at": "2026-12-21T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "a69136a9a834de2a",
+     "at": "2026-12-22T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "57c0bfe00875e237",
+     "at": "2026-12-22T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d5662b0a3fe40be9",
+     "at": "2026-12-22T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "9b2699d2f275f23b",
+     "at": "2026-12-22T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "fbd0496a3ecff01c",
+     "at": "2026-12-22T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "cbfd90ad65ddd46f",
+     "at": "2026-12-23T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "e59f1a831f8d2b50",
+     "at": "2026-12-23T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "60778f362a97b153",
+     "at": "2026-12-23T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "93f402d128c9b413",
+     "at": "2026-12-23T14:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "701b659030fdcac6",
+     "at": "2026-12-23T15:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "3b7a185890cf828d",
+     "at": "2026-12-24T02:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "c46df474b5f00cfd",
+     "at": "2026-12-24T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "99a38480725cb794",
+     "at": "2026-12-24T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben. Open Sanguity to keep reminders coming.",
+     "profile": 1
+    }
+   ],
+   "due": [
+    {
+     "id": "fa2526ae601984d5",
+     "at": "2026-12-11T12:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "d22fb37c2538841f",
+     "at": "2026-12-11T13:00:00Z",
+     "said": "Sanguity: a dose is due for Ben",
+     "profile": 1
+    },
+    {
+     "id": "ab2eb7d0274253fa",
+     "at": "2026-12-11T15:00:00Z",
+     "said": "Sanguity: it's time to save a backup",
+     "profile": null
+    }
+   ],
+   "notices": [],
+   "unsure": []
+  }
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T07:00.1.b9d3e56d.c322ca70eb74f55e",
+     "key": "c322ca70eb74f55e",
+     "name": "Plumbum 10 mg",
+     "at": "07:00",
+     "at_said": "7:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Plumbum 10 mg, 1 tablet at 7:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T08:00.1.ee617952.920edde59b13e5a5",
+     "key": "920edde59b13e5a5",
+     "name": "Atorvastatin 20 mg tablet",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Atorvastatin 20 mg tablet, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T09:00.1.77323b24.7fa4f35ca9e71fa1",
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 5 mg",
+     "at": "09:00",
+     "at_said": "9:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T09:05",
+     "said": "Taken \u00b7 9:05\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictipril 5 mg, 1 tablet at 9:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T10:00.1.7f1716b6.f1a8f4210c60d15e",
+     "key": "f1a8f4210c60d15e",
+     "name": "Fictiprilat 5 mg",
+     "at": "10:00",
+     "at_said": "10:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T10:05",
+     "said": "Taken \u00b7 10:05\u00a0AM \u00b7 1 tablet",
+     "logged_id": 2,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictiprilat 5 mg, 1 tablet at 10:00\u00a0AM",
+     "seen": [
+      2
+     ]
+    },
+    {
+     "id": "2026-12-11T21:00.1.20638c64.7fa4f35ca9e71fa1",
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 5 mg",
+     "at": "21:00",
+     "at_said": "9:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictipril 5 mg, 1 tablet at 9:00\u00a0PM",
+     "seen": [
+      1
+     ]
+    }
+   ],
+   "any_time": [],
+   "week_said": "This week: 3 of 24 scheduled doses taken",
+   "now": [
+    {
+     "key": "920edde59b13e5a5",
+     "name": "Atorvastatin 20 mg tablet",
+     "under": "Since Jan 8, 2025",
+     "schedule_said": "1 tablet at 8:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 5 mg",
+     "under": "Since Oct 1, 2026",
+     "schedule_said": "1 tablet at 9:00\u00a0AM and 1 tablet at 9:00\u00a0PM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "f1a8f4210c60d15e",
+     "name": "Fictiprilat 5 mg",
+     "under": "Since Oct 2, 2026",
+     "schedule_said": "1 tablet at 10:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    },
+    {
+     "key": "c322ca70eb74f55e",
+     "name": "Plumbum 10 mg",
+     "under": "Since May 1, 2025",
+     "schedule_said": "1 tablet at 7:00\u00a0AM every day",
+     "supply_said": null,
+     "low_said": null,
+     "paused_said": null
+    }
+   ],
+   "now_next": null,
+   "ended": [],
+   "ended_next": null,
+   "ended_n": 0,
+   "doses_said": null,
+   "unsure_said": [],
+   "damaged": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/920edde59b13e5a5",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "920edde59b13e5a5",
+   "name": "Atorvastatin 20 mg tablet",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": null,
+   "unsure_said": null,
+   "found": "Listed since Jan 8, 2025 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2025-01-08",
+      "said": "Atorvastatin 20 mg tablet",
+      "when": "Jan 8, 2025 \u2013 no end in the records",
+      "under": "Sanguity export"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "Can't be counted: these records have no pharmacy fill."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 0 of 5 scheduled doses taken",
+    "rows": [],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.b2c23633.920edde59b13e5a5.p",
+     "seen": []
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.b2c23633.920edde59b13e5a5.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-10T08:00.1.17e9a7bc.920edde59b13e5a5.y",
+       "at": "08:00",
+       "at_said": "8:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Atorvastatin 20 mg tablet, 1 tablet at 8:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2025-01-08",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/920edde59b13e5a5/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 1,
+     "said": "1 tablet at 8:00\u00a0AM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "08:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "bb131316b4f2303f1c7a"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/6f3271d613ff7f5f",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such medication."
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/6f3271d613ff7f5f/schedule",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such medication.",
+   "field": null,
+   "day": "2026-12-11",
+   "today": [
+    {
+     "id": "2026-12-11T07:00.1.b9d3e56d.c322ca70eb74f55e",
+     "key": "c322ca70eb74f55e",
+     "name": "Plumbum 10 mg",
+     "at": "07:00",
+     "at_said": "7:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Plumbum 10 mg, 1 tablet at 7:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T08:00.1.ee617952.920edde59b13e5a5",
+     "key": "920edde59b13e5a5",
+     "name": "Atorvastatin 20 mg tablet",
+     "at": "08:00",
+     "at_said": "8:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Atorvastatin 20 mg tablet, 1 tablet at 8:00\u00a0AM",
+     "seen": []
+    },
+    {
+     "id": "2026-12-11T09:00.1.77323b24.7fa4f35ca9e71fa1",
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 5 mg",
+     "at": "09:00",
+     "at_said": "9:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T09:05",
+     "said": "Taken \u00b7 9:05\u00a0AM \u00b7 1 tablet",
+     "logged_id": 1,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictipril 5 mg, 1 tablet at 9:00\u00a0AM",
+     "seen": [
+      1
+     ]
+    },
+    {
+     "id": "2026-12-11T10:00.1.7f1716b6.f1a8f4210c60d15e",
+     "key": "f1a8f4210c60d15e",
+     "name": "Fictiprilat 5 mg",
+     "at": "10:00",
+     "at_said": "10:00\u00a0AM",
+     "amount_said": "1 tablet",
+     "state": "taken",
+     "logged_at": "2026-12-11T10:05",
+     "said": "Taken \u00b7 10:05\u00a0AM \u00b7 1 tablet",
+     "logged_id": 2,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictiprilat 5 mg, 1 tablet at 10:00\u00a0AM",
+     "seen": [
+      2
+     ]
+    },
+    {
+     "id": "2026-12-11T21:00.1.20638c64.7fa4f35ca9e71fa1",
+     "key": "7fa4f35ca9e71fa1",
+     "name": "Fictipril 5 mg",
+     "at": "21:00",
+     "at_said": "9:00\u00a0PM",
+     "amount_said": "1 tablet",
+     "state": null,
+     "logged_at": null,
+     "said": null,
+     "logged_id": null,
+     "there_said": null,
+     "before_said": null,
+     "what": "Fictipril 5 mg, 1 tablet at 9:00\u00a0PM",
+     "seen": [
+      1
+     ]
+    }
+   ],
+   "any_time": [],
+   "week_said": "This week: 3 of 24 scheduled doses taken"
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/7fa4f35ca9e71fa1",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "key": "7fa4f35ca9e71fa1",
+   "name": "Fictipril 5 mg",
+   "kind_said": "Medication history",
+   "current": true,
+   "dose_said": null,
+   "unsure_said": null,
+   "found": "Listed since Oct 1, 2026 with no end in the records; no pharmacy fill in the records.",
+   "since_said": null,
+   "facts": [],
+   "change": null,
+   "again": [],
+   "listings": {
+    "rows": [
+     {
+      "day": "2026-10-01",
+      "said": "Fictipril 5 mg",
+      "when": "Oct 1, 2026 \u2013 no end in the records",
+      "under": "Sanguity export"
+     }
+    ],
+    "next": null
+   },
+   "changes": {
+    "rows": [],
+    "next": null
+   },
+   "fills": {
+    "rows": [],
+    "next": null
+   },
+   "schedule": [
+    {
+     "id": 2,
+     "said": "1 tablet at 9:00\u00a0AM and 1 tablet at 9:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "remind": true,
+     "from_said": null
+    }
+   ],
+   "supply": {
+    "lines": [
+     "Can't be counted: these records have no pharmacy fill."
+    ],
+    "low_said": null,
+    "counts": []
+   },
+   "log": {
+    "week_said": "This week: 1 of 9 scheduled doses taken",
+    "rows": [
+     {
+      "id": 1,
+      "state": "taken",
+      "logged_at": "2026-12-11T09:05",
+      "said": "Taken \u00b7 Dec 11, 2026, 9:05\u00a0AM \u00b7 1 tablet",
+      "from_said": "Scheduled at 9:00\u00a0AM",
+      "note": null
+     }
+    ],
+    "next": null,
+    "dose": {
+     "day": "2026-12-11",
+     "id": "2026-12-11.b3b1a82c.7fa4f35ca9e71fa1.p",
+     "seen": [
+      1
+     ]
+    },
+    "yesterday": {
+     "day": "2026-12-10",
+     "id": "2026-12-10.b3b1a82c.7fa4f35ca9e71fa1.y",
+     "seen": [],
+     "open": [
+      {
+       "id": "2026-12-10T09:00.1.a53a5b98.7fa4f35ca9e71fa1.y",
+       "at": "09:00",
+       "at_said": "9:00\u00a0AM",
+       "amount_said": "1 tablet",
+       "what": "Fictipril 5 mg, 1 tablet at 9:00\u00a0AM, yesterday",
+       "seen": [],
+       "before_said": null
+      },
+      {
+       "id": "2026-12-10T21:00.1.d5b499b9.7fa4f35ca9e71fa1.y",
+       "at": "21:00",
+       "at_said": "9:00\u00a0PM",
+       "amount_said": "1 tablet",
+       "what": "Fictipril 5 mg, 1 tablet at 9:00\u00a0PM, yesterday",
+       "seen": [],
+       "before_said": null
+      }
+     ]
+    }
+   },
+   "damaged": null,
+   "taking": {
+    "can": "stop",
+    "button": "Stopped taking",
+    "under": "Its history is kept. Its schedule ends that day, and its reminders stop.",
+    "day": {
+     "label": "The day it stopped",
+     "first": "2026-10-01",
+     "value": "2026-12-11",
+     "last": "2027-12-12"
+    },
+    "why": {
+     "label": "Why it stopped (optional)",
+     "most": 500
+    },
+    "save": "Mark as stopped",
+    "was": ""
+   },
+   "own": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/medications/7fa4f35ca9e71fa1/schedule",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "lines": [
+    {
+     "id": 2,
+     "said": "1 tablet at 9:00\u00a0AM and 1 tablet at 9:00\u00a0PM every day, from Dec 1, 2026, no end date",
+     "state": "remind",
+     "state_said": "Remind me on",
+     "from_said": null,
+     "can": [
+      "edit",
+      "remind",
+      "pause",
+      "remove"
+     ],
+     "times": [
+      {
+       "at": "09:00",
+       "amount": 1,
+       "unit": "tablet"
+      },
+      {
+       "at": "21:00",
+       "amount": 1,
+       "unit": "tablet"
+      }
+     ],
+     "days": [
+      "mo",
+      "tu",
+      "we",
+      "th",
+      "fr",
+      "sa",
+      "su"
+     ],
+     "from": "2026-12-01",
+     "until": null,
+     "asneeded": false,
+     "usual": null,
+     "on": true,
+     "paused": false,
+     "was": "078e46eb95169e5dad8c"
+    }
+   ],
+   "new": {
+    "times": [
+     {
+      "at": "08:00",
+      "amount": null,
+      "unit": ""
+     }
+    ],
+    "days": [
+     "mo",
+     "tu",
+     "we",
+     "th",
+     "fr",
+     "sa",
+     "su"
+    ],
+    "from": "2026-12-11",
+    "until": null,
+    "asneeded": false,
+    "usual": null,
+    "on": true,
+    "paused": false
+   },
+   "units": [
+    "tablets",
+    "capsules",
+    "puffs",
+    "ml"
+   ],
+   "days": [
+    {
+     "id": "mo",
+     "said": "Mon"
+    },
+    {
+     "id": "tu",
+     "said": "Tue"
+    },
+    {
+     "id": "we",
+     "said": "Wed"
+    },
+    {
+     "id": "th",
+     "said": "Thu"
+    },
+    {
+     "id": "fr",
+     "said": "Fri"
+    },
+    {
+     "id": "sa",
+     "said": "Sat"
+    },
+    {
+     "id": "su",
+     "said": "Sun"
+    }
+   ]
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/changes",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "rows": [],
+   "next": null,
+   "said": "You haven't changed anything here.",
+   "unread": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/also",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "said": "Saved, but this version can't show them. They're in every backup and export.",
+   "kinds": [
+    {
+     "kind": "claim",
+     "n": 1,
+     "said": "1 claim"
+    },
+    {
+     "kind": "family",
+     "n": 2,
+     "said": "2 family history entries"
+    }
+   ],
+   "allergies": [],
+   "allergies_said": null,
+   "allergies_none": false,
+   "conditions": [],
+   "conditions_said": null,
+   "unread": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/profile",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "fields": [
+    {
+     "key": "name",
+     "label": "Name",
+     "said": "Ben",
+     "value": "Ben",
+     "options": null,
+     "kind": "text",
+     "under": null
+    },
+    {
+     "key": "birthDate",
+     "label": "Birth date",
+     "said": "Not set",
+     "value": "",
+     "options": null,
+     "kind": "day",
+     "under": null
+    },
+    {
+     "key": "sex",
+     "label": "Sex used for reference ranges",
+     "said": "Not set",
+     "value": "",
+     "options": [
+      {
+       "value": "",
+       "said": "Not set"
+      },
+      {
+       "value": "female",
+       "said": "Female"
+      },
+      {
+       "value": "male",
+       "said": "Male"
+      }
+     ],
+     "kind": "choice",
+     "under": null
+    },
+    {
+     "key": "units.lab",
+     "label": "Lab tests",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "conventional",
+       "said": "mg/dL, g/dL (conventional)"
+      },
+      {
+       "value": "si",
+       "said": "mmol/L, g/L (SI)"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.weight",
+     "label": "Weight",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "lb",
+       "said": "lb"
+      },
+      {
+       "value": "kg",
+       "said": "kg"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.temperature",
+     "label": "Temperature",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "F",
+       "said": "\u00b0F"
+      },
+      {
+       "value": "C",
+       "said": "\u00b0C"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "units.height",
+     "label": "Height",
+     "said": "As reported",
+     "value": "reported",
+     "options": [
+      {
+       "value": "reported",
+       "said": "As reported"
+      },
+      {
+       "value": "cm",
+       "said": "cm"
+      },
+      {
+       "value": "ftin",
+       "said": "ft and in"
+      }
+     ],
+     "kind": "choice",
+     "under": "For every profile on this phone"
+    },
+    {
+     "key": "ranges",
+     "label": "Ranges for results without one",
+     "said": "None",
+     "value": [],
+     "options": null,
+     "kind": "ranges",
+     "under": "Used only for results whose report gives none",
+     "rows": [],
+     "labs": [
+      {
+       "name": "Plumbine",
+       "unit": "ng/mL"
+      },
+      {
+       "name": "Quixotin",
+       "unit": "ng/mL"
+      }
+     ],
+     "columns": [
+      {
+       "key": "lab",
+       "label": "Lab",
+       "options": null
+      },
+      {
+       "key": "unit",
+       "label": "Unit",
+       "options": null
+      },
+      {
+       "key": "sex",
+       "label": "Sex",
+       "options": [
+        {
+         "value": "any",
+         "said": "Anyone"
+        },
+        {
+         "value": "female",
+         "said": "Female"
+        },
+        {
+         "value": "male",
+         "said": "Male"
+        }
+       ]
+      },
+      {
+       "key": "ageFrom",
+       "label": "Age from",
+       "options": null
+      },
+      {
+       "key": "ageTo",
+       "label": "Age to",
+       "options": null
+      },
+      {
+       "key": "low",
+       "label": "Low",
+       "options": null
+      },
+      {
+       "key": "high",
+       "label": "High",
+       "options": null
+      }
+     ]
+    }
+   ],
+   "removing": {
+    "said": "It can't be undone. This removes everything in \u201cBen\u201d from this phone: 13 records, 3 lab results, 6 files they came from, 4 medication reminders, 3 logged doses and 2 family history entries.",
+    "backup": "No backup has been saved.",
+    "confirm": "Type \u201cBen\u201d to remove these records."
+   },
+   "export": {
+    "said": "Anyone with this file can read these records."
+   },
+   "unread": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/timeline",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "groups": [
+    {
+     "month": "2026-10",
+     "rows": [
+      {
+       "id": 12,
+       "kind": "med",
+       "title": "Fictiprilat 5 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-02",
+       "docs": []
+      },
+      {
+       "id": 11,
+       "kind": "med",
+       "title": "Fictipril 5 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-10-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-03",
+     "rows": [
+      {
+       "id": 2,
+       "kind": "visit",
+       "title": "Infusion",
+       "under": "Visit",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-03-14",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-02",
+     "rows": [
+      {
+       "id": 1,
+       "kind": "visit",
+       "title": "Infusion",
+       "under": "Visit",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-02-14",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2026-01",
+     "rows": [
+      {
+       "id": 8,
+       "kind": "visit",
+       "title": "Skin check",
+       "under": "Visit",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-09",
+       "docs": []
+      },
+      {
+       "id": 9,
+       "kind": "visit",
+       "title": "Eye check",
+       "under": "Visit",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-09",
+       "docs": []
+      },
+      {
+       "id": 6,
+       "kind": "letter",
+       "title": "Scan",
+       "under": "Document",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-08",
+       "docs": []
+      },
+      {
+       "id": 5,
+       "kind": "stay",
+       "title": "Hospital stay",
+       "under": "",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-07",
+       "docs": []
+      },
+      {
+       "id": 4,
+       "kind": "visit",
+       "title": "Eye exam",
+       "under": "Visit",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-06",
+       "docs": []
+      },
+      {
+       "id": 3,
+       "kind": "visit",
+       "title": "Office visit",
+       "under": "Visit",
+       "flag": null,
+       "flag_said": null,
+       "day": "2026-01-05",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-05",
+     "rows": [
+      {
+       "id": 13,
+       "kind": "med",
+       "title": "Plumbum 10 mg",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-05-01",
+       "docs": []
+      }
+     ]
+    },
+    {
+     "month": "2025-01",
+     "rows": [
+      {
+       "id": 7,
+       "kind": "med",
+       "title": "Atorvastatin 20 mg tablet",
+       "under": "Medication",
+       "flag": null,
+       "flag_said": null,
+       "day": "2025-01-08",
+       "docs": []
+      }
+     ]
+    }
+   ],
+   "next": null,
+   "counts": {
+    "all": 12,
+    "kinds": [
+     {
+      "kind": "stay",
+      "label": "Hospital stays",
+      "n": 1
+     },
+     {
+      "kind": "visit",
+      "label": "Visits",
+      "n": 6
+     },
+     {
+      "kind": "letter",
+      "label": "Letters & docs",
+      "n": 1
+     },
+     {
+      "kind": "med",
+      "label": "Medications",
+      "n": 4
+     }
+    ],
+    "later": 1
+   },
+   "tests": [],
+   "none": null,
+   "added": null
+  },
+  "reminders": null
+ },
+ {
+  "method": "GET",
+  "path": "/api/profiles/1/phone/overview",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "day": "2026-12-11",
+   "notices": [],
+   "headline": "None of the 2 labs has a reference range at its latest result",
+   "under": null,
+   "empty": false,
+   "outside": [],
+   "outside_notes": [
+    "No latest result here has a reference range to be outside of."
+   ],
+   "outside_said": null,
+   "allergies": null,
+   "doses": {
+    "day": "2026-12-11",
+    "today": [
+     {
+      "id": "2026-12-11T07:00.1.b9d3e56d.c322ca70eb74f55e",
+      "key": "c322ca70eb74f55e",
+      "name": "Plumbum 10 mg",
+      "at": "07:00",
+      "at_said": "7:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Plumbum 10 mg, 1 tablet at 7:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T08:00.1.ee617952.920edde59b13e5a5",
+      "key": "920edde59b13e5a5",
+      "name": "Atorvastatin 20 mg tablet",
+      "at": "08:00",
+      "at_said": "8:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Atorvastatin 20 mg tablet, 1 tablet at 8:00\u00a0AM",
+      "seen": []
+     },
+     {
+      "id": "2026-12-11T09:00.1.77323b24.7fa4f35ca9e71fa1",
+      "key": "7fa4f35ca9e71fa1",
+      "name": "Fictipril 5 mg",
+      "at": "09:00",
+      "at_said": "9:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T09:05",
+      "said": "Taken \u00b7 9:05\u00a0AM \u00b7 1 tablet",
+      "logged_id": 1,
+      "there_said": null,
+      "before_said": null,
+      "what": "Fictipril 5 mg, 1 tablet at 9:00\u00a0AM",
+      "seen": [
+       1
+      ]
+     },
+     {
+      "id": "2026-12-11T10:00.1.7f1716b6.f1a8f4210c60d15e",
+      "key": "f1a8f4210c60d15e",
+      "name": "Fictiprilat 5 mg",
+      "at": "10:00",
+      "at_said": "10:00\u00a0AM",
+      "amount_said": "1 tablet",
+      "state": "taken",
+      "logged_at": "2026-12-11T10:05",
+      "said": "Taken \u00b7 10:05\u00a0AM \u00b7 1 tablet",
+      "logged_id": 2,
+      "there_said": null,
+      "before_said": null,
+      "what": "Fictiprilat 5 mg, 1 tablet at 10:00\u00a0AM",
+      "seen": [
+       2
+      ]
+     },
+     {
+      "id": "2026-12-11T21:00.1.20638c64.7fa4f35ca9e71fa1",
+      "key": "7fa4f35ca9e71fa1",
+      "name": "Fictipril 5 mg",
+      "at": "21:00",
+      "at_said": "9:00\u00a0PM",
+      "amount_said": "1 tablet",
+      "state": null,
+      "logged_at": null,
+      "said": null,
+      "logged_id": null,
+      "there_said": null,
+      "before_said": null,
+      "what": "Fictipril 5 mg, 1 tablet at 9:00\u00a0PM",
+      "seen": [
+       1
+      ]
+     }
+    ],
+    "any_time": [],
+    "week_said": "This week: 3 of 24 scheduled doses taken",
+    "more": 0,
+    "more_said": null,
+    "none_said": null,
+    "damaged": null
+   },
+   "new": {
+    "said": "New: Sanguity export",
+    "under": "3 lab results, 6 visits, 1 document, 1 hospital stay, 4 medications",
+    "import": 1
+   },
+   "next": null,
+   "backup": {
+    "said": "No backup yet. If you lose this phone, the records on it are gone.",
+    "asks": true
+   }
+  },
+  "reminders": null
+ }
+]

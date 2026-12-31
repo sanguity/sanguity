@@ -1,0 +1,477 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2026-03-01T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:42fb0317a09cc39d",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2026-03-01T12:00:00",
+    "k": "labitem",
+    "title": "Gluc Ser/Pl",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:a25048c00a7ef3e9",
+    "hidden": 1
+   },
+   {
+    "id": 3,
+    "t": "2026-03-01T12:00:00",
+    "k": "labitem",
+    "title": "Potassium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:ceedab0fbdd8a852",
+    "hidden": 1
+   },
+   {
+    "id": 4,
+    "t": "2026-03-01T12:00:00",
+    "k": "lab",
+    "title": "3 lab results",
+    "sub": "Creatinine, Gluc Ser/Pl, Potassium",
+    "key": "csv:labday:2026-03-01",
+    "src": "CSV"
+   },
+   {
+    "id": 5,
+    "t": "2026-03-02T12:00:00",
+    "k": "labitem",
+    "title": "Creatinine",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:6a0399c1545c1af8",
+    "hidden": 1
+   },
+   {
+    "id": 6,
+    "t": "2026-03-02T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b982ed3906b8b341",
+    "hidden": 1
+   },
+   {
+    "id": 7,
+    "t": "2026-03-02T12:00:00",
+    "k": "labitem",
+    "title": "Potassium",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:01acd45bc857f9d6",
+    "hidden": 1
+   },
+   {
+    "id": 8,
+    "t": "2026-03-02T12:00:00",
+    "k": "lab",
+    "title": "3 lab results",
+    "sub": "Creatinine, Glucose, Potassium",
+    "key": "csv:labday:2026-03-02",
+    "src": "CSV"
+   },
+   {
+    "id": 9,
+    "t": "2026-03-03T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:2c0928c33f17c702",
+    "hidden": 1
+   },
+   {
+    "id": 10,
+    "t": "2026-03-03T12:00:00",
+    "k": "labitem",
+    "title": "Glucose",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:49b6bf47e8492c5c",
+    "hidden": 1
+   },
+   {
+    "id": 11,
+    "t": "2026-03-03T12:00:00",
+    "k": "labitem",
+    "title": "Microalbumin",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:b88c7c75863fdea9",
+    "hidden": 1
+   },
+   {
+    "id": 12,
+    "t": "2026-03-03T12:00:00",
+    "k": "lab",
+    "title": "3 lab results",
+    "sub": "Glucose, Microalbumin",
+    "key": "csv:labday:2026-03-03",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2026-03-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "120",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "result",
+    "order": "Gluc Ser/Pl",
+    "name": "Gluc Ser/Pl",
+    "collected": "2026-03-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Gluc Ser/Pl",
+      "95",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "3": {
+    "type": "result",
+    "order": "Potassium",
+    "name": "Potassium",
+    "collected": "2026-03-01",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Potassium",
+      "60",
+      "mmol/d",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "4": {
+    "type": "labday",
+    "ids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "5": {
+    "type": "result",
+    "order": "Creatinine",
+    "name": "Creatinine",
+    "collected": "2026-03-02",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Creatinine",
+      "0.9",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "6": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2026-03-02",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "100",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "7": {
+    "type": "result",
+    "order": "Potassium",
+    "name": "Potassium",
+    "collected": "2026-03-02",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Potassium",
+      "4.1",
+      "mmol/L",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "8": {
+    "type": "labday",
+    "ids": [
+     5,
+     6,
+     7
+    ]
+   },
+   "9": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2026-03-03",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "Negative",
+      "",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "10": {
+    "type": "result",
+    "order": "Glucose",
+    "name": "Glucose",
+    "collected": "2026-03-03",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Glucose",
+      "92",
+      "mg/dL",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "11": {
+    "type": "result",
+    "order": "Microalbumin",
+    "name": "Microalbumin",
+    "collected": "2026-03-03",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Microalbumin",
+      "12",
+      "mg/L",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "12": {
+    "type": "labday",
+    "ids": [
+     9,
+     10,
+     11
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Glucose, Blood",
+    "key": "loinc:2345-7",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 2,
+    "pts": [
+     [
+      "2026-03-01T12:00:00",
+      95,
+      null,
+      null,
+      "",
+      "95",
+      "CSV"
+     ],
+     [
+      "2026-03-03T12:00:00",
+      92,
+      null,
+      null,
+      "",
+      "92",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine",
+    "key": "loinc:2160-0",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2026-03-02T12:00:00",
+      0.9,
+      null,
+      null,
+      "",
+      "0.9",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Creatinine (LOINC 2161-8)",
+    "key": "loinc:2161-8",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2026-03-01T12:00:00",
+      120,
+      null,
+      null,
+      "",
+      "120",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Glucose (LOINC 2350-7)",
+    "key": "loinc:2350-7",
+    "unit": "mg/dL",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2026-03-02T12:00:00",
+      100,
+      null,
+      null,
+      "",
+      "100",
+      "CSV"
+     ]
+    ],
+    "txt": [
+     [
+      "2026-03-03T12:00:00",
+      "Negative"
+     ]
+    ]
+   },
+   {
+    "name": "Microalbumin",
+    "key": "loinc:14957-5",
+    "unit": "mg/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2026-03-03T12:00:00",
+      12,
+      null,
+      null,
+      "",
+      "12",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Potassium (LOINC 2829-0)",
+    "key": "loinc:2829-0",
+    "unit": "mmol/d",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2026-03-01T12:00:00",
+      60,
+      null,
+      null,
+      "",
+      "60",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   },
+   {
+    "name": "Potassium, Blood",
+    "key": "loinc:2823-3",
+    "unit": "mmol/L",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2026-03-02T12:00:00",
+      4.1,
+      null,
+      null,
+      "",
+      "4.1",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "1 value isn't a number, so it was kept as a text result, not charted: labs.csv line 4 ('Negative')."
+ ],
+ "took": [
+  "labs.csv"
+ ],
+ "problem": false
+}

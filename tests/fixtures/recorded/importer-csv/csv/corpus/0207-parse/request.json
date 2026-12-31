@@ -1,0 +1,31 @@
+{
+ "importer": "csv",
+ "files": [
+  "l.csv"
+ ],
+ "call": "parse",
+ "mapping": {
+  "l.csv": {
+   "date": 0,
+   "test": 1,
+   "value": 2
+  }
+ },
+ "header_rows": {
+  "l.csv": {
+   "line": 1,
+   "headers": [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ]
+  }
+ },
+ "dates": null,
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

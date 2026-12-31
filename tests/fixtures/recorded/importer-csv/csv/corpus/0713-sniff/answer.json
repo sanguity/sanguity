@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "28.01.2000 08:30",
+    "Zorb",
+    "Positive",
+    "",
+    ""
+   ],
+   [
+    "2001-10-01",
+    "Glucose",
+    "4,1",
+    "mg/dL",
+    "two lines"
+   ],
+   [
+    "28/02/02",
+    "Platelet Count",
+    "4,1",
+    "mg/dL",
+    "two lines"
+   ],
+   [
+    "Drawn on",
+    "Investigation",
+    "Outcome",
+    "Unit",
+    "Notes"
+   ],
+   [
+    "14/04/04",
+    "",
+    "18,1 g/dL H",
+    "mL/min/1.73 m2",
+    "two lines"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

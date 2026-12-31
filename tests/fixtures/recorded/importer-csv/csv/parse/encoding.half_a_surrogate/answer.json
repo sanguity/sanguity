@@ -1,0 +1,6 @@
+{
+ "~refused": [
+  "ValueError",
+  "'utf-16-le' codec can't decode bytes in position 2-3: illegal UTF-16 surrogate"
+ ]
+}

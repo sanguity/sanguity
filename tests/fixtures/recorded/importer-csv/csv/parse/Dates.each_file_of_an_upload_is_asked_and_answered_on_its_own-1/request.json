@@ -1,0 +1,19 @@
+{
+ "importer": "csv",
+ "files": [
+  "a.csv",
+  "b.csv"
+ ],
+ "call": "parse",
+ "mapping": null,
+ "header_rows": null,
+ "dates": {
+  "b.csv": {
+   "/": "day first"
+  }
+ },
+ "prefer": null,
+ "saved": null,
+ "reported": null,
+ "edition": "server"
+}

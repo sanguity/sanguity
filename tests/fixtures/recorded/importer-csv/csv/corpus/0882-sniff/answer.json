@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "31/31/2025",
+    "Glucose",
+    "12 H",
+    "",
+    "normal"
+   ],
+   [
+    "Nov 13th 2001",
+    "Glucose",
+    "Positive",
+    "normal",
+    "two lines"
+   ],
+   [
+    "11/11/02",
+    "Creatinine",
+    "Positive",
+    "min",
+    "two lines"
+   ],
+   [
+    "Apr 28, 2003",
+    "Zorb",
+    "7.0",
+    "high",
+    ""
+   ],
+   [
+    "2004-03-11 14:05+01:00",
+    "Platelet Count",
+    "9 or 90",
+    "ok",
+    "normal"
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

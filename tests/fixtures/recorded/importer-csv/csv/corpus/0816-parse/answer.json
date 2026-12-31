@@ -1,0 +1,100 @@
+{
+ "data": {
+  "events": [
+   {
+    "id": 1,
+    "t": "2001-01-12T12:00:00",
+    "k": "labitem",
+    "title": "Platelet Count",
+    "sub": "Imported spreadsheet",
+    "key": "csv:h:1e7c55a16eed0de0",
+    "hidden": 1
+   },
+   {
+    "id": 2,
+    "t": "2001-01-12T12:00:00",
+    "k": "lab",
+    "title": "1 lab result",
+    "sub": "Platelet Count",
+    "key": "csv:labday:2001-01-12",
+    "src": "CSV"
+   }
+  ],
+  "details": {
+   "1": {
+    "type": "result",
+    "order": "Platelet Count",
+    "name": "Platelet Count",
+    "collected": "2001-01-12",
+    "lab": null,
+    "dx": [],
+    "rows": [
+     [
+      "Platelet Count",
+      "<5",
+      "mm/hr",
+      "",
+      ""
+     ]
+    ],
+    "report": [],
+    "comments": [],
+    "src": "CSV"
+   },
+   "2": {
+    "type": "labday",
+    "ids": [
+     1
+    ]
+   }
+  },
+  "labs": [
+   {
+    "name": "Platelet Count",
+    "key": "loinc:777-3",
+    "unit": "mm/hr",
+    "panel": "",
+    "n": 1,
+    "pts": [
+     [
+      "2001-01-12T12:00:00",
+      5,
+      null,
+      null,
+      "",
+      "<5",
+      "CSV"
+     ]
+    ],
+    "txt": []
+   }
+  ],
+  "costs": []
+ },
+ "warnings": [
+  "l.csv: line 8 names the columns again in another order, so it and the 3 rows after it weren't read. Upload them as a file of their own.",
+  {
+   "~check": "l.csv: dates like 03/04/2025 could be read either way and nothing in the file settles it, so they were read as month/day. Check the dates if that's wrong."
+  },
+  "Skipped 1 row with a comma in the value and no quote marks around it (\"4,1\"): l.csv line 4 ('18,1 g/dL H').",
+  "Skipped 1 row with no test name: l.csv line 6."
+ ],
+ "dates": {
+  "l.csv": {
+   "/": {
+    "sample": "11/09/00",
+    "items": [
+     "9 November 2000, month first",
+     "11 September 2000, day first"
+    ],
+    "n": 1,
+    "as": "month first",
+    "chosen": false
+   }
+  }
+ },
+ "took": [
+  "l.csv"
+ ],
+ "problem": false
+}

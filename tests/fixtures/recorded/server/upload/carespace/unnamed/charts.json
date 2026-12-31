@@ -1,0 +1,482 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "d034c48e42d4c1a411d726468c15",
+    "name": "Hemoglobin",
+    "panel": "CBC with Differential",
+    "unit": "g/dL",
+    "points": [
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 11.2,
+      "said": "11.2",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": "low",
+      "place": 0.1499999999999999,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1775047500000,
+      "day": "2026-04-01",
+      "value": 12.4,
+      "said": "12.4",
+      "low": 12.0,
+      "high": 16.0,
+      "range_said": "12\u201316",
+      "flag": null,
+      "place": 0.30000000000000004,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "d034c48e42d4c1a411d726468c15"
+    ],
+    "recorded": "Hemoglobin",
+    "code": "718-7",
+    "labs": [
+     0
+    ],
+    "test": "Hemoglobin"
+   },
+   {
+    "key": "cd667597a48fe5b9dd0a26468c15",
+    "name": "WBC",
+    "panel": "CBC with Differential",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 6.1,
+      "said": "6.1",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.39999999999999997,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        0
+       ]
+      ]
+     },
+     {
+      "t": 1775047500000,
+      "day": "2026-04-01",
+      "value": 5.2,
+      "said": "5.2",
+      "low": 4.0,
+      "high": 11.0,
+      "range_said": "4\u201311",
+      "flag": null,
+      "place": 0.33571428571428574,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        1,
+        1
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cd667597a48fe5b9dd0a26468c15"
+    ],
+    "recorded": "WBC",
+    "code": "6690-2",
+    "labs": [
+     1
+    ],
+    "test": "WBC"
+   },
+   {
+    "key": "3740001e10b4daf9a5d026468c15",
+    "name": "BMI",
+    "panel": "Vitals",
+    "unit": "kg/m\u00b2",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 24.8,
+      "said": "24.8",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        2,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "3740001e10b4daf9a5d026468c15"
+    ],
+    "recorded": "BMI",
+    "code": "",
+    "labs": [
+     2
+    ],
+    "test": "BMI"
+   },
+   {
+    "key": "feda21ee84613570fa8f26468c15",
+    "name": "Blood pressure, diastolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 76.0,
+      "said": "76",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        3,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "feda21ee84613570fa8f26468c15"
+    ],
+    "recorded": "Blood pressure, diastolic",
+    "code": "",
+    "labs": [
+     3
+    ],
+    "test": "Blood pressure, diastolic"
+   },
+   {
+    "key": "08a679a96ada2f1c148126468c15",
+    "name": "Blood pressure, systolic",
+    "panel": "Vitals",
+    "unit": "mmHg",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 118.0,
+      "said": "118",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        4,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "08a679a96ada2f1c148126468c15"
+    ],
+    "recorded": "Blood pressure, systolic",
+    "code": "",
+    "labs": [
+     4
+    ],
+    "test": "Blood pressure, systolic"
+   },
+   {
+    "key": "cfc9969bc99b189ff23c26468c15",
+    "name": "Heart rate (clinic)",
+    "panel": "Vitals",
+    "unit": "bpm",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 72.0,
+      "said": "72",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        5,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "cfc9969bc99b189ff23c26468c15"
+    ],
+    "recorded": "Heart rate (clinic)",
+    "code": "",
+    "labs": [
+     5
+    ],
+    "test": "Heart rate (clinic)"
+   },
+   {
+    "key": "51250fd13afcf073f41126468c15",
+    "name": "Height",
+    "panel": "Vitals",
+    "unit": "in",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 65.0,
+      "said": "65",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": "165 cm",
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        6,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "51250fd13afcf073f41126468c15"
+    ],
+    "recorded": "Height",
+    "code": "",
+    "labs": [
+     6
+    ],
+    "test": "Height"
+   },
+   {
+    "key": "10a0b5ae34f1de512b5326468c15",
+    "name": "Hematocrit",
+    "panel": "CBC with Differential",
+    "unit": "%",
+    "points": [
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 34.0,
+      "said": "34.0",
+      "low": 36.0,
+      "high": 46.0,
+      "range_said": "36\u201346",
+      "flag": "low",
+      "place": 0.15,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        7,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "10a0b5ae34f1de512b5326468c15"
+    ],
+    "recorded": "Hematocrit",
+    "code": "4544-3",
+    "labs": [
+     7
+    ],
+    "test": "Hematocrit"
+   },
+   {
+    "key": "536f1a52ca901681c00126468c15",
+    "name": "Platelets",
+    "panel": "CBC with Differential",
+    "unit": "10\u00b3/\u00b5L",
+    "points": [
+     {
+      "t": 1772461800000,
+      "day": "2026-03-02",
+      "value": 210.0,
+      "said": "210",
+      "low": 150.0,
+      "high": 400.0,
+      "range_said": "150\u2013400",
+      "flag": null,
+      "place": 0.37,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        8,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "536f1a52ca901681c00126468c15"
+    ],
+    "recorded": "Platelet Count",
+    "code": "777-3",
+    "labs": [
+     8
+    ],
+    "test": "Platelet Count"
+   },
+   {
+    "key": "96b14dafc81d3820480926468c15",
+    "name": "Temperature",
+    "panel": "Vitals",
+    "unit": "\u00b0F",
+    "points": [
+     {
+      "t": 1772452800000,
+      "day": "2026-03-02",
+      "value": 98.6,
+      "said": "98.6",
+      "low": null,
+      "high": null,
+      "range_said": null,
+      "flag": null,
+      "place": null,
+      "source": "CareSpace / OncoEMR portal export",
+      "new": false,
+      "decimals": 1,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        9,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "96b14dafc81d3820480926468c15"
+    ],
+    "recorded": "Temperature",
+    "code": "",
+    "labs": [
+     9
+    ],
+    "test": "Temperature"
+   }
+  ]
+ }
+]

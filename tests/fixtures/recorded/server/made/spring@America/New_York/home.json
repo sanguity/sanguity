@@ -1,0 +1,266 @@
+{
+ "day": "2026-03-08",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [
+    {
+     "med": "own:f0fe282bd4b49280",
+     "name": "Springol",
+     "at": "02:30",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    },
+    {
+     "med": "own:f0fe282bd4b49280",
+     "name": "Springol",
+     "at": "03:30",
+     "amount": 1.0,
+     "unit": "tablet",
+     "logged": null
+    }
+   ],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "4.1773027000",
+  "units": [],
+  "same": [],
+  "dates": [
+   {
+    "ref": "531ca423449042f201ab9ba35470bc6c",
+    "kind": "visit",
+    "title": "Hospital admission",
+    "t": "2026-04-10",
+    "n": 1,
+    "why": "ahead",
+    "event": 8,
+    "imp": {
+     "id": 1,
+     "label": "C-CDA health summary (XML)"
+    }
+   },
+   {
+    "ref": "aa89c6cd6849a2a8512e1ea9168b7727",
+    "kind": "med",
+    "title": "Amoxicillin 500 MG Oral Capsule",
+    "t": "2026-04-10",
+    "n": 1,
+    "why": "ahead",
+    "event": 6,
+    "imp": {
+     "id": 1,
+     "label": "C-CDA health summary (XML)"
+    }
+   },
+   {
+    "ref": "ed71d38075d2f72e233c7d5c760ca4b7",
+    "kind": "stay",
+    "title": "Hospital stay \u00b7 Maple Grove Clinic",
+    "t": "2026-04-10",
+    "n": 1,
+    "why": "ahead",
+    "event": 7,
+    "imp": {
+     "id": 1,
+     "label": "C-CDA health summary (XML)"
+    }
+   },
+   {
+    "ref": "4c5e6665aede0f14d0db247480da41dc",
+    "kind": "lab",
+    "title": "Lab results",
+    "t": "2026-06-10",
+    "n": 1,
+    "why": "ahead",
+    "event": 10,
+    "imp": {
+     "id": 1,
+     "label": "C-CDA health summary (XML)"
+    },
+    "at": "2026-06-10T07:45:00-05:00"
+   }
+  ],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 4
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1773027000
+    },
+    "imports": [],
+    "imports_more": 0,
+    "counts": {
+     "results": 0,
+     "kinds": {}
+    },
+    "range": null,
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 0,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "C-CDA health summary (XML)",
+      "name": null,
+      "at": 1773027000,
+      "origin": "upload",
+      "by": "recorder",
+      "counts": {
+       "results": 11,
+       "kinds": {
+        "med": 2,
+        "stay": 1,
+        "visit": 2
+       }
+      },
+      "range": {
+       "from": "2025-01-15",
+       "to": "2026-03-02"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 11,
+     "kinds": {
+      "med": 2,
+      "stay": 1,
+      "visit": 2
+     }
+    },
+    "range": {
+     "from": "2025-01-15",
+     "to": "2026-03-02"
+    },
+    "flagged": [
+     {
+      "series": "Glucose, Blood",
+      "unit": "mg/dL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "104",
+      "v": 104,
+      "flag": "H",
+      "lo": 70,
+      "hi": 99,
+      "edge": "",
+      "range": "70\u201399",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Hemoglobin",
+      "unit": "g/dL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "11.2",
+      "v": 11.2,
+      "flag": "L",
+      "lo": 13.5,
+      "hi": 17.5,
+      "edge": "",
+      "range": "13.5\u201317.5",
+      "source": "report",
+      "imp": 1
+     },
+     {
+      "series": "Platelet Count",
+      "unit": "10*3/uL",
+      "t": "2026-03-02T08:10:00-05:00",
+      "day": "2026-03-02",
+      "value": "455",
+      "v": 455,
+      "flag": "H",
+      "lo": 150,
+      "hi": 400,
+      "edge": "",
+      "range": "150\u2013400",
+      "source": "report",
+      "imp": 1
+     }
+    ],
+    "flagged_more": 0,
+    "dated_ahead": 1
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1773027000,
+   "origin": "upload",
+   "format": "ccda",
+   "label": "C-CDA health summary (XML)",
+   "removal": false,
+   "by": "recorder",
+   "job": 1,
+   "upload": 1,
+   "files": [
+    "maple-grove-ccd.xml"
+   ],
+   "file_count": 1,
+   "counts": {
+    "events": 7,
+    "kinds": {
+     "lab": 2,
+     "med": 2,
+     "stay": 1,
+     "visit": 2
+    },
+    "series": 10,
+    "results": 11,
+    "allergies": 1,
+    "problems": 2,
+    "documents": 0
+   },
+   "range": {
+    "from": "2025-01-15",
+    "to": "2026-06-10"
+   },
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

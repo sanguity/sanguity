@@ -1,0 +1,15 @@
+{
+ "listing": [],
+ "moments": [],
+ "open": [],
+ "sent": [],
+ "scheduled": {},
+ "counts": {},
+ "supply": [],
+ "remind_due": [],
+ "feed": {
+  "address": "api/profiles/1/calendar.ics?token=y2MyLLo0sUF7TUtVOZCmK1AvJdFZU1IoilUMNjqHtDM",
+  "minimal": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VEVENT\r\nUID:07ed0d118ef228fbe6c70dade7633d2d@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261202\r\nSUMMARY:Appointment\r\nDESCRIPTION:Details are in Sanguity: http://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "full": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Sanguity//Calendar feed//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Sanguity \u00b7 Fictional\r\nREFRESH-INTERVAL;VALUE=DURATION:PT6H\r\nX-PUBLISHED-TTL:PT6H\r\nBEGIN:VEVENT\r\nUID:07ed0d118ef228fbe6c70dade7633d2d@sanguity\r\nDTSTAMP:20261115T120000Z\r\nDTSTART;VALUE=DATE:20261201\r\nDTEND;VALUE=DATE:20261202\r\nSUMMARY:Doctor visit\r\nDESCRIPTION:With Dr. Avery Lin\\nFrom Sanguity data or export\\nOpen Sanguity\r\n : http://sanguity.example/?profile=1\r\nURL:http://sanguity.example/?profile=1\r\nCLASS:PRIVATE\r\nTRANSP:TRANSPARENT\r\nSTATUS:CONFIRMED\r\nLOCATION:Riverbend Cancer Center\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+ }
+}

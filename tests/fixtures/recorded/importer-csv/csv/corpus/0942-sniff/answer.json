@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "lookup_headers": [
+   "Drawn on",
+   "Investigation",
+   "Outcome",
+   "Unit",
+   "Notes"
+  ],
+  "files": {
+   "l.csv": 0
+  },
+  "sample": [
+   [
+    "4/11/2000",
+    "HGB",
+    "12 H",
+    "g/dL",
+    "normal"
+   ],
+   [
+    "2001-01-12",
+    "Zorb",
+    "1O.2",
+    "mL/min/1.73 m2",
+    "two lines"
+   ],
+   [
+    "04.03.2002 8.15",
+    "CRP",
+    "5.2 mg/dL",
+    "10^9/L",
+    "normal"
+   ],
+   [
+    "04/06/03",
+    "Creatinine",
+    "<5",
+    "U/L",
+    "a, b; c"
+   ],
+   [
+    "Jan 12th 2004",
+    "Platelet Count",
+    "5.2 mg/dL",
+    "\u00b5mol/L",
+    "a, b; c"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "unit",
+    "guessed": false
+   }
+  }
+ }
+}

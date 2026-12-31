@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "4 Jul 2000",
+    "CRP",
+    "0,500",
+    "3,5",
+    "5.1"
+   ],
+   [
+    "",
+    "Kalium",
+    "18,1 g/dL H",
+    "3.5",
+    "5.1"
+   ],
+   [
+    "200207040830",
+    "HGB",
+    "0,500",
+    "3.5",
+    "100"
+   ],
+   [
+    "11-08-2003",
+    "HGB",
+    "",
+    "10",
+    "5.1"
+   ],
+   [
+    "31/31/2025",
+    "Glucose",
+    "0,500",
+    "",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

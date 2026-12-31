@@ -1,0 +1,64 @@
+{
+ "l.csv": {
+  "headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "lookup_headers": [
+   "Datum",
+   "Analyse",
+   "Ergebnis",
+   "Urteil",
+   "Notiz"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "2000-09-11",
+    "Platelet Count",
+    "9 or 90",
+    "low",
+    "two lines"
+   ],
+   [
+    "04.09.2001 14h30",
+    "CRP",
+    "Positive",
+    "",
+    "normal"
+   ],
+   [
+    "11-March-02 8:15 PM",
+    "Glucose",
+    "",
+    "normal",
+    "a, b; c"
+   ],
+   [
+    "May 12, 2003",
+    "Kalium",
+    "18,1 g/dL H",
+    "H",
+    ""
+   ],
+   [
+    "20040511",
+    "Glucose",
+    "12 H",
+    "min",
+    ""
+   ]
+  ],
+  "guess": {
+   "1": {
+    "field": "test",
+    "guessed": true
+   }
+  }
+ }
+}

@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 2
+  },
+  "sample": [
+   [
+    "6/28/2000",
+    "Creatinine",
+    "7.0",
+    "3.5",
+    ""
+   ],
+   [
+    "2001-09-05",
+    "Zorb",
+    "",
+    "10",
+    "100"
+   ],
+   [
+    "13 May 2002",
+    "Creatinine",
+    "18,1 g/dL H",
+    "3.5",
+    ""
+   ],
+   [
+    "June 12, 2003",
+    "Zorb",
+    "5.2 mg/dL",
+    "3,5",
+    "5.1"
+   ],
+   [
+    "31/31/2025",
+    "Kalium",
+    "140",
+    "3.5",
+    "17,5"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}

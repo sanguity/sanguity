@@ -1,0 +1,68 @@
+{
+ "l.csv": {
+  "headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "lookup_headers": [
+   "When",
+   "What",
+   "How much",
+   "Low",
+   "High"
+  ],
+  "files": {
+   "l.csv": 1
+  },
+  "sample": [
+   [
+    "2000/12/13",
+    "Kalium",
+    "4",
+    "3,5",
+    "5.1"
+   ],
+   [
+    "1-Sep-01 8:15 PM",
+    "Kalium",
+    "1O.2",
+    "",
+    "100"
+   ],
+   [
+    "2002-04-13T08:30:00Z",
+    "Hemoglobin",
+    "18,1 g/dL H",
+    "",
+    ""
+   ],
+   [
+    "04/12/03",
+    "CRP",
+    "18,1 g/dL H",
+    "10",
+    "100"
+   ],
+   [
+    "200409130830",
+    "Hemoglobin",
+    "18,1 g/dL H",
+    "3,5",
+    "100"
+   ]
+  ],
+  "guess": {
+   "3": {
+    "field": "low",
+    "guessed": false
+   },
+   "4": {
+    "field": "high",
+    "guessed": false
+   }
+  }
+ }
+}
