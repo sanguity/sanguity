@@ -17,9 +17,14 @@ use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
 use vault::seal;
 use vault::stream::{
-    CHUNK, Opener, ResealError, WHOLE_MOST, open_file, plain_size, read_file, read_original,
+    CHUNK, Opener, ResealError, WHOLE_MOST, open_file, peek, plain_size, read_file, read_original,
     reseal_file, write_file, write_stream,
 };
+
+/// Sealed again, the new file put in place as it is asked for
+fn resealed(path: &Path, ring: &Keyring, most: u64) -> Result<(), ResealError> {
+    reseal_file(path, ring, most, false, |swap| swap())
+}
 
 const TABLE: &str = include_str!("data/sealed_stream.tsv");
 
@@ -697,11 +702,11 @@ fn reseal_file_keeps_the_form_as_key_rotation_does() {
         if !(before.starts_with(b"SGE1") || before.starts_with(b"SGS1")) {
             // Python seals what isn't sealed; here it is refused and left as it is
             let refused = Err(ResealError::Reading(VaultError::NotSealed));
-            assert_eq!(reseal_file(&path, &ring, MOST), refused, "line {line}");
+            assert_eq!(resealed(&path, &ring, MOST), refused, "line {line}");
             assert!(fs::read(&path).unwrap() == before, "line {line}: changed");
             continue;
         }
-        let got = reseal_file(&path, &ring, MOST);
+        let got = resealed(&path, &ring, MOST);
         let ours = fs::read(&path).unwrap();
         assert_eq!(
             folder.names().unwrap().len(),
@@ -741,7 +746,7 @@ fn reseal_file_reseals_a_large_stream_and_a_large_whole_file() {
         (seal::seal(&older(), &large).unwrap(), b"SGE1", 36),
     ] {
         fs::write(&path, &before).unwrap();
-        assert_eq!(reseal_file(&path, &ring, MOST), Ok(()));
+        assert_eq!(resealed(&path, &ring, MOST), Ok(()));
         let after = fs::read(&path).unwrap();
         assert!(after.starts_with(magic));
         assert_eq!(after[4..8], current().id().0);
@@ -757,7 +762,7 @@ fn reseal_file_reseals_a_large_stream_and_a_large_whole_file() {
     *damaged.last_mut().unwrap() ^= 1;
     fs::write(&path, &damaged).unwrap();
     assert_eq!(
-        reseal_file(&path, &ring, MOST),
+        resealed(&path, &ring, MOST),
         Err(ResealError::Reading(VaultError::Damaged))
     );
     assert!(fs::read(&path).unwrap() == damaged);
@@ -771,11 +776,11 @@ fn reseal_file_tells_reading_from_writing() {
     let folder = Folder::new().unwrap();
     let not_found = ResealError::Reading(VaultError::Io(ErrorKind::NotFound));
     assert_eq!(
-        reseal_file(&folder.0.join("none"), &ring, MOST),
+        resealed(&folder.0.join("none"), &ring, MOST),
         Err(not_found)
     );
     assert_eq!(
-        reseal_file(&folder.0, &ring, MOST),
+        resealed(&folder.0, &ring, MOST),
         Err(ResealError::Reading(VaultError::NotAFile))
     );
 
@@ -787,7 +792,7 @@ fn reseal_file_tells_reading_from_writing() {
     ] {
         fs::write(&long, &before).unwrap();
         assert!(matches!(
-            reseal_file(&long, &ring, MOST),
+            resealed(&long, &ring, MOST),
             Err(ResealError::Writing(VaultError::Io(_)))
         ));
         assert!(fs::read(&long).unwrap() == before);
@@ -817,7 +822,7 @@ fn a_write_the_disk_takes_only_part_of_leaves_the_old_file() {
         assert_eq!(write_file(&folder.join("kept"), &ring, &new), Err(full));
         for name in ["stream", "whole"] {
             assert_eq!(
-                reseal_file(&folder.join(name), &ring, MOST),
+                resealed(&folder.join(name), &ring, MOST),
                 Err(ResealError::Writing(full)),
                 "{name}"
             );
@@ -938,7 +943,7 @@ fn readers() -> [(&'static str, Reader); 4] {
             read_original(path, MOST).map(drop)
         }),
         ("reseal_file", |path, ring| {
-            reseal_file(path, ring, MOST).map_err(read_side)
+            resealed(path, ring, MOST).map_err(read_side)
         }),
     ]
 }
@@ -947,7 +952,7 @@ fn readers() -> [(&'static str, Reader); 4] {
 fn read_side(error: ResealError) -> VaultError {
     match error {
         ResealError::Reading(error) => error,
-        ResealError::Writing(_) => VaultError::NoRandom,
+        _ => VaultError::NoRandom,
     }
 }
 
@@ -1086,7 +1091,7 @@ fn a_file_far_too_long_is_refused_by_its_length() {
         // a whole file is read into memory to be sealed again, so no longer than the caller says
         if head.starts_with(b"SGE1") {
             assert_eq!(
-                reseal_file(&path, &ring, MOST),
+                resealed(&path, &ring, MOST),
                 Err(ResealError::Reading(VaultError::TooLarge))
             );
         }
@@ -1113,7 +1118,7 @@ fn a_stream_opens_with_either_key_of_a_shared_id() {
             assert!(end == Ok(()) && got == plain);
             fs::write(&path, &stream).unwrap();
             assert!(read_file(&path, &ring, MOST).as_deref() == Ok(plain));
-            assert_eq!(reseal_file(&path, &ring, MOST), Ok(()));
+            assert_eq!(resealed(&path, &ring, MOST), Ok(()));
             assert!(read_file(&path, &ring, MOST).as_deref() == Ok(plain));
         }
     }
@@ -1136,12 +1141,12 @@ fn reseal_file_takes_at_most_what_the_caller_says() {
         fs::write(&path, &whole).unwrap();
         if let Some(less) = most.checked_sub(1) {
             assert_eq!(
-                reseal_file(&path, &ring, less),
+                resealed(&path, &ring, less),
                 Err(ResealError::Reading(VaultError::TooLarge))
             );
             assert!(fs::read(&path).unwrap() == whole);
         }
-        assert_eq!(reseal_file(&path, &ring, most), Ok(()));
+        assert_eq!(resealed(&path, &ring, most), Ok(()));
         let after = fs::read(&path).unwrap();
         assert!(!seal::needs_resealing(&ring, &after));
         assert_eq!(after.len(), whole.len());
@@ -1149,7 +1154,7 @@ fn reseal_file_takes_at_most_what_the_caller_says() {
         assert!(seal::open(&ring, &after) == Ok(plain.clone()));
 
         fs::write(&path, sealed_in_pieces(older(), &plain, &[]).unwrap()).unwrap();
-        assert_eq!(reseal_file(&path, &ring, 0), Ok(()));
+        assert_eq!(resealed(&path, &ring, 0), Ok(()));
         assert!(read_file(&path, &ring, most).as_ref() == Ok(&plain));
     }
 }
@@ -1188,4 +1193,129 @@ fn write_stream_puts_a_whole_stream_or_leaves_the_file_as_it_was() {
     #[cfg(unix)]
     assert_eq!(mode(&path).unwrap(), 0o600);
     assert_eq!(folder.names().unwrap(), ["made-up"]);
+}
+
+/// A stream and a value sealed whole, each longer than a chunk or a few bytes, under the older key
+fn old_files() -> Result<[Vec<u8>; 2], VaultError> {
+    let large: Vec<u8> = (0..=250).cycle().take(CHUNK + 3).collect();
+    Ok([
+        sealed_in_pieces(older(), &large, &[])?,
+        seal::seal(&older(), b"made-up")?,
+    ])
+}
+
+#[cfg(unix)]
+#[test]
+fn reseal_file_keeps_the_mode_and_on_asking_the_times() {
+    use std::os::unix::fs::PermissionsExt;
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    let then = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::new(1_600_000_000, 7);
+    for before in old_files().unwrap() {
+        for keep_times in [true, false] {
+            fs::write(&path, &before).unwrap();
+            let file = fs::File::options().write(true).open(&path).unwrap();
+            let times = fs::FileTimes::new().set_modified(then).set_accessed(then);
+            file.set_times(times).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o400)).unwrap();
+            let done: Result<(), ResealError> =
+                reseal_file(&path, &ring, MOST, keep_times, |swap| swap());
+            assert_eq!(done, Ok(()));
+            let found = fs::metadata(&path).unwrap();
+            assert_eq!(found.permissions().mode() & 0o7777, 0o400);
+            assert_eq!(found.modified().unwrap() == then, keep_times);
+            assert_eq!(found.accessed().unwrap() == then, keep_times);
+            assert_ne!(fs::read(&path).unwrap().get(4..8), before.get(4..8));
+            fs::remove_file(&path).unwrap();
+        }
+    }
+}
+
+#[test]
+fn reseal_file_puts_the_new_file_in_place_only_of_the_file_it_read() {
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    let other = folder.0.join("other");
+    let changed = Err(ResealError::Changed);
+    for before in old_files().unwrap() {
+        // another file put there, the same one written to, and none at all
+        for what in 0..3 {
+            fs::write(&path, &before).unwrap();
+            let mut now = before.clone();
+            now.push(0);
+            let done: Result<(), ResealError> = reseal_file(&path, &ring, MOST, false, |swap| {
+                match what {
+                    0 => {
+                        fs::write(&other, &before).unwrap();
+                        fs::rename(&other, &path).unwrap();
+                        now = before.clone();
+                    }
+                    1 => fs::write(&path, &now).unwrap(),
+                    _ => fs::remove_file(&path).unwrap(),
+                }
+                swap()
+            });
+            assert_eq!(done, changed, "{what}");
+            if what == 2 {
+                assert!(!path.exists());
+            } else {
+                assert!(fs::read(&path).unwrap() == now, "{what}");
+                fs::remove_file(&path).unwrap();
+            }
+            assert_eq!(folder.names().unwrap().len(), 0, "{what}");
+        }
+        // one who does not ask for the new file to be put there, and one who says why not
+        fs::write(&path, &before).unwrap();
+        let done: Result<(), ResealError> = reseal_file(&path, &ring, MOST, false, |_| Ok(()));
+        assert_eq!(done, changed);
+        let no = ResealError::Writing(VaultError::Held);
+        let done: Result<(), ResealError> = reseal_file(&path, &ring, MOST, false, |_| Err(no));
+        assert_eq!(done, Err(no));
+        assert!(fs::read(&path).unwrap() == before);
+        assert_eq!(folder.names().unwrap().len(), 1);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn reseal_file_says_where_the_folder_could_not_be_synced() {
+    use std::os::unix::fs::PermissionsExt;
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let inside = folder.0.join("inside");
+    fs::create_dir(&inside).unwrap();
+    let path = inside.join("made-up");
+    for before in old_files().unwrap() {
+        fs::write(&path, &before).unwrap();
+        // a folder that can't be opened can't be synced
+        fs::set_permissions(&inside, fs::Permissions::from_mode(0o300)).unwrap();
+        let done: Result<(), ResealError> = reseal_file(&path, &ring, MOST, false, |swap| swap());
+        fs::set_permissions(&inside, fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(done, Err(ResealError::Unsynced));
+        assert_ne!(fs::read(&path).unwrap().get(4..8), before.get(4..8));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn peek_gives_the_start_of_an_ordinary_file_alone() {
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    for (bytes, start) in [
+        (&b"made-up, longer"[..], &b"made-up,"[..]),
+        (b"abc", b"abc"),
+    ] {
+        fs::write(&path, bytes).unwrap();
+        let (found, what) = peek(&path).unwrap().unwrap();
+        assert_eq!(found, start);
+        assert_eq!(what.len(), bytes.len() as u64);
+    }
+    let link = folder.0.join("link");
+    std::os::unix::fs::symlink(&path, &link).unwrap();
+    assert!(peek(&link).unwrap().is_none());
+    assert!(peek(&folder.0).unwrap().is_none());
+    let gone = peek(&folder.0.join("none")).map(drop);
+    assert_eq!(gone.unwrap_err().kind(), ErrorKind::NotFound);
 }
