@@ -1,8 +1,9 @@
 # The reference recorder (tools/recorder/) inside the published image of 0.4.2, the server the Rust one is held to: what
-# the image makes of the made-up files, and its phone app's answers, each recorded twice; what a plain checkout of v0.4.2
-# makes of them under this runner's own Python; and each two compared, and the image's with the repository's copies. The recorder and the fixtures are this branch's;
-# only the server recorded is 0.4.2's. And the recorder's cases with the ten years of records recorded twice, on this
-# branch's own server, which check.yml leaves out (minutes, and about 1 GB of memory).
+# the image makes of the made-up files, and its phone app's answers, each recorded twice; what a plain checkout of
+# v0.4.2 makes of them under this runner's own Python; and each two compared, and the image's with the repository's
+# copies. The recorder and the fixtures are this branch's; only the server recorded is 0.4.2's. And the recorder's cases
+# with the ten years of records recorded twice, on this branch's own server, which check.yml leaves out (minutes, and
+# about 1 GB of memory).
 #
 # Only for the branch the recorder is on: never on dev or main.
 name: recorder
