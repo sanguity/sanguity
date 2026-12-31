@@ -98,6 +98,14 @@ def _place(name):
         os.close(lock)
 
 
+def _any_sqlite(data):
+    """A database file without which SQLite last wrote it (bytes 96 to 99, for information only): an image and a checkout
+    have their own, and a recording is to be the same from either. Any other file as it is."""
+    if len(data) >= 100 and data.startswith(b"SQLite format 3\0"):
+        return data[:96] + bytes(4) + data[100:]
+    return data
+
+
 def _pack(install):
     """The folder as a tar with each member's mode and nothing else of this machine."""
     import old_installs
@@ -108,11 +116,7 @@ def _pack(install):
             body = b""
             if not os.path.isdir(path):
                 with open(path, "rb") as f:
-                    body = f.read()
-                if len(body) >= 100 and body.startswith(b"SQLite format 3\0"):
-                    # which SQLite last wrote it (bytes 96 to 99, for information only): an image and a checkout
-                    # have their own, and the folder is to be the same from either
-                    body = body[:96] + bytes(4) + body[100:]
+                    body = _any_sqlite(f.read())
             info = old_installs._header(os.path.relpath(path, install).replace(os.sep, "/"), len(body))
             info.mode = stat.S_IMODE(os.lstat(path).st_mode)
             if os.path.isdir(path):
@@ -249,7 +253,7 @@ def _files(install, randoms, damaged):
             continue
         with contextlib.suppress(UnicodeDecodeError):
             data = randoms.numbered(data.decode("utf-8"))[0].encode("utf-8", "surrogatepass")
-        out[name] = ({"mode": mode, "sealed": sealed, "sha256": _sha(data)}, _sha(raw))
+        out[name] = ({"mode": mode, "sealed": sealed, "sha256": _sha(_any_sqlite(data))}, _sha(raw))
 
     def masked(name):
         return "".join("*" if i % 2 else part for i, part in enumerate(randoms.split(name))), out[name][0].get("sha256", "")

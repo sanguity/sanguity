@@ -353,7 +353,7 @@ in the repository. A case whose folder can't be written there fails, and `record
 holds something already. A case is built and started under `/tmp/sanguity-recorder-startup`, removed afterwards; killing
 its process leaves its made-up data and key there until that case is next recorded. `before.input.sha256` is the hash of
 the tar inside the gzip, the same at every making: in it a database's header doesn't say which SQLite wrote it (bytes 96
-to 99 are zero). A test of another build:
+to 99 are zero), and a database file listed in `files` is hashed without them too. A test of another build:
 
 1. makes them: `record.py --code … --out DIR --case 'startup/*' --layer startup` (`DIR.inputs/`);
 2. unpacks one into `/tmp/sanguity-recorder-startup/<name>/data`, that path exactly (the database holds paths into it),
