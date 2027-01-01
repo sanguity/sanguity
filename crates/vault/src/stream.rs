@@ -722,7 +722,8 @@ pub fn reseal_file_in<E: From<ResealError>>(
     own: &dyn Fn(&File) -> bool,
     under: impl FnOnce(&mut dyn FnMut() -> Result<(), ResealError>) -> Result<(), E>,
 ) -> Result<(), E> {
-    Err(ResealError::Changed.into())
+    let held = InFolder { folder, own };
+    resealed(&held, name, ring, most, keep_times, under)
 }
 
 /// [`reseal_file`] of what is at `name`, as `beside` reaches it
