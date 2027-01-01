@@ -143,7 +143,7 @@ class Rules(unittest.TestCase):
                         importers.in_child("server.importers:read", None, {"data.json": p}, False)
 
     def test_a_lab_report_beside_a_picture(self):
-        """The phone reads the report and says the picture was left; a server knows no importer for the two together."""
+        """Both read the report and say the picture was left. (A server refused the two together before: owner OK 2027-01-02.)"""
         folder = os.path.join(ROOT, "tests", "fixtures", "importers", "pdf-labs", "quest")
         report = os.path.join(folder, next(n for n in sorted(os.listdir(folder)) if n.endswith(".pdf")))
         with tempfile.TemporaryDirectory() as d:
@@ -153,8 +153,8 @@ class Rules(unittest.TestCase):
 
             def name(out):
                 return out and out["importer"]
-            self.assertEqual(both(lambda: name(importers.read(lambda n: None, None, files, False))), (None, "pdf-labs"))
-            self.assertEqual(both(lambda: name(importers.read(lambda n: None, "pdf-labs", files, False))), (ValueError, "pdf-labs"))
+            self.assertEqual(both(lambda: name(importers.read(lambda n: None, None, files, False))), ("pdf-labs", "pdf-labs"))
+            self.assertEqual(both(lambda: name(importers.read(lambda n: None, "pdf-labs", files, False))), ("pdf-labs", "pdf-labs"))
             self.assertEqual(both(lambda: importers._hit(files, importers.importers(), False)), ((None, None), (pdf_labs, importers.ALONE)))
 
     def test_an_answer_with_recordings_in_it(self):

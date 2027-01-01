@@ -28,7 +28,7 @@ from server.importers import apple_health, common, csv_labs, payments_qif, pdf_l
 # the importers' own tests, run once here to collect the files they make (test_importers has fixture folders, taken
 # as they are, and test_importer_redos texts made to be slow)
 SUITES = ["apple_health", "carespace", "ccda", "claims", "csv", "epic_mychart", "fhir", "fhir_claims", "payments", "pdf_labs",
-          "csv_limits", "csv_numbers", "ccda_negated"]   # (a new one last: test_phone_reader takes every so many of these, and keeps the ones it has)
+          "csv_limits", "csv_numbers", "ccda_negated", "pdf_beside"]   # (a new one last: test_phone_reader takes every so many of these, and keeps the ones it has)
 SLOW = ("bounded", "one_at_a_time", "200k", "counted_in_the_tree")   # their tests of time and memory: files past MOST
 MOST = 2 * 1024 ** 2   # an upload larger than this is a test of a limit, not a sample
 FILLER = b"\xff%PDF-<HealthData>{\"resourceType\"\n"   # between the spans: what a read past an end would trip over
