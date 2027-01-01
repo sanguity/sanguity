@@ -1,0 +1,1023 @@
+cost_file	["tests/fixtures/build/all-sources.json"]	5064
+cost_file	["tests/fixtures/build/expected-all.json"]	500984
+cost_file	["tests/fixtures/build/expected.json"]	202248
+cost_file	["tests/fixtures/build/mychart-20261101/letters/example_letters.json"]	2444
+cost_file	["tests/fixtures/build/mychart-20261101/messages/example_messages.json"]	6054
+cost_file	["tests/fixtures/build/mychart-20261101/test-results/example_test_results_raw.json"]	72996
+cost_file	["tests/fixtures/build/otherclinic-20261020/messages/messages.json"]	986
+cost_file	["tests/fixtures/build/otherclinic-20261020/test-results/test_results_raw.json"]	13788
+cost_file	["tests/fixtures/build/sources.json"]	1996
+cost_file	["tests/fixtures/directory/epic_brands_sample.json"]	71312
+cost_file	["tests/fixtures/directory/oracle_millennium_sample.json"]	12442
+cost_file	["tests/fixtures/fakefhir/payer/casey-member.json"]	202730
+cost_file	["tests/fixtures/fakefhir/robin-example.json"]	68892
+cost_file	["tests/fixtures/fakefhir/sam-sample.json"]	88462
+cost_file	["tests/fixtures/family/family-fhir.json"]	30916
+cost_file	["tests/fixtures/fhir-r4/fhir.schema.subset.json"]	1739284
+cost_file	["tests/fixtures/fhir/malformed/Observation-broken.json"]	2172
+cost_file	["tests/fixtures/importers/apple-health/health-records/apple_health_export/clinical-records/AllergyIntolerance-FICT5.json"]	5324
+cost_file	["tests/fixtures/importers/apple-health/health-records/apple_health_export/clinical-records/Condition-FICT3.json"]	5798
+cost_file	["tests/fixtures/importers/apple-health/health-records/apple_health_export/clinical-records/Immunization-FICT6.json"]	4290
+cost_file	["tests/fixtures/importers/apple-health/health-records/apple_health_export/clinical-records/MedicationRequest-FICT4.json"]	3296
+cost_file	["tests/fixtures/importers/apple-health/health-records/apple_health_export/clinical-records/Observation-FICT1.json"]	8160
+cost_file	["tests/fixtures/importers/apple-health/health-records/apple_health_export/clinical-records/Observation-FICT2.json"]	5648
+cost_file	["tests/fixtures/importers/apple-health/health-records/apple_health_export/clinical-records/Procedure-FICT7.json"]	4756
+cost_file	["tests/fixtures/importers/bcbs/member-export.expected.json"]	62452
+cost_file	["tests/fixtures/importers/bcbs/member-export/claims.json"]	25984
+cost_file	["tests/fixtures/importers/carespace/full.expected.json"]	184344
+cost_file	["tests/fixtures/importers/carespace/full/api/lab_panels.json"]	3726
+cost_file	["tests/fixtures/importers/carespace/full/api/lab_results.json"]	60480
+cost_file	["tests/fixtures/importers/carespace/unnamed.expected.json"]	111676
+cost_file	["tests/fixtures/importers/carespace/unnamed/api/lab_panels.json"]	1582
+cost_file	["tests/fixtures/importers/carespace/unnamed/api/lab_results.json"]	26344
+cost_file	["tests/fixtures/importers/claims-csv/eob.expected.json"]	60434
+cost_file	["tests/fixtures/importers/epic-mychart/willowbrook-export.expected.json"]	123716
+cost_file	["tests/fixtures/importers/epic-mychart/willowbrook-export/admissions.json"]	1218
+cost_file	["tests/fixtures/importers/epic-mychart/willowbrook-export/letters/willowbrook_letters.json"]	4000
+cost_file	["tests/fixtures/importers/epic-mychart/willowbrook-export/messages/willowbrook_messages.json"]	11846
+cost_file	["tests/fixtures/importers/epic-mychart/willowbrook-export/messages/willowbrook_messages_long_conversations_full.json"]	4588
+cost_file	["tests/fixtures/importers/epic-mychart/willowbrook-export/test-results/willowbrook_test_results_raw.json"]	44756
+cost_file	["tests/fixtures/importers/fhir/apple-health/clinical-records/AllergyIntolerance-J1K2.json"]	3262
+cost_file	["tests/fixtures/importers/fhir/apple-health/clinical-records/Condition-E5F6.json"]	2062
+cost_file	["tests/fixtures/importers/fhir/apple-health/clinical-records/Encounter-G7H8.json"]	3120
+cost_file	["tests/fixtures/importers/fhir/apple-health/clinical-records/Immunization-L3M4.json"]	4084
+cost_file	["tests/fixtures/importers/fhir/apple-health/clinical-records/Immunization-Q7R8.json"]	2878
+cost_file	["tests/fixtures/importers/fhir/apple-health/clinical-records/MedicationOrder-C3D4.json"]	2996
+cost_file	["tests/fixtures/importers/fhir/apple-health/clinical-records/Observation-A1B2.json"]	7856
+cost_file	["tests/fixtures/importers/fhir/apple-health/clinical-records/Procedure-N5P6.json"]	4558
+cost_file	["tests/fixtures/importers/fhir/blue-button/Coverage.ndjson"]	5308
+cost_file	["tests/fixtures/importers/fhir/blue-button/ExplanationOfBenefit.ndjson"]	241870
+cost_file	["tests/fixtures/importers/fhir/blue-button/Patient.ndjson"]	2394
+cost_file	["tests/fixtures/importers/fhir/bundle/patient-everything.json"]	121138
+cost_file	["tests/fixtures/importers/fhir/ndjson/Condition.ndjson"]	2148
+cost_file	["tests/fixtures/importers/fhir/ndjson/MedicationStatement.ndjson"]	2574
+cost_file	["tests/fixtures/importers/fhir/ndjson/Observation.ndjson"]	28258
+cost_file	["tests/fixtures/importers/fhir/portal-everything/bundle.json"]	139520
+cost_file	["tests/fixtures/importers/fhir/two-units/Observation.ndjson"]	16728
+cost_file	["tests/fixtures/importers/payments-csv/actual-budget-account.expected.json"]	25858
+cost_file	["tests/fixtures/importers/payments-csv/actual-budget.expected.json"]	46728
+cost_file	["tests/fixtures/importers/payments-csv/bank-download.expected.json"]	42168
+cost_file	["tests/fixtures/importers/payments-csv/budget-app.expected.json"]	29266
+cost_file	["tests/fixtures/importers/payments-firefly/v6-1.expected.json"]	15848
+cost_file	["tests/fixtures/importers/payments-firefly/v6-2.expected.json"]	15848
+cost_file	["tests/fixtures/importers/payments-ofx/no-fitid.expected.json"]	6080
+cost_file	["tests/fixtures/importers/payments-ofx/qfx.expected.json"]	7662
+cost_file	["tests/fixtures/importers/payments-ofx/sgml-102.expected.json"]	7432
+cost_file	["tests/fixtures/importers/payments-ofx/xml-211.expected.json"]	6756
+cost_file	["tests/fixtures/importers/payments-qif/bank-no-categories.expected.json"]	8604
+cost_file	["tests/fixtures/importers/payments-qif/card-dates-either-way.expected.json"]	12118
+cost_file	["tests/fixtures/importers/payments-qif/european-decimal-comma.expected.json"]	12100
+cost_file	["tests/fixtures/importers/payments-qif/quicken-categories.expected.json"]	13952
+cost_file	["tests/fixtures/importers/pdf-labs/labcorp.expected.json"]	166632
+cost_file	["tests/fixtures/importers/pdf-labs/quest.expected.json"]	198078
+cost_file	["tests/fixtures/importers/sanguity/export.expected.json"]	34554
+cost_file	["tests/fixtures/importers/sanguity/export/data.json"]	32112
+cost_file	["tests/fixtures/importers/sanguity/folder.expected.json"]	11190
+cost_file	["tests/fixtures/importers/sanguity/folder/sanguity-example-20261115/data.json"]	10306
+cost_file	["tests/fixtures/importers/uhc/member-export.expected.json"]	83630
+cost_file	["tests/fixtures/importers/uhc/member-export/claims.json"]	52826
+cost_file	["tests/fixtures/lab-name-tidy.json"]	191578
+cost_file	["tests/fixtures/ocr/quest-scan-tesseract-lines.json"]	29056
+cost_file	["tests/fixtures/phone-review-notes.json"]	194912
+cost_file	["tests/fixtures/phone-review/apple-health.json"]	7188
+cost_file	["tests/fixtures/phone-review/claims.json"]	8072
+cost_file	["tests/fixtures/phone-review/fhir.json"]	30928
+cost_file	["tests/fixtures/phone-review/health-summary.json"]	40784
+cost_file	["tests/fixtures/phone-review/medicare.json"]	14560
+cost_file	["tests/fixtures/phone-review/mychart.json"]	41076
+cost_file	["tests/fixtures/phone-review/spreadsheet.json"]	15208
+cost_file	["tests/fixtures/recorder_keys_blind.json"]	302942
+cost_file	["tests/fixtures/schema-layout.json"]	12436
+cost_file	["tests/fixtures/today_doses.json"]	633656
+cost_file	["tests/fixtures/unit-after.json"]	11392
+cost	["[{ \"\u00fc\":\"a\"},\"\\u0000\",[],\"\\u0000\",\"\\\"u0100\"]"]	920
+cost	["[\"\\\\u0100\",[NaN,\n-Infinity],{ \"k2\":{\"\u00fc\":\"\u00e9\",\"\u00fc\":-7,\"k1\":-1e400}, \"a\":\"\\u0100\"}]"]	1992
+cost	["[[{\"b\":[\"\\u0041\",{},2.50]},\n{\"k2\":\"\\\"u0100\",\"\":\"\\ud83d\\ude00\",\"k1\":false,\"a\":{\"b\":[]}}],\"\u00e9\",{ \"a\":{\"b\":{\"\u00fc\":-1e400,\"k1\":{ \"k1\":\"\\u0100\", \"\":\"\u00e9\", \"b\":\"\\u1000\"},\"b\":[-Infinity, \"\\\\u0100\", Infinity]},\"\u00fc\":{ \"k1\":\"\\\"u0100\", \"\u00fc\":1},\"k2\":\"\ud83d\ude00\"}},{\"k2\":\"\u0100\",\"k2\":{}}]"]	8136
+cost	["[NaN,[{\"b\":true,\"\":true,\"b\":[]},\n{\n\"k2\":\"\",\n\"a\":\"\\\"u0100\"}],\"\\ud83d\\ude00\",\"\\u1000\"]"]	2528
+cost	["[]"]	68
+cost	["[NaN,0,[{\"\u00fc\":{ \"k1\":[\"\u0100\", true, true], \"k1\":-7, \"\":\"a\"},\"\":[\"\\u0000\"],\"b\":[[-1e400],\"\\\\u0100\"],\"\":[[\"a\",\"\\u0100\",1e400], [\"\",true,\"\\u00ff\"], { \"k2\":\"\\u0100\", \"k2\":2.50}]}]]"]	4792
+cost	["[\"\u00e9\"]"]	76
+cost	["[{ \"\":[\"\\u0041\",{\n\"\":false,\n\"\u00fc\":[null, -1e400],\n\"a\":[null,true,2.50]},false], \"\u00fc\":{\n\"k1\":[\"\u4e2d\"]}, \"\u00fc\":[\"a\",{ \"b\":{\"b\":null}, \"b\":\"\\ud83d\\ude00\", \"b\":null}]},{\"a\":\"\u00e9\",\"k2\":0,\"\u00fc\":-1e400,\"b\":{ \"b\":{ \"k1\":[-Infinity]}, \"\":\"\", \"b\":{\n\"k1\":NaN}}},{}]"]	8072
+cost	["[{\"\":\"\\u1000\",\"k2\":1e400,\"a\":[\"\ud83d\ude00\"]},[[\"\"],\n[{\"a\":{\n\"\u00fc\":\"\u00e9\",\n\"\":\"\\u0100\",\n\"b\":\"\ud83d\ude00\"},\"k2\":true}],\n2.50],[\"\\u0000\"]]"]	3712
+cost	["[[Infinity,[{\"a\":[\"\u0100\",\"\\\\u0100\"],\"\":-1e400}, \"\\u1000\"],2.50],[\"\u0100\"],2.50]"]	1832
+cost	["[{ \"\":\"a\"},false,\"\\u0000\"]"]	564
+cost	["[\"\\u0000\"]"]	84
+cost	["[\"\\ud83d\\ude00\",-1e400,[1],\"\\u0000\"]"]	800
+cost	["[-Infinity]"]	86
+cost	["[-7,\"\"]"]	206
+cost	["[]"]	68
+cost	["[]"]	68
+cost	["[]"]	68
+cost	["[]"]	68
+cost	["[]"]	68
+cost	["[\"\\u0041\",[],Infinity,\"\\\"u0100\",[false,\n{ \"\u00fc\":-Infinity, \"a\":\"\\u00ff\"}]]"]	1426
+cost	["[\"\\ud83d\\ude00\",1,1e400]"]	512
+cost	["[]"]	68
+cost	["[\"\\u0000\",{},{},\"\\u0041\",Infinity]"]	772
+cost	["[{\"k2\":{\"k2\":\"\u4e2d\",\"\":\"\\u0100\",\"a\":-Infinity,\"k2\":{\"\":[1e400],\"a\":Infinity}}},{},[],{},2.50]"]	2800
+cost	["[{ \"k2\":\"\\\"u0100\", \"\u00fc\":\"\u0100\", \"k2\":\"\u00e9\", \"\":\"\\\\u0100\"}]"]	1244
+cost	["[2.50,{\"k1\":[],\"a\":{\"\u00fc\":{\"\u00fc\":\"\u0100\",\"\":{\"\u00fc\":\"a\"},\"a\":{\n\"k1\":1e400,\n\"k1\":0},\"b\":[1]},\"b\":[\"\\u00ff\", {}],\"a\":2.50,\"\u00fc\":\"\\u0100\"}},[\"a\"]]"]	4316
+cost	["[Infinity]"]	84
+cost	["[[[[\"\\\\u0100\", \"\\ud83d\\ude00\"]]]]"]	648
+cost	["[\"\\u00ff\",1,{ \"k2\":{}, \"k2\":{ \"k2\":[\"\ud83d\ude00\"], \"\u00fc\":{ \"k2\":0, \"k1\":-1e400, \"\":{\"a\":\"\u4e2d\",\"a\":\"\u00e9\"}, \"b\":Infinity}, \"\u00fc\":\"\\u1000\", \"a\":{ \"k2\":[\"\\u0000\",\n-7,\n\"\\u0000\"], \"\":1, \"\u00fc\":{\"a\":Infinity,\"k1\":\"\",\"a\":\"\\u0041\",\"\u00fc\":\"\\ud83d\\ude00\"}}}},[]]"]	7344
+cost	["[NaN,NaN,{\"k2\":{\"\":[\"\u4e2d\",[\"\\\"u0100\",1,\"\\u0100\"]],\"k2\":\"\\\\u0100\"},\"\":[],\"a\":\"\u0100\",\"b\":{ \"k1\":{ \"\":[1], \"k2\":[\"\\u0000\",-1e400], \"\":[2.50]}}},{\"a\":1e400},{\n\"b\":\"\\u0041\",\n\"b\":{\n\"k1\":[],\n\"b\":{\"a\":\"\\u1000\",\"b\":[1e400, \"\\u1000\"]},\n\"b\":{ \"k2\":-Infinity},\n\"k2\":\"\u4e2d\"},\n\"b\":{ \"b\":\"\ud83d\ude00\", \"a\":\"a\", \"k2\":[Infinity,[\"\\\\u0100\",1e400,\"\\u0000\"]], \"k1\":\"\u4e2d\"},\n\"a\":\"a\"}]"]	11080
+cost	["[]"]	68
+cost	["[1e400,[\"\\\\u0100\"],[{\"b\":[2.50,\n[],\n{ \"k2\":-Infinity, \"\":1e400, \"\":\"\u00e9\"}],\"\":-Infinity}, [\"\u0100\",\nnull,\n{}], \"\\u0000\"],false]"]	3244
+cost	["[[{\n\"a\":null,\n\"\":[2.50,\"\u0100\"],\n\"\u00fc\":\"\u4e2d\",\n\"\u00fc\":{\n\"k2\":false,\n\"a\":{\"b\":\"\\u0041\",\"a\":2.50,\"\u00fc\":-7},\n\"a\":2.50,\n\"k2\":{\"\":false,\"a\":\"a\"}}}],\"\\u0100\"]"]	4096
+cost	["[{ \"k1\":[1,[\"a\", Infinity]], \"b\":{\"a\":[],\"b\":{\"k1\":[],\"b\":\"\ud83d\ude00\",\"\u00fc\":[1e400,\n\"\\ud83d\\ude00\"],\"k2\":{ \"a\":\"\u00e9\", \"k2\":null, \"k2\":\"\u0100\"}},\"\":\"\ud83d\ude00\"}},[\"a\"],{},[{ \"b\":\"\\u1000\", \"k2\":1},{\"b\":{\"k2\":-1e400,\"k2\":\"\"},\"a\":[false,\"\",-7],\"k1\":{\"k1\":{\"k2\":\"\\u1000\",\"k2\":-7,\"b\":\"\\u0000\"},\"k2\":{\"\u00fc\":\"a\",\"\u00fc\":-7},\"k2\":[-Infinity],\"a\":\"\\\\u0100\"}},[]],Infinity]"]	11448
+cost	["[]"]	68
+cost	["[{},0,\"\\u0041\"]"]	414
+cost	["[{\"k1\":\"a\",\"b\":[-Infinity, [], {}],\"k1\":\"\",\"b\":{\"k1\":\"\\u0000\",\"a\":[[],false,1]}}]"]	2466
+cost	["[]"]	68
+cost	["[{ \"k2\":2.50, \"\u00fc\":[], \"\":[]}]"]	956
+cost	["[{\"b\":2.50,\"k2\":{}},-7,\"\\u0041\",-1e400]"]	1038
+cost	["[\"\u4e2d\"]"]	92
+cost	["[]"]	68
+cost	["[[],{\"b\":\"\\u0100\"}]"]	524
+cost	["[{},0]"]	268
+cost	["[[[{},\"a\",-1e400], Infinity],[\"\\u0041\",{}]]"]	1110
+cost	["[null,[{\"a\":{\"\u00fc\":Infinity,\"k1\":\"\",\"\u00fc\":{},\"k2\":\"\\u0000\"},\"k2\":true,\"a\":\"\\u0000\"}],{},\"\\u0041\"]"]	2494
+cost	["[\"\\u0100\",\"\u00e9\"]"]	252
+cost	["[{ \"k1\":\"\\u1000\", \"\":\"\u00e9\", \"b\":[[\"\\\\u0100\"],{\"\":true,\"k2\":[\"\",\"\ud83d\ude00\"]}]}]"]	2248
+cost	["[\"\\ud83d\\ude00\",0,{ \"a\":{}, \"k1\":[{},{\"\":\"\u00e9\"}], \"k1\":-Infinity}]"]	2056
+cost	["[{\n\"k2\":{},\n\"k2\":\"\\u0100\"}]"]	684
+cost	["[{ \"b\":{\"a\":[{ \"\":\"a\", \"\":\"\\u0000\", \"\u00fc\":-7, \"\":\"\\u0041\"}, [Infinity], {\"k2\":0,\"b\":1e400}],\"\":{\"\":{\"\":\"\\\\u0100\",\"b\":Infinity,\"a\":\"\u0100\"}}}},-1e400,{\"\u00fc\":\"\u4e2d\",\"b\":\"\\u1000\"},\"\u4e2d\",-Infinity]"]	5100
+cost	["[\"\\\\u0100\",-7]"]	248
+cost	["[false,\"\\u0000\"]"]	224
+cost	["[0,[]]"]	268
+cost	["[{\"k2\":\"\\u0041\",\"k2\":{ \"\":\"\\u0000\", \"k1\":{\"\":-1e400}, \"k2\":-Infinity, \"k1\":\"\\u0000\"},\"k1\":[\"\u0100\"]},-1e400]"]	2532
+cost	["[]"]	68
+cost	["[true,{\"\u00fc\":1},{\n\"k1\":\"\ud83d\ude00\",\n\"\u00fc\":{},\n\"a\":-7}]"]	1656
+cost	["[[],[{\n\"k2\":[0, { \"\":NaN, \"a\":\"\\\"u0100\", \"a\":-1e400, \"b\":\"\\ud83d\\ude00\"}, {}],\n\"k1\":{\"a\":[NaN,\n\"\u0100\",\n1e400],\"a\":\"\u4e2d\",\"\u00fc\":[\"\\\"u0100\", null]}},true,\"\u00e9\"],\"a\"]"]	4976
+cost	["[[1e400],true,null,{\"a\":\"\\u0000\"},[\"\\\"u0100\",\"\u4e2d\",\"\"]]"]	1372
+cost	["[1e400,[-Infinity],-7,[\"\ud83d\ude00\",false,{\"\u00fc\":[{ \"b\":\"\", \"b\":2.50, \"k2\":-Infinity, \"a\":\"\u0100\"}],\"k1\":{\"k1\":[],\"\":\"\"},\"a\":[[true, \"\\u0041\"],{\"\u00fc\":NaN,\"\u00fc\":null,\"\u00fc\":\"\\u0100\",\"\":\"\u4e2d\"},{\n\"\":NaN,\n\"\":true,\n\"k2\":\"\\u00ff\"}]}],null]"]	7128
+cost	["[[\"\\u1000\", [1], 2.50]]"]	540
+cost	["[[[]],\"\ud83d\ude00\",[1e400,\n[\"a\"]],\"\u0100\"]"]	1096
+cost	["[\"\u4e2d\"]"]	92
+cost	["[{\n\"\u00fc\":{\"\":{\n\"k2\":[],\n\"\":{\"b\":\"\\u0041\",\"\":\"\u0100\",\"k1\":\"\\u0000\",\"a\":true},\n\"\":{},\n\"k2\":{\n\"a\":\"\\ud83d\\ude00\",\n\"\":NaN}},\"b\":-1e400,\"k1\":\"\\u0100\",\"a\":{\"b\":\"a\",\"\":[\"\u00e9\"]}},\n\"a\":[],\n\"\u00fc\":Infinity,\n\"a\":[1e400,[true,\"\\\\u0100\"]]},\"\\ud83d\\ude00\",-7,[]]"]	7816
+cost	["[]"]	68
+cost	["[false,{ \"k2\":{ \"a\":[1e400, {\"a\":\"\\\"u0100\",\"k1\":null}, \"\\u0000\"], \"a\":{}, \"k1\":{\n\"k1\":{},\n\"b\":{}}}, \"k2\":{\n\"a\":-1e400,\n\"a\":NaN,\n\"k2\":{\"k1\":-1e400,\"\":{\"b\":0,\"k2\":\"a\"}},\n\"k1\":\"\u00e9\"}, \"\":\"\\\\u0100\"}]"]	5640
+cost	["[{ \"b\":NaN, \"k2\":[{\"\u00fc\":{\"k2\":null},\"k1\":{\n\"a\":-1e400,\n\"\u00fc\":\"\\u00ff\",\n\"b\":\"\\u1000\",\n\"\u00fc\":-7},\"b\":\"\\\"u0100\",\"\u00fc\":{ \"a\":-7, \"k1\":-Infinity, \"a\":0}},{\"k1\":\"\\u0000\"},[{\"\u00fc\":false}]]}]"]	4812
+cost	["[]"]	68
+cost	["[]"]	68
+cost	["[{\"\u00fc\":Infinity,\"\u00fc\":-1e400},1]"]	702
+cost	["[{\n\"b\":\"\\\"u0100\",\n\"k2\":{ \"\u00fc\":{\n\"a\":{\"\":\"\\\"u0100\",\"\":false}}, \"k1\":{\n\"b\":\"\\\"u0100\",\n\"b\":\"\u4e2d\"}, \"\":\"a\", \"a\":{}},\n\"\":\"\\u0041\"},-Infinity,[false,\ntrue,\n[]],-Infinity,-7]"]	4444
+cost	["[1,[[[],{}]],[\"\\\\u0100\",\"\\\"u0100\",\"\\\"u0100\"],{\n\"\":[{\"\":{\"\":\"\\\"u0100\"},\"b\":false}],\n\"k1\":\"\ud83d\ude00\"}]"]	3072
+cost	["[{\n\"a\":0},\"\\\\u0100\",[[{\n\"k1\":\"\ud83d\ude00\",\n\"\":\"\\\\u0100\"}],[[{},-Infinity,{}]]],{},\"\\\"u0100\"]"]	2736
+cost	["[[],[],\"\\u1000\",1,{\n\"a\":\"\\\\u0100\",\n\"k2\":{ \"\u00fc\":{\"\u00fc\":\"\\u00ff\",\"b\":{ \"k1\":\"\\ud83d\\ude00\", \"a\":\"a\", \"\":\"\\u0000\", \"a\":null}}, \"\":\"\u0100\"},\n\"k2\":[false,{\"\":\"\\\"u0100\",\"\u00fc\":{\"\":1,\"b\":\"\\u1000\",\"\":\"\\\\u0100\",\"\u00fc\":NaN},\"b\":-1e400,\"k2\":{\"b\":Infinity,\"\":\"\u4e2d\"}}],\n\"k1\":[{\n\"\u00fc\":[],\n\"\u00fc\":{},\n\"k1\":[false,\n\"\\ud83d\\ude00\",\n0],\n\"\":2.50}]}]"]	10104
+cost	["[[false,-1e400],{ \"\":\"a\", \"\":[1], \"k2\":{\"k1\":\"\ud83d\ude00\"}, \"k1\":\"a\"},\"\\\\u0100\",[]]"]	2536
+cost	["[Infinity,-7,-7,{\n\"\u00fc\":\"\\\"u0100\",\n\"k2\":{\n\"k1\":[true],\n\"k2\":{\"k1\":[true],\"k2\":{\n\"k1\":Infinity}}},\n\"k1\":NaN,\n\"a\":\"\\\"u0100\"},null]"]	3006
+cost	["[\"\u0100\",[[]],null]"]	512
+cost	["[]"]	68
+cost	["[-Infinity,-Infinity]"]	234
+cost	["[Infinity]"]	84
+cost	["[\"\\\"u0100\",\"\",NaN,{ \"\":[[]], \"k1\":{\"a\":[\"\\\\u0100\",{\n\"k1\":\"\\\"u0100\",\n\"k2\":true,\n\"k1\":\"\\u00ff\"}],\"b\":-1e400,\"\u00fc\":\"\u00e9\"}, \"k1\":{}, \"k2\":{}}]"]	3808
+cost	["[]"]	68
+cost	["[\"\\ud83d\\ude00\",2.50,0,1e400,\"\\u0000\"]"]	880
+cost	["[\"\\\\u0100\",0,\"\\u1000\",\"\u00e9\"]"]	556
+cost	["[[\"\\u0041\",\"\\ud83d\\ude00\",[]],{\"\":[]},\"a\",[]]"]	1512
+cost	["[\"\\u0041\"]"]	84
+cost	["[\"\\u0000\",\"\",\"\u4e2d\"]"]	396
+cost	["[{}]"]	136
+cost	["[\"\\u0041\",\"\\u1000\",{\"k2\":[{},null,\"\\\"u0100\"],\"\u00fc\":\"\",\"a\":NaN},null]"]	1804
+cost	["[{ \"k1\":[{\"\":[\"\\u0000\",\n\"\\\\u0100\",\n0],\"\u00fc\":[0,\"a\"]}]},2.50]"]	1644
+cost	["[\"\u00e9\",\"\u0100\",[true, [{},\n{\"\u00fc\":{},\"b\":\"\u4e2d\",\"\u00fc\":{\"\u00fc\":1,\"b\":Infinity}}]],true]"]	2420
+cost	["[\"a\"]"]	74
+cost	["[true,[2.50,{\"k1\":[[\"\\u1000\"], [\"\\ud83d\\ude00\", \"\\u1000\", \"\ud83d\ude00\"], {\"\":null,\"b\":NaN,\"b\":\"\u0100\"}]},null],1]"]	3072
+cost	["[]"]	68
+cost	["[{\"k1\":{\"k1\":Infinity}},false,{},[-7, {\n\"b\":false,\n\"k1\":\"\\\\u0100\",\n\"b\":0,\n\"b\":null}]]"]	2388
+cost	["[\"\\\\u0100\",[[{ \"k1\":[-Infinity], \"\":{}, \"k2\":\"\u00e9\", \"\u00fc\":-7}]],-Infinity,[{\"k1\":-1e400,\"k1\":\"\",\"k2\":[]}]]"]	2912
+cost	["[-1e400,NaN,true,{ \"\":[], \"b\":\"\u0100\"},\"\u4e2d\"]"]	1256
+cost	["[[\"\\u00ff\",\n[],\n[\"\ud83d\ude00\"]],\"a\",{\n\"\u00fc\":{\n\"\u00fc\":NaN}}]"]	1552
+cost	["[[[[\"\\ud83d\\ude00\"], [{ \"k1\":\"\\ud83d\\ude00\", \"\u00fc\":\"\\ud83d\\ude00\"},\"\\\"u0100\"], 1],\nInfinity],{\"\u00fc\":false,\"\u00fc\":{ \"k1\":{}, \"a\":\"\\u00ff\"},\"k2\":\"\\\\u0100\"},{\"k1\":1e400,\"\u00fc\":\"\\u0000\",\"b\":NaN},\"\\\"u0100\"]"]	5144
+cost	["[[[[[\"\\u0000\", -1e400],\n2.50],\n{ \"k1\":[]}]],[\"a\",Infinity,[[\"a\",[]],0]],[{\"k2\":{}},\n{ \"k1\":{\"k1\":-1e400}, \"b\":\"\", \"b\":{\"\u00fc\":true,\"\u00fc\":\"\\u1000\",\"k2\":[true, -Infinity, \"\\\"u0100\"],\"\u00fc\":[null,\n-7,\n\"\u00e9\"]}},\n\"\"]]"]	5880
+cost	["[]"]	68
+cost	["[null,\"\\u0100\"]"]	252
+cost	["[-Infinity,{},\"\\\"u0100\",-Infinity]"]	580
+cost	["[\"\\\"u0100\",\"\\u0041\",\"\\u0000\",0]"]	510
+cost	["[]"]	68
+cost	["[]"]	68
+cost	["[]"]	68
+cost	["[[{\"a\":[-1e400, \"\\u0000\", \"\\\"u0100\"]}],\"\\u1000\",\"a\",0]"]	1240
+cost	["[NaN,[],{},\"\\\"u0100\"]"]	618
+cost	["[{\"b\":{\"k1\":{\n\"\":\"\\u0100\",\n\"k1\":null,\n\"b\":1e400,\n\"b\":\"\\ud83d\\ude00\"},\"a\":\"\\ud83d\\ude00\",\"\":[\"\u4e2d\"],\"a\":{\"a\":\"\\u00ff\",\"k2\":\"\\\\u0100\",\"\":{\"k1\":null,\"k2\":\"\\u00ff\",\"b\":\"\u4e2d\"},\"\u00fc\":{ \"b\":true, \"\u00fc\":\"\\u1000\", \"b\":1, \"a\":true}}},\"k1\":[]},[[[{ \"k2\":Infinity, \"a\":\"\\u0000\", \"\":null},[\"\\ud83d\\ude00\"],[\"\\u1000\",\"\\\\u0100\"]]]],\"\\u00ff\",{\n\"b\":[NaN],\n\"b\":\"\\u00ff\",\n\"k2\":{\"k1\":0}},[Infinity, {\"\":[[-7,1e400,true]],\"\u00fc\":true,\"\u00fc\":Infinity,\"\":{\"k1\":[null]}}]]"]	13392
+cost	["[]"]	68
+cost	["[-Infinity,{\"b\":[{},[{\"k1\":\"\u0100\",\"b\":1,\"\u00fc\":\"\",\"a\":\"\u00e9\"}],1],\"\":\"\u0100\",\"\":[\"\\u0100\"]},[{\"b\":\"\u0100\",\"a\":2.50,\"k1\":\"\u4e2d\",\"a\":[]}]]"]	4076
+cost	["[[\"\\\"u0100\",1,false],\"\\\"u0100\"]"]	574
+cost	["[\"a\",\"\\\"u0100\"]"]	222
+cost	["[{},[[{\"b\":[-Infinity,\n\"\\u0000\",\nInfinity],\"a\":{},\"k1\":0,\"k2\":\"\\ud83d\\ude00\"},\"\u4e2d\",[[]]],\"\\u0100\",{\n\"\":[{\"\":\"\\u0041\",\"\":null,\"\u00fc\":\"\\\"u0100\"},\n-7,\n0],\n\"b\":{\"a\":{},\"\u00fc\":{ \"\":\"\\u0041\"},\"b\":[\"\u4e2d\",1,\"\\u0100\"],\"\u00fc\":[2.50]}}]]"]	7208
+cost	["[2.50,\"\u00e9\",[\"\\\"u0100\",0,[[], 0]],[{\"\u00fc\":\"\u4e2d\"}, {}, \"a\"]]"]	1828
+cost	["[{ \"\u00fc\":{}},\"\\u00ff\"]"]	490
+cost	["[NaN]"]	74
+cost	["[true]"]	76
+cost	["[]"]	68
+cost	["[false]"]	78
+cost	["[\"\\u0041\",[\"\",[]]]"]	484
+cost	["[1,\"a\",false,\"\\u0041\",{}]"]	690
+cost	["[0,{ \"\":[{\n\"\":\"\u4e2d\",\n\"\":[]},[\"\\u0000\",[-1e400]],\"\\u0041\"]},\"\",\"\\u0041\"]"]	2012
+cost	["[-Infinity,{\"k2\":2.50,\"k2\":[{\"a\":[-1e400],\"\":[\"\\\"u0100\",\"\ud83d\ude00\"],\"b\":\"\u00e9\",\"a\":[\"\\u1000\",\n\"\\\"u0100\",\n0]}],\"a\":[\"\u00e9\",{ \"b\":1e400, \"a\":\"a\", \"\u00fc\":{ \"k2\":1}, \"\u00fc\":{\"\":\"\u4e2d\",\"k2\":1}}]},[{\"k1\":{\n\"\u00fc\":[-Infinity],\n\"\":[\"\u0100\",Infinity]},\"a\":[[\"\u0100\"]],\"k2\":2.50},{ \"\u00fc\":\"\\u0100\", \"a\":[null,{\"k1\":\"\\u00ff\",\"a\":\"\",\"\u00fc\":null}]}],{\"k2\":{\"k2\":\"\\u1000\",\"a\":{ \"a\":\"\\\\u0100\"},\"b\":-Infinity}}]"]	11664
+cost	["[\"\ud83d\ude00\",{\"k2\":[[],{\"k1\":\"\\ud83d\\ude00\",\"\u00fc\":1,\"\":\"\\u00ff\"},2.50]},[false,[\"\\\\u0100\"],[\"\u0100\"]],{\"\u00fc\":[{\"\":[],\"k2\":-7,\"b\":[-1e400,null,1],\"k1\":\"\\u00ff\"}]}]"]	4992
+cost	["[{ \"a\":[1e400,[null, []],\"\\ud83d\\ude00\"], \"a\":{ \"\u00fc\":\"\ud83d\ude00\", \"k2\":\"\ud83d\ude00\", \"\u00fc\":{\"\":\"\u4e2d\",\"a\":{ \"b\":true, \"b\":\"\\u00ff\"},\"k1\":\"\\ud83d\\ude00\"}}},\"\\ud83d\\ude00\",{\"k2\":-7,\"k1\":false,\"k2\":\"\\u0000\",\"b\":0}]"]	5744
+cost	["[{\"k2\":\"\\\\u0100\",\"\u00fc\":[false,\n0,\n{}],\"a\":[{\"k2\":0,\"\u00fc\":[\"\",-1e400,-1e400]}]}]"]	2292
+cost	["[1,{\"k1\":true,\"b\":\"\u00e9\",\"a\":\"\ud83d\ude00\",\"\":-7}]"]	1480
+cost	["[{\n\"k1\":[NaN],\n\"\u00fc\":-7,\n\"\u00fc\":{\"b\":\"\\u0041\",\"a\":-1e400}},\"\"]"]	1526
+cost	["[{ \"b\":1e400, \"\u00fc\":[{\"k1\":{},\"\":1e400,\"\":-Infinity}]},{\n\"\u00fc\":1e400,\n\"\":[\"\\u0000\"],\n\"\":[],\n\"b\":NaN},{\"\":[\"\\\"u0100\"],\"k2\":{\n\"\":\"\\\\u0100\"}}]"]	3940
+cost	["[\"\\u1000\",\"\\u1000\",false]"]	420
+cost	["[\"\\u0041\",{}]"]	282
+cost	["[true,[true,[\"\u00e9\"],[]],{},NaN]"]	1020
+cost	["[\"\\u0000\",[],[],[\"\u4e2d\"]]"]	736
+cost	["[[],[],[NaN,false,[]]]"]	876
+cost	["[{\n\"b\":\"\ud83d\ude00\",\n\"k1\":[{},{\"k2\":{}},0],\n\"\u00fc\":\"\\u00ff\",\n\"k1\":\"\\u00ff\"},[[{\n\"\u00fc\":\"\\u0041\"},\"\\u0041\",{\n\"k2\":{\"\":\"a\"},\n\"k1\":\"\\u00ff\",\n\"b\":[\"\\u0041\"],\n\"a\":[\"\u0100\",-1e400,\"\\u0000\"]}],\n[[], { \"a\":\"\\u0100\"}, {\"\":\"\\u0041\",\"a\":{ \"b\":-Infinity, \"a\":\"a\"},\"a\":{\n\"b\":NaN}}],\n{\n\"k1\":\"a\",\n\"b\":1e400}],false,\"\\ud83d\\ude00\",\"\\u1000\"]"]	9400
+cost	["[\"\u4e2d\"]"]	92
+cost	["[\"\ud83d\ude00\",[],{\"k1\":{\n\"k2\":{\"k2\":{\n\"k2\":\"\\\\u0100\",\n\"k2\":\"\\u00ff\"},\"k1\":true},\n\"\u00fc\":[0],\n\"k2\":-7},\"k1\":\"\\u0000\"},\"\u0100\"]"]	3536
+cost	["[[],1e400,[\"\\u1000\",\n\"\\u0000\",\n1e400],{}]"]	1060
+cost	["[{\n\"\":false},[{\n\"b\":\"\\u0000\",\n\"a\":-Infinity,\n\"k1\":true,\n\"a\":-1e400}],false,[],\"\\\"u0100\"]"]	2032
+cost	["[{\"k1\":[{ \"\":Infinity},\n\"\\u1000\",\n\"\u0100\"],\"\":\"\\\"u0100\",\"b\":\"\u00e9\",\"\":[\"\",\"\\u0100\"]},{\"b\":[true,1],\"a\":-1e400,\"k1\":[{\"\":[]}, 0, {}]}]"]	3904
+cost	["[{},{\"\u00fc\":\"\",\"a\":\"\\\"u0100\",\"\u00fc\":[-7, {\"\u00fc\":\"\\\\u0100\",\"b\":\"\u4e2d\",\"k1\":{},\"a\":[\"\u0100\"]}],\"\u00fc\":\"\\\"u0100\"},\"\u00e9\"]"]	3044
+cost	["[]"]	68
+cost	["[]"]	68
+cost	["[Infinity,Infinity,\"\\u1000\"]"]	432
+cost	["[{},\"\",\"\\\\u0100\",{},{\"a\":[null, [true], [-7, -1e400]],\"\":\"\u0100\",\"b\":\"\u0100\",\"\u00fc\":[]}]"]	2624
+cost	["[{},[-7,{\n\"k1\":{\"\":[\"\\u1000\",\"\\\\u0100\"]}},{\"k2\":{\"k1\":[]},\"k1\":[{\n\"\":1,\n\"k1\":Infinity,\n\"\u00fc\":\"\\u0041\",\n\"\u00fc\":\"a\"}, {\n\"k1\":-1e400,\n\"\u00fc\":true,\n\"b\":Infinity}],\"k1\":{ \"\":{ \"b\":\"\u0100\", \"\u00fc\":\"\\ud83d\\ude00\"}, \"\":\"\\u1000\", \"\u00fc\":{\"b\":-Infinity,\"b\":\"\\ud83d\\ude00\",\"b\":\"\"}},\"b\":1e400}],\"\\u0100\",\"\\u1000\",[[{\n\"\":\"a\"}],{\"\u00fc\":false,\"k2\":{\"k2\":{\"a\":Infinity},\"k1\":[\"\u4e2d\"]},\"b\":\"a\",\"a\":false}]]"]	11568
+cost	["[[[],\"\\ud83d\\ude00\"],{\"a\":{ \"\u00fc\":false, \"a\":1e400},\"b\":null}]"]	1832
+cost	["[\"\\\\u0100\"]"]	108
+cost	["[]"]	68
+cost	["[\"\u0100\",{ \"\":\"\\u1000\", \"k1\":[]},{},\"\ud83d\ude00\"]"]	1344
+cost	["[[\"\ud83d\ude00\"],\"\\u0100\",{\n\"\u00fc\":{\n\"k2\":2.50,\n\"b\":{}},\n\"k2\":2.50,\n\"b\":{\"\":{\"\":\"\ud83d\ude00\",\"k1\":\"\\u1000\",\"a\":{ \"\":\"\\u00ff\"},\"\u00fc\":\"\\u1000\"},\"k1\":{\"\":false,\"k2\":0}}},{\n\"b\":2.50,\n\"k2\":[{\"b\":{\"a\":\"\"},\"k2\":[true],\"a\":-7,\"k2\":{}}, 0]}]"]	7424
+cost	["[{},{},\"\\u1000\",[Infinity, \"\u4e2d\"]]"]	904
+cost	["[{\"b\":{\"\":[\"\ud83d\ude00\", 2.50, {}],\"a\":{\"b\":\"\\u1000\",\"k1\":[],\"\u00fc\":null,\"k1\":{ \"\u00fc\":\"\u0100\", \"k1\":\"\"}},\"\u00fc\":[1,true,2.50]}},[{ \"\":{\"k1\":\"\\u00ff\",\"\u00fc\":{}}, \"a\":2.50},\n[{\"b\":{\"b\":\"\u00e9\",\"a\":\"\",\"a\":\"a\"},\"b\":{ \"\":NaN},\"\":[\"\\\"u0100\",\"\\u0041\",\"\ud83d\ude00\"],\"k1\":{\"a\":\"\\u0000\",\"\":null,\"k2\":\"a\"}}, \"\\u1000\", [\"\u00e9\"]]],\"\ud83d\ude00\"]"]	10192
+cost	["[false]"]	78
+cost	["[{ \"k1\":\"\u00e9\"},[{ \"k1\":1e400},\"\\u1000\"],\"\\\"u0100\",\"\\\\u0100\"]"]	1260
+cost	["[\"\\u1000\",[{\"a\":1e400,\"k1\":\"\\u0041\",\"k1\":{},\"\":\"\u4e2d\"}],\"\\u00ff\",1e400]"]	1816
+cost	["[]"]	68
+cost	["[[{\"k2\":\"\\u1000\",\"b\":[\"a\",\n[-Infinity,-7],\n[]]},{}],{},[[[\"\u0100\",\n\"\\ud83d\\ude00\",\n[]],\n{\"b\":null,\"a\":null,\"\u00fc\":Infinity,\"\":\"\\\\u0100\"}]]]"]	4336
+cost	["[{\"a\":{\"b\":\"\\\"u0100\"},\"\u00fc\":{\"b\":{\"\":[],\"\u00fc\":\"\\u1000\",\"\":[],\"k2\":-Infinity},\"\u00fc\":NaN,\"\u00fc\":{\n\"\":[\"\u4e2d\",\"\\u0000\"],\n\"b\":Infinity,\n\"k2\":{\"k2\":\"a\",\"k2\":false}}},\"b\":true,\"b\":\"\\u1000\"},-Infinity,{ \"a\":\"\\\\u0100\", \"\u00fc\":\"\\u0000\"},0,[-Infinity,{}]]"]	6516
+cost	["[[0,Infinity],NaN,\"\\u0000\"]"]	566
+cost	["[\"\u0100\",{\n\"b\":[{}],\n\"k2\":0,\n\"k1\":{\"b\":null,\"\":2.50},\n\"\":1e400},true,{\n\"k2\":[\"\ud83d\ude00\",{\"\":1,\"\":{\"k2\":false,\"a\":\"\u00e9\",\"b\":NaN}}],\n\"\u00fc\":{ \"b\":[], \"k2\":null, \"a\":\"\u00e9\", \"a\":{}}}]"]	6208
+cost	["[\"\u0100\",true,\"\u4e2d\",{ \"\":{\"b\":-Infinity}}]"]	988
+cost	["[Infinity,\"\\u1000\",2.50,\"\",{\"k1\":\"\\ud83d\\ude00\",\"b\":{},\"\":[[\"\u00e9\"], {\n\"b\":0}, \"\u4e2d\"]}]"]	2600
+cost	["[]"]	68
+cost	["[{ \"\u00fc\":{\n\"k2\":[],\n\"a\":[],\n\"k1\":[[\"\\u1000\",\"a\"],{}]}, \"\u00fc\":[{\"k2\":{ \"\u00fc\":\"\\u00ff\", \"\":Infinity},\"a\":[\"a\"],\"k2\":-Infinity,\"a\":[\"\u4e2d\",\n0,\n\"\\\\u0100\"]}], \"\":-7, \"\u00fc\":\"\\u1000\"},\"\u00e9\"]"]	4996
+cost	["[\"a\",{}]"]	272
+cost	["[[\"\\u1000\"],[]]"]	380
+cost	["[-7,[],{ \"k1\":-7, \"\u00fc\":{ \"\":[]}, \"k2\":\"\u4e2d\", \"\":1e400}]"]	1820
+cost	["[\"\\u00ff\",{\"\":[1e400],\"\u00fc\":[[\"\\u0041\"],\n\"\\u1000\",\n[\"\u4e2d\"]],\"b\":{},\"k2\":\"\\u0000\"},\"\\ud83d\\ude00\",null]"]	2792
+cost	["[{\"b\":[[\"\\\\u0100\",[\"a\"]],\n[\"\\u1000\",\"\\ud83d\\ude00\",{\n\"a\":\"\\ud83d\\ude00\",\n\"k1\":Infinity,\n\"\u00fc\":-7,\n\"\":-1e400}]],\"k1\":[[{ \"\u00fc\":1e400, \"k2\":\"\\\\u0100\"},\n[\"\\u00ff\",\"\u00e9\",1e400]], true],\"\":{\"\u00fc\":[[2.50]],\"\":[\"a\",{\"\u00fc\":0,\"k2\":-Infinity}],\"\":{},\"\u00fc\":\"\\u0100\"},\"\u00fc\":{\n\"k1\":{\n\"a\":-7,\n\"\":{\"k2\":false,\"\u00fc\":\"\\u00ff\",\"\":\"\u00e9\"},\n\"k2\":-1e400,\n\"k1\":{ \"b\":\"\u0100\", \"b\":\"\\\"u0100\", \"\":\"\\u00ff\"}},\n\"\u00fc\":true}},{},1]"]	11936
+cost	["[-Infinity,-7,{\"\":[[],1e400,[[\"\\u0100\", \"\\u0100\"],\n{\n\"k2\":\"\ud83d\ude00\"},\n{ \"k1\":\"\\\\u0100\", \"k1\":1, \"k1\":true, \"k1\":\"\\u0100\"}]],\"k1\":2.50},-1e400]"]	4056
+cost	["[]"]	68
+cost	["[{\"\":1e400,\"b\":\"\\u00ff\",\"a\":[\"\"],\"k1\":{\"\u00fc\":\"\u4e2d\",\"k2\":\"\\u0000\",\"a\":{\"b\":-7},\"k2\":{ \"\u00fc\":{\"\u00fc\":1,\"k2\":-Infinity,\"b\":\"\\u1000\"}, \"b\":{}, \"a\":{}, \"a\":[\"\\u1000\"]}}}]"]	4740
+cost	["[[0,{\"\u00fc\":\"\\\\u0100\"}],\"\\\"u0100\",{\"k2\":{\n\"\u00fc\":{\"\u00fc\":{\n\"\":\"\\u0100\",\n\"\":-Infinity},\"k2\":\"\\u0100\"},\n\"b\":[\"\ud83d\ude00\",NaN,[\"\ud83d\ude00\"]]},\"\":{ \"\":[[],{ \"\u00fc\":Infinity, \"k1\":NaN, \"k1\":\"\ud83d\ude00\"},\"\\ud83d\\ude00\"], \"a\":-7, \"\":[[], [true, 0, \"\\u00ff\"]], \"k1\":{\n\"b\":true,\n\"k2\":\"\"}},\"k1\":\"\",\"\":true},\"\u00e9\",[]]"]	9040
+cost	["[\"\u4e2d\",[0,\"\\u0041\"],false]"]	616
+cost	["[[[\"\\ud83d\\ude00\",\"\\ud83d\\ude00\",{ \"k1\":\"\u4e2d\", \"\":[Infinity,NaN], \"k1\":-7}]],\"a\"]"]	2120
+cost	["[-7,{\"k2\":[\"a\"],\"\":1e400},{ \"\u00fc\":{}},1,null]"]	1432
+cost	["[{\"a\":1,\"a\":{\"\u00fc\":[],\"\u00fc\":{},\"\":\"\\u0100\",\"b\":\"\\\\u0100\"}},[1],[2.50, {}, [{\"\":2.50,\"a\":-7}]],false,1e400]"]	3488
+cost	["[{},NaN,\"a\",[[], \"\ud83d\ude00\", [\"\",\n{}]],-1e400]"]	1616
+cost	["[true,[],{ \"k2\":1},\"\\u0100\",-1e400]"]	972
+cost	["[{\"a\":\"\\u0041\"},true,0,-Infinity,{}]"]	904
+cost	["[]"]	68
+cost	["[]"]	68
+cost	["[0,[{\n\"\u00fc\":-7,\n\"k2\":{ \"k1\":[\"\u00e9\",Infinity], \"\":[Infinity, \"\\u00ff\", \"\"]}},[{\"k2\":\"\\u0000\"}, \"\u0100\"],\"\\u0100\"],[]]"]	2940
+cost	["[-Infinity,{\n\"b\":{\"a\":null}},-Infinity,[[Infinity,-1e400],\"\u00e9\",false],{\n\"k2\":{\"k2\":{\n\"k1\":1}},\n\"\u00fc\":[[\"\u0100\"]],\n\"a\":{\n\"\u00fc\":{},\n\"k2\":[[0,\n\"\u00e9\"], [false,Infinity,\"\\ud83d\\ude00\"], \"\"]},\n\"\u00fc\":{}}]"]	5872
+cost	["[{}]"]	136
+cost	["[-1e400,[1e400,\n\"a\",\n[\"\u4e2d\", \"\\u00ff\"]]]"]	864
+cost	["[[[],\n{\"b\":NaN}],2.50,{\"b\":{\n\"k1\":\"\",\n\"b\":\"\\u0000\",\n\"\":\"\\\\u0100\",\n\"\u00fc\":2.50},\"b\":\"\u00e9\",\"a\":{\n\"a\":[],\n\"k2\":\"\\u1000\",\n\"\":{\"b\":false,\"k2\":[\"\u00e9\",\"\\\\u0100\"],\"\u00fc\":2.50,\"k2\":\"\\u0100\"},\n\"k2\":[[0],Infinity]},\"\u00fc\":{\"b\":[[\"\\u0100\",\"\u00e9\"]],\"\u00fc\":{\"\":\"\\u0041\",\"b\":false,\"k2\":\"\u0100\",\"\":{}},\"k1\":{\n\"k2\":\"\\u0041\",\n\"a\":\"\ud83d\ude00\",\n\"k1\":Infinity,\n\"\u00fc\":\"\u4e2d\"}}},{ \"k2\":-Infinity, \"k1\":-7},Infinity]"]	11728
+cost	["[\"\\u0041\",\"\\u0100\",[\"\\u00ff\",\n\"\",\n{\"\":1,\"a\":\"\u0100\",\"k2\":{ \"b\":\"\\u0100\", \"\":[], \"\u00fc\":-1e400}}],2.50]"]	2628
+cost	["[-1e400]"]	80
+cost	["[1e400,[[[],[Infinity,false,\"\\u0000\"]], {\"k2\":[{\"\u00fc\":\"\",\"k1\":\"\u00e9\"}],\"\":{ \"k1\":\"\u00e9\", \"a\":{ \"\":\"\\u00ff\", \"b\":\"\"}, \"\":-7, \"\":Infinity},\"k2\":[]}],{}]"]	4130
+cost	["[0,\"\\u0041\",1e400,[],[]]"]	752
+cost	["[{\n\"b\":\"\\u1000\"},{\n\"\":{\"\":{\n\"k1\":Infinity,\n\"k2\":{\"a\":\"\u00e9\"},\n\"k1\":[null, \"\\u00ff\"]},\"\u00fc\":-1e400,\"a\":\"\u0100\",\"k1\":[[0, \"\ud83d\ude00\", -7]]},\n\"\u00fc\":{}},\"\\u00ff\",true,1]"]	4944
+cost	["[1e400,\"\u4e2d\",\"\",{},{\"k1\":\"\\u1000\"}]"]	972
+cost	["[1e400]"]	78
+cost	["[[[\"\\\\u0100\"],\n\"\\u0100\"],{\"k2\":[],\"k2\":[{ \"k1\":{}, \"\u00fc\":true},{\"\u00fc\":[],\"\":[\"\u00e9\"],\"k2\":\"\\\\u0100\",\"\":{\"k2\":true,\"k1\":\"\\ud83d\\ude00\"}}],\"k2\":\"\u0100\"},\"\\u0100\",{},{\"\u00fc\":{\"\u00fc\":null},\"\":{\"\u00fc\":true},\"k1\":[],\"k2\":{\"k2\":true,\"k2\":{\"\u00fc\":{},\"k1\":{\n\"\u00fc\":\"\ud83d\ude00\",\n\"k2\":0},\"a\":{\"k1\":true,\"a\":true,\"\":-1e400},\"a\":\"\ud83d\ude00\"}}}]"]	10368
+cost	["[{\n\"\u00fc\":0,\n\"\":true,\n\"a\":[2.50,-1e400],\n\"\u00fc\":\"\\u00ff\"}]"]	1324
+words	[""]	"Expecting value: line 1 column 1 (char 0)"
+words	[" "]	"Expecting value: line 1 column 2 (char 1)"
+words	["\n"]	"Expecting value: line 2 column 1 (char 1)"
+words	["x"]	"Expecting value: line 1 column 1 (char 0)"
+words	["["]	"Expecting value: line 1 column 2 (char 1)"
+words	["]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["}"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[1, 2, 3 4]"]	"Expecting ',' delimiter: line 1 column 10 (char 9)"
+words	["[1"]	"Expecting ',' delimiter: line 1 column 3 (char 2)"
+words	["[1,"]	"Expecting value: line 1 column 4 (char 3)"
+words	["[1 2]"]	"Expecting ',' delimiter: line 1 column 4 (char 3)"
+words	["[,1]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["[1,,2]"]	"Expecting value: line 1 column 4 (char 3)"
+words	["{1:2}"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["{'a':1}"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["{\"a\" 1}"]	"Expecting ':' delimiter: line 1 column 6 (char 5)"
+words	["{\"a\":}"]	"Expecting value: line 1 column 6 (char 5)"
+words	["{\"a\"}"]	"Expecting ':' delimiter: line 1 column 5 (char 4)"
+words	["{\"a\":1 \"b\":2}"]	"Expecting ',' delimiter: line 1 column 8 (char 7)"
+words	["{\"a\":"]	"Expecting value: line 1 column 6 (char 5)"
+words	["{\"a"]	"Unterminated string starting at: line 1 column 2 (char 1)"
+words	["{\"a\":1"]	"Expecting ',' delimiter: line 1 column 7 (char 6)"
+words	["[1}"]	"Expecting ',' delimiter: line 1 column 3 (char 2)"
+words	["{\"a\":1]"]	"Expecting ',' delimiter: line 1 column 7 (char 6)"
+words	["1 2"]	"Extra data: line 1 column 3 (char 2)"
+words	["[]]"]	"Extra data: line 1 column 3 (char 2)"
+words	["{}x"]	"Extra data: line 1 column 3 (char 2)"
+words	["\"a"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["\""]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["\"a\tb\""]	"Invalid control character at: line 1 column 3 (char 2)"
+words	["\"a\nb\""]	"Invalid control character at: line 1 column 3 (char 2)"
+words	["\"\u0000\""]	"Invalid control character at: line 1 column 2 (char 1)"
+words	["\"\u001f\""]	"Invalid control character at: line 1 column 2 (char 1)"
+words	["\" \""]	null
+words	["\"\\"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["\"a\\"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["\"\\a\""]	"Invalid \\escape: line 1 column 2 (char 1)"
+words	["\"ab\\x41\""]	"Invalid \\escape: line 1 column 4 (char 3)"
+words	["\"\\u12\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["\"\\u12g4\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["\"\\u\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["\"\\u123"]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["\"\\u1234"]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["\"\\ud800\\u12"]	"Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+words	["\"\\ud800\\u12g4\""]	"Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+words	["\"\\ud800\\uzzzz\" "]	"Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+words	["\"\u00e9\u00e9\\q\""]	"Invalid \\escape: line 1 column 4 (char 3)"
+words	["[\"\u4e2d\u4e2d\", x]"]	"Expecting value: line 1 column 8 (char 7)"
+words	["{\n \"a\": 1,\n \"b\": tru\n}"]	"Expecting value: line 3 column 7 (char 17)"
+words	["[\n1,\n2\n3\n]"]	"Expecting ',' delimiter: line 4 column 1 (char 7)"
+words	["\ufeff{}"]	"Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+words	["\ufeff"]	"Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+words	["nul"]	"Expecting value: line 1 column 1 (char 0)"
+words	["truex"]	"Extra data: line 1 column 5 (char 4)"
+words	["-"]	"Expecting value: line 1 column 1 (char 0)"
+words	["- 1"]	"Expecting value: line 1 column 1 (char 0)"
+words	["+1"]	"Expecting value: line 1 column 1 (char 0)"
+words	["01"]	"Extra data: line 1 column 2 (char 1)"
+words	["1."]	"Extra data: line 1 column 2 (char 1)"
+words	[".5"]	"Expecting value: line 1 column 1 (char 0)"
+words	["1e"]	"Extra data: line 1 column 2 (char 1)"
+words	["-NaN"]	"Expecting value: line 1 column 1 (char 0)"
+words	["Infinit"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[-]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["{\"\u00e9\":1, \"b\" 2}"]	"Expecting ':' delimiter: line 1 column 13 (char 12)"
+words	["99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"]	"Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+words	["-99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"]	"Exceeds the limit (4300 digits) for integer string conversion: value has 5000 digits; use sys.set_int_max_str_digits() to increase the limit"
+words	["[99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999]"]	"Exceeds the limit (4300 digits) for integer string conversion: value has 4301 digits; use sys.set_int_max_str_digits() to increase the limit"
+words	["{\"a\":9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999}"]	null
+words	["[9[9"]	"Expecting ',' delimiter: line 1 column 3 (char 2)"
+words	["[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"]	null
+words	["[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]"]	"This is nested more than 100 levels deep, so it wasn't read."
+words	["[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[["]	"This is nested more than 100 levels deep, so it wasn't read."
+words	["{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":{\"a\":"]	"This is nested more than 100 levels deep, so it wasn't read."
+words	["x[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[["]	"This is nested more than 100 levels deep, so it wasn't read."
+words	["[\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\"]"]	null
+words	["\"\\\"[[["]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"]	"This is nested more than 100 levels deep, so it wasn't read."
+words	["-1e400"]	null
+words	["\"\\u0\t041\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["\"\\uu0000\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["\t\u4e2d\""]	"Expecting value: line 1 column 2 (char 1)"
+words	["\"\\u0041\""]	null
+words	["\t\"\\\"u0100\""]	null
+words	[".NaN"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"k2\":-7,\".:\"\u00e9\",\"b\":[],\"a\":\"\\u0041\"}"]	"Expecting ':' delimiter: line 1 column 14 (char 13)"
+words	["{\"k2\":\"\ud83d\ude000\"}"]	null
+words	[":[]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["terue"]	"Expecting value: line 1 column 1 (char 0)"
+words	["x\\ud83d\\ude00\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"\"]:NaN}"]	"Expecting ':' delimiter: line 1 column 4 (char 3)"
+words	["\"0\\u0000\""]	null
+words	["\"\tu0000\""]	"Invalid control character at: line 1 column 2 (char 1)"
+words	["{\n\"k1\":\"\\\\u0100\",\n\"b\":2.50,\n\"\":2.\\0,\n\"k2\":[[\"\u4e2d\"]]}"]	"Expecting ',' delimiter: line 4 column 5 (char 32)"
+words	["- nfinity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["}}"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\\"u01]0\""]	null
+words	["Inf.nity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["1e[00"]	"Extra data: line 1 column 2 (char 1)"
+words	["Infi nity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[["]	"Expecting value: line 1 column 3 (char 2)"
+words	["{\"a\"0\"\u0100\",\"\u00fc\":\"\\ud83d\\ude00\",\"k2\":[[NaN,[\"\\u1000\", \"\\\"u0100\", \"\\\"u0100\"]],{\"k2\":1,\"a\":[\"\\u0041\", \"\\u0000\"],\"k2\":\"a\",\"b\":{ \"\u00fc\":null, \"\u00fc\":\"a\", \"b\":-7}},[-7,{}]]}"]	"Expecting ':' delimiter: line 1 column 5 (char 4)"
+words	["{\n\"b\":{u\n\"k1\":{\"\u00fc\":{},\"a\":\"\ud83d\ude00\"}}}"]	"Expecting property name enclosed in double quotes: line 2 column 6 (char 7)"
+words	["{\"b\":\"\\u1000\",\"b\":[],\"\u00fc\":{ \"k2\":\"\u00e9\", \"\":[0,\n[false,false,-Infinity]]},\"\u00fc\":[[],\"\u4e2dx]}"]	"Unterminated string starting at: line 2 column 35 (char 78)"
+words	["{ \"\u00fc\":\"\\x0041\"}"]	"Invalid \\escape: line 1 column 8 (char 7)"
+words	["[{ \"b\":[], \"k1\":]\"a\":1,\"k2\":\"\\u0100\",\"\":[]}},\"\u4e2d\",-7]"]	"Expecting value: line 1 column 17 (char 16)"
+words	["}{\"k1\":-1e400,\"k2\":-1e400}"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{ \"b\":[\"\\u0041\",\nua\"], \"k2\":Infinity}"]	"Expecting value: line 2 column 1 (char 17)"
+words	["{\"\u0100\""]	"Expecting ':' delimiter: line 1 column 5 (char 4)"
+words	["\"\\u]0041\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["{}"]	null
+words	["[{\"b\":\"\",\"a\":{ \"b\":{\"b\":-7,\"\u00fc\":null}, \"b\":[], \"k1\":{\n\"\":-Infinity,\n\"-1\":\"\u0100\"}, \"k2\":-1e400}},\n[NaN],\n[]]"]	null
+words	["\"-\\\\u0100\""]	null
+words	["{\"\u00fc\":\"\\\\u0100\"\",\"b\":1}"]	"Expecting ',' delimiter: line 1 column 15 (char 14)"
+words	["1e4 0"]	"Extra data: line 1 column 5 (char 4)"
+words	["tr.e"]	"Expecting value: line 1 column 1 (char 0)"
+words	["0[]"]	"Extra data: line 1 column 2 (char 1)"
+words	["[{\n\"a\":\"\\u1000\"\"\n\"\u00fc\":1}]"]	"Expecting ',' delimiter: line 2 column 13 (char 15)"
+words	[".0"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\u0100x\""]	null
+words	["{\n\"\":[],\n\"a\":{\"k2\":[{ \"\u00fc\":NaN},1e400],\"\u00fc\":[2.50,{\n\"k1\":1e400,\n\"a\":\"\u0100\"}:2.50],\"b\":\"\\u1000\",\"\u00fc\":\"\\ud83d\\ude00\"},\n\"a\":\"\\u1000\",\n\"b\":[]}"]	"Expecting ',' delimiter: line 5 column 9 (char 70)"
+words	["[1,[NaN, {\"b\":false,\"\":{\"k2\":\"\u0100\",\"k1\":\"\\u0041\",\"\u00fc\":\"\\ud83d\\ude00\"},\"a\":{:\"k2\":-Infinity, \"k2\":\"a\"},\"b\":\"\\u0041\"}, []]]"]	"Expecting property name enclosed in double quotes: line 1 column 73 (char 72)"
+words	["{{}"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["0\u0100\""]	"Extra data: line 1 column 2 (char 1)"
+words	["\"\\u0.41\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["-[false]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\u0]041\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["[\"\\u0[00\",-1e400]"]	"Invalid \\uXXXX escape: line 1 column 4 (char 3)"
+words	["\"\\u0041\""]	null
+words	["{\"a\":[{\"k2\":{\"k1\":1e400,\"a\":\"a\",\"k1\":\"\\u1000\"e\"k1\":0}},\n-7],\"a\":\"\\u0000\",\"a\":-7}"]	"Expecting ',' delimiter: line 1 column 46 (char 45)"
+words	["u]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\u10e0\""]	null
+words	["-01e400"]	"Extra data: line 1 column 3 (char 2)"
+words	["[1e\"400]"]	"Expecting ',' delimiter: line 1 column 3 (char 2)"
+words	["{\"b\":2.50}"]	null
+words	["{\n\"k1\":{},\n\"b\":{\\\u00fc\":\"\\u1000\"}}"]	"Expecting property name enclosed in double quotes: line 3 column 6 (char 16)"
+words	["1e40e"]	"Extra data: line 1 column 5 (char 4)"
+words	["\\\"\",[{},\n[[true, \"\\u1000\"], [1e400], [\"\\u1000\",\"a\"]]]]"]	"Expecting value: line 1 column 1 (char 0)"
+words	[":"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\\"ux100\""]	null
+words	["[[{\n\"k{1\":[NaN, \"a\"]}, {\"\":\"\\\"u0100\",\"\":\"\u4e2d\"}],null]"]	null
+words	["{\"a\":{\"k1\":-Infinity,\"b\":{\n\"\\1\":[0],\n\"a\":null,\n\"a\":{\n\"\u00fc\":null,\n\"\":0,\n\"k2\":2.50},\n\"a\":-7},\"\":{}}}"]	"Invalid \\escape: line 2 column 2 (char 28)"
+words	["1e40}0"]	"Extra data: line 1 column 5 (char 4)"
+words	["[\t]"]	null
+words	["\"\u0100]"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["\"]\""]	null
+words	["{\"\u00fc\":[[-7,Infinity],\n[\"\u0100\"],\n\"\ud83d\ude00\"],\"a\":{ \"k1\":{\"b\":\"}\"}, \"k1\":{}}}"]	null
+words	["{\"a\":{ \"\":[\"\\u00ff\"], \"a\":{\n\"\u00fc\":{},\n\"\u00fc\":{ \"\":\"\\ud83d\\ude00\", \"k2\":\"\\u0100\", \"k1\":\"\\ud83d\\ude00\", \"b\":-7}}, \"k1\":[{}], \"a\":}\"\\u0041\"},\"a\":{\"k1\":0,\"k1\":[{\"\":-7,\"\":0,\"a\":\"\\u0041\"}]},\"a\":\"\\\"u0100\"}"]	"Expecting value: line 3 column 87 (char 122)"
+words	["n]ll"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"\":Infinity,\"k2\":\"\u4e2d\",\"b\":\"\\u00uf\",\"a\":[\"\\u00ff\"]}"]	"Invalid \\uXXXX escape: line 1 column 29 (char 28)"
+words	["[1,{ \"k1\":[], \"k2\":null, \"\":[[]], \"b\":[-Ineinity]},2.50]"]	"Expecting value: line 1 column 40 (char 39)"
+words	["\"\\u00ff{"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["{\"b\":{ \"\":[true], \"a\":[[\"\\ud830\\ude00\",-Infinity,NaN],{\n\"k1\":1},\"\\u0100\"], \"a\":[]},\"\u00fc\":\"\\u0041\"}"]	null
+words	["\"{\u00e9\""]	null
+words	["\"0"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["e7"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\u0100\"\""]	"Extra data: line 1 column 4 (char 3)"
+words	["]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"k2\":[],\"x\u00fc\":[-Infinity]}"]	null
+words	["{\"xb\":null,\"a\":-Infinity}"]	null
+words	["-1e400"]	null
+words	["\"\\ud83d\\]de00\""]	"Invalid \\escape: line 1 column 8 (char 7)"
+words	["-Infixity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["Infinitey"]	"Expecting value: line 1 column 1 (char 0)"
+words	[".50"]	"Expecting value: line 1 column 1 (char 0)"
+words	["falsee"]	"Extra data: line 1 column 6 (char 5)"
+words	[":"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\""]	"Unterminated string starting at: line 1 column 2 (char 1)"
+words	["{\n\"\":-1e40\t,\n\"a\":{}}"]	null
+words	["][1],\n[null]]"]	"Expecting value: line 1 column 1 (char 0)"
+words	[":1"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[\"\\u0000\",2. 50]"]	"Expecting ',' delimiter: line 1 column 12 (char 11)"
+words	["{\"\\\\u0100\""]	"Expecting ':' delimiter: line 1 column 11 (char 10)"
+words	["-"]	"Expecting value: line 1 column 1 (char 0)"
+words	[":{}"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\ud83d\\ud[e00\""]	"Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+words	["\"\\u00\"00\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["\"au\""]	null
+words	["x\\u0100\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["{ \"kx1\":\"a\", \"\":\"\\u00ff\", \"a\":-Infinity}"]	null
+words	["{\"]\":\"\"}"]	null
+words	["{\"\":{\"\":{},\"b\":\"\\u00ff\",\"b\":{\"k1\":[\"a\"],\"\u00fc\":1,\"\u00fc\":u\"\\ud83d\\ude00\",\"k1\":1}}}"]	"Expecting value: line 1 column 51 (char 50)"
+words	["\"\"\ud83d\ude00\""]	"Extra data: line 1 column 3 (char 2)"
+words	["[ ]"]	null
+words	["[{\n\"k2\":\"\\u1000\"},\n-Infini]ty,\n0]"]	"Expecting value: line 3 column 1 (char 19)"
+words	["{ \"a\":[\"\",\"\\u1000\"{}"]	"Expecting ',' delimiter: line 1 column 19 (char 18)"
+words	["{\"a\":1,\"\":{ \"\u00fc\":[], \"k2\":-7, \"\"]:{}},\"a\":\"\\u1000\",\"k2\":\"a\"}"]	"Expecting ':' delimiter: line 1 column 32 (char 31)"
+words	["tru-"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\u 100\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["\"\\u0041-\""]	null
+words	["[{ \"a\":-Infinity, \"b\":{\"x:[true,\n-1e400]}, \"k1\":{}, \"b\":[]},null]"]	"Invalid control character at: line 1 column 33 (char 32)"
+words	["\"x\\\"u0100\""]	null
+words	["[[]]"]	null
+words	["[1e400,{\n\"b\":-Infinity,\n\"a\":{\"a\":{}} \n\"\":[\"\\u0100\",\n{\n\"b\":-1e400,\n\"\":\"\\u00ff\",\n\"a\":-Infinity},\n{}],\n\"\u00fc\":{ \"b\":{ \"k2\":\"\u0100\", \"k1\":\"\ud83d\ude00\"}}}]"]	"Expecting ',' delimiter: line 4 column 1 (char 38)"
+words	["nul-l"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"\u00fc\":]\\\"u0100\"}"]	"Expecting value: line 1 column 6 (char 5)"
+words	["{\"b\":NaN ,\"k1\":[[\"a\"]],\"k2\":[]}"]	null
+words	["[1e4x00,Infinity]"]	"Expecting ',' delimiter: line 1 column 5 (char 4)"
+words	["{\"k2\":[\" \\u0000\",{\n\"b\":[\"\ud83d\ude00\"],\n\"k1\":-1e400,\n\"k1\":[]}],\"a\":null,\"b\":\"\\u00ff\"}"]	null
+words	["u-1e400"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[]nfinity]"]	"Extra data: line 1 column 3 (char 2)"
+words	["[\"\\ud83d\\ude00\",{ \"\u00fc\":false, \"\":{\tb\":\"\\u1000\"}, \"\":{ \"k1\":2.50}}]"]	"Expecting property name enclosed in double quotes: line 1 column 35 (char 34)"
+words	["[[[{\"a\":\"\\ud83d\\ude00\",\"k1\":-7},[1,\n\"\\u010]0\"],1e400], NaN, \"\u0100\"],\n[{ \"\u00fc\":[\"\ud83d\ude00\",false], \"\u00fc\":[\"a\"], \"k1\":true, \"\u00fc\":[\"\\u0000\"]}],\n{\n\"k2\":{\n\"k2\":{},\n\"k1\":{ \"\":true, \"k2\":\"\u4e2d\", \"\":0},\n\"a\":{\n\"k1\":\"\\\"u0100\",\n\"\u00fc\":\"a\"}},\n\"k2\":\"\\u0041\",\n\"b\":[\"\\\"u0100\",\n{\"a\":\"\\\\u0100\",\"k1\":\"\u0100\"}],\n\"b\":\"\u4e2d\"}]"]	"Invalid \\uXXXX escape: line 2 column 3 (char 38)"
+words	["[\"\\u000\\\",\n{}]"]	"Invalid \\uXXXX escape: line 1 column 4 (char 3)"
+words	["{\"\u00fc\":-Infinity,\"a\":{\n\"a\":\"\u00e9\",\n\"\tk2\":1e400,\n\"k1\":[NaN,\n[\"\\ud83d\\ude00\", \"\\u0000\"],\n[1]]}}"]	"Invalid control character at: line 3 column 2 (char 31)"
+words	["\"\\\\u:0100\""]	null
+words	["[[],\n{\"\":[2.50,\n-Inf[inity],\"a\":-1e400,\"\":\"\\u1000\"}]"]	"Expecting value: line 3 column 1 (char 16)"
+words	["[{\"k2\":\"\\\"u0100\",\"k2\":{ \"k2\":\"\\u00ff\", \"k2\":{ \"k2\":-1e400, \"k2\":\"\", \"\":1e400}, \"\u00fc\":{\"k2\":\"\u0100\",\"\":true,\"\":\"\\u1000\"}},\"a\":\"\\\\u0100\",\"\u00fc\":{\"k1\":[] },\"\\u1000\",\"\\u00ff\"]"]	"Expecting ':' delimiter: line 1 column 153 (char 152)"
+words	[".}"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[{ \"\u00fc\":{ \"\":1e400, \"a\":\"\ud83d\ude00\", e\"k2\":[-Infinity,\n1], \"a\":{ \"b\":\"\\ud83d\\ude00\"}}, \"k2\":1}, {\"\":{\n\"\u00fc\":\"\\u0100\",\n\"k2\":{\"b\":\"\\ud83d\\ude00\",\"b\":\"\u0100\"},\n\"k2\":[\"\\u0000\"]}}]"]	"Expecting property name enclosed in double quotes: line 1 column 29 (char 28)"
+words	[":[]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[ {\"k2\":[\"\",\n{},\n\"\\u0100\"]}, {\"a\":\"a\"}, { \"b\":2.50, \"a\":{\"a\":\"\u4e2d\",\"k1\":\"\\\"u0100\"}}]"]	null
+words	["{\"\u00fc\":\"\\u0041\",\"be\":\"\\u1000\",\"k1\":[[true],false],\"k1\":-1e400}"]	null
+words	["[1-e400, \"\u00e9\", false]"]	"Expecting ',' delimiter: line 1 column 3 (char 2)"
+words	["\"]\""]	null
+words	["e\u00e9\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["[[\"\\u0000\",\n\"\\u0100\"],[{\"\\k2\":{\"a\":1},\"\":\"\\u0041\",\"a\":[],\"a\":1e400},\n[-7],\n{}],true]"]	"Invalid \\escape: line 2 column 14 (char 25)"
+words	["[\"\u4e2d\"{"]	"Expecting ',' delimiter: line 1 column 5 (char 4)"
+words	["\\"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\u00ff\"\""]	"Extra data: line 1 column 9 (char 8)"
+words	[" \"\\u0100\"]"]	"Extra data: line 1 column 10 (char 9)"
+words	["{\"\u00fc\":{\"b\":{ \"a\":\"\", \"a\":\"a\"},\"b\":{\"k2\":\"\\u00ff\",\"k2\":\"\\u00ff\",\"\u00fc\":{\\ud83d\\ude00\"},\"\u00fc\":{}},\"\u00fc\":Infinity}"]	"Expecting property name enclosed in double quotes: line 1 column 68 (char 67)"
+words	["{\n\"b\"}\"\\u1000\",\n\"\":-7,\n\"k1\":{\n\"k2\":{\n\"k1\":true},\n\"a\":{\"b\":[false,NaN],\"k1\":-Infinity,\"\":[]},\n\"b\":[\"\\u0041\",\"\\u1000\",\"\u0100\"]},\n\"\u00fc\":-1e400}"]	"Expecting ':' delimiter: line 2 column 4 (char 5)"
+words	["[[NaN,\"-1e400],\"\\u0041\",\"\u0100\"]"]	"Expecting ',' delimiter: line 1 column 17 (char 16)"
+words	["2x50"]	"Extra data: line 1 column 2 (char 1)"
+words	["[0, \"k2\":[null],\"\u00fc\":\"\u4e2d\"}, null]"]	"Expecting ',' delimiter: line 1 column 9 (char 8)"
+words	[".]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["Na"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{0"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["\"\\\\ux100\""]	null
+words	["\"\\u000:\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["Infinxty"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[ \"a\"]"]	null
+words	["\"}"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["\"\u00e9."]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	[".\"\ud83d\ude00\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"\u00fc\":\"\"],\"b\":[[],\n[\"\",\nnull],\nInfinity],\"k2\":\"\\\"u0100\",\"b\":\"\u00e9\"}"]	"Expecting ',' delimiter: line 1 column 8 (char 7)"
+words	["\"\u0100\\"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["\"\\u004]\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["[[1,\n\"\\\"u0100\",\nnull],[{\n\"k1\":[\"\\\\u0100\"-},[{\"k2\":\"\\\"u0100\",\"b\":true,\"k1\":false,\"a\":\"a\"}, -1e400, [Infinity]],true]]"]	"Expecting ',' delimiter: line 4 column 16 (char 40)"
+words	["[\"\ud83d\ude00\",{\"\u00fc0\":{\"a\":{\"k2\":\"\\\"u0100\",\"b\":-7,\"b\":\"\\u0100\"},\"b\":\"\\u1000\",\"b\":2.50},\"\u00fc\":\"\u0100\",\"a\":NaN,\"a\":[]},null]"]	null
+words	[" "]	"Expecting value: line 1 column 2 (char 1)"
+words	["\t\u4e2d\""]	"Expecting value: line 1 column 2 (char 1)"
+words	["u}"]	"Expecting value: line 1 column 1 (char 0)"
+words	["-Infi nity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[[[],\"\\ud]3d\\ude00\"],[]]"]	"Invalid \\uXXXX escape: line 1 column 8 (char 7)"
+words	["true"]	null
+words	["[\"\u00e9\",\"\\u0\"100\",false]"]	"Invalid \\uXXXX escape: line 1 column 8 (char 7)"
+words	["[\"\\\"u0\\00\"]"]	"Invalid \\escape: line 1 column 7 (char 6)"
+words	["x\u00e9\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"b\":[[{\"b\":-7,\"\":null},{\"\":\"\\\\u0100\",\"k2\":\"\\u0041\",\"k2\":\"\u0100\"},1e400],\n\"\u0100\"],\"\":{0}}"]	"Expecting property name enclosed in double quotes: line 2 column 10 (char 79)"
+words	["{\"k1\":[-1e400,\"\\ud83d\\ude00\"],\"a\":1e400,\"b\":xa\"}"]	"Expecting value: line 1 column 45 (char 44)"
+words	["nu}ll"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\ u0000\""]	"Invalid \\escape: line 1 column 2 (char 1)"
+words	["2.u50"]	"Extra data: line 1 column 2 (char 1)"
+words	["\"\\ud83d\"ude00\""]	"Extra data: line 1 column 9 (char 8)"
+words	["-Infini.y"]	"Expecting value: line 1 column 1 (char 0)"
+words	["-"]	"Expecting value: line 1 column 1 (char 0)"
+words	["2.:50"]	"Extra data: line 1 column 2 (char 1)"
+words	[":{}"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\u00e9{\""]	null
+words	["1e40:0"]	"Extra data: line 1 column 5 (char 4)"
+words	["{7"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["{\"k1\":{},\"\ta\":{\"a\":{\"a\":[Infinity, 1]},\"k2\":null,\"a\":\"\\u00ff\"}}"]	"Invalid control character at: line 1 column 11 (char 10)"
+words	["{ "]	"Expecting property name enclosed in double quotes: line 1 column 3 (char 2)"
+words	[" }"]	"Expecting value: line 1 column 2 (char 1)"
+words	["{x"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["\"[ud83d\\ude00\""]	null
+words	["{\n\"\u00fc\":[-1e400,[0[\"\u4e2d\",1],\"\",{\"\":\"\\u00ff\",\"\":NaN,\"k2\":null,\"k2\":1}]],\n\"\u00fc\":1,\n\"\u00fc\":true}"]	"Expecting ',' delimiter: line 2 column 15 (char 16)"
+words	["I{nfinity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[-]"]	"Expecting value: line 1 column 2 (char 1)"
+words	[":0"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\ud83d\\ud\\00\""]	"Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+words	["-Infi]nity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["x-1e400"]	"Expecting value: line 1 column 1 (char 0)"
+words	["-]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[u]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["\"\\ud83d\\u}de00\""]	"Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+words	["{]"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["-1e40x0"]	"Extra data: line 1 column 6 (char 5)"
+words	["[[[]],\"\ud83d\ude00\" ]"]	null
+words	["{\"a\":[{\n\"a\":{\n{b\":null,\n\"b\":null,\n\"k2\":\"\\u0041\",\n\"k2\":NaN},\n\"\u00fc\":[\"\u4e2d\",\n\"\u4e2d\"],\n\"k2\":\"\\u0041\"},\"\\u1000\"],\"k1\":\"\\u0041\",\"\u00fc\":\"\\u00ff\",\"b\":{\"\u00fc\":null,\"\":-7}}"]	"Expecting property name enclosed in double quotes: line 3 column 1 (char 14)"
+words	["[[],\n{\n\"k1\":[\"\\\"u0100\"],\n\"\":\"\\\\u0100\"e,\n{ \"\u00fc\":NaN}]"]	"Expecting ',' delimiter: line 4 column 13 (char 37)"
+words	["N}aN"]	"Expecting value: line 1 column 1 (char 0)"
+words	["-Infin}ty"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"\":[{\n\"b\":\"\u00e9\",\n\"\u00fc\":{\"k1\":null,\"k1\":\"a\"},\n\"k2\":{\"\u00fc\":\"\\u00ff\",\"\u00fc\":null}}],\"k1\":{ \"\u00fc\":\"\\u00ff\", \"a\":\"\\u0000\", \"-k2\":{\"\u00fc\":0,\"k2\":{\"b\":\"\ud83d\ude00\",\"k2\":-7,\"a\":-1e400},\"a\":-Infinity,\"a\":[\"\u4e2d\",\"\u4e2d\"]}},\"b\":\"\u4e2d\",\"\":[\"\\u0000\",\n[Infinity,[1,\"\\u00ff\",\"\\u0000\"]],\n\"\\\"u0100\"]}"]	null
+words	["{ \"b\":{\"k2\":false,\"k2\":{\"a\":[\"\\\"u0100\", \"\\\"u0100\",ufalse],\"b\":\"\\u1000\",\"a\":{\"\u00fc\":-1e400}}}, \"a\":1, \"b\":{\"b\":[{ \"b\":\"\\u0100\"}, \"\\u1000\"],\"k1\":[],\"\u00fc\":\"\\ud83d\\ude00\"}, \"\u00fc\":-1e400}"]	"Expecting value: line 1 column 51 (char 50)"
+words	["{\"k2\":{\"b\":\"\\u0100\"},\"\u00fc\":[[\"\", 1, \"a\"],0,\"\ud83d\ude00\"]}"]	null
+words	["[{},[],[{\"k2\":-Infinity},\n{\n\"k2\":{ \"k2\":0, \"\u00fc\":1e400, \"a\":\"\u0100\", \"a\":\"\\\"u0100\"},\n\"a\":{},\n\"\u00fc\":-7,\n\"a\":{\"\":1e400,\":k1\":Infinity}},\n\"\"]]"]	null
+words	["[{\n\"a\"u:[[],\n0,\n[]],\n\"a\":\"\u4e2d\"}]"]	"Expecting ':' delimiter: line 2 column 4 (char 6)"
+words	["{\n[\u00fc\":[],\n\"\u00fc\":\"\\\"u0100\"}"]	"Expecting property name enclosed in double quotes: line 2 column 1 (char 2)"
+words	["[{ \"k1\":[[], -Infinity, 2.50], \"\":0, \"\":-1e400},null]"]	null
+words	["{\"a\":\"u00ff\"}"]	null
+words	["\"\\\\u0100\""]	null
+words	["\"\\\\.0100\""]	null
+words	["\\-7"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[Infin[ty]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["[-{]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["{\n\"k2\":NaN,\n\"\":null,\n\"a\":\"a\",\n\"k1\":null}"]	null
+words	["{ \"a\":\"\"{}"]	"Expecting ',' delimiter: line 1 column 9 (char 8)"
+words	["[:"]	"Expecting value: line 1 column 2 (char 1)"
+words	["[u]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["[\"\u4e2d\",\n\"\\u1000\",\n{\n\"k1\":{\n\"b\":{\"\":\"\ud83d\ude00\",\"b\":\"\\u0000\",\"b\":\"\u0100\"},\n\"\":[\"\u4e2d\",Infinity,\"\\u0041.],\n\"b\":[-Infinity],\n\"\":[2.50, \"\\u0041\", null]},\n\"\":[Infinity],\n\"k1\":\"\\ud83d\\ude00\"}]"]	"Invalid control character at: line 6 column 28 (char 87)"
+words	["[{\"\":[\"\\ud83d\\ude00\"],\"a\":{\"k1\":{ \"k1\":true, \"k1\":N aN, \"\u00fc\":\"a\"},\"k1\":false},\"a\":0,\"\u00fc\":\"\\u1000\"},\n{ \"a\":{\"k1\":false}, \"k2\":[{},[Infinity,\"\u0100\",\"\\u0041\"],\"\\u00ff\"], \"k1\":\"\"}]"]	"Expecting value: line 1 column 51 (char 50)"
+words	["\"\\\"x0100\""]	null
+words	["\"\u0100\""]	null
+words	["{\n\"\":-7,\n\"k1\":2.50}"]	null
+words	["1e40}"]	"Extra data: line 1 column 5 (char 4)"
+words	["u\u00e9\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\n\"b\":[1e400],\n\"k1\":[\"-\\u0100\"]}"]	null
+words	["\"\\\"xu0100\""]	null
+words	["-Infinity"]	null
+words	["{ \"b\":-Infinity, \"\":{}, \"\":[{\"\":-1e400,\"k2\":{ \"\u00fc\":null, \"\u00fc\":\"\\\"u0100\", \"\":1},\"k2\":\"\\u0100\"},NaN,[\"\\u0041\",\n\"\u00e9\",\n\"\\u0041\"]], \"k2\":[{\n\"b\":{\"\":-1e400,\"b\":uull,\"k1\":NaN,\"a\":\"\\u0000\"},\n\"k2\":[\"\\\"u0100\", true, \"\u00e9\"],\n\"k2\":[],\n\"a\":{}}]}"]	"Expecting value: line 4 column 20 (char 151)"
+words	["nul:l"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{}"]	null
+words	["-\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\ud83d\\ude00\""]	null
+words	["\"\\u01\\0\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["fals e"]	"Expecting value: line 1 column 1 (char 0)"
+words	["n.ull"]	"Expecting value: line 1 column 1 (char 0)"
+words	["-Infuinity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["NeaN"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[{\"b\":\"\u00e9\",\"k2\":-1e400,\"\u00fc\":[[\"a\",\n\"\\u00ff\"],1],\"k1\":\"\\\"u0100\"}]"]	null
+words	["{\n\"\u00fc\":[],\n\"b\"\\1e400}"]	"Expecting ':' delimiter: line 3 column 4 (char 13)"
+words	["\\]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["1"]	null
+words	["\"-1e400"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["\"\\\\u0100["]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["[null, \"\", NaN]"]	null
+words	["{\"\":\"\\ \\u0100\",\"\u00fc\":\"\\ud83d\\ude00\"}"]	"Invalid \\escape: line 1 column 6 (char 5)"
+words	["[-Infinity,e {\n\"k2\":1e400,\n\"\":[\"\\u0000\"],\n\"\u00fc\":[],\n\"b\":[true,{},{\"b\":\"\\u0100\",\"\u00fc\":Infinity,\"b\":1}]}]"]	"Expecting value: line 1 column 12 (char 11)"
+words	["{\n\"k2\":Infin-ity,\n\"\u00fc\":{ \"k1\":\"\\ud83d\\ude00\", \"k2\":{}, \"\u00fc\":[null,{\n\"\u00fc\":true,\n\"\u00fc\":\"a\"}]},\n\"\":\"\\u0000\"}"]	"Expecting value: line 2 column 6 (char 7)"
+words	["]\"\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["[\""]	"Unterminated string starting at: line 1 column 2 (char 1)"
+words	["-[]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\u0100{"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["x7"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{ \"\u00fc\":{\"\u00fc\":1,\"\u00fc\":[{\"\":\"\\\\u0100\"}, { \"\"e:1, \"\u00fc\":-1e400, \"\u00fc\":\"\\ud83d\\ude00\"}]}, \"b\":[[1e400,{\n\"k1\":false,\n\"k2\":0}],0], \"b\":[], \"b\":[{\"\":false,\"k1\":[\"\\u0041\",\n-7]},\"\ud83d\ude00\",{\"k1\":{\"\u00fc\":2.50},\"a\":true,\"\":\"\\u1000\",\"b\":[\"\\u0100\", \"\", \"\u4e2d\"]}]}"]	"Expecting ':' delimiter: line 1 column 39 (char 38)"
+words	["{\n\"k1\":Infinity}"]	null
+words	["\"\\u1\t000\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	[" {}"]	null
+words	["[{}{, NaN]"]	"Expecting ',' delimiter: line 1 column 4 (char 3)"
+words	["In-inity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\n[\"k2\":1e400}"]	"Expecting property name enclosed in double quotes: line 2 column 1 (char 2)"
+words	["truu"]	"Expecting value: line 1 column 1 (char 0)"
+words	["Infini{y"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[-]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["[\"\\u0041\",{ \"\u00fc\":[\"\u4e2d\",\n[\"\\u1000\",\n\"\\u00ff\",\n\"\u00e9\"],\n[]], \"\u00fc\":-1e400, \"\":{\"k1\":[],\"\u00fc\":{\n\"\u00fc\":\"a\",\n\"\":\"\\ud83d\\ude00\"},\"b\":[]}, \"a\":\"\\u0041\"},[u]"]	"Expecting value: line 7 column 44 (char 136)"
+words	["\":ud83d\\ude00\""]	null
+words	["[false["]	"Expecting ',' delimiter: line 1 column 7 (char 6)"
+words	["u"]	"Expecting value: line 1 column 1 (char 0)"
+words	["-e7"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{ \"\u00fc\":[{},{ \"a\":[0,false,\"\\u0041\"], \"\u00fc\":null}], \"k2\":{\n\"a\":\"\\u0000\",\n\"k2\":2.50,\n\"k1\":{ \"\u00fc\":-1e400},\n\"\":[[-Infinity], 1e400, { \"b\":\"\\ud83d\\ude00\", \"k2\":t\\rue, \"a\":-1e400}]}}"]	"Expecting value: line 5 column 52 (char 151)"
+words	["{\"\":[[-7,\"\\ud83d\\uude00\",{\"k2\":\"\\\\u0100\",\"k2\":1e400}],[\"\\u0041\"],{ \"b\":Infinity, \"k2\":\"\\ud83d\\ude00\", \"\":[-1e400,\"\ud83d\ude00\"]}],\"k2\":true}"]	"Invalid \\uXXXX escape: line 1 column 18 (char 17)"
+words	["NauN"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"}"]	"Unterminated string starting at: line 1 column 2 (char 1)"
+words	["\"{}"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	[" \"\\\\u0100\""]	null
+words	["\"\u00e9 "]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["{\n\"a\":[[],{ \"\u00fc\":{\"a\":\"\u0100\",\"a\":\"\u0100\",\"\u00fc\":Infinity}, \"a\":\"\\u0041\", \"k2\":[\"\ud83d\ude00\"], \"\u00fc\":\"\\u00ff\"}],\n\"\":\"\u4e2d\",\n\"b\":[{ \"a\":.null, \"b\":-7}]}"]	"Expecting value: line 4 column 12 (char 109)"
+words	["{\"a\":\"\\\"u0100\"\"}"]	"Expecting ',' delimiter: line 1 column 15 (char 14)"
+words	["{\"b\":\"\\ud83d\\ude:00\"}"]	"Invalid \\uXXXX escape: line 1 column 14 (char 13)"
+words	["[{\"\u00fc\":{ \"a\":0},\"a\"::\",\"\u00fc\":\"\\u00ff\"}, \"\u4e2d\"]"]	"Expecting value: line 1 column 20 (char 19)"
+words	["\"\\u0 000\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["\"\\u]100\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["]]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\ud8 d\\ude00\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["[[], \"\ud83d\ude00\", [\"\\u0100\",\n-7,\n2.5}]]"]	"Expecting ',' delimiter: line 3 column 4 (char 28)"
+words	["[0,\n\"\\u]1000\"]"]	"Invalid \\uXXXX escape: line 2 column 3 (char 6)"
+words	["\"\\u:000\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["{\"k1\":{\"\":true,\"b]\":[{\"a\":\"\u4e2d\"},\"\\u0041\",0],\"k2\":\"\\ud83d\\ude00\",\"b\":Infinity}}"]	null
+words	["\"]\u4e2d\""]	null
+words	["{\"a\":\"\\\"u0100\",\"k2\":{\n\"a\":1e400},\"a\":true,\"a\":-7}"]	null
+words	["[[e,\n[\"\\u0000\",\n[],\n2.50],\n{}]"]	"Expecting value: line 1 column 3 (char 2)"
+words	["\" ud83d\\ude00\""]	null
+words	["{ {k2\":1e400, \"b\":\"\", \"\":{}}"]	"Expecting property name enclosed in double quotes: line 1 column 3 (char 2)"
+words	["{\"\u00fc\":true,\"k2\":{\"k1\":[],\"\":{\"b\":-1e400,\"b\"-7}}}"]	"Expecting ':' delimiter: line 1 column 43 (char 42)"
+words	["[-Infinity,\"\\ud83d\\ude00\",[[],\"\"k2\":{ \"\u00fc\":\"\"},\"k1\":-1e400}]]"]	"Expecting ',' delimiter: line 1 column 33 (char 32)"
+words	["{\"a\":{\"\u00fc\":\"\u0100\"\",\"a\":\"\u0100\"},\"a\":{\n\"\u00fc\":\"\",\n\"b\":[{\"\":\"\u00e9\"}],\n\"k1\":[[Infinity],\n[\"\\ud83d\\ude00\",\n1]]}}"]	"Expecting ',' delimiter: line 1 column 14 (char 13)"
+words	["[[\"\\u0100\"],\\[]]"]	"Expecting value: line 1 column 13 (char 12)"
+words	["\\\"\\u0000\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["-0"]	null
+words	["{\"a\":\"\\\\u010-\"}"]	null
+words	["{\"\u00fc\":[\"\", []],\"a\":{ \"\":{\n\"\u00fc\":NaN}, \"}\":1},\"\u00fc\":\"\\u0100\",\"b\":\"\\u0000\"}"]	null
+words	["\"{\\u0000\""]	null
+words	["[]"]	null
+words	[".true"]	"Expecting value: line 1 column 1 (char 0)"
+words	["fal\"e"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\n\"\u00fc\":x{}}"]	"Expecting value: line 2 column 5 (char 6)"
+words	["[-Infinity, \"\u00e9\", \"\\ud83d0ude00\"]"]	null
+words	["\"\u0100\""]	null
+words	["[-]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["{\"k2\":In-finity,\"\":0,\"\u00fc\":[\"\\ud83d\\ude00\",\n{\"a\":2.50,\"\u00fc\":-1e400,\"a\":[\"\\u1000\"]},\n{}]}"]	"Expecting value: line 1 column 7 (char 6)"
+words	["\"\\\\uu0100\""]	null
+words	["\"\\u00 41\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["-Infin\tity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["fa\\se"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"a\":nul l}"]	"Expecting value: line 1 column 6 (char 5)"
+words	["{\n\"\":\"\\\\u0100\",\n\"\":[\"\",{},-Infinity],\n\":\":-Infinity,\n\"\u00fc\":\"\\u1000\"}"]	null
+words	["\"\\\"u0100[\""]	null
+words	["{\"k2\":N\"aN}"]	"Expecting value: line 1 column 7 (char 6)"
+words	[" ]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["[{\"\u00fc\":\"[u0000\",\"\":[],\"k2\":\"\u4e2d\",\"\":{\"\":Infinity,\"b\":\"\u00e9\"}}]"]	null
+words	["\\\"\\ud83d\\ude00\",\"\\u0100\"]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\\"0041\""]	null
+words	[":Infinity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[[nuull,{\"k2\":[],\"\":false,\"\":[Infinity, 1e400]}]]"]	"Expecting value: line 1 column 3 (char 2)"
+words	["{]"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["x\"a\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["[[{\"a\":-Infinity,\"b\":\"\\u1000\",\"b\":{}},{},{\n\"k2\":0}],[[]\t\n[{ \"k2\":1e400, \"k1\":-Infinity},\n\"\\\"u0100\",\ntrue]]]"]	"Expecting ',' delimiter: line 3 column 1 (char 57)"
+words	["\"\\]u0100\""]	"Invalid \\escape: line 1 column 2 (char 1)"
+words	["[x]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["}NaN"]	"Expecting value: line 1 column 1 (char 0)"
+words	["-1e4{00"]	"Extra data: line 1 column 5 (char 4)"
+words	["\"\\ud83d\\ude[00\""]	"Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+words	["-]e400"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[Infin}ty]"]	"Expecting value: line 1 column 2 (char 1)"
+words	[" []"]	null
+words	["[\"\\\"u0100\", {\"b\":[[1, null, .\\\"u0100\"],\n\"\u00e9\",\n1],\"k2\":Infinity}, []]"]	"Expecting value: line 1 column 29 (char 28)"
+words	["{\"\u00fc\":[\"\\u004u1\",-7,[true,\"\\u0100\",\"\\u0100\"]],\"k1\":\"\ud83d\ude00\"}"]	"Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+words	["\"\\ud83{d\\ude00\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["}[]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["e7"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\u10u0\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["][]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["]\\u00ff\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["[{\"k2\":[],\"a\":{,\"a\":\"\\u0041\",\"a\":{\"k1\":\"\\u1000\",\"k2\":[]}}, 1, { \"k2\":\"\\u0000\", \"\":{}}]"]	"Expecting property name enclosed in double quotes: line 1 column 16 (char 15)"
+words	["\"\\u0000x\""]	null
+words	["]0"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"u\u0100\""]	null
+words	["\"\t\""]	"Invalid control character at: line 1 column 2 (char 1)"
+words	["\\1e400"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\\\\\"u0100\""]	"Expecting value: line 1 column 1 (char 0)"
+words	["}\"\\u0000\"]"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\n\"\":[{\n\"k2\":\"\u4e2d{\"}, \"a\", 1e400],\n\"a\":{\"k1\":null,\"\u00fc\":Infinity,\"k1\":\"\u00e9\",\"b\":[false,\"\\u1000\",[NaN]]},\n\"\":{\"\":\"\u00e9\"}}"]	null
+words	["{\"k1\":0,\"a\":{},\"a\":null-"]	"Expecting ',' delimiter: line 1 column 24 (char 23)"
+words	["\\2.50"]	"Expecting value: line 1 column 1 (char 0)"
+words	["1e400"]	null
+words	["\"\"\u4e2d\""]	"Extra data: line 1 column 3 (char 2)"
+words	["xNaN"]	"Expecting value: line 1 column 1 (char 0)"
+words	["{\"k1\":[1],\"\":Infin:ty,\"\u00fc\":[[]]}"]	"Expecting value: line 1 column 14 (char 13)"
+words	["\"\\ud83d\\ude0 \""]	"Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+words	["\t\\u0041\""]	"Expecting value: line 1 column 2 (char 1)"
+words	["\"[]"]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["-1e}400"]	"Extra data: line 1 column 3 (char 2)"
+words	["[[],{\"k2\":{\"a\":\"\\u0041\",\"k1\":\"\\u0041\",\"k2\":][Infinity,false,-1e400]}},\"\\u00ff\"]"]	"Expecting value: line 1 column 44 (char 43)"
+words	["[\"\\u00ff], -7]"]	"Unterminated string starting at: line 1 column 2 (char 1)"
+words	["-}1e400"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[Infinity,[\"\ud83d\ude00\",2.50,{\"k2\":{},\"b\":{ \"k1\":\"\u4e2d\", \"k2\":\"\u0100\", \"\":tru}, \"b\":\"\u4e2d\"},\"\":{\"a\":false},\"a\":{}}]]"]	"Expecting value: line 1 column 59 (char 58)"
+words	["[[\"\u00e9\"]\"\u00e9\",true]]"]	"Expecting ',' delimiter: line 1 column 7 (char 6)"
+words	["\"\\u0000 "]	"Unterminated string starting at: line 1 column 1 (char 0)"
+words	["[0,\"\\ud83d\\ude00\"}]"]	"Expecting ',' delimiter: line 1 column 18 (char 17)"
+words	["[{\n\"b\":{\"ku1\":\"\\ud83d\\ude00\",\"k1\":{ \"b\":\"\u00e9\", \"b\":\"\"},\"b\":[\"\\ud83d\\ude00\"]}}]"]	null
+words	["[true\t]"]	null
+words	["{\"k2\":\"\ud83d\ude00}\",\"k1\":NaN}"]	null
+words	["\"}a\""]	null
+words	["0\ud83d\ude00\""]	"Extra data: line 1 column 2 (char 1)"
+words	["[{\"k1\":\"\\u00ff\",\"k2\":[\"\\u1000\",[\"\ud83d\ude00\",\"\ud83d\ude00\"],null],\"a\":\"\\\\u0100\",\"a\":true},{\"k1\":-1e400,\"b\":{ \"k1\":{\"\":\"\\\\u0100\",\"\u00fc\":null,\"k1\":-Infinity,\"k2\":2.50}, \"{\":[], \"\":[], \"a\":\"\\u0000\"},\"k2\":[\"\\u1000\"]},\"\\u0000\"]"]	null
+words	["\"\\u\t0000\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["tru0e"]	"Expecting value: line 1 column 1 (char 0)"
+words	["uInfinity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["[\"\\\"u0100\", \"\\\"u0100\", {\"b\":[],\"\":\"\\u0000\"}[]"]	"Expecting ',' delimiter: line 1 column 44 (char 43)"
+words	["-1e40{"]	"Extra data: line 1 column 6 (char 5)"
+words	["[false, [[,[\"\\\\u0100\"]]]"]	"Expecting value: line 1 column 11 (char 10)"
+words	["{-}"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["\"a\""]	null
+words	["nu.ll"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\\u:041\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+words	["{{"]	"Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+words	["[\\]"]	"Expecting value: line 1 column 2 (char 1)"
+words	["[{\"k1\":-{ \"\u00fc\":\"a\", \"\u00fc\":2.50},\n[1e400]],\"\u00fc\":\"\\u0000\"},{\n\"k2\":{\"\u00fc\":[-1e400,\n\"\\ud83d\\ude00\"],\"k1\":{\n\"k1\":\"\ud83d\ude00\"},\"k2\":null,\"\":\"\u00e9\"}},[{\"k1\":-1e400,\"\u00fc\":\"\\\\u0100\",\"k2\":\"\\\"u0100\",\"a\":[1]},[\"\\u0000\"],true]]"]	"Expecting value: line 1 column 8 (char 7)"
+words	["\\}"]	"Expecting value: line 1 column 1 (char 0)"
+words	["-I}nfinity"]	"Expecting value: line 1 column 1 (char 0)"
+words	["\"\ud83d\ude00 \""]	null
+words	["]rue"]	"Expecting value: line 1 column 1 (char 0)"
+words	["2.-50"]	"Extra data: line 1 column 2 (char 1)"
+words	["{\"\u00fc\":{ \"k1\":\"\",\"\"k1\":\"\\u00ff\", \"\":\"\\u1000\"}}"]	"Expecting ':' delimiter: line 1 column 18 (char 17)"
+words	["\"\\u\t000\""]	"Invalid \\uXXXX escape: line 1 column 3 (char 2)"
+finite	["{\"a\":NaN,\"a\":1}", "float"]	["{\"a\": 1}", 1]
+finite	["{\"a\":NaN,\"a\":1}", "decimal"]	["{\"a\": 1}", 1]
+finite	["NaN", "float"]	["null", 1]
+finite	["NaN", "decimal"]	["null", 1]
+finite	["Infinity", "float"]	["null", 1]
+finite	["Infinity", "decimal"]	["null", 1]
+finite	["-Infinity", "float"]	["null", 1]
+finite	["-Infinity", "decimal"]	["null", 1]
+finite	["[NaN, Infinity, -Infinity, 1]", "float"]	["[null, null, null, 1]", 3]
+finite	["[NaN, Infinity, -Infinity, 1]", "decimal"]	["[null, null, null, 1]", 3]
+finite	["1e999", "float"]	["null", 1]
+finite	["1e999", "decimal"]	["null", 1]
+finite	["-1e999", "float"]	["null", 1]
+finite	["-1e999", "decimal"]	["null", 1]
+finite	["1e308", "float"]	["1e+308", 0]
+finite	["1e308", "decimal"]	["1e+308", 0]
+finite	["1.5", "float"]	["1.5", 0]
+finite	["1.5", "decimal"]	["1.5", 0]
+finite	["2.50", "float"]	["2.5", 0]
+finite	["2.50", "decimal"]	["2.5", 0]
+finite	["1E+2", "float"]	["100.0", 0]
+finite	["1E+2", "decimal"]	["100.0", 0]
+finite	["1e-999", "float"]	["0.0", 0]
+finite	["1e-999", "decimal"]	["0.0", 0]
+finite	["111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "float"]	["111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", 0]
+finite	["111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "decimal"]	["111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", 0]
+finite	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "float"]	["null", 1]
+finite	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "decimal"]	["null", 1]
+finite	["-111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "float"]	["-111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", 0]
+finite	["-111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "decimal"]	["-111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", 0]
+finite	["-1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "float"]	["null", 1]
+finite	["-1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "decimal"]	["null", 1]
+finite	["99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", "float"]	["99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", 0]
+finite	["99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", "decimal"]	["99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", 0]
+finite	["11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "float"]	["null", 1]
+finite	["11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "decimal"]	["null", 1]
+finite	["11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "float"]	["null", 1]
+finite	["11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "decimal"]	["null", 1]
+finite	["-11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "float"]	["null", 1]
+finite	["-11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", "decimal"]	["null", 1]
+finite	["[11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111,2]", "float"]	["[null, 2]", 1]
+finite	["[11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111,2]", "decimal"]	["[null, 2]", 1]
+finite	["179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792", "float"]	["null", 1]
+finite	["179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792", "decimal"]	["null", 1]
+finite	["179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497791", "float"]	["179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497791", 0]
+finite	["179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497791", "decimal"]	["179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497791", 0]
+finite	["{\"a\":{\"b\":1e999},\"a\":2}", "float"]	["{\"a\": 2}", 1]
+finite	["{\"a\":{\"b\":1e999},\"a\":2}", "decimal"]	["{\"a\": 2}", 1]
+finite	["{\"x\":[1e999,\"1e999\"]}", "float"]	["{\"x\": [null, \"1e999\"]}", 1]
+finite	["{\"x\":[1e999,\"1e999\"]}", "decimal"]	["{\"x\": [null, \"1e999\"]}", 1]
+finite	["123456789012345678901234567890", "float"]	["123456789012345678901234567890", 0]
+finite	["123456789012345678901234567890", "decimal"]	["123456789012345678901234567890", 0]
+finite	["\"\\\\u0100\"", "float"]	["\"\\\\u0100\"", 0]
+finite	["\"\\\\u0100\"", "decimal"]	["\"\\\\u0100\"", 0]
+finite	["NaN", "float"]	["null", 1]
+finite	["NaN", "decimal"]	["null", 1]
+finite	["null", "float"]	["null", 0]
+finite	["null", "decimal"]	["null", 0]
+finite	["[[{\"k2\":\"\\u00ff\",\"\":true,\"a\":{\n\"\u00fc\":false,\n\"a\":\"\\\"u0100\"}},\ntrue]]", "float"]	["[[{\"k2\": \"\\u00ff\", \"\": true, \"a\": {\"\\u00fc\": false, \"a\": \"\\\"u0100\"}}, true]]", 0]
+finite	["[[{\"k2\":\"\\u00ff\",\"\":true,\"a\":{\n\"\u00fc\":false,\n\"a\":\"\\\"u0100\"}},\ntrue]]", "decimal"]	["[[{\"k2\": \"\\u00ff\", \"\": true, \"a\": {\"\\u00fc\": false, \"a\": \"\\\"u0100\"}}, true]]", 0]
+finite	["[-7]", "float"]	["[-7]", 0]
+finite	["[-7]", "decimal"]	["[-7]", 0]
+finite	["{\"\u00fc\":\"\",\"\":[],\"b\":[null,false]}", "float"]	["{\"\\u00fc\": \"\", \"\": [], \"b\": [null, false]}", 0]
+finite	["{\"\u00fc\":\"\",\"\":[],\"b\":[null,false]}", "decimal"]	["{\"\\u00fc\": \"\", \"\": [], \"b\": [null, false]}", 0]
+finite	["-7", "float"]	["-7", 0]
+finite	["-7", "decimal"]	["-7", 0]
+finite	["true", "float"]	["true", 0]
+finite	["true", "decimal"]	["true", 0]
+finite	["\"a\"", "float"]	["\"a\"", 0]
+finite	["\"a\"", "decimal"]	["\"a\"", 0]
+finite	["-7", "float"]	["-7", 0]
+finite	["-7", "decimal"]	["-7", 0]
+finite	["[[[[],\"\\u0100\",-7]]]", "float"]	["[[[[], \"\\u0100\", -7]]]", 0]
+finite	["[[[[],\"\\u0100\",-7]]]", "decimal"]	["[[[[], \"\\u0100\", -7]]]", 0]
+finite	["1", "float"]	["1", 0]
+finite	["1", "decimal"]	["1", 0]
+finite	["\"\\u1000\"", "float"]	["\"\\u1000\"", 0]
+finite	["\"\\u1000\"", "decimal"]	["\"\\u1000\"", 0]
+finite	["\"\\u0041\"", "float"]	["\"A\"", 0]
+finite	["\"\\u0041\"", "decimal"]	["\"A\"", 0]
+finite	["[]", "float"]	["[]", 0]
+finite	["[]", "decimal"]	["[]", 0]
+finite	["\"\\u0000\"", "float"]	["\"\\u0000\"", 0]
+finite	["\"\\u0000\"", "decimal"]	["\"\\u0000\"", 0]
+finite	["[\"\\ud83d\\ude00\",\"\\u0000\",[{\"k1\":-Infinity,\"\u00fc\":\"\u0100\"}]]", "float"]	["[\"\\ud83d\\ude00\", \"\\u0000\", [{\"k1\": null, \"\\u00fc\": \"\\u0100\"}]]", 1]
+finite	["[\"\\ud83d\\ude00\",\"\\u0000\",[{\"k1\":-Infinity,\"\u00fc\":\"\u0100\"}]]", "decimal"]	["[\"\\ud83d\\ude00\", \"\\u0000\", [{\"k1\": null, \"\\u00fc\": \"\\u0100\"}]]", 1]
+finite	["[\"\ud83d\ude00\",-Infinity,true]", "float"]	["[\"\\ud83d\\ude00\", null, true]", 1]
+finite	["[\"\ud83d\ude00\",-Infinity,true]", "decimal"]	["[\"\\ud83d\\ude00\", null, true]", 1]
+finite	["1", "float"]	["1", 0]
+finite	["1", "decimal"]	["1", 0]
+finite	["{\n\"a\":[NaN],\n\"\":[\"\\ud83d\\ude00\", \"\ud83d\ude00\"],\n\"b\":\"\\u0100\",\n\"k1\":-7}", "float"]	["{\"a\": [null], \"\": [\"\\ud83d\\ude00\", \"\\ud83d\\ude00\"], \"b\": \"\\u0100\", \"k1\": -7}", 1]
+finite	["{\n\"a\":[NaN],\n\"\":[\"\\ud83d\\ude00\", \"\ud83d\ude00\"],\n\"b\":\"\\u0100\",\n\"k1\":-7}", "decimal"]	["{\"a\": [null], \"\": [\"\\ud83d\\ude00\", \"\\ud83d\\ude00\"], \"b\": \"\\u0100\", \"k1\": -7}", 1]
+finite	["[{}, {}, [[],[\"\\\\u0100\"],[{\n\"\u00fc\":1}]]]", "float"]	["[{}, {}, [[], [\"\\\\u0100\"], [{\"\\u00fc\": 1}]]]", 0]
+finite	["[{}, {}, [[],[\"\\\\u0100\"],[{\n\"\u00fc\":1}]]]", "decimal"]	["[{}, {}, [[], [\"\\\\u0100\"], [{\"\\u00fc\": 1}]]]", 0]
+finite	["\"\u00e9\"", "float"]	["\"\\u00e9\"", 0]
+finite	["\"\u00e9\"", "decimal"]	["\"\\u00e9\"", 0]
+finite	["1e400", "float"]	["null", 1]
+finite	["1e400", "decimal"]	["null", 1]
+finite	["\"\\u0000\"", "float"]	["\"\\u0000\"", 0]
+finite	["\"\\u0000\"", "decimal"]	["\"\\u0000\"", 0]
+finite	["\"\\u00ff\"", "float"]	["\"\\u00ff\"", 0]
+finite	["\"\\u00ff\"", "decimal"]	["\"\\u00ff\"", 0]
+finite	["{\"k1\":{ \"k1\":[{\"\u00fc\":\"a\"}]},\"k2\":NaN,\"a\":{},\"k2\":\"\\u00ff\"}", "float"]	["{\"k1\": {\"k1\": [{\"\\u00fc\": \"a\"}]}, \"k2\": \"\\u00ff\", \"a\": {}}", 1]
+finite	["{\"k1\":{ \"k1\":[{\"\u00fc\":\"a\"}]},\"k2\":NaN,\"a\":{},\"k2\":\"\\u00ff\"}", "decimal"]	["{\"k1\": {\"k1\": [{\"\\u00fc\": \"a\"}]}, \"k2\": \"\\u00ff\", \"a\": {}}", 1]
+finite	["NaN", "float"]	["null", 1]
+finite	["NaN", "decimal"]	["null", 1]
+finite	["{\"a\":-1e400,\"b\":{\n\"b\":{\"k1\":{\"a\":-1e400,\"k2\":\"\",\"k2\":0,\"k2\":0},\"k1\":\"\"},\n\"\u00fc\":\"\\u0100\",\n\"\":\"\u00e9\"}}", "float"]	["{\"a\": null, \"b\": {\"b\": {\"k1\": \"\"}, \"\\u00fc\": \"\\u0100\", \"\": \"\\u00e9\"}}", 2]
+finite	["{\"a\":-1e400,\"b\":{\n\"b\":{\"k1\":{\"a\":-1e400,\"k2\":\"\",\"k2\":0,\"k2\":0},\"k1\":\"\"},\n\"\u00fc\":\"\\u0100\",\n\"\":\"\u00e9\"}}", "decimal"]	["{\"a\": null, \"b\": {\"b\": {\"k1\": \"\"}, \"\\u00fc\": \"\\u0100\", \"\": \"\\u00e9\"}}", 2]
+finite	["\"\\u00ff\"", "float"]	["\"\\u00ff\"", 0]
+finite	["\"\\u00ff\"", "decimal"]	["\"\\u00ff\"", 0]
+finite	["\"\"", "float"]	["\"\"", 0]
+finite	["\"\"", "decimal"]	["\"\"", 0]
+finite	["\"\\u0041\"", "float"]	["\"A\"", 0]
+finite	["\"\\u0041\"", "decimal"]	["\"A\"", 0]
+finite	["{}", "float"]	["{}", 0]
+finite	["{}", "decimal"]	["{}", 0]
+finite	["[\"\u0100\"]", "float"]	["[\"\\u0100\"]", 0]
+finite	["[\"\u0100\"]", "decimal"]	["[\"\\u0100\"]", 0]
+finite	["\"\\u0100\"", "float"]	["\"\\u0100\"", 0]
+finite	["\"\\u0100\"", "decimal"]	["\"\\u0100\"", 0]
+finite	["[]", "float"]	["[]", 0]
+finite	["[]", "decimal"]	["[]", 0]
+finite	["[[[\"\\\"u0100\",{ \"a\":\"\\u0100\", \"a\":\"\\u00ff\"}]],\n\"\u0100\",\n[]]", "float"]	["[[[\"\\\"u0100\", {\"a\": \"\\u00ff\"}]], \"\\u0100\", []]", 0]
+finite	["[[[\"\\\"u0100\",{ \"a\":\"\\u0100\", \"a\":\"\\u00ff\"}]],\n\"\u0100\",\n[]]", "decimal"]	["[[[\"\\\"u0100\", {\"a\": \"\\u00ff\"}]], \"\\u0100\", []]", 0]
+finite	["[-1e400,\"\\u00ff\",[\"\\\\u0100\",{\n\"k2\":\"\\u0000\",\n\"b\":{ \"b\":\"\\ud83d\\ude00\"},\n\"b\":0,\n\"b\":{\"b\":\"\\u0000\",\"a\":-7}}]]", "float"]	["[null, \"\\u00ff\", [\"\\\\u0100\", {\"k2\": \"\\u0000\", \"b\": {\"b\": \"\\u0000\", \"a\": -7}}]]", 1]
+finite	["[-1e400,\"\\u00ff\",[\"\\\\u0100\",{\n\"k2\":\"\\u0000\",\n\"b\":{ \"b\":\"\\ud83d\\ude00\"},\n\"b\":0,\n\"b\":{\"b\":\"\\u0000\",\"a\":-7}}]]", "decimal"]	["[null, \"\\u00ff\", [\"\\\\u0100\", {\"k2\": \"\\u0000\", \"b\": {\"b\": \"\\u0000\", \"a\": -7}}]]", 1]
+finite	["[true, {\"\":\"\\\\u0100\",\"k2\":null,\"a\":-1e400}, NaN]", "float"]	["[true, {\"\": \"\\\\u0100\", \"k2\": null, \"a\": null}, null]", 2]
+finite	["[true, {\"\":\"\\\\u0100\",\"k2\":null,\"a\":-1e400}, NaN]", "decimal"]	["[true, {\"\": \"\\\\u0100\", \"k2\": null, \"a\": null}, null]", 2]
+finite	["[[[],\"\ud83d\ude00\",{}]]", "float"]	["[[[], \"\\ud83d\\ude00\", {}]]", 0]
+finite	["[[[],\"\ud83d\ude00\",{}]]", "decimal"]	["[[[], \"\\ud83d\\ude00\", {}]]", 0]
+finite	["NaN", "float"]	["null", 1]
+finite	["NaN", "decimal"]	["null", 1]
+finite	["\"\u00e9\"", "float"]	["\"\\u00e9\"", 0]
+finite	["\"\u00e9\"", "decimal"]	["\"\\u00e9\"", 0]
+finite	["\"\\u1000\"", "float"]	["\"\\u1000\"", 0]
+finite	["\"\\u1000\"", "decimal"]	["\"\\u1000\"", 0]
+finite	["\"\"", "float"]	["\"\"", 0]
+finite	["\"\"", "decimal"]	["\"\"", 0]
+finite	["[Infinity,\n\"\ud83d\ude00\",\n[\"\\\"u0100\"]]", "float"]	["[null, \"\\ud83d\\ude00\", [\"\\\"u0100\"]]", 1]
+finite	["[Infinity,\n\"\ud83d\ude00\",\n[\"\\\"u0100\"]]", "decimal"]	["[null, \"\\ud83d\\ude00\", [\"\\\"u0100\"]]", 1]
+finite	["[{\n\"b\":true,\n\"b\":0,\n\"k1\":\"\u00e9\",\n\"k1\":{}},-Infinity]", "float"]	["[{\"b\": 0, \"k1\": {}}, null]", 1]
+finite	["[{\n\"b\":true,\n\"b\":0,\n\"k1\":\"\u00e9\",\n\"k1\":{}},-Infinity]", "decimal"]	["[{\"b\": 0, \"k1\": {}}, null]", 1]
+finite	["\"\\\"u0100\"", "float"]	["\"\\\"u0100\"", 0]
+finite	["\"\\\"u0100\"", "decimal"]	["\"\\\"u0100\"", 0]
+finite	["\"\u00e9\"", "float"]	["\"\\u00e9\"", 0]
+finite	["\"\u00e9\"", "decimal"]	["\"\\u00e9\"", 0]
+finite	["[{}]", "float"]	["[{}]", 0]
+finite	["[{}]", "decimal"]	["[{}]", 0]
+finite	["[{\n\"b\":{ \"a\":0, \"\u00fc\":2.50, \"k2\":[-1e400,\"\\u0041\"]},\n\"\u00fc\":-Infinity,\n\"k2\":\"\\\"u0100\"}]", "float"]	["[{\"b\": {\"a\": 0, \"\\u00fc\": 2.5, \"k2\": [null, \"A\"]}, \"\\u00fc\": null, \"k2\": \"\\\"u0100\"}]", 2]
+finite	["[{\n\"b\":{ \"a\":0, \"\u00fc\":2.50, \"k2\":[-1e400,\"\\u0041\"]},\n\"\u00fc\":-Infinity,\n\"k2\":\"\\\"u0100\"}]", "decimal"]	["[{\"b\": {\"a\": 0, \"\\u00fc\": 2.5, \"k2\": [null, \"A\"]}, \"\\u00fc\": null, \"k2\": \"\\\"u0100\"}]", 2]
+finite	["[]", "float"]	["[]", 0]
+finite	["[]", "decimal"]	["[]", 0]
+finite	["{ \"\":{\"\u00fc\":1,\"\":[{ \"b\":0, \"a\":\"\\u00ff\"},-Infinity]}, \"b\":-7, \"k1\":\"\\\\u0100\"}", "float"]	["{\"\": {\"\\u00fc\": 1, \"\": [{\"b\": 0, \"a\": \"\\u00ff\"}, null]}, \"b\": -7, \"k1\": \"\\\\u0100\"}", 1]
+finite	["{ \"\":{\"\u00fc\":1,\"\":[{ \"b\":0, \"a\":\"\\u00ff\"},-Infinity]}, \"b\":-7, \"k1\":\"\\\\u0100\"}", "decimal"]	["{\"\": {\"\\u00fc\": 1, \"\": [{\"b\": 0, \"a\": \"\\u00ff\"}, null]}, \"b\": -7, \"k1\": \"\\\\u0100\"}", 1]
+finite	["[\"\\u0000\"]", "float"]	["[\"\\u0000\"]", 0]
+finite	["[\"\\u0000\"]", "decimal"]	["[\"\\u0000\"]", 0]
+finite	["{\"a\":[\"\u00e9\"],\"k2\":\"\\\"u0100\",\"k2\":{\n\"\":{\n\"\u00fc\":[\"\\u0041\"],\n\"\":[null,\n\"\u0100\"],\n\"b\":{\"k2\":-1e400,\"\u00fc\":true,\"k2\":\"\u0100\",\"a\":false},\n\"\":{\"a\":NaN,\"\u00fc\":-Infinity,\"b\":null,\"k1\":-1e400}},\n\"b\":[\"a\",{\"k2\":\"\\u1000\"},1e400],\n\"a\":{ \"b\":\"\", \"k2\":\"\\\"u0100\", \"b\":\"\u4e2d\"},\n\"\":{\n\"b\":false,\n\"\":{ \"\":\"\\ud83d\\ude00\", \"k2\":NaN, \"\u00fc\":\"\\\\u0100\"},\n\"\":-Infinity,\n\"\":[\"\ud83d\ude00\",\n0,\n\"\ud83d\ude00\"]}},\"b\":\"\u0100\"}", "float"]	["{\"a\": [\"\\u00e9\"], \"k2\": {\"\": {\"b\": false, \"\": [\"\\ud83d\\ude00\", 0, \"\\ud83d\\ude00\"]}, \"b\": [\"a\", {\"k2\": \"\\u1000\"}, null], \"a\": {\"b\": \"\\u4e2d\", \"k2\": \"\\\"u0100\"}}, \"b\": \"\\u0100\"}", 7]
+finite	["{\"a\":[\"\u00e9\"],\"k2\":\"\\\"u0100\",\"k2\":{\n\"\":{\n\"\u00fc\":[\"\\u0041\"],\n\"\":[null,\n\"\u0100\"],\n\"b\":{\"k2\":-1e400,\"\u00fc\":true,\"k2\":\"\u0100\",\"a\":false},\n\"\":{\"a\":NaN,\"\u00fc\":-Infinity,\"b\":null,\"k1\":-1e400}},\n\"b\":[\"a\",{\"k2\":\"\\u1000\"},1e400],\n\"a\":{ \"b\":\"\", \"k2\":\"\\\"u0100\", \"b\":\"\u4e2d\"},\n\"\":{\n\"b\":false,\n\"\":{ \"\":\"\\ud83d\\ude00\", \"k2\":NaN, \"\u00fc\":\"\\\\u0100\"},\n\"\":-Infinity,\n\"\":[\"\ud83d\ude00\",\n0,\n\"\ud83d\ude00\"]}},\"b\":\"\u0100\"}", "decimal"]	["{\"a\": [\"\\u00e9\"], \"k2\": {\"\": {\"b\": false, \"\": [\"\\ud83d\\ude00\", 0, \"\\ud83d\\ude00\"]}, \"b\": [\"a\", {\"k2\": \"\\u1000\"}, null], \"a\": {\"b\": \"\\u4e2d\", \"k2\": \"\\\"u0100\"}}, \"b\": \"\\u0100\"}", 7]
+finite	["[\"a\", [{ \"k1\":true, \"a\":1, \"\u00fc\":[\"\\u0100\",\"\u4e2d\",null], \"a\":[\"\ud83d\ude00\",false,\"\u0100\"]},\n[null,{\"a\":0,\"k1\":null,\"a\":\"\u0100\"},[]]]]", "float"]	["[\"a\", [{\"k1\": true, \"a\": [\"\\ud83d\\ude00\", false, \"\\u0100\"], \"\\u00fc\": [\"\\u0100\", \"\\u4e2d\", null]}, [null, {\"a\": \"\\u0100\", \"k1\": null}, []]]]", 0]
+finite	["[\"a\", [{ \"k1\":true, \"a\":1, \"\u00fc\":[\"\\u0100\",\"\u4e2d\",null], \"a\":[\"\ud83d\ude00\",false,\"\u0100\"]},\n[null,{\"a\":0,\"k1\":null,\"a\":\"\u0100\"},[]]]]", "decimal"]	["[\"a\", [{\"k1\": true, \"a\": [\"\\ud83d\\ude00\", false, \"\\u0100\"], \"\\u00fc\": [\"\\u0100\", \"\\u4e2d\", null]}, [null, {\"a\": \"\\u0100\", \"k1\": null}, []]]]", 0]
+finite	["\"\\\"u0100\"", "float"]	["\"\\\"u0100\"", 0]
+finite	["\"\\\"u0100\"", "decimal"]	["\"\\\"u0100\"", 0]
+finite	["[]", "float"]	["[]", 0]
+finite	["[]", "decimal"]	["[]", 0]
+finite	["[{\"b\":Infinity,\"a\":null,\"k1\":\"\\u0100\"},\n\"\\u0041\",\nfalse]", "float"]	["[{\"b\": null, \"a\": null, \"k1\": \"\\u0100\"}, \"A\", false]", 1]
+finite	["[{\"b\":Infinity,\"a\":null,\"k1\":\"\\u0100\"},\n\"\\u0041\",\nfalse]", "decimal"]	["[{\"b\": null, \"a\": null, \"k1\": \"\\u0100\"}, \"A\", false]", 1]
+finite	["\"\u00e9\"", "float"]	["\"\\u00e9\"", 0]
+finite	["\"\u00e9\"", "decimal"]	["\"\\u00e9\"", 0]
+finite	["{\"\":-1e400,\"a\":[],\"\":[NaN,{\"a\":{}}],\"k1\":\"\u4e2d\"}", "float"]	["{\"\": [null, {\"a\": {}}], \"a\": [], \"k1\": \"\\u4e2d\"}", 2]
+finite	["{\"\":-1e400,\"a\":[],\"\":[NaN,{\"a\":{}}],\"k1\":\"\u4e2d\"}", "decimal"]	["{\"\": [null, {\"a\": {}}], \"a\": [], \"k1\": \"\\u4e2d\"}", 2]
+finite	["\"\\\\u0100\"", "float"]	["\"\\\\u0100\"", 0]
+finite	["\"\\\\u0100\"", "decimal"]	["\"\\\\u0100\"", 0]
+finite	["\"\\ud83d\\ude00\"", "float"]	["\"\\ud83d\\ude00\"", 0]
+finite	["\"\\ud83d\\ude00\"", "decimal"]	["\"\\ud83d\\ude00\"", 0]
+finite	["\"\\\\u0100\"", "float"]	["\"\\\\u0100\"", 0]
+finite	["\"\\\\u0100\"", "decimal"]	["\"\\\\u0100\"", 0]
+finite	["{\"a\":1e400,\"k1\":NaN,\"\":NaN,\"k1\":\"\\u0100\"}", "float"]	["{\"a\": null, \"k1\": \"\\u0100\", \"\": null}", 3]
+finite	["{\"a\":1e400,\"k1\":NaN,\"\":NaN,\"k1\":\"\\u0100\"}", "decimal"]	["{\"a\": null, \"k1\": \"\\u0100\", \"\": null}", 3]
+finite	["0", "float"]	["0", 0]
+finite	["0", "decimal"]	["0", 0]
+finite	["{ \"a\":\"\u00e9\", \"k2\":{}, \"\":false, \"\":1e400}", "float"]	["{\"a\": \"\\u00e9\", \"k2\": {}, \"\": null}", 1]
+finite	["{ \"a\":\"\u00e9\", \"k2\":{}, \"\":false, \"\":1e400}", "decimal"]	["{\"a\": \"\\u00e9\", \"k2\": {}, \"\": null}", 1]
+finite	["\"a\"", "float"]	["\"a\"", 0]
+finite	["\"a\"", "decimal"]	["\"a\"", 0]
+finite	["\"\\u00ff\"", "float"]	["\"\\u00ff\"", 0]
+finite	["\"\\u00ff\"", "decimal"]	["\"\\u00ff\"", 0]
+finite	["\"\u0100\"", "float"]	["\"\\u0100\"", 0]
+finite	["\"\u0100\"", "decimal"]	["\"\\u0100\"", 0]
+finite	["\"\u00e9\"", "float"]	["\"\\u00e9\"", 0]
+finite	["\"\u00e9\"", "decimal"]	["\"\\u00e9\"", 0]
+finite	["[[{ \"\":[], \"a\":-Infinity}],[]]", "float"]	["[[{\"\": [], \"a\": null}], []]", 1]
+finite	["[[{ \"\":[], \"a\":-Infinity}],[]]", "decimal"]	["[[{\"\": [], \"a\": null}], []]", 1]
+finite	["{\n\"k1\":[\"\\u00ff\",\n[{ \"b\":null}]],\n\"\":null,\n\"\u00fc\":\"\"}", "float"]	["{\"k1\": [\"\\u00ff\", [{\"b\": null}]], \"\": null, \"\\u00fc\": \"\"}", 0]
+finite	["{\n\"k1\":[\"\\u00ff\",\n[{ \"b\":null}]],\n\"\":null,\n\"\u00fc\":\"\"}", "decimal"]	["{\"k1\": [\"\\u00ff\", [{\"b\": null}]], \"\": null, \"\\u00fc\": \"\"}", 0]
+finite	["\"\\u00ff\"", "float"]	["\"\\u00ff\"", 0]
+finite	["\"\\u00ff\"", "decimal"]	["\"\\u00ff\"", 0]
+finite	["NaN", "float"]	["null", 1]
+finite	["NaN", "decimal"]	["null", 1]
+finite	["{\"\":{ \"k2\":[[null,\n\"\\u00ff\",\nfalse]], \"k2\":{\n\"k2\":[\"\\u1000\",\n\"\u00e9\"],\n\"k1\":2.50}, \"\":[{ \"\u00fc\":\"\u0100\"},{\"k2\":-1e400,\"\u00fc\":NaN},{ \"\u00fc\":true}]},\"\":\"\\\\u0100\"}", "float"]	["{\"\": \"\\\\u0100\"}", 2]
+finite	["{\"\":{ \"k2\":[[null,\n\"\\u00ff\",\nfalse]], \"k2\":{\n\"k2\":[\"\\u1000\",\n\"\u00e9\"],\n\"k1\":2.50}, \"\":[{ \"\u00fc\":\"\u0100\"},{\"k2\":-1e400,\"\u00fc\":NaN},{ \"\u00fc\":true}]},\"\":\"\\\\u0100\"}", "decimal"]	["{\"\": \"\\\\u0100\"}", 2]
+finite	["[]", "float"]	["[]", 0]
+finite	["[]", "decimal"]	["[]", 0]
+finite	["{}", "float"]	["{}", 0]
+finite	["{}", "decimal"]	["{}", 0]
+finite	["[]", "float"]	["[]", 0]
+finite	["[]", "decimal"]	["[]", 0]
+finite	["\"\u0100\"", "float"]	["\"\\u0100\"", 0]
+finite	["\"\u0100\"", "decimal"]	["\"\\u0100\"", 0]
+finite	["\"\"", "float"]	["\"\"", 0]
+finite	["\"\"", "decimal"]	["\"\"", 0]
+finite	["{ \"k1\":{\n\"b\":\"\\ud83d\\ude00\"}, \"k1\":Infinity}", "float"]	["{\"k1\": null}", 1]
+finite	["{ \"k1\":{\n\"b\":\"\\ud83d\\ude00\"}, \"k1\":Infinity}", "decimal"]	["{\"k1\": null}", 1]
+finite	["\"\\\\u0100\"", "float"]	["\"\\\\u0100\"", 0]
+finite	["\"\\\\u0100\"", "decimal"]	["\"\\\\u0100\"", 0]
+finite	["\"\\u0041\"", "float"]	["\"A\"", 0]
+finite	["\"\\u0041\"", "decimal"]	["\"A\"", 0]
+finite	["\"a\"", "float"]	["\"a\"", 0]
+finite	["\"a\"", "decimal"]	["\"a\"", 0]
+finite	["{\"\u00fc\":-1e400,\"\":\"\\u0000\"}", "float"]	["{\"\\u00fc\": null, \"\": \"\\u0000\"}", 1]
+finite	["{\"\u00fc\":-1e400,\"\":\"\\u0000\"}", "decimal"]	["{\"\\u00fc\": null, \"\": \"\\u0000\"}", 1]
+finite	["{\n\"a\":[\"\u0100\"],\n\"k1\":\"a\"}", "float"]	["{\"a\": [\"\\u0100\"], \"k1\": \"a\"}", 0]
+finite	["{\n\"a\":[\"\u0100\"],\n\"k1\":\"a\"}", "decimal"]	["{\"a\": [\"\\u0100\"], \"k1\": \"a\"}", 0]
+finite	["[{\"k1\":\"\\u0100\"},{\"k2\":[],\"\u00fc\":{\"k1\":{},\"\u00fc\":\"\\u0100\",\"k2\":NaN,\"\u00fc\":false},\"a\":Infinity,\"b\":2.50}]", "float"]	["[{\"k1\": \"\\u0100\"}, {\"k2\": [], \"\\u00fc\": {\"k1\": {}, \"\\u00fc\": false, \"k2\": null}, \"a\": null, \"b\": 2.5}]", 2]
+finite	["[{\"k1\":\"\\u0100\"},{\"k2\":[],\"\u00fc\":{\"k1\":{},\"\u00fc\":\"\\u0100\",\"k2\":NaN,\"\u00fc\":false},\"a\":Infinity,\"b\":2.50}]", "decimal"]	["[{\"k1\": \"\\u0100\"}, {\"k2\": [], \"\\u00fc\": {\"k1\": {}, \"\\u00fc\": false, \"k2\": null}, \"a\": null, \"b\": 2.5}]", 2]
+finite	["{\"\u00fc\":[false],\"a\":NaN,\"a\":[]}", "float"]	["{\"\\u00fc\": [false], \"a\": []}", 1]
+finite	["{\"\u00fc\":[false],\"a\":NaN,\"a\":[]}", "decimal"]	["{\"\\u00fc\": [false], \"a\": []}", 1]
+finite	["NaN", "float"]	["null", 1]
+finite	["NaN", "decimal"]	["null", 1]
+finite	["{ \"k2\":-Infinity, \"a\":\"\\u1000\", \"\u00fc\":\"\\u0000\"}", "float"]	["{\"k2\": null, \"a\": \"\\u1000\", \"\\u00fc\": \"\\u0000\"}", 1]
+finite	["{ \"k2\":-Infinity, \"a\":\"\\u1000\", \"\u00fc\":\"\\u0000\"}", "decimal"]	["{\"k2\": null, \"a\": \"\\u1000\", \"\\u00fc\": \"\\u0000\"}", 1]
+finite	["{\"\":{\"\":[1e400,NaN],\"b\":[{\"\u00fc\":Infinity,\"a\":Infinity,\"b\":1e400},{}],\"\":{\"k1\":{ \"\":NaN},\"\u00fc\":\"\\u0041\",\"a\":{\"k1\":2.50,\"k1\":\"\\u0100\",\"k1\":null}}}}", "float"]	["{\"\": {\"\": {\"k1\": {\"\": null}, \"\\u00fc\": \"A\", \"a\": {\"k1\": null}}, \"b\": [{\"\\u00fc\": null, \"a\": null, \"b\": null}, {}]}}", 6]
+finite	["{\"\":{\"\":[1e400,NaN],\"b\":[{\"\u00fc\":Infinity,\"a\":Infinity,\"b\":1e400},{}],\"\":{\"k1\":{ \"\":NaN},\"\u00fc\":\"\\u0041\",\"a\":{\"k1\":2.50,\"k1\":\"\\u0100\",\"k1\":null}}}}", "decimal"]	["{\"\": {\"\": {\"k1\": {\"\": null}, \"\\u00fc\": \"A\", \"a\": {\"k1\": null}}, \"b\": [{\"\\u00fc\": null, \"a\": null, \"b\": null}, {}]}}", 6]
+finite	["{\"k1\":\"\\\\u0100\",\"k1\":\"\\u00ff\",\"a\":{\"\u00fc\":[\"\\u0000\",{ \"\":\"\u4e2d\", \"k2\":\"\\u0041\", \"b\":NaN, \"a\":true},{\"k2\":true,\"b\":\"a\",\"b\":\"\",\"a\":-Infinity}],\"k1\":\"\ud83d\ude00\"}}", "float"]	["{\"k1\": \"\\u00ff\", \"a\": {\"\\u00fc\": [\"\\u0000\", {\"\": \"\\u4e2d\", \"k2\": \"A\", \"b\": null, \"a\": true}, {\"k2\": true, \"b\": \"\", \"a\": null}], \"k1\": \"\\ud83d\\ude00\"}}", 2]
+finite	["{\"k1\":\"\\\\u0100\",\"k1\":\"\\u00ff\",\"a\":{\"\u00fc\":[\"\\u0000\",{ \"\":\"\u4e2d\", \"k2\":\"\\u0041\", \"b\":NaN, \"a\":true},{\"k2\":true,\"b\":\"a\",\"b\":\"\",\"a\":-Infinity}],\"k1\":\"\ud83d\ude00\"}}", "decimal"]	["{\"k1\": \"\\u00ff\", \"a\": {\"\\u00fc\": [\"\\u0000\", {\"\": \"\\u4e2d\", \"k2\": \"A\", \"b\": null, \"a\": true}, {\"k2\": true, \"b\": \"\", \"a\": null}], \"k1\": \"\\ud83d\\ude00\"}}", 2]
+finite	["\"\u0100\"", "float"]	["\"\\u0100\"", 0]
+finite	["\"\u0100\"", "decimal"]	["\"\\u0100\"", 0]
+finite	["\"a\"", "float"]	["\"a\"", 0]
+finite	["\"a\"", "decimal"]	["\"a\"", 0]
+finite	["[]", "float"]	["[]", 0]
+finite	["[]", "decimal"]	["[]", 0]
+finite	["[[[\"\\\"u0100\",[],NaN],[]]]", "float"]	["[[[\"\\\"u0100\", [], null], []]]", 1]
+finite	["[[[\"\\\"u0100\",[],NaN],[]]]", "decimal"]	["[[[\"\\\"u0100\", [], null], []]]", 1]
+finite	["-Infinity", "float"]	["null", 1]
+finite	["-Infinity", "decimal"]	["null", 1]
+finite	["\"\\ud83d\\ude00\"", "float"]	["\"\\ud83d\\ude00\"", 0]
+finite	["\"\\ud83d\\ude00\"", "decimal"]	["\"\\ud83d\\ude00\"", 0]
+finite	["{ \"k1\":2.50, \"k1\":\"\\u0100\", \"b\":\"\u4e2d\"}", "float"]	["{\"k1\": \"\\u0100\", \"b\": \"\\u4e2d\"}", 0]
+finite	["{ \"k1\":2.50, \"k1\":\"\\u0100\", \"b\":\"\u4e2d\"}", "decimal"]	["{\"k1\": \"\\u0100\", \"b\": \"\\u4e2d\"}", 0]
+finite	["{\n\"a\":{},\n\"k1\":1e400}", "float"]	["{\"a\": {}, \"k1\": null}", 1]
+finite	["{\n\"a\":{},\n\"k1\":1e400}", "decimal"]	["{\"a\": {}, \"k1\": null}", 1]
+finite	["{\"k2\":{},\"k2\":{ \"\":1e400}}", "float"]	["{\"k2\": {\"\": null}}", 1]
+finite	["{\"k2\":{},\"k2\":{ \"\":1e400}}", "decimal"]	["{\"k2\": {\"\": null}}", 1]

@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 
 use proptest::prelude::*;
 use pycompat::json::{
-    Int, JsonError, Key, Kind, Object, Options, Style, Value, py_str, read, write,
+    Int, JsonError, Key, Kind, More, NonFinite, Object, Options, ReadError, Style, Value, py_str,
+    read, read_with, write,
 };
 
 const READ: &str = include_str!("data/json_read.tsv");
@@ -838,4 +839,110 @@ fn keys_of_large_objects_are_found_as_fast_as_those_of_small_ones() {
         large < small * 10,
         "{small:?} in objects of 30, {large:?} of 3,000"
     );
+}
+
+#[test]
+fn read_with_nothing_more_reads_as_read_does() {
+    for cells in rows(READ, READ_ROWS) {
+        let text = string(cells.first().copied().unwrap_or_default());
+        for options in [&PLAIN, &KEPT] {
+            let mut charge = |_| true;
+            let more = More {
+                charge: Some(&mut charge),
+                ..More::default()
+            };
+            let plain = read(&text, options).map_err(ReadError::Json);
+            // a NaN is equal to nothing, so what they hold is compared as it is written
+            let shown = |read: Result<pycompat::json::Read, ReadError>| {
+                read.map(|read| {
+                    (
+                        py_str(&read.value),
+                        read.mended,
+                        read.repeated,
+                        read.left_out,
+                    )
+                })
+            };
+            assert_eq!(
+                shown(read_with(&text, options, more)),
+                shown(plain),
+                "{text}"
+            );
+        }
+    }
+}
+
+#[test]
+fn numbers_no_browser_reads_are_left_out_when_asked() {
+    let more = || More {
+        non_finite: NonFinite::LeaveOut,
+        charge: None,
+    };
+    let long = "1".repeat(5000);
+    let text = format!(r#"{{"a":NaN,"a":[-Infinity, 1e999, {long}, 2]}}"#);
+    let read = read_with(&text, &PLAIN, more()).ok();
+    assert_eq!(read.as_ref().map(|read| read.left_out), Some(4));
+    assert_eq!(
+        read.map(|read| py_str(&read.value)),
+        Some("{'a': [None, None, None, 2]}".to_owned())
+    );
+}
+
+#[test]
+fn a_charge_that_says_no_more_stops_the_read() {
+    for text in ["[1, 2]", "\"a\"", "{\"a\": {}}", "123456789012345678901"] {
+        let mut charge = |_| false;
+        let more = More {
+            charge: Some(&mut charge),
+            ..More::default()
+        };
+        assert_eq!(
+            read_with(text, &PLAIN, more).err(),
+            Some(ReadError::Refused),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn what_is_charged_covers_what_is_kept() {
+    let items = 10_000;
+    let text = format!(
+        "[{}]",
+        vec!["{\"key\": \"a text of some length\"}"; items].join(",")
+    );
+    let mut charged = 0;
+    let mut charge = |bytes: usize| {
+        charged += bytes;
+        true
+    };
+    let more = More {
+        charge: Some(&mut charge),
+        ..More::default()
+    };
+    assert!(read_with(&text, &PLAIN, more).is_ok());
+    // each item: its place, the object's one entry, the key and the text
+    let kept = items * (size_of::<Value>() + size_of::<(Key, Value)>() + 3 + 21);
+    assert!((kept..4 * kept).contains(&charged), "{charged} for {kept}");
+}
+
+#[test]
+fn a_decimals_own_text_is_charged() {
+    let items = 1_000;
+    let text = format!(
+        "[{}]",
+        vec![format!("1.{}", "0".repeat(100)); items].join(",")
+    );
+    let mut charged = 0;
+    let mut charge = |bytes: usize| {
+        charged += bytes;
+        true
+    };
+    let more = More {
+        charge: Some(&mut charge),
+        ..More::default()
+    };
+    assert!(read_with(&text, &KEPT, more).is_ok());
+    let kept = items * (size_of::<Value>() + 102);
+    assert!(charged >= kept, "{charged} for {kept}");
 }

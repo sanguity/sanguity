@@ -1,6 +1,6 @@
 //! An object that is complete holds no room to spare. Only here is its room to be seen.
 
-use super::super::{Options, Value, read};
+use super::super::{More, Options, Value, read, read_with};
 use super::{Held, Object};
 
 /// Few enough keys for a list, and enough for an index
@@ -57,5 +57,25 @@ fn an_object_copied_has_no_room_to_spare() {
     for n in SIZES {
         let copy = Value::Object(grown(n)).clone();
         assert!(matches!(&copy, Value::Object(o) if o.len() == n && room(o) == n));
+    }
+}
+
+/// Where the memory is told, an object is made with room for every key written
+#[test]
+fn an_object_read_with_its_memory_told_has_no_room_to_spare() {
+    let options = Options {
+        max_depth: 8,
+        keep_decimals: false,
+    };
+    for n in SIZES {
+        let keys: Vec<String> = entries(n).map(|(key, _)| format!("\"{key}\":1")).collect();
+        let text = format!("{{{},{}}}", keys.join(","), keys.join(","));
+        let mut charge = |_| true;
+        let more = More {
+            charge: Some(&mut charge),
+            ..More::default()
+        };
+        let got = read_with(&text, &options, more).map(|read| read.value);
+        assert!(matches!(&got, Ok(Value::Object(o)) if o.len() == n && room(o) == n));
     }
 }
