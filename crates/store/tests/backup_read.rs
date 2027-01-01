@@ -86,7 +86,7 @@ fn a_backup_made_here_passes() -> Done {
     let data = root.join("data");
     let store = opened(&root)?;
     let to = root.join("backups");
-    make(&store, &data, &to)?;
+    let _done = make(&store, &data, &to)?;
     let report = checked(&root, &to.join(NAME))?;
     assert_eq!(report.problems, Vec::new());
     assert!(report.ok && !report.changed);
@@ -1051,7 +1051,7 @@ fn a_check_on_a_full_disk_leaves_nothing() -> Done {
     getrandom::fill(&mut made_up)?;
     put(&data.join("profiles/1/uploads/1/big"), &made_up)?;
     let to = root.join("backups");
-    make(&opened(&root)?, &data, &to)?;
+    let _done = make(&opened(&root)?, &data, &to)?;
     let script = "trap '' XFSZ; ulimit -f 4096; exec \"$0\" \"$@\"";
     let status = again::own_binary(&["sh", "-c", script])?
         .args(["--exact", "in_a_child", "--nocapture"])

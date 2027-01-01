@@ -11,7 +11,16 @@ use std::time::Duration;
 use common::{Done, Python, scratch, snapshot};
 use store::error::{Refusal, StoreError};
 use store::gate::{enter, look};
-use store::lock::{Holder, beside, holder, take};
+use store::lock::{Holder, holder, take};
+use store::open::{Options, Store};
+use store::schema::Version;
+use vault::key::{DataKey, Keyring};
+
+/// A command beside the app, as one starts
+fn command(data: &std::path::Path) -> Result<Store, StoreError> {
+    let keys = Keyring::handed_over(vec![DataKey::from_bytes([1; 32])])?;
+    Store::beside(data, keys, Options::server(0, Version::FIRST))
+}
 
 #[test]
 fn held_by_nobody_it_is_taken() -> Done {
@@ -26,8 +35,8 @@ fn held_by_nobody_it_is_taken() -> Done {
     drop(lock);
     let before = snapshot(&data)?;
     assert_eq!(holder(&data)?, Holder::Nobody);
-    let command = beside(&data).map_err(StoreError::from)?;
-    assert!(command.is_some());
+    // the file that is there is taken as it is
+    let command = take(&data).map_err(StoreError::from)?;
     assert_eq!(holder(&data)?, Holder::Rust);
     drop(command);
     assert_eq!(snapshot(&data)?, before);
@@ -40,7 +49,8 @@ fn beside_the_python_app_everything_is_refused() -> Done {
     let python = Python::app(&data)?;
     assert_eq!(holder(&data)?, Holder::Python);
     assert_eq!(take(&data).err(), Some(Refusal::PythonRunning));
-    assert_eq!(beside(&data).err(), Some(Refusal::PythonRunning));
+    assert_eq!(enter(&data, None).err(), Some(Refusal::PythonRunning));
+    assert_eq!(command(&data).err(), Some(Refusal::PythonRunning.into()));
     python.end()?;
     assert!(take(&data).is_ok());
     Ok(())
@@ -51,7 +61,8 @@ fn beside_the_rust_app_only_a_command_goes_on() -> Done {
     let data = scratch("rust_app")?;
     let app = take(&data).map_err(StoreError::from)?;
     assert_eq!(take(&data).err(), Some(Refusal::Running));
-    assert!(beside(&data).map_err(StoreError::from)?.is_none());
+    // the gate says who has it, which is when a command goes beside the app
+    assert_eq!(enter(&data, None).err(), Some(Refusal::Running));
     assert_eq!(holder(&data)?, Holder::Rust);
     drop(app);
     assert!(take(&data).is_ok());
@@ -122,7 +133,8 @@ fn a_lock_that_is_no_ordinary_file_is_refused() -> Done {
     let refused = |data: &std::path::Path| -> Done {
         let before = snapshot(data)?;
         assert_eq!(take(data).err(), Some(Refusal::CannotWrite));
-        assert_eq!(beside(data).err(), Some(Refusal::CannotWrite));
+        assert_eq!(enter(data, None).err(), Some(Refusal::CannotWrite));
+        assert_eq!(command(data).err(), Some(Refusal::CannotWrite.into()));
         assert_eq!(holder(data), Err(StoreError::Refused(Refusal::CannotWrite)));
         assert_eq!(snapshot(data)?, before);
         Ok(())
@@ -159,7 +171,6 @@ fn a_lock_another_process_holds_alone_is_a_rust_app() -> Done {
     assert_eq!(look(&data, None), Err(Refusal::Running));
     assert_eq!(enter(&data, None).err(), Some(Refusal::Running));
     assert_eq!(take(&data).err(), Some(Refusal::Running));
-    assert!(beside(&data).map_err(StoreError::from)?.is_none());
     assert_eq!(holder(&data)?, Holder::Rust);
     assert_eq!(snapshot(&data)?, before);
     other.end()

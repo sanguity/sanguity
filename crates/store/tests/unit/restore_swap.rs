@@ -249,7 +249,7 @@ fn folders(test: &str) -> Made<[(PathBuf, bool); 4]> {
 fn stopped_at_every_step_then_put_back() -> Done {
     if let Some(root) = to_be_stopped()? {
         CROSSES.set(root.join("crosses").exists());
-        over(&root)??;
+        let _done = over(&root)??;
         return Ok(());
     }
     let mut seen = BTreeSet::new();
@@ -282,7 +282,7 @@ fn stopped_at_every_step_then_put_back() -> Done {
                     // the next start clears what was made, with the receiver's data that no restore gives it
                     let left = data.join(WATCH);
                     assert!(!left.join("restore.json").exists());
-                    tidy_locked(&locked(root)?, &folder, None)?;
+                    let _done = tidy_locked(&locked(root)?, &folder, None)?;
                     assert!(!left.exists() && !data.join(ASIDE).join(".restoring.db").exists());
                     let mut now = tree(&data)?;
                     // nothing in it says whose it is, and it holds nothing
@@ -291,7 +291,7 @@ fn stopped_at_every_step_then_put_back() -> Done {
                     }
                     assert_eq!(now, today, "{step}");
                 } else if done || ended {
-                    tidy_locked(&locked(root)?, &folder, None)?;
+                    let _done = tidy_locked(&locked(root)?, &folder, None)?;
                     whole(root, &today)?;
                 } else {
                     put_back_from(root, &today)?;
@@ -339,7 +339,7 @@ fn all_is_on_the_disk_before_a_note_says_so_or_goes() -> Done {
     })));
     let got = over(&root);
     crate::files::HOOK.set(None);
-    got??;
+    let _done = got??;
     let wanted = [
         ("restore_served", Some(false)),
         ("on_disk", Some(false)),
@@ -488,7 +488,7 @@ fn nothing_of_ours_is_open_on_a_database_in_its_place() -> Done {
         Ok(())
     };
     let (got, looked) = at("restore_in_place", 0, look, || over(&root));
-    got??;
+    let _done = got??;
     assert!(looked);
     Ok(())
 }
@@ -675,7 +675,7 @@ fn the_notes_are_0_4_2s_step_by_step() -> Done {
         })));
         let restored = over(&root);
         crate::files::HOOK.set(None);
-        restored??;
+        let _done = restored??;
         // but for the `-wal` and `-shm` the database may get while it is waited for: ours says from the first that they
         // are today's, for 0.4.2 to leave alone what a command saved meanwhile
         let mut notes = notes.take();
@@ -822,7 +822,7 @@ fn a_command_that_is_writing_is_waited_for() -> Done {
          time.sleep(0.3)\nsay(os.stat('sanguity.db').st_ino == here)\ndb.execute('COMMIT')\nsay('saved')",
     )?;
     assert_eq!(beside.said()?, "writing");
-    over(&root)??;
+    let _done = over(&root)??;
     // nothing of today's had moved
     assert_eq!(beside.said()?, "True");
     assert_eq!(beside.said()?, "saved");
@@ -865,7 +865,7 @@ fn a_command_that_comes_with_the_note_keeps_its_rows() -> Done {
     let got = over(&root);
     crate::files::HOOK.set(None);
     assert!(!was.contains_key("sanguity.db-wal"));
-    got??;
+    let _done = got??;
     assert!(noted.borrow().contains("sanguity.db-wal"));
     // the files it made since the note was first written went with the database, and its end leaves the new one alone
     let aside = data.join(ASIDE);
@@ -895,7 +895,7 @@ fn a_command_that_opened_the_database_after_the_last_look_keeps_its_rows() -> Do
     };
     let (got, done) = at("restore_locked", 0, opened, || over(&root));
     assert!(done);
-    got??;
+    let _done = got??;
     let aside = data.join(ASIDE);
     assert!(aside.join("sanguity.db-wal").exists() && aside.join("sanguity.db-shm").exists());
     held.take().ok_or("no command")?.end()?;
@@ -1093,7 +1093,7 @@ fn what_the_receiver_takes_its_data_by_is_written_before_anything_moves() -> Don
     };
     let (got, looked) = at("restore_moved", 0, look, || over(&root));
     assert!(looked);
-    got??;
+    let _done = got??;
     assert!(left.join("restore.json").exists() && !left.join("restore.json.tmp").exists());
 
     // where it can't be, nothing has moved
@@ -1153,7 +1153,7 @@ fn a_folder_that_cant_be_opened_stops_no_restore() -> Done {
         let folder = Folder::new(root.join("data"));
         let ready = prepare(&lock, &folder, None, checked, How::KeepAccess, NOW)?;
         let earlier = ready.earlier().clone();
-        ready.swap()?.finish(line)?;
+        let _done = ready.swap()?.finish(line)?;
         Ok::<_, Box<dyn std::error::Error>>(earlier)
     })();
     fs::set_permissions(&old, fs::Permissions::from_mode(0o700))?;
@@ -1314,7 +1314,7 @@ fn an_earlier_stop_is_put_back_first() -> Done {
     let folder = Folder::new(&data);
     let twin = empty("earlier_twin")?;
     copied(&root, &twin)?;
-    put_back(&locked(&twin)?, &Folder::new(twin.join("data")))?;
+    let _done = put_back(&locked(&twin)?, &Folder::new(twin.join("data")))?;
     let was = tree(&twin.join("data"))?;
     let path = root.join(NAME);
     fs::copy(recorded(&format!("restores/backup/{NAME}")), &path)?;
@@ -1349,7 +1349,7 @@ fn what_a_command_takes_away_while_a_restore_waits_stays_away() -> Done {
     };
     let (restored, ran) = at("restore_noted", 0, removes, || over(&root));
     assert!(ran);
-    restored??;
+    let _done = restored??;
     held.take().ok_or("no command")?.end()?;
     let db = Connection::open(data.join("sanguity.db"))?;
     let members: i64 = db.query_row("SELECT COUNT(*) FROM memberships", [], |row| row.get(0))?;
@@ -1536,7 +1536,7 @@ fn a_backup_is_restored_where_an_earlier_restore_lost_its_folder() -> Done {
     );
     fs::write(&note, &lost)?;
     fs::write(root.join("lost.json"), &lost)?;
-    over(&root)??;
+    let _done = over(&root)??;
     whole(&root, &Tree::new())?;
     // but not where the folder is there behind a link: that is today's data still
     let data = root.join("data");
@@ -1569,7 +1569,7 @@ fn the_database_is_ready_to_be_opened_without_a_journal() -> Done {
             .ok_or("another mode".into())
     };
     let (got, whole) = at("prepare_ready", 0, look, || over(&root));
-    got??;
+    let _done = got??;
     assert!(whole);
     Ok(())
 }

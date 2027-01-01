@@ -623,7 +623,7 @@ fn the_pepper_is_sealed_again_in_the_first_transaction() -> Done {
     let store = open(&data)?;
     let mut seen = Vec::new();
     let mut failed = None;
-    reseal(&store, &store.folder().data().join("build"), |done| {
+    let _done = reseal(&store, &store.folder().data().join("build"), |done| {
         let look = || -> Made<(bool, bool)> {
             let db = database(&data)?;
             let new = ring(&[NEW])?;
@@ -686,7 +686,7 @@ fn stopped_after_any_batch_or_file_the_next_start_goes_on() -> Done {
         assert_eq!((values(&data, &now)?, contents(&data, &now)?), before);
         match stopped {
             Ok(done) => {
-                done?;
+                let _done = done?;
                 break;
             }
             Err(_) => steps += 1,
@@ -715,7 +715,7 @@ fn modes_and_the_times_of_build_files_are_kept() -> Done {
         fs::set_permissions(path, Permissions::from_mode(0o400))?;
     }
     let store = open(&data)?;
-    run(&store)?;
+    let _done = run(&store)?;
     assert_eq!(fs::metadata(&build)?.modified()?, then);
     assert_eq!(fs::metadata(&build)?.accessed()?, read);
     // so that a backup that skips files by size and time copies it again
@@ -818,7 +818,7 @@ fn the_build_folder_is_the_one_named() -> Done {
     write_file(&elsewhere.join("data.json"), &ring(&[OLD])?, b"{}")?;
     let store = open(&data)?;
     let was = fs::read(data.join("build/made-up.json"))?;
-    reseal(&store, &elsewhere, |_| {})?;
+    let _done = reseal(&store, &elsewhere, |_| {})?;
     read_file(&elsewhere.join("data.json"), &ring(&[NEW])?, 100)?;
     assert!(fs::read(data.join("build/made-up.json"))? == was);
     Ok(())
@@ -831,7 +831,7 @@ fn a_file_added_while_the_pepper_is_sealed_again_is_taken_too() -> Done {
     let added = data.join("profiles/1/journal/added.img");
     let mut failed = None;
     let old = ring(&[OLD])?;
-    reseal(&store, &data.join("build"), |done| {
+    let _done = reseal(&store, &data.join("build"), |done| {
         if done.fields == 1 {
             failed = write_file(&added, &old, b"made-up").err();
         }
@@ -884,7 +884,7 @@ fn a_batch_ends_at_eight_megabytes() -> Done {
     drop(db);
     let store = open(&data)?;
     let (mut steps, mut last) = (Vec::new(), 0);
-    reseal(&store, &data.join("build"), |done| {
+    let _done = reseal(&store, &data.join("build"), |done| {
         steps.push(done.fields - last);
         last = done.fields;
     })?;
@@ -981,7 +981,7 @@ fn a_set_aside_value_that_is_no_list_is_one_value() -> Done {
 fn damage_under_the_current_key_is_not_counted() -> Done {
     let data = full("current-damaged")?;
     let store = open(&data)?;
-    run(&store)?;
+    let _done = run(&store)?;
     let db = database(&data)?;
     let broken = damaged(NEW)?;
     set(&db, "events", "body", first(&db, "events")?, &broken)?;
@@ -1075,7 +1075,7 @@ fn the_recorded_pepper_is_the_one_read_before_and_after_resealing() -> Done {
         .map_err(|_| "not 32 bytes")?;
     let wanted = vault::password::Pepper::from_bytes(bytes).mac(b"made-up");
     assert_eq!(pepper(&store)?.mac(b"made-up"), wanted);
-    run(&store)?;
+    let _done = run(&store)?;
     assert_eq!(pepper(&store)?.mac(b"made-up"), wanted);
     Ok(())
 }
@@ -1173,7 +1173,7 @@ fn a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on() ->
     // everything opens still
     contents(&data, &both()?)?;
     values(&data, &both()?)?;
-    run(&open(&data)?)?;
+    let _done = run(&open(&data)?)?;
     contents(&data, &ring(&[NEW])?)?;
     Ok(())
 }

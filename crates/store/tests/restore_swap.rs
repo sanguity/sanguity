@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
 use store::backup::check::{Misnamed, Problem, Trouble, Why, check};
+use store::backup::create::Made as Made_;
+use store::backup::names::Listed;
 use store::backup::read::{Limits, verify};
 use store::backup::{BackupError, Lacks, Shortfall};
 use store::error::{Refusal, StoreError};
@@ -20,9 +22,9 @@ use store::gate::enter;
 use store::lock;
 use store::open::{Options, Store};
 use store::reseal::reseal;
-use store::restore::RestoreError;
-use store::restore::journal::kept;
+use store::restore::journal::{PutBack, Tidied, Unfinished, kept};
 use store::restore::swap::{How, Restored, Slot, prepare};
+use store::restore::{Noted, Owed, RestoreError, owed};
 use store::schema::Version;
 use vault::key::{DataKey, Keyring};
 use vault::seal::{open_field, seal, seal_field};
@@ -172,7 +174,7 @@ fn a_new_machine_gets_the_servers_files_too() -> Done {
     // it is a folder like any other: opened, and backed up again
     let store = open(&root)?;
     let again = root.join("again");
-    make(&store, &data, &again)?;
+    let _done = make(&store, &data, &again)?;
     let ring = keys(&root)?;
     let report = check(
         &verify(&again.join(NAME), &ring, &Limits::server())?,
@@ -202,7 +204,7 @@ fn the_times_of_files_are_the_backups() -> Done {
     let root = new_machine("restore_times")?;
     let times = parsed(&format!("{{\"{UPLOAD}\": 1700000000123456789}}"))?;
     let path = rewritten(&root, |_, said| set(said, "times", Some(times)))?;
-    restored(&root, &path, &keys(&root)?)?;
+    let _done = restored(&root, &path, &keys(&root)?)?;
     let time = fs::metadata(root.join("data").join(UPLOAD))?.modified()?;
     let since = time.duration_since(std::time::UNIX_EPOCH)?;
     assert_eq!(since.as_nanos(), 1_700_000_000_123_456_789);
@@ -399,7 +401,7 @@ fn a_database_with_long_values_is_restored() -> Done {
     let root = new_machine("restore_long")?;
     let sql = "UPDATE document_text SET body = hex(zeroblob(100000))";
     let path = rewritten(&root, |files, _| database(&root, files, sql))?;
-    restored(&root, &path, &keys(&root)?)?;
+    let _done = restored(&root, &path, &keys(&root)?)?;
     Ok(())
 }
 
@@ -566,7 +568,7 @@ fn rows_of_a_profile_that_was_never_given_out_are_refused() -> Done {
         of("activity", 0)
     );
     let path = rewritten(&root, |files, _| database(&root, files, &sql))?;
-    restored(&root, &path, &keys(&root)?)?;
+    let _done = restored(&root, &path, &keys(&root)?)?;
     // the count of what was given out is no whole number, or there are two of one
     let root = new_machine("restore_odd_count")?;
     for sql in [
@@ -646,7 +648,8 @@ fn rows_of_accounts_and_imports_to_come_are_refused() -> Done {
         })?;
         fs::remove_dir_all(root.join("data"))?;
         fs::create_dir(root.join("data"))?;
-        restored(&root, &path, &keys(&root)?).map_err(|error| format!("{sql}: {error:?}"))?;
+        let _done =
+            restored(&root, &path, &keys(&root)?).map_err(|error| format!("{sql}: {error:?}"))?;
     }
     Ok(())
 }
@@ -692,7 +695,7 @@ fn a_document_outside_its_profiles_folder_is_refused() -> Done {
         let path = rewritten(&root, |files, _| database(&root, files, &sql))?;
         fs::remove_dir_all(root.join("data"))?;
         fs::create_dir(root.join("data"))?;
-        restored(&root, &path, &ring).map_err(|error| format!("{sql}: {error:?}"))?;
+        let _done = restored(&root, &path, &ring).map_err(|error| format!("{sql}: {error:?}"))?;
     }
     Ok(())
 }
@@ -752,7 +755,7 @@ fn a_session_the_activity_log_names_is_never_given_again() -> Done {
     ] {
         let root = new_machine("restore_sessions")?;
         let path = rewritten(&root, |files, _| database(&root, files, &sql))?;
-        restored(&root, &path, &keys(&root)?)?;
+        let _done = restored(&root, &path, &keys(&root)?)?;
         let db = Connection::open(root.join("data").join(DB))?;
         let mut rows = db.prepare(ask)?;
         let counts = rows.query_map([], |row| row.get(0))?;
@@ -791,7 +794,7 @@ fn an_index_or_a_trigger_that_is_gone_is_made_again() -> Done {
                 "visit_prep_items_unshared"
             ]
         );
-        ready.swap()?.finish(|_, _| Ok(()))?;
+        let _done = ready.swap()?.finish(|_, _| Ok(()))?;
     }
     let objects = |path: &Path| -> Made<Vec<(String, String)>> {
         let db = Connection::open(path)?;
@@ -874,7 +877,8 @@ fn every_recorded_backup_is_restored() -> Done {
         fs::remove_dir_all(root.join("data"))?;
         fs::create_dir(root.join("data"))?;
         let path = recorded(&format!("{case}/backup/{NAME}"));
-        restored(&root, &path, &keys(&root)?).map_err(|error| format!("{case}: {error:?}"))?;
+        let _done =
+            restored(&root, &path, &keys(&root)?).map_err(|error| format!("{case}: {error:?}"))?;
         open(&root).map_err(|error| format!("{case}: {error}"))?;
     }
     Ok(())
@@ -1144,7 +1148,7 @@ fn one_row_under_a_lost_key_is_taken_by_all() -> Done {
         ] {
             let path = with_sql(&root, &sql)?;
             assert_eq!(checked(&root, &path)?, Vec::new(), "{name} {over}");
-            restored(&root, &path, &keys(&root)?)?;
+            let _done = restored(&root, &path, &keys(&root)?)?;
             if over == "new" {
                 assert_eq!(started(&root)?, 1, "{name}");
             }
@@ -1206,7 +1210,7 @@ fn what_stops_no_start_stops_no_restore() -> Done {
         let sql = sql + &one_event(&["body"], &lost()?);
         let path = with_sql(&root, &sql)?;
         assert_eq!(checked(&root, &path)?, Vec::new(), "{name}");
-        restored(&root, &path, &keys(&root)?)?;
+        let _done = restored(&root, &path, &keys(&root)?)?;
         started(&root)?;
     }
     Ok(())
@@ -1221,7 +1225,13 @@ fn a_check_says_a_flag_that_a_restore_without_todays_accounts_refuses() -> Done 
     let root = unpacked("restore_flags_today", "full")?;
     let path = with_sql(&root, sql)?;
     assert_eq!(checked(&root, &path)?, Vec::new());
-    restored(&root, &path, &keys(&root)?)?;
+    // as it is while the app has the folder
+    let data = root.join("data");
+    let passed = enter(&data, Some(&keys(&root)?)).map_err(StoreError::from)?;
+    let app = Store::open(passed, keys(&root)?, Options::server(0, Version::FIRST))?;
+    assert_eq!(checked(&root, &path)?, Vec::new());
+    drop(app);
+    let _done = restored(&root, &path, &keys(&root)?)?;
     // over a database that is not one, nothing of today's is kept
     let root = unpacked("restore_flags_unreadable", "full")?;
     let path = with_sql(&root, sql)?;
@@ -1233,5 +1243,142 @@ fn a_check_says_a_flag_that_a_restore_without_todays_accounts_refuses() -> Done 
     let folder = Folder::new(root.join("data"));
     let refused = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW).err();
     assert_eq!(refused, Some(wrong(Problem::Flags)));
+    Ok(())
+}
+
+#[test]
+fn what_a_restore_still_owes_comes_back_and_can_be_asked() -> Done {
+    let ring = keys(&new_machine("restore_owed_ring")?)?;
+    let sealed = |text: &str| seal_field(ring.current(), text);
+    let cases = [
+        (
+            "both",
+            a_mark("cycle_restored", &sealed("[2, 1]")?)
+                + &a_mark("cycle_owed", &sealed(r#"{"3": null, "1": [1, 2, 3]}"#)?),
+            Noted::Profiles(vec![1, 2]),
+            Noted::Profiles(vec![1, 3]),
+        ),
+        // as the first that noted it kept what is owed
+        (
+            "list",
+            a_mark("cycle_owed", &sealed("[4]")?),
+            Noted::Nothing,
+            Noted::Profiles(vec![4]),
+        ),
+        (
+            "unread",
+            a_mark("cycle_restored", "made up") + &a_mark("cycle_owed", &sealed("7")?),
+            Noted::Unread,
+            Noted::Unread,
+        ),
+        (
+            "lost",
+            a_mark("cycle_owed", &lost()?),
+            Noted::Nothing,
+            Noted::Unread,
+        ),
+    ];
+    for (name, sql, cycle_restored, cycle_owed) in cases {
+        let root = new_machine(&format!("restore_owed_{name}"))?;
+        let (_, done) = restored(&root, &with_sql(&root, &sql)?, &ring)?;
+        let want = Owed {
+            cycle_restored,
+            cycle_owed,
+        };
+        assert_eq!(done.owed, want, "{name}");
+        // and a start asks the folder
+        let data = root.join("data");
+        let passed = enter(&data, Some(&ring)).map_err(StoreError::from)?;
+        let store = Store::open(passed, keys(&root)?, Options::server(0, Version::FIRST))?;
+        assert_eq!(store.read(owed)?, want, "{name}");
+    }
+    // a last write that does it takes the note away, and then nothing is owed
+    let root = new_machine("restore_owed_done")?;
+    let path = with_sql(&root, &a_mark("cycle_restored", &sealed("[1]")?))?;
+    let data = root.join("data");
+    let lock = lock::take(&data).map_err(StoreError::from)?;
+    let backup = verify(&path, &ring, &Limits::server())?;
+    let folder = Folder::new(&data);
+    let ready = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW)?;
+    let done = ready
+        .swap()?
+        .finish(|write, _| write.meta_set("cycle_restored", None))?;
+    assert_eq!(done.owed, Owed::default());
+    Ok(())
+}
+
+#[test]
+fn no_debug_of_what_was_done_names_a_file() -> Done {
+    let root = new_machine("restore_debug")?;
+    let (_, done) = restored(&root, &root.join(NAME), &keys(&root)?)?;
+    let secret = || vec!["SECRET".to_owned()];
+    let back = PutBack {
+        was: true,
+        missing: Vec::new(),
+        stayed: secret(),
+    };
+    let tidied = Tidied {
+        said: Unfinished::None,
+        stayed: secret(),
+    };
+    let listed = Listed {
+        name: "SECRET".to_owned(),
+        bytes: 1,
+    };
+    let made = Made_ {
+        name: "SECRET".to_owned(),
+        bytes: 1,
+        lacks: Lacks::default(),
+        left_out: 0,
+        plain: 0,
+        limit_percent: 0,
+        short: BTreeMap::new(),
+    };
+    let restored = Restored {
+        aside: Some("SECRET".to_owned()),
+        watch: Some("SECRET".to_owned()),
+        untidy: secret(),
+        ..done
+    };
+    let said = format!("{back:?} {tidied:?} {listed:?} {made:?} {restored:?}");
+    assert!(!said.contains("SECRET"), "{said}");
+    Ok(())
+}
+
+/// Two files of a backup under one key that is lacked, at `names`
+fn with_lost_files(root: &Path, names: &[&str]) -> Made<PathBuf> {
+    let theirs = seal(other()?.current(), b"made up")?;
+    rewritten(root, |files, said| {
+        for name in names {
+            files.push(((*name).to_owned(), theirs.clone()));
+        }
+        set(said, "counts", None)
+    })
+}
+
+#[test]
+fn files_a_resealing_passes_over_are_not_counted() -> Done {
+    let root = new_machine("restore_passed_files")?;
+    let passed = [
+        "profiles/1/imported/3/documents/one.tmp",
+        "profiles/1/imported/3/documents/two.tmp",
+    ];
+    restored(&root, &with_lost_files(&root, &passed)?, &keys(&root)?).map(drop)?;
+    let root = new_machine("restore_counted_files")?;
+    let counted = ["profiles/1/imported/3/documents/one", "build/lost.json"];
+    let path = with_lost_files(&root, &counted)?;
+    let refused = restored(&root, &path, &keys(&root)?).err();
+    assert_eq!(refused, Some(wrong(Problem::OtherKey)));
+    Ok(())
+}
+
+#[test]
+fn todays_value_and_a_file_under_one_lost_key_are_refused() -> Done {
+    let root = unpacked("restore_lost_merged", "full")?;
+    let path = with_lost_files(&root, &["profiles/1/imported/3/documents/one"])?;
+    let db = Connection::open(root.join("data").join(DB))?;
+    db.execute_batch(&a_mark("oidc.secret", &lost()?))?;
+    drop(db);
+    assert_eq!(refused(&root, &path)?, RestoreError::TodaysRows);
     Ok(())
 }

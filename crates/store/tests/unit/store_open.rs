@@ -37,7 +37,7 @@ fn scratch(test: &str) -> Made<PathBuf> {
 }
 
 fn open(data: &Path, options: Options) -> Made<Store> {
-    let passed = enter(data, None).map_err(StoreError::from)?;
+    let passed = enter(data, Some(&keys()?)).map_err(StoreError::from)?;
     Ok(Store::open(passed, keys()?, options)?)
 }
 
@@ -154,7 +154,7 @@ fn a_stop_while_a_new_database_is_made_leaves_a_folder_that_is_new() -> Done {
         let named = ["new_linked", "new_named"].contains(&step);
         assert_eq!(data.join("sanguity.db").exists(), named, "{step}");
         assert!(!data.join("sanguity.db-wal").exists(), "{step}");
-        let passed = enter(&data, None).map_err(StoreError::from)?;
+        let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
         assert_eq!(*passed.found() == Look::New, !named, "{step}");
         let store = Store::open(passed, keys()?, Options::server(0, Version::FIRST))?;
         store.read(|read| read.meta("milestones_migrated"))?;
@@ -169,7 +169,7 @@ fn a_stop_while_a_new_database_is_made_leaves_a_folder_that_is_new() -> Done {
 fn a_database_that_appears_while_one_is_made_is_left() -> Done {
     let data = scratch("appears")?;
     let theirs = data.join("sanguity.db");
-    let passed = enter(&data, None).map_err(StoreError::from)?;
+    let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
     HOOK.set(Some(Box::new(move |step| {
         if step == "new_synced" {
             fs::write(&theirs, "another program's").ok();
@@ -211,7 +211,7 @@ fn a_new_database_is_made_where_there_are_no_hard_links() -> Done {
     let made = open(&data, Options::server(0, Version::FIRST));
     let theirs = scratch("no-links-theirs")?;
     let database = theirs.join("sanguity.db");
-    let passed = enter(&theirs, None).map_err(StoreError::from)?;
+    let passed = enter(&theirs, Some(&keys()?)).map_err(StoreError::from)?;
     HOOK.set(Some(Box::new(move |step| {
         if step == "new_synced" {
             fs::write(&database, "another program's").ok();
@@ -252,7 +252,7 @@ fn a_failed_open_closes_its_connections_before_it_lets_go() -> Done {
     // by the sweep, with the lock
     let data = scratch("fails-sweep")?;
     drop(open(&data, Options::server(0, Version::FIRST))?);
-    let passed = enter(&data, None).map_err(StoreError::from)?;
+    let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
     fs::create_dir_all(data.join("profiles/9"))?;
     fs::write(data.join("profiles/9/a"), "made up")?;
     let seen = watch_closing(&data);

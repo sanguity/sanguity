@@ -544,3 +544,29 @@ fn a_store_says_nothing_of_itself() -> Done {
     );
     Ok(())
 }
+
+#[test]
+fn a_file_to_be_removed_goes_only_once_the_write_is_saved() -> Done {
+    let (data, store) = new_store("remove_after", Options::server(0, Version::FIRST))?;
+    let path = data.join("made-up");
+    fs::write(&path, "made up")?;
+    let may = |_: &store::tx::Read<'_>| Ok::<_, StoreError>(());
+    let failed = store.write(may, |write| {
+        write.remove_after(&path);
+        Err::<(), _>(StoreError::Full)
+    });
+    assert!(failed.is_err() && path.exists());
+    store.write(may, |write| {
+        write.remove_after(&path);
+        assert!(path.exists());
+        write.meta_set("made_up", Some("x"))
+    })?;
+    assert!(!path.exists());
+    // one that is gone already is no failure
+    let saved = store.write(may, |write| {
+        write.remove_after(&path);
+        Ok::<_, StoreError>(())
+    })?;
+    assert!(!saved.hook_failed);
+    Ok(())
+}

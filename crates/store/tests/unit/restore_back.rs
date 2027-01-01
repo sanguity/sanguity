@@ -224,9 +224,14 @@ fn stopped_while_putting_back_then_put_back() -> Done {
                     let mut names = names.filter_map(|name| name.into_string().ok());
                     assert!(names.any(|name| name.starts_with(".checking-")));
                 }
-                // the note goes last: nothing starts on a part of the folder
+                // the note goes last: nothing starts on a part of the folder, and once all is back it is tidying alone
                 if tree(&data)? != today {
-                    assert_eq!(gate::note(&data), Err(Refusal::RestoreUnderWay));
+                    // the folder beside goes only once nothing is in it
+                    let want = match data.join(ASIDE).exists() {
+                        true => Err(Refusal::RestoreUnderWay),
+                        false => Ok(true),
+                    };
+                    assert_eq!(gate::note(&data), want, "{step}");
                 }
                 run(root)?;
                 assert_eq!(tree(&data)?, today);
@@ -320,7 +325,7 @@ fn what_a_stop_before_the_note_left_is_tidied() -> Done {
     // nothing while a note says one is under way, whatever it is
     note(&data, "{")?;
     let before = tree(&data)?;
-    tidy_locked(&lock, &folder, None)?;
+    let _done = tidy_locked(&lock, &folder, None)?;
     assert_eq!(tree(&data)?, before);
     fs::remove_file(data.join(NOTE))?;
     assert!(matches!(
@@ -548,7 +553,7 @@ fn what_cant_be_tidied_is_passed_over_and_said() -> Done {
     // the folders of restores are named to a person too
     assert_eq!(named?.len(), 4);
     // a folder by the note's own name is cleared where it can be
-    tidy_locked(&lock, &folder, None)?;
+    let _done = tidy_locked(&lock, &folder, None)?;
     assert!(!data.join(format!("{NOTE}.tmp")).exists());
     Ok(())
 }
@@ -639,7 +644,7 @@ fn what_0_4_2_staged_for_the_receiver_is_taken_back() -> Done {
         &note_of(&ALL, &ALL, ", \"staged\": true, \"done\": true"),
     )?;
     let lock = lock::take(&data).map_err(StoreError::from)?;
-    tidy_locked(&lock, &Folder::new(&data), Some(&keys))?;
+    let _done = tidy_locked(&lock, &Folder::new(&data), Some(&keys))?;
     assert!(!keys.join("restore.old").exists());
     assert_eq!(fs::read(keys.join("restore/restore.json"))?, b"this one");
     Ok(())

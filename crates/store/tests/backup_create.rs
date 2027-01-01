@@ -138,7 +138,7 @@ fn same_members_and_manifest_as_0_4_2() -> Done {
 fn the_database_in_it_is_a_copy_that_opens_alone() -> Done {
     let root = unpacked("copy", "full")?;
     let to = root.join("backups");
-    make(&opened(&root)?, &root.join("data"), &to)?;
+    let _done = make(&opened(&root)?, &root.join("data"), &to)?;
     let found = members(&to.join(NAME))?;
     put(&root.join("copy.db"), &member(&found, "sanguity.db")?.bytes)?;
     let db = Connection::open(root.join("copy.db"))?;
@@ -264,7 +264,7 @@ fn progress_comes_to_the_whole() -> Done {
     let root = unpacked("progress", "full")?;
     let data = root.join("data");
     let mut told: Vec<(u64, u64)> = Vec::new();
-    create(
+    let _done = create(
         &opened(&root)?,
         &root.join("backups"),
         &what(&data),
@@ -374,7 +374,7 @@ fn a_stop_leaves_only_what_a_start_clears() -> Done {
 fn a_backup_and_its_folder_are_the_apps_own() -> Done {
     let root = unpacked("private", "new")?;
     let to = root.join("backups");
-    make(&opened(&root)?, &root.join("data"), &to)?;
+    let _done = make(&opened(&root)?, &root.join("data"), &to)?;
     let mode = |path: &Path| -> Made<u32> { Ok(fs::metadata(path)?.permissions().mode() & 0o777) };
     assert_eq!(mode(&to)?, 0o700);
     assert_eq!(mode(&to.join(NAME))?, 0o600);
@@ -532,7 +532,7 @@ fn no_link_is_read_into_a_backup() -> Done {
     let receiver = what.watch.as_mut().ok_or("no receiver")?;
     receiver.slots.push("2".to_owned());
     let to = root.join("backups");
-    create(&store, &to, &what, NOW, &Limits::server(), &mut |_, _| {})?;
+    let _done = create(&store, &to, &what, NOW, &Limits::server(), &mut |_, _| {})?;
     let found = members(&to.join(NAME))?;
     let linked = names(&found)
         .into_iter()
@@ -560,7 +560,7 @@ fn long_and_foreign_names_are_read_by_python() -> Done {
         put(&data.join(name), name.as_bytes())?;
     }
     let to = root.join("backups");
-    make(&store, &data, &to)?;
+    let _done = make(&store, &data, &to)?;
     let script = "import sys, tarfile\nwith tarfile.open(sys.argv[1], 'r:gz') as tar:\n for m in tar.getmembers():\n  if m.name.startswith(('profiles/', 'build/')):\n   assert tar.extractfile(m).read().decode() == m.name\n   sys.stdout.buffer.write(m.name.encode() + b'\\n')";
     let said = Command::new("python3")
         .args(["-I", "-c", script])
@@ -593,7 +593,7 @@ fn a_receivers_database_says_what_it_held() -> Done {
     put(&slot.join("raw/2026/11/14/090000000000-b.json.gz"), b"b")?;
     put(&slot.join("raw/2026/11/14/other.txt"), b"c")?;
     let to = root.join("backups");
-    make(&opened(&root)?, &data, &to)?;
+    let _done = make(&opened(&root)?, &data, &to)?;
     let found = members(&to.join(NAME))?;
     let watched: Vec<&str> = names(&found)
         .into_iter()
@@ -655,7 +655,7 @@ fn a_command_beside_the_app_saves_nothing_once_the_app_has_stopped() -> Done {
             assert!(made.is_err());
             assert_eq!(listing(&to)?, Vec::<String>::new());
         } else {
-            made?;
+            let _done = made?;
             assert_eq!(listing(&to)?, [NAME]);
             // what a start clears is left to the app
             put(&to.join(format!("{NAME}.part")), b"")?;
@@ -1099,7 +1099,7 @@ fn a_folder_of_the_data_folder_may_be_a_link() -> Done {
     fs::remove_dir_all(data.join("build"))?;
     symlink(root.join("built"), data.join("build"))?;
     let to = root.join("backups");
-    make(&store, &data, &to)?;
+    let _done = make(&store, &data, &to)?;
     assert!(names(&members(&to.join(NAME))?).contains(&"build/a"));
     Ok(())
 }
@@ -1736,7 +1736,7 @@ fn a_persons_own_tmp_file_is_in_the_backup() -> Done {
         put(&data.join(name), b"made up")?;
     }
     let to = root.join("backups");
-    make(&store, &data, &to)?;
+    let _done = make(&store, &data, &to)?;
     let found = members(&to.join(NAME))?;
     let mut ours = names(&found);
     ours.retain(|name| taken.contains(name) || left.contains(name));

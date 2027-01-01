@@ -196,7 +196,7 @@ fn a_receivers_database_too_large_to_check_is_said_so() -> Done {
 
 /// The app's own writer and another connection save, again and again and waiting for nothing, while a backup is made
 #[test]
-fn writers_wait_less_than_100_ms() -> Done {
+fn writers_with_no_wait_are_never_refused_during_a_backup() -> Done {
     let root = unpacked("writers")?;
     let data = root.join("data");
     let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
@@ -249,7 +249,7 @@ fn writers_wait_less_than_100_ms() -> Done {
         stop.store(true, Ordering::SeqCst);
         // none of them was told the database was busy
         writer.join().map_err(|_| "the writer died")??;
-        made?;
+        let _done = made?;
         Ok(())
     });
     HOOK.set(None);

@@ -21,11 +21,11 @@ use crate::backup::check::Problem;
 use crate::error::{Refusal, StoreError};
 use crate::files::Folder;
 use crate::lock;
-use crate::restore::RestoreError;
 use crate::restore::journal::tidy_locked;
 use crate::restore::kit::{Done, Made, empty, tree};
 use crate::restore::rollback::OPEN;
 use crate::restore::swap::{How, Stuck};
+use crate::restore::{Noted, RestoreError};
 use todays::{Case, NOW, count, one, recorded_case};
 
 fn source(file: &str) -> Made<String> {
@@ -549,6 +549,8 @@ fn another_profile_with_the_same_number_gets_nobody() -> Done {
     assert_eq!(other, [(1, "Fictional", "Somebody else")]);
     // the backup's cycle records of it go, as tracking is nobody's
     assert_eq!(done.facts.cycle, [1]);
+    // and are said to be owed, as the last write left the note
+    assert_eq!(done.owed.cycle_restored, Noted::Profiles(vec![1]));
     // and what the receiver keeps for today's is to be set aside
     let said = case.handed()?;
     assert!(said.contains("\"other\": [\"1\"]"), "{said}");
@@ -1092,7 +1094,7 @@ fn a_copy_of_todays_database_left_by_a_stop_is_cleared() -> Done {
         fs::write(aside.join(name), b"made-up")?;
     }
     let lock = lock::take(&data).map_err(StoreError::from)?;
-    tidy_locked(&lock, &Folder::new(&data), None)?;
+    let _done = tidy_locked(&lock, &Folder::new(&data), None)?;
     assert!(!aside.exists());
     Ok(())
 }
@@ -1502,7 +1504,7 @@ fn the_slots_to_delete_are_both_databases_on_the_way_back() -> Done {
     case.updating()?;
     // which made today's database the backup's again
     case.today(&deleted(&["2", "9"]))?;
-    case.restore(How::Rollback)?;
+    let _done = case.restore(How::Rollback)?;
     let db = rusqlite::Connection::open(case.root.join("data/sanguity.db"))?;
     assert_eq!(asked_to_delete(&db)?, "8,9");
     Ok(())
@@ -1556,7 +1558,7 @@ fn a_number_past_what_is_counted_to_is_refused() -> Done {
     // the last one counted to is let be
     let case = Case::new("high_at_the_end")?;
     case.today("UPDATE sqlite_sequence SET seq = 9007199254740992 WHERE name = 'users'")?;
-    case.run()?;
+    let _done = case.run()?;
     Ok(())
 }
 
@@ -1582,12 +1584,12 @@ fn a_flag_of_the_backups_that_is_neither_is_said_to_be_the_backups() -> Done {
     let case = Case::new("flag_backup_kept")?;
     case.backup_changed(bad)?;
     case.today("UPDATE users SET disabled = 0")?;
-    case.run()?;
+    let _done = case.run()?;
     // a session is ended, whatever it holds
     let case = Case::new("flag_backup_session")?;
     case.backup_changed("UPDATE sessions SET idp_mfa = 7")?;
     case.no_database()?;
-    case.run()?;
+    let _done = case.run()?;
     Ok(())
 }
 
@@ -1717,7 +1719,7 @@ fn a_slot_another_profile_reads_or_holds_is_not_set_aside() -> Done {
     case.today(&format!(
         "{other}; UPDATE profiles SET watch_file = '/made-up/profiles/1/daily.json' WHERE id = 2"
     ))?;
-    case.run()?;
+    let _done = case.run()?;
     assert!(
         case.handed()?.contains("\"other\": []"),
         "{}",
@@ -1728,7 +1730,7 @@ fn a_slot_another_profile_reads_or_holds_is_not_set_aside() -> Done {
     case.today(&format!(
         "{other}; INSERT INTO settings(key, profile_id, sealed, changed) VALUES('_watch.receiver', 2, '{secret}', 1)"
     ))?;
-    case.run()?;
+    let _done = case.run()?;
     assert!(
         case.handed()?.contains("\"other\": []"),
         "{}",
@@ -2034,7 +2036,7 @@ fn the_receivers_slot_is_set_aside_past_a_profile_with_its_own_file() -> Done {
         &format!("UPDATE profiles SET watch_file = '{RECEIVERS}' WHERE id = 2"),
     )?;
     case.today(OTHER_UID)?;
-    case.run()?;
+    let _done = case.run()?;
     assert!(
         case.handed()?.contains("\"aside\": [\"\"]"),
         "{}",
@@ -2047,7 +2049,7 @@ fn the_receivers_slot_is_set_aside_past_a_profile_with_its_own_file() -> Done {
 fn a_profile_with_its_own_file_has_its_own_slot_set_aside() -> Done {
     let case = own_file("own_alone", "SELECT 1")?;
     case.today("UPDATE profiles SET uid = 'ffffffffffffffffffffffffffffffff' WHERE id = 1")?;
-    case.run()?;
+    let _done = case.run()?;
     assert!(
         case.handed()?.contains("\"aside\": [\"1\"]"),
         "{}",
@@ -2167,11 +2169,11 @@ fn a_backups_numbers_are_taken_below_2_to_the_52_only() -> Done {
         let case = Case::new(&format!("{test}_last"))?;
         case.backup_changed(&fine)?;
         case.no_database()?;
-        case.run()?;
+        let _done = case.run()?;
         // today's go on past it
         let case = Case::new(&format!("{test}_today"))?;
         case.today(&sql)?;
-        case.run()?;
+        let _done = case.run()?;
     }
     Ok(())
 }
