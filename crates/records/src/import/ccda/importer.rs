@@ -49,11 +49,11 @@ pub const IMPORTER: Importer = Importer {
     kinds: None,
 };
 
-/// The start of a file
-fn head(file: &dyn Open) -> Result<Vec<u8>, OpenError> {
+/// The first `most` bytes of a file
+pub(in crate::import) fn head(file: &dyn Open, most: u64) -> Result<Vec<u8>, OpenError> {
     let mut head = Vec::new();
     let opened = file.open()?;
-    match opened.take(HEAD_BYTES).read_to_end(&mut head) {
+    match opened.take(most).read_to_end(&mut head) {
         Ok(_) => Ok(head),
         Err(_) => Err(OpenError::Unreadable),
     }
@@ -71,7 +71,7 @@ fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
         if !may_be && name.contains('.') {
             continue;
         }
-        let head = match head(file) {
+        let head = match head(file, HEAD_BYTES) {
             Ok(head) => head,
             Err(OpenError::Missing) => Vec::new(),
             Err(_) if a.edition == Edition::Server => Vec::new(),
@@ -83,7 +83,7 @@ fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
 }
 
 /// A file whole, or as far as shows it is too large
-fn whole(file: &dyn Open) -> Result<Vec<u8>, Stop> {
+pub(in crate::import) fn whole(file: &dyn Open) -> Result<Vec<u8>, Stop> {
     let mut raw = Vec::new();
     let most = u64::try_from(MAX_BYTES)
         .unwrap_or(u64::MAX)
@@ -304,7 +304,7 @@ fn parse(files: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         if file.size() == Err(OpenError::Missing) {
             continue;
         }
-        let head = head(file).map_err(|_| Stop::Unreadable)?;
+        let head = head(file, HEAD_BYTES).map_err(|_| Stop::Unreadable)?;
         if score(&head) > 0.0 {
             picked.push((rel, file));
         }

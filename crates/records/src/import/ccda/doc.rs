@@ -21,7 +21,7 @@ const HL7: &str = "urn:hl7-org:v3";
 /// The attribute that says what type a value is
 pub(super) const XSI_TYPE: &str = "{http://www.w3.org/2001/XMLSchema-instance}type";
 /// A document larger than this is not read
-pub(super) const MAX_BYTES: usize = 25 * 1024 * 1024;
+pub(in crate::import) const MAX_BYTES: usize = 25 * 1024 * 1024;
 /// Nor one with more tags than this
 const MAX_TAGS: usize = 3_000_000;
 /// A header's elements, and what its tree may be estimated at

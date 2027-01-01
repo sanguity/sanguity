@@ -24,16 +24,17 @@ pub const IMPORTER: Importer = Importer {
     kinds: None,
 };
 
-/// 0.0 where the upload isn't this importer's
+/// How sure: both JSON files, and more with a C-CDA beside them, above a C-CDA's own importer
 fn detect(_files: &Files, _a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
     Ok(0.0)
 }
 
+/// What one export holds
 fn parse(_files: &Files, _a: &Ask, _b: &mut Budget) -> Result<Read, Stop> {
     Ok(Read::default())
 }
 
-/// The files parse reads
+/// The files parse reads: those of the one export it reads
 fn reads(_files: &Files, _a: &Ask, _b: &mut Budget) -> Result<Vec<Rel>, Stop> {
     Ok(Vec::new())
 }
