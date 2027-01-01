@@ -314,7 +314,7 @@ class Workflow(unittest.TestCase):
             self.assertEqual(st["if"], "${{ !cancelled() }}", st)
             self.assertNotIn("RECORDINGS", st["run"])   # neither committed nor uploaded
         self.assertIn('cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"', record["run"])
-        self.assertIn("for layer in rows steps charts; do", record["run"])
+        self.assertIn("for layer in rows steps charts raw; do", record["run"])
         self.assertIn('--code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case \'[bdt]*\'', record["run"])
         self.assertIn('--layer "$layer" --whole', record["run"])
         self.assertIn("for case in big demo demo@America/New_York demo@Pacific/Auckland together; do", record["run"])
