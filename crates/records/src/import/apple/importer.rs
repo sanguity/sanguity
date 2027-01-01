@@ -52,7 +52,7 @@ fn holds(o: &Object, key: &str) -> bool {
 }
 
 fn parse(files: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
-    let export = export_file(files, true)?;
+    let export = export_file(files, true, &mut |_| Ok(()))?;
     let Some((export, file)) = export.and_then(|rel| {
         let file = files.get(&rel)?;
         Some((rel, file))

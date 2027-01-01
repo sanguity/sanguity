@@ -8,6 +8,7 @@ use pycompat::text::{first, is_space};
 use super::OwnRefusal;
 use super::read::{self, Root, Upload};
 use crate::Edition;
+use crate::import::check::check_export;
 use crate::import::kinds::wrong;
 use crate::import::people::Person;
 use crate::import::shared::normpath;
@@ -726,8 +727,10 @@ fn parse(files: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         )));
     }
 
-    b.cells(walk)?;
-    let problems = crate::import::check::problems(&data, a.edition, walk, b)?;
+    let problems: Vec<String> = check_export(&data, walk, a.edition, b)?
+        .iter()
+        .map(|p| p.said().to_owned())
+        .collect();
     if !problems.is_empty() {
         return Err(refused(OwnRefusal::Unfit { problems }));
     }

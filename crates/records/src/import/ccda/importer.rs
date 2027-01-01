@@ -60,7 +60,7 @@ pub(in crate::import) fn head(file: &dyn Open, most: u64) -> Result<Vec<u8>, Ope
 }
 
 /// How sure we are that the upload holds a C-CDA, by the start of each file that may be one
-fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
+fn detect(files: &Files, a: &Ask, b: &mut Budget) -> Result<f64, Stop> {
     let mut best = 0.0_f64;
     for (rel, file) in files.iter() {
         let name = rel.rsplit('/').next().unwrap_or(rel);
@@ -77,6 +77,7 @@ fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
             Err(_) if a.edition == Edition::Server => Vec::new(),
             Err(_) => return Err(Stop::Unreadable),
         };
+        b.cells(1 + head.len() / 64)?;
         best = best.max(score(&head));
     }
     Ok(best)

@@ -71,12 +71,13 @@ pub fn first_export<'a>(
     files: &'a Files,
     edition: Edition,
     is_export: fn(&str) -> bool,
-    _b: &mut Budget,
+    b: &mut Budget,
 ) -> Result<Option<(&'a Rel, String)>, Stop> {
     for (rel, file) in json_candidates(files) {
         let Some(head) = head(file, edition)? else {
             break;
         };
+        b.cells(1 + head.len() / 64)?;
         if is_export(&head) {
             return Ok(Some((rel, head)));
         }

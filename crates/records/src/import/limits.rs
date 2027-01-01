@@ -233,6 +233,26 @@ impl Budget {
         take(&mut self.rows, 1, self.limits.rows)
     }
 
+    /// Counts the cells `work` looked at, done with a budget of its own, and `more` beside them
+    pub(crate) fn charge(&mut self, work: &Budget, more: usize) -> Result<(), Stop> {
+        let more = u64::try_from(more).unwrap_or(u64::MAX);
+        let spent = work
+            .cells_before
+            .saturating_add(work.cells)
+            .saturating_add(more);
+        let upload = self.limits.cells.saturating_mul(UPLOAD_FILES);
+        if self
+            .cells_before
+            .saturating_add(self.cells)
+            .saturating_add(spent)
+            > upload
+        {
+            return Err(Refusal::OverLimit.into());
+        }
+        self.cells_before = self.cells_before.saturating_add(spent);
+        Ok(())
+    }
+
     /// Memory taken, until released
     pub fn hold(&mut self, bytes: usize) -> Result<(), Stop> {
         let most = self.limits.total_bytes.saturating_sub(self.answer);

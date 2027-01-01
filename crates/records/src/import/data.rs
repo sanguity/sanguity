@@ -49,7 +49,36 @@ pub enum Node<'a> {
     Map(Entries<'a>),
 }
 
-impl Node<'_> {
+impl<'a> Node<'a> {
+    /// The entries of a part that is an object, each made as it is walked; none of anything else
+    pub(in crate::import) fn entries(self) -> Entries<'a> {
+        match self {
+            Node::Map(entries) => entries,
+            Node::Value(Cow::Borrowed(Value::Object(map))) => Box::new(
+                map.iter()
+                    .map(|(k, v)| (Cow::Borrowed(k.as_str()), Node::Value(Cow::Borrowed(v)))),
+            ),
+            _ => Box::new(std::iter::empty()),
+        }
+    }
+
+    /// `each` of the items of a part that is a list, each made as it is walked; of anything else none
+    pub(in crate::import) fn each_item(self, mut each: impl FnMut(Node<'a>)) {
+        match self {
+            Node::List(items) => items.for_each(each),
+            Node::Value(Cow::Borrowed(Value::Array(items))) => {
+                let items = items.iter().map(|v| Node::Value(Cow::Borrowed(v)));
+                items.for_each(each);
+            }
+            Node::Value(Cow::Owned(Value::Array(items))) => {
+                for item in items {
+                    each(Node::Value(Cow::Owned(item)));
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// The whole part as one value. It takes several times the memory of what it is made of.
     pub fn into_value(self) -> Value {
         match self {

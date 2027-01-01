@@ -45,7 +45,7 @@ pub const IMPORTER: Importer = Importer {
 };
 
 /// How sure: both JSON files, and more with a C-CDA beside them, above a C-CDA's own importer
-fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
+fn detect(files: &Files, a: &Ask, b: &mut Budget) -> Result<f64, Stop> {
     let roots = Roots::of(files);
     let Some(root) = roots.first() else {
         return Ok(0.0);
@@ -59,6 +59,7 @@ fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
         Err(_) if a.edition == Edition::Server => Vec::new(),
         Err(_) => return Err(Stop::Unreadable),
     };
+    b.cells(1 + head.len() / 64)?;
     // a byte order mark before the brace is no space
     if !String::from_utf8_lossy(&head)
         .trim_start_matches(pycompat::text::is_space)
