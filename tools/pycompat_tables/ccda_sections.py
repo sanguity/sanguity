@@ -365,11 +365,15 @@ def coded_apart():
                 '<value displayName="Asthma"/></observation></entryRelationship></act></entry>')
     blank = ('<entry><organizer><component><observation><value displayName="Asthma"/></observation></component>'
              '<component><observation><value code="  "/></observation></component></organizer></entry>')
+    # a relative with no id is keyed by the conditions' codes and names as the entry lists them
+    spaced = "".join(f"<component><observation><value{attrs(code=code, displayName=name)}/></observation></component>"
+                     for code, name in ((" ", "Asthma  attack"), ("  z9 ", "Gout"), ("b1", "Anaemia"), ("c 2", "  ")))
     return [whole(listed(code, body)) for code, body in [
         ("10160-0", taken.format(consumable.format(named + coded))),
         ("10160-0", taken.format(consumable.format(named) + consumable.format(coded))),
         ("11450-4", lettered),
         ("10157-6", blank),
+        ("10157-6", f"<entry><organizer>{spaced}</organizer></entry>"),
     ]]
 
 

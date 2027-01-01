@@ -289,7 +289,7 @@ fn table_matches() {
         n += 1;
         assert_eq!(got, wanted, "line {n}: {name}");
     }
-    assert_eq!(n, 244);
+    assert_eq!(n, 246);
 }
 
 /// The three recorded summaries, their whole answers
