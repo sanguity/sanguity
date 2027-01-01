@@ -58,6 +58,16 @@ pub enum PaymentsRefusal {
     NoneRead { said: Vec<String> },
     /// A QIF upload's own
     Qif(QifRefusal),
+    /// The upload has no Firefly III transactions export
+    NoFirefly,
+    /// The upload has more transactions than are read, and passes that number in this file
+    FireflyTooMany { rel: Rel },
+    /// A row of a Firefly III export that can't be read, by the line it fails on, from 1
+    FireflyBroken {
+        rel: Rel,
+        line: usize,
+        words: String,
+    },
 }
 
 impl PaymentsRefusal {
@@ -107,6 +117,9 @@ impl PaymentsRefusal {
                 out
             }
             PaymentsRefusal::Qif(own) => own.said(),
+            PaymentsRefusal::NoFirefly
+            | PaymentsRefusal::FireflyTooMany { .. }
+            | PaymentsRefusal::FireflyBroken { .. } => String::new(),
         }
     }
 
@@ -118,6 +131,9 @@ impl PaymentsRefusal {
             PaymentsRefusal::ColumnNotInFile { .. } => "ColumnNotInFile",
             PaymentsRefusal::NoneRead { .. } => "NoneRead",
             PaymentsRefusal::Qif(own) => own.name(),
+            PaymentsRefusal::NoFirefly => "NoFirefly",
+            PaymentsRefusal::FireflyTooMany { .. } => "FireflyTooMany",
+            PaymentsRefusal::FireflyBroken { .. } => "FireflyBroken",
         }
     }
 }
