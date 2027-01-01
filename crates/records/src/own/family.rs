@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 
 use super::journal::{Copies, body_of, int, stamp};
 use crate::calc::units::{text_of, truthy};
-use crate::error::LogicError;
+use crate::error::{Limit, LogicError};
 use crate::snapshot::records::{Imported, Map};
 use crate::snapshot::rows::Rows;
 
@@ -414,6 +414,10 @@ pub fn assembled(
     rows: &Rows,
     rev: &dyn Fn(i64) -> String,
 ) -> Result<Family, LogicError> {
+    // what the records brought couldn't be made: the person's own entries alone aren't the history
+    if imported.says_left_out("familyHistory") {
+        return Err(LogicError::TooMuch(Limit::Copies));
+    }
     with_entries(imported.rest.get("familyHistory"), &listing(rows, rev))
 }
 

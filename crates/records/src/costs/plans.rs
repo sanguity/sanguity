@@ -150,6 +150,61 @@ pub fn kept_bills(rows: &Rows, rev: &Rev) -> Vec<Map> {
         .collect()
 }
 
+/// The record a bill's file is: a document or a letter its key finds
+fn bill_file(
+    events: &IndexMap<i64, &Event>,
+    by_key: &BTreeMap<String, i64>,
+    bill: &Map,
+) -> Option<i64> {
+    let Some(Value::Str(key)) = bill.get("file") else {
+        return None;
+    };
+    let id = by_key.get(key).filter(|_| !key.is_empty()).copied()?;
+    let kind = events.get(&id).map(|e| &*e.kind);
+    matches!(kind, Some("document" | "letter")).then_some(id)
+}
+
+/// What stands for `data["oop"]` while it can't be worked out, for what asks only whether a plan year, a bill or a
+/// receipt is there: the typed ones, each bill's file and each payment's receipt as the record they are
+pub(crate) fn unworked(records: &Records, rows: &Rows, rev: &Rev) -> Map {
+    let events = events(records);
+    let mut by_key: BTreeMap<String, i64> = BTreeMap::new();
+    for (&id, event) in &events {
+        for key in marked_keys(event) {
+            by_key.entry(key).or_insert(id);
+        }
+    }
+    let listed = |rows: Vec<Map>| Value::Array(rows.into_iter().map(Value::Object).collect());
+    let mut bills = kept_bills(rows, rev);
+    for bill in &mut bills {
+        let file = bill_file(&events, &by_key, bill);
+        bill.insert("file", optional(file));
+    }
+    let payments = match records.rest.get("outOfPocket") {
+        Some(Value::Object(held)) => match held.get("payments") {
+            Some(Value::Array(payments)) => payments.as_slice(),
+            _ => &[],
+        },
+        _ => &[],
+    };
+    let receipts = payments.iter().filter_map(|payment| {
+        let Value::Object(payment) = payment else {
+            return None;
+        };
+        let Some(Value::Str(key)) = payment.get("receipt") else {
+            return None;
+        };
+        let mut out = Map::new();
+        out.insert("receipt", int(*by_key.get(key)?));
+        Some(out)
+    });
+    let mut out = Map::new();
+    out.insert("plans", listed(kept(rows, rev)));
+    out.insert("bills", listed(bills));
+    out.insert("payments", listed(receipts.collect()));
+    out
+}
+
 // ---------------------------------------------------------------- the years
 
 struct Year<'a> {
@@ -570,14 +625,7 @@ pub fn bills(records: &Records, kept: &[Map], work: &mut Work) -> Result<Vec<Bil
         ] {
             head.insert(key, work.copied(b.get(key))?);
         }
-        let file = match b.get("file") {
-            Some(Value::Str(key)) if !key.is_empty() => by_key.get(key),
-            _ => None,
-        };
-        let file = file.copied().filter(|id| {
-            let kind = events.get(id).map(|e| &*e.kind);
-            matches!(kind, Some("document" | "letter"))
-        });
+        let file = bill_file(&events, &by_key, b);
         let claim = match b.get("claim") {
             Some(Value::Str(key)) if !key.is_empty() => claim_keys.get(key).copied(),
             _ => None,

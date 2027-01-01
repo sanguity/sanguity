@@ -1,18 +1,170 @@
 //! Reminder schedules
 
-use pycompat::json::Value;
+use std::sync::OnceLock;
+
+use pycompat::json::{Int, Value};
+use pycompat::re::{Flags, Regex};
 
 use crate::Edition;
-use crate::error::LogicError;
+use crate::calc::units::truthy;
+use crate::error::{LogicError, Table};
+use crate::own::journal::stamp;
+use crate::snapshot::records::Map;
 use crate::snapshot::rows::MedReminderRow;
+
+const DAYS: [&str; 7] = ["mo", "tu", "we", "th", "fr", "sa", "su"];
+
+/// What a line keeps of being set or turned on
+const KNOWN: [&str; 2] = ["resumed", "answered"];
 
 /// The profile's schedule lines, oldest first, as `med_reminders.listing` has them. `rev` gives a row's version by its
 /// number. A line whose body is no object is left out on the phone, and an error elsewhere; the phone leaves out any
 /// line no form would have saved.
 pub fn listing(
-    _rows: &[MedReminderRow],
-    _rev: &dyn Fn(i64) -> String,
-    _edition: Edition,
+    rows: &[MedReminderRow],
+    rev: &dyn Fn(i64) -> String,
+    edition: Edition,
 ) -> Result<Vec<Value>, LogicError> {
-    Ok(Vec::new())
+    let phone = edition == Edition::Phone;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        match line(row, rev, phone).filter(|line| !phone || fits(line)) {
+            Some(line) => out.push(Value::Object(line)),
+            None if phone => {}
+            None => return Err(LogicError::Unreadable(Table("med_reminders"))),
+        }
+    }
+    Ok(out)
+}
+
+fn int(n: i64) -> Value {
+    Value::Int(Int::Small(n))
+}
+
+/// A row as listed, where its body is one
+fn line(row: &MedReminderRow, rev: &dyn Fn(i64) -> String, phone: bool) -> Option<Map> {
+    let Value::Object(body) = &row.body else {
+        return None;
+    };
+    let held = |key: &str| body.get(key).filter(|v| truthy(Some(v))).cloned();
+    let of = |key: &str| body.get(key).cloned().unwrap_or(Value::Null);
+    let text = |key: &str| held(key).unwrap_or_else(|| Value::Str(String::new()));
+    let times = match held("times") {
+        Some(Value::Array(times)) => times,
+        Some(_) if phone => return None,
+        // times that are no list are none, so that one such line doesn't refuse the others
+        Some(_) | None => Vec::new(),
+    };
+    let amounts = match body.get("amounts") {
+        Some(Value::Array(amounts)) if amounts.len() == times.len() => amounts.clone(),
+        _ => times
+            .iter()
+            .map(|_| {
+                let mut none = Map::new();
+                none.insert("amount", Value::Null);
+                none.insert("unit", Value::Str(String::new()));
+                Value::Object(none)
+            })
+            .collect(),
+    };
+    let days = held("days")
+        .unwrap_or_else(|| Value::Array(DAYS.iter().map(|&d| Value::Str(d.to_owned())).collect()));
+    let mut line = Map::new();
+    line.insert("id", int(row.id));
+    line.insert("med", of("med"));
+    line.insert("name", text("name"));
+    line.insert("times", Value::Array(times));
+    line.insert("amounts", Value::Array(amounts));
+    line.insert("days", days);
+    line.insert("from", of("from"));
+    line.insert("until", of("until"));
+    line.insert("tz", text("tz"));
+    line.insert(
+        "asneeded",
+        Value::Bool(body.get("asneeded").is_some_and(|v| truthy(Some(v)))),
+    );
+    line.insert("dose", held("dose").unwrap_or(Value::Null));
+    for key in KNOWN {
+        if let Some(value) = held(key) {
+            line.insert(key, value);
+        }
+    }
+    line.insert("on", Value::Bool(row.remind != 0));
+    line.insert("paused", Value::Bool(row.paused != 0));
+    let changed_by = row.changed_name.as_deref();
+    stamp(
+        &mut line,
+        &row.created_name,
+        row.created,
+        row.changed,
+        changed_by,
+    );
+    line.insert("rev", Value::Str(rev(row.id)));
+    // who a file says made it is the file's word
+    if phone && row.created_by.is_none() {
+        line.insert("filed", Value::Bool(true));
+    }
+    Some(line)
+}
+
+fn whole(value: &Value, pattern: &'static str, cell: &OnceLock<Option<Regex>>) -> bool {
+    let regex = cell.get_or_init(|| {
+        Regex::new(pattern, Flags::default()).ok() // weakened: None is passed on, and no line then fits
+    });
+    let (Value::Str(text), Some(regex)) = (value, regex) else {
+        return false;
+    };
+    matches!(regex.fullmatch(text), Ok(Some(_)))
+}
+
+fn time(value: &Value) -> bool {
+    static TIME: OnceLock<Option<Regex>> = OnceLock::new();
+    whole(value, r"([01]\d|2[0-3]):([0-5]\d)", &TIME)
+}
+
+fn day(value: &Value) -> bool {
+    static DAY: OnceLock<Option<Regex>> = OnceLock::new();
+    whole(value, r"\d{4}-\d{2}-\d{2}", &DAY)
+}
+
+/// None, or an object with no amount or a finite number, and a unit that is a text or nothing
+fn amount(value: &Value) -> bool {
+    let Value::Object(held) = value else {
+        return matches!(value, Value::Null);
+    };
+    let number = match held.get("amount") {
+        None | Some(Value::Null | Value::Bool(_) | Value::Int(Int::Small(_))) => true,
+        Some(Value::Int(Int::Big(digits))) => digits.parse::<f64>().is_ok_and(f64::is_finite),
+        Some(Value::Float(n)) => n.is_finite(),
+        Some(_) => false,
+    };
+    let unit = held.get("unit").filter(|u| truthy(Some(u)));
+    number && unit.is_none_or(|unit| matches!(unit, Value::Str(_)))
+}
+
+/// Whether a listed line is one a form here would have saved, as damaged data may hold one that isn't. A day there
+/// isn't, as 2031-02-30, is let through: it is read by its text.
+fn fits(line: &Map) -> bool {
+    let text = |key: &str| matches!(line.get(key), Some(Value::Str(_)));
+    let list = |key: &str| match line.get(key) {
+        Some(Value::Array(items)) => Some(items),
+        _ => None,
+    };
+    let (Some(times), Some(amounts), Some(days)) = (list("times"), list("amounts"), list("days"))
+    else {
+        return false;
+    };
+    let asneeded = line.get("asneeded") == Some(&Value::Bool(true));
+    let until = line.get("until").filter(|u| truthy(Some(u)));
+    text("med")
+        && text("name")
+        && text("tz")
+        && (asneeded || !times.is_empty())
+        && times.iter().all(time)
+        && days
+            .iter()
+            .all(|d| matches!(d, Value::Str(d) if DAYS.contains(&d.as_str())))
+        && line.get("from").is_some_and(day)
+        && until.is_none_or(day)
+        && amounts.iter().chain(line.get("dose")).all(amount)
 }

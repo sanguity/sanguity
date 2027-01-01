@@ -342,8 +342,11 @@ impl Records {
     }
 
     /// Whether "tooMuch" names this part: it couldn't be made, so its absence says nothing of the profile
-    pub fn says_left_out(&self, _part: &str) -> bool {
-        false
+    pub fn says_left_out(&self, part: &str) -> bool {
+        let Some(Value::Array(said)) = self.rest.get("tooMuch") else {
+            return false;
+        };
+        said.iter().any(|v| matches!(v, Value::Str(v) if v == part))
     }
 
     /// Take away the events with these ids, and their details

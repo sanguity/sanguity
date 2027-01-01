@@ -12,6 +12,7 @@ use super::claims::{said, said_or_empty, truthy};
 use super::plans::{Rev, events, id_of, int, optional, text};
 use crate::base::identity::marked_keys;
 use crate::error::Table;
+use crate::own::journal::stamp;
 use crate::snapshot::records::{Map, Records};
 use crate::snapshot::rows::ClaimAppealRow;
 
@@ -466,8 +467,29 @@ pub fn annotate(records: &mut Records, rows: &[ClaimAppealRow], costed: &BTreeSe
 }
 
 /// The appeals as kept, for an export of the records as imported: never who chose their words for a feed
-pub fn for_export(_rows: &[ClaimAppealRow]) -> Vec<Value> {
-    Vec::new()
+pub fn for_export(rows: &[ClaimAppealRow]) -> Vec<Value> {
+    let int = |n: i64| Value::Int(Int::Small(n));
+    let one = |row: &ClaimAppealRow| {
+        let mut out = Map::new();
+        out.insert("id", int(row.id));
+        if let Value::Object(body) = &row.body {
+            for (key, value) in body {
+                if key.as_str() != "show_for" {
+                    out.insert(key.as_str().to_owned(), value.clone());
+                }
+            }
+        }
+        let changed_by = row.changed_name.as_deref();
+        stamp(
+            &mut out,
+            &row.created_name,
+            row.created,
+            row.changed,
+            changed_by,
+        );
+        Value::Object(out)
+    };
+    rows.iter().map(one).collect()
 }
 
 /// The rows of a list by their id
