@@ -25,10 +25,45 @@ pub enum AppleRefusal {
 impl AppleRefusal {
     /// The sentence a person reads
     pub fn said(&self, _e: Edition) -> String {
-        String::new()
+        match self {
+            AppleRefusal::NoExport => "No export.xml found. In the Health app, tap your picture, then Export All Health \
+                                       Data, and upload the zip it makes (or the export.xml inside it)."
+                .to_owned(),
+            AppleRefusal::NotUtf8 => "This export.xml isn't UTF-8 text, so it isn't an Apple Health export as the \
+                                      iPhone writes it."
+                .to_owned(),
+            AppleRefusal::OtherEncoding => "This export.xml declares a text encoding other than UTF-8, which Apple \
+                                            Health never writes."
+                .to_owned(),
+            AppleRefusal::Entities => "This export.xml declares XML entities, which Apple Health exports never do; it \
+                                       was refused rather than expanded."
+                .to_owned(),
+            AppleRefusal::NotWellFormed { words } => format!(
+                "export.xml isn't well-formed XML ({words}). The export may be cut short; try exporting again from \
+                 the Health app."
+            ),
+            AppleRefusal::NotHealthData => {
+                "This file isn't an Apple Health export: its root element isn't <HealthData>.".to_owned()
+            }
+            AppleRefusal::TooDeep => {
+                "This export.xml is nested more than 1000 levels deep, so it wasn't read.".to_owned()
+            }
+            AppleRefusal::TooLong => "This export.xml holds a tag or a line far longer than Apple Health writes, so \
+                                      it wasn't read."
+                .to_owned(),
+        }
     }
 
     pub fn name(&self) -> &'static str {
-        ""
+        match self {
+            AppleRefusal::NoExport => "NoExport",
+            AppleRefusal::NotUtf8 => "NotUtf8",
+            AppleRefusal::OtherEncoding => "OtherEncoding",
+            AppleRefusal::Entities => "Entities",
+            AppleRefusal::NotWellFormed { .. } => "NotWellFormed",
+            AppleRefusal::NotHealthData => "NotHealthData",
+            AppleRefusal::TooDeep => "TooDeep",
+            AppleRefusal::TooLong => "TooLong",
+        }
     }
 }

@@ -190,7 +190,7 @@ impl Records {
     }
 
     pub(crate) fn into_list(self) -> Vec<Value> {
-        Vec::new()
+        self.0
     }
 
     pub fn is_empty(&self) -> bool {
@@ -235,8 +235,13 @@ fn spells(listed: &str, plain: &str) -> bool {
 }
 
 /// Whether the records of a HealthKit type are never spoken of
-pub(crate) fn never_spoken_of(_kind: &str) -> bool {
-    false
+pub(crate) fn never_spoken_of(kind: &str) -> bool {
+    let kind = lower(kind);
+    HAE.iter().any(|(listed, _)| *listed == kind)
+        || HAE_NEVER.contains(&kind.as_str())
+        || kind
+            .strip_prefix("hkcategorytypeidentifier")
+            .is_some_and(|rest| REPRODUCTIVE.iter().any(|n| spells(n, rest)))
 }
 
 /// Whether what has this plain name is taken out of an upload
