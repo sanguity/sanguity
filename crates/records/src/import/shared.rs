@@ -277,3 +277,28 @@ pub fn under<'a>(
     }
     out
 }
+
+/// `posixpath.normpath` of a path that doesn't start with "/"
+pub(crate) fn normpath(path: &str) -> String {
+    // built in place: a list of the parts would take several times what the path does
+    let mut out = String::with_capacity(path.len());
+    for part in path.split('/') {
+        let last = out.rfind('/').map_or(0, |at| at + 1);
+        match part {
+            "" | "." => {}
+            ".." if !out.is_empty() && out.get(last..) != Some("..") => {
+                out.truncate(last.saturating_sub(1));
+            }
+            part => {
+                if !out.is_empty() {
+                    out.push('/');
+                }
+                out.push_str(part);
+            }
+        }
+    }
+    if out.is_empty() {
+        out.push('.');
+    }
+    out
+}

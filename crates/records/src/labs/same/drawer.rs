@@ -1,7 +1,7 @@
 //! The result rows of the lab events, and which of them shows a result: each in its lab event's import and day, or
 //! those of the one merged into it that it came in, found by its value and then its name, or its unit
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::rc::Rc;
 
 use indexmap::IndexMap;
@@ -91,28 +91,33 @@ impl Day<'_> {
         out
     }
 
+    /// The index a lookup by this asks, made at the first such lookup, and what it is asked for in it
+    fn index_for<'b>(&mut self, by: &'b By, names: &LabNames) -> (Option<Rc<Index>>, &'b String) {
+        match by {
+            By::Name(said) => {
+                if self.names.is_none() {
+                    let built = self.index(0, |x| {
+                        let x = strip(x);
+                        lower(names.canonical(x, "").unwrap_or(x))
+                    });
+                    self.names = Some(Rc::new(built));
+                }
+                (self.names.clone(), said)
+            }
+            By::Unit(rule, said) => {
+                if !self.units.contains_key(rule) {
+                    let built = self.index(2, |x| unit_for(rule.unwrap_or_default(), x));
+                    self.units.insert(*rule, Rc::new(built));
+                }
+                (self.units.get(rule).cloned(), said)
+            }
+        }
+    }
+
     fn of(&mut self, wanted: Vec<(Said, By)>, names: &LabNames) -> Found {
         let mut one = None;
         for (value, by) in &wanted {
-            let (index, said) = match by {
-                By::Name(said) => {
-                    if self.names.is_none() {
-                        let built = self.index(0, |x| {
-                            let x = strip(x);
-                            lower(names.canonical(x, "").unwrap_or(x))
-                        });
-                        self.names = Some(Rc::new(built));
-                    }
-                    (self.names.clone(), said)
-                }
-                By::Unit(rule, said) => {
-                    if !self.units.contains_key(rule) {
-                        let built = self.index(2, |x| unit_for(rule.unwrap_or_default(), x));
-                        self.units.insert(*rule, Rc::new(built));
-                    }
-                    (self.units.get(rule).cloned(), said)
-                }
-            };
+            let (index, said) = self.index_for(by, names);
             let rows = index
                 .as_ref()
                 .and_then(|i| i.get(&(value.clone(), said.clone())));
@@ -129,6 +134,27 @@ impl Day<'_> {
             None => Found::None,
         }
     }
+
+    /// Every row a lookup finds, in the rows' order
+    fn every(&mut self, wanted: Vec<(Said, By)>, names: &LabNames) -> Vec<Place> {
+        let mut found = BTreeSet::new();
+        for (value, by) in &wanted {
+            let (index, said) = self.index_for(by, names);
+            let rows = index
+                .as_ref()
+                .and_then(|i| i.get(&(value.clone(), said.clone())));
+            found.extend(rows.into_iter().flatten().copied());
+        }
+        let places = found.into_iter().filter_map(|at| self.rows.get(at));
+        places.map(|&(place, _)| place).collect()
+    }
+}
+
+/// A day's rows, and what finds a result's among them: by its name, and by its unit alone
+struct Asked<'b, 'a> {
+    rows: &'b mut Day<'a>,
+    named: Vec<(Said, By)>,
+    alike: Vec<(Said, By)>,
 }
 
 /// The rows of a set of records, by import and day
@@ -197,14 +223,12 @@ impl<'a> Drawer<'a> {
         })
     }
 
-    /// The rows that may show a result of a series: those by its name, else those by its unit alone, each in its
-    /// import, on its day, with its value. The flag says which.
-    fn rows_of(&mut self, series: &Series, canon: &str, held: &Held<'_>) -> (bool, Found) {
+    /// The rows of a series' import on a result's day, and what finds those that may show it: by its name, and by
+    /// its unit alone
+    fn asked(&mut self, series: &Series, canon: &str, held: &Held<'_>) -> Option<Asked<'_, 'a>> {
         let imp = imp_of(series.rest.get("imp"));
         let names = self.names;
-        let Some(rows) = self.days.get_mut(&(imp, day(&held.t))) else {
-            return (false, Found::None);
-        };
+        let rows = self.days.get_mut(&(imp, day(&held.t)))?;
         let mut values = vec![Said::Text(strip(&held.reported()).to_owned())];
         values.extend(held.value().map(Said::Number));
         let name = lower(strip(&units::test_of(series)));
@@ -214,28 +238,56 @@ impl<'a> Drawer<'a> {
             Some(lower(canon)),
             names.specimen_base(canon).map(lower),
         ];
-        let wanted: Vec<(Said, By)> = values
+        let named: Vec<(Said, By)> = values
             .iter()
             .flat_map(|v| {
                 let called = called.iter().flatten();
                 called.map(|name| (v.clone(), By::Name(name.clone())))
             })
             .collect();
-        let named = rows.of(wanted, names);
-        if !matches!(named, Found::None) {
-            return (true, named);
-        }
         let rule = units::unit_rule(canon);
         let unit = match &series.unit {
             Some(unit) => unit.to_string(),
             None => text_of(series.rest.get("unit")),
         };
         let unit = unit_for(rule.unwrap_or_default(), &unit);
-        let wanted = values
+        let alike = values
             .into_iter()
             .map(|v| (v, By::Unit(rule, unit.clone())))
             .collect();
-        (false, rows.of(wanted, names))
+        Some(Asked { rows, named, alike })
+    }
+
+    /// The rows that may show a result of a series: those by its name, else those by its unit alone, each in its
+    /// import, on its day, with its value. The flag says which.
+    fn rows_of(&mut self, series: &Series, canon: &str, held: &Held<'_>) -> (bool, Found) {
+        let names = self.names;
+        let Some(Asked { rows, named, alike }) = self.asked(series, canon, held) else {
+            return (false, Found::None);
+        };
+        let named = rows.of(named, names);
+        if !matches!(named, Found::None) {
+            return (true, named);
+        }
+        (false, rows.of(alike, names))
+    }
+
+    /// All of [`Self::rows_of`]: the rows by the result's name, else none and those by its unit alone
+    pub(crate) fn every_row_of(
+        &mut self,
+        series: &Series,
+        canon: &str,
+        held: &Held<'_>,
+    ) -> (Vec<Place>, Vec<Place>) {
+        let names = self.names;
+        let Some(Asked { rows, named, alike }) = self.asked(series, canon, held) else {
+            return (Vec::new(), Vec::new());
+        };
+        let named = rows.every(named, names);
+        if !named.is_empty() {
+            return (named, Vec::new());
+        }
+        (named, rows.every(alike, names))
     }
 
     /// The row showing a result, or none where it can't be told apart

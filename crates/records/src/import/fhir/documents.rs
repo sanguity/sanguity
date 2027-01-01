@@ -13,6 +13,7 @@ use super::parse::{
 };
 use super::value::{at, is_true, text_of};
 use crate::import::limits::RESULT_BYTES;
+use crate::import::shared::normpath;
 use crate::import::{Budget, Files, Stop, Warning};
 use crate::labs::row::block;
 
@@ -199,31 +200,6 @@ fn unquote(s: &str) -> String {
         }
     }
     out.push_str(&String::from_utf8_lossy(&run));
-    out
-}
-
-/// `posixpath.normpath` of a path that doesn't start with "/"
-fn normpath(path: &str) -> String {
-    // built in place: a list of the parts would take several times what the path does
-    let mut out = String::with_capacity(path.len());
-    for part in path.split('/') {
-        let last = out.rfind('/').map_or(0, |at| at + 1);
-        match part {
-            "" | "." => {}
-            ".." if !out.is_empty() && out.get(last..) != Some("..") => {
-                out.truncate(last.saturating_sub(1));
-            }
-            part => {
-                if !out.is_empty() {
-                    out.push('/');
-                }
-                out.push_str(part);
-            }
-        }
-    }
-    if out.is_empty() {
-        out.push('.');
-    }
     out
 }
 

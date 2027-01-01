@@ -235,14 +235,15 @@ impl fmt::Debug for AccountKey {
 }
 
 /// Holds what an export of Sanguity's own brings beside its records to the rules of each part: once, on the whole data
-/// object, as some rules are over several parts. It gives back the data as it is to be kept, or refuses the export whole.
+/// object, as some rules are over several parts. It makes the data, in place, what is to be kept, or refuses the export
+/// whole.
 ///
 /// It stands for two of 0.4.2's functions, neither of which needs a database. `export.check_parts` is given the data
 /// object and gives, for each part it knows (edits, journal, doses and the rest), a list of what that part's table keeps,
 /// with `prepLeft` counting what is left out; it refuses in words. The read only checks with it. `one_import.join` is
 /// given the same object and changes it in place: where lab days of one date came from more than one import they are made
 /// one, and what named the others (details, looks, links) names that one.
-pub type PartsCheck = fn(data: &Value, a: &Ask, b: &mut Budget) -> Result<Value, Stop>;
+pub type PartsCheck = fn(data: &mut Value, a: &Ask, b: &mut Budget) -> Result<(), Stop>;
 
 /// What an importer is told beside the files. The registry makes the picked importer's from the caller's.
 #[derive(Clone)]

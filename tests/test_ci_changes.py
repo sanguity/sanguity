@@ -1727,10 +1727,17 @@ class RustJobs(unittest.TestCase):
         self.assertEqual(runs["Link SQLite on Android"], 'cargo ndk -t "$TARGET" build --locked -p store --tests')
         self.assertEqual(runs["Link SQLite on iOS"], 'cargo build --locked -p store --tests --target "$TARGET"')
         self.assertEqual(runs["Tests on 32-bit ARM"], 'cargo-zigbuild test --locked ${{ matrix.tests }} --target "$TARGET"')
-        # three parts at once, and together every crate and every kind of test: what one runs is what the others leave out
+        # four parts at once, and together every crate and every kind of test: what one runs is what the others leave out
         arm = [(r["part"], r["tests"]) for r in job["strategy"]["matrix"]["include"] if r["target"].startswith("armv7")]
-        self.assertEqual(arm, [("store", "-p store"), ("importers", '--workspace --exclude store --test "i*"'),
+        self.assertEqual(arm, [("store", "-p store"), ("importers a-c", '--workspace --exclude store --test "import_[a-c]*"'),
+                               ("importers d-z", '--workspace --exclude store --test "import_[!a-c]*"'),
                                ("others", '--workspace --exclude store --lib --bins --examples --test "[!i]*"')])
+        named = [re.findall(r'--test "([^"]+)"', tests) for _, tests in arm]
+        crates = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crates")
+        files = [f[:-3] for c in sorted(os.listdir(crates)) if c != "store" and os.path.isdir(os.path.join(crates, c, "tests"))
+                 for f in os.listdir(os.path.join(crates, c, "tests")) if f.endswith(".rs")]
+        self.assertGreater(len(files), 90)
+        self.assertEqual([f for f in files if sum(fnmatch.fnmatchcase(f, g) for one in named for g in one) != 1], [])
         envs = {st.get("name"): st.get("env") for st in steps}
         for name in ("Build for iOS", "Link SQLite on iOS"):
             self.assertEqual(envs[name], {"IPHONEOS_DEPLOYMENT_TARGET": "15.0"}, name)

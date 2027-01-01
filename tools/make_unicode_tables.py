@@ -105,6 +105,9 @@ def text():
     out += [""] + table("TITLE", "(u32, &str)", "`title()` of every character where that isn't `upper()`",
                         (f'(0x{ord(c):04X}, "{escaped(c.title())}")' for c in characters() if c.title() != c.upper()))
     out += [""] + ranges("CASED_AT_ALL", "Cased, case-ignorable ones among them", where(cased_at_all))
+    for name, doc, category in (("OTHER_SYMBOL", "Category So", "So"), ("MODIFIER_SYMBOL", "Category Sk", "Sk"),
+                                ("ENCLOSING", "Category Me", "Me")):
+        out += [""] + ranges(name, doc, where(lambda c: unicodedata.category(c) == category))
     return "".join(line + "\n" for line in out)
 
 

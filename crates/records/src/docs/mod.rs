@@ -1,6 +1,7 @@
 //! Documents
 
 pub mod catalogue;
+pub mod held;
 pub mod links;
 pub mod list;
 pub mod rules;
