@@ -1917,6 +1917,77 @@ class Backups(unittest.TestCase):
         _, con = self.restore_into(os.path.join(TMP, "restored-17g"), made, today=True)
         self.assertEqual(con.execute("SELECT name FROM sqlite_master WHERE name LIKE 'sqlite_stat%'").fetchall(), [])
 
+    def test_13x_a_backup_lacking_a_key_the_start_would_stop_for(self):
+        """Values sealed with a key that isn't in the key file: where the app's start would stop on them (more than one
+        thing under it, or the pepper), check and restore refuse the backup; where it would start, they don't."""
+        with other_key():
+            lost = crypto.enc("made with a key since gone")
+
+        def sealed(*statements):
+            return lambda p: self.run_sql(p, *((s, (lost,)) for s in statements))
+        two = "UPDATE events SET body=? WHERE id IN (SELECT id FROM events ORDER BY id LIMIT 2)"
+        self.refused(self.with_database(sealed(two), "backups-13x-two"), "wouldn't start")
+        self.refused(self.with_database(sealed("UPDATE meta SET v=? WHERE k='pepper'"), "backups-13x-pepper"), "wouldn't start")
+        one = "UPDATE events SET body=? WHERE id IN (SELECT id FROM events ORDER BY id LIMIT 1)"
+        made = self.with_database(sealed(one), "backups-13x-one")
+        self.assertNotIn("wouldn't start", " ".join(backup.check(made)["problems"]))
+        said, _ = self.restore_into(os.path.join(TMP, "restored-13x"), made, today=True)
+        self.assertIn("Restored.", said)
+
+    def test_13xa_a_restore_asks_for_keys_of_what_it_puts_in_place(self):
+        """A restore judges the keys by the database it has made ready, today's access in it: values of the backup's that
+        today's replace don't count, and ones of today's that it keeps do."""
+        with other_key():
+            lost = crypto.enc("made with a key since gone")
+
+        replaced = self.with_database(lambda p: self.run_sql(p, ("UPDATE users SET totp_secret=?", (lost,))), "backups-13xa")
+        self.assertIn("wouldn't start", " ".join(backup.check(replaced)["problems"]))
+        said, _ = self.restore_into(os.path.join(TMP, "restored-13xa"), replaced, today=True)
+        self.assertIn("Restored.", said)
+        one = self.with_database(lambda p: self.run_sql(
+            p, ("UPDATE events SET body=? WHERE id=(SELECT MIN(id) FROM events)", (lost,))), "backups-13xa-one")
+        self.assertNotIn("wouldn't start", " ".join(backup.check(one)["problems"]))
+        folder = os.path.join(TMP, "restored-13xa-one")
+        with self.assertRaises(SystemExit) as cm:
+            self.restore_into(folder, one, today=True,
+                              change=lambda c: c.execute("UPDATE users SET totp_secret=?", (lost,)))
+        self.assertIn("wouldn't start", str(cm.exception.code))
+        self.assertIn("This restore would put in place", str(cm.exception.code))
+        self.assertIn("If that key is gone for good", str(cm.exception.code))
+        self.assertEqual([n for n in os.listdir(folder) if n.startswith("before-restore-")], [])
+
+    def test_12c_a_link_to_the_database_is_never_opened(self):
+        """A link or hard link to the live database among the files a backup takes: the backup doesn't open it."""
+        from server import server_settings as ss
+        folder = os.path.join(prof.profile_dir(self.pid), "linked")
+        os.makedirs(folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        os.symlink(config.DB_PATH, os.path.join(folder, "symbolic"))
+        os.link(config.DB_PATH, os.path.join(folder, "hard"))
+        os.link(config.DB_PATH, os.path.join(DATA, "linked-cert.pem"))
+        self.addCleanup(os.remove, os.path.join(DATA, "linked-cert.pem"))
+        with open(ss.path(), "rb") as f:
+            was = f.read()
+
+        def restored():
+            with open(ss.path(), "wb") as f:
+                f.write(was)
+        self.addCleanup(restored)
+        with open(ss.path(), "w") as f:
+            json.dump({"good": {"HTTPS_CERT": "linked-cert.pem"}}, f)
+        opened, real = [], open
+
+        def seen(path, *args, **kwargs):
+            if isinstance(path, str) and os.path.exists(path) and os.path.samefile(path, config.DB_PATH):
+                opened.append(path)
+            return real(path, *args, **kwargs)
+        with mock.patch("builtins.open", seen):
+            made = backup.create(os.path.join(TMP, "backups-12c"))
+        self.assertEqual(opened, [])
+        files = backup.verify(made)["files"]
+        self.assertEqual([n for n in files if "linked" in n], [])
+        self.assertIn("sanguity.db", files)
+
     def test_13y_the_installs_own_files_open_as_no_document(self):
         """The database, the backups, the key, the server's own files and the other folders the install keeps for itself
         are no document, listed or not, however the name is written; on a phone too."""
