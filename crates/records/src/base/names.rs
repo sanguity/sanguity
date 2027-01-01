@@ -70,13 +70,27 @@ pub fn folded(event: &Event, edition: Edition) -> Vec<Value> {
     let Some(Value::Array(folded)) = event.rest.get(FOLDED) else {
         return Vec::new();
     };
-    let well = |came: &&Value| match came {
-        Value::Array(came) => matches!(&**came, [a, b, ..] if plain(a) && plain(b)),
-        _ => false,
-    };
     match edition {
         Edition::Server => folded.clone(),
-        Edition::Phone => folded.iter().filter(well).cloned().collect(),
+        Edition::Phone => folded.iter().filter(|came| well(came)).cloned().collect(),
+    }
+}
+
+/// [`folded`] of what an event held there, taken rather than copied
+pub(crate) fn folded_owned(held: Option<Value>, edition: Edition) -> Vec<Value> {
+    let Some(Value::Array(mut folded)) = held else {
+        return Vec::new();
+    };
+    if edition == Edition::Phone {
+        folded.retain(well);
+    }
+    folded
+}
+
+fn well(came: &Value) -> bool {
+    match came {
+        Value::Array(came) => matches!(&**came, [a, b, ..] if plain(a) && plain(b)),
+        _ => false,
     }
 }
 
@@ -101,6 +115,19 @@ pub fn listed_ids(details: &Value, edition: Edition) -> Vec<Value> {
     ids.iter().filter(once).cloned().collect()
 }
 
+fn plain_or_null(v: &Value) -> bool {
+    matches!(
+        v,
+        Value::Null | Value::Int(_) | Value::Bool(_) | Value::Str(_)
+    )
+}
+
+/// Whether what says where a row came in does say it, as an import and a time
+pub(crate) fn said_pair(pair: &Value) -> bool {
+    matches!(pair, Value::Array(pair)
+        if matches!(&**pair, [a, b] if plain_or_null(a) && plain_or_null(b)))
+}
+
 /// Where each of a result's rows came in, as `(import, time)`: the lab event's own, else the one merged into it whose row
 /// it is
 pub fn rows_from(event: &Event, details: &Value) -> Vec<(Value, Value)> {
@@ -113,20 +140,14 @@ pub fn rows_from(event: &Event, details: &Value) -> Vec<(Value, Value)> {
     };
     let own = |key: &str| event.get(key).map_or(Value::Null, |v| v.into_owned());
     let from = list(ROWS_FROM);
-    let came = |row: usize| {
-        let said = |v: &Value| {
-            matches!(
-                v,
-                Value::Null | Value::Int(_) | Value::Bool(_) | Value::Str(_)
-            )
-        };
-        match from.get(row) {
-            Some(Value::Array(pair)) => match &**pair {
-                [import, time] if said(import) && said(time) => (import.clone(), time.clone()),
-                _ => (own("imp"), own("t")),
-            },
+    let came = |row: usize| match from.get(row) {
+        Some(Value::Array(pair)) => match &**pair {
+            [import, time] if plain_or_null(import) && plain_or_null(time) => {
+                (import.clone(), time.clone())
+            }
             _ => (own("imp"), own("t")),
-        }
+        },
+        _ => (own("imp"), own("t")),
     };
     (0..list("rows").len()).map(came).collect()
 }

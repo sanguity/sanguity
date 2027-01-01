@@ -87,6 +87,12 @@ pub fn rows_held(detail: &Value) -> BTreeSet<String> {
         Some(Value::Array(keys)) => keys,
         _ => &[],
     };
+    rows_held_in(rows, keys, &mut held);
+    held
+}
+
+/// [`rows_held`] of a list of rows and their keys, added to `held`
+pub(crate) fn rows_held_in(rows: &[Value], keys: &[Value], held: &mut BTreeSet<String>) {
     for (at, row) in rows.iter().enumerate() {
         if let Some(Value::Str(key)) = keys.get(at)
             && !strip(key).is_empty()
@@ -99,7 +105,6 @@ pub fn rows_held(detail: &Value) -> BTreeSet<String> {
             held.insert(format!("test:{}", casefold(&join_words(name))));
         }
     }
-    held
 }
 
 /// What identifies a result across re-imports: its series' key (else its test's name), unit, time and value, joined
