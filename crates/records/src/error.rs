@@ -21,6 +21,8 @@ pub enum Limit {
     Documents,
     /// Bytes of one text copied again for each item of a list that names it
     Copies,
+    /// Looks of a person's corrections at their records, and what they copy
+    Corrections,
 }
 
 /// A table of the database, by its name
