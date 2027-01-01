@@ -418,11 +418,14 @@ pub(crate) fn within(
 
 /// The longest of anything while a backup's database has its schema read: Sanguity's own statements are under a tenth
 /// of it
-const SCHEMA_VALUE: i32 = 4 << 10;
+pub(crate) const SCHEMA_VALUE: i32 = 4 << 10;
 
 /// The most of SQLite's steps that a backup's database is given to have its schema read: our own takes under a third of
 /// them. Statistics are loaded after it, as far as what is left goes
-const SCHEMA_STEPS: u32 = 6000;
+pub(crate) const SCHEMA_STEPS: u32 = 6000;
+
+/// The most columns of a table or a result while a backup's database has its schema read and compared
+pub(crate) const SCHEMA_COLUMNS: i32 = 60;
 
 /// Has SQLite read the schema of `db` in at most [`SCHEMA_STEPS`], and leaves it under `time` alone. A schema that takes
 /// more is no Sanguity database's: `Damaged`

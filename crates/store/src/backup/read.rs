@@ -19,7 +19,7 @@ use vault::seal::open_field;
 
 use crate::backup::manifest::{FORMAT, hex, manifest_digest};
 use crate::backup::names::{CONTENTS, DATABASE, MANIFEST, SERVER, WATCH, is_slot, within};
-use crate::backup::{BackupError, Over, Shown};
+use crate::backup::{BackupError, Origin, Over, Shown};
 use crate::restore::journal::{HANDED, HANDED_NEW};
 use crate::schema::Strictness;
 
@@ -232,12 +232,18 @@ pub struct Checked<'k> {
     /// Each file's SHA-256, by its name
     pub(crate) digests: BTreeMap<String, [u8; 32]>,
     pub(crate) manifest: Object,
+    pub(crate) origin: Origin,
 }
 
 impl Checked<'_> {
     /// The database's schema, as the manifest says it
     pub fn schema(&self) -> u64 {
         whole(self.manifest.get("schema")).unwrap_or_default()
+    }
+
+    /// Whether Sanguity can confirm that it made it: never [`Origin::Changed`], which is refused
+    pub fn origin(&self) -> Origin {
+        self.origin
     }
 
     /// Files in it, the manifest not among them
@@ -565,6 +571,11 @@ fn sealed(manifest: &Value, keys: &Keyring) -> Result<(), BackupError> {
     Ok(())
 }
 
+/// What the manifest's mark says. A mark under a key this install lacks is refused, as a seal under one is
+pub fn origin(_manifest: &Value, _keys: &Keyring) -> Result<Origin, BackupError> {
+    Err(BackupError::OddManifest)
+}
+
 /// Reads the backup at `path` through: every file is there, unchanged, and nothing else is, and the manifest is under a
 /// seal of these keys. Nothing is written
 pub fn verify<'k>(
@@ -622,5 +633,6 @@ pub fn verify<'k>(
         limits: *limits,
         digests: found,
         manifest,
+        origin: Origin::Unconfirmed,
     })
 }

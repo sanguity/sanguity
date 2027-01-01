@@ -134,6 +134,12 @@ fn number(value: &Value) -> Option<i64> {
 pub enum RestoreError {
     Backup(BackupError),
     Store(StoreError),
+    /// Sanguity can't confirm that it made the backup, and the caller didn't say that the person was told
+    /// ([`swap::Prepared::told`]). Nothing was changed
+    Unconfirmed,
+    /// Going back from an update takes only a backup that Sanguity can confirm it made, whatever the person was told.
+    /// Nothing was changed
+    UnconfirmedBack,
     /// Something is wrong with the backup, as a check says it. Nothing was changed
     Wrong(Problem),
     /// Today's database has rows that can't be kept: a value Sanguity never writes, one too long, or one that points at
@@ -196,6 +202,12 @@ impl fmt::Display for RestoreError {
         let said = match self {
             Self::Backup(error) => return error.fmt(f),
             Self::Store(error) => return error.fmt(f),
+            Self::Unconfirmed => crate::backup::UNCONFIRMED,
+            Self::UnconfirmedBack => {
+                "Sanguity can't confirm that it made this backup, and going back from an update takes only one \
+                 that it can. If you made this one yourself and kept it where nobody else could change it, restore \
+                 it by hand instead (restore NAME, without --rollback)."
+            }
             Self::Wrong(_) => "something is wrong with the backup",
             Self::TodaysRows => "today's database has rows that can't be kept",
             Self::TodaysEncoding => {

@@ -8,6 +8,7 @@ mod file;
 pub mod key;
 pub mod keyfile;
 pub mod lookup;
+pub mod manifest;
 pub mod offsite;
 pub mod password;
 pub mod phone;

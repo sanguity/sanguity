@@ -18,7 +18,7 @@ use crate::backup::create::is_sealed;
 use crate::backup::manifest;
 use crate::backup::names::{CHECKING, DATABASE, MANIFEST, WATCH, is_slot};
 use crate::backup::read::{self, Checked, hashed, walk, whole};
-use crate::backup::{BackupError, Lacks, Now, Shortfall, Shown};
+use crate::backup::{BackupError, Lacks, Now, Origin, Shortfall, Shown};
 use crate::error::{Refusal, StoreError};
 use crate::files::{self, Folder, Held, Work, reached};
 use crate::gate;
@@ -170,6 +170,8 @@ pub struct Watched {
 pub struct Report {
     pub ok: bool,
     pub problems: Vec<Problem>,
+    /// To be said before the yes to restoring it. It says nothing against the backup
+    pub origin: Origin,
     pub created: String,
     pub schema: u64,
     pub files: u64,

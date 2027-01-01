@@ -31,6 +31,8 @@ pub enum Refusal {
     NotADatabase,
     /// The database can't be read
     Damaged,
+    /// The database keeps its text in another encoding than UTF-8, which is all that Sanguity writes
+    OtherEncoding,
     /// A table or a column is not there
     Missing(Missing),
     /// This many connected sources are not disconnected

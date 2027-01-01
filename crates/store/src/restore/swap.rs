@@ -23,7 +23,7 @@ use crate::backup::create::is_sealed;
 use crate::backup::manifest;
 use crate::backup::names::{CONTENTS, DATABASE, MANIFEST, SERVER, WATCH};
 use crate::backup::read::{Checked, hashed, walk, whole};
-use crate::backup::{BackupError, Lacks, Now, Shortfall, Shown};
+use crate::backup::{BackupError, Lacks, Now, Origin, Shortfall, Shown};
 use crate::error::{Refusal, StoreError};
 use crate::files::{self, Folder, Held, reached};
 use crate::gate;
@@ -211,6 +211,8 @@ pub struct Prepared<'a> {
     now: Now,
     /// For a restore's own lock, which is held for as long as this is
     _lock: &'a Lock,
+    /// Whether the person was told that Sanguity can't confirm it made the backup
+    told: bool,
 }
 
 impl fmt::Debug for Prepared<'_> {
@@ -452,6 +454,7 @@ fn begin<'a>(
         stuck: None,
         backup,
         _lock: lock,
+        told: false,
     };
     // what will be kept is said before anything is replaced, and a way back that nothing allows is refused before
     // anything waits on it: today's database is asked once more before the moves
@@ -799,6 +802,20 @@ impl<'a> Prepared<'a> {
     /// When the backup was made, as it says it
     pub fn created(&self) -> &str {
         self.backup.created()
+    }
+
+    /// Whether Sanguity can confirm that it made the backup: where it can't, [`UNCONFIRMED`] is to be said before the
+    /// yes
+    ///
+    /// [`UNCONFIRMED`]: crate::backup::UNCONFIRMED
+    pub fn origin(&self) -> Origin {
+        self.backup.origin()
+    }
+
+    /// The person was told that Sanguity can't confirm it made the backup, and said yes all the same
+    pub fn told(mut self) -> Self {
+        self.told = true;
+        self
     }
 
     /// By slot of the watch receiver's, what it is given: to be said before anything is replaced. Empty where the

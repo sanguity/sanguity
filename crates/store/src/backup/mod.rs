@@ -19,6 +19,22 @@ mod receiver;
 /// The ordinal of 1970-01-01, as Python counts days
 const EPOCH: i64 = 719_163;
 
+/// What a backup says of who made it. Apart from its seal, which only says that a key of this install's sealed a text
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Origin {
+    /// Its mark holds: Sanguity made it as a backup
+    Made,
+    /// It has no mark: made by 0.4.2 or earlier, or the mark was taken out
+    #[default]
+    Unconfirmed,
+    /// Its mark doesn't hold or can't be read: refused, as a broken seal is
+    Changed,
+}
+
+/// What is said of an [`Origin::Unconfirmed`] backup before the yes to restoring it
+pub const UNCONFIRMED: &str = "Sanguity can't confirm that it made this backup: it was made by version 0.4.2 or \
+    earlier, or changed since. Restore it only if you made it yourself and kept it safe.";
+
 /// The moment something is done: the server's clock, in seconds since 1970 UTC, and how far its zone is ahead of UTC.
 /// A backup's name and `created` are the zone's time, as 0.4.2 writes them
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
