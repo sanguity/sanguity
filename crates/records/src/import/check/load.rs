@@ -279,7 +279,7 @@ fn texts(data: &pycompat::json::Object, found: &mut Problems) {
 }
 
 /// The problems with the records, at most five; `walk` is what going through them once counts
-pub(super) fn problems(
+pub(in crate::import) fn problems(
     data: &Value,
     edition: Edition,
     walk: usize,

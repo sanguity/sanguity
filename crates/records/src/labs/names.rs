@@ -5,7 +5,7 @@
 use indexmap::IndexMap;
 use std::collections::{BTreeSet, HashMap};
 
-use pycompat::json::{self, Int, Kind, Options, Value, py_str};
+use pycompat::json::{self, Kind, Options, Value, py_str};
 use pycompat::text::{decimal, first, is_word, join_words, lower, strip};
 
 use crate::keys::names::{name_norm, split_for};
@@ -84,18 +84,7 @@ impl SeriesUnits {
     }
 }
 
-/// Python's truth of a JSON value
-pub(crate) fn truthy(v: &Value) -> bool {
-    match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Int(n) => *n != Int::Small(0),
-        Value::Float(x) | Value::Decimal(x, _) => *x != 0.0,
-        Value::Str(s) => !s.is_empty(),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-    }
-}
+pub(crate) use pycompat::json::truthy;
 
 impl LabNames {
     /// The list that comes with Sanguity

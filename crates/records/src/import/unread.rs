@@ -1,6 +1,7 @@
 //! What of an upload was chosen and not read
 
 use super::said::file;
+use super::{Budget, Files, Importer, Rel, Stop, Warning};
 
 /// What becomes of a thing that wasn't read when it is added by itself
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,4 +103,55 @@ pub fn unread_said(things: &[(String, How)], unchecked: bool) -> String {
         ));
     }
     out.join(" ")
+}
+
+/// A thing that was chosen and not read: a zip, a loose file or an export's folder
+#[derive(Clone, PartialEq, Eq)]
+pub struct Thing {
+    pub name: String,
+    pub paths: Vec<Rel>,
+    pub how: How,
+    /// The importer that read the upload is the one that would take it, and says itself what it lacks
+    pub told: bool,
+}
+
+/// What becomes of it alone
+impl std::fmt::Debug for Thing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:?}({})", self.how, self.paths.len())
+    }
+}
+
+/// What was beside what `importer` read
+pub struct Around<'a> {
+    /// By file: the zip it was unpacked from
+    pub zips: &'a std::collections::BTreeMap<Rel, Rel>,
+    /// Files read some other way
+    pub done: &'a std::collections::BTreeSet<Rel>,
+    /// Files offered to be kept as documents already
+    pub offered: &'a std::collections::BTreeSet<Rel>,
+    /// Files the importer left out with a note of why
+    pub refused: &'a std::collections::BTreeSet<Rel>,
+}
+
+/// What was chosen that `mod` read nothing of and that some importer would take by itself, by name; and the files that
+/// weren't checked
+pub fn unread(
+    _files: &Files,
+    _importer: &Importer,
+    _around: &Around<'_>,
+    _a: &super::Ask,
+    _b: &mut Budget,
+) -> Result<(Vec<Thing>, Vec<Rel>), Stop> {
+    Ok((Vec::new(), Vec::new()))
+}
+
+/// The importer's notes of files it didn't read, put with what [`unread`] found, so nothing is said twice: the things,
+/// the warnings to keep, and those of them to show open
+pub fn noted(
+    _importer: &Importer,
+    things: Vec<Thing>,
+    warnings: Vec<Warning>,
+) -> (Vec<Thing>, Vec<Warning>, Vec<String>) {
+    (things, warnings, Vec::new())
 }

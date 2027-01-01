@@ -31,18 +31,7 @@ pub(super) fn stopped(status: &str) -> bool {
     STOPPED.contains(&lower(status).as_str())
 }
 
-/// Whether Python takes the value for true
-pub(in crate::meds) fn truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Int(n) => *n != Int::Small(0),
-        Value::Float(x) | Value::Decimal(x, _) => *x != 0.0,
-        Value::Str(s) => !s.is_empty(),
-        Value::Array(items) => !items.is_empty(),
-        Value::Object(map) => !map.is_empty(),
-    }
-}
+pub(in crate::meds) use pycompat::json::truthy;
 
 /// `_text`: a text or a number as one line, "" for anything else
 pub(super) fn said(value: Option<&Value>) -> String {

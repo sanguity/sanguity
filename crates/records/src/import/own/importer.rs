@@ -6,7 +6,6 @@ use pycompat::json::{Int, Object, Value, py_str};
 use pycompat::text::{first, is_space};
 
 use super::OwnRefusal;
-use super::checks;
 use super::read::{self, Root, Upload};
 use crate::Edition;
 use crate::import::kinds::wrong;
@@ -112,18 +111,8 @@ fn text(s: impl Into<String>) -> Value {
     Value::Str(s.into())
 }
 
-/// Python's truth of a value
 fn truthy(v: Option<&Value>) -> bool {
-    match v {
-        None | Some(Value::Null) | Some(Value::Bool(false)) | Some(Value::Int(Int::Small(0))) => {
-            false
-        }
-        Some(Value::Float(x) | Value::Decimal(x, _)) => *x != 0.0,
-        Some(Value::Str(s)) => !s.is_empty(),
-        Some(Value::Array(items)) => !items.is_empty(),
-        Some(Value::Object(map)) => !map.is_empty(),
-        Some(_) => true,
-    }
+    v.is_some_and(pycompat::json::truthy)
 }
 
 fn map_at<'a>(data: &'a mut Value, key: &str) -> Option<&'a mut Object> {
@@ -738,7 +727,7 @@ fn parse(files: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
     }
 
     b.cells(walk)?;
-    let problems = checks::problems(&data, a.edition, walk, b)?;
+    let problems = crate::import::check::problems(&data, a.edition, walk, b)?;
     if !problems.is_empty() {
         return Err(refused(OwnRefusal::Unfit { problems }));
     }

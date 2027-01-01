@@ -51,8 +51,8 @@ fn is_export(head: &str) -> bool {
 }
 
 /// 0.0 where the upload isn't this importer's
-fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
-    let Some((rel, head)) = first_export(files, a.edition, is_export)? else {
+fn detect(files: &Files, a: &Ask, b: &mut Budget) -> Result<f64, Stop> {
+    let Some((rel, head)) = first_export(files, a.edition, is_export, b)? else {
         return Ok(0.0);
     };
     let both = head.contains("\"healthCareClaimDetails\"") && head.contains("\"healthPlanPays\"");

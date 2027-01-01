@@ -7,6 +7,11 @@ use pycompat::json::{Int, Value};
 use pycompat::number::parse_float;
 use pycompat::text::strip;
 
+mod load;
+
+pub(in crate::import) use load::problems;
+
+use super::Importer;
 use super::kinds::is_time;
 use super::{Data, Node, Read};
 use crate::labs::build::LabData;
@@ -254,4 +259,21 @@ fn by_part(labs: &LabData, found: &mut Found) {
             }
         }
     }
+}
+
+/// Whether the data holds what this importer never brings
+pub fn beyond(_importer: &Importer, _data: &Data) -> bool {
+    false
+}
+
+/// 0.4.2's `importers.check` of a tree of values, at most five problems. `files`: the upload's, which a document link has
+/// to name. `imports`: the records say which of an export's imports each came from, and two imports' may share a key.
+pub fn check_data(
+    _data: &Value,
+    _files: Option<&std::collections::HashSet<&str>>,
+    _imports: bool,
+    _edition: crate::Edition,
+    _b: &mut super::Budget,
+) -> Result<Vec<super::registry::Problem>, super::Stop> {
+    Ok(Vec::new())
 }

@@ -7,7 +7,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::LazyLock;
 
-use pycompat::json::{Object, Value};
+use pycompat::json::{Object, Value, truthy};
 use pycompat::number::{format_fixed, format_g, round_to};
 use pycompat::repr::repr;
 use pycompat::text::{decimal, first, is_word, lower, strip};
@@ -546,19 +546,6 @@ impl Tally {
             return (self.negative > positive, false);
         }
         (self.said_positive && !self.said_negative, false)
-    }
-}
-
-/// Whether Python takes a choice of sign for one that was made
-fn truthy(v: &Value) -> bool {
-    match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Float(x) | Value::Decimal(x, _) => *x != 0.0,
-        Value::Int(n) => n.to_f64() != Some(0.0),
-        Value::Str(s) => !s.is_empty(),
-        Value::Array(items) => !items.is_empty(),
-        Value::Object(map) => !map.is_empty(),
     }
 }
 

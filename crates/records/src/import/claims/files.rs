@@ -67,16 +67,18 @@ pub fn exports(
 }
 
 /// The export that says the upload is an insurer's: none where a file before it can't be read, as the server has it
-pub fn first_export(
-    files: &Files,
+pub fn first_export<'a>(
+    files: &'a Files,
     edition: Edition,
     is_export: fn(&str) -> bool,
-) -> Result<Option<(&Rel, String)>, Stop> {
+    _b: &mut Budget,
+) -> Result<Option<(&'a Rel, String)>, Stop> {
     for (rel, file) in json_candidates(files) {
-        match head(file, edition)? {
-            Some(head) if is_export(&head) => return Ok(Some((rel, head))),
-            Some(_) => {}
-            None => break,
+        let Some(head) = head(file, edition)? else {
+            break;
+        };
+        if is_export(&head) {
+            return Ok(Some((rel, head)));
         }
     }
     Ok(None)

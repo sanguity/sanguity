@@ -31,7 +31,7 @@ use pycompat::date::DateTime;
 use pycompat::json::Value;
 use zeroize::Zeroizing;
 
-pub use check::{Broken, check};
+pub use check::{Broken, beyond, check, check_data};
 pub use data::{Data, Entries, Items, Node};
 pub use limits::{Budget, Limits, OverEstimate, PdfLimits, RESULT_BYTES, XmlLimits, ZipLimits};
 pub use payments::choice::{Applied, Choice, MoneyOut, Offered, Signs};
