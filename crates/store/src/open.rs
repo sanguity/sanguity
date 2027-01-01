@@ -18,6 +18,8 @@ use crate::error::{Refusal, StoreError};
 use crate::files::{self, Folder, reached};
 use crate::gate::{self, Look, Passed};
 use crate::lock::{self, Claim, Holder, Lock};
+use crate::meta::sealed_mark;
+use crate::reseal;
 use crate::schema::{self, Strictness, VERSION, Version};
 use crate::tx::{Pool, Read};
 
@@ -154,7 +156,7 @@ impl Store {
         files::keep_private(&folder);
         let store = (|| {
             if found == Look::New {
-                make_database(&data, &options)?;
+                make_database(&data, &keys, &options)?;
             } else {
                 remove_new(&data)?;
             }
@@ -259,6 +261,7 @@ impl Store {
 
     /// Whether the start removed no folder of a deleted profile because the table of profiles is not whole, for the
     /// person to be told: the database is damaged. Always false beside the app and on a phone, which removes none
+    #[must_use]
     pub fn sweep_held_back(&self) -> bool {
         self.sweep_held_back
     }
@@ -507,6 +510,35 @@ pub(crate) fn reading(path: &Path) -> Result<Connection, StoreError> {
 /// Pages copied between two looks at the time
 const PAGES: i32 = 1024;
 
+/// All of `db` into the empty file at `to`, as one file
+pub(crate) fn copied(db: &Connection, to: &Path, time: Duration) -> Result<(), StoreError> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
+        | OpenFlags::SQLITE_OPEN_NOFOLLOW
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let mut into = Connection::open_with_flags(to, flags)?;
+    into.pragma_update(None, "journal_mode", "MEMORY")?;
+    {
+        let backup = Backup::new(db, &mut into)?;
+        let began = Instant::now();
+        loop {
+            match backup.step(PAGES)? {
+                StepResult::Done => break,
+                StepResult::More => {}
+                _ => return Err(StoreError::Busy),
+            }
+            if began.elapsed() >= time {
+                return Err(StoreError::TookTooLong);
+            }
+        }
+    }
+    // a copy of a database in WAL mode says it is one, and would be given a `-wal` as it is opened
+    let mode: String = into.query_row("PRAGMA journal_mode=DELETE", [], |row| row.get(0))?;
+    if mode != "delete" {
+        return Err(StoreError::Busy);
+    }
+    into.close().map_err(|(_, error)| StoreError::from(error))
+}
+
 /// The database at `from`, a full path with no link in it, copied into the empty file at `to`: read by SQLite alone, as
 /// the gate reads one, so that nothing of it or beside it is changed. Where another has it open it is read as any reader
 /// does. All rows that are saved are in the copy, which is one file
@@ -516,33 +548,7 @@ pub(crate) fn copied_whole(
     to: &Path,
     time: Duration,
 ) -> Result<(), StoreError> {
-    let copy = |db: Connection| -> Result<(), StoreError> {
-        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
-            | OpenFlags::SQLITE_OPEN_NOFOLLOW
-            | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let mut into = Connection::open_with_flags(to, flags)?;
-        into.pragma_update(None, "journal_mode", "MEMORY")?;
-        {
-            let backup = Backup::new(&db, &mut into)?;
-            let began = Instant::now();
-            loop {
-                match backup.step(PAGES)? {
-                    StepResult::Done => break,
-                    StepResult::More => {}
-                    _ => return Err(StoreError::Busy),
-                }
-                if began.elapsed() >= time {
-                    return Err(StoreError::TookTooLong);
-                }
-            }
-        }
-        // a copy of a database in WAL mode says it is one, and would be given a `-wal` as it is opened
-        let mode: String = into.query_row("PRAGMA journal_mode=DELETE", [], |row| row.get(0))?;
-        if mode != "delete" {
-            return Err(StoreError::Busy);
-        }
-        into.close().map_err(|(_, error)| StoreError::from(error))
-    };
+    let copy = |db: Connection| copied(&db, to, time);
     match quiet(from, wal_waits).and_then(&copy) {
         Err(StoreError::Busy) => copy(reading(from)?),
         copied => copied,
@@ -632,9 +638,9 @@ fn remove_new(data: &Path) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Makes a new install's database under another name, has all of it on disk in the one file, and only then gives it
+/// Makes a new install's database, with its pepper, under another name, has all of it on disk in the one file, and only then gives it
 /// the database's name: a stop at any step leaves a folder the next start takes as new, or one that is made
-fn make_database(data: &Path, options: &Options) -> Result<(), StoreError> {
+fn make_database(data: &Path, keys: &Keyring, options: &Options) -> Result<(), StoreError> {
     remove_new(data)?;
     let new = data.join(NEW);
     drop(files::new_private(&new)?);
@@ -643,6 +649,12 @@ fn make_database(data: &Path, options: &Options) -> Result<(), StoreError> {
     set_up_first(&db)?;
     schema::create(&db, options.now, &options.by)?;
     reached("new_schema");
+    // with its pepper, before it has the database's name: no database of ours is without one
+    let pepper = sealed_mark(keys, &reseal::new_pepper()?)?;
+    db.execute(
+        "INSERT INTO meta(k, v) VALUES(?1, ?2)",
+        [reseal::PEPPER, &pepper],
+    )?;
     let busy: i64 = db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))?;
     db.close().map_err(|(_, error)| StoreError::from(error))?;
     // nothing may be left in a `-wal`, which would not go with the file

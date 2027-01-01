@@ -226,7 +226,7 @@ fn run(args: &[String]) -> Made<Said> {
             clock.part("prepare");
             let swapped = ready.swap()?;
             clock.part("swap");
-            swapped.finish(|_, _| Ok(()))?;
+            let _restored = swapped.finish(|_, _| Ok(()))?;
             clock.part("finish");
             clock.stop(files)
         }

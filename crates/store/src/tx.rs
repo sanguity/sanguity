@@ -12,7 +12,7 @@ use rusqlite::{Connection, OptionalExtension, ffi};
 use vault::key::Keyring;
 
 use crate::error::{Refusal, StoreError};
-use crate::files::Folder;
+use crate::files::{self, Folder};
 use crate::gate;
 use crate::lock;
 use crate::open::{DATABASE, Store, app_has, which};
@@ -339,7 +339,12 @@ impl<'a> Write<'a> {
 
     /// Removes the file at `path` once what is being written is saved, and never otherwise: a file goes after the rows
     /// that name it. One that can't be removed stays, in nobody's way
-    pub fn remove_after(&self, _path: impl Into<PathBuf>) {}
+    pub fn remove_after(&self, path: impl Into<PathBuf>) {
+        let path = path.into();
+        self.after_commit(move || {
+            files::remove(&path).ok(); // weakened: the row is saved; the file that stays is in nobody's way
+        });
+    }
 
     /// Says that a profile's records have changed, so that nothing kept of them from before is served: its
     /// `records_rev`, raised by one and returned. An error where there is no such profile

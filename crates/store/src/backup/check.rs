@@ -483,13 +483,13 @@ fn keeps_todays(db: &Connection, checked: &Checked<'_>, folder: &Folder, work: &
         let data = fs::canonicalize(folder.data())?;
         let from = data.join(DATABASE);
         let length = fs::symlink_metadata(&from)?.len();
-        let wal = data.join(format!("{DATABASE}-wal"));
-        let waits = fs::symlink_metadata(wal).is_ok_and(|found| found.len() > 0);
+        // as the counts are read: the app may have the folder, and this process the database
+        let today = live(&data).ok_or(StoreError::Busy)?;
         let name = format!("today-{}.db", files::unguessable()?);
         drop(work.held.new_file(&name)?);
         let to = work.path(&name);
-        let time = open::allowed(checked.limits.time, length);
-        open::copied_whole(&from, waits, &to, time)?;
+        open::copied(&today, &to, open::allowed(checked.limits.time, length))?;
+        drop(today);
         let ready = Ready {
             db,
             ring: checked.keys,

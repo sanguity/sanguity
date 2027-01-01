@@ -19,10 +19,11 @@ use vault::seal::{self, FIELD, open_field};
 use vault::stream;
 
 use crate::error::{Refusal, StoreError};
+use crate::files::Held;
 use crate::lock::{self, Found, Lock};
 use crate::open::quiet;
 use crate::profiles;
-use crate::restore::journal::{Journal, NOTE};
+use crate::restore::journal::{self, Journal, NOTE};
 use crate::schema::{self, VERSION, Version};
 
 /// What a sealed file starts with: whole, or as a stream
@@ -198,7 +199,7 @@ impl Passed {
         &self.found
     }
 
-    /// A finished restore's note is there, to be tidied
+    /// A restore's note is there with nothing left but its tidying ([`crate::restore::journal::tidy`])
     pub fn restore_done(&self) -> bool {
         self.restore_done
     }
@@ -462,8 +463,8 @@ fn beside(path: &Path) -> Result<u64, Refusal> {
     Ok(found.len())
 }
 
-/// Refused while a restore's note is there, but for one that says it is done and has only its tidying left, which
-/// this answers true for. Read as `backup._under_way` reads it
+/// Refused while a restore's note is there, but for one that has only its tidying left, which this answers true for:
+/// one that says it is done, or whose restore is all back ([`journal::is_back`]). As `backup.unfinished` takes them
 pub(crate) fn note(folder: &Path) -> Result<bool, Refusal> {
     let path = folder.join(NOTE);
     let Some(found) = there(&path)? else {
@@ -477,12 +478,12 @@ pub(crate) fn note(folder: &Path) -> Result<bool, Refusal> {
         .ok_or(Refusal::RestoreUnderWay)?;
     let mut text = String::new();
     // cut short, or not text, it is not JSON
-    if file
-        .take(MOST.unsigned_abs())
-        .read_to_string(&mut text)
-        .is_err()
-        || !Journal::parse(&text).is_some_and(|note| note.done())
-    {
+    let read = file.take(MOST.unsigned_abs()).read_to_string(&mut text);
+    let journal = read.ok().and_then(|_| Journal::parse(&text)); // weakened: one that can't be read is under way
+    let over = journal.is_some_and(|note| {
+        note.done() || Held::open(folder).is_ok_and(|data| journal::is_back(&data, &note))
+    });
+    if !over {
         return Err(Refusal::RestoreUnderWay);
     }
     Ok(true)

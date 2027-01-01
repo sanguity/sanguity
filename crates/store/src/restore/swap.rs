@@ -37,14 +37,14 @@ use crate::restore::journal::{
     Tidied, Unfinished, WATCH_LEFT, is_folder, renamed, unfinished_name,
 };
 use crate::restore::rollback;
-use crate::restore::{Owed, RestoreError};
+use crate::restore::{self, Owed, RestoreError};
 use crate::schema::{self, Strictness, VERSION, Version};
 use crate::tx::{self, Write};
 
 /// The server's settings, by their name in the data folder and under `server/`
 const SETTINGS: &str = "server-settings.json";
 /// The most of the server's own files that is put back: settings, certificates and keys
-const MOST_SERVER: usize = 24 << 20;
+const MOST_SERVER_FILES: usize = 24 << 20;
 /// What a file takes on a disk is a whole number of these, about
 const BLOCK: u64 = 4096;
 /// Folders of one second's restores that are gone past for a new one
@@ -122,7 +122,8 @@ pub struct ServerFiles {
 }
 
 /// A restore that is over
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Restored {
     pub facts: Facts,
     /// The folder, in the data folder, that what was replaced is in; none where nothing was
@@ -141,6 +142,19 @@ pub struct Restored {
     /// Names in the data folder that couldn't be tidied away once all was in place: the note, which the next start
     /// tidies ([`journal::tidy`]), and the folder aside where it has nothing in it
     pub untidy: Vec<String>,
+}
+
+impl fmt::Debug for Restored {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Restored")
+            .field("facts", &self.facts)
+            .field("needs_resealing", &self.needs_resealing)
+            .field("owed", &self.owed)
+            .field("server", &self.server)
+            .field("hook_failed", &self.hook_failed)
+            .field("untidy", &self.untidy.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// One of the server's own files from a backup, by its name there; no bytes where it is too large to be one
@@ -1122,7 +1136,7 @@ impl<'a> Prepared<'a> {
                 let size = usize::try_from(size).unwrap_or(usize::MAX);
                 let mut bytes = Vec::new();
                 // too large to be one: said as one that couldn't be put back
-                let keep = held.saturating_add(size) <= MOST_SERVER;
+                let keep = held.saturating_add(size) <= MOST_SERVER_FILES;
                 let read = hashed(from, |piece| {
                     if keep {
                         bytes.extend_from_slice(piece);
@@ -1292,13 +1306,16 @@ impl Swapped<'_> {
                 data.folder(&folder)?.clear(&connection.to_string())?;
             }
         }
-        let hook_failed = {
+        let (owed, hook_failed) = {
             let db = open::restored(&path.join(DATABASE), &options)?;
             reached("restore_open");
             let folder = Folder::new(path);
-            let saved = tx::write_alone(&db, backup.keys, &folder, |write| last(write, facts))?;
+            let saved = tx::write_alone(&db, backup.keys, &folder, |write| {
+                last(write, facts)?;
+                restore::owed(write)
+            })?;
             db.close().map_err(|(_, error)| StoreError::from(error))?;
-            saved.hook_failed
+            (saved.value, saved.hook_failed)
         };
         reached("restore_saved");
         let server = self
@@ -1335,7 +1352,7 @@ impl Swapped<'_> {
             watch: handed.as_ref().map(|(name, _)| name.clone()),
             needs_resealing: asked.needs_resealing,
             server,
-            owed: Owed::default(),
+            owed,
             hook_failed,
             untidy,
         })

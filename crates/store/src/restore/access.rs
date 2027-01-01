@@ -13,6 +13,7 @@ use rusqlite::{Connection, OptionalExtension, ffi, params};
 use vault::key::Keyring;
 
 use crate::backup::check::Problem;
+use crate::backup::names::is_slot;
 use crate::backup::{Now, Shown, manifest};
 use crate::error::StoreError;
 use crate::gate;
@@ -888,8 +889,7 @@ fn secrets_slot(held: &Value) -> Option<String> {
         return None;
     }
     match value_of(held, "slot") {
-        Some(Value::Str(slot)) => Some(slot.as_str().to_owned())
-            .filter(|slot| slot.len() <= 19 && slot.bytes().all(|byte| byte.is_ascii_digit())),
+        Some(Value::Str(slot)) => Some(slot.as_str().to_owned()).filter(|slot| is_slot(slot)),
         _ => None,
     }
 }

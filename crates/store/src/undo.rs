@@ -3,6 +3,7 @@
 use pycompat::json::{Int, Object, Value};
 use rusqlite::types::Value as Given;
 use rusqlite::{Connection, ffi, params, params_from_iter};
+use vault::seal::FIELD;
 
 use crate::activity::named;
 use crate::error::StoreError;
@@ -93,9 +94,6 @@ pub enum Changed {
     /// What was changed of an import's own lists
     OfImport(i64),
 }
-
-/// What a sealed field begins with
-const FIELD: &str = "enc:1:";
 
 /// The settings key of the receiver's secret, which is not put back
 const RECEIVER: &str = "_watch.receiver";

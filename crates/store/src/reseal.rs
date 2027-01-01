@@ -31,6 +31,7 @@ use crate::rows::sealed_columns;
 use crate::sealed::{Place, key_of, open_text, sealed_again};
 
 /// What a resealing did
+#[must_use]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Resealed {
     /// Values written again
@@ -89,8 +90,8 @@ const THE_NOTES: &str = "the repairs' notes";
 /// The one column whose sealed JSON holds sealed values: a row taken out, as it was
 const NESTED: (&str, &str) = ("sync_removed", "row");
 
-/// The install's pepper, 32 random bytes sealed in `meta`. It is made only where the database has no account and no
-/// profile, and so nothing was ever hashed with one: where it is gone from a database that has, `NoPepper`. It is never
+/// The install's pepper, 32 random bytes sealed in `meta`. A new database is made with one (`Store::open`); one is made
+/// here only where the database has none and no account, profile or recovery code, so nothing was ever hashed with one: where it is gone from a database that has, `NoPepper`. It is never
 /// replaced, and one that does not open is an error.
 ///
 /// Passwords and recovery codes are hashed with it, and so are the keys that records are looked up by: corrections,
@@ -129,13 +130,17 @@ fn make_pepper(store: &Store) -> Result<(), StoreError> {
             if used {
                 return Err(Refusal::NoPepper.into());
             }
-            let mut bytes = Zeroizing::new([0; 32]);
-            getrandom::fill(&mut *bytes).map_err(|_| VaultError::NoRandom)?;
-            let written = Zeroizing::new(base::encode(&*bytes));
-            write.meta_sealed_set(PEPPER, Some(&written))
+            write.meta_sealed_set(PEPPER, Some(&new_pepper()?))
         },
     )?;
     Ok(())
+}
+
+/// A new pepper, as `meta` has it before it is sealed
+pub(crate) fn new_pepper() -> Result<Zeroizing<String>, StoreError> {
+    let mut bytes = Zeroizing::new([0; 32]);
+    getrandom::fill(&mut *bytes).map_err(|_| VaultError::NoRandom)?;
+    Ok(Zeroizing::new(base::encode(&*bytes)))
 }
 
 /// Seals again, with the current key, whatever another key of the ring sealed: the pepper first, in a transaction of

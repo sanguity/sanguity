@@ -35,7 +35,7 @@ pub const MOST_UPLOAD: u64 = 4096 << 20;
 /// The most one import's watch summary is read at
 pub const MOST_WATCH: u64 = 256 << 20;
 
-/// Ends a test's process where a stop would leave things half done. Nothing outside tests
+/// Ends a test's process where a stop would leave things half done. Nothing outside tests and the `stops` feature
 pub(crate) fn reached(_step: &str) {
     #[cfg(test)]
     {
@@ -44,9 +44,10 @@ pub(crate) fn reached(_step: &str) {
             hook(_step);
             HOOK.set(Some(hook));
         }
-        if std::env::var(STOP_AT).as_deref() == Ok(_step) {
-            std::process::exit(STOPPED);
-        }
+    }
+    #[cfg(any(test, feature = "stops"))]
+    if std::env::var(STOP_AT).as_deref() == Ok(_step) {
+        std::process::exit(STOPPED);
     }
 }
 
@@ -776,12 +777,17 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
     Ok(())
 }
 
-/// Seals `bytes` whole, as `crypto.write_file` does, and puts them at `path`
+/// Seals `bytes` whole, as `crypto.write_file` does, and puts them at `path`.
+///
+/// For use inside a [`Store::write`](crate::open::Store::write), under which the row that names the file is saved: a
+/// resealing ([`crate::reseal`]) leaves a new file alone only where it is written so
 pub fn write_sealed(path: &Path, ring: &Keyring, bytes: &[u8]) -> Result<(), StoreError> {
     Ok(stream::write_file(path, ring, bytes)?)
 }
 
-/// Puts at `path` a sealed stream of what `fill` writes. Where `fill` fails, `path` is as it was
+/// Puts at `path` a sealed stream of what `fill` writes. Where `fill` fails, `path` is as it was.
+///
+/// For use inside a [`Store::write`](crate::open::Store::write), as [`write_sealed`]
 pub fn writer_sealed<E: From<VaultError>>(
     path: &Path,
     ring: &Keyring,
@@ -823,13 +829,13 @@ fn gone(removed: io::Result<()>) -> Result<(), StoreError> {
     }
 }
 
-/// Removes one file, or a link: never a folder
-pub fn remove(path: &Path) -> Result<(), StoreError> {
+/// Removes one file, or a link: never a folder. From outside the crate, [`crate::tx::Write::remove_after`] alone
+pub(crate) fn remove(path: &Path) -> Result<(), StoreError> {
     gone(fs::remove_file(path))
 }
 
 /// Removes a folder and all in it, or a file or a link. No link is followed
-pub fn remove_tree(path: &Path) -> Result<(), StoreError> {
+pub(crate) fn remove_tree(path: &Path) -> Result<(), StoreError> {
     match fs::symlink_metadata(path) {
         Ok(found) if found.is_dir() => gone(fs::remove_dir_all(path)),
         Ok(_) => remove(path),
@@ -1025,7 +1031,7 @@ fn tighten(path: &Path, found: &fs::Metadata) -> bool {
 
 /// Everything in the data folder, and itself, readable by the app's own user alone (`atrest.keep_private`): files an
 /// older version left 644 and folders 755. Returns how many were changed
-pub fn keep_private(folder: &Folder) -> u64 {
+pub(crate) fn keep_private(folder: &Folder) -> u64 {
     let mut changed = 0;
     let data = folder.data();
     if fs::symlink_metadata(data).is_ok_and(|found| tighten(data, &found)) {
@@ -1093,7 +1099,7 @@ fn clear(top: &Path, app_names: impl Fn(&Path) -> bool) -> u64 {
 /// Removes what stopped writes left in `build/` and in the profiles' folders, where the app writes files. In `build/`
 /// and a profile's `imported/`, where files can have names of the person's own, only the shape with the random part
 /// is one. Under the lock only, when nothing writes. Returns how many went
-pub fn clear_temporaries(folder: &Folder) -> u64 {
+pub(crate) fn clear_temporaries(folder: &Folder) -> u64 {
     let build = clear(&folder.data().join("build"), |_| false);
     profiles::folders(folder.data())
         .iter()
@@ -1234,11 +1240,15 @@ pub(crate) fn app_files(roots: &Roots, folder: &Folder, build: &Path) -> Listed 
 }
 
 /// The variable that names the step at which a test's process ends, and the code it ends with
-#[cfg(test)]
+#[cfg(any(test, feature = "stops"))]
 pub(crate) const STOP_AT: &str = "STORE_STOP_AT";
-#[cfg(test)]
+#[cfg(any(test, feature = "stops"))]
 pub(crate) const STOPPED: i32 = 9;
 
 #[cfg(test)]
 #[path = "../tests/unit/file_stops.rs"]
 mod stops;
+
+#[cfg(test)]
+#[path = "../tests/unit/files_private.rs"]
+mod private;

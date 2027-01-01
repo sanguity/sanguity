@@ -127,16 +127,6 @@ pub(crate) fn make(folder: &Path, claim: Claim) -> Result<Lock, Refusal> {
     }
 }
 
-/// The lock for a command that may run beside the app: none where the Rust app has it. Such a command asks [`holder`]
-/// again before each thing it writes
-pub fn beside(folder: &Path) -> Result<Option<Lock>, Refusal> {
-    match take(folder) {
-        Ok(lock) => Ok(Some(lock)),
-        Err(Refusal::Running) => Ok(None),
-        Err(refusal) => Err(refusal),
-    }
-}
-
 /// What [`existing`] found: the lock taken, or no file, which is left so
 pub(crate) enum Found {
     Locked(Lock),

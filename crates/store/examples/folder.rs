@@ -709,11 +709,17 @@ fn touch(dir: &Path) -> Made<Value> {
         None => store.folder().data().join("build"),
     };
     files::make_folders(&folder)?;
-    files::write_sealed(&folder.join(ADDED), &ring, SAID.as_bytes())?;
     let removed = folder.join(REMOVED).exists();
-    if removed {
-        files::remove(&folder.join(REMOVED))?;
-    }
+    store.write(
+        |_| Ok::<_, StoreError>(()),
+        |w| {
+            files::write_sealed(&folder.join(ADDED), &ring, SAID.as_bytes())?;
+            if removed {
+                w.remove_after(folder.join(REMOVED));
+            }
+            Ok::<_, StoreError>(())
+        },
+    )?;
     let inside = folder.strip_prefix(store.folder().data())?;
     Ok(object([
         ("changed", Value::Array(out.changed)),

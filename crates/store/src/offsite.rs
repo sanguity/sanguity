@@ -26,7 +26,7 @@ use crate::files::{Held, Name, Work, found_in, reached};
 /// What a copy's name has after its backup's
 const SUFFIX: &str = ".sge";
 /// What a working folder's name begins with: a start clears the folders so named (`backup::names`)
-const WORK: &str = ".sanguity-offsite-";
+use crate::backup::names::OFFSITE_WORK as WORK;
 /// How long is waited for another that puts a backup in place, which takes a moment
 const WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 5 });
 

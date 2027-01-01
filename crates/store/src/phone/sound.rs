@@ -22,7 +22,7 @@ use crate::tx::Read;
 
 /// The most a number is: far past any that a phone could have reached, and far enough from SQLite's last, which it
 /// gives no number after
-const MOST: i64 = 1 << 53;
+const MOST: i64 = schema::MOST;
 
 /// The longest list of an upload's files that is read. A phone's 0.4.2 takes 5,000 files in one, and with paths of 150
 /// characters, each once more where it came in a zip, their list is about 1.7 MB. This is ten times that

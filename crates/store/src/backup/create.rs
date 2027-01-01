@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
+use std::fmt;
 use std::fs::{self, File, Metadata};
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::fs::{FileExt, MetadataExt};
@@ -28,7 +29,7 @@ use crate::open::{self, Store};
 /// Times the database is copied again while files it names are removed as they are read
 const TRIES: usize = 3;
 /// The most one of the server's own files is read at: settings, a certificate or its key
-const MOST_SERVER: u64 = 8 << 20;
+const MOST_SERVER_FILE: u64 = 8 << 20;
 /// The server's settings, by their name in the data folder
 const SETTINGS: &str = "server-settings.json";
 /// What a tar is padded to a whole number of, as Python writes it
@@ -60,7 +61,8 @@ pub struct What {
 }
 
 /// A backup that was made
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Made {
     pub name: String,
     pub bytes: u64,
@@ -73,6 +75,19 @@ pub struct Made {
     pub limit_percent: u8,
     /// By slot of the receiver's, where something of it was left out or not counted
     pub short: BTreeMap<String, Shortfall>,
+}
+
+impl fmt::Debug for Made {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Made")
+            .field("bytes", &self.bytes)
+            .field("lacks", &self.lacks)
+            .field("left_out", &self.left_out)
+            .field("plain", &self.plain)
+            .field("limit_percent", &self.limit_percent)
+            .field("short", &self.short)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The `.part` being written, removed as it is dropped: only while the file of that name is still the one made, and
@@ -377,7 +392,7 @@ impl DataFiles {
     }
 }
 
-/// What a server file holds, of at most [`MOST_SERVER`] bytes and one more. Its path may lead through links; what
+/// What a server file holds, of at most [`MOST_SERVER_FILE`] bytes and one more. Its path may lead through links; what
 /// they lead to has to be in the data folder `root`, held as `data`, outside what a backup takes or a restore
 /// replaces (`backup._server_rel`), and not one of the database's files
 fn server_file(data: &Held, root: &Path, path: &Path, database: &[PathBuf]) -> Option<Vec<u8>> {
@@ -388,7 +403,9 @@ fn server_file(data: &Held, root: &Path, path: &Path, database: &[PathBuf]) -> O
     }
     let (file, _) = ordinary(data, below, database).ok()??;
     let mut bytes = Vec::new();
-    file.take(MOST_SERVER + 1).read_to_end(&mut bytes).ok()?;
+    file.take(MOST_SERVER_FILE + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
     Some(bytes)
 }
 
@@ -440,7 +457,9 @@ fn add_server(
     for (name, path, sealed) in files {
         match server_file(&data, &root, path, database) {
             // never the key file, by whatever name it was given
-            Some(bytes) if bytes.len() as u64 <= MOST_SERVER && Keyring::parse(&bytes).is_err() => {
+            Some(bytes)
+                if bytes.len() as u64 <= MOST_SERVER_FILE && Keyring::parse(&bytes).is_err() =>
+            {
                 // a certificate's file may hold its key too, on a line that says so
                 let key = bytes.windows(16).any(|some| some == b"PRIVATE KEY-----");
                 // 0.4.2 puts the settings back as the member holds them, without unsealing
