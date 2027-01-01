@@ -56,7 +56,10 @@ enum Owned {
 impl Key {
     /// How long the text is that takes memory of the key's own: 0 for one fixed in the program
     pub fn owned_len(&self) -> usize {
-        0
+        match &self.0 {
+            Text::Fixed(_) => 0,
+            Text::Owned(text) => text.len(),
+        }
     }
 
     pub fn as_str(&self) -> &str {

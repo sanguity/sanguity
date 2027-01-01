@@ -27,10 +27,48 @@ pub enum ClaimsRefusal {
 impl ClaimsRefusal {
     /// The sentence a person reads
     pub fn said(&self, _e: Edition) -> String {
-        String::new()
+        match self {
+            ClaimsRefusal::NoExport(Insurer::Uhc) => {
+                "This upload has no UnitedHealthcare claims.json: no JSON file \
+                 with a list of claims was found."
+                    .to_owned()
+            }
+            ClaimsRefusal::NoExport(Insurer::Bcbs) => {
+                "This upload has no Blue Cross Blue Shield claims.json: no \
+                 JSON file of claim details was found."
+                    .to_owned()
+            }
+            ClaimsRefusal::NotExport {
+                insurer: Insurer::Uhc,
+                rel,
+            } => format!(
+                "{rel} isn't a UnitedHealthcare claims export: it has no \"list\" of claims."
+            ),
+            ClaimsRefusal::NotExport {
+                insurer: Insurer::Bcbs,
+                rel,
+            } => format!(
+                "{rel} isn't a Blue Cross Blue Shield claims export: it has no \"details\" of claims."
+            ),
+            ClaimsRefusal::NotJson { rel, class } => {
+                format!("{rel} isn't readable JSON ({class}).")
+            }
+            ClaimsRefusal::NoClaims { rel } => format!("{rel} has no claims in it."),
+            ClaimsRefusal::Shape => {
+                "A part of a claim in this upload isn't written as insurers write it, so the \
+                 upload wasn't read."
+                    .to_owned()
+            }
+        }
     }
 
     pub fn name(&self) -> &'static str {
-        "Claims"
+        match self {
+            ClaimsRefusal::NoExport(_) => "NoExport",
+            ClaimsRefusal::NotExport { .. } => "NotExport",
+            ClaimsRefusal::NotJson { .. } => "NotJson",
+            ClaimsRefusal::NoClaims { .. } => "NoClaims",
+            ClaimsRefusal::Shape => "Shape",
+        }
     }
 }

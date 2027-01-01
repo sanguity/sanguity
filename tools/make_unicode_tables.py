@@ -50,6 +50,11 @@ def ignorable(c):
     return not after_a_sigma(c) and after_a_sigma("A" + c)
 
 
+def cased_at_all(c):
+    """Cased, case-ignorable or not: title() writes the letter after it small"""
+    return (c + "a").title().endswith("a")
+
+
 def decimals():
     """The runs of decimal digits, each of them some tens of 0 to 9 in order"""
     found = where(lambda c: unicodedata.decimal(c, None) is not None)
@@ -97,6 +102,9 @@ def text():
                         (f'(0x{ord(c):04X}, "{escaped(c.casefold())}")' for c in characters() if c.casefold() != c))
     out += [""] + table("UPPER", "(u32, &str)", "`upper()` of every character it changes",
                         (f'(0x{ord(c):04X}, "{escaped(c.upper())}")' for c in characters() if c.upper() != c))
+    out += [""] + table("TITLE", "(u32, &str)", "`title()` of every character where that isn't `upper()`",
+                        (f'(0x{ord(c):04X}, "{escaped(c.title())}")' for c in characters() if c.title() != c.upper()))
+    out += [""] + ranges("CASED_AT_ALL", "Cased, case-ignorable ones among them", where(cased_at_all))
     return "".join(line + "\n" for line in out)
 
 

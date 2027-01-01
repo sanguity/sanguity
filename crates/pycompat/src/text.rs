@@ -5,7 +5,10 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::canonical_combining_class;
 
 pub use crate::unicode::{Major, decimal, is_printable, major};
-use crate::unicode::{folded, is_assigned, is_case_ignorable, is_cased, upper as uppered};
+use crate::unicode::{
+    folded, is_assigned, is_case_ignorable, is_cased, is_cased_at_all, titled as titled_form,
+    upper as uppered,
+};
 
 /// `c.isspace()`, which is also what `strip()`, `split()` and `re`'s `\s` take for a space
 pub fn is_space(c: char) -> bool {
@@ -47,12 +50,34 @@ pub fn join_words(s: &str) -> String {
 
 /// `s.lower()`
 pub fn lower(s: &str) -> String {
+    recased(s, |_, _| false)
+}
+
+/// `s.title()`
+pub fn title(s: &str) -> String {
+    recased(s, |_, before| !before.is_some_and(is_cased_at_all))
+}
+
+/// `s.capitalize()`
+pub fn capitalize(s: &str) -> String {
+    recased(s, |at, _| at == 0)
+}
+
+/// `s` in lower case, but for the characters `titled` answers for, by their place and the character before
+fn recased(s: &str, titled: impl Fn(usize, Option<char>) -> bool) -> String {
     let mut out = String::with_capacity(s.len());
     // whether the nearest character before this one that isn't case-ignorable is cased
     let mut after_cased = false;
+    let mut before = None;
     let mut chars = s.chars();
+    let mut at = 0;
     while let Some(c) = chars.next() {
-        if c == '\u{3a3}' {
+        if titled(at, before) {
+            match titled_form(c).or_else(|| uppered(c)) {
+                Some(form) => out.push_str(form),
+                None => out.push(c),
+            }
+        } else if c == '\u{3a3}' {
             // the last letter of a word has a form of its own
             let before_cased = chars
                 .clone()
@@ -71,18 +96,10 @@ pub fn lower(s: &str) -> String {
         if !is_case_ignorable(c) {
             after_cased = is_cased(c);
         }
+        before = Some(c);
+        at += 1;
     }
     out
-}
-
-/// `s.title()`
-pub fn title(s: &str) -> String {
-    s.to_owned()
-}
-
-/// `s.capitalize()`
-pub fn capitalize(s: &str) -> String {
-    s.to_owned()
 }
 
 /// `s.casefold()`

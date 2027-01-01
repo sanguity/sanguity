@@ -2,7 +2,7 @@
 //! whatever Rust or a dependency knows of it.
 
 use crate::unicode_tables::{
-    ASSIGNED, CASE_IGNORABLE, CASED, DECIMAL, FOLDED, MAJOR, PRINTABLE, UPPER,
+    ASSIGNED, CASE_IGNORABLE, CASED, CASED_AT_ALL, DECIMAL, FOLDED, MAJOR, PRINTABLE, TITLE, UPPER,
 };
 
 /// The first letter of a character's general category
@@ -72,4 +72,17 @@ pub(crate) fn upper(c: char) -> Option<&'static str> {
         .binary_search_by_key(&u32::from(c), |&(point, _)| point)
         .ok()?;
     UPPER.get(at).map(|&(_, upper)| upper)
+}
+
+/// What `title()` writes for `c`, where that isn't what `upper()` does
+pub(crate) fn titled(c: char) -> Option<&'static str> {
+    let at = TITLE
+        .binary_search_by_key(&u32::from(c), |&(point, _)| point)
+        .ok()?;
+    TITLE.get(at).map(|&(_, titled)| titled)
+}
+
+/// Cased, whether or not case-ignorable too
+pub(crate) fn is_cased_at_all(c: char) -> bool {
+    within(CASED_AT_ALL, c)
 }
