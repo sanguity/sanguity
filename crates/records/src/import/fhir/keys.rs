@@ -41,7 +41,7 @@ const HASH_CODE: [&str; 5] = [
 ];
 
 /// Each coding of a concept that has a code, as "system|code", in order
-fn coding_keys(cc: &Value) -> Result<Vec<String>, FhirRefusal> {
+pub(super) fn coding_keys(cc: &Value) -> Result<Vec<String>, FhirRefusal> {
     let Value::Object(o) = cc else {
         return Ok(Vec::new());
     };

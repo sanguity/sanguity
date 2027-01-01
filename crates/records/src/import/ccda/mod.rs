@@ -5,6 +5,7 @@ pub mod family;
 mod importer;
 pub mod medicines;
 mod out;
+pub(in crate::import) use out::{heap, hold_noted};
 pub mod problems;
 mod refusal;
 pub mod results;

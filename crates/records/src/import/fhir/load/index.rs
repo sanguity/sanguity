@@ -46,7 +46,7 @@ fn tail(url: &str) -> Option<&str> {
 }
 
 /// "Type/id" at the end of a reference, or before a "/_history/"
-pub(super) fn referred_tail(s: &str) -> Option<&str> {
+pub(in crate::import::fhir) fn referred_tail(s: &str) -> Option<&str> {
     for (slash, _) in s.match_indices('/') {
         let Some(start) = s.get(..slash).and_then(letters_end) else {
             continue;
