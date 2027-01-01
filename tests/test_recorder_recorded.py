@@ -82,7 +82,7 @@ class Recorded(unittest.TestCase):
                 self.assertEqual(digest(os.path.join(RECORDED, name)), SHA256[name], AGAIN)
 
     def test_the_folder_holds_the_readme_and_the_recordings(self):
-        self.assertEqual(sorted(os.listdir(RECORDED)), sorted(["README.md", *SETS]))
+        self.assertEqual(sorted(os.listdir(RECORDED)), sorted(["README.md", "acts", *SETS]))   # acts/: tests/test_recorder_acts.py
 
     def test_no_file_is_over_a_megabyte(self):
         found = [(os.path.getsize(os.path.join(folder, n)), n) for folder, _, names in os.walk(RECORDED) for n in names]
