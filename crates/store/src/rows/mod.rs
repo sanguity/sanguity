@@ -562,13 +562,12 @@ fn same_profile(
             .map(|(parent, _)| parent)
             .chain(named.flat_map(|column| column.parent));
         for parent in parents {
-            let there: bool = db.query_row(
-                &format!(
-                    "SELECT EXISTS(SELECT 1 FROM \"{parent}\" WHERE \"id\" IS ?1 AND (?3 OR \"profile_id\" IS ?2))"
-                ),
-                params![value, profile, anyones],
-                |row| row.get(0),
-            )?;
+            // kept prepared, as the insert is: an import asks this once and more for each of its rows
+            let mut asked = db.prepare_cached(&format!(
+                "SELECT EXISTS(SELECT 1 FROM \"{parent}\" WHERE \"id\" IS ?1 AND (?3 OR \"profile_id\" IS ?2))"
+            ))?;
+            let there: bool =
+                asked.query_row(params![value, profile, anyones], |row| row.get(0))?;
             if !there {
                 return Err(StoreError::Constraint);
             }
@@ -595,7 +594,7 @@ fn insert<K: Stored>(
         .map(|(name, _)| format!("\"{name}\""))
         .collect();
     let marks = vec!["?"; values.len()].join(", ");
-    let mut statement = db.prepare(&format!(
+    let mut statement = db.prepare_cached(&format!(
         "INSERT INTO \"{}\"({}) VALUES({marks}) RETURNING \"{}\"",
         def.table,
         names.join(", "),
