@@ -2594,13 +2594,167 @@ def _live_counts():
         con.close()
 
 
+_DIRECTORY = getattr(os, "O_DIRECTORY", 0)
+_FOLDER = os.O_RDONLY | _DIRECTORY | getattr(os, "O_NOFOLLOW", 0)   # a folder itself, never a link to one
+
+
+def _open_on(made):
+    """The numbers of this process's descriptors open on the file made (its stat), or None where /proc doesn't say (it's
+    Linux's alone, and may be refused)."""
+    try:
+        numbers = os.listdir("/proc/self/fd")
+    except OSError:
+        return None
+    out = set()
+    for n in numbers:
+        with contextlib.suppress(OSError):
+            if os.path.samestat(os.stat(f"/proc/self/fd/{n}"), made):
+                out.add(n)
+    return out
+
+
+class _Copy:
+    """A check's restored copy: a folder of its own beside the backup, made here and held open. Everything in it is made
+    new (never over what stands at a name), found from that open folder and never through a link, and only what was made
+    is removed. Names are the archive's ("profiles/1/...")."""
+    def __init__(self, beside):
+        """Makes the folder, mode 700, in beside, and opens it. OSError when it can't be made there; FileExistsError when
+        what's at its name then isn't an empty folder."""
+        self.name = CHECKING + secrets.token_hex(8)
+        self.path = os.path.join(os.path.abspath(beside), self.name)
+        self.fd, self.files, self._folders, self._database, self._ours = None, set(), set(), None, True
+        self._beside = os.open(beside, getattr(os, "O_PATH", os.O_RDONLY) | _DIRECTORY)
+        try:
+            os.mkdir(self.name, 0o700, dir_fd=self._beside)
+            self.fd = os.open(self.name, _FOLDER, dir_fd=self._beside)
+            if os.listdir(self.fd):
+                raise self._not_ours()
+        except OSError as e:
+            if self.fd is not None:
+                os.close(self.fd)
+            elif e.errno not in (errno.EEXIST, errno.ENOTDIR, errno.ELOOP):   # made, and not opened: removed, being empty
+                with contextlib.suppress(OSError):
+                    os.rmdir(self.name, dir_fd=self._beside)
+            os.close(self._beside)
+            if e.errno in (errno.EEXIST, errno.ENOTDIR, errno.ELOOP):
+                raise self._not_ours() from None
+            raise OSError(e.errno, e.strerror, self.path) from None
+
+    def _not_ours(self):
+        return FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), self.path)
+
+    def _folder(self, parts, make=False):
+        """The folder at parts, opened (the caller closes it). make: each one not made yet is made, mode 700."""
+        at = os.dup(self.fd)
+        try:
+            for i, part in enumerate(parts):
+                if make and tuple(parts[:i + 1]) not in self._folders:
+                    os.mkdir(part, 0o700, dir_fd=at)
+                    self._folders.add(tuple(parts[:i + 1]))
+                down = os.open(part, _FOLDER, dir_fd=at)
+                os.close(at)
+                at = down
+        except BaseException:
+            os.close(at)
+            raise
+        return at
+
+    def _open(self, name, flags, make=False):
+        *parts, last = name.split("/")
+        at = self._folder(parts, make)
+        try:
+            return os.open(last, flags | os.O_NOFOLLOW, 0o600, dir_fd=at)
+        finally:
+            os.close(at)
+
+    def create(self, name):
+        """A new file, mode 600, open for writing."""
+        fd = self._open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, make=True)
+        self.files.add(name)
+        # the folder's owner is the first file's: asked of each other, as a share may give files another owner than ours
+        if len(self.files) == 1 and os.fstat(fd).st_uid != os.fstat(self.fd).st_uid:
+            os.close(fd)
+            self._ours = False
+            raise self._not_ours()
+        if name == "sanguity.db":
+            self._database = os.dup(fd)   # held, so that no other file gets its device and inode
+        return os.fdopen(fd, "wb")
+
+    def open(self, name):
+        """A file of the copy, open for reading (never waited on, whatever stands there)."""
+        return os.fdopen(self._open(name, os.O_RDONLY | os.O_NONBLOCK), "rb")
+
+    def connect(self, opener):
+        """The copy's database as opener (_open_backup) gives it, read only. SQLite opens only by path, so what it then
+        has open is checked to be the very file written here."""
+        path = os.path.join(self.path, "sanguity.db")
+        made = os.fstat(self._database)
+        other = OSError("the copy's database isn't the one this check made")
+
+        def at_path():
+            return os.path.samestat(os.stat(path, follow_symlinks=False), made)
+        if not at_path():
+            raise other
+        before = _open_on(made)
+        # immutable: the file as it is, which is all a backup holds of its database (never a -wal or a journal)
+        con = opener(pathlib.Path(path).as_uri() + "?mode=ro&immutable=1", uri=True)
+        try:
+            after = None if before is None else _open_on(made)
+            if not (at_path() if after is None else after - before):   # (without /proc: the path, compared again)
+                raise other
+        except BaseException:
+            con.close()
+            raise
+        return con
+
+    def _gone(self, parts, remove):
+        with contextlib.suppress(OSError):
+            at = self._folder(parts[:-1])
+            try:
+                remove(parts[-1], dir_fd=at)
+            finally:
+                os.close(at)
+
+    def remove(self):
+        """What was made, removed from the folder held open; the folder too, once it's empty, still the one made here and
+        this check's own. What can't be removed is left for the next start (clean_leftovers)."""
+        if self._database is not None:
+            os.close(self._database)
+        for name in self.files:
+            self._gone(name.split("/"), os.unlink)
+        for parts in sorted(self._folders, key=len, reverse=True):
+            self._gone(parts, os.rmdir)
+        with contextlib.suppress(OSError):
+            if self._ours and os.path.samestat(os.stat(self.name, dir_fd=self._beside, follow_symlinks=False),
+                                               os.fstat(self.fd)):
+                os.rmdir(self.name, dir_fd=self._beside)
+        os.close(self.fd)
+        os.close(self._beside)
+
+
+def _copied_slots(names):
+    """_watch_slots and _watch_files_in of a check's copy, from the names written into it: {slot: how many archived
+    uploads} of every profile the backup has the receiver's data of."""
+    out = {}
+    for name in names:
+        top, *parts = name.split("/")
+        if top != WATCH or not parts:
+            continue
+        slot = ""
+        if len(parts) > 2 and parts[0] == "profiles" and parts[1].isdigit():
+            slot, parts = parts[1], parts[2:]
+        if parts == ["watch.db"] or parts[0] == "raw" and len(parts) > 1:
+            out[slot] = out.get(slot, 0) + (parts[0] == "raw" and parts[-1].endswith(".json.gz"))
+    return out
+
+
 def _check_watch(work, manifest, out, bad):
-    """A check's step for the receiver's data (#227), restored under work/watch/: each profile's database opens with
+    """A check's step for the receiver's data (#227), restored under the copy's watch/ (work, a _Copy): each profile's database opens with
     this install's key, is intact, and has the rows the manifest says; every upload is there (verify() saw each one's
     checksum). Sets out["watch"]: {"profiles", "saved" (the latest save), "after" (uploads since, folded in when the
     receiver starts), "counts": {word: {"backup", "expected"}}, "now": {word: rows in the live data}}, or None."""
     expected = manifest.get("watch") or {}
-    found = _watch_slots(os.path.join(work, WATCH))
+    found = _copied_slots(work.files)
     if not expected and not found:
         out["watch"] = None
         return
@@ -2615,15 +2769,14 @@ def _check_watch(work, manifest, out, bad):
     for slot in sorted(set(expected) | set(found), key=lambda s: int(s) if s.isdigit() else -1):
         who = "the first profile's" if slot == "" else f"profile {slot}'s"
         want = (expected.get(slot) or {}).get("counts")
-        d = found.get(slot)
-        uploads += len(_watch_files_in(d)) if d else 0
-        db = os.path.join(d, "watch.db") if d else None
-        if not db or not os.path.isfile(db):
+        uploads += found.get(slot, 0)
+        db = "/".join([WATCH, *(["profiles", slot] if slot else []), "watch.db"])
+        if db not in work.files:
             if want is not None:
                 bad(f"The backup has no phone and watch database for {who} data, though it had one when it was made.")
             continue
         try:
-            with open(db, "rb") as f:
+            with work.open(db) as f:
                 con = _open_watch_db(f.read())
             try:
                 ok = con.execute("PRAGMA integrity_check").fetchone()[0]
@@ -2686,17 +2839,20 @@ def check(archive, progress=None):
             out["notes"].append(UNSEALED + " Everything else in it checks out only as far as its own checksums go.")
     if (manifest.get("schema") or 0) > len(dbm.SCHEMA):
         return bad("This backup was made by a newer version of Sanguity: this version can't restore it.")
-    work = tempfile.mkdtemp(prefix=CHECKING, dir=os.path.dirname(os.path.abspath(archive)))
+    try:
+        work = _Copy(os.path.dirname(os.path.abspath(archive)))
+    except FileExistsError as e:   # (a place that can't be written at all raises, as it did)
+        return bad(f"The backup couldn't be restored into a temporary folder: {e}")
     try:
         # 2. restored into the temporary folder, as restore() would into DATA_DIR, each file checked again on disk
         with _reading(archive, lambda d, t: say("restoring", d, t)) as raw, tarfile.open(fileobj=raw, mode="r:gz") as tar:
             for m in tar:
                 if m.name == "manifest.json":
                     continue
-                target = os.path.join(work, *m.name.split("/"))   # names verify() checked: inside work
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                h = hashlib.sha256()
-                with tar.extractfile(m) as src, open(target, "wb") as f:
+                if m.name in work.files:
+                    return bad(f"Can't read {archive}: Unexpected entry in the backup: {m.name}")
+                h = hashlib.sha256()   # (names verify() checked: inside the copy's folder)
+                with tar.extractfile(m) as src, work.create(m.name) as f:
                     while piece := src.read(1 << 20):
                         h.update(piece)
                         f.write(piece)
@@ -2711,30 +2867,25 @@ def check(archive, progress=None):
         say("database", 0, 1)
         _, keys = crypto.keyring.load()
         opened, heads = False, []
-        for root, dirs, names in os.walk(work):
-            for n in sorted(names):
-                path = os.path.join(root, n)
-                if path == os.path.join(work, "sanguity.db"):
+        for name in sorted(work.files - {"sanguity.db"}):
+            with work.open(name) as f:
+                head = f.read(8)
+                if name.split("/")[0] in ("profiles", "build"):
+                    heads.append((name, head))
+                if head[:4] not in (crypto.MAGIC, crypto.STREAM):
                     continue
-                with open(path, "rb") as f:
-                    head = f.read(8)
-                    name = os.path.relpath(path, work).replace(os.sep, "/")
-                    if name.split("/")[0] in ("profiles", "build"):
-                        heads.append((name, head))
-                    if head[:4] not in (crypto.MAGIC, crypto.STREAM):
-                        continue
-                    if head[4:8] not in keys:
-                        return bad(f"{os.path.relpath(path, work)} was encrypted with a key that isn't in this install's "
-                                   "key file: the backup can't be read without that key.")
-                    if not opened:
-                        f.seek(4)
-                        try:
-                            opened = _opens(head[:4], f)
-                        except crypto.KeyError_ as e:
-                            return bad(f"This install's encryption key doesn't open the backup's files ({e})")
+                if head[4:8] not in keys:
+                    return bad(f"{name} was encrypted with a key that isn't in this install's key file: the backup can't be "
+                               "read without that key.")
+                if not opened:
+                    f.seek(4)
+                    try:
+                        opened = _opens(head[:4], f)
+                    except crypto.KeyError_ as e:
+                        return bad(f"This install's encryption key doesn't open the backup's files ({e})")
         # 4. the database: intact, the version its manifest says, and the rows it had when the backup was made
         try:
-            con = _open_backup(os.path.join(work, "sanguity.db"))
+            con = work.connect(_open_backup)
             try:
                 if not _utf8(con):
                     return bad(NOT_UTF8)
@@ -2780,15 +2931,14 @@ def check(archive, progress=None):
                     bad(f"The backup's database has {got.get(t, 0)} rows in {FRIENDLY.get(t, t)}; it had "
                         f"{expected.get(t, 0)} when the backup was made.")
         # 5. every file a row names is in it (#592): a journal photo, an upload's file, a document
-        present = {os.path.relpath(os.path.join(root, n), work).replace(os.sep, "/") for root, _, names in os.walk(work) for n in names}
-        lost = missing_words({n: kind for n, kind in named.items() if n not in present})
+        lost = missing_words({n: kind for n, kind in named.items() if n not in work.files})
         if lost:
             bad("The backup's database names files that aren't in it: " + lost +
                 ". They were missing when the backup was made: restored, the records they belong to would be without them.")
         _check_watch(work, manifest, out, bad)   # 6. the receiver's data (#227)
         from . import server_settings as ss
         try:
-            with open(os.path.join(work, SERVER, ss.FILE_NAME), "rb") as f:
+            with work.open(f"{SERVER}/{ss.FILE_NAME}") as f:
                 json.load(f)
         except OSError:
             pass   # none in it
@@ -2804,4 +2954,4 @@ def check(archive, progress=None):
     except (OSError, tarfile.TarError, EOFError, ValueError) as e:
         return bad(f"The backup couldn't be restored into a temporary folder: {e}")
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        work.remove()
