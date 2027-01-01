@@ -178,6 +178,11 @@ impl Journal {
         }
     }
 
+    /// Names the folder that data for the receiver is left in, where that is known only after the note was begun
+    pub(crate) fn set_watch(&mut self, name: &str) {
+        self.0.insert("watch", Value::Str(name.to_owned()));
+    }
+
     pub(crate) fn set_done(&mut self) {
         self.0.insert("done", Value::Bool(true));
     }
@@ -347,7 +352,7 @@ fn swept(data: &Held, name: &str) -> Result<(), StoreError> {
     }
     let mut found = false;
     for (part, _) in folder.entries()? {
-        if let Some(part) = part.to_str().filter(|part| part.starts_with(RESTORING)) {
+        if let Some(part) = part.to_str().filter(|part| unfinished_part(part)) {
             folder.clear(part)?;
             found = true;
         }
@@ -460,6 +465,12 @@ pub(crate) fn renamed(from: &Held, to: &Held, name: &str) -> std::io::Result<boo
         }
         moved => moved.map(|()| true),
     }
+}
+
+/// Whether a file in the folder beside is one that is cleared wherever it is found: the backup's database as it is
+/// made ready, and what has an [`unfinished_name`], as the copy of today's database has, with what SQLite puts by it
+fn unfinished_part(name: &str) -> bool {
+    name.starts_with(RESTORING) || name.starts_with(".checking-") && name.contains(".tmp")
 }
 
 /// A name in the folder beside for what is not whole yet, or no longer needed: both programs clear these
@@ -640,7 +651,7 @@ pub(crate) fn back(
         let Ok(name) = name.into_string() else {
             continue;
         };
-        if name.starts_with(RESTORING) || name.starts_with(".checking-") && name.ends_with(".tmp") {
+        if unfinished_part(&name) {
             back.aside.clear(&name)?;
         }
     }

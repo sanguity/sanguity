@@ -3,6 +3,8 @@
 
 use rusqlite::types::ValueRef;
 use rusqlite::{OptionalExtension, params};
+use vault::error::VaultError;
+use vault::key::Keyring;
 
 use crate::error::StoreError;
 use crate::sealed::{Place, open_text, seal_text};
@@ -13,6 +15,16 @@ const SEALED: Place = Place {
     table: "meta",
     column: "v",
 };
+
+/// `text` sealed as a mark is, for a database that no [`Write`] is open on: the one a restore makes ready
+pub(crate) fn sealed_mark(ring: &Keyring, text: &str) -> Result<String, StoreError> {
+    seal_text(SEALED, ring.current(), text)
+}
+
+/// The words of a sealed mark
+pub(crate) fn opened_mark(ring: &Keyring, stored: &str) -> Result<String, VaultError> {
+    open_text(SEALED, ring, stored)
+}
 
 const NOT_TEXT: StoreError = StoreError::Body {
     table: "meta",

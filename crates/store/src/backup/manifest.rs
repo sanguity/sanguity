@@ -366,7 +366,7 @@ fn in_data(path: &str, data: &[PathBuf]) -> Option<String> {
 }
 
 /// A path without its `.` and `..`
-fn plain(path: &str) -> PathBuf {
+pub(crate) fn plain(path: &str) -> PathBuf {
     let mut plain = PathBuf::new();
     for part in Path::new(path).components() {
         match part {
@@ -499,7 +499,7 @@ fn own_or_elsewhere(path: &str, profile: i64, data: &[PathBuf]) -> bool {
 }
 
 /// The data folder as a document's path may have it: with its links followed or not
-fn data_folders(folder: &Folder) -> Vec<PathBuf> {
+pub(crate) fn data_folders(folder: &Folder) -> Vec<PathBuf> {
     let mut data = vec![folder.data().to_path_buf()];
     data.extend(fs::canonicalize(folder.data()).ok());
     data

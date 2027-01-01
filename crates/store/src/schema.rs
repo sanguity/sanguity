@@ -318,8 +318,11 @@ pub(crate) fn tables() -> Result<impl Iterator<Item = (&'static str, &'static [S
 /// are not among them: its number is at or under the count SQLite keeps. That count alone says what was given out, and
 /// one that is no whole number, or is there twice, counts as a row.
 ///
+/// With them, the row numbers and counts higher than `most`: [`MOST`], or [`MOST_BROUGHT`] of a database as a backup
+/// brings it
+///
 /// `db` has all of the schema's tables, with nothing changed in them. A server's and a phone's are asked alike
-pub(crate) fn never_given(db: &Connection) -> Result<u64, StoreError> {
+pub(crate) fn never_given(db: &Connection, most: i64) -> Result<Numbers, StoreError> {
     let mut found = 0u64;
     let mut given: BTreeMap<&str, i64> = BTreeMap::new();
     let refers = || Ok::<_, StoreError>(fresh()?.iter().flat_map(|table| &table.refers));
@@ -347,18 +350,58 @@ pub(crate) fn never_given(db: &Connection) -> Result<u64, StoreError> {
         let rows: i64 = db.query_row(&sql, [given.get(to.as_str())], |row| row.get(0))?;
         found = found.saturating_add(rows.unsigned_abs());
     }
+    Ok(Numbers {
+        never_given: found,
+        too_high: too_high(db, most)?,
+    })
+}
+
+/// The highest row number or count taken: what every reader holds exactly, and no app comes near. After its last number
+/// SQLite gives no other
+pub(crate) const MOST: i64 = 1 << 53;
+
+/// The highest that a backup may bring, so that there is room to go on from it
+pub(crate) const MOST_BROUGHT: i64 = (1 << 52) - 1;
+
+/// What [`never_given`] found
+pub(crate) struct Numbers {
+    pub(crate) never_given: u64,
+    pub(crate) too_high: u64,
+}
+
+fn too_high(db: &Connection, most: i64) -> Result<u64, StoreError> {
+    let mut tables = db.prepare(
+        "SELECT name FROM sqlite_master AS t NOT INDEXED WHERE type = 'table' \
+         AND EXISTS(SELECT 1 FROM pragma_table_info(t.name) WHERE name = 'id')",
+    )?;
+    let tables: Vec<String> = tables
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    let past = |sql: &str| -> Result<u64, StoreError> {
+        let rows: i64 = db.query_row(sql, [most], |row| row.get(0))?;
+        Ok(rows.unsigned_abs())
+    };
+    let mut found = past(
+        "SELECT COUNT(*) FROM sqlite_sequence NOT INDEXED WHERE typeof(seq) = 'integer' AND seq > ?1",
+    )?;
+    for table in tables {
+        let sql = format!(
+            "SELECT COUNT(*) FROM \"{table}\" NOT INDEXED WHERE typeof(id) = 'integer' AND id > ?1"
+        );
+        found = found.saturating_add(past(&sql)?);
+    }
     Ok(found)
 }
 
 /// Raises the count of sessions given out to the highest that a line of the activity log names, as 0.4.2's schema step 39
-/// did: going back from an update brings an older database newer lines, so none is refused for them. A number that no
-/// count comes to is passed over, as nobody could sign in after it. For the last of what changes the counts of a
+/// did: going back from an update brings an older database newer lines, so none is refused for them. A number past what a
+/// backup may bring ([`MOST_BROUGHT`]) is passed over, as no count comes to it. For the last of what changes the counts of a
 /// database that is to be put in place
 pub(crate) fn raise_sessions(db: &Connection) -> Result<(), StoreError> {
     let highest: Option<i64> = db.query_row(
         "SELECT MAX(session_id) FROM activity NOT INDEXED \
-         WHERE typeof(session_id) = 'integer' AND session_id < 1 << 53",
-        [],
+         WHERE typeof(session_id) = 'integer' AND session_id <= ?1",
+        [MOST_BROUGHT],
         |row| row.get(0),
     )?;
     let Some(highest) = highest else {

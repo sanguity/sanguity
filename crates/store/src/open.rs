@@ -384,7 +384,10 @@ pub(crate) fn allowed(time: Duration, bytes: u64) -> Duration {
 
 /// From now on, stops every statement of `db` once `time` has passed: it is then `TookTooLong`. Returns what says
 /// whether it has
-fn within(db: &mut Connection, time: Duration) -> Result<impl Fn() -> bool + use<>, StoreError> {
+pub(crate) fn within(
+    db: &mut Connection,
+    time: Duration,
+) -> Result<impl Fn() -> bool + use<>, StoreError> {
     let from = Instant::now();
     let late = move || from.elapsed() >= time;
     db.progress_handler(STEPS, Some(late))?;
@@ -499,6 +502,51 @@ pub(crate) fn reading(path: &Path) -> Result<Connection, StoreError> {
     let db = Connection::open_with_flags(path, flags)?;
     db.busy_timeout(LOOK_WAIT)?;
     Ok(db)
+}
+
+/// Pages copied between two looks at the time
+const PAGES: i32 = 1024;
+
+/// The database at `from`, a full path with no link in it, copied into the empty file at `to`: read by SQLite alone, as
+/// the gate reads one, so that nothing of it or beside it is changed. Where another has it open it is read as any reader
+/// does. All rows that are saved are in the copy, which is one file
+pub(crate) fn copied_whole(
+    from: &Path,
+    wal_waits: bool,
+    to: &Path,
+    time: Duration,
+) -> Result<(), StoreError> {
+    let copy = |db: Connection| -> Result<(), StoreError> {
+        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
+            | OpenFlags::SQLITE_OPEN_NOFOLLOW
+            | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let mut into = Connection::open_with_flags(to, flags)?;
+        into.pragma_update(None, "journal_mode", "MEMORY")?;
+        {
+            let backup = Backup::new(&db, &mut into)?;
+            let began = Instant::now();
+            loop {
+                match backup.step(PAGES)? {
+                    StepResult::Done => break,
+                    StepResult::More => {}
+                    _ => return Err(StoreError::Busy),
+                }
+                if began.elapsed() >= time {
+                    return Err(StoreError::TookTooLong);
+                }
+            }
+        }
+        // a copy of a database in WAL mode says it is one, and would be given a `-wal` as it is opened
+        let mode: String = into.query_row("PRAGMA journal_mode=DELETE", [], |row| row.get(0))?;
+        if mode != "delete" {
+            return Err(StoreError::Busy);
+        }
+        into.close().map_err(|(_, error)| StoreError::from(error))
+    };
+    match quiet(from, wal_waits).and_then(&copy) {
+        Err(StoreError::Busy) => copy(reading(from)?),
+        copied => copied,
+    }
 }
 
 /// Bytes of a copy that stay in memory
