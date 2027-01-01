@@ -28,6 +28,7 @@ LEFT_OUT = {
                                    "the first folder is, which is a case",
     "ccda/maple-grove-ccd.xml": "the same file as an upload case's",
     "ccda/riverbend-visit.xml": "the same file as an upload case's",
+    "calls/": "the importers' calls and what they gave, for tests/test_recorder_calls.py",
     "csv/ambiguous_dates.csv": "the same file as an upload case's",
     "csv/european_semicolon.csv": "the same file as an upload case's",
     "csv/excel_utf16.txt": "the same file as an upload case's",

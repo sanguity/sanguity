@@ -568,6 +568,75 @@ contacts made outside and a waiting upload. The `made/reminders*` and `made/send
 case, so how it is recorded is unproven: `connect_pending` (made only by starting a sign-in, which asks the source; no
 export reads it).
 
+## The importers' calls (calls.py)
+
+```
+python3 -B tools/recorder/calls.py capture --code ROOT [--packs DIR] [--tests FILE...]
+python3 -I -B tools/recorder/calls.py --code ROOT [--fixtures DIR] --out DIR [--packs DIR]
+python3 -I -B tools/recorder/calls.py unpack --out DIR [--packs DIR] [--fixtures DIR] [--only GLOB] [--leave-failed]
+```
+
+`tests/fixtures/calls/` holds what each importer but `csv` (the section above), `importers.read`, and the functions of
+`ecg`, `ocr_lines` and the photo stripping were asked, each call with 0.4.2's answer. All of it is made up.
+
+- `capture` runs the importer tests with those functions noted, writes each different input once, adds the cases made
+  from the fixtures and from `importer_cases/`, and answers every case with `ROOT`'s code. It needs
+  `requirements-dev.txt`. The tests run from a copy of the files git tracks, four files at a time, with the system's
+  randomness seeded, folders listed by name and zip and gzip times at `now`, so two captures of the same code are the
+  same. A file a test hands over from `__pycache__` or as `.pyc` isn't noted. Nothing is written, and the exit is 2,
+  where a test fails or a noted function ends with no case. A call that can't be written down is counted, printed and
+  kept in the manifest. Run it after a test or `importer_cases/` changes. With `--tests` it notes those files alone.
+- With no word, the packs are held to their manifest and every case is answered again and compared: `same`, or what
+  differs. It needs the server's packages alone, so the workflow runs it in the image
+  (`in_image.sh IMAGE@sha256:DIGEST OUT --calls`).
+- `unpack` writes the cases that have an answer as a recording: `OUT/made.json`, `OUT/<case>/` (`request.json`,
+  `answer.json`, `case.json`), the upload's files in `OUT.inputs/<case>/` and byte arguments in `OUT.args/<case>/`.
+  A `:` in an id is `@` in its folder.
+
+**Reading an unpacked case.** Take the upload's files from `request.files`, in that order: never walk the folder. A
+name that is a plain relative path is the file's path under `OUT.inputs/<case>/`; any other is written as `_<its place
+in request.files>`, counted from 0. A listed file that isn't there is a file that is missing. A byte argument is
+`{"~file": name}`, the file of that name under `OUT.args/<case>/`.
+
+**Values.** In a pack's `request` and in `request.json` alike, a value JSON can't hold is an object of one `~` key:
+`~tuple`, `~set`, `~dict` (pairs), `~float` (`"inf"`, `"-inf"`, `"nan"`), `~blob` (a blob's SHA-256; `~file` once
+unpacked), `~xml` (an element's text), `~fn` (`module:name` of a function of `server.`), `~large` (`{"size",
+"sha256"}` of an argument too large to keep). A key of the data's own that begins with `~` has one more `~`, as in the
+canonical form.
+
+**Failed.** Where what was raised isn't a refusal (`ValueError`), the case is `"failed"`, in its `case.json` too.
+`compare.py` never calls a failed case the same (exit 2), so compare what `--leave-failed` unpacks and hold the failed
+cases to their words apart.
+
+**Packs.** `<name>.<n>.jsonl.xz`, xz-compressed JSON lines, no file of 1 MB or more.
+
+- `blobs`: files' and byte arguments' bytes, `{"blob": SHA-256, "text" or "base64"}`.
+- `manifest`: `{"made"}` (the fixtures' cases are among them); `{"pack", "cases": number}` for each pack;
+  `{"case", "sha256"}` for each case, the digest of its request, files, answer and failed; `{"dropped": function,
+  "reason", "count"}`.
+- Every other line is a case: `{"case", "from", "request", "files", "answer", "failed"}`.
+
+- `from`: `tests`, or `made`: a fixture upload whole, each of its files up to 64 KB cut at 20 places, with a byte
+  changed at 20 and (XML) in UTF-16 and windows-1252, and hand-written files; seeded. Apple Health's are asked with the
+  cycle setting off and on (`,cycle`), and those of the importers that ask whether they are on the phone in both
+  editions (`,phone`). `ecg`'s are Health Auto Export uploads.
+- An id with `+` follows from another case: every `read` is asked in the other edition too (`+server`, `+phone`), and a
+  made payments file that was read is asked again with everything it offered chosen (`+all`, OFX with a made-up
+  account key).
+- `files`: `{name: {"blob"} | {"fixture": path under tests/fixtures, and "cut": length, "byte": [offset, value] or
+  "encoding"} | {"size", "sha256"} | null}`; `null` is a file that isn't there. A file past 256 KB, or files past 1 MB
+  together, are `size` and `sha256` alone. A case with one, or with a `~large` argument, has no `answer`.
+- `request`: `importer`, `files`, `call`, `args` (the call's other arguments), `edition`, `reported` (the names kept as
+  reported around the call; `read`'s own argument is in `args`), and for an importer or `read` the fields of
+  `importer.py`'s request and `now`, `cycle`, `choose`, `hints`, `money_out`, `account_key`, `scan`, `org`, `tag`.
+- `call` `scored-parse` (the made cases): `{"detect": score, "parse": answer or refusal}`. A detect that gives `None`
+  is written `0.0`, as `importers.scores` counts it.
+- `answer`: the canonical text below. `parse` is its value with `took`, `told`, `passed_over`, `unsure`, `whose` and
+  `problem` (whether `importers.check` finds one); `read` is `{"found", "waves", "out"}`; a PNG is shown with its
+  pixels unpacked and ECG samples unpacked, as zlib's builds differ. One past 1 MB is `{"size", "sha256"}`.
+
+The clock stands at `now` and the zone is UTC.
+
 ## The canonical form
 
 Every `.json` file is one value in this form, followed by one newline (`\n`).
