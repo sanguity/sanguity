@@ -18,5 +18,12 @@ tar.workspace = true
 vault.workspace = true
 zeroize.workspace = true
 
+[features]
+# `raw`, for the fuzz targets: nothing shipped turns it on
+fuzzing = []
+
+[dev-dependencies]
+store = { path = ".", features = ["fuzzing"] }
+
 [lints]
 workspace = true

@@ -58,6 +58,24 @@ fn others_with_sqlite(root: &Path) -> io::Result<Vec<String>> {
     Ok(found)
 }
 
+/// Each manifest in `root` that turns on the store's `fuzzing` feature, which makes `raw` there
+fn with_fuzzing(root: &Path) -> io::Result<Vec<String>> {
+    let mut found = Vec::new();
+    for file in under(root)? {
+        let name = from(root, &file);
+        if !(name == "Cargo.toml" || name.ends_with("/Cargo.toml")) {
+            continue;
+        }
+        let text = fs::read_to_string(&file)?;
+        let mut lines = text.lines().map(str::trim_ascii);
+        if lines.any(|line| !line.starts_with('#') && line.contains("fuzzing")) {
+            found.push(name);
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
 /// What only `files.rs` may call, as it is written: making a file or a folder, and removing one. The names after
 /// them are ways of calling one of these that the first ones would not show
 const FILES_ALONE: &[&str] = &[
@@ -753,5 +771,24 @@ fn what_only_a_rule_changes_has_no_change_of_its_own() -> Done {
         ]
     );
     assert_eq!(fixed(&held, "calendar_feeds"), ["UserId"]);
+    Ok(())
+}
+
+#[test]
+fn fuzzing_is_turned_on_for_the_stores_tests_and_the_fuzz_targets_alone() -> Done {
+    // the store's own names it and, as a development dependency, turns it on; `fuzz` is never shipped
+    assert_eq!(
+        with_fuzzing(&workspace())?,
+        ["fuzz/Cargo.toml", "store/Cargo.toml"]
+    );
+    let on = "store = { path = \"../store\", features = [\"fuzzing\"] }\n";
+    let root = made_up(
+        "rules_fuzzing",
+        &[
+            ("server/Cargo.toml", on),
+            ("vault/Cargo.toml", "# fuzzing\n"),
+        ],
+    )?;
+    assert_eq!(with_fuzzing(&root)?, ["server/Cargo.toml"]);
     Ok(())
 }

@@ -15,11 +15,23 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4.13"
 pycompat = { path = "../pycompat" }
 records = { path = "../records" }
+store = { path = "../store", features = ["fuzzing"] }
 vault = { path = "../vault" }
 # as ../Cargo.toml has them: the targets make their own streams, envelopes and hashes
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc", "getrandom", "zeroize"] }
 argon2 = { version = "0.6.0", default-features = false, features = ["zeroize"] }
 scrypt = { version = "0.12.0", default-features = false }
+# as ../store has them: the data store's targets make their own archives
+flate2 = { version = "1.2.0", default-features = false, features = ["rust_backend"] }
+sha2 = { version = "0.11.3", features = ["zeroize"] }
+tar = { version = "0.4.47", default-features = false }
+
+[[bin]]
+name = "archive"
+path = "fuzz_targets/archive.rs"
+test = false
+doc = false
+bench = false
 
 [[bin]]
 name = "csv"
@@ -57,6 +69,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "manifest"
+path = "fuzz_targets/manifest.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "open_small"
 path = "fuzz_targets/open_small.rs"
 test = false
@@ -87,6 +106,20 @@ bench = false
 [[bin]]
 name = "regex_text"
 path = "fuzz_targets/regex_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "row_bodies"
+path = "fuzz_targets/row_bodies.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "under_way"
+path = "fuzz_targets/under_way.rs"
 test = false
 doc = false
 bench = false
