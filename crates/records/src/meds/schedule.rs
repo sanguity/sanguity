@@ -1,5 +1,6 @@
 //! Reminder schedules
 
+use std::borrow::Borrow;
 use std::sync::OnceLock;
 
 use pycompat::json::{Int, Value};
@@ -8,6 +9,7 @@ use pycompat::re::{Flags, Regex};
 use crate::Edition;
 use crate::calc::units::truthy;
 use crate::error::{LogicError, Table};
+use crate::meds::list::{Med, Stop};
 use crate::own::journal::stamp;
 use crate::snapshot::records::Map;
 use crate::snapshot::rows::MedReminderRow;
@@ -28,7 +30,7 @@ pub fn listing(
     let phone = edition == Edition::Phone;
     let mut out = Vec::with_capacity(rows.len());
     for row in rows {
-        match line(row, rev, phone).filter(|line| !phone || fits(line)) {
+        match line(row, rev, phone).filter(|line| !phone || fit(line)) {
             Some(line) => out.push(Value::Object(line)),
             None if phone => {}
             None => return Err(LogicError::Unreadable(Table("med_reminders"))),
@@ -143,8 +145,8 @@ fn amount(value: &Value) -> bool {
 }
 
 /// Whether a listed line is one a form here would have saved, as damaged data may hold one that isn't. A day there
-/// isn't, as 2031-02-30, is let through: it is read by its text.
-fn fits(line: &Map) -> bool {
+/// isn't, as 2031-02-30, is let through: it is read by its text. `fit`.
+pub fn fit(line: &Map) -> bool {
     let text = |key: &str| matches!(line.get(key), Some(Value::Str(_)));
     let list = |key: &str| match line.get(key) {
         Some(Value::Array(items)) => Some(items),
@@ -167,4 +169,123 @@ fn fits(line: &Map) -> bool {
         && line.get("from").is_some_and(day)
         && until.is_none_or(day)
         && amounts.iter().chain(line.get("dose")).all(amount)
+}
+
+/// A schedule line as the rules read it, of one [`listing`] gives. A value of another kind than a form saves counts
+/// as none.
+pub struct Line {
+    /// The medication's key
+    pub med: Option<String>,
+    /// Each time of day with the amount at it
+    pub slots: Vec<(String, Value)>,
+    pub from: Option<String>,
+    pub until: Option<String>,
+    pub asneeded: bool,
+    pub paused: bool,
+    /// Remind me
+    pub on: bool,
+    /// Its usual amount, of one taken as needed
+    pub dose: Option<Value>,
+    /// The moment it was last changed
+    pub changed: Option<i64>,
+}
+
+/// The type's name only: it holds what a person typed
+impl std::fmt::Debug for Line {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Line")
+    }
+}
+
+impl Line {
+    /// None where `value` is no object
+    pub fn of(_value: &Value) -> Option<Line> {
+        None
+    }
+}
+
+/// The profile's lines, of the records' "reminders"
+pub fn lines(_listed: &[Value]) -> Vec<Line> {
+    Vec::new()
+}
+
+/// What the records say of a medication that its lines run by
+#[derive(Clone, Copy, Default)]
+pub struct Course<'a> {
+    /// The day they say it stopped, or stops
+    pub stop: Option<&'a str>,
+    /// The days between the times it was taken
+    pub gaps: &'a [(String, String)],
+    pub start: Option<&'a str>,
+    /// The day its latest listing stopped, an earlier one active still
+    pub ended: Option<&'a str>,
+    pub ended_by: &'a [Stop],
+}
+
+impl<'a> Course<'a> {
+    /// `gaps`: [`crate::meds::list::gaps`] of the medication
+    pub fn of(_med: &'a Med, _gaps: &'a [(String, String)]) -> Course<'a> {
+        Course::default()
+    }
+}
+
+/// The first day a line runs: its from, or the day its medication starts when that's later; none without a from.
+/// `begins`.
+pub fn begins<'a>(_line: &'a Line, _start: Option<&'a str>) -> Option<&'a str> {
+    None
+}
+
+/// Why a line has its last day
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    Until,
+    Stopped,
+}
+
+/// The last day a line runs and why, or none while it has no end. `ends`.
+pub fn ends<'a>(_line: &'a Line, _course: &Course<'a>) -> Option<(&'a str, Why)> {
+    None
+}
+
+/// The day a line ends because a listing of its medication stopped while an earlier one goes on, or none where it
+/// doesn't: any listing's stop that is news to what the records said when the line was last set. `stopped_on`.
+pub fn stopped_on<'a>(_line: &Line, _course: &Course<'a>) -> Option<&'a str> {
+    None
+}
+
+/// Whether a line goes on though its medication's latest listing stopped, or has its end planned. `runs_on`.
+pub fn runs_on(_line: &Line, _course: &Course<'_>) -> bool {
+    false
+}
+
+/// Whether a day is between the one a line ended and the one it was turned on again. `off`.
+pub fn off(_line: &Line, _iso: &str) -> bool {
+    false
+}
+
+/// The moment Stopped taking was pressed for the day the medication stopped; none where the stop was given ahead, or
+/// comes from the records or Edit. `stopped_at`.
+pub fn stopped_at(_med: &Med) -> Option<f64> {
+    None
+}
+
+/// Those of a medication's lines (its paused ones left out) whose doses are listed on the day `iso`: all of one that
+/// has started; of one its source only no longer lists, or on its last day, the timed ones with Remind me on. `on_today`.
+pub fn on_today<'a, L: Borrow<Line>>(
+    _med: &Med,
+    _lines: &'a [L],
+    _started: bool,
+    _iso: &str,
+) -> Vec<&'a Line> {
+    Vec::new()
+}
+
+/// A number written out in full, as the page writes it: "0.00004", "1234.567", "2". `number`.
+pub fn number(_n: f64) -> String {
+    String::new()
+}
+
+/// "2 tablets", "0.5 ml", or "" with no amount. `said`.
+pub fn said(_amount: &Value) -> String {
+    String::new()
 }

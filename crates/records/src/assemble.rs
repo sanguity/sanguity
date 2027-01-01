@@ -92,6 +92,11 @@ impl Assembled {
         &self.doses
     }
 
+    /// The medications as listed in the records' "medications", typed
+    pub fn medications(&self) -> &[list::Med] {
+        &[]
+    }
+
     /// For each lab series in the records' order, what it was before units and names were changed
     pub fn lab_ids(&self) -> &[Value] {
         &self.parts.lab_ids

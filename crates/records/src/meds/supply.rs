@@ -1,4 +1,8 @@
-//! What is left of a medication
+//! What is left of a medication, counted from its pharmacy fills, its schedule and the doses logged:
+//! `server/supply.py`
+
+mod count;
+mod units;
 
 use pycompat::json::{Int, Value};
 
@@ -36,3 +40,9 @@ pub fn listing(
     };
     rows.iter().map(one).collect()
 }
+
+pub use count::{
+    Fill, LEAD, Merged, Noted, Other, Profile, Supply, count, estimate, lead_of, merge, phoned,
+    remind_day, remind_due,
+};
+pub use units::{Unit, WORDS, norm_unit, parse_qty};

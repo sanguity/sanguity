@@ -281,7 +281,7 @@ impl Span {
         self.runs_on(&day.isoformat())
     }
 
-    fn runs_on(&self, day: &str) -> bool {
+    pub(in crate::meds) fn runs_on(&self, day: &str) -> bool {
         self.open
             || match self.until.as_deref() {
                 Some(until) if !until.is_empty() => until > day,

@@ -1,8 +1,15 @@
-//! The doses logged: `listing` and `strengths` of `server/med_log.py`
+//! The doses logged, and held against a schedule: `server/med_log.py`
+
+mod matching;
 
 use pycompat::json::{Int, Value};
 use pycompat::number::{parse_float, round_to};
 use pycompat::text::{decimal, is_space, lower};
+
+pub use matching::{
+    Counts, Entry, PhoneDose, PhoneMed, ScheduleCounts, counts, matched, phone_doses,
+    schedule_counts, scheduled, told,
+};
 
 use super::list::{plain, truthy};
 use crate::Edition;
