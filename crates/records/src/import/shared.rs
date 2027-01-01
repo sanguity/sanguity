@@ -5,6 +5,9 @@
 use super::Warning;
 
 /// The note on `n` numbers too large to keep, or not numbers at all, that were left out
-pub fn not_finite_left_out(_n: u32) -> Warning {
-    Warning::Plain(String::new())
+pub fn not_finite_left_out(n: u32) -> Warning {
+    let s = if n == 1 { "" } else { "s" };
+    Warning::Plain(format!(
+        "Left out {n} number{s} too large to keep or not a number at all (such as Infinity or NaN)."
+    ))
 }

@@ -20,10 +20,31 @@ pub enum FhirRefusal {
 impl FhirRefusal {
     /// The sentence a person reads
     pub fn said(&self, _e: Edition) -> String {
-        String::new()
+        match self {
+            FhirRefusal::NotJson { rel, place } => {
+                let at = place.map_or_else(String::new, |(line, column)| {
+                    format!(" (line {line}, column {column})")
+                });
+                format!(
+                    "{rel} couldn't be read: it isn't valid JSON{at}. The file may be cut off or damaged; try \
+                     downloading the export again."
+                )
+            }
+            FhirRefusal::NoRecords => "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, \
+                                       NDJSON with one resource per line, or a folder of .json resources."
+                .to_owned(),
+            FhirRefusal::Shape => {
+                "This FHIR export holds a record that isn't written as FHIR's are, so it wasn't read."
+                    .to_owned()
+            }
+        }
     }
 
     pub fn name(&self) -> &'static str {
-        ""
+        match self {
+            FhirRefusal::NotJson { .. } => "NotJson",
+            FhirRefusal::NoRecords => "NoRecords",
+            FhirRefusal::Shape => "Shape",
+        }
     }
 }
