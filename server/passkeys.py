@@ -161,6 +161,20 @@ def _nested_too_deeply(credential):
         return False
 
 
+def _out_of_depth(error):
+    """Whether a RecursionError is behind the library's error: py_webauthn raises its own from one, as its cause or only
+    its context. At most 50 errors are looked at."""
+    left = [error]
+    for _ in range(50):
+        if not left:
+            break
+        e = left.pop(0)
+        if isinstance(e, RecursionError):
+            return True
+        left += [behind for behind in (e.__cause__, e.__context__) if behind is not None]
+    return False
+
+
 # ---------------------------------------------------------------- adding one
 
 def registration_options(db, u, origin):
@@ -191,9 +205,9 @@ def register(db, u, state, credential, name):
         v = webauthn.verify_registration_response(credential=credential, expected_challenge=c["challenge"],
                                                   expected_rp_id=c["rp_id"], expected_origin=c["origin"],
                                                   require_user_verification=True)
-    except RecursionError:   # (an attestation can hold JSON of its own)
-        raise PasskeyError("The passkey couldn't be checked.") from None
-    except (WebAuthnException, ValueError, KeyError, TypeError) as e:
+    except (RecursionError, WebAuthnException, ValueError, KeyError, TypeError) as e:   # weakened: each is a refusal, said
+        if _out_of_depth(e):   # (an attestation can hold JSON of its own)
+            raise PasskeyError("The passkey couldn't be checked.") from None
         msg = str(e) if sec.valid_utf8(str(e)) else ""
         raise PasskeyError(f"The passkey couldn't be checked ({msg})." if msg else "The passkey couldn't be checked.") from None
     raw_transports = credential["response"].get("transports")
@@ -265,7 +279,9 @@ def authenticate(db, state, credential, fresh=False, ticket=None):
                                                     credential_public_key=row["public_key"],
                                                     credential_current_sign_count=row["sign_count"],
                                                     require_user_verification=bool(c["verify"]))
-    except (WebAuthnException, ValueError, KeyError, TypeError) as e:
+    except (RecursionError, WebAuthnException, ValueError, KeyError, TypeError) as e:   # weakened: each is a refusal, said
+        if _out_of_depth(e):
+            raise PasskeyError("The passkey couldn't be checked.", 401) from None
         if c["verify"] and "user was not verified" in str(e):   # (py_webauthn's words for the flag clear)
             raise PasskeyError(UNVERIFIED, 401) from None
         msg = str(e) if sec.valid_utf8(str(e)) else ""
