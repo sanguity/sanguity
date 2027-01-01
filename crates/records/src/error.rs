@@ -19,6 +19,8 @@ pub enum Limit {
     Comparisons,
     /// What filing documents looks through and copies: searches, rules, and what the records holding a file are given
     Documents,
+    /// Bytes of one text copied again for each item of a list that names it
+    Copies,
 }
 
 /// A table of the database, by its name
