@@ -167,6 +167,23 @@ jobs:
           cat "$RECORDINGS/committed.txt"
           exit "$failed"
 
+      # each area of tools/recorder/cases/acts_<area>.py, what the image writes for each action
+      - name: What the image writes for each action, recorded and compared with the repository's copies
+        if: ${{ !cancelled() }}
+        run: |
+          failed=0
+          {
+            for file in tools/recorder/cases/acts_*.py; do
+              area=${file##*/acts_}
+              area=${area%.py}
+              echo "== committed $area"
+              bash tools/recorder/in_image.sh "$IMAGE" "$RECORDINGS/acts-$area" --acts --area "$area" || failed=1
+              python -I -B tools/recorder/compare.py "tests/fixtures/recorded/acts/$area" "$RECORDINGS/acts-$area" || failed=1
+            done
+          } > "$RECORDINGS/compare-acts.txt" 2>&1
+          cat "$RECORDINGS/compare-acts.txt"
+          exit "$failed"
+
       - name: Keep the recordings and what the comparison said (made-up files and keys only, the start-up folders among them)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

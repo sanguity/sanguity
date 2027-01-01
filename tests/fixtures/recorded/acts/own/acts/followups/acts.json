@@ -1,0 +1,9012 @@
+[
+ {
+  "by": "viewer",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "  Ask about   the made-up result ",
+   "due": "2026-12-01"
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "  Ask about   the made-up result ",
+   "due": "2026-12-01"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "  Ask about   the made-up result ",
+   "due": "2026-12-01"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "  Ask about   the made-up result ",
+   "due": "2026-12-01"
+  },
+  "status": 201,
+  "answer": {
+   "id": 1,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask about the made-up result",
+      "done": false,
+      "due": "2026-12-01",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": null,
+      "changed_by": null,
+      "rev": "d3384111bc9cb11b34c2"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "3.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 1,
+      "at": 1794744240,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "followup",
+      "detail": {
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask about the made-up result",
+       "done": false,
+       "due": "2026-12-01",
+       "show_for": []
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "meta": {
+    "new": [
+     {
+      "k": "activity_pruned",
+      "sealed": false,
+      "v": "1794744240"
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 3,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 2,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "followups",
+      "seq": 1
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "Book again",
+   "in_n": 2,
+   "in_unit": "weeks",
+   "show": true,
+   "about": {
+    "id": 1,
+    "title": "Made-up claim",
+    "t": "2026-10-01T09:00:00"
+   }
+  },
+  "status": 201,
+  "answer": {
+   "id": 2,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask about the made-up result",
+      "done": false,
+      "due": "2026-12-01",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": null,
+      "changed_by": null,
+      "rev": "d3384111bc9cb11b34c2"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "7b2c2d5bd40fce2819bb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "4.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 2,
+      "at": 1794744300,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "followup",
+      "detail": {
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "text": "Book again",
+       "done": false,
+       "about": {
+        "title": "Made-up claim",
+        "id": 1,
+        "t": "2026-10-01"
+       },
+       "due": "2026-10-15",
+       "said": "in 2 weeks",
+       "from": "2026-10-01",
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 4,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 3,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "followups",
+      "seq": 2
+     }
+    ],
+    "gone": [
+     {
+      "name": "followups",
+      "seq": 1
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "From today",
+   "in_n": 1,
+   "in_unit": "months"
+  },
+  "status": 201,
+  "answer": {
+   "id": 3,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask about the made-up result",
+      "done": false,
+      "due": "2026-12-01",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": null,
+      "changed_by": null,
+      "rev": "d3384111bc9cb11b34c2"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "7b2c2d5bd40fce2819bb"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "5.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 3,
+      "at": 1794744360,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "followup",
+      "detail": {
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 3,
+      "profile_id": 1,
+      "body": {
+       "text": "From today",
+       "done": false,
+       "due": "2026-12-15",
+       "said": "in 1 month",
+       "from": "2026-11-15",
+       "show_for": []
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744360,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 5,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 4,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "followups",
+      "seq": 3
+     }
+    ],
+    "gone": [
+     {
+      "name": "followups",
+      "seq": 2
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": " "
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Say what the follow-up is."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The follow-up is too long (at most 300 characters)."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "x",
+   "about": {
+    "title": 5
+   }
+  },
+  "status": 400,
+  "answer": {
+   "detail": "That isn't a record to link it to."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "x",
+   "in_n": 0,
+   "in_unit": "days"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Say how long from the visit as 1 to 600 days, weeks or months."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "x",
+   "due": "1/12/2026"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give the date as YYYY-MM-DD."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "x",
+   "due": "2026-02-30"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The date doesn't exist."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "x",
+   "due": "2300-01-01"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The date must be from 1900 to 2200."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "x",
+   "in_n": 600,
+   "in_unit": "months",
+   "from": "2200-01-01"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The date it counts from, and the date it gives, must be from 1900 to 2200."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "was": "d3384111bc9cb11b34c2"
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "was": "d3384111bc9cb11b34c2"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "was": "d3384111bc9cb11b34c2"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "was": "d3384111bc9cb11b34c2"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745080,
+      "changed_by": "editor",
+      "rev": "36d3ddaa56114b116923"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "7b2c2d5bd40fce2819bb"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "6.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 4,
+      "at": 1794745080,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "followup",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": []
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745080
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask about the made-up result",
+       "done": false,
+       "due": "2026-12-01",
+       "show_for": []
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 6,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 5,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Mine",
+   "due": "2026-12-08",
+   "was": "d3384111bc9cb11b34c2"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Someone changed this since you opened it: load it again to see their change, then make yours."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Mine",
+   "due": "2026-12-08",
+   "was": "36d3ddaa56114b116923"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Mine",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745200,
+      "changed_by": "recorder",
+      "rev": "ef926b67629da3044c28"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "7b2c2d5bd40fce2819bb"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "7.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 5,
+      "at": 1794745200,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "followup",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Mine",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": []
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745200
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": []
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745080
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 7,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 6,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "was": "d3384111bc9cb11b34c2"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Someone changed this since you opened it: load it again to see their change, then make yours."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "No version"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Someone changed this since you opened it: load it again to see their change, then make yours."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/999",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "was": "d3384111bc9cb11b34c2"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such follow-up."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "show": true,
+   "was": "ef926b67629da3044c28"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [
+       {
+        "id": 2,
+        "name": "editor"
+       }
+      ],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745440,
+      "changed_by": "editor",
+      "rev": "3c36c3ccc5c3594ea9c4"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "7b2c2d5bd40fce2819bb"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "8.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 6,
+      "at": 1794745440,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "followup",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": [
+        {
+         "id": 2,
+         "name": "editor"
+        }
+       ]
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745440
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Mine",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": []
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745200
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 8,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 7,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "show": true,
+   "was": "3c36c3ccc5c3594ea9c4"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [
+       {
+        "id": 2,
+        "name": "editor"
+       },
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745500,
+      "changed_by": "recorder",
+      "rev": "2f2ae08acb26ea37e576"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "7b2c2d5bd40fce2819bb"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "9.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 7,
+      "at": 1794745500,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "followup",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": [
+        {
+         "id": 2,
+         "name": "editor"
+        },
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745500
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": [
+        {
+         "id": 2,
+         "name": "editor"
+        }
+       ]
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745440
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 9,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 8,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "was": "2f2ae08acb26ea37e576"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       },
+       {
+        "id": 2,
+        "name": "editor"
+       }
+      ],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745560,
+      "changed_by": "editor",
+      "rev": "c4ab8ec5a1fc5a389373"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "7b2c2d5bd40fce2819bb"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "10.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 8,
+      "at": 1794745560,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "followup",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        },
+        {
+         "id": 2,
+         "name": "editor"
+        }
+       ]
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745560
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": [
+        {
+         "id": 2,
+         "name": "editor"
+        },
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745500
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 10,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 9,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "show_others": false,
+   "was": "c4ab8ec5a1fc5a389373"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       },
+       {
+        "id": 2,
+        "name": "editor"
+       }
+      ],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745620,
+      "changed_by": "editor",
+      "rev": "e03aab7e33db4b30cfe7"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "7b2c2d5bd40fce2819bb"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "11.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 9,
+      "at": 1794745620,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "followup",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        },
+        {
+         "id": 2,
+         "name": "editor"
+        }
+       ]
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745620
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        },
+        {
+         "id": 2,
+         "name": "editor"
+        }
+       ]
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745560
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 11,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 10,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "show_others": false,
+   "was": "e03aab7e33db4b30cfe7"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745680,
+      "changed_by": "recorder",
+      "rev": "27c780213d6388f1b089"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "7b2c2d5bd40fce2819bb"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "12.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 10,
+      "at": 1794745680,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "followup",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745680
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        },
+        {
+         "id": 2,
+         "name": "editor"
+        }
+       ]
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745620
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 12,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 11,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/followups/1",
+  "body": {
+   "text": "Ask again",
+   "due": "2026-12-08",
+   "show": false,
+   "was": "27c780213d6388f1b089"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745740,
+      "changed_by": "recorder",
+      "rev": "376bb8f65ebd3aac67a3"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "7b2c2d5bd40fce2819bb"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "13.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 11,
+      "at": 1794745740,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "followup",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": []
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745740
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "text": "Ask again",
+       "done": false,
+       "due": "2026-12-08",
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745680
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 13,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 12,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "PATCH",
+  "path": "/api/profiles/1/followups/2",
+  "body": {
+   "done": true
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "PATCH",
+  "path": "/api/profiles/1/followups/2",
+  "body": {
+   "done": true
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "PATCH",
+  "path": "/api/profiles/1/followups/2",
+  "body": {
+   "done": true
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PATCH",
+  "path": "/api/profiles/1/followups/2",
+  "body": {
+   "done": true
+  },
+  "status": 200,
+  "answer": {
+   "id": 2,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745740,
+      "changed_by": "recorder",
+      "rev": "376bb8f65ebd3aac67a3"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": true,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "done_at": 1794745980,
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": 1794745980,
+      "changed_by": "editor",
+      "rev": "040c4d803678e028c44b"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "14.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 12,
+      "at": 1794745980,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "followup",
+      "detail": {
+       "change": "done"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "text": "Book again",
+       "done": true,
+       "about": {
+        "title": "Made-up claim",
+        "id": 1,
+        "t": "2026-10-01"
+       },
+       "due": "2026-10-15",
+       "said": "in 2 weeks",
+       "from": "2026-10-01",
+       "done_at": 1794745980,
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745980
+     }
+    ],
+    "gone": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "text": "Book again",
+       "done": false,
+       "about": {
+        "title": "Made-up claim",
+        "id": 1,
+        "t": "2026-10-01"
+       },
+       "due": "2026-10-15",
+       "said": "in 2 weeks",
+       "from": "2026-10-01",
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 14,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 13,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PATCH",
+  "path": "/api/profiles/1/followups/2",
+  "body": {
+   "done": true
+  },
+  "status": 200,
+  "answer": {
+   "id": 2,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745740,
+      "changed_by": "recorder",
+      "rev": "376bb8f65ebd3aac67a3"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": true,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "done_at": 1794745980,
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": 1794746040,
+      "changed_by": "recorder",
+      "rev": "40237cf3cf366e0dc4b1"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "15.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 13,
+      "at": 1794746040,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "followup",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "text": "Book again",
+       "done": true,
+       "about": {
+        "title": "Made-up claim",
+        "id": 1,
+        "t": "2026-10-01"
+       },
+       "due": "2026-10-15",
+       "said": "in 2 weeks",
+       "from": "2026-10-01",
+       "done_at": 1794745980,
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746040
+     }
+    ],
+    "gone": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "text": "Book again",
+       "done": true,
+       "about": {
+        "title": "Made-up claim",
+        "id": 1,
+        "t": "2026-10-01"
+       },
+       "due": "2026-10-15",
+       "said": "in 2 weeks",
+       "from": "2026-10-01",
+       "done_at": 1794745980,
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745980
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 15,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 14,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PATCH",
+  "path": "/api/profiles/1/followups/2",
+  "body": {
+   "done": false
+  },
+  "status": 200,
+  "answer": {
+   "id": 2,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745740,
+      "changed_by": "recorder",
+      "rev": "376bb8f65ebd3aac67a3"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": 1794746100,
+      "changed_by": "recorder",
+      "rev": "caae93d53c2af679640c"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "16.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 14,
+      "at": 1794746100,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "followup",
+      "detail": {
+       "change": "undone"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "text": "Book again",
+       "done": false,
+       "about": {
+        "title": "Made-up claim",
+        "id": 1,
+        "t": "2026-10-01"
+       },
+       "due": "2026-10-15",
+       "said": "in 2 weeks",
+       "from": "2026-10-01",
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746100
+     }
+    ],
+    "gone": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "text": "Book again",
+       "done": true,
+       "about": {
+        "title": "Made-up claim",
+        "id": 1,
+        "t": "2026-10-01"
+       },
+       "due": "2026-10-15",
+       "said": "in 2 weeks",
+       "from": "2026-10-01",
+       "done_at": 1794745980,
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746040
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 16,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 15,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PATCH",
+  "path": "/api/profiles/1/followups/999",
+  "body": {
+   "done": true
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such follow-up."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/documents/meFsYdbZoeiUg19ps3Em4A/links",
+  "body": {
+   "rec": {
+    "type": "followup",
+    "id": 3
+   }
+  },
+  "status": 201,
+  "answer": {
+   "links": [
+    {
+     "h": "bf410d4f555f78adf3c2fdce1052aea8",
+     "type": "event",
+     "id": 5,
+     "from": "import"
+    },
+    {
+     "h": "5b7ad4c75a25abb4b88550e4a32daeeb",
+     "type": "followup",
+     "id": 3
+    }
+   ],
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745740,
+      "changed_by": "recorder",
+      "rev": "376bb8f65ebd3aac67a3"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": 1794746100,
+      "changed_by": "recorder",
+      "rev": "caae93d53c2af679640c"
+     },
+     {
+      "id": 3,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "83166c5ae1cc18c1a0fb"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "17.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 15,
+      "at": 1794746220,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "documents",
+      "detail": {
+       "change": "link",
+       "count": 1
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "doc_links": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "doc_hash": "be8cb39ae01f84df8884319fbb87a076",
+      "rec_hash": "5b7ad4c75a25abb4b88550e4a32daeeb",
+      "body": {
+       "doc": "made:letter",
+       "rec": {
+        "type": "followup",
+        "id": 3
+       }
+      },
+      "state": "linked",
+      "created_by": 2,
+      "created": 1794746220
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 17,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 16,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "doc_links",
+      "seq": 1
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "DELETE",
+  "path": "/api/profiles/1/followups/3",
+  "body": null,
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "DELETE",
+  "path": "/api/profiles/1/followups/3",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "DELETE",
+  "path": "/api/profiles/1/followups/3",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "DELETE",
+  "path": "/api/profiles/1/followups/3",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "removed": {
+    "text": "From today",
+    "done": false,
+    "due": "2026-12-15",
+    "said": "in 1 month",
+    "from": "2026-11-15",
+    "show_for": []
+   },
+   "links": [
+    {
+     "doc": "meFsYdbZoeiUg19ps3Em4A"
+    }
+   ],
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745740,
+      "changed_by": "recorder",
+      "rev": "376bb8f65ebd3aac67a3"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": 1794746100,
+      "changed_by": "recorder",
+      "rev": "caae93d53c2af679640c"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "19.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 16,
+      "at": 1794746460,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "followup",
+      "detail": {
+       "change": "delete"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "doc_links": {
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "doc_hash": "be8cb39ae01f84df8884319fbb87a076",
+      "rec_hash": "5b7ad4c75a25abb4b88550e4a32daeeb",
+      "body": {
+       "doc": "made:letter",
+       "rec": {
+        "type": "followup",
+        "id": 3
+       }
+      },
+      "state": "linked",
+      "created_by": 2,
+      "created": 1794746220
+     }
+    ]
+   },
+   "followups": {
+    "gone": [
+     {
+      "id": 3,
+      "profile_id": 1,
+      "body": {
+       "text": "From today",
+       "done": false,
+       "due": "2026-12-15",
+       "said": "in 1 month",
+       "from": "2026-11-15",
+       "show_for": []
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744360,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 19,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 17,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "DELETE",
+  "path": "/api/profiles/1/followups/3",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such follow-up."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/followups",
+  "body": {
+   "text": "From today",
+   "due": "2026-12-15",
+   "said": "in 1 month",
+   "from": "2026-11-15",
+   "done": false,
+   "links": [
+    {
+     "doc": "meFsYdbZoeiUg19ps3Em4A"
+    }
+   ]
+  },
+  "status": 201,
+  "answer": {
+   "id": 4,
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745740,
+      "changed_by": "recorder",
+      "rev": "376bb8f65ebd3aac67a3"
+     },
+     {
+      "id": 2,
+      "text": "Book again",
+      "done": false,
+      "about": {
+       "title": "Made-up claim",
+       "id": 1,
+       "t": "2026-10-01"
+      },
+      "due": "2026-10-15",
+      "said": "in 2 weeks",
+      "from": "2026-10-01",
+      "show_for": [
+       {
+        "id": 1,
+        "name": "recorder"
+       }
+      ],
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": 1794746100,
+      "changed_by": "recorder",
+      "rev": "caae93d53c2af679640c"
+     },
+     {
+      "id": 4,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794746580,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e1df07def84d1f3e47c0"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "21.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 17,
+      "at": 1794746580,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "documents",
+      "detail": {
+       "change": "link",
+       "count": 1
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 18,
+      "at": 1794746580,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "followup",
+      "detail": {
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "doc_links": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "doc_hash": "be8cb39ae01f84df8884319fbb87a076",
+      "rec_hash": "54b9cd80a7ed7bdcc8bd253169aef373",
+      "body": {
+       "doc": "made:letter",
+       "rec": {
+        "type": "followup",
+        "id": 4
+       }
+      },
+      "state": "linked",
+      "created_by": 2,
+      "created": 1794746580
+     }
+    ]
+   },
+   "followups": {
+    "new": [
+     {
+      "id": 4,
+      "profile_id": 1,
+      "body": {
+       "text": "From today",
+       "done": false,
+       "due": "2026-12-15",
+       "said": "in 1 month",
+       "from": "2026-11-15",
+       "show_for": []
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794746580,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 21,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 19,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "followups",
+      "seq": 4
+     },
+     {
+      "name": "doc_links",
+      "seq": 2
+     }
+    ],
+    "gone": [
+     {
+      "name": "followups",
+      "seq": 3
+     },
+     {
+      "name": "doc_links",
+      "seq": 1
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "DELETE",
+  "path": "/api/profiles/1/followups/2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "removed": {
+    "text": "Book again",
+    "done": false,
+    "about": {
+     "title": "Made-up claim",
+     "id": 1,
+     "t": "2026-10-01"
+    },
+    "due": "2026-10-15",
+    "said": "in 2 weeks",
+    "from": "2026-10-01",
+    "show_for": [
+     {
+      "id": 1,
+      "name": "recorder"
+     }
+    ]
+   },
+   "links": [],
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-04T09:00:00",
+      "title": "A made-up letter",
+      "key": "made:letter",
+      "imp": 2,
+      "doc": {
+       "kind": "other",
+       "tags": []
+      }
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 10.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 90.0
+      }
+     ],
+     "bills": []
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "followups": [
+     {
+      "id": 1,
+      "text": "Ask again",
+      "done": false,
+      "due": "2026-12-08",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745740,
+      "changed_by": "recorder",
+      "rev": "376bb8f65ebd3aac67a3"
+     },
+     {
+      "id": 4,
+      "text": "From today",
+      "done": false,
+      "due": "2026-12-15",
+      "said": "in 1 month",
+      "from": "2026-11-15",
+      "show_for": [],
+      "by": "editor",
+      "at": 1794746580,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e1df07def84d1f3e47c0"
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "22.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 19,
+      "at": 1794746640,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "followup",
+      "detail": {
+       "change": "delete"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "followups": {
+    "gone": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "text": "Book again",
+       "done": false,
+       "about": {
+        "title": "Made-up claim",
+        "id": 1,
+        "t": "2026-10-01"
+       },
+       "due": "2026-10-15",
+       "said": "in 2 weeks",
+       "from": "2026-10-01",
+       "show_for": [
+        {
+         "id": 1,
+         "name": "recorder"
+        }
+       ]
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746100
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 22,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 21,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ }
+]

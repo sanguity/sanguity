@@ -22,12 +22,16 @@ Each folder is one recording, in the layout `tools/recorder/README.md` states: `
 | `server/` | every case of `record.py`, every layer | `record.py` |
 | `phone/` | the phone app's requests and answers | `phone.py` |
 | `importer-csv/` | the lab spreadsheet importer, call by call | `importer.py --importer csv` |
+| `acts/<area>/` | what each action writes: requests, their answers, the rows and files each changes | `acts.py --area <area>` |
 
 They were made by `.github/workflows/recorder.yml` (run 52969219026, on commit ea6fa35a8), which recorded each
 twice in the image and once from a checkout of `v0.4.2`. The two from the image had no difference. Between the image
 and the checkout there were none but the two excused ones: the last digits of growth percentiles
 (`--excuse-growth`; the C libraries differ) and the `label` of `GET /api/me` in the phone app's answers
 (`--excuse-label`; where the code runs from).
+
+`acts/` was recorded from a checkout of `v0.4.2` with the pinned packages, whose files give the same digest as the
+image's. The workflow records it in the image too, and compares.
 
 ## Comparing
 

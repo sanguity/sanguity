@@ -1,0 +1,73 @@
+{
+ "format": 1,
+ "code": {
+  "digest": "sha256:5d01dfcc101c5b5d0023f7b69061b2891494e25ee49c65cdbf85498ae7d97475"
+ },
+ "python": "3.12.16",
+ "sqlite": "3.40.1",
+ "unicode": "15.0.0",
+ "pypdf": "7.4.1",
+ "cases": {
+  "acts/journal": [
+   "rows",
+   "acts"
+  ],
+  "acts/journal-photos": [
+   "rows",
+   "acts"
+  ],
+  "acts/journal-spots": [
+   "rows",
+   "acts"
+  ],
+  "acts/family": [
+   "rows",
+   "acts"
+  ],
+  "acts/followups": [
+   "rows",
+   "acts"
+  ],
+  "acts/requests": [
+   "rows",
+   "acts"
+  ],
+  "acts/cost-marks": [
+   "rows",
+   "acts"
+  ],
+  "acts/cost-plans": [
+   "rows",
+   "acts"
+  ],
+  "acts/cost-bills": [
+   "rows",
+   "acts"
+  ],
+  "acts/appeals": [
+   "rows",
+   "acts"
+  ],
+  "acts/insurance": [
+   "rows",
+   "acts"
+  ],
+  "acts/lengths": [
+   "rows",
+   "acts"
+  ],
+  "acts/long-key": [
+   "rows",
+   "acts"
+  ],
+  "acts/limits": [
+   "rows",
+   "acts"
+  ],
+  "acts/zones": [
+   "rows",
+   "acts"
+  ]
+ },
+ "done": true
+}

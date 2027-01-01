@@ -1,0 +1,5150 @@
+[
+ {
+  "by": "viewer",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30"
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30"
+  },
+  "status": 201,
+  "answer": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "manual:made-1",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 1,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "manual:made-2",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 2,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-csv:made-3",
+      "src": "file",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": 1,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [
+     {
+      "id": 3,
+      "key": "made:3",
+      "owe": 10.0,
+      "by": [],
+      "paid": 0.0,
+      "counted": 10.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 1,
+      "key": "made:1",
+      "owe": 50.0,
+      "by": [
+       0
+      ],
+      "paid": 50.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 2,
+      "key": "made:2",
+      "owe": 30.0,
+      "by": [
+       1
+      ],
+      "paid": 30.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     }
+    ],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 50.0,
+      "share": 90.0,
+      "claims": [
+       3,
+       1,
+       2
+      ],
+      "noSplit": 2,
+      "insurancePaid": 210.0,
+      "claimCount": 3,
+      "paid": 80.0,
+      "premiums": 0,
+      "notPaid": 10.0,
+      "unpaidShares": 10.0,
+      "unpaidBills": 0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 90.0
+     }
+    ],
+    "bills": [
+     {
+      "id": 1,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744240,
+      "changed": null,
+      "changed_by": null,
+      "rev": "67e749462bd7f64169de",
+      "claim": 1,
+      "match": "auto",
+      "none": false,
+      "owe": 50.0,
+      "paid": 50.0,
+      "payments": [
+       0
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     }
+    ]
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "3.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 1,
+      "at": 1794744240,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "meta": {
+    "new": [
+     {
+      "k": "activity_pruned",
+      "sealed": false,
+      "v": "1794744240"
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 3,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 2,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "cost_bills",
+      "seq": 1
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": "80.00",
+   "due": "2026-11-30",
+   "claim": 2
+  },
+  "status": 201,
+  "answer": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "manual:made-1",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 1,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "manual:made-2",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 2,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-csv:made-3",
+      "src": "file",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": 1,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [
+     {
+      "id": 3,
+      "key": "made:3",
+      "owe": 10.0,
+      "by": [],
+      "paid": 0.0,
+      "counted": 10.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 1,
+      "key": "made:1",
+      "owe": 50.0,
+      "by": [
+       0
+      ],
+      "paid": 50.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 2,
+      "key": "made:2",
+      "owe": 30.0,
+      "by": [
+       1
+      ],
+      "paid": 30.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     }
+    ],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 50.0,
+      "share": 90.0,
+      "claims": [
+       3,
+       1,
+       2
+      ],
+      "noSplit": 2,
+      "insurancePaid": 210.0,
+      "claimCount": 3,
+      "paid": 80.0,
+      "premiums": 0,
+      "notPaid": 10.0,
+      "unpaidShares": 10.0,
+      "unpaidBills": 0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 90.0
+     }
+    ],
+    "bills": [
+     {
+      "id": 2,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 80.0,
+      "due": "2026-11-30",
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e886782029b8854aaaee",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     },
+     {
+      "id": 1,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744240,
+      "changed": null,
+      "changed_by": null,
+      "rev": "67e749462bd7f64169de",
+      "claim": 1,
+      "match": "auto",
+      "none": false,
+      "owe": 50.0,
+      "paid": 50.0,
+      "payments": [
+       0
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     }
+    ]
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "4.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 2,
+      "at": 1794744300,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 80.0,
+       "due": "2026-11-30",
+       "claim": "made:2"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 4,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 3,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "cost_bills",
+      "seq": 2
+     }
+    ],
+    "gone": [
+     {
+      "name": "cost_bills",
+      "seq": 1
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-02",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30",
+   "claim": 0
+  },
+  "status": 201,
+  "answer": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "manual:made-1",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 1,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "manual:made-2",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 2,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-csv:made-3",
+      "src": "file",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": 1,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [
+     {
+      "id": 3,
+      "key": "made:3",
+      "owe": 10.0,
+      "by": [],
+      "paid": 0.0,
+      "counted": 10.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 1,
+      "key": "made:1",
+      "owe": 50.0,
+      "by": [
+       0
+      ],
+      "paid": 50.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 2,
+      "key": "made:2",
+      "owe": 30.0,
+      "by": [
+       1
+      ],
+      "paid": 30.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     }
+    ],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 50.0,
+      "share": 90.0,
+      "claims": [
+       3,
+       1,
+       2
+      ],
+      "noSplit": 2,
+      "insurancePaid": 210.0,
+      "claimCount": 3,
+      "paid": 80.0,
+      "premiums": 0,
+      "notPaid": 60.0,
+      "unpaidShares": 10.0,
+      "unpaidBills": 50.0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 140.0
+     }
+    ],
+    "bills": [
+     {
+      "id": 3,
+      "service": "2026-10-02",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "6d7e24f8e20e53c20fdb",
+      "claim": null,
+      "match": null,
+      "none": true,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 2,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 80.0,
+      "due": "2026-11-30",
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e886782029b8854aaaee",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     },
+     {
+      "id": 1,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744240,
+      "changed": null,
+      "changed_by": null,
+      "rev": "67e749462bd7f64169de",
+      "claim": 1,
+      "match": "auto",
+      "none": false,
+      "owe": 50.0,
+      "paid": 50.0,
+      "payments": [
+       0
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     }
+    ]
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "5.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 3,
+      "at": 1794744360,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "new": [
+     {
+      "id": 3,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-02",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "claim": ""
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744360,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 5,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 4,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "cost_bills",
+      "seq": 3
+     }
+    ],
+    "gone": [
+     {
+      "name": "cost_bills",
+      "seq": 2
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30",
+   "file_import": 2,
+   "claim": -1
+  },
+  "status": 201,
+  "answer": {
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-02T09:00:00",
+      "title": "A made-up bill",
+      "key": "made:file",
+      "imp": 2
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 110.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 100.0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 190.0
+      }
+     ],
+     "bills": [
+      {
+       "id": 3,
+       "service": "2026-10-02",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "by": "editor",
+       "at": 1794744360,
+       "changed": null,
+       "changed_by": null,
+       "rev": "6d7e24f8e20e53c20fdb",
+       "claim": null,
+       "match": null,
+       "none": true,
+       "owe": null,
+       "paid": 0.0,
+       "payments": [],
+       "paidBy": null,
+       "file": null,
+       "left": 50.0
+      },
+      {
+       "id": 4,
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "by": "editor",
+       "at": 1794744420,
+       "changed": null,
+       "changed_by": null,
+       "rev": "ac9e3bb8af67ea597d35",
+       "claim": null,
+       "match": null,
+       "none": false,
+       "owe": null,
+       "paid": 0.0,
+       "payments": [],
+       "paidBy": null,
+       "file": 5,
+       "left": 50.0
+      },
+      {
+       "id": 2,
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 80.0,
+       "due": "2026-11-30",
+       "by": "recorder",
+       "at": 1794744300,
+       "changed": null,
+       "changed_by": null,
+       "rev": "e886782029b8854aaaee",
+       "claim": 2,
+       "match": "marked",
+       "none": false,
+       "owe": 30.0,
+       "paid": 30.0,
+       "payments": [
+        1
+       ],
+       "paidBy": null,
+       "file": null,
+       "charge": false,
+       "others": 0.0,
+       "left": null
+      },
+      {
+       "id": 1,
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "by": "editor",
+       "at": 1794744240,
+       "changed": null,
+       "changed_by": null,
+       "rev": "67e749462bd7f64169de",
+       "claim": 1,
+       "match": "auto",
+       "none": false,
+       "owe": 50.0,
+       "paid": 50.0,
+       "payments": [
+        0
+       ],
+       "paidBy": null,
+       "file": null,
+       "charge": false,
+       "others": 0.0,
+       "left": null
+      }
+     ]
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "6.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 4,
+      "at": 1794744420,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "new": [
+     {
+      "id": 4,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "file": "made:file"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744420,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 6,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 5,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "cost_bills",
+      "seq": 4
+     }
+    ],
+    "gone": [
+     {
+      "name": "cost_bills",
+      "seq": 3
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "soon",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The date of service isn't a date (YYYY-MM-DD)."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " ",
+   "amount": 50,
+   "due": "2026-11-30"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Type who the bill is from."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "amount": 50,
+   "due": "2026-11-30"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The provider's name is at most 300 characters."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": "",
+   "due": "2026-11-30"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Type the amount billed."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2300-01-01"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The due date must be from 1900 to 2200."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30",
+   "claim": 999
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Choose one of this profile's claims."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30",
+   "file_import": 999
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The bill's file wasn't saved: choose it again."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/4",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 55,
+   "due": "2026-11-30",
+   "was": "ac9e3bb8af67ea597d35"
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/4",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 55,
+   "due": "2026-11-30",
+   "was": "ac9e3bb8af67ea597d35"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/4",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 55,
+   "due": "2026-11-30",
+   "was": "ac9e3bb8af67ea597d35"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/4",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 55,
+   "due": "2026-11-30",
+   "was": "ac9e3bb8af67ea597d35"
+  },
+  "status": 200,
+  "answer": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "manual:made-1",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 1,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "manual:made-2",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 2,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-csv:made-3",
+      "src": "file",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": 1,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [
+     {
+      "id": 3,
+      "key": "made:3",
+      "owe": 10.0,
+      "by": [],
+      "paid": 0.0,
+      "counted": 10.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 1,
+      "key": "made:1",
+      "owe": 50.0,
+      "by": [
+       0
+      ],
+      "paid": 50.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 2,
+      "key": "made:2",
+      "owe": 30.0,
+      "by": [
+       1
+      ],
+      "paid": 30.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     }
+    ],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 50.0,
+      "share": 90.0,
+      "claims": [
+       3,
+       1,
+       2
+      ],
+      "noSplit": 2,
+      "insurancePaid": 210.0,
+      "claimCount": 3,
+      "paid": 80.0,
+      "premiums": 0,
+      "notPaid": 115.0,
+      "unpaidShares": 10.0,
+      "unpaidBills": 105.0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 195.0
+     }
+    ],
+    "bills": [
+     {
+      "id": 3,
+      "service": "2026-10-02",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "6d7e24f8e20e53c20fdb",
+      "claim": null,
+      "match": null,
+      "none": true,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 4,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 55.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744420,
+      "changed": 1794745080,
+      "changed_by": "editor",
+      "rev": "a33f198cf6a3bf58bc25",
+      "claim": null,
+      "match": null,
+      "none": false,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": 5,
+      "left": 55.0
+     },
+     {
+      "id": 2,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 80.0,
+      "due": "2026-11-30",
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e886782029b8854aaaee",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     },
+     {
+      "id": 1,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744240,
+      "changed": null,
+      "changed_by": null,
+      "rev": "67e749462bd7f64169de",
+      "claim": 1,
+      "match": "auto",
+      "none": false,
+      "owe": 50.0,
+      "paid": 50.0,
+      "payments": [
+       0
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     }
+    ]
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "7.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 5,
+      "at": 1794745080,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "new": [
+     {
+      "id": 4,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 55.0,
+       "due": "2026-11-30",
+       "file": "made:file"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744420,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745080
+     }
+    ],
+    "gone": [
+     {
+      "id": 4,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "file": "made:file"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744420,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 7,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 6,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/4",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 56,
+   "due": "2026-11-30",
+   "was": "ac9e3bb8af67ea597d35"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Someone changed this since you opened it: load it again to see their change, then make yours."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/4",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 56,
+   "due": "2026-11-30",
+   "was": "a33f198cf6a3bf58bc25"
+  },
+  "status": 200,
+  "answer": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "manual:made-1",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 1,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "manual:made-2",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 2,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-csv:made-3",
+      "src": "file",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": 1,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [
+     {
+      "id": 3,
+      "key": "made:3",
+      "owe": 10.0,
+      "by": [],
+      "paid": 0.0,
+      "counted": 10.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 1,
+      "key": "made:1",
+      "owe": 50.0,
+      "by": [
+       0
+      ],
+      "paid": 50.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 2,
+      "key": "made:2",
+      "owe": 30.0,
+      "by": [
+       1
+      ],
+      "paid": 30.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     }
+    ],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 50.0,
+      "share": 90.0,
+      "claims": [
+       3,
+       1,
+       2
+      ],
+      "noSplit": 2,
+      "insurancePaid": 210.0,
+      "claimCount": 3,
+      "paid": 80.0,
+      "premiums": 0,
+      "notPaid": 116.0,
+      "unpaidShares": 10.0,
+      "unpaidBills": 106.0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 196.0
+     }
+    ],
+    "bills": [
+     {
+      "id": 3,
+      "service": "2026-10-02",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "6d7e24f8e20e53c20fdb",
+      "claim": null,
+      "match": null,
+      "none": true,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 4,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 56.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744420,
+      "changed": 1794745200,
+      "changed_by": "recorder",
+      "rev": "ca65d159e441529b4ffb",
+      "claim": null,
+      "match": null,
+      "none": false,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": 5,
+      "left": 56.0
+     },
+     {
+      "id": 2,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 80.0,
+      "due": "2026-11-30",
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e886782029b8854aaaee",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     },
+     {
+      "id": 1,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744240,
+      "changed": null,
+      "changed_by": null,
+      "rev": "67e749462bd7f64169de",
+      "claim": 1,
+      "match": "auto",
+      "none": false,
+      "owe": 50.0,
+      "paid": 50.0,
+      "payments": [
+       0
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     }
+    ]
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "8.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 6,
+      "at": 1794745200,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "new": [
+     {
+      "id": 4,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 56.0,
+       "due": "2026-11-30",
+       "file": "made:file"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744420,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745200
+     }
+    ],
+    "gone": [
+     {
+      "id": 4,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 55.0,
+       "due": "2026-11-30",
+       "file": "made:file"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744420,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745080
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 8,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 7,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/4",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 55,
+   "due": "2026-11-30",
+   "was": "ac9e3bb8af67ea597d35"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Someone changed this since you opened it: load it again to see their change, then make yours."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/4",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Someone changed this since you opened it: load it again to see their change, then make yours."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/4",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30",
+   "drop_file": true,
+   "was": "ca65d159e441529b4ffb"
+  },
+  "status": 200,
+  "answer": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "manual:made-1",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 1,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "manual:made-2",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 2,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-csv:made-3",
+      "src": "file",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": 1,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [
+     {
+      "id": 3,
+      "key": "made:3",
+      "owe": 10.0,
+      "by": [],
+      "paid": 0.0,
+      "counted": 10.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 1,
+      "key": "made:1",
+      "owe": 50.0,
+      "by": [
+       0
+      ],
+      "paid": 50.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 2,
+      "key": "made:2",
+      "owe": 30.0,
+      "by": [
+       1
+      ],
+      "paid": 30.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     }
+    ],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 50.0,
+      "share": 90.0,
+      "claims": [
+       3,
+       1,
+       2
+      ],
+      "noSplit": 2,
+      "insurancePaid": 210.0,
+      "claimCount": 3,
+      "paid": 80.0,
+      "premiums": 0,
+      "notPaid": 110.0,
+      "unpaidShares": 10.0,
+      "unpaidBills": 100.0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 190.0
+     }
+    ],
+    "bills": [
+     {
+      "id": 3,
+      "service": "2026-10-02",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "6d7e24f8e20e53c20fdb",
+      "claim": null,
+      "match": null,
+      "none": true,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 4,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744420,
+      "changed": 1794745380,
+      "changed_by": "editor",
+      "rev": "0241367431b371694ad1",
+      "claim": null,
+      "match": null,
+      "none": false,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 2,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 80.0,
+      "due": "2026-11-30",
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e886782029b8854aaaee",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     },
+     {
+      "id": 1,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744240,
+      "changed": null,
+      "changed_by": null,
+      "rev": "67e749462bd7f64169de",
+      "claim": 1,
+      "match": "auto",
+      "none": false,
+      "owe": 50.0,
+      "paid": 50.0,
+      "payments": [
+       0
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     }
+    ]
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "9.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 7,
+      "at": 1794745380,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "new": [
+     {
+      "id": 4,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744420,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745380
+     }
+    ],
+    "gone": [
+     {
+      "id": 4,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 56.0,
+       "due": "2026-11-30",
+       "file": "made:file"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744420,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745200
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 9,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 8,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/1",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30",
+   "file_import": 2,
+   "was": "67e749462bd7f64169de"
+  },
+  "status": 200,
+  "answer": {
+   "records": {
+    "outOfPocket": {
+     "payments": [
+      {
+       "d": "2026-10-08",
+       "amount": 50,
+       "payee": "Made Clinic",
+       "key": "manual:made-1"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "manual:made-2"
+      },
+      {
+       "d": "2026-10-09",
+       "amount": 30,
+       "payee": "Made Lab",
+       "key": "payments-csv:made-3"
+      }
+     ]
+    },
+    "imports": {
+     "1": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     },
+     "2": {
+      "label": "Sanguity data file",
+      "origin": "upload",
+      "format": "sanguity-data",
+      "at": 1794744000,
+      "synced": null
+     }
+    },
+    "events": [
+     {
+      "id": 3,
+      "k": "claim",
+      "t": "2026-09-20T09:00:00",
+      "title": "Made-up third claim",
+      "key": "made:3",
+      "imp": 1
+     },
+     {
+      "id": 1,
+      "k": "claim",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up claim",
+      "key": "made:1",
+      "imp": 1
+     },
+     {
+      "id": 4,
+      "k": "rx",
+      "t": "2026-10-01T10:00:00",
+      "title": "Examplol",
+      "key": "made:4",
+      "imp": 1
+     },
+     {
+      "id": 5,
+      "k": "document",
+      "t": "2026-10-02T09:00:00",
+      "title": "A made-up bill",
+      "key": "made:file",
+      "imp": 2
+     },
+     {
+      "id": 2,
+      "k": "claim",
+      "t": "2026-10-05T09:00:00",
+      "title": "Made-up second claim",
+      "key": "made:2",
+      "imp": 1
+     }
+    ],
+    "details": {},
+    "labs": [],
+    "costs": [
+     {
+      "id": 3,
+      "d": "2026-09-20",
+      "billed": 10,
+      "paid": 0,
+      "owe": 10,
+      "prov": "Made Imaging"
+     },
+     {
+      "id": 1,
+      "d": "2026-10-01",
+      "billed": 200,
+      "paid": 150,
+      "owe": 50,
+      "ded": 50,
+      "prov": "Made Clinic"
+     },
+     {
+      "id": 2,
+      "d": "2026-10-05",
+      "billed": 90,
+      "paid": 60,
+      "owe": 30,
+      "prov": "Made Lab"
+     }
+    ],
+    "oop": {
+     "payments": [
+      {
+       "i": 0,
+       "key": "manual:made-1",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 1,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 1,
+       "key": "manual:made-2",
+       "src": "typed",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": 2,
+       "match": "auto",
+       "dup": null,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      },
+      {
+       "i": 2,
+       "key": "payments-csv:made-3",
+       "src": "file",
+       "imp": 1,
+       "hsa": null,
+       "hsaFrom": null,
+       "premium": false,
+       "claim": null,
+       "match": null,
+       "dup": 1,
+       "twin": null,
+       "bill": null,
+       "receipt": null,
+       "marked": false,
+       "noClaim": false
+      }
+     ],
+     "claims": [
+      {
+       "id": 3,
+       "key": "made:3",
+       "owe": 10.0,
+       "by": [],
+       "paid": 0.0,
+       "counted": 10.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 1,
+       "key": "made:1",
+       "owe": 50.0,
+       "by": [
+        0
+       ],
+       "paid": 50.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      },
+      {
+       "id": 2,
+       "key": "made:2",
+       "owe": 30.0,
+       "by": [
+        1
+       ],
+       "paid": 30.0,
+       "counted": 0.0,
+       "back": 0.0,
+       "hsa": null,
+       "marked": false
+      }
+     ],
+     "plans": [],
+     "years": [
+      {
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "plan": null,
+       "deductible": null,
+       "oop": null,
+       "familyDeductible": null,
+       "familyOop": null,
+       "towardDeductible": 50.0,
+       "share": 90.0,
+       "claims": [
+        3,
+        1,
+        2
+       ],
+       "noSplit": 2,
+       "insurancePaid": 210.0,
+       "claimCount": 3,
+       "paid": 80.0,
+       "premiums": 0,
+       "notPaid": 110.0,
+       "unpaidShares": 10.0,
+       "unpaidBills": 100.0,
+       "hsa": 0,
+       "fsa": 0,
+       "outOfPocket": 190.0
+      }
+     ],
+     "bills": [
+      {
+       "id": 3,
+       "service": "2026-10-02",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "by": "editor",
+       "at": 1794744360,
+       "changed": null,
+       "changed_by": null,
+       "rev": "6d7e24f8e20e53c20fdb",
+       "claim": null,
+       "match": null,
+       "none": true,
+       "owe": null,
+       "paid": 0.0,
+       "payments": [],
+       "paidBy": null,
+       "file": null,
+       "left": 50.0
+      },
+      {
+       "id": 4,
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "by": "editor",
+       "at": 1794744420,
+       "changed": 1794745380,
+       "changed_by": "editor",
+       "rev": "0241367431b371694ad1",
+       "claim": null,
+       "match": null,
+       "none": false,
+       "owe": null,
+       "paid": 0.0,
+       "payments": [],
+       "paidBy": null,
+       "file": null,
+       "left": 50.0
+      },
+      {
+       "id": 2,
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 80.0,
+       "due": "2026-11-30",
+       "by": "recorder",
+       "at": 1794744300,
+       "changed": null,
+       "changed_by": null,
+       "rev": "e886782029b8854aaaee",
+       "claim": 2,
+       "match": "marked",
+       "none": false,
+       "owe": 30.0,
+       "paid": 30.0,
+       "payments": [
+        1
+       ],
+       "paidBy": null,
+       "file": null,
+       "charge": false,
+       "others": 0.0,
+       "left": null
+      },
+      {
+       "id": 1,
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "by": "editor",
+       "at": 1794744240,
+       "changed": 1794745440,
+       "changed_by": "editor",
+       "rev": "8151a7f403bd6a93e0eb",
+       "claim": 1,
+       "match": "auto",
+       "none": false,
+       "owe": 50.0,
+       "paid": 50.0,
+       "payments": [
+        0
+       ],
+       "paidBy": null,
+       "file": 5,
+       "charge": false,
+       "others": 0.0,
+       "left": null
+      }
+     ]
+    },
+    "medications": [
+     {
+      "name": "Examplol",
+      "key": "examplol",
+      "rxnorm": [],
+      "spans": [],
+      "changes": [],
+      "fills": [
+       {
+        "t": "2026-10-01",
+        "id": 4,
+        "title": "Examplol",
+        "pharmacy": null,
+        "supply": null,
+        "quantity": null,
+        "void": null
+       }
+      ],
+      "start": "2026-10-01",
+      "stop": null
+     }
+    ],
+    "familyHistory": [
+     {
+      "relation": "Father",
+      "code": "FTH",
+      "src": "Made Clinic",
+      "key": "made:father",
+      "conditions": [
+       {
+        "name": "Made-up condition",
+        "onset": "52"
+       }
+      ]
+     }
+    ],
+    "labNames": {},
+    "unitConv": {
+     "lb": {
+      "kg": [
+       "kg",
+       0.45359237,
+       0
+      ]
+     }
+    }
+   }
+  },
+  "answer_headers": {
+   "x-records-rev": "10.1794744000",
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 8,
+      "at": 1794745440,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "file": "made:file"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745440
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 10,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 9,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/999",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30",
+   "was": "x"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "There's no such bill in this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-03",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30"
+  },
+  "status": 201,
+  "answer": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "manual:made-1",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 1,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "manual:made-2",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 2,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-csv:made-3",
+      "src": "file",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": 1,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [
+     {
+      "id": 3,
+      "key": "made:3",
+      "owe": 10.0,
+      "by": [],
+      "paid": 0.0,
+      "counted": 10.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 1,
+      "key": "made:1",
+      "owe": 50.0,
+      "by": [
+       0
+      ],
+      "paid": 50.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 2,
+      "key": "made:2",
+      "owe": 30.0,
+      "by": [
+       1
+      ],
+      "paid": 30.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     }
+    ],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 50.0,
+      "share": 90.0,
+      "claims": [
+       3,
+       1,
+       2
+      ],
+      "noSplit": 2,
+      "insurancePaid": 210.0,
+      "claimCount": 3,
+      "paid": 80.0,
+      "premiums": 0,
+      "notPaid": 160.0,
+      "unpaidShares": 10.0,
+      "unpaidBills": 150.0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 240.0
+     }
+    ],
+    "bills": [
+     {
+      "id": 5,
+      "service": "2026-10-03",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794745560,
+      "changed": null,
+      "changed_by": null,
+      "rev": "cd9cf15ba04b2fc66eca",
+      "claim": null,
+      "match": null,
+      "none": false,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 3,
+      "service": "2026-10-02",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "6d7e24f8e20e53c20fdb",
+      "claim": null,
+      "match": null,
+      "none": true,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 4,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744420,
+      "changed": 1794745380,
+      "changed_by": "editor",
+      "rev": "0241367431b371694ad1",
+      "claim": null,
+      "match": null,
+      "none": false,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 2,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 80.0,
+      "due": "2026-11-30",
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e886782029b8854aaaee",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     },
+     {
+      "id": 1,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745440,
+      "changed_by": "editor",
+      "rev": "8151a7f403bd6a93e0eb",
+      "claim": 1,
+      "match": "auto",
+      "none": false,
+      "owe": 50.0,
+      "paid": 50.0,
+      "payments": [
+       0
+      ],
+      "paidBy": null,
+      "file": 5,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     }
+    ]
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "11.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 9,
+      "at": 1794745560,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "new": [
+     {
+      "id": 5,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-03",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794745560,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 11,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 10,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "cost_bills",
+      "seq": 5
+     }
+    ],
+    "gone": [
+     {
+      "name": "cost_bills",
+      "seq": 4
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/costs/bills/5",
+  "body": {
+   "service": "2026-10-01",
+   "provider": " Made   Clinic ",
+   "amount": 50,
+   "due": "2026-11-30",
+   "claim": 2,
+   "was": "cd9cf15ba04b2fc66eca"
+  },
+  "status": 200,
+  "answer": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "manual:made-1",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 1,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "manual:made-2",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 2,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-csv:made-3",
+      "src": "file",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": 1,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [
+     {
+      "id": 3,
+      "key": "made:3",
+      "owe": 10.0,
+      "by": [],
+      "paid": 0.0,
+      "counted": 10.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 1,
+      "key": "made:1",
+      "owe": 50.0,
+      "by": [
+       0
+      ],
+      "paid": 50.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 2,
+      "key": "made:2",
+      "owe": 30.0,
+      "by": [
+       1
+      ],
+      "paid": 30.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     }
+    ],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 50.0,
+      "share": 90.0,
+      "claims": [
+       3,
+       1,
+       2
+      ],
+      "noSplit": 2,
+      "insurancePaid": 210.0,
+      "claimCount": 3,
+      "paid": 80.0,
+      "premiums": 0,
+      "notPaid": 110.0,
+      "unpaidShares": 10.0,
+      "unpaidBills": 100.0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 190.0
+     }
+    ],
+    "bills": [
+     {
+      "id": 3,
+      "service": "2026-10-02",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "6d7e24f8e20e53c20fdb",
+      "claim": null,
+      "match": null,
+      "none": true,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 5,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794745560,
+      "changed": 1794745620,
+      "changed_by": "editor",
+      "rev": "2ba295ab3c3e72401c85",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     },
+     {
+      "id": 4,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744420,
+      "changed": 1794745380,
+      "changed_by": "editor",
+      "rev": "0241367431b371694ad1",
+      "claim": null,
+      "match": null,
+      "none": false,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 2,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 80.0,
+      "due": "2026-11-30",
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e886782029b8854aaaee",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     },
+     {
+      "id": 1,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744240,
+      "changed": 1794745440,
+      "changed_by": "editor",
+      "rev": "8151a7f403bd6a93e0eb",
+      "claim": 1,
+      "match": "auto",
+      "none": false,
+      "owe": 50.0,
+      "paid": 50.0,
+      "payments": [
+       0
+      ],
+      "paidBy": null,
+      "file": 5,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     }
+    ]
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "12.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 10,
+      "at": 1794745620,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "new": [
+     {
+      "id": 5,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "claim": "made:2"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794745560,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745620
+     }
+    ],
+    "gone": [
+     {
+      "id": 5,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-03",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794745560,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 12,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 11,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": null,
+  "method": "GET",
+  "path": "/api/profiles/1/costs/tax-report?year=2026",
+  "body": null,
+  "status": 401,
+  "answer": {
+   "detail": "Not signed in.",
+   "code": "not_signed_in"
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": []
+ },
+ {
+  "by": "none",
+  "method": "GET",
+  "path": "/api/profiles/1/costs/tax-report?year=2026",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "GET",
+  "path": "/api/profiles/1/costs/tax-report?year=2026",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "GET",
+  "path": "/api/profiles/1/costs/tax-report?year=2026&preview=1",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "year": 2026,
+   "start": 1,
+   "label": "2026",
+   "from": "2026-01-01",
+   "to": "2026-12-31",
+   "total": 80.0,
+   "count": 2,
+   "care": 80.0,
+   "careCount": 2,
+   "premiums": 0,
+   "premiumCount": 0,
+   "receipts": 0,
+   "missing": 2
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "GET",
+  "path": "/api/profiles/1/costs/tax-report?year=2026",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "entries": [
+    [
+     "summary.pdf",
+     {
+      "pdf": {
+       "title": "Payments for care and premiums, tax year 2026",
+       "producer": "Sanguity",
+       "pages": [
+        {
+         "size": [
+          0,
+          0,
+          612,
+          792
+         ],
+         "rotate": 0,
+         "content": [
+          "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2026) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2026 to Dec 31, 2026) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $80.00 in 2 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $0.00 in 0 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $80.00 in 2 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 2) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 626.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 608.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 608.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 604.00 m 558.00 604.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 592.00 Td (Other) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 592.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 592.00 Td ($80.00) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 570.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 552.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 552.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 548.00 m 558.00 548.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 536.00 Td (Made Clinic) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 536.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 536.00 Td ($50.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 522.00 Td (Made Lab) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 522.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 522.00 Td ($30.00) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 498.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 486.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 474.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+         ],
+         "fonts": {
+          "/F1": {
+           "subtype": "/Type1",
+           "baseFont": "/Helvetica",
+           "encoding": "/WinAnsiEncoding"
+          },
+          "/F2": {
+           "subtype": "/Type1",
+           "baseFont": "/Helvetica-Bold",
+           "encoding": "/WinAnsiEncoding"
+          }
+         },
+         "images": {},
+         "links": []
+        }
+       ]
+      }
+     },
+     "0600",
+     "2026-11-15T12:27:00"
+    ],
+    [
+     "payments.csv",
+     "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-10-08,Made Clinic,Other,50.00,,Typed in by you,\r\n2,2026-10-09,Made Lab,Other,30.00,,Typed in by you,\r\n",
+     "0600",
+     "2026-11-15T12:27:00"
+    ]
+   ]
+  },
+  "answer_headers": {
+   "content-disposition": "attachment; filename=\"sanguity-tax-year-2026.zip\"",
+   "content-type": "application/zip",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow"
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 11,
+      "at": 1794745620,
+      "profile_id": 1,
+      "actor_id": 3,
+      "actor": "viewer",
+      "action": "export",
+      "detail": {
+       "format": "tax",
+       "year": 2026
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   }
+  },
+  "files": []
+ },
+ {
+  "by": "editor",
+  "method": "GET",
+  "path": "/api/profiles/1/costs/tax-report?year=2026",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "entries": [
+    [
+     "summary.pdf",
+     {
+      "pdf": {
+       "title": "Payments for care and premiums, tax year 2026",
+       "producer": "Sanguity",
+       "pages": [
+        {
+         "size": [
+          0,
+          0,
+          612,
+          792
+         ],
+         "rotate": 0,
+         "content": [
+          "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2026) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2026 to Dec 31, 2026) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $80.00 in 2 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $0.00 in 0 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $80.00 in 2 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 2) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 626.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 608.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 608.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 604.00 m 558.00 604.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 592.00 Td (Other) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 592.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 592.00 Td ($80.00) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 570.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 552.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 552.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 548.00 m 558.00 548.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 536.00 Td (Made Clinic) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 536.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 536.00 Td ($50.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 522.00 Td (Made Lab) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 522.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 522.00 Td ($30.00) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 498.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 486.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 474.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+         ],
+         "fonts": {
+          "/F1": {
+           "subtype": "/Type1",
+           "baseFont": "/Helvetica",
+           "encoding": "/WinAnsiEncoding"
+          },
+          "/F2": {
+           "subtype": "/Type1",
+           "baseFont": "/Helvetica-Bold",
+           "encoding": "/WinAnsiEncoding"
+          }
+         },
+         "images": {},
+         "links": []
+        }
+       ]
+      }
+     },
+     "0600",
+     "2026-11-15T12:27:00"
+    ],
+    [
+     "payments.csv",
+     "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-10-08,Made Clinic,Other,50.00,,Typed in by you,\r\n2,2026-10-09,Made Lab,Other,30.00,,Typed in by you,\r\n",
+     "0600",
+     "2026-11-15T12:27:00"
+    ]
+   ]
+  },
+  "answer_headers": {
+   "content-disposition": "attachment; filename=\"sanguity-tax-year-2026.zip\"",
+   "content-type": "application/zip",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow"
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 12,
+      "at": 1794745620,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "export",
+      "detail": {
+       "format": "tax",
+       "year": 2026
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   }
+  },
+  "files": []
+ },
+ {
+  "by": "owner",
+  "method": "GET",
+  "path": "/api/profiles/1/costs/tax-report?year=2026",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "entries": [
+    [
+     "summary.pdf",
+     {
+      "pdf": {
+       "title": "Payments for care and premiums, tax year 2026",
+       "producer": "Sanguity",
+       "pages": [
+        {
+         "size": [
+          0,
+          0,
+          612,
+          792
+         ],
+         "rotate": 0,
+         "content": [
+          "BT /F2 16 Tf 0.000 0.000 0.000 rg 54.00 740.00 Td (Payments for care and premiums, tax year 2026) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 718.00 Td (Jan 1, 2026 to Dec 31, 2026) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 698.00 Td (Paid for care: $80.00 in 2 payments) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 680.00 Td (Insurance premiums: $0.00 in 0 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 662.00 Td (Total of both: $80.00 in 2 payments) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 648.00 Td (Receipts on file: 0 \\267 without a receipt: 2) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 626.00 Td (By kind) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 608.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 608.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 604.00 m 558.00 604.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 592.00 Td (Other) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 592.00 Td (2) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 592.00 Td ($80.00) Tj ET\nBT /F2 12 Tf 0.000 0.000 0.000 rg 54.00 570.00 Td (By who was paid) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 425.48 552.00 Td (Payments) Tj ET\nBT /F2 9 Tf 0.000 0.000 0.000 rg 524.01 552.00 Td (Amount) Tj ET\n0.000 0.000 0.000 RG 0.5 w 54.00 548.00 m 558.00 548.00 l S\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 536.00 Td (Made Clinic) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 536.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 536.00 Td ($50.00) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 54.00 522.00 Td (Made Lab) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 462.44 522.00 Td (1) Tj ET\nBT /F1 10 Tf 0.000 0.000 0.000 rg 527.42 522.00 Td ($30.00) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 498.00 Td (These are the payments recorded in Sanguity, typed in or from a payments file you uploaded. What counts for a deduction or) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 486.00 Td (an HSA depends on where you file: check with a tax adviser.) Tj ET\nBT /F1 9 Tf 0.000 0.000 0.000 rg 54.00 474.00 Td (Every payment is in payments.csv, its receipt \\(when there is one\\) in receipts/ under the name its row gives.) Tj ET"
+         ],
+         "fonts": {
+          "/F1": {
+           "subtype": "/Type1",
+           "baseFont": "/Helvetica",
+           "encoding": "/WinAnsiEncoding"
+          },
+          "/F2": {
+           "subtype": "/Type1",
+           "baseFont": "/Helvetica-Bold",
+           "encoding": "/WinAnsiEncoding"
+          }
+         },
+         "images": {},
+         "links": []
+        }
+       ]
+      }
+     },
+     "0600",
+     "2026-11-15T12:27:00"
+    ],
+    [
+     "payments.csv",
+     "\ufeffRow,Date,Paid to,For,Amount,HSA/FSA,From,Receipt file\r\n1,2026-10-08,Made Clinic,Other,50.00,,Typed in by you,\r\n2,2026-10-09,Made Lab,Other,30.00,,Typed in by you,\r\n",
+     "0600",
+     "2026-11-15T12:27:00"
+    ]
+   ]
+  },
+  "answer_headers": {
+   "content-disposition": "attachment; filename=\"sanguity-tax-year-2026.zip\"",
+   "content-type": "application/zip",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow"
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 13,
+      "at": 1794745620,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "export",
+      "detail": {
+       "format": "tax",
+       "year": 2026
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "DELETE",
+  "path": "/api/profiles/1/costs/bills/1",
+  "body": null,
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "DELETE",
+  "path": "/api/profiles/1/costs/bills/1",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "DELETE",
+  "path": "/api/profiles/1/costs/bills/1",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "DELETE",
+  "path": "/api/profiles/1/costs/bills/1",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "manual:made-1",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 1,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "manual:made-2",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 2,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-csv:made-3",
+      "src": "file",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": 1,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [
+     {
+      "id": 3,
+      "key": "made:3",
+      "owe": 10.0,
+      "by": [],
+      "paid": 0.0,
+      "counted": 10.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 1,
+      "key": "made:1",
+      "owe": 50.0,
+      "by": [
+       0
+      ],
+      "paid": 50.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 2,
+      "key": "made:2",
+      "owe": 30.0,
+      "by": [
+       1
+      ],
+      "paid": 30.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     }
+    ],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 50.0,
+      "share": 90.0,
+      "claims": [
+       3,
+       1,
+       2
+      ],
+      "noSplit": 2,
+      "insurancePaid": 210.0,
+      "claimCount": 3,
+      "paid": 80.0,
+      "premiums": 0,
+      "notPaid": 60.0,
+      "unpaidShares": 10.0,
+      "unpaidBills": 50.0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 140.0
+     }
+    ],
+    "bills": [
+     {
+      "id": 3,
+      "service": "2026-10-02",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "6d7e24f8e20e53c20fdb",
+      "claim": null,
+      "match": null,
+      "none": true,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 5,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794745560,
+      "changed": 1794745620,
+      "changed_by": "editor",
+      "rev": "2ba295ab3c3e72401c85",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     },
+     {
+      "id": 4,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744420,
+      "changed": 1794745380,
+      "changed_by": "editor",
+      "rev": "0241367431b371694ad1",
+      "claim": 1,
+      "match": "auto",
+      "none": false,
+      "owe": 50.0,
+      "paid": 50.0,
+      "payments": [
+       0
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     },
+     {
+      "id": 2,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 80.0,
+      "due": "2026-11-30",
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e886782029b8854aaaee",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 0.0,
+      "left": null
+     }
+    ]
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "13.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 14,
+      "at": 1794745860,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "remove"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30",
+       "file": "made:file"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745440
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 13,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 12,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "DELETE",
+  "path": "/api/profiles/1/costs/bills/1",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "There's no such bill in this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "DELETE",
+  "path": "/api/profiles/1/costs/bills/4",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "oop": {
+    "payments": [
+     {
+      "i": 0,
+      "key": "manual:made-1",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 1,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 1,
+      "key": "manual:made-2",
+      "src": "typed",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": 2,
+      "match": "auto",
+      "dup": null,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     },
+     {
+      "i": 2,
+      "key": "payments-csv:made-3",
+      "src": "file",
+      "imp": 1,
+      "hsa": null,
+      "hsaFrom": null,
+      "premium": false,
+      "claim": null,
+      "match": null,
+      "dup": 1,
+      "twin": null,
+      "bill": null,
+      "receipt": null,
+      "marked": false,
+      "noClaim": false
+     }
+    ],
+    "claims": [
+     {
+      "id": 3,
+      "key": "made:3",
+      "owe": 10.0,
+      "by": [],
+      "paid": 0.0,
+      "counted": 10.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 1,
+      "key": "made:1",
+      "owe": 50.0,
+      "by": [
+       0
+      ],
+      "paid": 50.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     },
+     {
+      "id": 2,
+      "key": "made:2",
+      "owe": 30.0,
+      "by": [
+       1
+      ],
+      "paid": 30.0,
+      "counted": 0.0,
+      "back": 0.0,
+      "hsa": null,
+      "marked": false
+     }
+    ],
+    "plans": [],
+    "years": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-12-31",
+      "plan": null,
+      "deductible": null,
+      "oop": null,
+      "familyDeductible": null,
+      "familyOop": null,
+      "towardDeductible": 50.0,
+      "share": 90.0,
+      "claims": [
+       3,
+       1,
+       2
+      ],
+      "noSplit": 2,
+      "insurancePaid": 210.0,
+      "claimCount": 3,
+      "paid": 80.0,
+      "premiums": 0,
+      "notPaid": 60.0,
+      "unpaidShares": 10.0,
+      "unpaidBills": 50.0,
+      "hsa": 0,
+      "fsa": 0,
+      "outOfPocket": 140.0
+     }
+    ],
+    "bills": [
+     {
+      "id": 3,
+      "service": "2026-10-02",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794744360,
+      "changed": null,
+      "changed_by": null,
+      "rev": "6d7e24f8e20e53c20fdb",
+      "claim": null,
+      "match": null,
+      "none": true,
+      "owe": null,
+      "paid": 0.0,
+      "payments": [],
+      "paidBy": null,
+      "file": null,
+      "left": 50.0
+     },
+     {
+      "id": 5,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 50.0,
+      "due": "2026-11-30",
+      "by": "editor",
+      "at": 1794745560,
+      "changed": 1794745620,
+      "changed_by": "editor",
+      "rev": "2ba295ab3c3e72401c85",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 50.0,
+      "left": null
+     },
+     {
+      "id": 2,
+      "service": "2026-10-01",
+      "provider": "Made Clinic",
+      "amount": 80.0,
+      "due": "2026-11-30",
+      "by": "recorder",
+      "at": 1794744300,
+      "changed": null,
+      "changed_by": null,
+      "rev": "e886782029b8854aaaee",
+      "claim": 2,
+      "match": "marked",
+      "none": false,
+      "owe": 30.0,
+      "paid": 30.0,
+      "payments": [
+       1
+      ],
+      "paidBy": null,
+      "file": null,
+      "charge": false,
+      "others": 50.0,
+      "left": null
+     }
+    ]
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "14.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 15,
+      "at": 1794745980,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "edit",
+      "detail": {
+       "action": "cost",
+       "of": "bill",
+       "change": "remove"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "cost_bills": {
+    "gone": [
+     {
+      "id": 4,
+      "profile_id": 1,
+      "body": {
+       "service": "2026-10-01",
+       "provider": "Made Clinic",
+       "amount": 50.0,
+       "due": "2026-11-30"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744420,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745380
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 14,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 13,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ }
+]

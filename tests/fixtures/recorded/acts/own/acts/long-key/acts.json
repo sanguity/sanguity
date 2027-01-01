@@ -1,0 +1,58 @@
+[
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/costs/bills",
+  "body": {
+   "service": "2026-10-01",
+   "provider": "Made Clinic",
+   "amount": 1,
+   "claim": 1
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The bill's claim isn't one Sanguity keeps."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/appeals",
+  "body": {
+   "claim": 1,
+   "care": "after"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Say which claim this appeal is of."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ }
+]
