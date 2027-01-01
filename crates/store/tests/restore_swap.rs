@@ -1,0 +1,1071 @@
+//! Restoring a backup into a folder without a database: what is put there, and what is refused with nothing changed
+
+mod backup;
+mod common;
+#[path = "backup/forge.rs"]
+mod forge;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
+use store::backup::check::{Misnamed, Problem, Trouble, Why, check};
+use store::backup::read::{Limits, verify};
+use store::backup::{BackupError, Lacks, Shortfall};
+use store::error::{Refusal, StoreError};
+use store::files::Folder;
+use store::lock;
+use store::restore::RestoreError;
+use store::restore::journal::kept;
+use store::restore::swap::{How, Restored, Slot, prepare};
+use vault::key::{DataKey, Keyring};
+use vault::seal::{open_field, seal, seal_field};
+
+use backup::{
+    NAME, NOW, PHOTO, RAW, UPLOAD, backup as make, keys, listing, manifest, member, members, names,
+    object, open, parsed, put, recorded, text, unpacked,
+};
+use common::{Done, Made, Python, snapshot};
+use forge::{DB, bytes_of, database, other, rewritten, set};
+
+const WATCH: &str = "watch-restored-20261115-120000";
+const ASIDE: &str = "before-restore-20261115-120000";
+
+/// A folder with the key of the recorded `full`, and `data` as it is before a first start
+fn new_machine(test: &str) -> Made<PathBuf> {
+    let root = unpacked(test, "full")?;
+    fs::remove_dir_all(root.join("data"))?;
+    fs::create_dir(root.join("data"))?;
+    fs::copy(recorded(&format!("full/backup/{NAME}")), root.join(NAME))?;
+    Ok(root)
+}
+
+/// What is known before anything is replaced
+#[derive(Debug, PartialEq)]
+struct Told {
+    created: String,
+    watch: BTreeMap<String, Slot>,
+    lacks: Lacks,
+    mended: bool,
+}
+
+/// Restores the backup at `path` into the folder under `root`, with the keys of `ring`
+fn restored(root: &Path, path: &Path, ring: &Keyring) -> Result<(Told, Restored), RestoreError> {
+    let data = root.join("data");
+    let lock = lock::take(&data).map_err(StoreError::from)?;
+    let backup = verify(path, ring, &Limits::server())?;
+    let ready = prepare(
+        &lock,
+        &Folder::new(&data),
+        None,
+        backup,
+        How::KeepAccess,
+        NOW,
+    )?;
+    let told = Told {
+        created: ready.created().to_owned(),
+        watch: ready.watch().clone(),
+        lacks: ready.lacks(),
+        mended: ready.indexes_mended(),
+    };
+    Ok((told, ready.swap()?.finish(|_, _| Ok(()))?))
+}
+
+/// What the folder under `root` was refused the backup at `path` for, which left nothing in it
+fn refused(root: &Path, path: &Path) -> Made<RestoreError> {
+    let ring = keys(root)?;
+    if let Ok(backup) = verify(path, &ring, &Limits::server())
+        && lock::take(&root.join("data")).is_ok()
+        && !root.join("data").join(DB).exists()
+    {
+        // a check doesn't pass what a restore refuses
+        let report = check(&backup, &Folder::new(root.join("data")));
+        if report.ok {
+            return Err("a check passes it".into());
+        }
+    }
+    let before = snapshot(&root.join("data"))?;
+    let Err(error) = restored(root, path, &keys(root)?) else {
+        return Err("restored".into());
+    };
+    let mut after = snapshot(&root.join("data"))?;
+    after.remove("app.lock");
+    let names = |found: &BTreeMap<String, String>| -> Vec<(String, String)> {
+        let files = found.iter().filter(|(name, _)| !name.is_empty());
+        files.map(|(n, holds)| (n.clone(), holds.clone())).collect()
+    };
+    let mut before = before;
+    before.remove("app.lock");
+    assert_eq!(names(&after), names(&before), "{error:?}");
+    // it says nothing of where it is
+    let said = format!("{error} {error:?}");
+    assert!(
+        !said.contains("restore-") && !said.contains("target"),
+        "{said}"
+    );
+    Ok(error)
+}
+
+/// What the backup with `sql` run on its database is refused for
+fn after(root: &Path, sql: &str) -> Made<RestoreError> {
+    let path = rewritten(root, |files, _| database(root, files, sql))?;
+    refused(root, &path).map_err(|error| format!("{error}: {sql}").into())
+}
+
+fn wrong(problem: Problem) -> RestoreError {
+    RestoreError::Wrong(problem)
+}
+
+fn no_start(refusal: Refusal) -> RestoreError {
+    RestoreError::Store(refusal.into())
+}
+
+#[test]
+fn a_new_machine_gets_the_servers_files_too() -> Done {
+    let root = new_machine("restore_new")?;
+    let data = root.join("data");
+    let (told, done) = restored(&root, &root.join(NAME), &keys(&root)?)?;
+    let said = manifest(&members(&root.join(NAME))?)?;
+    assert_eq!(
+        told,
+        Told {
+            created: text(object(Some(&said))?.get("created"))?.to_owned(),
+            watch: [("1".to_owned(), Slot::default())].into(),
+            lacks: Lacks::default(),
+            mended: false,
+        }
+    );
+    let server = done.server.ok_or("nothing of the server's")?;
+    let one: Vec<&str> = server.restored.iter().map(|name| name.as_str()).collect();
+    assert_eq!(one, ["server-settings.json"]);
+    assert!(server.kept.is_empty() && server.failed.is_empty());
+    assert_eq!((done.aside, done.watch.as_deref()), (None, Some(WATCH)));
+    assert_eq!(kept(&Folder::new(&data))?, [WATCH]);
+
+    // the files are the backup's, the receiver's in a folder of their own with 0.4.2's note
+    let found = members(&root.join(NAME))?;
+    for name in [UPLOAD, PHOTO] {
+        assert_eq!(fs::read(data.join(name))?, member(&found, name)?.bytes);
+    }
+    let raw = data
+        .join(WATCH)
+        .join(RAW.strip_prefix("watch/").ok_or("odd")?);
+    assert_eq!(fs::read(raw)?, member(&found, RAW)?.bytes);
+    let note = fs::read_to_string(data.join(WATCH).join("restore.json"))?;
+    assert_eq!(
+        note,
+        format!(
+            "{{\"backup\": \"{NAME}\", \"created\": \"2026-11-15T12:00:00\", \"profiles\": [\"1\"], \"other\": []}}"
+        )
+    );
+    assert_eq!(
+        fs::read(data.join("server-settings.json"))?,
+        member(&found, "server/server-settings.json")?.bytes
+    );
+
+    // it is a folder like any other: opened, and backed up again
+    let store = open(&root)?;
+    let again = root.join("again");
+    make(&store, &data, &again)?;
+    let ring = keys(&root)?;
+    let report = check(
+        &verify(&again.join(NAME), &ring, &Limits::server())?,
+        &Folder::new(&data),
+    );
+    assert!(report.ok, "{:?}", report.problems);
+    let files = |found: &[backup::Member]| -> Vec<String> {
+        let names = names(found).into_iter();
+        names
+            .filter(|name| !name.starts_with("watch/"))
+            .map(str::to_owned)
+            .collect()
+    };
+    let again = members(&again.join(NAME))?;
+    assert_eq!(files(&again), files(&found));
+    for one in again.iter().filter(|one| one.name.starts_with("profiles/")) {
+        let was = member(&found, &one.name)?;
+        assert_eq!((one.mode, one.owner), (was.mode, was.owner));
+        // written now, as the backup says no time of theirs
+        assert!(one.mtime >= was.mtime);
+    }
+    Ok(())
+}
+
+#[test]
+fn the_times_of_files_are_the_backups() -> Done {
+    let root = new_machine("restore_times")?;
+    let times = parsed(&format!("{{\"{UPLOAD}\": 1700000000123456789}}"))?;
+    let path = rewritten(&root, |_, said| set(said, "times", Some(times)))?;
+    restored(&root, &path, &keys(&root)?)?;
+    let time = fs::metadata(root.join("data").join(UPLOAD))?.modified()?;
+    let since = time.duration_since(std::time::UNIX_EPOCH)?;
+    assert_eq!(since.as_nanos(), 1_700_000_000_123_456_789);
+    Ok(())
+}
+
+#[test]
+fn the_servers_files_go_where_its_settings_have_them() -> Done {
+    let root = new_machine("restore_server")?;
+    let data = root.join("data");
+    let ring = keys(&root)?;
+    let key = seal(ring.current(), b"made-up key")?;
+    let not_ours = seal(other()?.current(), b"made-up key")?;
+    // the certificate is there already, and two of these can't be the server's
+    put(&data.join("tls/own.pem"), b"this folder's")?;
+    let settings = |cert: &str, key: &str| {
+        format!(
+            "{{\"good\": {{\"HTTPS_CERT\": \"{cert}\", \"HTTPS_KEY\": \"{key}\"}}, \
+             \"pending\": {{\"HTTPS_CERT\": \"../out.pem\", \"HTTPS_KEY\": \"tls/theirs.key\"}}}}"
+        )
+    };
+    let here = fs::canonicalize(&data)?.join("tls/./own.key");
+    let settings = settings("tls/own.pem", &here.to_string_lossy());
+    let path = rewritten(&root, |files, _| {
+        *bytes_of(files, "server/server-settings.json")? = settings.clone().into_bytes();
+        for (name, bytes) in [
+            ("server/tls/own.pem", b"the backup's".to_vec()),
+            ("server/tls/own.key", key),
+            ("server/tls/theirs.key", not_ours),
+            ("server/unasked.txt", b"made up".to_vec()),
+            ("server/out.pem", b"made up".to_vec()),
+        ] {
+            files.push((name.to_owned(), bytes));
+        }
+        Ok(())
+    })?;
+    // a file under a key that isn't here is no reason to refuse the backup
+    let (_, done) = restored(&root, &path, &ring)?;
+    let server = done.server.ok_or("nothing of the server's")?;
+    let names = |shown: &[store::backup::Shown]| -> Vec<String> {
+        shown.iter().map(|name| name.as_str().to_owned()).collect()
+    };
+    assert_eq!(
+        names(&server.restored),
+        ["server-settings.json", "tls/own.key"]
+    );
+    assert_eq!(names(&server.kept), ["tls/own.pem"]);
+    assert_eq!(names(&server.failed), ["tls/theirs.key"]);
+    assert_eq!(fs::read(data.join("tls/own.key"))?, b"made-up key");
+    assert_eq!(fs::read(data.join("tls/own.pem"))?, b"this folder's");
+    assert_eq!(listing(&data.join("tls"))?, ["own.key", "own.pem"]);
+    assert!(!data.join("out.pem").exists() && !data.join("unasked.txt").exists());
+    assert!(!root.join("out.pem").exists());
+    // what couldn't be put left no folder beside
+    assert!(!data.join(ASIDE).exists());
+    Ok(())
+}
+
+#[test]
+fn settings_never_name_a_file_of_the_stores() -> Done {
+    for (case, name) in [
+        "sanguity.db-journal",
+        "profiles/1/made-up.key",
+        "restore-under-way.json",
+        "before-restore-20200101-000000/made-up.key",
+        "restore-under-way.json.tmp",
+        ".deleting-1/made-up.key",
+        "Profiles/1/made-up.key",
+        "SANGUITY.DB-wal",
+        "\u{17f}anguity.db",
+        // what says that a phone's restore was checked
+        "ready.json",
+        "Ready.JSON",
+        // what the app acts on or keeps there
+        "updater/request.json",
+        "Updater/request.json",
+        "backups/sanguity-backup-20300101-000000.tar.gz",
+        "setup-code.txt",
+        "SETUP-CODE.TXT.tmp",
+        "APP.LOCK",
+        "app.lock",
+        // on another system this is a path
+        r"tls\\made-up.key",
+        "",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let root = new_machine(&format!("restore_names_{case}"))?;
+        let settings = format!("{{\"good\": {{\"HTTPS_KEY\": \"{name}\"}}}}");
+        let path = rewritten(&root, |files, _| {
+            *bytes_of(files, "server/server-settings.json")? = settings.into_bytes();
+            if !name.is_empty() {
+                let name = name.replace(r"\\", r"\");
+                files.push((format!("server/{name}"), b"made up".to_vec()));
+            }
+            Ok(())
+        })?;
+        let (_, done) = restored(&root, &path, &keys(&root)?)?;
+        let server = done.server.ok_or("nothing of the server's")?;
+        assert_eq!(server.restored.len(), 1, "{name}");
+        assert!(server.kept.is_empty(), "{name}");
+        // left out, and said: but for what is no name in the folder
+        let failed: Vec<&str> = server.failed.iter().map(|name| name.as_str()).collect();
+        let no_name = name.is_empty() || name.contains('\\');
+        assert!(no_name == failed.is_empty() && failed.iter().all(|said| *said == name));
+        let there = root.join("data").join(name.replace(r"\\", r"\"));
+        assert!(fs::read(there).map_or(true, |bytes| bytes != b"made up"));
+        open(&root)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_server_file_that_cant_be_put_is_said_and_leaves_nothing() -> Done {
+    let root = new_machine("restore_server_shut")?;
+    let data = root.join("data");
+    let shut = data.join("tls");
+    fs::create_dir(&shut)?;
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o500))?;
+    let settings = r#"{"good": {"HTTPS_CERT": "large.pem", "HTTPS_KEY": "tls/own.key"}}"#;
+    let path = rewritten(&root, |files, _| {
+        *bytes_of(files, "server/server-settings.json")? = settings.as_bytes().to_vec();
+        files.push(("server/tls/own.key".to_owned(), b"made up".to_vec()));
+        // more than all of a server's own files take
+        files.push(("server/large.pem".to_owned(), vec![0; 24 << 20]));
+        Ok(())
+    })?;
+    let done = restored(&root, &path, &keys(&root)?);
+    fs::set_permissions(&shut, fs::Permissions::from_mode(0o700))?;
+    let (_, done) = done?;
+    let server = done.server.ok_or("nothing of the server's")?;
+    let failed: Vec<&str> = server.failed.iter().map(|name| name.as_str()).collect();
+    assert_eq!(failed, ["tls/own.key", "large.pem"]);
+    assert_eq!(server.restored.len(), 1);
+    assert_eq!(done.aside, None);
+    assert!(!data.join(ASIDE).exists() && !data.join("large.pem").exists());
+    assert_eq!(listing(&shut)?, Vec::<String>::new());
+    Ok(())
+}
+
+#[test]
+fn a_file_changed_after_the_check_is_refused() -> Done {
+    let settings = "server/server-settings.json";
+    // a file with another byte at its end, and one that is gone
+    let made = [
+        (UPLOAD, false),
+        (RAW, false),
+        (settings, false),
+        (PHOTO, true),
+    ];
+    for (case, (name, gone)) in made.into_iter().enumerate() {
+        for late in [false, true] {
+            let root = new_machine(&format!("restore_changed_{case}_{late}"))?;
+            let data = root.join("data");
+            let other = rewritten(&root, |files, _| {
+                if gone {
+                    files.retain(|one| one.0 != name);
+                } else {
+                    bytes_of(files, name)?.push(b' ');
+                }
+                Ok(())
+            })?;
+            let path = root.join(NAME);
+            let ring = keys(&root)?;
+            let folder = Folder::new(&data);
+            let lock = lock::take(&data).map_err(StoreError::from)?;
+            let backup = verify(&path, &ring, &Limits::server())?;
+            let got = if late {
+                let ready = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW)?;
+                fs::copy(&other, &path)?;
+                ready.swap().map(drop)
+            } else {
+                fs::copy(&other, &path)?;
+                prepare(&lock, &folder, None, backup, How::KeepAccess, NOW).map(drop)
+            };
+            // the receiver's was read, and left for it, before the swap
+            if late && name == RAW {
+                got?;
+                continue;
+            }
+            let Err(RestoreError::Backup(BackupError::Changed(said))) = got else {
+                return Err(format!("{name} {late}: {got:?}").into());
+            };
+            assert_eq!(said.as_str(), name);
+            assert_eq!(listing(&data)?, ["app.lock"], "{name} {late}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_database_with_long_values_is_restored() -> Done {
+    let root = new_machine("restore_long")?;
+    let sql = "UPDATE document_text SET body = hex(zeroblob(100000))";
+    let path = rewritten(&root, |files, _| database(&root, files, sql))?;
+    restored(&root, &path, &keys(&root)?)?;
+    Ok(())
+}
+
+#[test]
+fn a_folder_with_a_database_is_refused_for_now() -> Done {
+    let root = unpacked("restore_todays", "full")?;
+    let path = recorded(&format!("full/backup/{NAME}"));
+    assert_eq!(refused(&root, &path)?, RestoreError::TodaysData);
+    // the way back from an update needs its database
+    let root = new_machine("restore_rollback")?;
+    let data = root.join("data");
+    let lock = lock::take(&data).map_err(StoreError::from)?;
+    let ring = keys(&root)?;
+    let backup = verify(&path, &ring, &Limits::server())?;
+    let got = prepare(&lock, &Folder::new(&data), None, backup, How::Rollback, NOW);
+    assert_eq!(got.err(), Some(RestoreError::NothingToGoBackFrom));
+    assert_eq!(listing(&data)?, ["app.lock"]);
+    Ok(())
+}
+
+#[test]
+fn a_second_copy_of_the_app_keeps_a_restore_out() -> Done {
+    let root = new_machine("restore_running")?;
+    let app = Python::app(&root.join("data"))?;
+    let error = refused(&root, &root.join(NAME))?;
+    assert_eq!(error, no_start(Refusal::PythonRunning));
+    app.end()
+}
+
+#[test]
+fn older_newer_and_unsettled_backups_are_refused() -> Done {
+    let root = new_machine("restore_versions")?;
+    let of = |schema: &str| -> Made<RestoreError> {
+        let schema = parsed(schema)?;
+        let path = rewritten(&root, |_, said| set(said, "schema", Some(schema)))?;
+        refused(&root, &path)
+    };
+    assert_eq!(of("77")?, wrong(Problem::Older(77)));
+    assert_eq!(of("79")?, wrong(Problem::Newer(79)));
+    // the database says another version than the manifest
+    assert_eq!(
+        after(&root, "PRAGMA user_version = 77")?,
+        wrong(Problem::WrongVersion)
+    );
+    assert_eq!(
+        after(&root, "PRAGMA user_version = 79")?,
+        wrong(Problem::Newer(79))
+    );
+    assert_eq!(
+        after(&root, "DELETE FROM meta WHERE k = 'ready_for_0.5.0'")?,
+        no_start(Refusal::NotSettled)
+    );
+    Ok(())
+}
+
+#[test]
+fn a_database_no_start_would_take_is_refused() -> Done {
+    let root = new_machine("restore_foreign")?;
+    let trigger = "CREATE TRIGGER made_up AFTER DELETE ON sessions BEGIN DELETE FROM users; END";
+    assert_eq!(after(&root, trigger)?, wrong(Problem::Foreign(1)));
+    assert!(matches!(
+        after(&root, "DROP TABLE csv_maps")?,
+        RestoreError::Store(StoreError::Refused(Refusal::Missing(_)))
+    ));
+    assert_eq!(
+        after(&root, "UPDATE journal_photos SET file = '../../escape'")?,
+        wrong(Problem::Misnamed(vec![Misnamed::Photo]))
+    );
+    // a rule of a table broken, which an index made again doesn't mend
+    assert_eq!(
+        after(
+            &root,
+            "PRAGMA ignore_check_constraints = 1; UPDATE uploads SET state = 'made-up'"
+        )?,
+        wrong(Problem::DatabaseDamaged)
+    );
+    assert_eq!(
+        after(&root, "UPDATE connections SET state = 'active'")?,
+        no_start(Refusal::ConnectedSources(1))
+    );
+    assert_eq!(
+        after(&root, "DELETE FROM meta WHERE k = 'pepper'")?,
+        no_start(Refusal::NoPepper)
+    );
+    let theirs = seal_field(other()?.current(), "made up")?;
+    assert_eq!(
+        after(
+            &root,
+            &format!("UPDATE meta SET v = '{theirs}' WHERE k = 'pepper'")
+        )?,
+        wrong(Problem::DatabaseKey)
+    );
+    // two things under a key that isn't here, where one may be a value that only looks sealed
+    assert_eq!(
+        after(&root, &format!("UPDATE events SET detail = '{theirs}'"))?,
+        wrong(Problem::OtherKey)
+    );
+    let path = rewritten(&root, |files, _| {
+        *bytes_of(files, DB)? = b"made up".to_vec();
+        Ok(())
+    })?;
+    assert_eq!(refused(&root, &path)?, wrong(Problem::DatabaseUnreadable));
+    // files of a profile the database never made
+    let path = rewritten(&root, |files, _| {
+        files.push((
+            "profiles/99/insurance/made-up.img".to_owned(),
+            b"x".to_vec(),
+        ));
+        Ok(())
+    })?;
+    assert_eq!(refused(&root, &path)?, no_start(Refusal::UnknownFolders(1)));
+    Ok(())
+}
+
+#[test]
+fn a_database_sqlite_only_reads_is_refused() -> Done {
+    let root = new_machine("restore_only_read")?;
+    // the version of its format that a writer has to know, in the file's header
+    let path = rewritten(&root, |files, _| {
+        let version = bytes_of(files, DB)?.get_mut(18).ok_or("no header")?;
+        *version = 3;
+        Ok(())
+    })?;
+    assert_eq!(refused(&root, &path)?, wrong(Problem::DatabaseReadOnly));
+    let ring = keys(&root)?;
+    let backup = verify(&path, &ring, &Limits::server())?;
+    let report = check(&backup, &Folder::new(root.join("data")));
+    assert_eq!(report.problems, [Problem::DatabaseReadOnly]);
+    Ok(())
+}
+
+#[test]
+fn rows_of_a_profile_that_was_never_given_out_are_refused() -> Done {
+    let root = new_machine("restore_never_given")?;
+    let given = "(SELECT seq FROM sqlite_sequence WHERE name = 'profiles')";
+    let of = |table: &str, add: u8| {
+        format!(
+            "PRAGMA foreign_keys = OFF; \
+             UPDATE {table} SET profile_id = {given} + {add} \
+             WHERE rowid = (SELECT MIN(rowid) FROM {table})"
+        )
+    };
+    for table in ["activity", "events", "imports"] {
+        assert_eq!(
+            after(&root, &of(table, 1))?,
+            wrong(Problem::NeverGiven(1)),
+            "{table}"
+        );
+    }
+    // one that is gone was given out, the highest too: its lines are still in the activity log
+    let sql = format!(
+        "UPDATE sqlite_sequence SET seq = seq + 1 WHERE name = 'profiles'; {}",
+        of("activity", 0)
+    );
+    let path = rewritten(&root, |files, _| database(&root, files, &sql))?;
+    restored(&root, &path, &keys(&root)?)?;
+    // the count of what was given out is no whole number, or there are two of one
+    let root = new_machine("restore_odd_count")?;
+    for sql in [
+        "UPDATE sqlite_sequence SET seq = 'x' WHERE name = 'users'",
+        "UPDATE sqlite_sequence SET seq = 4.5 WHERE name = 'users'",
+        "INSERT INTO sqlite_sequence VALUES('users', 1000)",
+    ] {
+        assert_eq!(after(&root, sql)?, wrong(Problem::NeverGiven(1)), "{sql}");
+    }
+    Ok(())
+}
+
+#[test]
+fn rows_of_accounts_and_imports_to_come_are_refused() -> Done {
+    let root = new_machine("restore_to_come")?;
+    let next =
+        |table: &str| format!("(SELECT seq + 1 FROM sqlite_sequence WHERE name = '{table}')");
+    let off = "PRAGMA foreign_keys = OFF;";
+    let first = |table: &str| format!("rowid = (SELECT MIN(rowid) FROM {table})");
+    let (user, import, upload) = (next("users"), next("imports"), next("uploads"));
+    for sql in [
+        format!("INSERT INTO memberships VALUES({user}, 1, 'owner')"),
+        format!(
+            "UPDATE passkeys SET user_id = {user} WHERE {}",
+            first("passkeys")
+        ),
+        format!(
+            "UPDATE sync_removed SET import_id = {import} WHERE {}",
+            first("sync_removed")
+        ),
+        format!(
+            "UPDATE upload_files SET upload_id = {upload} WHERE {}",
+            first("upload_files")
+        ),
+        // these name an import without the schema saying so
+        format!(
+            "UPDATE import_undos SET import_id = {import} WHERE {}",
+            first("import_undos")
+        ),
+        format!(
+            "UPDATE latest_seen SET import_id = {import} WHERE {}",
+            first("latest_seen")
+        ),
+        format!(
+            "UPDATE news_seen SET import_id = {import} WHERE {}",
+            first("news_seen")
+        ),
+        format!(
+            "UPDATE csv_maps SET import_id = {import} WHERE {}",
+            first("csv_maps")
+        ),
+        format!(
+            "UPDATE unit_choices SET import_id = {import} WHERE {}",
+            first("unit_choices")
+        ),
+        // nothing was ever given out where there is no count
+        "DELETE FROM sqlite_sequence WHERE name = 'users'; \
+         INSERT INTO memberships VALUES(1000, 1, 'owner')"
+            .to_owned(),
+    ] {
+        assert_eq!(
+            after(&root, &format!("{off}{sql}"))?,
+            wrong(Problem::NeverGiven(1)),
+            "{sql}"
+        );
+    }
+    // one of something that is gone, or that is there above the count
+    for sql in [
+        format!(
+            "UPDATE sqlite_sequence SET seq = seq + 1 WHERE name = 'users'; \
+             INSERT INTO memberships VALUES({user} - 1, 1, 'owner')"
+        ),
+        "UPDATE sqlite_sequence SET seq = 1 WHERE name = 'users'".to_owned(),
+    ] {
+        let path = rewritten(&root, |files, _| {
+            database(&root, files, &format!("{off}{sql}"))
+        })?;
+        fs::remove_dir_all(root.join("data"))?;
+        fs::create_dir(root.join("data"))?;
+        restored(&root, &path, &keys(&root)?).map_err(|error| format!("{sql}: {error:?}"))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_document_outside_its_profiles_folder_is_refused() -> Done {
+    let root = new_machine("restore_documents")?;
+    let ring = keys(&root)?;
+    let data = fs::canonicalize(root.join("data"))?;
+    let data = data.to_string_lossy();
+    let of = |path: &str| -> Made<String> {
+        let sealed = seal_field(ring.current(), path)?;
+        Ok(format!(
+            "UPDATE documents SET path = '{sealed}' WHERE profile_id = 1 \
+             AND rowid = (SELECT MIN(rowid) FROM documents WHERE profile_id = 1)"
+        ))
+    };
+    let plain = "UPDATE documents SET path = '/etc/hostname' \
+                 WHERE rowid = (SELECT MIN(rowid) FROM documents)";
+    let blob = "UPDATE documents SET path = x'00' \
+                WHERE rowid = (SELECT MIN(rowid) FROM documents)";
+    for sql in [
+        plain.to_owned(),
+        blob.to_owned(),
+        of(&format!("{data}/profiles/2/uploads/2/made-up"))?,
+        of(&format!("{data}/profiles/1/../2/uploads/2/made-up"))?,
+        of(&format!("{data}/Profiles/2/uploads/2/made-up"))?,
+        of(&format!("{data}/profiles/.deleting-2/made-up"))?,
+        of(&format!("{data}/profiles/11/made-up"))?,
+    ] {
+        assert_eq!(
+            after(&root, &sql)?,
+            wrong(Problem::DocumentPaths(1)),
+            "{sql}"
+        );
+    }
+    for sql in [
+        of(&format!("{data}/profiles/1/uploads/1/made-up"))?,
+        of(&format!("{data}/build/made-up.pdf"))?,
+        // somebody's own export, and where the folder was on another machine
+        of("/records/profiles/2/made-up.pdf")?,
+    ] {
+        let path = rewritten(&root, |files, _| database(&root, files, &sql))?;
+        fs::remove_dir_all(root.join("data"))?;
+        fs::create_dir(root.join("data"))?;
+        restored(&root, &path, &ring).map_err(|error| format!("{sql}: {error:?}"))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_server_file_may_have_the_name_of_what_the_receiver_takes_its_data_by() -> Done {
+    let root = new_machine("restore_server_name")?;
+    let path = rewritten(&root, |files, _| {
+        files.push(("server/restore.json".to_owned(), b"made up".to_vec()));
+        Ok(())
+    })?;
+    assert!(verify(&path, &keys(&root)?, &Limits::server()).is_ok());
+    Ok(())
+}
+
+#[test]
+fn a_session_the_activity_log_names_is_never_given_again() -> Done {
+    let first = "rowid = (SELECT MIN(rowid) FROM activity)";
+    let ask = "SELECT seq FROM sqlite_sequence WHERE name = 'sessions'";
+    // going back from an update brings 0.4.2's older database newer lines
+    for (sql, wanted) in [
+        (
+            format!("UPDATE activity SET session_id = 5000 WHERE {first}"),
+            5000,
+        ),
+        (
+            format!(
+                "DELETE FROM sqlite_sequence WHERE name = 'sessions'; \
+                 UPDATE activity SET session_id = 5000 WHERE {first}"
+            ),
+            5000,
+        ),
+        // the count is ahead of the log
+        (
+            format!(
+                "UPDATE sqlite_sequence SET seq = 7000 WHERE name = 'sessions'; \
+                 UPDATE activity SET session_id = 5000 WHERE {first}"
+            ),
+            7000,
+        ),
+        (
+            format!(
+                "UPDATE sqlite_sequence SET seq = 7000 WHERE name = 'sessions'; \
+                 UPDATE activity SET session_id = 8000.5 WHERE {first}"
+            ),
+            7000,
+        ),
+        // no numbers that are ever come to: a count of them would let nobody sign in
+        (
+            format!(
+                "UPDATE sqlite_sequence SET seq = 7000 WHERE name = 'sessions'; \
+                 UPDATE activity SET session_id = 9223372036854775807 WHERE {first}; \
+                 UPDATE activity SET session_id = 'x' WHERE rowid = (SELECT MAX(rowid) FROM activity)"
+            ),
+            7000,
+        ),
+    ] {
+        let root = new_machine("restore_sessions")?;
+        let path = rewritten(&root, |files, _| database(&root, files, &sql))?;
+        restored(&root, &path, &keys(&root)?)?;
+        let db = Connection::open(root.join("data").join(DB))?;
+        let mut rows = db.prepare(ask)?;
+        let counts = rows.query_map([], |row| row.get(0))?;
+        let counts: Vec<i64> = counts.collect::<Result<_, _>>()?;
+        assert_eq!(counts, [wanted], "{sql}");
+    }
+    Ok(())
+}
+
+#[test]
+fn an_index_or_a_trigger_that_is_gone_is_made_again() -> Done {
+    let root = new_machine("restore_made_again")?;
+    let sql = "DROP TRIGGER visit_prep_items_unshared; DROP INDEX look_marks_target; \
+               DROP INDEX sessions_user";
+    let path = rewritten(&root, |files, _| database(&root, files, sql))?;
+    let data = root.join("data");
+    {
+        let ring = keys(&root)?;
+        let lock = lock::take(&data).map_err(StoreError::from)?;
+        let backup = verify(&path, &ring, &Limits::server())?;
+        let ready = prepare(
+            &lock,
+            &Folder::new(&data),
+            None,
+            backup,
+            How::KeepAccess,
+            NOW,
+        )?;
+        let mut again = ready.made_again().to_vec();
+        again.sort_unstable();
+        assert_eq!(
+            again,
+            [
+                "look_marks_target",
+                "sessions_user",
+                "visit_prep_items_unshared"
+            ]
+        );
+        ready.swap()?.finish(|_, _| Ok(()))?;
+    }
+    let objects = |path: &Path| -> Made<Vec<(String, String)>> {
+        let db = Connection::open(path)?;
+        let mut rows = db.prepare(
+            "SELECT name, sql FROM sqlite_master WHERE type IN ('index', 'trigger') \
+             AND sql IS NOT NULL ORDER BY name",
+        )?;
+        let found = rows.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    };
+    let whole = root.join("whole.db");
+    fs::write(&whole, &member(&members(&root.join(NAME))?, DB)?.bytes)?;
+    let (has, had) = (objects(&data.join(DB))?, objects(&whole)?);
+    let names = |of: &[(String, String)]| -> Vec<String> {
+        of.iter().map(|(name, _)| name.clone()).collect()
+    };
+    assert_eq!(names(&has), names(&had));
+
+    // two rows of what may be there once: neither can be told to be the right one
+    let root = new_machine("restore_twice")?;
+    // as many rows as there were: nothing but the index tells of it, to a check either
+    let one_uid = "DROP INDEX profiles_uid; UPDATE profiles SET uid = 'x'";
+    assert_eq!(after(&root, one_uid)?, wrong(Problem::DatabaseDamaged));
+    let twice = "DROP INDEX csv_maps_lookup; UPDATE csv_maps SET lookup = 'x'; \
+                 INSERT INTO csv_maps(profile_id, lookup, mapping, created) \
+                 SELECT profile_id, lookup, mapping, created FROM csv_maps";
+    assert_eq!(after(&root, twice)?, wrong(Problem::DatabaseDamaged));
+    Ok(())
+}
+
+#[test]
+fn a_receivers_database_that_couldnt_be_asked_is_left_out() -> Done {
+    let root = new_machine("restore_unasked")?;
+    let ring = keys(&root)?;
+    let sound = "CREATE TABLE samples(v); INSERT INTO samples VALUES(1)";
+    let path = with_receivers(&root, Some(sound), &ring)?;
+    let small = Limits {
+        watch_db: 16,
+        ..Limits::server()
+    };
+    let short = Limits {
+        watch_time: std::time::Duration::ZERO,
+        ..Limits::server()
+    };
+    for (limits, why) in [(small, Why::TooLarge), (short, Why::TookTooLong)] {
+        let root = new_machine("restore_unasked_into")?;
+        let data = root.join("data");
+        let lock = lock::take(&data).map_err(StoreError::from)?;
+        let backup = verify(&path, &ring, &limits)?;
+        let ready = prepare(
+            &lock,
+            &Folder::new(&data),
+            None,
+            backup,
+            How::KeepAccess,
+            NOW,
+        )?;
+        let one = ready.watch().get("1").ok_or("no slot")?.clone();
+        assert_eq!(one.trouble, Some(Trouble::Uncounted(why)));
+        assert!(one.lacks.database);
+        let done = ready.swap()?.finish(|_, _| Ok(()))?;
+        let watch = data.join(done.watch.ok_or("no folder")?);
+        assert!(!watch.join("profiles/1/watch.db").exists());
+    }
+    Ok(())
+}
+
+#[test]
+fn every_recorded_backup_is_restored() -> Done {
+    for case in [
+        "new",
+        "full",
+        "old-0.2.0",
+        "old-0.2.1",
+        "old-0.3.0",
+        "old-0.3.7",
+        "old-0.4.0",
+    ] {
+        let root = unpacked(&format!("restore_recorded_{case}"), case)?;
+        fs::remove_dir_all(root.join("data"))?;
+        fs::create_dir(root.join("data"))?;
+        let path = recorded(&format!("{case}/backup/{NAME}"));
+        restored(&root, &path, &keys(&root)?).map_err(|error| format!("{case}: {error:?}"))?;
+        open(&root).map_err(|error| format!("{case}: {error}"))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_backup_that_isnt_this_installs_is_refused() -> Done {
+    let root = new_machine("restore_other_key")?;
+    let path = root.join(NAME);
+    let data = root.join("data");
+    let lock = lock::take(&data).map_err(StoreError::from)?;
+    let ring = other()?;
+    assert!(matches!(
+        verify(&path, &ring, &Limits::server()).err(),
+        Some(BackupError::OtherKey)
+    ));
+    drop(lock);
+    // cut short
+    let bytes = fs::read(&path)?;
+    fs::write(&path, bytes.get(..bytes.len() / 2).ok_or("empty")?)?;
+    assert!(matches!(refused(&root, &path)?, RestoreError::Backup(_)));
+    Ok(())
+}
+
+#[test]
+fn an_index_that_lacks_a_row_is_made_again() -> Done {
+    let root = new_machine("restore_index")?;
+    let path = rewritten(&root, |files, _| {
+        let inside = root.join("inside.db");
+        fs::write(&inside, bytes_of(files, DB)?.as_slice())?;
+        let db = Connection::open(&inside)?;
+        let sql = "SELECT sql FROM sqlite_master WHERE name = 'sessions_user'";
+        let made: String = db.query_row(sql, [], |row| row.get(0))?;
+        // made as one of no rows, and then said to be the whole one
+        db.execute_batch(&format!(
+            "DROP INDEX sessions_user; {made} WHERE user_id < 0; PRAGMA writable_schema = ON"
+        ))?;
+        db.execute(
+            "UPDATE sqlite_master SET sql = ?1 WHERE name = 'sessions_user'",
+            [made],
+        )?;
+        drop(db);
+        *bytes_of(files, DB)? = fs::read(&inside)?;
+        Ok(())
+    })?;
+    let (told, _) = restored(&root, &path, &keys(&root)?)?;
+    assert!(told.mended);
+    let db = Connection::open(root.join("data").join(DB))?;
+    let sound: String = db.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
+    assert_eq!(sound, "ok");
+    Ok(())
+}
+
+#[test]
+fn a_backup_under_an_older_key_says_it_needs_sealing_again() -> Done {
+    let root = new_machine("restore_older_key")?;
+    // the recorded key: the bytes 0 to 31
+    let mut old = [0; 32];
+    (0..).zip(&mut old).for_each(|(byte, to)| *to = byte);
+    let ring = Keyring::handed_over(vec![
+        DataKey::from_bytes([0x5a; 32]),
+        DataKey::from_bytes(old),
+    ])?;
+    let (_, done) = restored(&root, &root.join(NAME), &ring)?;
+    assert!(done.needs_resealing);
+    let (_, done) = {
+        let root = new_machine("restore_same_key")?;
+        restored(&root, &root.join(NAME), &keys(&root)?)?
+    };
+    assert!(!done.needs_resealing);
+    Ok(())
+}
+
+/// The backup with a receiver's database made by `sql`, or bytes that are none, in slot 1
+fn with_receivers(root: &Path, sql: Option<&str>, ring: &Keyring) -> Made<PathBuf> {
+    let made = root.join("receivers.db");
+    if made.exists() {
+        fs::remove_file(&made)?;
+    }
+    let mut bytes = b"made up".to_vec();
+    if let Some(sql) = sql {
+        Connection::open(&made)?.execute_batch(sql)?;
+        bytes = fs::read(&made)?;
+    }
+    let sealed = seal(ring.current(), &bytes)?;
+    rewritten(root, |files, said| {
+        files.push(("watch/profiles/1/watch.db".to_owned(), sealed));
+        let left = parsed(r#"{"1": {"uploads": 2}, "2": {"database": true}}"#)?;
+        set(said, "watch_left_out", Some(left))
+    })
+}
+
+#[test]
+fn the_receivers_data_is_handed_over_and_what_it_lacks_said() -> Done {
+    let ring = keys(&new_machine("restore_receiver")?)?;
+    let sound = "CREATE TABLE samples(v); INSERT INTO samples VALUES(1)";
+    let foreign = "CREATE TABLE samples(v); \
+                   CREATE TRIGGER g AFTER INSERT ON samples BEGIN DELETE FROM samples; END";
+    let long = format!(
+        "CREATE TABLE samples(v); CREATE TRIGGER g AFTER INSERT ON samples BEGIN \
+         DELETE FROM samples WHERE v = '{}'; END",
+        "x".repeat(20_000)
+    );
+    let damaged = "CREATE TABLE samples(v); INSERT INTO samples VALUES(1); \
+                   CREATE INDEX lost ON samples(v) WHERE v < 0; PRAGMA writable_schema = ON; \
+                   UPDATE sqlite_master SET sql = 'CREATE INDEX lost ON samples(v)' WHERE name = 'lost'";
+    let slot = "1".to_owned();
+    for (sql, there, trouble) in [
+        (Some(sound), true, None),
+        (
+            Some(foreign),
+            false,
+            Some(Problem::WatchForeign { slot: slot.clone() }),
+        ),
+        // neither can be told to be the receiver's
+        (
+            Some(long.as_str()),
+            false,
+            Some(Problem::WatchUnreadable { slot: slot.clone() }),
+        ),
+        (
+            None,
+            false,
+            Some(Problem::WatchUnreadable { slot: slot.clone() }),
+        ),
+        (
+            Some(damaged),
+            true,
+            Some(Problem::WatchDamaged { slot: slot.clone() }),
+        ),
+    ] {
+        let root = new_machine("restore_receiver")?;
+        let path = with_receivers(&root, sql, &ring)?;
+        let (told, done) = restored(&root, &path, &ring)?;
+        let watch = root.join("data").join(done.watch.ok_or("no folder")?);
+        assert_eq!(watch.join("profiles/1/watch.db").exists(), there, "{sql:?}");
+        let one = told.watch.get("1").ok_or("no slot")?;
+        let lacks = Shortfall {
+            database: !there,
+            uploads: 2,
+            ..Shortfall::default()
+        };
+        assert_eq!(one.lacks, lacks, "{sql:?}");
+        assert_eq!(one.trouble, trouble.map(Trouble::Wrong), "{sql:?}");
+        // one the backup has nothing of is said too
+        assert!(told.watch.get("2").ok_or("no slot")?.lacks.database);
+        assert!(watch.join("restore.json").exists());
+    }
+    Ok(())
+}
+
+#[test]
+fn a_backup_without_the_receivers_leaves_its_data_alone() -> Done {
+    let root = new_machine("restore_no_receiver")?;
+    put(&root.join("data/watch/profiles/1/watch.db"), b"today's")?;
+    let path = rewritten(&root, |files, said| {
+        files.retain(|one| !one.0.starts_with("watch/"));
+        set(said, "watch", None)
+    })?;
+    let (told, done) = restored(&root, &path, &keys(&root)?)?;
+    assert!(told.watch.is_empty() && done.watch.is_none());
+    let left = fs::read(root.join("data/watch/profiles/1/watch.db"))?;
+    assert_eq!(left, b"today's");
+    Ok(())
+}
+
+#[test]
+fn files_the_database_names_and_the_backup_lacks_are_said() -> Done {
+    let root = new_machine("restore_lacks")?;
+    let path = rewritten(&root, |files, _| {
+        files.retain(|one| one.0 != PHOTO);
+        Ok(())
+    })?;
+    let (told, _) = restored(&root, &path, &keys(&root)?)?;
+    let lacks = Lacks {
+        photos: 1,
+        ..Lacks::default()
+    };
+    assert_eq!(told.lacks, lacks);
+    Ok(())
+}
+
+#[test]
+fn a_restore_ends_with_its_callers_last_write() -> Done {
+    let root = new_machine("restore_last")?;
+    let data = root.join("data");
+    let ring = keys(&root)?;
+    let folder = Folder::new(&data);
+    {
+        let lock = lock::take(&data).map_err(StoreError::from)?;
+        let backup = verify(&root.join(NAME), &ring, &Limits::server())?;
+        let ready = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW)?;
+        let done = ready.swap()?.finish(|write, facts| {
+            assert_eq!((facts.kept, facts.sessions), (false, 2));
+            write.after_commit(|| std::panic::resume_unwind(Box::new("made up")));
+            Ok(())
+        })?;
+        // saved whatever a closure does
+        assert!(done.hook_failed);
+    }
+    open(&root)?;
+    // the rows are the backup's, opened by its key
+    let db = Connection::open(data.join(DB))?;
+    let pepper: String = db.query_row("SELECT v FROM meta WHERE k = 'pepper'", [], |row| {
+        row.get(0)
+    })?;
+    assert!(!open_field(&ring, &pepper)?.is_empty());
+    Ok(())
+}

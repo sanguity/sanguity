@@ -1748,7 +1748,7 @@ fn more_files_than_a_backup_takes_are_said_before_it_is_written() -> Done {
 
 #[test]
 fn a_persons_own_tmp_file_is_in_the_backup() -> Done {
-    let root = unpacked("own_tmp", "new")?;
+    let root = unpacked("own_tmp", "full")?;
     let data = root.join("data");
     let store = opened(&root)?;
     let taken = [

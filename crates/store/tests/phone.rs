@@ -1095,12 +1095,6 @@ fn sound_refuses_a_value_of_another_kind() -> Done {
             "profiles",
             "build_mtime",
         ),
-        // a row of a profile that is yet to be made
-        of(
-            "PRAGMA foreign_keys = OFF; UPDATE documents SET profile_id = 3 WHERE id = 'one'",
-            "documents",
-            "profile_id",
-        ),
         of(
             "UPDATE profiles SET name = CAST(x'ff' AS TEXT)",
             "profiles",
@@ -1359,6 +1353,35 @@ fn sound_refuses_what_is_longer_than_the_app_writes() -> Done {
     assert_eq!(after(&data, &sql(&list)?)?, Ok(()));
     let spaces = format!("[{}]", " ".repeat(16 << 20));
     assert_eq!(after(&data, &sql(&spaces)?)?, file("uploads", "manifest"));
+    Ok(())
+}
+
+/// A row of a profile, an account or an import that is yet to be made would be found by it as its own. The count SQLite
+/// keeps says what was given out: a profile with a high number doesn't, nor does a count that is gone
+#[test]
+fn a_restore_has_no_row_of_what_was_never_made() -> Done {
+    let data = filled("never_made")?;
+    for (sql, rows) in [
+        ("UPDATE documents SET profile_id = 3 WHERE id = 'one'", 1),
+        (
+            "UPDATE documents SET profile_id = 901 WHERE id = 'one';
+             UPDATE sqlite_sequence SET seq = 900 WHERE name = 'profiles'",
+            1,
+        ),
+        // one that is gone keeps its number
+        (
+            "UPDATE uploads SET profile_id = 899;
+             UPDATE sqlite_sequence SET seq = 900 WHERE name = 'profiles'",
+            0,
+        ),
+    ] {
+        let want = match rows {
+            0 => Ok(()),
+            rows => Err(Unsound::NeverGiven(rows)),
+        };
+        let got = after(&data, &format!("PRAGMA foreign_keys = OFF; {sql}"))?;
+        assert_eq!(got, want, "{sql}");
+    }
     Ok(())
 }
 

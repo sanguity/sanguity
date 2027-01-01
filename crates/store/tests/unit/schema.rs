@@ -661,3 +661,39 @@ fn a_version_is_three_numbers() {
     assert!(Version::new(0, 5, 0) > Version::new(0, 4, 10));
     assert_eq!(Version::new(0, 4, 10).to_string(), "0.4.10");
 }
+
+#[test]
+fn every_column_named_as_a_number_of_a_row_is_declared_listed_or_excused() -> Done {
+    // no row's number that is counted, or one that a restore takes care of
+    const EXCUSED: [(&str, &str); 5] = [
+        // the count of sessions is raised to the highest one the log names (`raise_sessions`)
+        ("activity", "session_id"),
+        // texts, made by chance or by others
+        ("offsite_copies", "key_id"),
+        ("passkeys", "credential_id"),
+        ("passkeys", "rp_id"),
+        ("smart_clients", "client_id"),
+    ];
+    let db = Connection::open_in_memory()?;
+    db.execute_batch(super::SCHEMA)?;
+    let mut columns = db.prepare(
+        "SELECT t.name, c.name, EXISTS(SELECT 1 FROM pragma_foreign_key_list(t.name) AS f \
+         WHERE f.\"from\" = c.name) FROM sqlite_master AS t, pragma_table_xinfo(t.name) AS c \
+         WHERE t.type = 'table' AND c.name LIKE '%\\_id' ESCAPE '\\'",
+    )?;
+    let columns = columns.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+    let columns: Vec<(String, String, bool)> = columns.collect::<Result<_, _>>()?;
+    let mut left: Vec<(&str, &str)> = columns
+        .iter()
+        .filter(|(_, _, declared)| !declared)
+        .map(|(table, column, _)| (table.as_str(), column.as_str()))
+        .collect();
+    left.sort_unstable();
+    let mut wanted = super::UNDECLARED
+        .map(|(table, column, _)| (table, column))
+        .to_vec();
+    wanted.extend(EXCUSED);
+    wanted.sort_unstable();
+    assert_eq!(left, wanted);
+    Ok(())
+}
