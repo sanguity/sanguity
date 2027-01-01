@@ -14,10 +14,10 @@ use crate::import::{
     Budget, Column, ColumnMap, Field, Files, HeaderRow, Open, OpenError, Refusal, Rel, Stop,
 };
 use crate::keys::names::even_header;
-pub use crate::keys::names::norm;
 use crate::labs::dates::date_parts;
 use crate::labs::number::value_parts;
 use crate::labs::row::block;
+pub use crate::labs::row::norm;
 
 /// How many rows are looked through for the header
 pub const HEADER_SCAN: usize = 10;

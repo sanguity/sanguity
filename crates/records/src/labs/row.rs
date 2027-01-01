@@ -7,7 +7,7 @@ use std::fmt;
 
 use pycompat::float_repr;
 use pycompat::repr::repr;
-use pycompat::text::{decimal, first, is_space, strip};
+use pycompat::text::{decimal, first, is_space, lower, strip};
 
 use super::dates::{Order, timestamp};
 use super::names::LabNames;
@@ -412,4 +412,23 @@ pub fn quoted_decimal_commas<'a>(values: impl Iterator<Item = &'a str>) -> Decim
     } else {
         DecimalComma::No
     }
+}
+
+/// A header as it is compared with the known spellings
+pub fn norm(header: &str) -> String {
+    let mut out = String::new();
+    let mut gap = false;
+    for c in lower(header).chars() {
+        let c = if c == 'µ' { 'u' } else { c };
+        if c.is_ascii_digit() || c.is_ascii_lowercase() {
+            if gap && !out.is_empty() {
+                out.push(' ');
+            }
+            gap = false;
+            out.push(c);
+        } else {
+            gap = true;
+        }
+    }
+    out
 }
