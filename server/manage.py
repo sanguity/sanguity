@@ -607,6 +607,16 @@ def _backup_command(cmd, args):
                       "all of this backup's data in place as it was when it was made, as disaster recovery does: today's "
                       f"data, from the newer version, is moved aside and deleted {backup.KEEP_DAYS} days later. Everyone "
                       "is signed out.")
+                if (ended := backup.stuck_run(os.path.basename(archive))) is not None:
+                    when = f" on {time.strftime('%Y-%m-%d %H:%M', time.localtime(ended))}" if ended else ""
+                    print(f"This update ended as stuck{when}. Accounts and access changed since then are undone: they go "
+                          "back to how the backup has them.")
+            elif backup.todays_database() and backup.todays_unreadable(archive, m):
+                print(f"Backup from {_made(m)}: {len(m['files'])} files. The database here can't be read (damaged, locked, or not "
+                      f"this user's to read), so today's accounts and access can't be kept from it: after the restore the {ACCESS_WORDS}, cycle tracking and server "
+                      "settings are the backup's, as they were when it was made. A share link revoked, a member removed, an "
+                      "account removed or disabled, or a password or passkey changed since then is as it was then. Everyone "
+                      "is signed out.")
             elif backup.todays_database():
                 print(f"Backup from {_made(m)}: {len(m['files'])} files. Restoring replaces this install's profiles and "
                       f"records with the backup's (the current ones are moved aside, and deleted {backup.KEEP_DAYS} days "
