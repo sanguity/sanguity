@@ -1115,7 +1115,7 @@ pub(crate) struct AppFile {
     pub(crate) watch: bool,
     /// A link to a file, which is not followed
     pub(crate) link: bool,
-    /// One that 0.4.2 passes over: its name ends in `.tmp`, or a folder on the way to it starts with `.deleting-`
+    /// [`passed_over`]
     pub(crate) passed: bool,
 }
 
@@ -1152,6 +1152,19 @@ fn database(data: &Held) -> Vec<Found> {
         .iter()
         .filter_map(|name| data.found(name).ok())
         .collect()
+}
+
+/// Whether a file at `below`, its path below `profiles/` or the build folder, is one that 0.4.2 passes over: its name
+/// ends in `.tmp`, or a folder on the way to it starts with `.deleting-`
+pub(crate) fn passed_over(below: &Path) -> bool {
+    let name = below.file_name().unwrap_or_default();
+    let mut folders = below.components();
+    folders.next_back();
+    name.as_encoded_bytes().ends_with(b".tmp")
+        || folders.any(|part| {
+            let name = part.as_os_str().as_encoded_bytes();
+            name.starts_with(b".deleting-")
+        })
 }
 
 /// Every file the app wrote that holds records (`atrest._files`): those of `profiles/` and of the setup build at
@@ -1197,13 +1210,7 @@ pub(crate) fn app_files(roots: &Roots, folder: &Folder, build: &Path) -> Listed 
                 if is_leftover(name, app_names) {
                     return;
                 }
-                let mut folders = below.components();
-                folders.next_back();
-                let passed = name.as_encoded_bytes().ends_with(b".tmp")
-                    || folders.any(|part| {
-                        let name = part.as_os_str().as_encoded_bytes();
-                        name.starts_with(b".deleting-")
-                    });
+                let passed = passed_over(below);
                 // a profile's folder, under its own name or the one it has while its deletion is saved
                 let numbered = profile.is_some_and(|name| {
                     let digits = name.strip_prefix(b".deleting-").unwrap_or(name);

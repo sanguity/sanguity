@@ -14,9 +14,8 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use pycompat::json::{self, Object, Style, Value};
 use rusqlite::Connection;
-use rusqlite::types::Value as Cell;
-use vault::key::{KeyId, Keyring};
-use vault::seal::{self, FIELD};
+use vault::key::Keyring;
+use vault::seal;
 use zeroize::Zeroizing;
 
 use crate::backup::check::{Problem, Trouble, intact, receivers, short, watch_file};
@@ -31,7 +30,7 @@ use crate::gate;
 use crate::lock::Lock;
 use crate::open::{self, Options, Theirs};
 use crate::profiles;
-use crate::reseal::{MARKS, PEPPER};
+use crate::reseal::Keys;
 use crate::restore::RestoreError;
 use crate::restore::access::{self, Kept, Profile, Ready, Taken, Today, Why};
 use crate::restore::journal::{
@@ -39,9 +38,7 @@ use crate::restore::journal::{
     Tidied, Unfinished, WATCH_LEFT, is_folder, renamed, unfinished_name,
 };
 use crate::restore::rollback;
-use crate::rows::sealed_columns;
 use crate::schema::{self, Strictness, VERSION, Version};
-use crate::sealed::key_of;
 use crate::tx::{self, Write};
 
 /// The server's settings, by their name in the data folder and under `server/`
@@ -192,6 +189,8 @@ pub struct Prepared<'a> {
     earlier: PutBack,
     /// Bytes the backup's files take
     needs: u64,
+    /// The keys of the backup's files, which the merged database is asked with again
+    files: Keys<'a>,
     asked: Asked,
     now: Now,
     /// For a restore's own lock, which is held for as long as this is
@@ -226,52 +225,6 @@ struct Asked {
     mended: bool,
     made_again: Vec<&'static str>,
     needs_resealing: bool,
-}
-
-/// The keys that what a backup holds is sealed with
-pub(crate) struct Keys<'k> {
-    ring: &'k Keyring,
-    /// The first thing under each key the ring lacks
-    lacking: Vec<KeyId>,
-    /// A second one under one of those: the ring isn't whole, and no start would take the folder (`reseal`)
-    not_whole: bool,
-    /// Something is under a key that isn't the current one
-    older: bool,
-}
-
-impl<'k> Keys<'k> {
-    pub(crate) fn new(ring: &'k Keyring) -> Self {
-        Self {
-            ring,
-            lacking: Vec::new(),
-            not_whole: false,
-            older: false,
-        }
-    }
-
-    fn saw(&mut self, id: KeyId) {
-        if self.ring.get(id).next().is_some() {
-            self.older |= self.ring.current().id() != id;
-        } else if self.lacking.contains(&id) {
-            self.not_whole = true;
-        } else {
-            self.lacking.push(id);
-        }
-    }
-
-    /// A file by the first bytes of it, if `reseal` would look at it
-    fn saw_file(&mut self, name: &str, head: &[u8]) {
-        let (magic, rest) = head.split_at_checked(4).unwrap_or_default();
-        let ours = name.starts_with("profiles/") || name.starts_with("build/");
-        let passed = name.ends_with(".tmp") || name.contains("/.deleting-");
-        if ours
-            && !passed
-            && is_sealed(magic)
-            && let Some(id) = rest.first_chunk()
-        {
-            self.saw(KeyId(*id));
-        }
-    }
 }
 
 /// `json.dumps`'s text
@@ -440,7 +393,8 @@ fn begin<'a>(
         false => Err(StoreError::Io(ErrorKind::InvalidData)),
     };
     same()?;
-    let asked = made_ready(&ready, &backup, folder, read.keys)?;
+    let files = read.keys;
+    let asked = made_ready(&ready, &backup, folder, files.clone())?;
     reached("prepare_asked");
     same()?;
     if ["-wal", "-shm", "-journal"]
@@ -471,6 +425,7 @@ fn begin<'a>(
         watch,
         earlier,
         needs: read.needs,
+        files,
         asked,
         now,
         stamp,
@@ -566,7 +521,13 @@ fn read_through<'k>(
         if read != *want {
             return Err(changed(name));
         }
-        keys.saw_file(name, &head);
+        // what a resealing would look at
+        let sealed = name
+            .strip_prefix("profiles/")
+            .or_else(|| name.strip_prefix("build/"));
+        if sealed.is_some_and(|below| !files::passed_over(Path::new(below))) {
+            keys.file(Path::new(name), &head);
+        }
         if name == DATABASE {
             database = to;
         }
@@ -749,7 +710,7 @@ fn held_to(
         lacks: manifest::lacks(&missing),
         mended: false,
         made_again,
-        needs_resealing: keys.older,
+        needs_resealing: keys.older(),
     })
 }
 
@@ -780,8 +741,8 @@ pub(crate) fn no_start(
         other => RestoreError::from(StoreError::from(other)),
     })?;
     gate::pepper_there(db).map_err(StoreError::from)?;
-    saw_all(db, keys).map_err(unread)?;
-    if keys.not_whole {
+    keys.database(db).map_err(unread)?;
+    if keys.not_whole() {
         return Err(Problem::OtherKey.into());
     }
     let documents = manifest::others_documents(db, backup.keys, folder).map_err(unread)?;
@@ -805,31 +766,6 @@ fn folders_are_its_own(db: &Connection, backup: &Checked<'_>) -> Result<(), Rest
         return Ok(());
     }
     Err(StoreError::from(Refusal::UnknownFolders(unknown.len() as u64)).into())
-}
-
-/// Tells `keys` the key of every sealed value of the database
-fn saw_all(db: &Connection, keys: &mut Keys<'_>) -> Result<(), StoreError> {
-    for (table, column, _) in sealed_columns() {
-        let sql = format!(
-            "SELECT \"{column}\" FROM \"{table}\" NOT INDEXED WHERE \"{column}\" GLOB '{FIELD}*'"
-        );
-        manifest::each_row(db, &sql, |row| {
-            if let [Cell::Text(stored)] = row
-                && let Some(id) = key_of(stored)
-            {
-                keys.saw(id);
-            }
-        })?;
-    }
-    let sql = format!("SELECT k, v FROM meta NOT INDEXED WHERE v GLOB '{FIELD}*'");
-    manifest::each_row(db, &sql, |row| {
-        if let [Cell::Text(mark), Cell::Text(stored)] = row
-            && (mark == PEPPER || MARKS.contains(&mark.as_str()))
-            && let Some(id) = key_of(stored)
-        {
-            keys.saw(id);
-        }
-    })
 }
 
 impl From<Problem> for RestoreError {
@@ -1119,7 +1055,7 @@ impl<'a> Prepared<'a> {
             return Err(RestoreError::TodaysRows);
         }
         let folder = Folder::new(&self.path);
-        let keys = Keys::new(self.backup.keys);
+        let keys = self.files.clone();
         let again = match held_to(&db, &self.backup, &folder, keys, schema::MOST) {
             Err(RestoreError::Wrong(_)) => return Err(RestoreError::TodaysRows),
             again => again?,
