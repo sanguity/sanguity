@@ -6,7 +6,9 @@
 //!   folder touch DIR              changes one row of every table that has a way to, adds a file and removes one
 //!   folder backup DIR TO          a backup of the folder, made into TO
 //!   folder check DIR ARCHIVE      what a check says of the backup
-//!   folder restore DIR ARCHIVE [swapped|finishing]    restores it; stops the process there, as a killed one
+//!   folder restore DIR ARCHIVE [swapped|finishing]    restores it, keeping today's access; stops the process there, as
+//!                                 a killed one
+//!   folder rollback DIR ARCHIVE [swapped|finishing]   goes back from an update to it, the same way
 //!   folder put-back DIR           puts a stopped restore back
 //!   folder reseal DIR             seals everything again with the current key
 //!   folder hold DIR               opens the folder, says so, and keeps it until its input ends
@@ -91,8 +93,10 @@ fn run(args: &[String]) -> Made<Value> {
         ("touch", []) => touch(dir),
         ("backup", [to]) => backup(dir, Path::new(to)),
         ("check", [archive]) => checked(dir, Path::new(archive)),
-        ("restore", [archive]) => restore(dir, Path::new(archive), ""),
-        ("restore", [archive, stop]) => restore(dir, Path::new(archive), stop),
+        ("restore", [archive]) => restore(dir, Path::new(archive), How::KeepAccess, ""),
+        ("restore", [archive, stop]) => restore(dir, Path::new(archive), How::KeepAccess, stop),
+        ("rollback", [archive]) => restore(dir, Path::new(archive), How::Rollback, ""),
+        ("rollback", [archive, stop]) => restore(dir, Path::new(archive), How::Rollback, stop),
         ("put-back", []) => put_back(dir),
         ("reseal", []) => resealed(dir),
         ("hold", []) => hold(dir),
@@ -776,7 +780,7 @@ fn checked(dir: &Path, archive: &Path) -> Made<Value> {
     ]))
 }
 
-fn restore(dir: &Path, archive: &Path, stop: &str) -> Made<Value> {
+fn restore(dir: &Path, archive: &Path, how: How, stop: &str) -> Made<Value> {
     let ring = keys()?;
     let lock = lock::take(dir).map_err(StoreError::from)?;
     let backup = verify(archive, &ring, &Limits::server())?;
@@ -788,7 +792,7 @@ fn restore(dir: &Path, archive: &Path, stop: &str) -> Made<Value> {
         &Folder::new(dir),
         receiver.as_deref(),
         backup,
-        How::KeepAccess,
+        how,
         now()?,
     )?;
     let swapped = ready.swap()?;
@@ -806,6 +810,8 @@ fn restore(dir: &Path, archive: &Path, stop: &str) -> Made<Value> {
         ("aside", done.aside.as_deref().map_or(Value::Null, text)),
         ("watch", done.watch.as_deref().map_or(Value::Null, text)),
         ("untidy", counted(done.untidy.len() as u64)),
+        ("carried", counted(done.facts.carried)),
+        ("left_out", done.facts.left_out.map_or(Value::Null, counted)),
     ]))
 }
 

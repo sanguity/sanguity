@@ -6,11 +6,11 @@ Everything is made up, and nothing is reached over the network.
   python3 tests/test_rust_store.py
 
 Needs cargo and the server's packages; without cargo it is skipped, or fails where SANGUITY_PARITY=1, as CI's rust job
-sets it. Restoring over today's data with the Rust, and its way back from an update, are not here yet.
+sets it.
 
 With --py it is one of its own Python processes."""
-import base64, concurrent.futures, contextlib, hashlib, io, json, os, re, select, shutil, socket, subprocess, sys
-import tempfile, time, types, unittest
+import base64, concurrent.futures, contextlib, hashlib, io, json, os, re, select, shutil, socket, sqlite3, subprocess
+import sys, tarfile, tempfile, time, types, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools"), os.path.join(ROOT, "tools", "recorder")]
@@ -175,6 +175,87 @@ def _opened(text, depth=0):
     return {"unreadable": True} if bad else out
 
 
+def _py_since(kind, what):
+    """What has happened here since the backup was made."""
+    if what in ("accounts", "waiting"):
+        _change_accounts(killed=what == "waiting")
+        return
+    if kind == "full" and what != "since":   # the recorder's own: its restores are made over these
+        cases = {"startup": _recorder_module("cases", "startup")}
+        _recorder_module("layers", "folder")._today(types.SimpleNamespace(spec={"today": what}, cases=cases))
+        return
+    from server import activity, profiles
+    db = _database()
+    who = db.execute("SELECT id, username FROM users ORDER BY id LIMIT 1").fetchone()
+    who = {"id": who[0], "username": who[1]}
+    new = profiles.create_profile(db, "Fictional, since", who["id"])
+    activity.log(db, "create", who, new, {"name": "made up, since"})
+    activity.log(db, "password", who, None, {"name": "made up, since"})
+    db.close()
+    path = os.path.join(profiles.profile_dir(new), "made-up-since.bin")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    from server import crypto
+    crypto.write_file(path, b"made up, since the backup")
+
+
+def _change_accounts(killed):
+    """Since the backup: who can get in and how, who is told what, and the install's own settings and marks. killed: the
+    process ends with the database open, as a killed one, so that its rows wait in the -wal."""
+    from server import accounts, crypto, db as dbm, offsite
+    db = _database()
+
+    def ids(name):
+        return db.execute("SELECT id FROM users WHERE username=?", (name,)).fetchone()[0]
+    first, second, third = ids("recorder"), ids("helper"), ids("made-up-two")
+    new = accounts.create(db, "made-up-since", password="a made-up password 3")[0]
+    accounts.remove(db, ids("made-up-three"))
+    with dbm.transaction(db):
+        db.execute("UPDATE users SET pw_hash=(SELECT pw_hash FROM users WHERE id=?), must_change_pw=1, "
+                   "temp_pw_expires=1900000000 WHERE id=?", (new, first))
+        db.execute("UPDATE users SET is_admin=1 WHERE id=?", (second,))
+        db.execute("UPDATE users SET disabled=1 WHERE id=?", (third,))
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, 1, 'viewer')", (second,))
+        accounts.new_recovery_codes(db, third)
+        db.execute("UPDATE passkeys SET sign_count=7, name='made up, since'")
+        db.execute("UPDATE oidc_identities SET subject='made-up-since', user_id=?", (second,))
+        db.execute("INSERT INTO notify_topics(user_id, topic, created) VALUES(?, 'made-up-since', 1900000000)", (second,))
+        db.execute("UPDATE notify_optins SET user_id=?", (second,))
+        db.execute("UPDATE notify_sent SET state='sent', sent=1900000000")
+        db.execute("UPDATE settings SET value=? WHERE key='notify.url'", (json.dumps("https://since.example.test"),))
+        db.execute("INSERT INTO settings(key, value, changed) VALUES('made-up.since', '1', 1900000000)")
+        db.execute("UPDATE settings SET sealed=? WHERE key='_watch.receiver'", (crypto.enc(json.dumps(
+            {"secret": "made-up-since-" + "s" * 29, "slot": "1", "created": 1900000000, "by": first})),))
+        for name, value in (("require_2fa", "1"), ("oidc", '{"issuer":"https://since.example.test"}'),
+                            ("backup.schedule", "daily"), ("backup.keep", "9"), ("update.dismissed", "made-up"),
+                            (offsite.UID_META, "made-up-since"), (offsite.ENV_META, '{"made-up": 1}'),
+                            (offsite.LOCK_META, '{"days": 3, "until": 1900000000}')):
+            dbm.meta_set(db, name, value)
+        for name in ("oidc.secret", "notify.token", *offsite.SEALED_META):
+            dbm.meta_set(db, name, crypto.enc("made up, since: " + name))
+        db.execute("INSERT INTO update_runs(run, from_version, to_version, state, created_name, created, finished) "
+                   "VALUES('made-up-since', '0.4.2', '0.5.0', 'done', 'made-up', 1900000000, 1900000000)")
+    from server import activity
+    activity.log(db, "password", {"id": first, "username": "recorder"}, None, {"name": "made up, since the backup"})
+    if killed:
+        print("\x1e" + json.dumps("killed"), file=sys.__stdout__, flush=True)
+        os._exit(0)
+    db.close()
+
+
+def _py_other_since():
+    """Since the update began: the second profile's number is another's, and the first account has another name. Lines
+    of both are logged."""
+    from server import activity
+    db = _database()
+    who = db.execute("SELECT id, username FROM users ORDER BY id LIMIT 1").fetchone()
+    second = db.execute("SELECT id FROM profiles ORDER BY id LIMIT 1 OFFSET 1").fetchone()[0]
+    db.execute("UPDATE profiles SET uid='made-up-another' WHERE id=?", (second,))
+    db.execute("UPDATE users SET username='made-up-renamed' WHERE id=?", (who[0],))
+    activity.log(db, "create", {"id": who[0], "username": "made-up-renamed"}, second, {"name": "another profile's"})
+    activity.log(db, "password", {"id": who[0], "username": "made-up-renamed"}, None, {"name": "a renamed account's"})
+    db.close()
+
+
 def _py_not_ready():
     _not_ready()
 
@@ -240,6 +321,10 @@ def _py_files():
             path = os.path.join(folder, n)
             name = os.path.relpath(path, config.DATA_DIR).replace(os.sep, "/")
             if name == "app.lock" or name.startswith("sanguity.db"):
+                continue
+            # SQLite's own beside a database set aside, where nothing waits in it: which program leaves them varies
+            beside = re.fullmatch(r"before-restore-[^/]+/sanguity\.db-(shm|wal)", name)
+            if beside and (beside[1] == "shm" or not os.path.getsize(path)):
                 continue
             with open(path, "rb") as f:
                 data = f.read()
@@ -465,8 +550,41 @@ def records_of(rows):
 
 
 def unstamped(files):
-    """The folder the receiver's data was left in is named by the second of the restore."""
-    return {re.sub(r"^watch-restored-[0-9-]+/", "watch-restored/", name): held for name, held in files.items()}
+    """The folders today's data and the receiver's are left in are named by the second of the restore."""
+    return {re.sub(r"^(watch-restored|before-restore)-[0-9-]+/", r"\1/", name): held for name, held in files.items()}
+
+
+def lines(rows):
+    return [by_number(rows["activity"])[row[0]] for row in rows["activity"]["rows"]]
+
+
+def in_backup(archive):
+    """{name: value} of the two meta rows of a backup's database that the comparisons are about."""
+    with tarfile.open(archive, "r:gz") as tar, tempfile.TemporaryDirectory(dir=BASE) as folder:
+        path = os.path.join(folder, "backed-up.db")
+        _write(path, tar.extractfile("sanguity.db").read())
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            return dict(db.execute("SELECT k, v FROM meta WHERE k IN ('ready_for_0.5.0', 'activity_pruned')"))
+
+
+def aside_database(place):
+    """({table: its rows}, the bytes waiting in its -wal) of the database in the folder aside, opened as a copy."""
+    (aside,) = [name for name in os.listdir(place.data) if name.startswith("before-restore-")]
+    held = os.path.join(place.data, aside, "sanguity.db")
+    waiting = os.path.getsize(held + "-wal") if os.path.exists(held + "-wal") else 0
+    with tempfile.TemporaryDirectory(dir=BASE) as folder:
+        path = os.path.join(folder, "aside.db")
+        shutil.copy(held, path)
+        if waiting:
+            shutil.copy(held + "-wal", path + "-wal")
+        with contextlib.closing(sqlite3.connect(path)) as db:
+            tables = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+            return {table: sorted(map(repr, db.execute(f'SELECT * FROM "{table}"'))) for table in tables}, waiting
+
+
+def without_aside_database(files):
+    return {name: held for name, held in files.items()
+            if not re.fullmatch(r"before-restore/sanguity\.db(-wal|-shm)?", name)}
 
 
 # ---------------------------------------------------------------- the tests
@@ -656,6 +774,98 @@ class PythonAndRust(unittest.TestCase):
         self.assertEqual(place.rust("backup", place.backups)["lacks"],
                          "Lacks { photos: 0, cards: 0, uploads: 1, documents: 0, unnamed: 0 }")
 
+    def test_a_restore_over_todays_data(self):
+        """The same backup restored over the same data by 0.4.2 and by the Rust: every table and every file."""
+        self.each(self.over_today, ["full", "old-0.4.0", "demo"])
+
+    def named(self, rust, python, archive):
+        """The tables of the two results without what DIFFERENCES names (task 14's report): (rust, python, {name: how
+        many rows it took out of 0.4.2's})."""
+        rust, python, backed, taken = dict(rust), dict(python), in_backup(archive), {}
+        marks = [{row[1]: row[2] for row in side["meta"]["rows"]} for side in (rust, python)]
+        # the ready row is Rust's own: the backup's stays, where 0.4.2 takes it out and its next start writes it again
+        self.assertIsNotNone(backed.get("ready_for_0.5.0"))
+        self.assertEqual([m.get("ready_for_0.5.0") for m in marks], [backed["ready_for_0.5.0"], None])
+        # the note of the day's clean-up of the log is set by writing a line, as 0.4.2 does of its restore
+        self.assertEqual(marks[0].get("activity_pruned"), backed.get("activity_pruned"))
+        for side in (rust, python):
+            meta, given = side["meta"], side[SQLITES]
+            side["meta"] = {**meta, "rows": [row for row in meta["rows"]
+                                             if row[1] not in ("ready_for_0.5.0", "activity_pruned")]}
+            # the line about the restore is the caller's to write, which the example does not do: its number goes too
+            side[SQLITES] = {**given, "rows": [row for row in given["rows"] if row[1] != "activity"]}
+        # a membership has no number but SQLite's hidden one, which nothing refers to: 0.4.2 copies today's rows in the
+        # order of its index by profile, the Rust as they lie. Compared by what they hold (not in DIFFERENCES)
+        for side in (rust, python):
+            held = sorted((row[1:] for row in side["memberships"]["rows"]), key=repr)
+            side["memberships"] = {**side["memberships"], "rows": [[n, *row] for n, row in enumerate(held)]}
+        log = python["activity"]
+        action, detail = (log["columns"].index(name) for name in ("action", "detail"))
+        kept = [row for row in log["rows"] if row[action] != "backup.restore"
+                or any(made in str(row[detail]) for made in ("since the backup", "by Rust"))]
+        taken["the restore's own line"] = len(log["rows"]) - len(kept)
+        python["activity"] = {**log, "rows": kept}
+        return rust, python, taken
+
+    def over_today(self, kind):
+        """In the kind's own place, as its rows name their files by the whole path."""
+        place = fresh(kind)
+        if kind == "old-0.4.0":   # a backup of the Rust's making; the others are 0.4.2's
+            archive = os.path.join(place.backups, place.rust("backup", place.backups)["name"])
+        else:
+            done = place.py("manage", "backup", place.backups)
+            self.assertEqual(done["exit"], 0, done["said"])
+            (name,) = os.listdir(place.backups)
+            archive = os.path.join(place.backups, name)
+        shutil.move(archive, archive := os.path.join(BASE, f"{kind}-over.tar.gz"))
+        place.save("backed-up")
+        full = ["kept", "deleted", "revoked", "accounts", "waiting", "unreadable", "other"]
+        for what in full if kind == "full" else ["since"]:
+            with self.subTest(kind, since=what):
+                place.back("backed-up").py("since", kind, what)
+                place.save("since")
+                done = place.py("manage", "restore", archive, "--yes")
+                self.assertEqual(done["exit"], 0, done["said"])
+                python, files, times = place.py("rows"), place.py("files"), place.build_times()
+                by_python = aside_database(place) if what == "waiting" else None
+                got = place.back("since").rust("restore", archive)
+                # over a database that is unreadable or another install's nothing of today's is kept or counted; the
+                # line about a deleted profile has nowhere to go, and the Rust says so
+                kept = what not in ("unreadable", "other")
+                left_out = int(what == "deleted") if kept else None
+                self.assertEqual((got["kept"], got["untidy"], got["left_out"]), (kept, 0, left_out), got)
+                held = place.py("files") if what != "waiting" else None
+                if what == "waiting":
+                    # the Rust sets the database and its full -wal aside as they are, 0.4.2 folds them in first: the
+                    # same rows. Looked at before anything opens the folder again
+                    rows, waiting = aside_database(place)
+                    self.assertGreater(waiting, 0, "no rows were waiting in today's -wal")
+                    self.assertEqual((by_python[1], rows), (0, by_python[0]))
+                    held, files = without_aside_database(unstamped(place.py("files"))), without_aside_database(
+                        unstamped(files))
+                rust, python, taken = self.named(place.py("rows"), python, archive)
+                self.assertEqual(differences(python, rust), {})
+                self.assertEqual(taken["the restore's own line"], 1)
+                self.assertEqual(unstamped(held), unstamped(files))
+                self.assertEqual(place.build_times(), times)
+                place.started(self)
+                if kind == "full" and what in ("kept", "waiting"):
+                    self.stopped_over_today(place, archive, "restore", what)
+
+    def stopped_over_today(self, place, archive, how, over="kept"):
+        """The Rust's restore over today's data, stopped, and put back by 0.4.2: today's again."""
+        place.back("since")
+        rows, files = place.py("rows"), place.py("files")
+        for stop in ("swapped", "finishing"):
+            with self.subTest(how, stopped=stop, over=over):
+                place.back("since")
+                self.assertIsNone(place.rust(how, archive, stop))
+                done = place.py("manage", "restore", "--put-back", "--yes")
+                self.assertEqual(done["exit"], 0, done["said"])
+                self.assertEqual(differences(rows, place.py("rows")), {})
+                self.assertEqual(unstamped(place.py("files")), files)
+                place.started(self)
+
     def test_0_4_2_goes_back_over_a_folder_rust_ran(self):
         self.each(self.goes_back)
 
@@ -664,18 +874,56 @@ class PythonAndRust(unittest.TestCase):
         place.py("under_way", BEFORE_UPDATE)
         rows, files = place.py("rows"), place.py("files")
         touched = place.rust("touch")
-        done = place.py("manage", "restore", os.path.join(place.backups, BEFORE_UPDATE), "--rollback", "--yes")
+        archive = os.path.join(place.backups, BEFORE_UPDATE)
+        if kind == "full":
+            place.py("other_since")
+        place.save("updated")
+        done = place.py("manage", "restore", archive, "--rollback", "--yes")
         self.assertEqual(done["exit"], 0, done["said"])
         now = place.py("rows")
+        self.rust_goes_back(kind, place, archive, now, place.py("files"))
+        if kind == "full":
+            place.back("updated").save("since")
+            self.stopped_over_today(place, archive, "rollback")
+            place.back("by-python")
         # who is signed in, a sign-in at a source under way and the update's own row are the rollback's to end
         aside = ("activity", "sessions", "connect_pending", "update_runs", "meta", SQLITES)
         self.assertEqual(differences(rows, now, aside), {})
-        lines = [by_number(now["activity"])[row[0]] for row in now["activity"]["rows"]]
-        self.assertTrue([line for line in lines if "by Rust" in str(line["detail"])], "Rust's activity line is lost")
+        self.assertTrue([line for line in lines(now) if "by Rust" in str(line["detail"])], "Rust's activity line is lost")
         held = place.py("files")
         self.assertNotIn(touched["added"], held)
         self.assertEqual({n: h for n, h in held.items() if n.startswith(("profiles/", "build/"))},
                          {n: h for n, h in files.items() if n.startswith(("profiles/", "build/"))})
+        place.started(self)
+
+    def rust_goes_back(self, kind, place, archive, python, files):
+        """The Rust's way back over the same data as 0.4.2's, which gave `python` and `files`: the same, but for what
+        DIFFERENCES names."""
+        place.save("by-python")
+        place.back("updated")
+        got = place.rust("rollback", archive)
+        self.assertEqual((got["kept"], got["untidy"]), (False, 0), got)
+        self.assertGreater(got["carried"], 0, got)
+        if kind == "full":   # the line of another profile's is not one that was to come along: none is left out
+            self.assertEqual(got["left_out"], 0, got)
+        rust, held = place.py("rows"), place.py("files")
+        rust, python, taken = self.named(rust, python, archive)
+        if kind == "full":   # 0.4.2 goes by the number: a line of a profile, and of an account, that is another's today
+            theirs = [line for line in lines(python) if "another profile's" in str(line["detail"])]
+            ours = [line for line in lines(rust) if "another profile's" in str(line["detail"])]
+            self.assertEqual((len(theirs), len(ours)), (1, 0), "a line of another profile's")
+            python["activity"] = {**python["activity"], "rows": [row for row in python["activity"]["rows"]
+                                                                 if row[0] != theirs[0]["id"]]}
+            renamed = [line for line in lines(python) if "a renamed account's" in str(line["detail"])]
+            (ours,) = [line for line in lines(rust) if "a renamed account's" in str(line["detail"])]
+            self.assertEqual((renamed[0]["actor_id"] is None, ours["actor_id"]), (False, None))
+            at = python["activity"]["columns"].index("actor_id")
+            python["activity"] = {**python["activity"], "rows": [
+                [None if i == at and row[0] == renamed[0]["id"] else v for i, v in enumerate(row)]
+                for row in python["activity"]["rows"]]}
+        self.assertEqual(differences(python, rust), {})
+        self.assertEqual(taken["the restore's own line"], 1)
+        self.assertEqual(unstamped(held), unstamped(files))
         place.started(self)
 
     def test_a_stopped_restore_each_way(self):
