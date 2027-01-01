@@ -13,8 +13,10 @@ pub mod vaccines;
 pub mod visits;
 pub mod vitals;
 
+pub(in crate::import) use doc::MAX_BYTES;
 pub use doc::{Doc, Page, Section, header_org, load, sections_said, unread_sections};
 pub use importer::IMPORTER;
+pub(in crate::import) use importer::{head, whole};
 pub use out::{Coded, Out, Record, Series, Withdrawal};
 pub use refusal::CcdaRefusal;
 
