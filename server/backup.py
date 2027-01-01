@@ -56,7 +56,7 @@ folder can't be written, it goes to DATA_DIR/watch-restored-<time>/ for the oper
 deleted as a before-restore folder is, RESTORE_KEEP_DAYS after the restore (#603: it may hold a profile deleted since,
 and the backup still has it).
 """
-import contextlib, datetime, errno, glob, hashlib, hmac, io, json, logging, os, re, secrets, shutil, sqlite3, tarfile, tempfile, time
+import contextlib, datetime, errno, glob, hashlib, hmac, io, json, logging, os, pathlib, re, secrets, shutil, sqlite3, tarfile, tempfile, time
 
 from . import config, crypto, db as dbm, offsite
 
@@ -1106,6 +1106,17 @@ def misnamed(con):
     return sorted(out)
 
 
+NOT_UTF8 = ("The backup's database isn't written in UTF-8, as Sanguity writes it: it was changed after it was made. Don't "
+            "restore it; restore another backup.")
+OTHER_ENCODING = ("Today's database is written in another encoding than Sanguity writes, so today's accounts and access can't be "
+                  "kept from it. Nothing was changed. To restore all of a backup instead, its accounts and access too, move "
+                  "sanguity.db and any sanguity.db-wal and sanguity.db-shm out of the data folder first.")
+
+
+def _utf8(con):
+    return con.execute("PRAGMA encoding").fetchone()[0] == "UTF-8"
+
+
 MISNAMED = "The backup's database names a file in a way Sanguity never does ({}): it was changed after it was made."
 
 
@@ -1550,7 +1561,9 @@ def _judge_today(con, now_path):
         attached = True
         if con.execute("PRAGMA now.quick_check").fetchone()[0] == "ok":
             now_tables = {r[0] for r in con.execute("SELECT name FROM now.sqlite_master WHERE type='table'")}
-    except sqlite3.DatabaseError:
+    except sqlite3.DatabaseError as e:
+        if "text encoding" in str(e):   # readable, and not to be taken for damaged
+            raise BackupError(OTHER_ENCODING) from None
         now_tables = set()
     if not now_tables:
         if attached:
@@ -1657,6 +1670,53 @@ def _todays_kept(live):
     except sqlite3.Error:
         return {}
     return {} if kept is None else {prof.ASIDE: kept}
+
+
+def todays_unreadable(archive, manifest):
+    """Before a restore's yes: whether the restore of the backup at archive (manifest: verify's) would bring the backup's
+    accounts and access because today's database can't be read (_judge_today). False too where the restore itself says
+    what stops it."""
+    state = _under_way()
+    live = os.path.join(config.DATA_DIR, "sanguity.db")
+    if state and not state.get("done"):   # stopped part-way: today's is what is put back first
+        aside = os.path.join(config.DATA_DIR, state["aside"], "sanguity.db")
+        live = aside if os.path.isfile(aside) else live
+    try:
+        with tempfile.TemporaryDirectory(prefix=KEY_CHECK, dir=config.DATA_DIR) as tmp, tarfile.open(archive, "r:gz") as tar:
+            path = os.path.join(tmp, "sanguity.db")
+            _extract_checked(tar, tar.getmember("sanguity.db"), path, manifest)
+            con = sqlite3.connect(path, isolation_level=None)
+            try:
+                if not _utf8(con) or _pepper(con, "main") is False:
+                    return False
+                why = _judge_today(con, live if os.path.isfile(live) else None)[0]
+            finally:
+                con.close()
+    except (OSError, sqlite3.Error, tarfile.TarError):
+        return False
+    return why == "unreadable"
+
+
+def stuck_run(name):
+    """Before going back's yes: when the newest update run that ended as stuck with the backup name ended (epoch; 0 where
+    it isn't recorded), from today's database; None with none, or a database that can't be read."""
+    state = _under_way()
+    live = os.path.join(config.DATA_DIR, "sanguity.db")
+    if state and not state.get("done"):   # stopped part-way: today's is what is put back first
+        aside = os.path.join(config.DATA_DIR, state["aside"], "sanguity.db")
+        live = aside if os.path.isfile(aside) else live
+    if not os.path.isfile(live):
+        return None
+    try:
+        # not mode=ro: closing that would leave -wal and -shm files in a stopped restore's folder
+        con = sqlite3.connect(pathlib.Path(os.path.abspath(live)).as_uri() + "?mode=rw", uri=True)
+        try:
+            r = con.execute("SELECT state, finished FROM update_runs WHERE backup=? ORDER BY id DESC LIMIT 1", (name,)).fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return None
+    return (r[1] or 0) if r and r[0] == "stuck" else None
 
 
 def _ready(path, now_path, outside=(), kept=None):
@@ -2166,6 +2226,8 @@ def _restore(archive, rollback, unsealed):
         con = sqlite3.connect(ready, isolation_level=None)
         try:
             have = con.execute("PRAGMA user_version").fetchone()[0]
+            if not _utf8(con):
+                raise BackupError(NOT_UTF8)
             if have != manifest["schema"] and have <= len(dbm.SCHEMA):   # (a newer one is refused as such, below)
                 raise BackupError("The backup's database isn't the version its manifest says: nothing was changed. Don't restore "
                                   "it; restore another backup.")
@@ -2553,6 +2615,8 @@ def check(archive, progress=None):
         try:
             con = sqlite3.connect(os.path.join(work, "sanguity.db"))
             try:
+                if not _utf8(con):
+                    return bad(NOT_UTF8)
                 ok = con.execute("PRAGMA integrity_check").fetchone()[0]
                 if ok != "ok":
                     return bad(f"The backup's database is damaged ({ok}).")
