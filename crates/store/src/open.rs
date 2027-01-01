@@ -1,11 +1,12 @@
 //! The store: a data folder's database, opened, and what each connection to it is set to
 
 use std::fmt;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Read as _};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use rusqlite::backup::{Backup, StepResult};
@@ -26,12 +27,23 @@ use crate::tx::{Pool, Read};
 /// The SQLite built into the crate
 pub const SQLITE_VERSION: &str = "3.55.0";
 
+/// What each connection keeps of its database in memory, in KiB as SQLite writes it: the file's own header may ask for
+/// all of it
+const CACHE: i64 = -2000;
+
+/// Sets what the connection keeps of the database `schema` to [`CACHE`]
+pub(crate) fn own_cache(db: &Connection, schema: &str) -> Result<(), StoreError> {
+    db.pragma_update(Some(schema), "cache_size", CACHE)?;
+    Ok(())
+}
+
 /// What every connection is set to before it is used: it waits `wait` for another's lock (at most `i32::MAX`
 /// milliseconds, SQLite's longest), holds rows to their references and writes over what is deleted. An error where
 /// either of the two isn't on afterwards, as inside a transaction, which leaves foreign keys as they were
 pub(crate) fn every_connection(db: &Connection, wait: Duration) -> Result<(), StoreError> {
     let longest = Duration::from_millis(u64::from(i32::MAX.unsigned_abs()));
     db.busy_timeout(wait.min(longest))?;
+    own_cache(db, "main")?;
     for pragma in ["foreign_keys", "secure_delete"] {
         db.pragma_update(None, pragma, true)?;
         let held: i64 = db.pragma_query_value(None, pragma, |row| row.get(0))?;
@@ -160,7 +172,11 @@ impl Store {
             } else {
                 remove_new(&data)?;
             }
-            let mut store = Self::connected(folder, keys, &options, None, set_up_first)?;
+            let mut store = Self::connected(folder, keys, &options, None, |db| {
+                set_up_first(db)?;
+                // one read of them all, at the first start that finds them; none holds them afterwards
+                schema::drop_statistics(db)
+            })?;
             // on a phone the database may lack a profile it had, and nothing yet says whether it does: none is removed
             store.sweep_held_back = store.sweep(options.strict == Strictness::Server)?;
             Ok(store)
@@ -271,9 +287,10 @@ impl Store {
     pub fn copied(&self) -> Result<Copy, StoreError> {
         let from = self.readers.take(self.wait)?;
         let mut db = Connection::open("")?;
+        every_connection(&db, self.wait)?;
+        // its own, in place of every connection's
         db.pragma_update(None, "cache_size", -(COPY_KEPT >> 10))?;
         all_at_once(&from.db, &mut db)?;
-        every_connection(&db, self.wait)?;
         db.pragma_update(None, "query_only", true)?;
         Ok(Copy {
             db,
@@ -296,6 +313,7 @@ impl Store {
             | OpenFlags::SQLITE_OPEN_NOFOLLOW
             | OpenFlags::SQLITE_OPEN_NO_MUTEX;
         let mut db = Connection::open_with_flags(to, flags)?;
+        own_cache(&db, "main")?;
         db.pragma_update(None, "journal_mode", "MEMORY")?;
         let pages = all_at_once(&from.db, &mut db)?;
         db.close().map_err(|(_, error)| StoreError::from(error))?;
@@ -337,6 +355,7 @@ fn in_memory_within(bytes: &[u8], time: Duration) -> Result<Connection, StoreErr
     if !plain? {
         return Err(StoreError::Damaged);
     }
+    own_cache(&db, "main")?;
     Ok(db)
 }
 
@@ -399,7 +418,39 @@ pub(crate) fn within(
 
 /// The longest of anything while a backup's database has its schema read: Sanguity's own statements are under a tenth
 /// of it
-const SCHEMA_VALUE: i32 = 16 << 10;
+const SCHEMA_VALUE: i32 = 4 << 10;
+
+/// The most of SQLite's steps that a backup's database is given to have its schema read: our own takes under a third of
+/// them. Statistics are loaded after it, as far as what is left goes
+const SCHEMA_STEPS: u32 = 6000;
+
+/// Has SQLite read the schema of `db` in at most [`SCHEMA_STEPS`], and leaves it under `time` alone. A schema that takes
+/// more is no Sanguity database's: `Damaged`
+fn schema_within(db: &mut Connection, time: Duration) -> Result<(), StoreError> {
+    let from = Instant::now();
+    let over = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&over);
+    let mut steps = 0;
+    db.progress_handler(
+        1,
+        Some(move || {
+            steps += 1;
+            if steps > SCHEMA_STEPS {
+                seen.store(true, Ordering::Relaxed);
+            }
+            steps > SCHEMA_STEPS || from.elapsed() >= time
+        }),
+    )?;
+    // preparing reads the schema; nothing is run
+    let read = db.prepare("SELECT 1 FROM sqlite_master").map(drop);
+    // one that stops in the statistics, which SQLite loads last, is passed over by SQLite: the schema is read by then,
+    // and what was held of them is no more than the steps let through. Any other error is met again by the next statement
+    if read.is_err() && over.load(Ordering::Relaxed) {
+        return Err(StoreError::Damaged);
+    }
+    let _late = within(db, time.saturating_sub(from.elapsed()))?;
+    Ok(())
+}
 
 /// The longest text or blob read from a database that came in a backup
 const LONGEST_VALUE: i32 = 256 << 20;
@@ -417,8 +468,10 @@ pub(crate) fn raise_length(db: &Connection) -> Result<(), StoreError> {
 pub(crate) fn of_a_backup(path: &Path, time: Duration) -> Result<Connection, StoreError> {
     let bytes = std::fs::metadata(path)?.len();
     let db = quiet_under(path, true, Some((SCHEMA_VALUE, time, bytes)))?;
-    db.pragma_update(None, "trusted_schema", false)?;
-    db.pragma_update(None, "cell_size_check", true)?;
+    let encoding: String = db.pragma_query_value(None, "encoding", |row| row.get(0))?;
+    if encoding != "UTF-8" {
+        return Err(StoreError::Encoding);
+    }
     Ok(db)
 }
 
@@ -438,7 +491,7 @@ pub(crate) fn let_write(db: &Connection) -> Result<(), StoreError> {
     if mode != "off" {
         return Err(StoreError::Busy);
     }
-    Ok(())
+    schema::drop_statistics(db)
 }
 
 /// Closes a backup's database that was written to, as one file in the mode the app keeps it in: opened where it is put,
@@ -470,6 +523,8 @@ pub(crate) fn wait_for_writers(path: &Path, wait: Duration) -> Result<(), StoreE
         let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
             | OpenFlags::SQLITE_OPEN_NOFOLLOW
             | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        // it reads nothing but the first page, so holds nothing by the file's own cache size: that is not set here, as
+        // setting it reads the schema
         let db = Connection::open_with_flags(path, flags)?;
         // a `-wal` that was there is left as it is; one made here is empty, and goes
         db.set_db_config(
@@ -504,6 +559,7 @@ pub(crate) fn reading(path: &Path) -> Result<Connection, StoreError> {
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let db = Connection::open_with_flags(path, flags)?;
     db.busy_timeout(LOOK_WAIT)?;
+    own_cache(&db, "main")?;
     Ok(db)
 }
 
@@ -516,6 +572,7 @@ pub(crate) fn copied(db: &Connection, to: &Path, time: Duration) -> Result<(), S
         | OpenFlags::SQLITE_OPEN_NOFOLLOW
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let mut into = Connection::open_with_flags(to, flags)?;
+    own_cache(&into, "main")?;
     into.pragma_update(None, "journal_mode", "MEMORY")?;
     {
         let backup = Backup::new(db, &mut into)?;
@@ -537,6 +594,17 @@ pub(crate) fn copied(db: &Connection, to: &Path, time: Duration) -> Result<(), S
         return Err(StoreError::Busy);
     }
     into.close().map_err(|(_, error)| StoreError::from(error))
+}
+
+/// Whether the database in the file at `path`, which nobody has open, says in its header that its text is UTF-16
+pub(crate) fn utf16(path: &Path) -> Result<bool, StoreError> {
+    let mut header = [0; 60];
+    let mut file = std::fs::File::open(path)?;
+    if file.read_exact(&mut header).is_err() {
+        return Ok(false);
+    }
+    Ok(header.starts_with(b"SQLite format 3\0")
+        && matches!(header.last_chunk(), Some([0, 0, 0, 2 | 3])))
 }
 
 /// The database at `from`, a full path with no link in it, copied into the empty file at `to`: read by SQLite alone, as
@@ -745,6 +813,12 @@ fn quiet_under(
     }
     if wal_waits {
         db.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
+    }
+    if let Some((_, time, bytes)) = theirs {
+        db.pragma_update(None, "trusted_schema", false)?;
+        db.pragma_update(None, "cell_size_check", true)?;
+        // before any statement that reads the schema, as setting the cache's size does
+        schema_within(&mut db, allowed(time, bytes))?;
     }
     every_connection(&db, LOOK_WAIT)?;
     db.pragma_update(None, "query_only", true)?;

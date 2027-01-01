@@ -18,6 +18,7 @@ use vault::key::{KeyId, Keyring};
 use vault::seal::{self, FIELD, open_field};
 use vault::stream;
 
+use crate::backup::read::{self, Limits};
 use crate::error::{Refusal, StoreError};
 use crate::files::Held;
 use crate::lock::{self, Found, Lock};
@@ -494,6 +495,9 @@ pub(crate) fn parse(text: &str) -> Option<Value> {
         max_depth: 16,
         keep_decimals: false,
     };
+    if !read::parsable(text, Limits::server().values) {
+        return None;
+    }
     json::read(text, &options).ok().map(|read| read.value)
 }
 

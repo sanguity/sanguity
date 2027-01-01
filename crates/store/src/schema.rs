@@ -488,6 +488,15 @@ fn statistics(name: Option<&[u8]>, sql: Option<&[u8]>) -> bool {
         .any(|&(ours, made)| name == Some(ours) && sql == Some(made))
 }
 
+/// Drops the tables of statistics. Neither 0.4.2 nor this program makes them, and SQLite holds all their rows in memory
+/// for each connection
+pub(crate) fn drop_statistics(db: &Connection) -> Result<(), StoreError> {
+    db.execute_batch(
+        "DROP TABLE IF EXISTS main.sqlite_stat1; DROP TABLE IF EXISTS main.sqlite_stat4",
+    )?;
+    Ok(())
+}
+
 /// Whether nothing in a receiver's database is worked out or run as it is read: the receiver makes no view, trigger or
 /// virtual table, no computed column or `CHECK` rule, and no index of a part of a table or of anything but its columns
 pub(crate) fn only_stores(db: &Connection) -> Result<bool, StoreError> {

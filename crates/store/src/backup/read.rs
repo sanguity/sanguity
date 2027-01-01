@@ -215,6 +215,15 @@ pub(crate) fn values(manifest: &[u8]) -> usize {
     manifest.iter().filter(opens).count()
 }
 
+/// The longest text out of a database that is parsed as JSON
+pub(crate) const MOST_TEXT: usize = 16 << 20;
+
+/// Whether a text out of a database is short enough to be parsed, and has no more than `most` values: what is parsed
+/// takes many times its length
+pub(crate) fn parsable(text: &str, most: usize) -> bool {
+    text.len() <= MOST_TEXT && values(text.as_bytes()) <= most
+}
+
 /// A backup whose every member is there, unchanged, under a seal of this install's keys
 pub struct Checked<'k> {
     pub(crate) path: PathBuf,

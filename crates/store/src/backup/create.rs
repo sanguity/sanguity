@@ -17,6 +17,7 @@ use sha2::{Digest, Sha256};
 use tar::{EntryType, Header};
 use vault::key::Keyring;
 use vault::seal;
+use zeroize::Zeroizing;
 
 use crate::backup::manifest::{self, Done, FORMAT, Names, number};
 use crate::backup::names::{CONTENTS, DATABASE, MANIFEST, PART, SERVER, SNAPSHOT, name_at, within};
@@ -293,6 +294,13 @@ pub(crate) fn ordinary(
         Err(error) if not_there(&error) => return Ok(None),
         Err(error) => return Err(error.into()),
     };
+    // asked again of what was opened, which another may have put there meanwhile. One that is the database's is never
+    // closed, as that drops SQLite's locks: asked first, as whatever fails below closes it
+    let opened = files::found_in(&file);
+    if !opened.is_ok_and(|opened| !of_database(&opened, database)) {
+        std::mem::forget(file);
+        return Ok(None);
+    }
     let found = file.metadata()?;
     Ok(found.is_file().then_some((file, found)))
 }
@@ -395,14 +403,22 @@ impl DataFiles {
 /// What a server file holds, of at most [`MOST_SERVER_FILE`] bytes and one more. Its path may lead through links; what
 /// they lead to has to be in the data folder `root`, held as `data`, outside what a backup takes or a restore
 /// replaces (`backup._server_rel`), and not one of the database's files
-fn server_file(data: &Held, root: &Path, path: &Path, database: &[PathBuf]) -> Option<Vec<u8>> {
+fn server_file(
+    data: &Held,
+    root: &Path,
+    path: &Path,
+    database: &[PathBuf],
+) -> Option<Zeroizing<Vec<u8>>> {
     let resolved = fs::canonicalize(path).ok()?;
     let below = resolved.strip_prefix(root).ok()?.to_str()?;
     if replaced(below) {
         return None;
     }
     let (file, _) = ordinary(data, below, database).ok()??;
-    let mut bytes = Vec::new();
+    // room for all that is read, so that no copy of a key's bytes is left behind as it grows
+    let mut bytes = Zeroizing::new(Vec::with_capacity(
+        usize::try_from(MOST_SERVER_FILE + 2).ok()?,
+    ));
     file.take(MOST_SERVER_FILE + 1)
         .read_to_end(&mut bytes)
         .ok()?;
@@ -464,7 +480,7 @@ fn add_server(
                 let key = bytes.windows(16).any(|some| some == b"PRIVATE KEY-----");
                 // 0.4.2 puts the settings back as the member holds them, without unsealing
                 let bytes = if name != SETTINGS && (sealed || key) {
-                    seal::seal(ring.current(), &bytes).map_err(StoreError::from)?
+                    Zeroizing::new(seal::seal(ring.current(), &bytes).map_err(StoreError::from)?)
                 } else {
                     bytes
                 };
@@ -649,7 +665,7 @@ pub fn create(
             done.is_none() && !kept_out()
         });
         let have = |name: &str| names.get(name).is_some_and(Option::is_some);
-        missing = manifest::named_files(&db, &store.keys, folder, &have)?;
+        missing = manifest::named_files(&db, &store.keys, folder, &have, limits.values)?;
         drop(db);
         reached("asked");
         // what was asked was asked of the copy made

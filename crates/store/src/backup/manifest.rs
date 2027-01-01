@@ -17,6 +17,7 @@ use vault::seal::open_field;
 use crate::backup::Lacks;
 use crate::backup::check::Misnamed;
 use crate::backup::names::{CONTENTS, is_slot};
+use crate::backup::read;
 use crate::error::StoreError;
 use crate::files::{Folder, Name};
 use crate::sealed::{Place, Sealed};
@@ -318,7 +319,7 @@ pub(crate) fn each_row(
 /// What a column of JSON holds, read as 0.4.2 reads it (`json.loads(crypto.dec(v))`): text never sealed as it is, a
 /// blob as text too. None where there is nothing to judge: no key opens it, or it isn't JSON. An error where it is JSON
 /// that nests deeper or holds a longer number than is read here, which Sanguity never writes
-fn json_of(cell: &Cell, ring: &Keyring) -> Result<Option<Value>, ()> {
+fn json_of(cell: &Cell, ring: &Keyring, values: usize) -> Result<Option<Value>, ()> {
     let text = match cell {
         Cell::Text(text) => Cow::Borrowed(text.as_str()),
         Cell::Blob(bytes) => match std::str::from_utf8(bytes) {
@@ -332,6 +333,9 @@ fn json_of(cell: &Cell, ring: &Keyring) -> Result<Option<Value>, ()> {
         Err(VaultError::NotSealed) => text,
         Err(_) => return Ok(None),
     };
+    if !read::parsable(&text, values) {
+        return Err(());
+    }
     let options = json::Options {
         max_depth: usize::MAX,
         keep_decimals: false,
@@ -388,6 +392,7 @@ pub(crate) fn named_files(
     ring: &Keyring,
     folder: &Folder,
     have: &dyn Fn(&str) -> bool,
+    values: usize,
 ) -> Result<BTreeMap<String, Kind>, StoreError> {
     let data = data_folders(folder);
     let mut found = BTreeMap::new();
@@ -420,7 +425,7 @@ pub(crate) fn named_files(
         let [Cell::Integer(id), Cell::Integer(profile), manifest] = row else {
             return;
         };
-        let Ok(Some(Value::Array(entries))) = json_of(manifest, ring) else {
+        let Ok(Some(Value::Array(entries))) = json_of(manifest, ring, values) else {
             return;
         };
         for entry in &entries {
@@ -523,7 +528,11 @@ const PHONE_SLOT: &str = "_watch.receiver";
 /// What in the database names a stored file by something other than a file's name (`backup.misnamed`): a journal
 /// photo, an insurance card's photo, an upload's file, the folder a phone's data comes in. Every row is asked whatever
 /// its state; a value this install's keys don't open is passed over
-pub(crate) fn misnamed(db: &Connection, ring: &Keyring) -> Result<BTreeSet<Misnamed>, StoreError> {
+pub(crate) fn misnamed(
+    db: &Connection,
+    ring: &Keyring,
+    values: usize,
+) -> Result<BTreeSet<Misnamed>, StoreError> {
     let mut found = BTreeSet::new();
     let plain = [
         (
@@ -559,7 +568,7 @@ pub(crate) fn misnamed(db: &Connection, ring: &Keyring) -> Result<BTreeSet<Misna
         let Some(cell) = row.first() else {
             return;
         };
-        let entries = match json_of(cell, ring) {
+        let entries = match json_of(cell, ring, values) {
             Ok(Some(Value::Array(entries))) => entries,
             Ok(_) => return,
             Err(()) => {
@@ -581,7 +590,7 @@ pub(crate) fn misnamed(db: &Connection, ring: &Keyring) -> Result<BTreeSet<Misna
         let Some(cell) = row.first() else {
             return;
         };
-        let value = match json_of(cell, ring) {
+        let value = match json_of(cell, ring, values) {
             Ok(Some(Value::Object(value))) => value,
             Ok(_) => return,
             Err(()) => {

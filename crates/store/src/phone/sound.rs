@@ -210,6 +210,9 @@ const MARKS: &[&str] = &[
     "demo_profile",
     "oidc",
     "require_2fa",
+    "cycle_refused_unread",
+    "cycle_owed_unread",
+    "cycle_restored_unread",
 ];
 
 /// None of the marks is longer than one is read at

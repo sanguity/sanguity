@@ -30,7 +30,7 @@ use crate::gate;
 use crate::lock::Lock;
 use crate::open::{self, Options, Theirs};
 use crate::profiles;
-use crate::reseal::Keys;
+use crate::reseal::{self, Keys};
 use crate::restore::access::{self, Kept, Profile, Ready, Taken, Today, Why};
 use crate::restore::journal::{
     self, HANDED, HANDED_NEW, JOURNAL, Journal, NOTE, NOTE_NEW, PutBack, REPLACES, RESTORING,
@@ -261,6 +261,7 @@ fn changed(name: &str) -> RestoreError {
 fn unread(error: StoreError) -> RestoreError {
     match error {
         StoreError::TookTooLong => Problem::DatabaseTooSlow.into(),
+        StoreError::Encoding => Problem::OtherEncoding.into(),
         StoreError::Damaged | StoreError::Constraint | StoreError::Sql { .. } => {
             Problem::DatabaseUnreadable.into()
         }
@@ -709,7 +710,7 @@ fn held_to(
     mut keys: Keys<'_>,
     most: i64,
 ) -> Result<Asked, RestoreError> {
-    let wrong = manifest::misnamed(db, backup.keys).map_err(unread)?;
+    let wrong = manifest::misnamed(db, backup.keys, backup.limits.values).map_err(unread)?;
     if !wrong.is_empty() {
         return Err(Problem::Misnamed(wrong.into_iter().collect()).into());
     }
@@ -721,7 +722,8 @@ fn held_to(
         Err(error) => return Err(unread(error)),
     };
     let have = |name: &str| backup.digests.contains_key(name);
-    let missing = manifest::named_files(db, backup.keys, folder, &have).map_err(unread)?;
+    let missing = manifest::named_files(db, backup.keys, folder, &have, backup.limits.values)
+        .map_err(unread)?;
     Ok(Asked {
         lacks: manifest::lacks(&missing),
         mended: false,
@@ -740,6 +742,9 @@ pub(crate) fn no_start(
     most: i64,
 ) -> Result<(), RestoreError> {
     gate::ready(db).map_err(StoreError::from)?;
+    if reseal::too_long(db, access::DELETED, backup.limits.values).map_err(unread)? {
+        return Err(Problem::TooLong.into());
+    }
     if let Some(missing) = schema::missing(db).map_err(unread)? {
         return Err(StoreError::from(Refusal::Missing(missing)).into());
     }
@@ -990,6 +995,10 @@ impl<'a> Prepared<'a> {
             let from = self.path.join(DATABASE);
             let time = open::allowed(self.backup.limits.time, todays_bytes(data));
             match open::copied_whole(&from, wal_waits, &to, time) {
+                Ok(()) if open::utf16(&to).map_err(RestoreError::TodaysDatabase)? => {
+                    self.beside.remove(&name)?;
+                    return Err(RestoreError::TodaysEncoding);
+                }
                 Ok(()) => copy = Some((name, to)),
                 Err(error) if access::unmade(&error) => {
                     unreadable = true;
