@@ -547,14 +547,36 @@ def _container_ports(svc):
                               for p in svc.get("ports") or []))
 
 
+def _volume_target(v):
+    """The target of a volume written "source:target[:ro|rw]", or None: a scan whose time grows with the length alone.
+    The source ends at the first ":" outside ${…}, and a "$" in it starts ${…} or $NAME."""
+    i = 0
+    while i < len(v) and v[i] != ":":
+        after = v[i + 1:i + 2]
+        if v[i] != "$":
+            i += 1
+        elif after == "{":
+            i = v.find("}", i + 2) + 1
+            if not i:
+                return None
+        elif after.isalnum() or after == "_":
+            i += 2
+        else:
+            return None
+    if not i or i == len(v):
+        return None
+    target, colon, mode = v[i + 1:].partition(":")
+    return target if target and (not colon or mode in ("ro", "rw")) else None
+
+
 def _targets(svc):
     out = []
     for v in svc.get("volumes") or []:
         if isinstance(v, dict):
             out.append(str(v.get("target")))
             continue
-        m = re.fullmatch(r"((?:\$\{[^}]*\}|\$\w+|[^:$])+):([^:]+)(?::(ro|rw))?", str(v))
-        out.append(m.group(2) if m else str(v))
+        target = _volume_target(str(v))
+        out.append(str(v) if target is None else target)
     return out
 
 
