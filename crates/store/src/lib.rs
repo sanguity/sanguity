@@ -13,6 +13,8 @@ pub mod offsite;
 pub mod open;
 pub mod phone;
 pub mod profiles;
+#[cfg(feature = "fuzzing")]
+pub mod raw;
 pub mod reseal;
 pub mod restore;
 pub mod rows;

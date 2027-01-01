@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [csv, date_parse, envelope, json_read, key_file, open_small, open_stream, password_text, phone_keys, regex_text]
+        target: [archive, csv, date_parse, envelope, json_read, key_file, manifest, open_small, open_stream, password_text, phone_keys, regex_text, row_bodies, under_way]
     env:
       # the one place a nightly compiler is named: libFuzzer's coverage and sanitizer flags are nightly ones. Every
       # other job and crates/rust-toolchain.toml stay on stable

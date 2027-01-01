@@ -186,13 +186,20 @@ fn names() -> Vec<&'static str> {
     TARGETS.iter().map(|&(name, ..)| name).collect()
 }
 
-/// A target of the records crate: its function is in a file of its own, which `records/tests/fuzz_csv.rs` runs
-const OF_RECORDS: &str = "csv";
+/// Targets of the other crates, each with the file of its own that its function is in, which a test of that crate runs:
+/// `records/tests/fuzz_csv.rs` and `store/tests/fuzz_store.rs`
+const ELSEWHERE: [(&str, &str); 5] = [
+    ("archive", "store"),
+    ("csv", "csv_import"),
+    ("manifest", "store"),
+    ("row_bodies", "store"),
+    ("under_way", "store"),
+];
 
 /// Every target there is, in order
 fn all_names() -> Vec<&'static str> {
     let mut all = names();
-    all.push(OF_RECORDS);
+    all.extend(ELSEWHERE.iter().map(|&(name, _)| name));
     all.sort_unstable();
     all
 }
@@ -214,8 +221,10 @@ fn every_target_file_is_one_of_these_and_runs_its_own_function() {
         let text = fs::read_to_string(folder.join(format!("{name}.rs"))).unwrap();
         assert!(text.contains(&format!("fuzz::{name}(data)")), "{name}");
     }
-    let text = fs::read_to_string(folder.join(format!("{OF_RECORDS}.rs"))).unwrap();
-    assert!(text.contains("csv_import::csv(data)"));
+    for (name, file) in ELSEWHERE {
+        let text = fs::read_to_string(folder.join(format!("{name}.rs"))).unwrap();
+        assert!(text.contains(&format!("{file}::{name}(data)")), "{name}");
+    }
 }
 
 #[test]
@@ -337,7 +346,7 @@ fn the_fuzz_crates_lock_file_holds_what_the_workspaces_does() {
         "not as crates/Cargo.lock has them: {other:?}"
     );
 
-    for name in ["pycompat", "vault"] {
+    for name in ["pycompat", "store", "vault"] {
         let manifest = read(&format!("{name}/Cargo.toml"));
         let used = under_table(&manifest, "[dependencies]");
         let mut for_tests = under_table(&manifest, "[dev-dependencies]");

@@ -562,6 +562,8 @@ pub fn create(
         + first.as_ref().map_or(0, |first| first.bytes(&names))
         + watch.bytes();
     let mut archive = Archive {
+        // level 6, where Python's `tarfile` has 9: on ten years of made-up records 9 took half as long again (0.49 s
+        // against 0.32 s) for an archive 0.03% smaller
         to: GzEncoder::new(part_file, Compression::default()),
         written: 0,
         mtime: u64::try_from(now.at).unwrap_or_default(),
