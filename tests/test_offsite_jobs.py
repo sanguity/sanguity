@@ -2503,7 +2503,7 @@ class Deleting(Base):
         self.assertEqual(self.delete(a)["message"], offsite_jobs.Refused.NO_COPY, "gone already")
 
     def test_the_envelope_drops_keys_no_copy_needs(self):
-        configure(self.db, self.fake, keepMonthly=14)   # (so retention keeps the old copy: only the admin deletes it)
+        configure(self.db, self.fake, keepMonthly=15)   # (400 days reach back into 15 calendar months at most: retention keeps the copy)
         k1 = crypto.keyring.load()[0]
         old, = Pruning.seed(self, [400])
         k2 = rotate()
