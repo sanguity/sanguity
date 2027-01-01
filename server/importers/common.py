@@ -1854,6 +1854,18 @@ def allergy(substance, reactions=(), severity="", criticality="", status="", dat
     return {**p, **dated(date, written)}
 
 
+# a status, in words, that says its record was ruled out or entered by mistake: whatever joins them ("entered_in_error", "EnteredInError"),
+# and with more after them ("Refuted by test"); never "Not refuted", nor where what follows says otherwise ("Refuted, then confirmed")
+WRONG_STATUS = re.compile(r"^\s*(?:refuted|entered[\s_-]*in[\s_-]*error)(?-i:(?![a-z]))"
+                          r"(?!.*(?<![a-z])(?:confirmed|active|not|no[\s_-]*longer)(?![a-z]))", re.I | re.S)
+
+
+def ruled_out(status):
+    """"refuted" or "entered-in-error" where a status in words says so (WRONG_STATUS), else ""."""
+    m = WRONG_STATUS.match(status)
+    return "" if not m else "entered-in-error" if m[0].lstrip()[0] in "eE" else "refuted"
+
+
 # ---- allergies that say none is known (#2140): the words and codes, for server/problems.py, which reads the records, and for
 # the importers, which keep what an entry says beside them. Here as build.py's importers load nothing but the standard library and this
 

@@ -7,10 +7,9 @@ invented and nothing is judged. Malformed rows are skipped, never raised. Standa
 """
 import re
 
-from .importers.common import (NKA_CODES, NONE_CODES, NONE_SAID as _NONE_SAID, all_none as _all_none, allergy_name as _allergy_name, kinds as _kinds,
+from .importers.common import (NKA_CODES, NONE_CODES, WRONG_STATUS as _WRONG, NONE_SAID as _NONE_SAID, all_none as _all_none, allergy_name as _allergy_name, kinds as _kinds,
                                names_something, no_name as _no_name, none_parts as _none_parts, says_more, says_none_known, spelled as _spelled)
 
-_WRONG = re.compile(r"^(refuted|entered[ -]in[ -]error)$", re.I)
 _ENDED = re.compile(r"^(resolved|inactive)$", re.I)
 
 
@@ -253,7 +252,6 @@ def allergies(data):
     return sorted(seen.values(), key=lambda a: a["name"].lower()), nka, ", ".join(none[-1][1]) if none else ""
 
 
-_LEFT_OUT = ("entered in error", "refuted")
 _CURRENT = ("active", "recurrence", "relapse", "")
 
 
@@ -282,9 +280,9 @@ def conditions(data):
     for p in rows if isinstance(rows, list) else []:
         if not isinstance(p, dict) or p.get("type") == "Allergy" or not _text(p.get("name")):
             continue
-        state = _status(p)
-        if state in _LEFT_OUT:
+        if _WRONG.match(_text(p.get("status"))):
             continue
+        state = _status(p)
         name, date, src = _text(p.get("name")), str(p.get("date") or "")[:10], _text(p.get("src"))
         c = seen.setdefault(name.casefold(), {"name": name, "since": date, "source": [], "said": {}})
         if date and (not c["since"] or date < c["since"]):

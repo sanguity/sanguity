@@ -747,6 +747,10 @@ def _problems(b, data, card_allergy=False):
         key = p.get("key") or f"{p.get('type')}|{p.get('name')}|{p.get('date')}"
         status = str(p.get("status") or "").strip()
         date = str(p.get("date") or "")[:10] or None
+        wrong = common.ruled_out(status)   # ruled out or entered by mistake: it says so, and gives no clinical status
+
+        def verified(system):
+            return cc(status, coding(f"http://terminology.hl7.org/CodeSystem/{system}", wrong)) if wrong else None
         if p.get("type") == "Allergy":
             sev, told = str(p.get("severity") or "").lower(), problems.reactions(p)
             crit = {"high": "high", "low": "low", "unable to assess": "unable-to-assess"}.get(str(p.get("criticality") or "").lower()) \
@@ -767,6 +771,7 @@ def _problems(b, data, card_allergy=False):
             yield _clean({"resourceType": "AllergyIntolerance", "id": b.rid("AllergyIntolerance", key),
                           "clinicalStatus": cc(status, coding("http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical",
                                                               ALLERGY_STATUS.get(status.lower()))) if status.lower() in ALLERGY_STATUS else None,
+                          "verificationStatus": verified("allergyintolerance-verification"),
                           "criticality": crit, "code": cc(p.get("substance") or p.get("name"), coding("http://snomed.info/sct", none) if none else coding(system, p.get("code")) if system else None),
                           "patient": b.subject(), "onsetDateTime": date, "note": [{"text": note}] if note else [],
                           "reaction": [{"manifestation": [cc(r) for r in told if _text(r)],
@@ -776,6 +781,7 @@ def _problems(b, data, card_allergy=False):
         cat = "health-concern" if p.get("type") == "Health concern" else "problem-list-item" if code else "encounter-diagnosis"
         yield _clean({"resourceType": "Condition", "id": b.rid("Condition", key),
                       "clinicalStatus": cc(status, coding("http://terminology.hl7.org/CodeSystem/condition-clinical", code)) if code else None,
+                      "verificationStatus": verified("condition-ver-status"),
                       "category": [cc(None, coding("http://terminology.hl7.org/CodeSystem/condition-category" if cat != "health-concern"
                                                    else "http://hl7.org/fhir/us/core/CodeSystem/condition-category", cat))],
                       "code": cc(p.get("name") or "Condition"), "subject": b.subject(), "onsetDateTime": date,
