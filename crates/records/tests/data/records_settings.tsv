@@ -1,87 +1,87 @@
-overview.keyLabs	profile	0	["Hemoglobin","Platelet Count","WBC","Automated Abs Neutrophil Cnt","Lymphocytes Absolute","Creatinine","ALT","AST","Total Bilirubin","Potassium, Blood","Sodium, Blood","Magnesium"]
-trends.defaultLabs	profile	0	["Hemoglobin","Platelet Count","WBC","Automated Abs Neutrophil Cnt","Creatinine","ALT"]
-labNicknames	profile	0	{"Automated Abs Neutrophil Cnt":"Neutrophils (absolute)","Lymphocytes Absolute":"Lymphocytes (absolute)","Platelet Count":"Platelets","Potassium, Blood":"Potassium","Sodium, Blood":"Sodium","Total Bilirubin":"Bilirubin (total)"}
-sources	profile	0	{}
-sync.attachAuto	install	0	true
-sync.attachMaxMB	install	0	20
-sync.attachTypes	install	0	["pdf","image","text","html"]
-sync.attachBudgetMB	install	0	2048
-sync.staleDays	install	0	3
-host.publicOrigins	install	0	[]
-phone.uploadUrl	install	0	""
-notify.url	install	0	""
-security.sessionDays	install	0	30
-security.sessionHours	install	0	12
-security.idleMinutes	install	0	0
-security.profiles	install	0	"everyone"
-security.passwordMin	install	0	12
-security.passwordMin2fa	install	0	8
-security.tempPasswordDays	install	0	7
-security.reauthMinutes	install	0	5
-security.cookieSecure	install	0	"auto"
-security.triesHere	install	0	5
-security.triesAddress	install	0	20
-security.triesAccount	install	0	30
-experimental.connectedSources	install	0	false
-directory.weekly	install	0	false
-ocr.languages	install	0	[]
-ocr.downloads	install	0	false
-overview.homeTiles	profile	0	[]
-summary.ticked	profile	0	[]
-visitWorkouts	profile	0	[]
-milestones	profile	0	[]
-tabs	profile	0	{"order":["overview","health","medications","timeline","documents","labs","costs"],"hidden":[]}
-theme	user	0	"system"
-textSize	user	0	"normal"
-tone	user	0	"warm"
-inRange	user	0	"grey"
-guide	user	0	""
-latest.show	user	0	"all"
-dates.timeZone	user	0	""
-dates.format	user	0	""
-household.left	user	0	null
-household.start	user	0	false
-trends.views	profile	0	[]
-units	user	0	{"lab":"reported","weight":"reported","temperature":"reported","height":"reported"}
-ranges.overrides	profile	0	[]
-person.birthDate	profile	0	""
-person.sex	profile	0	""
-person.heights	profile	0	[]
-person.maxHr	profile	0	0
-person.dueDate	profile	0	""
-person.bloodType	profile	0	""
-person.contacts	profile	0	[]
-emergency.card	profile	0	{"name":"","details":{"dob":"","language":"","hospital":"","donor":"","weight":""},"detailsFrom":{},"order":["alerts","details","allergies","blood","contacts","medications","conditions","careteam","devices","insurance","documents"],"sections":{"alerts":{"print":true,"lock":true,"lines":[]},"details":{"print":true,"lock":false,"lines":[]},"allergies":{"print":true,"lock":true,"lines":[]},"blood":{"print":true,"lock":true,"lines":[]},"contacts":{"print":true,"lock":true,"lines":[]},"medications":{"print":true,"lock":false,"lines":[]},"conditions":{"print":true,"lock":false,"lines":[]},"careteam":{"print":true,"lock":false,"lines":[]},"devices":{"print":true,"lock":false,"lines":[]},"insurance":{"print":true,"lock":false,"lines":[]},"documents":{"print":true,"lock":false,"lines":[]}},"qr":{"on":false,"lock":false},"seen":[],"saved":""}
-person.targets	profile	0	{}
-costs.taxStart	profile	0	1
-costs.paymentChoices	profile	0	{}
-journal.groups	profile	0	[]
-meds.refillLead	profile	0	7
-keyDocs	profile	0	{}
-documents.views	user	1	[]
-activity.days	install	0	365
-instance.name	install	0	""
-updates.check	install	0	false
-outside.none	install	0	false
-outside.healthLinks	install	0	true
-outside.signIn	install	0	true
-outside.notifications	install	0	true
-outside.directory	install	0	true
-outside.offsite	install	0	true
-outside.blocked	install	0	[]
-offsite.kind	install	0	"off"
-offsite.endpoint	install	0	""
-offsite.region	install	0	""
-offsite.bucket	install	0	""
-offsite.prefix	install	0	"sanguity"
-offsite.addressing	install	0	"path"
-offsite.user	install	0	""
-offsite.send	install	0	"every"
-offsite.keepDaily	install	0	7
-offsite.keepWeekly	install	0	4
-offsite.keepMonthly	install	0	12
-offsite.deletes	install	0	"sanguity"
-offsite.lockDays	install	0	0
-offsite.check	install	0	"monthly"
-offsite.limitKbps	install	0	0
-offsite.escrow	install	0	true
+overview.keyLabs	profile	0	["Hemoglobin","Platelet Count","WBC","Automated Abs Neutrophil Cnt","Lymphocytes Absolute","Creatinine","ALT","AST","Total Bilirubin","Potassium, Blood","Sodium, Blood","Magnesium"]	0	0
+trends.defaultLabs	profile	0	["Hemoglobin","Platelet Count","WBC","Automated Abs Neutrophil Cnt","Creatinine","ALT"]	0	0
+labNicknames	profile	0	{"Automated Abs Neutrophil Cnt":"Neutrophils (absolute)","Lymphocytes Absolute":"Lymphocytes (absolute)","Platelet Count":"Platelets","Potassium, Blood":"Potassium","Sodium, Blood":"Sodium","Total Bilirubin":"Bilirubin (total)"}	0	0
+sources	profile	0	{}	0	0
+sync.attachAuto	install	0	true	1	0
+sync.attachMaxMB	install	0	20	1	0
+sync.attachTypes	install	0	["pdf","image","text","html"]	1	0
+sync.attachBudgetMB	install	0	2048	1	0
+sync.staleDays	install	0	3	1	0
+host.publicOrigins	install	0	[]	1	0
+phone.uploadUrl	install	0	""	1	0
+notify.url	install	0	""	1	0
+security.sessionDays	install	0	30	1	0
+security.sessionHours	install	0	12	1	0
+security.idleMinutes	install	0	0	1	0
+security.profiles	install	0	"everyone"	1	0
+security.passwordMin	install	0	12	1	0
+security.passwordMin2fa	install	0	8	1	0
+security.tempPasswordDays	install	0	7	1	0
+security.reauthMinutes	install	0	5	1	0
+security.cookieSecure	install	0	"auto"	1	0
+security.triesHere	install	0	5	1	0
+security.triesAddress	install	0	20	1	0
+security.triesAccount	install	0	30	1	0
+experimental.connectedSources	install	0	false	1	0
+directory.weekly	install	0	false	1	0
+ocr.languages	install	0	[]	1	0
+ocr.downloads	install	0	false	1	0
+overview.homeTiles	profile	0	[]	0	0
+summary.ticked	profile	0	[]	0	0
+visitWorkouts	profile	0	[]	0	0
+milestones	profile	0	[]	0	0
+tabs	profile	0	{"order":["overview","health","medications","timeline","documents","labs","costs"],"hidden":[]}	0	0
+theme	user	0	"system"	0	0
+textSize	user	0	"normal"	0	0
+tone	user	0	"warm"	0	0
+inRange	user	0	"grey"	0	0
+guide	user	0	""	0	0
+latest.show	user	0	"all"	0	0
+dates.timeZone	user	0	""	0	1
+dates.format	user	0	""	0	0
+household.left	user	0	null	0	0
+household.start	user	0	false	0	0
+trends.views	profile	0	[]	0	0
+units	user	0	{"lab":"reported","weight":"reported","temperature":"reported","height":"reported"}	0	1
+ranges.overrides	profile	0	[]	0	1
+person.birthDate	profile	0	""	0	1
+person.sex	profile	0	""	0	1
+person.heights	profile	0	[]	0	0
+person.maxHr	profile	0	0	0	0
+person.dueDate	profile	0	""	0	0
+person.bloodType	profile	0	""	0	0
+person.contacts	profile	0	[]	0	0
+emergency.card	profile	0	{"name":"","details":{"dob":"","language":"","hospital":"","donor":"","weight":""},"detailsFrom":{},"order":["alerts","details","allergies","blood","contacts","medications","conditions","careteam","devices","insurance","documents"],"sections":{"alerts":{"print":true,"lock":true,"lines":[]},"details":{"print":true,"lock":false,"lines":[]},"allergies":{"print":true,"lock":true,"lines":[]},"blood":{"print":true,"lock":true,"lines":[]},"contacts":{"print":true,"lock":true,"lines":[]},"medications":{"print":true,"lock":false,"lines":[]},"conditions":{"print":true,"lock":false,"lines":[]},"careteam":{"print":true,"lock":false,"lines":[]},"devices":{"print":true,"lock":false,"lines":[]},"insurance":{"print":true,"lock":false,"lines":[]},"documents":{"print":true,"lock":false,"lines":[]}},"qr":{"on":false,"lock":false},"seen":[],"saved":""}	0	0
+person.targets	profile	0	{}	0	0
+costs.taxStart	profile	0	1	0	0
+costs.paymentChoices	profile	0	{}	0	0
+journal.groups	profile	0	[]	0	0
+meds.refillLead	profile	0	7	0	0
+keyDocs	profile	0	{}	0	0
+documents.views	user	1	[]	0	0
+activity.days	install	0	365	1	0
+instance.name	install	0	""	1	0
+updates.check	install	0	false	1	0
+outside.none	install	0	false	1	0
+outside.healthLinks	install	0	true	1	0
+outside.signIn	install	0	true	1	0
+outside.notifications	install	0	true	1	0
+outside.directory	install	0	true	1	0
+outside.offsite	install	0	true	1	0
+outside.blocked	install	0	[]	1	0
+offsite.kind	install	0	"off"	1	0
+offsite.endpoint	install	0	""	1	0
+offsite.region	install	0	""	1	0
+offsite.bucket	install	0	""	1	0
+offsite.prefix	install	0	"sanguity"	1	0
+offsite.addressing	install	0	"path"	1	0
+offsite.user	install	0	""	1	0
+offsite.send	install	0	"every"	1	0
+offsite.keepDaily	install	0	7	1	0
+offsite.keepWeekly	install	0	4	1	0
+offsite.keepMonthly	install	0	12	1	0
+offsite.deletes	install	0	"sanguity"	1	0
+offsite.lockDays	install	0	0	1	0
+offsite.check	install	0	"monthly"	1	0
+offsite.limitKbps	install	0	0	1	0
+offsite.escrow	install	0	true	1	0

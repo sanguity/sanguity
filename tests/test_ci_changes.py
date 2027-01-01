@@ -1607,7 +1607,8 @@ class RustJobs(unittest.TestCase):
                  "server/x.py", "watch/receiver.py", "requirements.txt", "tests/test_pycompat_data.py",
                  "tests/test_table_x.py", "tests/test_rust_import.py", "tools/recorder/x.py", "tools/store_schema.py",
                  "tests/test_store_schema.py", "tests/test_rust_store.py", "demo/generate.py",
-                 "tests/fixtures/old-installs/x.tar.gz", "tests/odd_records.py")
+                 "tests/fixtures/old-installs/x.tar.gz", "tests/odd_records.py",
+                 "tests/fixtures/recorded/server/x/rows.json")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
