@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use super::{
     ACCESS_META, ACCESS_SETTINGS, ACCESS_TABLES, BACKUP_TABLES, CYCLE, INSTALL_META, MERGED_TABLES,
     OFFSITE_TABLES, OUR_META, PULLED, RETIRED, Ready, UPDATE_META, WITH_ACCESS_TRIGGERS, Why,
-    keep_access,
+    judged, keep_access, spellings,
 };
 use crate::backup::check::Problem;
 use crate::error::{Refusal, StoreError};
@@ -2373,5 +2373,29 @@ fn the_phone_secrets_are_read_once() -> Done {
     // 2,000 profiles and as many secrets: read for each profile, they are over 30,000 thousands
     let thousands = thousands.load(Ordering::Relaxed);
     assert!(thousands < 8000, "{thousands}");
+    Ok(())
+}
+
+#[test]
+fn a_path_over_4096_bytes_is_only_what_is_written() {
+    // as written, and as the links of its start lead
+    assert_eq!(spellings(&"/a".repeat(2048)).len(), 2);
+    assert_eq!(spellings(&format!("{}b", "/a".repeat(2048))).len(), 1);
+}
+
+#[test]
+fn todays_copy_attached_has_a_cache_of_our_own_size() -> Done {
+    let folder = empty("attached_cache")?;
+    let copy = folder.join("copy.db");
+    rusqlite::Connection::open(&copy)?
+        .execute_batch("PRAGMA default_cache_size = 2147483647; CREATE TABLE t(v)")?;
+    let db = rusqlite::Connection::open_in_memory()?;
+    judged(
+        &db,
+        &vault::key::Keyring::handed_over(vec![vault::key::DataKey::from_bytes([7; 32])])?,
+        &copy,
+    )?;
+    let size: i64 = db.query_row("PRAGMA now.cache_size", [], |row| row.get(0))?;
+    assert_eq!(size, -2000);
     Ok(())
 }

@@ -377,7 +377,7 @@ fn a_backups_database_is_read_under_a_short_limit_until_its_schema_is_known() ->
     let path = root.join("data/sanguity.db");
     let db = crate::open::of_a_backup(&path, MINUTE)?;
     let limit = |db: &Connection| db.limit(rusqlite::limits::Limit::SQLITE_LIMIT_LENGTH);
-    assert_eq!(limit(&db)?, 16 << 10);
+    assert_eq!(limit(&db)?, 4 << 10);
     crate::open::raise_length(&db)?;
     assert_eq!(limit(&db)?, 256 << 20);
     Ok(())

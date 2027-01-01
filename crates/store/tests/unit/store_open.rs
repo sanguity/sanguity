@@ -281,3 +281,53 @@ fn a_failed_open_closes_its_connections_before_it_lets_go() -> Done {
     fs::remove_dir_all(data)?;
     Ok(())
 }
+
+#[test]
+fn every_connection_has_a_cache_of_our_own_size_whatever_the_file_says() -> Done {
+    let data = scratch("cache")?;
+    drop(open(&data, Options::server(0, Version::FIRST))?);
+    let database = data.join(DATABASE);
+    Connection::open(&database)?.execute_batch("PRAGMA default_cache_size = 2147483647")?;
+    let size = |db: &Connection| -> Result<i64, rusqlite::Error> {
+        // read, so that the schema and with it the file's own wish is loaded
+        db.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(()))?;
+        db.pragma_query_value(None, "cache_size", |row| row.get(0))
+    };
+    let store = open(&data, Options::server(0, Version::FIRST))?;
+    assert_eq!(
+        store.read(|read| Ok::<_, StoreError>(size(read.db)?))?,
+        -2000
+    );
+    assert_eq!(size(&store.writer.take(store.wait)?.db)?, -2000);
+    assert_eq!(size(&store.copied()?.db)?, -(COPY_KEPT >> 10));
+    drop(store);
+    assert_eq!(size(&reading(&database)?)?, -2000);
+    assert_eq!(size(&quiet(&database, false)?)?, -2000);
+    assert_eq!(size(&of_a_backup(&database, LOOK_WAIT)?)?, -2000);
+    fs::remove_dir_all(data)?;
+    Ok(())
+}
+
+#[test]
+fn our_own_schema_is_read_in_under_a_third_of_what_a_backups_is_given() -> Done {
+    let data = scratch("steps")?;
+    drop(open(&data, Options::server(0, Version::FIRST))?);
+    let database = data.join(DATABASE);
+    // with the tables of statistics there
+    Connection::open(&database)?.execute_batch("ANALYZE")?;
+    let mut db = Connection::open(&database)?;
+    let steps = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let seen = Arc::clone(&steps);
+    db.progress_handler(
+        1,
+        Some(move || {
+            seen.fetch_add(1, Ordering::Relaxed);
+            false
+        }),
+    )?;
+    db.query_row("SELECT 1 FROM sqlite_master LIMIT 1", [], |_| Ok(()))?;
+    let taken = steps.load(Ordering::Relaxed);
+    assert!(taken * 3 <= SCHEMA_STEPS, "{taken}");
+    fs::remove_dir_all(data)?;
+    Ok(())
+}

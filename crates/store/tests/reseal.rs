@@ -1144,14 +1144,15 @@ fn a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on() ->
     }
     let data = full("no-room")?;
     let large = data.join("profiles/1/uploads/1/large");
+    // the rows are done before the files, so the database needs no room here
+    run_rows_only(&data)?;
+    // written after that run: files come in the folder's own order, and one it came to first would be done already
     write_stream::<StoreError>(&large, &ring(&[OLD])?, |to| {
         for _ in 0..8 {
             to.write(&[7; 1 << 20])?;
         }
         Ok(())
     })?;
-    // the rows are done before the files, so the database needs no room here
-    run_rows_only(&data)?;
     let was = fs::read(&large)?;
     let status = Command::new("sh")
         .args(["-c", r#"trap "" XFSZ; ulimit -f 8192; exec "$0" "$@""#])
@@ -1278,5 +1279,26 @@ fn a_set_aside_text_that_is_no_list_and_holds_a_sealed_value_is_left() -> Done {
         mark(&database(&data)?, "cycle_owed_unread")?,
         Value::Text(text)
     );
+    Ok(())
+}
+
+#[test]
+fn a_note_or_a_removed_row_longer_than_is_read_is_left_as_it_is() -> Done {
+    let data = full("too-long")?;
+    let db = database(&data)?;
+    let value = seal_field(&key(OLD), "made-up aside")?;
+    let note = format!("[\"{value}\"{}]", " ".repeat(1 << 20));
+    set_mark(&db, "cycle_owed_unread", &note)?;
+    let row = first(&db, "sync_removed")?;
+    let inner = seal_field(&key(OLD), "made-up inside")?;
+    let long = format!("{{\"body\": \"{inner}\"{}}}", " ".repeat(16 << 20));
+    let stored = seal_field(&key(NEW), &long)?;
+    set(&db, "sync_removed", "row", row, &stored)?;
+    drop(db);
+    let done = run(&open(&data)?)?;
+    assert_eq!(done.left, 2);
+    let db = database(&data)?;
+    assert_eq!(mark(&db, "cycle_owed_unread")?, Value::Text(note));
+    assert_eq!(get(&db, "sync_removed", "row", row)?, Value::Text(stored));
     Ok(())
 }

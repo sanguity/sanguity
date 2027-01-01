@@ -4,6 +4,7 @@ mod backup;
 mod common;
 #[path = "backup/forge.rs"]
 mod forge;
+mod utf16;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -35,6 +36,7 @@ use backup::{
 };
 use common::{Done, Made, Python, snapshot};
 use forge::{DB, bytes_of, database, other, rewritten, set};
+use pycompat::json::Value;
 
 const WATCH: &str = "watch-restored-20261115-120000";
 const ASIDE: &str = "before-restore-20261115-120000";
@@ -1271,6 +1273,13 @@ fn what_a_restore_still_owes_comes_back_and_can_be_asked() -> Done {
             Noted::Unread,
             Noted::Unread,
         ),
+        // a list of more values than are read
+        (
+            "long",
+            a_mark("cycle_owed", &sealed(&ones(1_300_001))?),
+            Noted::Nothing,
+            Noted::Unread,
+        ),
         (
             "lost",
             a_mark("cycle_owed", &lost()?),
@@ -1380,5 +1389,277 @@ fn todays_value_and_a_file_under_one_lost_key_are_refused() -> Done {
     db.execute_batch(&a_mark("oidc.secret", &lost()?))?;
     drop(db);
     assert_eq!(refused(&root, &path)?, RestoreError::TodaysRows);
+    Ok(())
+}
+
+/// Why a start and a resealing of the folder under `root` are refused; none where they aren't
+fn unstarted(root: &Path) -> Option<String> {
+    started(root).err().map(|error| error.to_string())
+}
+
+fn other_key() -> Option<String> {
+    Some(StoreError::from(Refusal::OtherKey).to_string())
+}
+
+#[test]
+fn files_named_as_a_folder_being_deleted_are_counted_by_all() -> Done {
+    let names = [
+        "profiles/1/imported/3/documents/.deleting-one",
+        "profiles/1/imported/3/documents/.deleting-two",
+    ];
+    let root = new_machine("restore_deleting_files")?;
+    let path = with_lost_files(&root, &names)?;
+    assert!(!checked(&root, &path)?.is_empty());
+    assert_eq!(refused(&root, &path)?, wrong(Problem::OtherKey));
+    let root = unpacked("restore_deleting_files_today", "full")?;
+    let folder = root.join("data/profiles/1/imported/3/documents");
+    fs::create_dir_all(&folder)?;
+    let theirs = seal(other()?.current(), b"made up")?;
+    for name in [".deleting-one", ".deleting-two"] {
+        fs::write(folder.join(name), &theirs)?;
+    }
+    assert_eq!(unstarted(&root), other_key());
+    Ok(())
+}
+
+#[test]
+fn todays_line_and_a_file_under_one_lost_key_are_refused() -> Done {
+    let root = unpacked("restore_lost_line", "full")?;
+    let path = with_lost_files(&root, &["profiles/1/imported/3/documents/one"])?;
+    let db = Connection::open(root.join("data").join(DB))?;
+    db.execute_batch(&format!(
+        "INSERT INTO activity(at, actor, action, detail) VALUES(0, 'made up', 'made.up', '{}')",
+        lost()?
+    ))?;
+    drop(db);
+    assert!(!checked(&root, &path)?.is_empty());
+    assert_eq!(refused(&root, &path)?, RestoreError::TodaysRows);
+    Ok(())
+}
+
+#[test]
+fn a_row_and_a_note_of_todays_under_one_lost_key_stop_its_start() -> Done {
+    let root = unpacked("restore_lost_two_start", "full")?;
+    let db = Connection::open(root.join("data").join(DB))?;
+    db.execute_batch(&(one_event(&["body"], &lost()?) + &a_mark("cycle_owed", &lost()?)))?;
+    drop(db);
+    assert_eq!(unstarted(&root), other_key());
+    Ok(())
+}
+
+/// `count` activity lines, each under a key of its own that nobody has
+fn lines_under_lost_keys(count: u8) -> Made<String> {
+    let mut sql = String::new();
+    for number in 0..count {
+        let key = DataKey::from_bytes([100 + number; 32]);
+        let value = seal_field(&key, "made up")?;
+        sql.push_str(&format!(
+            "INSERT INTO activity(at, actor, action, detail) VALUES(0, 'made up', 'made.up', '{value}');"
+        ));
+    }
+    Ok(sql)
+}
+
+#[test]
+fn more_than_100_lost_keys_are_refused_by_all() -> Done {
+    let sql = lines_under_lost_keys(100)?;
+    let root = new_machine("restore_100_keys")?;
+    let path = with_sql(&root, &sql)?;
+    assert_eq!(checked(&root, &path)?, Vec::new());
+    let _done = restored(&root, &path, &keys(&root)?)?;
+    assert_eq!(started(&root)?, 100);
+
+    let sql = lines_under_lost_keys(101)?;
+    let root = new_machine("restore_101_keys")?;
+    let path = with_sql(&root, &sql)?;
+    assert_eq!(refused(&root, &path)?, wrong(Problem::OtherKey));
+    let root = unpacked("restore_101_keys_today", "full")?;
+    let path = with_sql(&root, &sql)?;
+    assert_eq!(checked(&root, &path)?, [Problem::OtherKey]);
+    let db = Connection::open(root.join("data").join(DB))?;
+    db.execute_batch(&sql)?;
+    drop(db);
+    assert_eq!(unstarted(&root), other_key());
+    Ok(())
+}
+
+/// A list of `count` ones
+fn ones(count: usize) -> String {
+    format!("[{}]", vec!["1"; count].join(","))
+}
+
+/// What is longer than any list or value is read at
+const TOO_LONG: usize = (16 << 20) + 1;
+
+/// A note set aside of `bytes` bytes, as a list
+fn note_of(name: &str, bytes: usize) -> String {
+    let spaces = bytes - 2;
+    format!(
+        "INSERT OR REPLACE INTO meta(k, v) VALUES('{name}', '[' || printf('%.*c', {spaces}, ' ') || ']');"
+    )
+}
+
+#[test]
+fn a_set_aside_note_over_1_mib_is_refused() -> Done {
+    for name in [
+        "cycle_refused_unread",
+        "cycle_owed_unread",
+        "cycle_restored_unread",
+    ] {
+        let root = new_machine(&format!("restore_{name}"))?;
+        let path = with_sql(&root, &note_of(name, 1 << 20))?;
+        assert_eq!(checked(&root, &path)?, Vec::new(), "{name}");
+        let path = with_sql(&root, &note_of(name, (1 << 20) + 1))?;
+        assert_eq!(refused(&root, &path)?, wrong(Problem::TooLong), "{name}");
+        let root = unpacked(&format!("restore_{name}_today"), "full")?;
+        let path = with_sql(&root, &note_of(name, (1 << 20) + 1))?;
+        assert_eq!(checked(&root, &path)?, [Problem::TooLong], "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_list_longer_than_is_read_is_refused() -> Done {
+    let spaces = format!("[{}]", " ".repeat(TOO_LONG));
+    for (name, list) in [("bytes", spaces), ("values", ones(1_300_001))] {
+        let root = new_machine(&format!("restore_long_manifest_{name}"))?;
+        let sql = format!("UPDATE uploads SET manifest = '{list}';");
+        let refused = refused(&root, &with_sql(&root, &sql)?)?;
+        let upload = Problem::Misnamed(vec![Misnamed::Upload]);
+        assert_eq!(refused, wrong(upload), "{name}");
+        let root = new_machine(&format!("restore_long_deleted_{name}"))?;
+        let sql = a_mark("watch_deleted", &list);
+        let refused = self::refused(&root, &with_sql(&root, &sql)?)?;
+        assert_eq!(refused, wrong(Problem::TooLong), "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn row_counts_longer_than_are_read_cannot_be_read() -> Done {
+    let root = unpacked("restore_long_counts", "full")?;
+    let each: Vec<String> = (0..1_300_001).map(|n| format!("\"{n}\": 1")).collect();
+    let text = format!("{{{}}}", each.join(", "));
+    let sealed = seal_field(keys(&root)?.current(), &text)?;
+    let path = rewritten(&root, |_, said| {
+        set(said, "counts", Some(Value::Str(sealed.clone())))
+    })?;
+    assert_eq!(checked(&root, &path)?, [Problem::CountsUnreadable]);
+    Ok(())
+}
+
+#[test]
+fn a_watch_file_too_long_to_be_looked_up_is_taken_out() -> Done {
+    let sql = format!(
+        "UPDATE profiles SET watch_file = '{}' WHERE id = 1;",
+        "/a".repeat(2049)
+    );
+    let root = new_machine("restore_long_path")?;
+    let path = with_sql(&root, &sql)?;
+    let (_, done) = restored(&root, &path, &keys(&root)?)?;
+    assert_eq!(done.facts.watch_removed, [1]);
+    let db = Connection::open(root.join("data").join(DB))?;
+    let file: Option<String> =
+        db.query_row("SELECT watch_file FROM profiles WHERE id = 1", [], |row| {
+            row.get(0)
+        })?;
+    assert_eq!(file, None);
+    // today's having it for the same person makes it no better
+    let root = unpacked("restore_long_path_today", "full")?;
+    let path = with_sql(&root, &sql)?;
+    Connection::open(root.join("data").join(DB))?.execute_batch(&sql)?;
+    let (_, done) = restored(&root, &path, &keys(&root)?)?;
+    assert_eq!(done.facts.watch_removed, [1]);
+    Ok(())
+}
+
+#[test]
+fn todays_list_of_slots_longer_than_is_read_stops_the_restore() -> Done {
+    let root = unpacked("restore_long_deleted_today", "full")?;
+    let path = with_sql(&root, "")?;
+    let sql = a_mark("watch_deleted", &ones(1_300_001));
+    Connection::open(root.join("data").join(DB))?.execute_batch(&sql)?;
+    let wanted = StoreError::Body {
+        table: "meta",
+        column: "v",
+    };
+    assert_eq!(refused(&root, &path)?, RestoreError::Store(wanted));
+    Ok(())
+}
+
+/// The tables of statistics in the database at `path`
+fn statistics(path: &Path) -> Made<i64> {
+    let db = Connection::open(path)?;
+    let sql = "SELECT COUNT(*) FROM sqlite_master WHERE name GLOB 'sqlite_stat*'";
+    Ok(db.query_row(sql, [], |row| row.get(0))?)
+}
+
+/// Statistics as SQLite itself gathers them
+const ANALYZED: &str = "ANALYZE;";
+
+#[test]
+fn a_restored_database_has_no_statistics() -> Done {
+    for (over, root) in [
+        ("new", new_machine("restore_statistics_new")?),
+        ("today", unpacked("restore_statistics_today", "full")?),
+    ] {
+        let path = with_sql(&root, ANALYZED)?;
+        assert_eq!(checked(&root, &path)?, Vec::new(), "{over}");
+        let _done = restored(&root, &path, &keys(&root)?)?;
+        assert_eq!(statistics(&root.join("data").join(DB))?, 0, "{over}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_start_drops_the_statistics_it_finds() -> Done {
+    let root = unpacked("restore_statistics_start", "full")?;
+    let database = root.join("data").join(DB);
+    Connection::open(&database)?.execute_batch(ANALYZED)?;
+    assert_eq!(statistics(&database)?, 2);
+    started(&root)?;
+    assert_eq!(statistics(&database)?, 0);
+    Ok(())
+}
+
+#[test]
+fn a_backup_in_another_encoding_is_refused() -> Done {
+    for (over, root) in [
+        ("new", new_machine("restore_utf16_new")?),
+        ("today", unpacked("restore_utf16_today", "full")?),
+    ] {
+        let path = rewritten(&root, |files, said| {
+            let inside = root.join("inside.db");
+            fs::write(&inside, bytes_of(files, DB)?.as_slice())?;
+            utf16::in_utf16(&inside)?;
+            *bytes_of(files, DB)? = fs::read(&inside)?;
+            set(said, "counts", None)
+        })?;
+        assert_eq!(
+            refused(&root, &path)?,
+            wrong(Problem::OtherEncoding),
+            "{over}"
+        );
+        if over == "today" {
+            assert_eq!(checked(&root, &path)?, [Problem::OtherEncoding]);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn todays_database_in_another_encoding_stops_the_restore() -> Done {
+    let root = unpacked("restore_over_utf16", "full")?;
+    let path = with_sql(&root, "")?;
+    utf16::in_utf16(&root.join("data").join(DB))?;
+    // but for the folder's own time, as the restore makes its folder beside and takes it away again
+    let held = || -> Made<_> {
+        let mut held = snapshot(&root.join("data"))?;
+        held.remove("");
+        Ok(held)
+    };
+    let before = held()?;
+    assert_eq!(refused(&root, &path)?, RestoreError::TodaysEncoding);
+    assert!(held()? == before);
     Ok(())
 }
