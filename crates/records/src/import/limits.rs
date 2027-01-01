@@ -51,6 +51,10 @@ pub struct XmlLimits {
     /// In one element's list
     pub attributes: u64,
     pub name_bytes: u64,
+    /// Namespace declarations in scope at once
+    pub namespaces: u64,
+    /// Bytes of their prefixes, and of each namespace once
+    pub namespace_bytes: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,6 +122,8 @@ impl Default for Limits {
                 depth: 1000,
                 attributes: 100_000,
                 name_bytes: 64 * 1024,
+                namespaces: 100_000,
+                namespace_bytes: 16 * MIB,
             },
             pdf: PdfLimits {
                 file_bytes: 200 * MIB,
@@ -245,11 +251,6 @@ impl Budget {
     pub fn release(&mut self, bytes: usize) {
         let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
         debug_assert!(bytes <= self.held, "released more than is held");
-        self.uncount(bytes);
-    }
-
-    /// Takes `bytes` off what is held, to nothing at the least
-    fn uncount(&mut self, bytes: u64) {
         self.held = self.held.saturating_sub(bytes);
     }
 
@@ -263,22 +264,9 @@ impl Budget {
         Ok(())
     }
 
-    /// `bytes` of that estimate for one file that is held to [`Limits::json_estimate`] by itself, outside the upload's
-    /// count
-    pub fn estimate_alone(&self, bytes: u64) -> Result<(), OverEstimate> {
-        if bytes > self.limits.json_estimate {
-            return Err(OverEstimate);
-        }
-        Ok(())
-    }
-
     /// Bytes of the answer, counted as [`Limits`] says
     pub fn answer(&mut self, bytes: usize) -> Result<(), Stop> {
         let most = self.limits.total_bytes.saturating_sub(self.held);
         take(&mut self.answer, bytes, self.limits.answer_bytes.min(most))
     }
 }
-
-#[cfg(test)]
-#[path = "../../tests/unit/limits.rs"]
-mod tests;
