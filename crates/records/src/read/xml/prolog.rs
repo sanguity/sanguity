@@ -1,5 +1,7 @@
 //! What stands before and after the document's element: its tokens, and the order a DOCTYPE's parts come in
 
+use std::collections::HashSet;
+
 use super::Expat;
 use super::scan::{Cursor, Halt, is_space, normalize};
 use super::source::Tail;
@@ -37,7 +39,7 @@ pub(super) enum Token<'a> {
 pub(super) fn token(
     s: &str,
     tail: Option<Tail>,
-    _as_written: bool,
+    as_written: bool,
 ) -> Result<(Token<'_>, usize), Halt> {
     let end = matches!(tail, Some(Tail::Eof | Tail::Cut));
     let partial = tail == Some(Tail::PartialChar);
@@ -70,7 +72,7 @@ pub(super) fn token(
         '<' => match c.need()? {
             '?' => {
                 c.at += 1;
-                if c.instruction(false)? {
+                if c.instruction(as_written)? {
                     Token::Declaration
                 } else {
                     Token::Instruction
@@ -80,7 +82,9 @@ pub(super) fn token(
                 c.at += 1;
                 declaration(&mut c)?
             }
-            next if is_name_start(next) => return Ok((Token::Element, 0)),
+            next if is_name_start(next) || (as_written && next == ':') => {
+                return Ok((Token::Element, 0));
+            }
             _ => return Err(Halt::Bad(c.at)),
         },
         ' ' | '\t' | '\r' | '\n' => {
@@ -148,11 +152,11 @@ pub(super) fn token(
             Token::Pound(word)
         }
         _ if is_name(first) || first == ':' => {
-            let mut name = is_name_start(first);
+            let mut name = is_name_start(first) || (as_written && first == ':');
             let mut colon = first == ':';
             while let Some(next) = c.peek().filter(|&n| is_name(n) || n == ':') {
                 c.bump(next);
-                if next != ':' {
+                if next != ':' || as_written {
                     continue;
                 }
                 // a name has one colon, with a name's character after it
@@ -287,7 +291,47 @@ pub(super) enum Step {
     OddName,
 }
 
+/// What a DOCTYPE declares of one element's attributes that changes what they say
+struct Watched {
+    element: &'static str,
+    /// The attributes declared so far: only the first declaration of one counts
+    seen: HashSet<String>,
+    /// The memory for their names
+    held: usize,
+    /// In an `<!ATTLIST` of the element
+    here: bool,
+    /// The attribute being declared counts: it is `type`, or another
+    first: Option<bool>,
+    changes: bool,
+}
+
+impl Watched {
+    /// A token of a declaration, taken where `from` stood
+    fn note(&mut self, from: At, token: Token<'_>) {
+        match (from, token) {
+            (At::List, Token::Name(name)) => self.here = name == self.element,
+            (At::Attribute, Token::Name(name)) => {
+                let first = self.here && !self.seen.contains(name);
+                self.first = first.then_some(name == "type");
+                if first {
+                    self.held += name.len() + 2 * size_of::<String>();
+                    self.seen.insert(name.to_owned());
+                }
+            }
+            // another type than CDATA has spaces taken from its values
+            (At::Type, token) => {
+                self.changes |= self.first == Some(true) && token != Token::Name("CDATA");
+            }
+            (At::Default, Token::Pound("FIXED")) | (At::Default, Token::Literal(_)) => {
+                self.changes |= self.first.is_some();
+            }
+            _ => {}
+        }
+    }
+}
+
 pub(super) struct Order {
+    watched: Option<Box<Watched>>,
     at: At,
     /// For each group open in an element's content, what parts its members
     groups: Vec<Option<char>>,
@@ -296,6 +340,7 @@ pub(super) struct Order {
 impl Order {
     pub(super) fn new() -> Order {
         Order {
+            watched: None,
             at: At::Start,
             groups: Vec::new(),
         }
@@ -303,14 +348,24 @@ impl Order {
 
     pub(super) fn held(&self) -> usize {
         self.groups.capacity() * size_of::<Option<char>>()
+            + self.watched.as_ref().map_or(0, |w| w.held)
     }
 
     /// Notes what is declared of the attributes of `element`
-    pub(super) fn watch(&mut self, _element: &'static str) {}
+    pub(super) fn watch(&mut self, element: &'static str) {
+        self.watched = Some(Box::new(Watched {
+            element,
+            seen: HashSet::new(),
+            held: 0,
+            here: false,
+            first: None,
+            changes: false,
+        }));
+    }
 
     /// Whether the watched element's attributes are declared to say other than what is written
     pub(super) fn changes(&self) -> bool {
-        false
+        self.watched.as_ref().is_some_and(|w| w.changes)
     }
 
     pub(super) fn at_start(&self) -> bool {
@@ -373,6 +428,7 @@ impl Order {
             self.at = Named;
             return Ok(Step::OddName);
         }
+        let from = self.at;
         self.at = match (self.at, token) {
             (Start | Prolog, Open("DOCTYPE")) => Doctype,
             (Doctype, Name(_)) => Named,
@@ -477,6 +533,9 @@ impl Order {
             (AfterPublicId | Close, Punct('>')) => Subset,
             _ => return syntax,
         };
+        if let Some(watched) = &mut self.watched {
+            watched.note(from, token);
+        }
         Ok(Step::On)
     }
 }

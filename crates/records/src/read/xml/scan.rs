@@ -139,7 +139,16 @@ impl<'a> Cursor<'a> {
 
     /// A name where there are no namespaces: a colon is a letter like any other. Where it ends
     pub(super) fn written_name(&mut self) -> Result<usize, Halt> {
-        Ok(self.at)
+        if !self.eat(':')? {
+            self.name_start()?;
+        }
+        loop {
+            self.name_rest();
+            if self.need()? != ':' {
+                return Ok(self.at);
+            }
+            self.bump(':');
+        }
     }
 
     /// From after `<!--` to after `-->`
@@ -156,9 +165,13 @@ impl<'a> Cursor<'a> {
     }
 
     /// From after `<?`: whether it is the XML declaration's name
-    pub(super) fn instruction(&mut self, _as_written: bool) -> Result<bool, Halt> {
+    pub(super) fn instruction(&mut self, as_written: bool) -> Result<bool, Halt> {
         let from = self.at;
-        self.plain_name()?;
+        if as_written {
+            self.written_name()?;
+        } else {
+            self.plain_name()?;
+        }
         let target = self.s.get(from..self.at).unwrap_or_default();
         let declaration = target == "xml";
         let c = self.need()?;

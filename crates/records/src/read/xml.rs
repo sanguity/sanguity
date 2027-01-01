@@ -27,6 +27,8 @@ pub use tree::{Cost, Element, Tree, tree, understood};
 pub const MAX_TOKEN: usize = 32 * 1024 * 1024;
 /// Text the parser converts comes in pieces of at most this many bytes
 const CONVERTED: usize = 1024;
+/// Without namespaces, a run of text longer than this is given in parts
+const PART: usize = 64 * 1024;
 const XML_NS: &str = "http://www.w3.org/XML/1998/namespace";
 const XMLNS_NS: &str = "http://www.w3.org/2000/xmlns/";
 
@@ -368,6 +370,10 @@ pub struct Reader<R: io::Read> {
     /// The bytes of the names in `open`
     open_names: usize,
     names: Namespaces,
+    /// Read without namespaces
+    as_written: bool,
+    /// The latest run of text was cut short
+    goes_on: bool,
     written: Vec<Written>,
     attrs: Vec<Attr>,
     store: String,
@@ -402,6 +408,8 @@ impl<R: io::Read> Reader<R> {
             open: Vec::new(),
             open_names: 0,
             names: Namespaces::default(),
+            as_written: false,
+            goes_on: false,
             written: Vec::new(),
             attrs: Vec::new(),
             store: String::new(),
@@ -418,30 +426,32 @@ impl<R: io::Read> Reader<R> {
     /// like: a long run of text comes in parts, and markup that is no element or text (a comment, an instruction, the
     /// marks of a CDATA section, each piece before the root) gives an empty text.
     #[must_use]
-    pub fn names_as_written(self) -> Self {
+    pub fn names_as_written(mut self) -> Self {
+        self.as_written = true;
         self
     }
 
     /// Notes what a DOCTYPE declares of the attributes of `element`, for [`Reader::attributes_declared`]
     #[must_use]
-    pub fn watching(self, _element: &'static str) -> Self {
+    pub fn watching(mut self, element: &'static str) -> Self {
+        self.order.watch(element);
         self
     }
 
     /// Whether the DOCTYPE gives the watched element's attributes values or types, so that they say other than what is
     /// written
     pub fn attributes_declared(&self) -> bool {
-        false
+        self.order.changes()
     }
 
     /// Whether the text just given is of a CDATA section
     pub fn in_cdata(&self) -> bool {
-        false
+        self.phase == Phase::Cdata
     }
 
     /// Whether the run of the text just given goes on with the next
     pub fn goes_on(&self) -> bool {
-        false
+        self.goes_on || !self.rest.is_empty()
     }
 
     /// The memory held for what has been read and not given up, in bytes: the text and bytes waiting, the element just
@@ -526,6 +536,8 @@ impl<R: io::Read> Reader<R> {
         if !self.rest.is_empty() {
             return Ok(Some(self.piece()));
         }
+        // only a run of text goes on
+        self.goes_on = false;
         loop {
             if self.phase == Phase::Done {
                 return Ok(None);
@@ -536,6 +548,7 @@ impl<R: io::Read> Reader<R> {
             self.begins = self.offset;
             let halt = match self.step() {
                 Ok(Some(ready)) => return Ok(Some(ready)),
+                Ok(None) if self.as_written => return Ok(Some(Ready::Text(0..0))),
                 Ok(None) => continue,
                 Err(Stop::Error(e)) => return Err(e),
                 Err(Stop::Halt(halt)) => halt,
@@ -660,7 +673,7 @@ impl<R: io::Read> Reader<R> {
                 return Err(Halt::Fail(Expat::Syntax, 0).into());
             }
         }
-        let (mut token, n) = prolog::token(s, self.source.tail, false)?;
+        let (mut token, n) = prolog::token(s, self.source.tail, self.as_written)?;
         // expat takes half a UTF-16 unit at the end into a token the end cuts off, which then spells no keyword
         let open_ended = matches!(
             token,
@@ -777,7 +790,7 @@ impl<R: io::Read> Reader<R> {
                 }
                 '?' => {
                     c.at += 1;
-                    if c.instruction(false)? {
+                    if c.instruction(self.as_written)? {
                         return Err(Halt::Fail(Expat::MisplacedDeclaration, 0).into());
                     }
                     let n = c.at;
@@ -854,7 +867,11 @@ impl<R: io::Read> Reader<R> {
             });
             let Some(found) = found else {
                 if self.source.tail.is_none() {
-                    return Err(Halt::More.into());
+                    // nothing in the rest ends a run, so the next part begins where this one stops
+                    self.goes_on = self.as_written && b.len() >= PART;
+                    if !self.goes_on {
+                        return Err(Halt::More.into());
+                    }
                 }
                 at = b.len();
                 break;
@@ -872,7 +889,13 @@ impl<R: io::Read> Reader<R> {
                     }
                     if matches!(rest, "]" | "]]") {
                         match self.source.tail {
-                            None => return Err(Halt::More.into()),
+                            None => {
+                                self.goes_on = self.as_written && at >= PART;
+                                if !self.goes_on {
+                                    return Err(Halt::More.into());
+                                }
+                                break;
+                            }
                             // at the file's end these are a piece of their own
                             Some(Tail::Eof | Tail::Cut) => {
                                 if at == 0 {
@@ -915,13 +938,17 @@ impl<R: io::Read> Reader<R> {
         let s = self.text.get(self.pos..).unwrap_or_default();
         let mut c = Cursor { s, at: 2 };
         // an end tag is only held against its start: its colons are not looked at
-        c.name_start()?;
-        loop {
-            c.name_rest();
-            if c.need()? != ':' {
-                break;
+        if self.as_written {
+            c.written_name()?;
+        } else {
+            c.name_start()?;
+            loop {
+                c.name_rest();
+                if c.need()? != ':' {
+                    break;
+                }
+                c.bump(':');
             }
-            c.bump(':');
         }
         let name = s.get(2..c.at).unwrap_or_default();
         c.spaces();
@@ -948,10 +975,18 @@ impl<R: io::Read> Reader<R> {
             ..
         } = self.rules;
         let long = |n: usize| u64::try_from(n).unwrap_or(u64::MAX) > name_bytes;
+        let as_written = self.as_written;
+        let name_of = |c: &mut Cursor| {
+            if as_written {
+                c.written_name().map(|end| (end, None))
+            } else {
+                c.name()
+            }
+        };
         let s = self.text.get(self.pos..).unwrap_or_default();
         let mut c = Cursor { s, at: 1 };
         self.written.clear();
-        let (name_end, colon) = c.name()?;
+        let (name_end, colon) = name_of(&mut c)?;
         if long(name_end - 1) {
             return Err(Stop::Error(XmlError::TooMany));
         }
@@ -973,7 +1008,7 @@ impl<R: io::Read> Reader<R> {
                 return Err(Halt::Bad(c.at).into());
             }
             let from = c.at;
-            let (end, colon) = c.name()?;
+            let (end, colon) = name_of(&mut c)?;
             if long(end - from) {
                 return Err(Stop::Error(XmlError::TooMany));
             }
@@ -1074,6 +1109,7 @@ impl<R: io::Read> Reader<R> {
             normalize(value, w.value.start, Some(0), &mut self.store)?;
             let to = self.store.len();
             let prefix = match w.colon {
+                _ if self.as_written => None,
                 None if name == "xmlns" => Some(""),
                 Some(_) => name.strip_prefix("xmlns:"),
                 None => None,

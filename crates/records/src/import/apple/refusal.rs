@@ -55,7 +55,13 @@ impl AppleRefusal {
             AppleRefusal::TooLong => "This export.xml holds a tag or a line far longer than Apple Health writes, so \
                                       it wasn't read."
                 .to_owned(),
-            AppleRefusal::TooLongToRewrite | AppleRefusal::AttributesDeclared => String::new(),
+            AppleRefusal::TooLongToRewrite => "export.xml holds a tag or a record far longer than Apple Health \
+                                               writes; it was left as it came."
+                .to_owned(),
+            AppleRefusal::AttributesDeclared => "This export.xml declares values or types for its records' \
+                                                 attributes, which Apple Health exports never do; it was left as \
+                                                 it came."
+                .to_owned(),
         }
     }
 
@@ -69,7 +75,8 @@ impl AppleRefusal {
             AppleRefusal::NotHealthData => "NotHealthData",
             AppleRefusal::TooDeep => "TooDeep",
             AppleRefusal::TooLong => "TooLong",
-            AppleRefusal::TooLongToRewrite | AppleRefusal::AttributesDeclared => "",
+            AppleRefusal::TooLongToRewrite => "TooLongToRewrite",
+            AppleRefusal::AttributesDeclared => "AttributesDeclared",
         }
     }
 }
