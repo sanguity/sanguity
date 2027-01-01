@@ -3943,6 +3943,91 @@ class Backups(unittest.TestCase):
                 finally:
                     con.close()
 
+    @contextlib.contextmanager
+    def stopped_folder(self, name, existed, moved=()):
+        """A data folder as a restore stopped part-way leaves it: a note and the folder today's data was moved to."""
+        folder = os.path.join(TMP, name)
+        aside = os.path.join(folder, "before-restore-20260102-030405")
+        os.makedirs(aside)
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db"),
+                                 WATCH_KEYS=os.path.join(folder + "-keys", "receiver-secrets.json")), \
+                mock.patch.multiple(backup, LOCK_FILE=os.path.join(folder, "app.lock")):
+            backup._note({"backup": "x", "aside": os.path.basename(aside), "existed": list(existed), "moved": list(moved)})
+            yield folder, aside
+
+    def test_21k_put_back_leaves_a_command_its_write_ahead_file(self):
+        """A restore stopped before it moved the database aside: a command beside the app that has the database open keeps
+        its write-ahead file, and what it saved, when the restore is put back or gives up."""
+        for label, undo in (("put back", lambda: backup.put_back(backup.unfinished())),
+                            ("gave up", lambda: backup._put_back(
+                                aside, [], ["sanguity.db"], "sanguity.db", "moving today's data aside", OSError(5, "x"),
+                                backup.unfinished()))):
+            with self.stopped_folder(f"wal-{label[:1]}", ["sanguity.db"]) as (folder, aside):
+                con = sqlite3.connect(config.DB_PATH, isolation_level=None)
+                con.execute("PRAGMA journal_mode=WAL")
+                con.execute("CREATE TABLE notes(v TEXT)")
+                con.execute("INSERT INTO notes VALUES('saved beside the restore')")
+                self.assertTrue(os.path.exists(config.DB_PATH + "-wal"), label)
+                undo()
+                self.assertTrue(os.path.exists(config.DB_PATH + "-wal"), label)
+                other = sqlite3.connect(config.DB_PATH)
+                self.assertEqual(other.execute("SELECT v FROM notes").fetchall(), [("saved beside the restore",)], label)
+                other.close()
+                con.close()
+
+    def test_21l_put_back_stopped_and_run_again_keeps_the_earlier_phone_data(self):
+        """Putting back a restore that had staged phone data, stopped and run again: an earlier restore's data for the
+        receiver, put in place again by the first run, is still there."""
+        class Killed(BaseException):
+            pass
+        with self.stopped_folder("staged-twice", []) as (folder, aside):
+            stage = os.path.join(os.path.dirname(config.WATCH_KEYS), backup.WATCH_STAGE)
+            for where, text in ((stage, "this restore's"), (stage + ".old", "an earlier restore's")):
+                os.makedirs(where)
+                with open(os.path.join(where, "restore.json"), "w") as f:
+                    f.write(text)
+            backup._note(backup.unfinished(), staged=True)
+            with mock.patch("glob.glob", side_effect=Killed), self.assertRaises(Killed):   # (asked right after that step)
+                backup.put_back(backup.unfinished())
+            with open(os.path.join(stage, "restore.json")) as f:
+                self.assertEqual(f.read(), "an earlier restore's")
+            backup.put_back(backup.unfinished())
+            with open(os.path.join(stage, "restore.json")) as f:
+                self.assertEqual(f.read(), "an earlier restore's")
+
+    def test_21m_put_back_takes_away_the_server_files_a_restore_wrote(self):
+        """A restore into an empty folder stopped after it wrote the server's own files (settings, certificate, key):
+        putting it back takes them away, so the folder is empty again."""
+        from server import server_settings as ss
+        tls = os.path.join(DATA, "tls")
+        os.makedirs(tls, exist_ok=True)
+        for n in ("cert.pem", "key.pem"):
+            with open(os.path.join(tls, n), "w") as f:
+                f.write("a fictional " + n)
+        with open(ss.path(), "rb") as f:
+            was = f.read()
+        with open(ss.path(), "w") as f:
+            json.dump({"good": {"HTTPS_CERT": "tls/cert.pem", "HTTPS_KEY": "tls/key.pem"}}, f)
+        try:
+            path = backup.create(os.path.join(TMP, "backups-21m"))
+        finally:
+            with open(ss.path(), "wb") as f:
+                f.write(was)
+            shutil.rmtree(tls)
+        self.assertTrue({"server/tls/cert.pem", "server/tls/key.pem"} <= set(backup.verify(path)["files"]))
+        folder = os.path.join(TMP, "killed-server-files")
+        os.makedirs(folder)
+
+        class Killed(BaseException):
+            pass
+        with mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")), \
+                mock.patch.multiple(backup, LOCK_FILE=os.path.join(folder, "app.lock")):
+            with mock.patch.object(dbm, "init", side_effect=Killed), self.assertRaises(Killed):
+                backup.restore(path)
+            self.assertTrue(os.path.isfile(os.path.join(folder, "tls", "key.pem")))
+            backup.put_back(backup.unfinished())
+            self.assertEqual(set(os.listdir(folder)) - {"app.lock"}, set())
+
     def test_21e_a_restore_killed_at_any_step(self):
         """A restore ended by a power cut or a kill, at each of its steps: nothing starts on what is left (it began as a new
         install, and the folder with today's data was deleted 30 days on), the words name the folder and both ways on, the
