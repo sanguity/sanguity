@@ -2,18 +2,10 @@
 //! those few are kept, however many rows there are.
 
 use crate::import::Warning;
+pub use crate::labs::row::Kept;
 
 /// How many places a sentence names
 pub(super) const SHOW: usize = 5;
-
-/// What of a row was kept as written, or is to be looked at
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Kept {
-    Value,
-    Range,
-    Text,
-    Comma,
-}
 
 /// How often something happened, and the first places it did
 #[derive(Default)]

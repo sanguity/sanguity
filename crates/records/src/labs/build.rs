@@ -15,10 +15,8 @@ use pycompat::text::{first, join_words, lower, strip};
 
 use super::names::LabNames;
 use super::number::Number;
-use super::row::LabResult;
+use super::row::{LabResult, block, heap};
 use crate::import::check::is_time;
-use crate::import::csv::header::block;
-use crate::import::csv::parse::heap;
 use crate::import::limits::{DAY_BYTES, SERIES_BYTES};
 use crate::import::{Budget, Node, RESULT_BYTES, Refusal, Stop};
 use crate::keys::names::unit_plain;

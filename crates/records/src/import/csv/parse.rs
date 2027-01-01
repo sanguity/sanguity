@@ -13,7 +13,7 @@ use pycompat::re::{Flags, ReError, Regex};
 use pycompat::text::{first, is_space, strip};
 
 use super::commas::{Commas, Split, map_bytes};
-use super::header::{self, Again, Fields, Named, Table, block, spreadsheets, table};
+use super::header::{self, Again, Fields, Named, Table, spreadsheets, table};
 use super::text::read_text;
 use super::warnings::{Kept, SHOW, Warnings};
 use super::{detect, refusal};
@@ -28,8 +28,8 @@ use crate::labs::build::{build, dedupe};
 use crate::labs::dates::{DayMonth, Order, Reads, either_way, read_dates};
 use crate::labs::number::{DecimalComma, grouped};
 use crate::labs::row::{
-    LabResult, RowIn, SkipWhy, cell_said, printed_numbers, quoted_decimal_commas, read_row,
-    writes_decimal_commas,
+    LabResult, RowIn, SkipWhy, block, cell_said, heap, printed_numbers, quoted_decimal_commas,
+    read_row, writes_decimal_commas,
 };
 
 pub const IMPORTER: Importer = Importer {
@@ -152,33 +152,6 @@ impl Gathered {
         self.results.push(r);
         Ok(())
     }
-}
-
-/// What a result's texts take beside it
-pub(crate) fn heap(r: &LabResult) -> usize {
-    let texts = [
-        &r.t,
-        &r.test,
-        &r.reported,
-        &r.unit,
-        &r.range,
-        &r.flag,
-        &r.kept,
-        &r.panel,
-        &r.lab,
-        &r.loinc,
-    ];
-    let unread = r.unread.iter().map(|(_, said)| block(said.capacity()));
-    texts
-        .iter()
-        .map(|t| block(t.capacity()))
-        .chain(unread)
-        .fold(
-            r.unread
-                .capacity()
-                .saturating_mul(size_of::<(Kept, String)>()),
-            usize::saturating_add,
-        )
 }
 
 /// The columns chosen for a file, whether no other column of it is read, and the fields that count as chosen
