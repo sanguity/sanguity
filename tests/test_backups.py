@@ -1486,6 +1486,298 @@ class Backups(unittest.TestCase):
             finally:
                 db.close()
 
+    @staticmethod
+    @contextlib.contextmanager
+    def lacking(index):
+        """What's written inside the block has no entry in index afterwards: the index is taken out of the schema for the
+        block, and put back as it was (a made-up fault of the database). Connections are opened inside and after it."""
+        from server import config
+
+        def schema(sql, args=()):
+            con = sqlite3.connect(config.DB_PATH, isolation_level=None)
+            try:
+                con.execute("PRAGMA writable_schema=ON")
+                return con.execute(sql, args).fetchone()
+            finally:
+                con.close()
+        row = schema("SELECT type, name, tbl_name, rootpage, sql FROM sqlite_master WHERE name=?", (index,))
+        schema("DELETE FROM sqlite_master WHERE name=?", (index,))
+        try:
+            yield
+        finally:
+            schema("INSERT INTO sqlite_master VALUES(?, ?, ?, ?, ?)", row)
+
+    def test_11e_a_profile_an_index_lacks_keeps_its_folder(self):
+        """The start's sweep of profiles/ reads the profiles' own table: a profile an index of it lacks keeps its folder,
+        and one moved aside is put back. While that table isn't sound no folder is removed, and one log line says so."""
+        folder, here = self.elsewhere("profiles-index")
+        with here:
+            dbm.init()
+            db = dbm.connect()
+            try:
+                first = prof.create_profile(db, "First (fictional)")
+                gone = prof.create_profile(db, "Gone (fictional)")
+                prof.delete_profile(db, gone)
+            finally:
+                db.close()
+            with self.lacking("profiles_uid"):
+                db = dbm.connect()
+                try:
+                    second = prof.create_profile(db, "Second (fictional)")
+                finally:
+                    db.close()
+            kept = os.path.join(prof.profile_dir(second), "uploads", "4", "visit.pdf")
+            self.put(kept, b"a fictional visit note")
+            late = os.path.join(prof.profile_dir(gone), "late")
+            self.put(late, b"written after the deletion")
+            db = dbm.connect()
+            try:
+                self.assertEqual([r[0] for r in db.execute("SELECT id FROM profiles")], [first], "the index lacks one")
+                with self.assertLogs("sanguity.profiles", "ERROR") as logged:
+                    removed = prof.sweep(db)
+                    self.assertTrue(os.path.isfile(kept), "the folder of a profile the index lacks")
+                self.assertEqual((removed, len(logged.records)), (0, 1), logged.output)
+                self.assertTrue(os.path.isfile(late), "none is removed while the table isn't sound")
+                os.replace(prof.profile_dir(second), os.path.join(folder, "profiles", f".deleting-{second}"))
+                self.assertEqual(prof.sweep(db), 0)
+                self.assertTrue(os.path.isfile(kept), "put back")
+                db.execute("REINDEX profiles")
+                self.assertEqual(prof.sweep(db), 1, "sound again: the deleted profile's folder goes")
+                self.assertTrue(os.path.isfile(kept))
+                self.assertFalse(os.path.exists(late))
+            finally:
+                db.close()
+
+    def test_11f_files_stay_where_an_index_lacks_the_row_that_holds_them(self):
+        """An export's folder in imported/, and an upload's, stay while a table that says who holds them isn't sound: an
+        index lacks the import, the document or the job."""
+        def an_import(db, pid):
+            return db.execute("INSERT INTO imports(profile_id, at, origin, format) VALUES(?, 0, 'dataset', 'made-up')",
+                              (pid,)).lastrowid
+
+        def a_document(db, pid, path):
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES('made-up', ?, ?, 'pdf')",
+                       (pid, crypto.enc(os.path.realpath(path))))
+
+        def an_upload(db, pid):
+            up = db.execute("INSERT INTO uploads(profile_id, created, state) VALUES(?, 0, 'ready')", (pid,)).lastrowid
+            path = os.path.join(uploads.folder(pid, up), "visit.pdf")
+            self.put(path, b"a fictional visit note")
+            return up, path
+
+        def an_export(db, pid, iid):
+            path = os.path.join(prof.imported_dir(pid, iid), "visit.pdf")
+            self.put(path, b"a fictional visit note")
+            return path
+
+        def held_by_an_import(db, pid):
+            return an_export(db, pid, an_import(db, pid))
+
+        def held_by_a_document(db, pid):
+            path = an_export(db, pid, 7)
+            a_document(db, pid, path)
+            return path
+
+        def upload_held_by_a_document(db, pid):
+            path = an_upload(db, pid)[1]
+            a_document(db, pid, path)
+            return path
+
+        def upload_held_by_a_job(db, pid):
+            up, path = an_upload(db, pid)
+            db.execute("INSERT INTO jobs(profile_id, upload_id, state, import_id, created) VALUES(?, ?, 'done', ?, 0)",
+                       (pid, up, an_import(db, pid)))
+            return path
+
+        for index, make, sweep in (("imports_profile", held_by_an_import, prof.sweep_imported),
+                                   ("documents_profile", held_by_a_document, prof.sweep_imported),
+                                   ("documents_profile", upload_held_by_a_document, uploads.cleanup),
+                                   ("jobs_upload", upload_held_by_a_job, uploads.cleanup)):
+            with self.subTest(index=index, held=make.__name__):
+                folder, here = self.elsewhere(f"lacking-{make.__name__}")
+                with here:
+                    dbm.init()
+                    db = dbm.connect()
+                    try:
+                        pid = prof.create_profile(db, "Made up (fictional)")
+                    finally:
+                        db.close()
+                    with self.lacking(index):
+                        db = dbm.connect()
+                        try:
+                            path = make(db, pid)
+                        finally:
+                            db.close()
+                    db = dbm.connect()
+                    try:
+                        prof.check_folders(db)   # (a start's first step)
+                        with self.assertLogs("sanguity.profiles", "ERROR"):
+                            sweep(db)
+                            self.assertTrue(os.path.isfile(path), "still there")
+                    finally:
+                        db.close()
+
+    @staticmethod
+    def shorten(table):
+        """The one row of a table is no longer counted by its page, so reads give none, with no error (a made-up fault of
+        the database). No connection is open meanwhile."""
+        from server import config
+        con = sqlite3.connect(config.DB_PATH, isolation_level=None)
+        try:
+            con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            root = con.execute("SELECT rootpage FROM sqlite_master WHERE name=?", (table,)).fetchone()[0]
+            size = con.execute("PRAGMA page_size").fetchone()[0]
+        finally:
+            con.close()
+        with open(config.DB_PATH, "r+b") as f:
+            f.seek((root - 1) * size)
+            head = f.read(5)
+            assert head[0] == 13 and head[3:5] == b"\0\1", head   # a table's leaf page with one cell
+            f.seek((root - 1) * size + 3)
+            f.write(b"\0\0")
+
+    def test_11g_files_stay_where_a_damaged_table_no_longer_gives_their_row(self):
+        """An upload's folder, a journal photo and an insurance card's photo stay while the table that names them isn't
+        sound, though reading it gives no error."""
+        from server import insurance, journal_photos
+
+        def upload(db, pid):
+            up = db.execute("INSERT INTO uploads(profile_id, created, state, put_back) VALUES(?, 0, 'ready', 1)", (pid,)).lastrowid
+            return os.path.join(uploads.folder(pid, up), "visit.pdf")
+
+        def photo(db, pid):
+            db.execute("INSERT INTO journal_photos(profile_id, file, type, bytes, created) VALUES(?, 'made-up.img', 'png', 1, 0)",
+                       (pid,))
+            return os.path.join(journal_photos.folder(pid), "made-up.img")
+
+        def card(db, pid):
+            db.execute("INSERT INTO insurance_plans(profile_id, body, front, front_type, created_name, created, changed) "
+                       "VALUES(?, 'made up', 'made-up.img', 'png', 'made up', 0, 0)", (pid,))
+            return os.path.join(insurance.folder(pid), "made-up.img")
+
+        for table, make, sweep in (("uploads", upload, uploads.cleanup), ("journal_photos", photo, journal_photos.sweep_all),
+                                   ("insurance_plans", card, insurance.sweep_all)):
+            with self.subTest(table=table):
+                folder, here = self.elsewhere(f"damaged-{table}")
+                with here:
+                    dbm.init()
+                    db = dbm.connect()
+                    try:
+                        pid = prof.create_profile(db, "Made up (fictional)")
+                        path = make(db, pid)
+                    finally:
+                        db.close()
+                    self.put(path, b"made up")
+                    self.shorten(table)
+                    db = dbm.connect()
+                    try:
+                        self.assertEqual(db.execute(f"SELECT COUNT(*) FROM {table} NOT INDEXED").fetchone()[0], 0)
+                        prof.check_folders(db)
+                        with self.assertLogs("sanguity.profiles", "ERROR"):
+                            sweep(db)
+                            self.assertTrue(os.path.isfile(path), "still there")
+                    finally:
+                        db.close()
+
+    def test_11h_watch_files_previews_and_a_stopped_imports_upload_stay_where_an_index_lacks_the_row(self):
+        """The start's other clean-ups: an import's watch data and cycle records, a waiting preview and an upload another
+        import holds stay while the table that says so isn't sound."""
+        from server import cycle_tracking, jobs, watch_store
+
+        def an_import(db, pid):
+            return db.execute("INSERT INTO imports(profile_id, at, origin, format) VALUES(?, 0, 'upload', 'made-up')",
+                              (pid,)).lastrowid
+
+        def a_job(db, pid, up, state, iid=None):
+            return db.execute("INSERT INTO jobs(profile_id, upload_id, state, import_id, created) VALUES(?, ?, ?, ?, 0)",
+                              (pid, up, state, iid)).lastrowid
+
+        def watch(db, pid, lacking):
+            with lacking("imports_profile"):
+                con = dbm.connect()
+                try:
+                    iid, undone = an_import(con, pid), an_import(con, pid)
+                finally:
+                    con.close()
+            d = watch_store.imports_dir(pid)
+            made = [watch_store.layer_path(pid, iid), cycle_tracking.imported_path(pid, iid),
+                    os.path.join(watch_store.waves_dir(pid), "0" * 16 + ".json.gz"), os.path.join(d, f".undoing-{undone}-ab")]
+            for path in made:
+                self.put(path, b"{}")
+            self.put(os.path.join(d, ".stale-ab"), b"")
+            return made
+
+        def preview(db, pid, lacking):
+            up = db.execute("INSERT INTO uploads(profile_id, created, state) VALUES(?, 0, 'ready')", (pid,)).lastrowid
+            with lacking("jobs_state"):
+                con = dbm.connect()
+                try:
+                    jid = a_job(con, pid, up, "preview")
+                finally:
+                    con.close()
+            self.put(jobs.preview_path(pid, jid), b"made up")
+            return [jobs.preview_path(pid, jid)]
+
+        def held_upload(db, pid, lacking):
+            up = db.execute("INSERT INTO uploads(profile_id, created, state) VALUES(?, 0, 'ready')", (pid,)).lastrowid
+            path = os.path.join(uploads.folder(pid, up), "visit.pdf")
+            self.put(path, b"made up")
+            a_job(db, pid, up, "queued")
+            with lacking("jobs_upload"):
+                con = dbm.connect()
+                try:
+                    a_job(con, pid, up, "done", an_import(con, pid))
+                finally:
+                    con.close()
+            return [path]
+
+        for make, sweep in ((watch, watch_store.migrate), (preview, jobs.recover), (held_upload, jobs.recover)):
+            with self.subTest(held=make.__name__):
+                folder, here = self.elsewhere(f"start-{make.__name__}")
+                with here:
+                    dbm.init()
+                    db = dbm.connect()
+                    try:
+                        pid = prof.create_profile(db, "Made up (fictional)")
+                    finally:
+                        db.close()
+                    db = dbm.connect()
+                    try:
+                        made = make(db, pid, self.lacking)
+                    finally:
+                        db.close()
+                    db = dbm.connect()
+                    try:
+                        prof.check_folders(db)
+                        with self.assertLogs("sanguity.profiles", "ERROR"):
+                            sweep(db)
+                            self.assertEqual([p for p in made if not os.path.isfile(p)], [], "removed")
+                    finally:
+                        db.close()
+
+    def test_11i_a_table_that_isnt_sound_is_said_once_a_start_with_what_to_do(self):
+        """One log line a table and start. One that couldn't be checked isn't called damaged, and only the error's kind is
+        logged."""
+        folder, here = self.elsewhere("said-once")
+        with here:
+            dbm.init()
+            db = dbm.connect()
+            try:
+                busy = mock.Mock()
+                busy.execute.side_effect = sqlite3.OperationalError("made-up words")
+                for _ in range(2):   # two starts
+                    prof.check_folders(db)
+                    with self.assertLogs("sanguity.profiles", "ERROR") as logged:
+                        self.assertFalse(prof.tables_sound(busy, "documents"))
+                        self.assertFalse(prof.tables_sound(busy, "documents"))
+                    said, = [r.getMessage() for r in logged.records]
+                    self.assertIn("OperationalError", said)
+                    self.assertNotIn("made-up words", said)
+                    self.assertNotIn("damaged", said)
+                    self.assertIn("Backup and restore", said)
+            finally:
+                db.close()
+
     def test_11d_records_from_before_schema_10_keep_their_one_sided_edges(self):   # #1736 (#812)
         """A backup from before schema version 10 restored onto this version: its records are a data.json in the
         profile's folder, which the start loads into the tables (profiles.migrate_files). A result there imported before
