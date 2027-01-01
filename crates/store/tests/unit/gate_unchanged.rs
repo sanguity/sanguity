@@ -9,7 +9,7 @@ use rusqlite::Connection;
 use crate::error::Refusal;
 use crate::schema::{Version, create};
 
-use super::{Moment, enter_with, unchanged};
+use super::{Door, Moment, enter_with, unchanged};
 
 /// A new database in a folder of `test`'s own, with nothing sealed and no `app.lock`
 fn settled(test: &str) -> Result<PathBuf, Box<dyn Error>> {
@@ -29,7 +29,7 @@ fn settled(test: &str) -> Result<PathBuf, Box<dyn Error>> {
 #[test]
 fn the_look_under_the_lock_is_the_one_taken() -> Result<(), Box<dyn Error>> {
     let folder = settled("between")?;
-    let got = enter_with(&folder, None, |moment| {
+    let got = enter_with(&folder, None, Door::Server, |moment| {
         if moment == Moment::Looked
             && let Ok(db) = Connection::open(folder.join("sanguity.db"))
         {
@@ -50,7 +50,7 @@ fn a_change_during_a_look_is_busy() -> Result<(), Box<dyn Error>> {
         if locked {
             fs::write(folder.join("app.lock"), b"")?;
         }
-        let got = enter_with(&folder, None, |moment| {
+        let got = enter_with(&folder, None, Door::Server, |moment| {
             if moment == Moment::Read {
                 fs::write(folder.join("sanguity.db-shm"), b"made up").ok();
             }

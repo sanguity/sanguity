@@ -244,6 +244,21 @@ fn fresh() -> Result<&'static [Object], StoreError> {
     Ok(FRESH.get_or_init(|| objects))
 }
 
+/// The schema's own word for a `kind` of object named `name`: a name of a database's own goes no further
+pub(crate) fn known(kind: &str, name: &str) -> Result<Option<&'static str>, StoreError> {
+    let mut ours = fresh()?.iter();
+    let found = ours.find(|object| object.kind == kind && object.name == name);
+    Ok(found.map(|object| object.name.as_str()))
+}
+
+/// The schema's tables, but for SQLite's own, each with its columns in their order
+pub(crate) fn tables() -> Result<impl Iterator<Item = (&'static str, &'static [String])>, StoreError>
+{
+    let ours = fresh()?.iter();
+    let ours = ours.filter(|one| one.kind == "table" && !one.name.starts_with("sqlite_"));
+    Ok(ours.map(|table| (table.name.as_str(), table.columns.as_slice())))
+}
+
 /// The first table or column of the schema that `db` lacks. Writes nothing
 pub(crate) fn missing(db: &Connection) -> Result<Option<Missing>, StoreError> {
     // SQLite doesn't tell names apart by their case

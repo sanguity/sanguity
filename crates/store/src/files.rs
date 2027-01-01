@@ -4,11 +4,13 @@
 
 use std::ffi::{OsStr, OsString};
 use std::fmt;
-use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
+use std::fs::{self, DirBuilder, File, OpenOptions, Permissions, TryLockError};
 use std::io::{self, ErrorKind, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use rustix::fd::OwnedFd;
 use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, Stat};
@@ -18,6 +20,9 @@ use vault::stream::{self, Sealer};
 
 use crate::error::StoreError;
 use crate::profiles;
+
+/// How long is waited before a folder's lock is asked for again
+const PAUSE: Duration = Duration::from_millis(20);
 
 /// The most a journal photo can be: `JOURNAL_PHOTO_MAX_MB`'s highest
 pub const MOST_PHOTO: u64 = 25 << 20;
@@ -140,6 +145,10 @@ impl Found {
         FileType::from_raw_mode(self.0.st_mode) == FileType::RegularFile
     }
 
+    pub(crate) fn is_folder(&self) -> bool {
+        FileType::from_raw_mode(self.0.st_mode) == FileType::Directory
+    }
+
     pub(crate) fn len(&self) -> u64 {
         u64::try_from(self.0.st_size).unwrap_or_default()
     }
@@ -173,6 +182,11 @@ impl Held {
     /// The folder at `path`, through whatever links lead to it
     pub(crate) fn open(path: &Path) -> io::Result<Held> {
         Ok(Held(rustix::fs::open(path, FOLDER, Mode::empty())?))
+    }
+
+    /// The folder itself, wherever its name leads by now
+    pub(crate) fn itself(&self) -> io::Result<Found> {
+        Ok(Found(rustix::fs::fstat(&self.0)?))
     }
 
     fn step(&self, name: &OsStr) -> io::Result<Held> {
@@ -237,7 +251,7 @@ impl Held {
 
     /// Makes a folder that isn't there, mode 700, and holds it. It is refused where what is opened holds something:
     /// it is not the one made
-    fn new_folder(&self, name: &str) -> io::Result<Held> {
+    pub(crate) fn new_folder(&self, name: &str) -> io::Result<Held> {
         rustix::fs::mkdirat(&self.0, name, Mode::RWXU)?;
         reached("made");
         let made = self.step(OsStr::new(name))?;
@@ -305,6 +319,7 @@ impl Held {
                 below.empty_to(deeper)?;
                 let removed = rustix::fs::unlinkat(&self.0, &name, AtFlags::REMOVEDIR);
                 gone(removed.map_err(io::Error::from))?;
+                reached("removing");
             } else {
                 self.remove(&name)?;
             }
@@ -336,6 +351,103 @@ impl Held {
 
     pub(crate) fn rename(&self, from: &str, to: &str) -> io::Result<()> {
         Ok(rustix::fs::renameat(&self.0, from, &self.0, to)?)
+    }
+
+    /// Gives a file of this folder a second name in another, which is never one that is taken
+    pub(crate) fn link_into(&self, from: &str, to: &Held, name: &str) -> io::Result<()> {
+        #[cfg(test)]
+        if NO_LINKS.get() {
+            return Err(ErrorKind::Unsupported.into());
+        }
+        Ok(rustix::fs::linkat(
+            &self.0,
+            from,
+            &to.0,
+            name,
+            AtFlags::empty(),
+        )?)
+    }
+
+    /// Moves a file of this folder into another, over a file of that name
+    pub(crate) fn rename_into(&self, from: &str, to: &Held, name: &str) -> io::Result<()> {
+        Ok(rustix::fs::renameat(&self.0, from, &to.0, name)?)
+    }
+
+    /// Writes a file of this folder anew, as [`write_private`] does
+    pub(crate) fn write_private(&self, name: &str, bytes: &[u8]) -> Result<(), StoreError> {
+        let mut random = unguessable()?;
+        random.truncate(12);
+        let temporary = format!("{name}.{random}.tmp");
+        let mut file = self.new_file(&temporary)?;
+        let written = (|| {
+            file.write_all(bytes)?;
+            file.sync_all()?;
+            reached("noted");
+            self.rename(&temporary, name)
+        })();
+        if let Err(error) = written {
+            self.remove(&temporary)?;
+            return Err(error.into());
+        }
+        self.sync();
+        Ok(())
+    }
+
+    /// The folder made its owner's alone, mode 700
+    pub(crate) fn make_private(&self) -> io::Result<()> {
+        Ok(rustix::fs::fchmod(&self.0, Mode::RWXU)?)
+    }
+
+    /// Everything in the folder on its way to the disk: each file, then each folder's record of its names. An error for
+    /// what is neither a file nor a folder, and where one can't be. On Apple's systems the drive may still have it in
+    /// its cache, which the `sync_all` of a file written after this empties: asked for each file, it would take long.
+    ///
+    /// It opens and closes every file: never call it for a folder whose database a connection has
+    pub(crate) fn sync_each(&self) -> Result<(), StoreError> {
+        self.sync_to(REMOVED_DEEPEST)
+    }
+
+    fn sync_to(&self, deeper: u32) -> Result<(), StoreError> {
+        for (name, kind) in self.entries()? {
+            let name = name
+                .to_str()
+                .ok_or(StoreError::Io(ErrorKind::InvalidData))?;
+            match kind {
+                Entry::Folder => {
+                    let deeper = deeper
+                        .checked_sub(1)
+                        .ok_or(StoreError::Io(ErrorKind::Other))?;
+                    self.step(OsStr::new(name))?.sync_to(deeper)?;
+                }
+                Entry::File => rustix::fs::fsync(self.file(name)?).map_err(io::Error::from)?,
+                Entry::Other => return Err(StoreError::Io(ErrorKind::InvalidData)),
+            }
+        }
+        match rustix::fs::fsync(&self.0).map_err(io::Error::from) {
+            // a file system that keeps no such record of a folder
+            Err(error) if error.kind() == ErrorKind::InvalidInput => Ok(()),
+            synced => Ok(synced?),
+        }
+    }
+
+    /// The folder taken for its caller alone, until what is given is dropped: `Busy` where another has it for over
+    /// `wait`. By `flock` on the folder itself, so that no file is made for it
+    pub(crate) fn alone(&self, wait: Duration) -> Result<File, StoreError> {
+        // opened anew: a handle's copy would share its lock
+        let own = File::from(
+            rustix::fs::openat(&self.0, ".", FOLDER, Mode::empty()).map_err(io::Error::from)?,
+        );
+        let until = Instant::now() + wait;
+        loop {
+            match own.try_lock() {
+                Ok(()) => return Ok(own),
+                Err(TryLockError::Error(error)) => return Err(error.into()),
+                Err(TryLockError::WouldBlock) if Instant::now() >= until => {
+                    return Err(StoreError::Busy);
+                }
+                Err(TryLockError::WouldBlock) => thread::sleep(PAUSE),
+            }
+        }
     }
 
     /// The folder's record of the names in it on disk; no failure where it can't be, as [`sync_folder_of`]

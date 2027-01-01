@@ -143,6 +143,10 @@ impl Store {
         if !passed.tried(&keys) {
             return Err(Refusal::OtherKey.into());
         }
+        // a phone's data was not asked whether 0.4.2 has finished with it, which a server's has to be
+        if *passed.found() == Look::Phone && options.strict != Strictness::Phone {
+            return Err(Refusal::NotSettled.into());
+        }
         // first, so that it is dropped last, on every way out
         let (lock, data, found) = passed.into_parts();
         let folder = Folder::new(&data);

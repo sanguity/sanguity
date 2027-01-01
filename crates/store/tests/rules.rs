@@ -259,7 +259,16 @@ fn hands_out_a_connection(code: &str) -> bool {
 
 /// The sources whose answers refuse, move or delete: they read the table and not an index. A later file that decides
 /// what is deleted is added here by its name
-const DECIDE: &[&str] = &["gate.rs", "meta.rs", "profiles.rs", "tx.rs"];
+const DECIDE: &[&str] = &[
+    "gate.rs",
+    "meta.rs",
+    "phone.rs",
+    "phone/mend.rs",
+    "phone/sound.rs",
+    "phone/swap.rs",
+    "profiles.rs",
+    "tx.rs",
+];
 
 /// What each text of a source holds, in capitals: its SQL is among them, and no word of Rust's or of a comment's
 fn texts(source: &str) -> Vec<String> {
@@ -323,10 +332,14 @@ fn read_from_an_index(source: &str) -> Vec<String> {
                 }
                 if word(at) == "AS" {
                     at += 2;
-                } else if word(at) != "NOT" && matches!(word(at + 1), "NOT" | ",") {
+                } else if !matches!(word(at), "NOT" | "INDEXED")
+                    && matches!(word(at + 1), "NOT" | "INDEXED" | ",")
+                {
                     at += 1;
                 }
-                let told = word(at) == "NOT" && word(at + 1) == "INDEXED";
+                // or one index by its name, which is asked what it has itself
+                let told = word(at) == "NOT" && word(at + 1) == "INDEXED"
+                    || word(at) == "INDEXED" && word(at + 1) == "BY";
                 let own = ["SQLITE_MASTER", "SQLITE_SEQUENCE", "PRAGMA_"]
                     .iter()
                     .any(|own| table.starts_with(own));
@@ -373,6 +386,8 @@ fn what_decides_reads_the_table_and_not_an_index() -> Done {
         "SELECT a IS NOT DISTINCT FROM ?1",
         "SELECT a FROM sqlite_master, sqlite_sequence s, pragma_table_xinfo(?1)",
         "DELETE FROM {table} NOT INDEXED",
+        "SELECT a FROM b INDEXED BY c",
+        "SELECT a FROM b x INDEXED BY c",
     ];
     for sql in told {
         let source = format!("const A: &str = \"{sql}\"; // read from the index\n");
@@ -383,6 +398,7 @@ fn what_decides_reads_the_table_and_not_an_index() -> Done {
         ("select a from b", &["b"]),
         ("SELECT a FROM b NOT INDEXED, c", &["c"]),
         ("SELECT a FROM b x, c NOT INDEXED", &["b"]),
+        ("SELECT a FROM b INDEXED BY c JOIN d", &["d"]),
         ("SELECT a FROM b AS x JOIN c ON 1", &["b", "c"]),
         ("SELECT a FROM (SELECT d FROM e)", &["e"]),
         ("SELECT a FROM pragma_table_xinfo(?1), f", &["f"]),
@@ -398,6 +414,10 @@ fn what_decides_reads_the_table_and_not_an_index() -> Done {
         &[
             ("gate.rs", bad),
             ("meta.rs", bad),
+            ("phone.rs", bad),
+            ("phone/mend.rs", bad),
+            ("phone/sound.rs", bad),
+            ("phone/swap.rs", bad),
             ("profiles.rs", bad),
             ("tx.rs", bad),
             ("schema.rs", bad),

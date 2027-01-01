@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use vault::key::{DataKey, Keyring};
 use vault::offsite::{
     Cause, CopyError, EnvelopeError, Phrase, PhraseError, WordList, open_copy, open_envelope,
-    outer_key, seal_copy, seal_envelope,
+    open_into, outer_key, seal_copy, seal_envelope, seal_into,
 };
 use vault::seal;
 use vault::stream::{CHUNK, Opener};
@@ -1010,4 +1010,67 @@ fn what_is_not_an_ordinary_file_is_neither_opened_nor_sealed() {
         assert_eq!(got, Ok((refused, refused)), "{name}");
         assert!(!at("out").exists() && !at("out.part").exists());
     }
+}
+
+fn new_file(folder: &Folder, name: &str) -> io::Result<fs::File> {
+    fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(folder.0.join(name))
+}
+
+#[test]
+fn open_files_are_sealed_and_opened_as_named_ones_are() {
+    let folder = Folder::new().unwrap();
+    let plain: Vec<u8> = (0..CHUNK + 9).map(|n| (n % 251) as u8).collect();
+    fs::write(folder.0.join("backup"), &plain).unwrap();
+    let mut from = fs::File::open(folder.0.join("backup")).unwrap();
+    let id = seal_into(&mut from, new_file(&folder, "copy.sge").unwrap(), &dk()).unwrap();
+    assert_eq!(id, outer_key(&dk()).id());
+    let copy = folder.0.join("copy.sge");
+    let named = folder.0.join("named");
+    assert_eq!(open_copy(&copy, &named, &[&dk()]), Ok(id));
+    assert!(fs::read(&named).unwrap() == plain);
+
+    let other = DataKey::from_bytes([7; 32]);
+    let mut from = fs::File::open(&copy).unwrap();
+    let mut out = new_file(&folder, "opened").unwrap();
+    assert_eq!(
+        open_into(&mut from, &mut out, &[&other]),
+        Err(CopyError::NoKey)
+    );
+    assert_eq!(open_into(&mut from, &mut out, &[&other, &dk()]), Ok(id));
+    assert!(fs::read(folder.0.join("opened")).unwrap() == plain);
+
+    let sealed = fs::read(&copy).unwrap();
+    fs::write(&copy, &sealed[..sealed.len() - 1]).unwrap();
+    let mut cut = fs::File::open(&copy).unwrap();
+    assert_eq!(
+        open_into(&mut cut, &mut out, &[&dk()]),
+        Err(CopyError::Damaged)
+    );
+}
+
+/// Each key that leads to the copy's id is tried, and nothing of what was in the file before stays
+#[test]
+fn every_key_under_a_shared_id_is_tried_on_an_open_file() {
+    let (first, second) = (numbered(15_141), numbered(33_714));
+    let folder = Folder::new().unwrap();
+    fs::write(
+        folder.0.join("copy.sge"),
+        copy_of(b"made up", &second).unwrap(),
+    )
+    .unwrap();
+    let mut from = fs::File::open(folder.0.join("copy.sge")).unwrap();
+    let mut out = new_file(&folder, "opened").unwrap();
+    io::Write::write_all(&mut out, b"longer than what is opened").unwrap();
+    for data_keys in [[&first, &second], [&second, &first]] {
+        assert!(open_into(&mut from, &mut out, &data_keys).is_ok());
+        assert_eq!(fs::read(folder.0.join("opened")).unwrap(), b"made up");
+    }
+    assert_eq!(
+        open_into(&mut from, &mut out, &[&first]),
+        Err(CopyError::Damaged)
+    );
 }
