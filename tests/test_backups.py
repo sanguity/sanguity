@@ -1817,6 +1817,106 @@ class Backups(unittest.TestCase):
         self.assertIn("another encoding", str(cm.exception.code))
         self.assertEqual(os.listdir(folder), ["sanguity.db"])
 
+    def test_17d_a_long_set_aside_note(self):
+        """A note of what couldn't be read, longer than any the app writes: a restore refuses the backup, and a start
+        takes it as one it can't read without parsing it."""
+        from server import cycle_tracking
+        long = json.dumps(["x" * 100] * 11000)
+        self.assertGreater(len(long), 1 << 20)
+        for name in (cycle_tracking.OWED, cycle_tracking.REFUSALS, cycle_tracking.RESTORED):
+            key = name + cycle_tracking.ASIDE
+
+            def change(path):
+                con = sqlite3.connect(path)
+                con.execute("INSERT OR REPLACE INTO meta(k, v) VALUES(?, ?)", (key, long))
+                con.commit()
+                con.close()
+            self.refused(self.with_database(change, f"backups-17d-{name}"), "longer than", name)
+        db = sqlite3.connect(":memory:")   # (not the app's: what's this long would leave its database full of free pages)
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT)")
+        dbm.meta_set(db, cycle_tracking.OWED + cycle_tracking.ASIDE, long)
+        with mock.patch("json.loads", side_effect=AssertionError("parsed")):
+            self.assertEqual(cycle_tracking._aside(db, cycle_tracking.OWED), [long])
+
+    def test_17e_every_connection_sets_its_own_cache_size(self):
+        """The app's connections and a check's and restore's set their own cache size, whatever the database file asks
+        for."""
+        made = self.with_database(lambda p: self.run_sql(p, "PRAGMA default_cache_size=2000000"), "backups-17e")
+        sizes = {}
+
+        class Seen(sqlite3.Connection):
+            def close(self):
+                with contextlib.suppress(sqlite3.Error):
+                    for _, name, file in self.execute("PRAGMA database_list").fetchall():
+                        if file:
+                            sizes[os.path.basename(file), name] = self.execute(f"PRAGMA {name}.cache_size").fetchone()[0]
+                super().close()
+        real = sqlite3.connect
+        seen = mock.patch("sqlite3.connect", lambda *a, **kw: real(*a, **{"factory": Seen, **kw}))
+        folder = os.path.join(TMP, "restored-17e")
+        with seen:
+            self.assertTrue(backup.check(made)["ok"])
+            self.restore_into(folder, made, today=True, change=lambda c: c.execute("PRAGMA default_cache_size=2000000"))
+        self.assertTrue(sizes)
+        self.assertEqual({k: v for k, v in sizes.items() if v != -2000}, {})
+        with mock.patch.object(config, "DB_PATH", os.path.join(folder, "sanguity.db")):
+            db = dbm.connect()
+        try:
+            self.assertEqual(db.execute("PRAGMA cache_size").fetchone()[0], -2000)
+        finally:
+            db.close()
+
+    def test_17f_what_is_read_whole_is_measured_first(self):
+        """A statement of the schema over 4 KiB, or the slots to delete over 16 MiB: check and restore refuse the backup
+        before reading it whole. An upload's list of files may be up to 64 MiB."""
+        big = "x" * ((16 << 20) + 1)
+        cases = {"a statement": ["CREATE VIEW v AS SELECT " + repr("x" * 5000)],
+                 "the slots to delete": [("INSERT OR REPLACE INTO meta(k, v) VALUES('watch_deleted', ?)", (big,))]}
+        for label, statements in cases.items():
+            path = self.with_database(lambda p: self.run_sql(p, *statements), f"backups-17f-{len(statements[0])}-{label[-5:]}")
+            self.refused(path, "longer than", label)
+        self.assertEqual((backup.STATEMENT_MOST, backup.LIST_MOST, backup.MANIFEST_MOST), (4096, 16 << 20, 64 << 20))
+        made = self.with_database(lambda p: self.run_sql(p, ("UPDATE uploads SET manifest=?", (big,))), "backups-17f-manifest")
+        self.assertNotIn("longer than", " ".join(backup.check(made)["problems"]))
+        uri = "file:manifest-17f?mode=memory&cache=shared"   # (in memory: no file this large)
+        con = sqlite3.connect(uri, uri=True)
+        self.addCleanup(con.close)
+        con.execute("CREATE TABLE uploads(manifest BLOB)")
+        con.execute("INSERT INTO uploads VALUES(zeroblob(?))", (backup.MANIFEST_MOST + 1,))
+        con.commit()
+        with self.assertRaisesRegex(backup.BackupError, "longer than"):
+            backup._open_backup(uri, uri=True).close()
+
+    def test_17i_a_note_or_list_nested_too_deep_is_one_that_cant_be_read(self):
+        """A note or a list nested deeper than the parser reads is taken as one that can't be read."""
+        from server import cycle_tracking
+        deep = "[" * 100_000 + "]" * 100_000
+        sealed = crypto.enc(deep)
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT)")
+        db.execute("CREATE TABLE uploads(id INTEGER, profile_id INTEGER, manifest TEXT, state TEXT)")
+        db.execute("INSERT INTO uploads VALUES(1, 1, ?, 'ready')", (sealed,))
+        dbm.meta_set(db, cycle_tracking.OWED + cycle_tracking.ASIDE, deep)
+        self.assertEqual(cycle_tracking._aside(db, cycle_tracking.OWED), [deep])
+        for name in (cycle_tracking.OWED, cycle_tracking.REFUSALS, cycle_tracking.RESTORED):
+            dbm.meta_set(db, name, sealed)
+            self.assertFalse(cycle_tracking._reads(db, name), name)
+        self.assertEqual(cycle_tracking._owed(db), {})
+        self.assertEqual(cycle_tracking._refusals(db), {})
+        with self.assertRaises(ValueError):
+            backup.counts_of(sealed)
+        self.assertIsNone(backup._cycle_of(sealed))
+        self.assertEqual(backup.named_files(db), {})
+
+    def test_17g_a_restored_database_has_no_statistics(self):
+        """SQLite's statistics tables, which every connection would load, are left out of what a restore puts in place."""
+        made = self.with_database(lambda p: self.run_sql(p, "ANALYZE"), "backups-17g")
+        self.assertTrue(backup.check(made)["ok"])
+        _, con = self.restore_into(os.path.join(TMP, "restored-17g"), made, today=True)
+        self.assertEqual(con.execute("SELECT name FROM sqlite_master WHERE name LIKE 'sqlite_stat%'").fetchall(), [])
+
     def test_13y_the_installs_own_files_open_as_no_document(self):
         """The database, the backups, the key, the server's own files and the other folders the install keeps for itself
         are no document, listed or not, however the name is written; on a phone too."""
@@ -2182,6 +2282,49 @@ class Backups(unittest.TestCase):
             f.write("[" * 100_000 + "]" * 100_000)
         self.assertIn("can't be read", ss.read_doc()[1])
         self.assertEqual(prof.kept_document(db, self.pid, fine), fine)
+
+    def test_17j_a_settings_file_nested_too_deep_is_left_out_of_a_restore(self):
+        """A backup's server settings file that can't be read is not put in place; the restore goes on and says so, and
+        so does a check."""
+        made = backup.create(os.path.join(TMP, "backups-17j"))
+        deep = b"[" * 100_000 + b"]" * 100_000
+        out = os.path.join(TMP, "backups-17j", "changed.tar.gz")
+        rewrite(made, out, lambda name, data: deep if name == "server/server-settings.json" else data)
+        self.assertIn("server-settings.json", " ".join(backup.check(out)["notes"]))
+        folder = os.path.join(TMP, "restored-17j")
+        said, _ = self.restore_into(folder, out)
+        self.assertIn("Couldn't be put back, as it can't be read: server-settings.json.", said)
+        self.assertNotIn("Restore them by hand", said)
+        self.assertFalse(os.path.exists(os.path.join(folder, "server-settings.json")))
+        self.assertFalse(os.path.exists(os.path.join(folder, backup.UNDER_WAY)))
+        broken = os.path.join(TMP, "backups-17j", "broken.tar.gz")
+        rewrite(made, broken, lambda name, data: b'{"good": cut off' if name == "server/server-settings.json" else data)
+        self.assertIn("server-settings.json", " ".join(backup.check(broken)["notes"]))
+        folder = os.path.join(TMP, "restored-17j-broken")
+        said, _ = self.restore_into(folder, broken)
+        self.assertIn("Couldn't be put back, as it can't be read: server-settings.json.", said)
+        self.assertFalse(os.path.exists(os.path.join(folder, "server-settings.json")))
+
+    def test_17k_a_list_of_deleted_slots_that_cant_be_read_is_set_aside(self):
+        """Deleting a profile keeps a list of the receiver's deleted slots that can't be read, and starts a new one."""
+        from server import watch_keys
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        aside = watch_keys.DELETED + "_unread"
+        for k in (watch_keys.DELETED, aside, watch_keys.RETIRED):
+            self.addCleanup(dbm.meta_set, db, k, dbm.meta_get(db, k))
+        pid = prof.create_profile(db, "Slot (fictional)")
+        self.addCleanup(db.execute, "DELETE FROM profiles WHERE id=?", (pid,))
+        dbm.meta_set(db, aside, None)
+        dbm.meta_set(db, watch_keys.DELETED, '{"7": cut off')
+        slot = watch_keys.forget(db, pid)
+        self.assertEqual(json.loads(dbm.meta_get(db, aside)), ['{"7": cut off'])
+        self.assertEqual(list(watch_keys.deleted(db)), [slot])
+        deep = "[" * 100_000
+        dbm.meta_set(db, watch_keys.DELETED, deep)   # nested too deep: set aside the same way
+        dbm.meta_set(db, aside, None)
+        watch_keys.forget(db, pid)
+        self.assertEqual(json.loads(dbm.meta_get(db, aside)), [deep])
 
     def test_17h_going_back_from_a_stuck_run_says_what_is_undone(self):
         """Going back from an update that ended as stuck: before the yes, when it ended, and that accounts and access
