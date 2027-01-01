@@ -13,7 +13,7 @@ use pycompat::json::{self, Value};
 use rusqlite::Connection;
 use vault::key::Keyring;
 
-use super::{APART, Facts, How, Prepared, Restored, dumped, prepare, prepare_over};
+use super::{APART, Facts, How, Prepared, Restored, dumped, prepare};
 use crate::again::own_binary;
 use crate::backup::Now;
 use crate::backup::read::{Limits, verify};
@@ -119,7 +119,7 @@ fn made<T>(
     let (lock, ring) = (locked(root)?, keys(root)?);
     let backup = verify(&root.join(NAME), &ring, &Limits::server())?;
     let folder = Folder::new(root.join("data"));
-    Ok(prepare_over(&lock, &folder, None, backup, NOW).and_then(then))
+    Ok(prepare(&lock, &folder, None, backup, How::KeepAccess, NOW).and_then(then))
 }
 
 fn over(root: &Path) -> Made<Result<Restored, RestoreError>> {
@@ -198,9 +198,14 @@ fn whole(root: &Path, today: &Tree) -> Done {
         for none in [
             "SELECT COUNT(*) FROM sessions",
             "SELECT COUNT(*) FROM connect_pending",
-            "SELECT COUNT(*) FROM meta WHERE k IN ('offsite.uid', 'offsite.recovery', 'made-up')",
+            "SELECT COUNT(*) FROM meta WHERE k = 'made-up'",
         ] {
             assert_eq!(count(none)?, 0, "{none}");
+        }
+        // off-site copies know this install by what today's database had, and by nothing where there was none
+        if !today.contains_key("sanguity.db") {
+            let marks = "SELECT COUNT(*) FROM meta WHERE k IN ('offsite.uid', 'offsite.recovery')";
+            assert_eq!(count(marks)?, 0);
         }
         assert_eq!(count("SELECT COUNT(*) FROM documents")?, 4);
         assert_eq!(
@@ -584,9 +589,16 @@ fn an_earlier_stop_that_had_staged_is_put_back_with_the_receivers_folder() -> Do
     let (lock, ring) = (locked(&root)?, keys(&root)?);
     let folder = Folder::new(&data);
     let checked = || verify(&root.join(NAME), &ring, &Limits::server());
-    let without = prepare_over(&lock, &folder, None, checked()?, NOW);
+    let without = prepare(&lock, &folder, None, checked()?, How::KeepAccess, NOW);
     assert_eq!(without.err(), Some(RestoreError::Staged));
-    let ready = prepare_over(&lock, &folder, Some(&keys_folder), checked()?, NOW)?;
+    let ready = prepare(
+        &lock,
+        &folder,
+        Some(&keys_folder),
+        checked()?,
+        How::KeepAccess,
+        NOW,
+    )?;
     drop(ready);
     assert!(data.join("build/made-up.json").exists() && !data.join(NOTE).exists());
     assert_eq!(
@@ -615,8 +627,8 @@ fn a_restore_over_todays_data_is_whole() -> Done {
         assert_eq!(restored.server.is_some(), new);
         assert!(!restored.needs_resealing && !restored.hook_failed);
         let facts = restored.facts;
-        assert_eq!((facts.sessions, facts.offsite_phrase), (2, true));
-        assert!(!facts.kept);
+        assert_eq!((facts.sessions, facts.offsite_phrase), (2, new));
+        assert_eq!(facts.kept, !new);
     }
     Ok(())
 }
@@ -1161,7 +1173,14 @@ fn a_folder_that_cant_be_opened_stops_no_restore() -> Done {
     let ring = keys(&root)?;
     let lock = locked(&root)?;
     let checked = verify(&root.join(NAME), &ring, &Limits::server())?;
-    let ready = prepare_over(&lock, &Folder::new(&data), None, checked, NOW)?;
+    let ready = prepare(
+        &lock,
+        &Folder::new(&data),
+        None,
+        checked,
+        How::KeepAccess,
+        NOW,
+    )?;
     assert!(ready.earlier().was);
     assert_eq!(ready.earlier().missing, ["build"]);
     Ok(())
@@ -1302,20 +1321,39 @@ fn an_earlier_stop_is_put_back_first() -> Done {
     let ring = Keyring::parse(&fs::read(recorded("key"))?)?;
     let lock = locked(&root)?;
 
-    // refused for today's database, it touches nothing of the stop's either
-    let before = tree(&data)?;
     let backup = verify(&path, &ring, &Limits::server())?;
-    let got = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW);
-    assert_eq!(got.err(), Some(RestoreError::TodaysData));
-    assert_eq!(tree(&data)?, before);
-
-    let backup = verify(&path, &ring, &Limits::server())?;
-    let ready = prepare_over(&lock, &folder, None, backup, NOW)?;
+    let ready = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW)?;
     assert!(matches!(unfinished(&folder), Unfinished::None));
     assert_eq!(but_a_restores(tree(&data)?), was);
     // dropped, it leaves nothing of its own
     drop(ready);
     assert_eq!(tree(&data)?, was);
+    Ok(())
+}
+
+#[test]
+fn what_a_command_takes_away_while_a_restore_waits_stays_away() -> Done {
+    let root = today("beside_access")?;
+    let data = root.join("data");
+    let held = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let (told, folder) = (std::rc::Rc::clone(&held), data.clone());
+    let removes = move || -> Done {
+        let mut beside = Beside::start(
+            &folder,
+            "db.execute('PRAGMA journal_mode=WAL')\ndb.execute('BEGIN IMMEDIATE')\n\
+             db.execute('DELETE FROM memberships')\nsay('writing')\ntime.sleep(1)\ndb.execute('COMMIT')",
+        )?;
+        assert_eq!(beside.said()?, "writing");
+        told.replace(Some(beside));
+        Ok(())
+    };
+    let (restored, ran) = at("restore_noted", 0, removes, || over(&root));
+    assert!(ran);
+    restored??;
+    held.take().ok_or("no command")?.end()?;
+    let db = Connection::open(data.join("sanguity.db"))?;
+    let members: i64 = db.query_row("SELECT COUNT(*) FROM memberships", [], |row| row.get(0))?;
+    assert_eq!(members, 0);
     Ok(())
 }
 
@@ -1393,6 +1431,72 @@ fn too_little_room_is_said_before_anything_moves() -> Done {
     assert_eq!(got?, Err(RestoreError::Store(StoreError::Full)));
     assert!(!steps.iter().any(|step| step.starts_with("restore_")));
     assert_eq!(tree(&data)?, was);
+    Ok(())
+}
+
+#[test]
+fn a_database_another_holds_stops_the_restore_by_its_name() -> Done {
+    let root = today("held_today")?;
+    let mut beside = Beside::start(
+        &root.join("data"),
+        "db.execute('PRAGMA locking_mode=EXCLUSIVE')\ndb.execute('PRAGMA journal_mode=WAL')\n\
+         db.execute('INSERT INTO meta(k, v) VALUES(1, 2)')\nsay('held')",
+    )?;
+    assert_eq!(beside.said()?, "held");
+    let got = over(&root)?;
+    beside.end()?;
+    let held = RestoreError::TodaysDatabase(StoreError::Busy);
+    assert_eq!(got, Err(held));
+    Ok(())
+}
+
+#[test]
+fn a_write_begun_after_the_copy_is_waited_for() -> Done {
+    let root = today("begun_after_copy")?;
+    let data = root.join("data");
+    let held = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let (told, folder) = (std::rc::Rc::clone(&held), data.clone());
+    let writes = move || -> Done {
+        let mut beside = Beside::start(
+            &folder,
+            "db.execute('BEGIN IMMEDIATE')\ndb.execute('DELETE FROM memberships')\nsay('writing')\n\
+             time.sleep(1)\ndb.execute('COMMIT')",
+        )?;
+        assert_eq!(beside.said()?, "writing");
+        *told.borrow_mut() = Some(beside);
+        Ok(())
+    };
+    let mut writes = Some(writes);
+    crate::files::HOOK.set(Some(Box::new(move |step| {
+        if step == "restore_merged"
+            && let Some(writes) = writes.take()
+        {
+            assert!(writes().is_ok());
+        }
+    })));
+    let got = over(&root);
+    crate::files::HOOK.set(None);
+    held.borrow_mut().take().ok_or("nothing written")?.end()?;
+    assert_eq!(got?, Err(RestoreError::Store(StoreError::Busy)));
+    let db = Connection::open(data.join("sanguity.db"))?;
+    let members: i64 = db.query_row("SELECT COUNT(*) FROM memberships", [], |row| row.get(0))?;
+    assert_eq!(members, 0);
+    Ok(())
+}
+
+#[test]
+fn todays_database_is_counted_in_the_room_needed() -> Done {
+    let root = today("room_today")?;
+    let path = root.join("data/sanguity.db");
+    Connection::open(&path)?
+        .execute_batch("INSERT INTO meta(k, v) VALUES('made-up', zeroblob(48000000))")?;
+    let data = crate::files::Held::open(&root.join("data"))?;
+    // room for the backup's files, and not for today's database beside them
+    let got = made(&root, |mut ready| {
+        ready.needs = data.room().unwrap_or_default().saturating_sub(48_000_000);
+        ready.swap().map(drop)
+    })?;
+    assert_eq!(got, Err(RestoreError::Store(StoreError::Full)));
     Ok(())
 }
 

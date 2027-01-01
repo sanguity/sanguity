@@ -99,7 +99,7 @@ impl From<rusqlite::Error> for Unsound {
 }
 
 /// Whether a database is a phone's own and nothing more, sound, with a value of its kind in each column, no number past
-/// 2^53, no file named that is outside the folder it belongs in, and nothing that would keep its person from the first
+/// 2^53 and no row number or count from 2^52 on, as of any backup's, no file named that is outside the folder it belongs in, and nothing that would keep its person from the first
 /// screen (`phone_backup._check`). Where 0.4.2 passes over a mark or a list that no phone writes and it can't read, this
 /// refuses it
 pub fn sound(read: &Read<'_>) -> Result<(), Unsound> {
@@ -136,7 +136,7 @@ pub(super) fn holds(read: &Read<'_>) -> Result<(), Unsound> {
     marks(read.db)?;
     numbers(read)?;
     // asked once the counts are known to be numbers
-    let unknown = schema::never_given(read.db)?;
+    let unknown = schema::never_given(read.db, schema::MOST_BROUGHT)?.never_given;
     if unknown > 0 {
         return Err(Unsound::NeverGiven(unknown));
     }
@@ -169,7 +169,12 @@ fn kinds(db: &Connection) -> Result<(), Unsound> {
                     (ValueRef::Null, _) => true,
                     // a column of no kind has a value of any
                     (ValueRef::Integer(number), kind) => {
-                        !matches!(kind, "TEXT" | "BLOB") && (-MOST..=MOST).contains(&number)
+                        // a row's number, which the next is counted on from
+                        let most = match *column {
+                            "id" => schema::MOST_BROUGHT,
+                            _ => MOST,
+                        };
+                        !matches!(kind, "TEXT" | "BLOB") && (-MOST..=most).contains(&number)
                     }
                     (value @ ValueRef::Text(_), kind) => {
                         !matches!(kind, "INTEGER" | "BLOB") && value.as_str().is_ok()
@@ -228,7 +233,7 @@ fn numbers(read: &Read<'_>) -> Result<(), Unsound> {
     let mut rows = read.db.prepare("SELECT seq FROM sqlite_sequence")?;
     let mut rows = rows.query([])?;
     while let Some(row) = rows.next()? {
-        if !matches!(row.get_ref(0)?, ValueRef::Integer(0..=MOST)) {
+        if !matches!(row.get_ref(0)?, ValueRef::Integer(0..=schema::MOST_BROUGHT)) {
             return Err(refused);
         }
     }

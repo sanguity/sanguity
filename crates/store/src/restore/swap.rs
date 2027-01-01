@@ -33,10 +33,12 @@ use crate::open::{self, Options, Theirs};
 use crate::profiles;
 use crate::reseal::{MARKS, PEPPER};
 use crate::restore::RestoreError;
+use crate::restore::access::{self, Kept, Profile, Ready, Taken, Today, Why};
 use crate::restore::journal::{
     self, HANDED, HANDED_NEW, JOURNAL, Journal, NOTE, NOTE_NEW, PutBack, REPLACES, RESTORING,
     Tidied, Unfinished, WATCH_LEFT, is_folder, renamed, unfinished_name,
 };
+use crate::restore::rollback;
 use crate::rows::sealed_columns;
 use crate::schema::{self, Strictness, VERSION, Version};
 use crate::sealed::key_of;
@@ -50,10 +52,6 @@ const MOST_SERVER: usize = 24 << 20;
 const BLOCK: u64 = 4096;
 /// Folders of one second's restores that are gone past for a new one
 const TRIES: u32 = 50;
-/// What the backup says of its install's off-site copies and an install restored from it doesn't take
-/// (`offsite.UID_META`, `offsite.RECOVERY_META`): it is another writer there, and under no phrase of before
-const NOT_TAKEN: [&str; 2] = ["offsite.uid", "offsite.recovery"];
-
 /// What a restore is for
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum How {
@@ -84,6 +82,37 @@ pub struct Facts {
     pub sessions: u64,
     /// The backup had a recovery phrase for off-site copies, which wasn't taken
     pub offsite_phrase: bool,
+    /// Why nothing of today's was kept; none where it was
+    pub why: Option<Why>,
+    /// Profiles deleted since the backup, which are back with nobody's access
+    pub back: Vec<Profile>,
+    /// Profiles made since the backup, which aren't in it
+    pub gone: Vec<Profile>,
+    /// Numbers that are another profile today than in the backup: the backup's, and today's
+    pub other: Vec<(Profile, Profile)>,
+    /// Profiles whose cycle records the backup has and today's tracking doesn't keep: the caller deletes them in the
+    /// last write, and the note of them in `meta` with them
+    pub cycle: Vec<i64>,
+    /// The install's settings that are the backup's
+    pub taken: Taken,
+    /// Going back from an update: how many of today's activity entries since the backup came along
+    pub carried: u64,
+    /// Going back from an update: the run that is gone back from
+    pub run: Option<Shown>,
+    /// How many of today's activity entries, an account's and the same profiles', the restored database doesn't have,
+    /// where today's access was kept or this is the way back; none where they can't be counted, as over a database of
+    /// today's that is unreadable or another install's
+    pub left_out: Option<u64>,
+    /// Profiles whose watch file led to what is another profile's, and was taken out
+    pub watch_removed: Vec<i64>,
+}
+
+/// An update that had ended as stuck, which going back from is still allowed: the app has been in use since, and what
+/// was changed in it goes too
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stuck {
+    /// When it ended, where the run says
+    pub finished: Option<i64>,
 }
 
 /// What became of the server's own files, by their names in the data folder
@@ -148,13 +177,23 @@ pub struct Prepared<'a> {
     /// The backup's database in it, open since it was written, until it is put in place: SQLite's locks on a file go as
     /// any handle on it is closed, so none is left by the time a connection has it
     database: Option<File>,
-    /// The folder the receiver's data was left in, by its name and held, and its `restore.json` to come
-    handed: Option<(String, Held, String)>,
+    /// The folder the receiver's data was left in, by its name and held
+    handed: Option<(String, Held)>,
+    /// The time of this restore, as its folders are named
+    stamp: String,
+    /// What of today's is kept, once today's database has been read
+    kept: Kept,
+    /// Whether this is the way back from an update
+    back: bool,
+    /// What today's database was found to be as the restore was made ready
+    why: Option<Why>,
+    stuck: Option<Stuck>,
     watch: BTreeMap<String, Slot>,
     earlier: PutBack,
     /// Bytes the backup's files take
     needs: u64,
     asked: Asked,
+    now: Now,
     /// For a restore's own lock, which is held for as long as this is
     _lock: &'a Lock,
 }
@@ -183,7 +222,6 @@ impl fmt::Debug for Swapped<'_> {
 
 /// What was found in the backup's database as it was made ready
 struct Asked {
-    facts: Facts,
     lacks: Lacks,
     mended: bool,
     made_again: Vec<&'static str>,
@@ -313,19 +351,6 @@ fn there(data: &Held) -> std::io::Result<Vec<&'static str>> {
     Ok(found)
 }
 
-/// Whether there is a database here that a restore would replace: where one was stopped, whether it began with one
-/// (`backup.todays_database`)
-fn todays_database(data: &Held, said: &Unfinished) -> std::io::Result<bool> {
-    match said {
-        Unfinished::PutBack(note) if !note.done() && !journal::is_back(data, note) => {
-            let aside =
-                is_folder(data, note.aside()) && data.folder(note.aside())?.has(DATABASE)?;
-            Ok(note.existed().contains(&DATABASE) && (aside || data.has(DATABASE)?))
-        }
-        _ => data.has(DATABASE),
-    }
-}
-
 /// [`there`], with the `-wal` and `-shm` of a database that hasn't any: a command may open it until it is moved, and what
 /// it then saves is in them. Said to be today's, either program leaves them when it puts a stop back
 fn todays(data: &Held) -> std::io::Result<Vec<&'static str>> {
@@ -352,24 +377,12 @@ pub fn prepare<'a>(
     how: How,
     now: Now,
 ) -> Result<Prepared<'a>, RestoreError> {
-    begin(lock, folder, receiver, backup, how, now, false)
+    begin(lock, folder, receiver, backup, how, now)
 }
 
 // set by a test to stand in for today's folders on a file system of their own
 #[cfg(test)]
 thread_local!(pub(crate) static APART: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
-
-/// [`prepare`], also over a database of today's, nothing of which is merged
-#[cfg(test)]
-pub(crate) fn prepare_over<'a>(
-    lock: &'a Lock,
-    folder: &Folder,
-    receiver: Option<&Path>,
-    backup: Checked<'a>,
-    now: Now,
-) -> Result<Prepared<'a>, RestoreError> {
-    begin(lock, folder, receiver, backup, How::KeepAccess, now, true)
-}
 
 fn begin<'a>(
     lock: &'a Lock,
@@ -378,7 +391,6 @@ fn begin<'a>(
     backup: Checked<'a>,
     how: How,
     now: Now,
-    over_todays: bool,
 ) -> Result<Prepared<'a>, RestoreError> {
     let schema = backup.schema();
     if schema > VERSION.unsigned_abs() {
@@ -391,12 +403,6 @@ fn begin<'a>(
     let said = journal::noted(&data);
     if matches!(said, Unfinished::Unreadable) {
         return Err(RestoreError::Unreadable);
-    }
-    if todays_database(&data, &said)? && !over_todays {
-        return Err(RestoreError::TodaysData);
-    }
-    if how == How::Rollback {
-        return Err(RestoreError::NothingToGoBackFrom);
     }
     let receiver = journal::receivers(receiver)?;
     let Tidied { said, stayed } = journal::tidied(&data, receiver.as_ref())?;
@@ -449,13 +455,13 @@ fn begin<'a>(
         Some((name, held)) => {
             let slots = received(&backup, &held)?;
             held.sync_each()?;
-            (Some((name, held, handed_text(&backup))), slots)
+            (Some((name, held)), slots)
         }
         None => (None, received_none(&backup)),
     };
     data.sync();
     reached("prepare_ready");
-    Ok(Prepared {
+    let mut prepared = Prepared {
         made,
         path,
         aside,
@@ -466,9 +472,19 @@ fn begin<'a>(
         earlier,
         needs: read.needs,
         asked,
+        now,
+        stamp,
+        kept: Kept::default(),
+        back: how == How::Rollback,
+        why: None,
+        stuck: None,
         backup,
         _lock: lock,
-    })
+    };
+    // what will be kept is said before anything is replaced, and a way back that nothing allows is refused before
+    // anything waits on it: today's database is asked once more before the moves
+    prepared.judge(&data)?;
+    Ok(prepared)
 }
 
 /// `now` as the names of a restore's folders have it
@@ -621,8 +637,9 @@ fn received(backup: &Checked<'_>, held: &Held) -> Result<BTreeMap<String, Slot>,
     Ok(slots)
 }
 
-/// What the receiver takes the data by (`restore.json`)
-fn handed_text(backup: &Checked<'_>) -> String {
+/// What the receiver takes the data by (`restore.json`): the backup's slots and those it is to set aside, or where
+/// the backup has nothing of the receiver's (`data` false) those alone
+fn handed_text(backup: &Checked<'_>, data: bool, aside: &[String]) -> String {
     let mut note = Object::new();
     note.insert("backup", Value::Str(name_of(backup)));
     let created = backup.manifest.get("created").cloned();
@@ -631,9 +648,20 @@ fn handed_text(backup: &Checked<'_>) -> String {
         Some(Value::Object(said)) => said.keys().map(|slot| slot.as_str()).collect(),
         _ => BTreeSet::new(),
     };
-    let profiles = profiles.into_iter().map(|slot| Value::Str(slot.to_owned()));
-    note.insert("profiles", Value::Array(profiles.collect()));
-    note.insert("other", Value::Array(Vec::new()));
+    let listed = |slots: Vec<&str>| {
+        let slots = slots.into_iter().map(|slot| Value::Str(slot.to_owned()));
+        Value::Array(slots.collect())
+    };
+    let aside = listed(aside.iter().map(String::as_str).collect());
+    match data {
+        true => {
+            note.insert("profiles", listed(profiles.into_iter().collect()));
+            note.insert("other", aside);
+        }
+        false => {
+            note.insert("aside", aside);
+        }
+    }
     dumped(Value::Object(note))
 }
 
@@ -643,14 +671,8 @@ fn name_of(backup: &Checked<'_>) -> String {
     name.to_string_lossy().into_owned()
 }
 
-/// The backup's database at `path`, held to all that the gate holds one to and to what a check asks, and made the one to
-/// be put in place: one whole file, everybody signed out. An index that lacks a row is made again
-fn made_ready(
-    path: &Path,
-    backup: &Checked<'_>,
-    folder: &Folder,
-    mut keys: Keys<'_>,
-) -> Result<Asked, RestoreError> {
+/// The backup's database at `path`, its schema held to Sanguity's, open to be written
+fn opened(path: &Path, backup: &Checked<'_>) -> Result<Connection, RestoreError> {
     let db = open::of_a_backup(path, backup.limits.time).map_err(unread)?;
     let version: i64 = db
         .pragma_query_value(None, "user_version", |row| row.get(0))
@@ -672,6 +694,18 @@ fn made_ready(
         return Err(Problem::DatabaseReadOnly.into());
     }
     open::let_write(&db).map_err(unread)?;
+    Ok(db)
+}
+
+/// The backup's database at `path`, held to all that the gate holds one to and to what a check asks, one whole file. An
+/// index that lacks a row is made again
+fn made_ready(
+    path: &Path,
+    backup: &Checked<'_>,
+    folder: &Folder,
+    keys: Keys<'_>,
+) -> Result<Asked, RestoreError> {
+    let db = opened(path, backup)?;
     let mended = !intact(&db).map_err(unread)?;
     if mended {
         let again = db.execute_batch("REINDEX").map_err(StoreError::from);
@@ -683,26 +717,37 @@ fn made_ready(
             Err(error) => return Err(unread(error)),
         }
     }
-    let wrong = manifest::misnamed(&db, backup.keys).map_err(unread)?;
+    let mut asked = held_to(&db, backup, folder, keys, schema::MOST_BROUGHT)?;
+    asked.mended = mended;
+    open::closed_whole(db).map_err(unread)?;
+    Ok(asked)
+}
+
+/// What is asked of a database that is to be put in place, of the backup's and again once today's rows are in it: `most`
+/// is the highest row number or count it may have
+fn held_to(
+    db: &Connection,
+    backup: &Checked<'_>,
+    folder: &Folder,
+    mut keys: Keys<'_>,
+    most: i64,
+) -> Result<Asked, RestoreError> {
+    let wrong = manifest::misnamed(db, backup.keys).map_err(unread)?;
     if !wrong.is_empty() {
         return Err(Problem::Misnamed(wrong.into_iter().collect()).into());
     }
-    no_start(&db, backup, folder, &mut keys)?;
-    let made_again = match schema::made_again(&db) {
+    no_start(db, backup, folder, &mut keys, most)?;
+    let made_again = match schema::made_again(db) {
         Ok(made) => made,
         // rows that such an index lets there be once are there twice
         Err(StoreError::Constraint) => return Err(Problem::DatabaseDamaged.into()),
         Err(error) => return Err(unread(error)),
     };
     let have = |name: &str| backup.digests.contains_key(name);
-    let missing = manifest::named_files(&db, backup.keys, folder, &have).map_err(unread)?;
-
-    let facts = without_todays(&db, Shown::new(&name_of(backup))).map_err(unread)?;
-    open::closed_whole(db).map_err(unread)?;
+    let missing = manifest::named_files(db, backup.keys, folder, &have).map_err(unread)?;
     Ok(Asked {
-        facts,
         lacks: manifest::lacks(&missing),
-        mended,
+        mended: false,
         made_again,
         needs_resealing: keys.older,
     })
@@ -715,15 +760,19 @@ pub(crate) fn no_start(
     backup: &Checked<'_>,
     folder: &Folder,
     keys: &mut Keys<'_>,
+    most: i64,
 ) -> Result<(), RestoreError> {
     gate::ready(db).map_err(StoreError::from)?;
     if let Some(missing) = schema::missing(db).map_err(unread)? {
         return Err(StoreError::from(Refusal::Missing(missing)).into());
     }
     folders_are_its_own(db, backup)?;
-    let unknown = schema::never_given(db).map_err(unread)?;
-    if unknown > 0 {
-        return Err(Problem::NeverGiven(unknown).into());
+    let numbers = schema::never_given(db, most).map_err(unread)?;
+    if numbers.never_given > 0 {
+        return Err(Problem::NeverGiven(numbers.never_given).into());
+    }
+    if numbers.too_high > 0 {
+        return Err(Problem::NumbersTooHigh(numbers.too_high).into());
     }
     gate::disconnected(db).map_err(StoreError::from)?;
     gate::key(db, folder.data(), Some(backup.keys)).map_err(|refusal| match refusal {
@@ -783,26 +832,6 @@ fn saw_all(db: &Connection, keys: &mut Keys<'_>) -> Result<(), StoreError> {
     })
 }
 
-/// The backup's database as it is, where there is nothing of today's to keep (`backup._ready`): everybody is signed
-/// out, and this install is another one to where off-site copies are sent
-fn without_todays(db: &Connection, backup: Shown) -> Result<Facts, StoreError> {
-    db.execute_batch("BEGIN IMMEDIATE")?;
-    let sessions = db.execute("DELETE FROM sessions", [])? as u64;
-    let mut taken = [0; 2];
-    for (mark, taken) in NOT_TAKEN.iter().zip(&mut taken) {
-        *taken = db.execute("DELETE FROM meta WHERE k = ?1", [mark])?;
-    }
-    schema::raise_sessions(db)?;
-    db.execute_batch("COMMIT")?;
-    let [_, phrase] = taken;
-    Ok(Facts {
-        backup,
-        kept: false,
-        sessions,
-        offsite_phrase: phrase > 0,
-    })
-}
-
 impl From<Problem> for RestoreError {
     fn from(problem: Problem) -> Self {
         Self::Wrong(problem)
@@ -819,6 +848,16 @@ impl<'a> Prepared<'a> {
     /// backup has nothing of the receiver's, whose data then stays as it is
     pub fn watch(&self) -> &BTreeMap<String, Slot> {
         &self.watch
+    }
+
+    /// Why nothing of today's access will be kept, as [`Facts::why`] will have it; none where it will be
+    pub fn why(&self) -> Option<Why> {
+        self.why
+    }
+
+    /// Going back from an update that had ended as stuck; none for any other
+    pub fn stuck(&self) -> Option<Stuck> {
+        self.stuck
     }
 
     /// What was put back first of an earlier restore that was stopped, and what of one couldn't be tidied away
@@ -845,19 +884,18 @@ impl<'a> Prepared<'a> {
     /// that fails too the error is [`RestoreError::NotPutBack`]
     pub fn swap(mut self) -> Result<Swapped<'a>, RestoreError> {
         let data = self.made.data.folder("")?;
-        if data.room().is_some_and(|room| room < self.needs) {
+        // today's database is copied beside to be read, and some of its rows go into the backup's
+        let needs = self
+            .needs
+            .saturating_add(todays_bytes(&data).saturating_mul(2));
+        if data.room().is_some_and(|room| room < needs) {
             return Err(StoreError::Full.into());
         }
         no_own_file_system(&data)?;
         reached("restore_begun");
         let existed = todays(&data)?;
-        let watch = self.handed.as_ref().map(|(name, ..)| name.as_str());
-        let mut note = Journal::new(
-            self.asked.facts.backup.as_str(),
-            &self.aside,
-            &existed,
-            watch,
-        );
+        let watch = self.handed.as_ref().map(|(name, _)| name.as_str());
+        let mut note = Journal::new(&name_of(&self.backup), &self.aside, &existed, watch);
         if let Err(error) = note.write(&data) {
             journal::over(&data)?;
             return Err(error.into());
@@ -866,7 +904,7 @@ impl<'a> Prepared<'a> {
         self.made.names.clear();
         match self.replace(&data, &mut note) {
             Ok(server) => Ok(Swapped {
-                server: (!note.existed().contains(&DATABASE)).then_some(server),
+                server: (self.kept.why == Some(Why::NoDatabase)).then_some(server),
                 from: self,
                 note,
             }),
@@ -901,20 +939,27 @@ impl<'a> Prepared<'a> {
         reached("restore_noted");
         no_journal(data)?;
         let mut existed = note.existed();
-        if existed.contains(&DATABASE) {
-            open::wait_for_writers(&self.path.join(DATABASE), self.options().wait)?;
-            // whoever has the database open may have made its `-wal` and `-shm` meanwhile
-            let now = todays(data)?;
-            if now != existed {
-                note.set_existed(&now);
-                note.write(data)?;
-                existed = now;
-            }
-        }
+        self.waited(data, note, &mut existed)?;
         reached("restore_locked");
         self.as_checked(data)?;
-        if let Some((_, held, text)) = &self.handed {
+        // nobody is writing to today's database any more, and the note keeps a command from starting to
+        let as_copied = self.merge(data, note)?;
+        reached("restore_merged");
+        // one that wrote after today's was copied, having had the database open before the note, is not in what is kept
+        self.waited(data, note, &mut existed)?;
+        if todays_stamp(data)? != as_copied {
+            return Err(StoreError::Busy.into());
+        }
+        self.as_checked(data)?;
+        if let Some((_, held)) = &self.handed {
             // what may fail of it does before anything has moved
+            let watch = format!("{WATCH}/");
+            let received = self
+                .backup
+                .digests
+                .keys()
+                .any(|name| name.starts_with(&watch));
+            let text = handed_text(&self.backup, received, &self.kept.slots);
             let mut file = held.new_file(HANDED_NEW)?;
             file.write_all(text.as_bytes())?;
             file.sync_all()?;
@@ -961,6 +1006,162 @@ impl<'a> Prepared<'a> {
         data.sync();
         reached("restore_in_place");
         Ok(server)
+    }
+
+    /// The backup's database made ready, open once more, with today's bytes counted in the time it may take
+    fn reopened(&self, bytes: u64) -> Result<Connection, RestoreError> {
+        let ready = self.path.join(&self.aside).join(RESTORING);
+        let mut db = opened(&ready, &self.backup)?;
+        let both = self.beside.found(RESTORING)?.len().saturating_add(bytes);
+        let _late = open::within(&mut db, open::allowed(self.backup.limits.time, both))?;
+        Ok(db)
+    }
+
+    /// Today's database as `db`, the backup's, judges it, by a copy made beside: attached where it is this install's.
+    /// Going back from an update, the backup and today's database both have to have that update under way
+    fn todays(&self, data: &Held, db: &Connection) -> Result<Judged, RestoreError> {
+        let name = name_of(&self.backup);
+        let run = match self.back {
+            true => Some(rollback::run_of(db, &name)?.ok_or(RestoreError::NothingToGoBackFrom)?),
+            false => None,
+        };
+        let as_copied = todays_stamp(data)?;
+        let mut copy = None;
+        let mut unreadable = false;
+        if data.has(DATABASE)? {
+            let name = unfinished_name()?;
+            drop(self.beside.new_file(&name)?);
+            let to = self.path.join(&self.aside).join(&name);
+            let wal_waits = data
+                .found(&format!("{DATABASE}-wal"))
+                .is_ok_and(|found| found.len() > 0);
+            let from = self.path.join(DATABASE);
+            let time = open::allowed(self.backup.limits.time, todays_bytes(data));
+            match open::copied_whole(&from, wal_waits, &to, time) {
+                Ok(()) => copy = Some((name, to)),
+                Err(error) if access::unmade(&error) => {
+                    unreadable = true;
+                    self.beside.remove(&name)?;
+                }
+                Err(error) => return Err(RestoreError::TodaysDatabase(error)),
+            }
+        }
+        let into = self.ready_over(db);
+        let today = match unreadable {
+            true => Today::Unreadable,
+            false => access::today(&into, copy.as_ref().map(|(_, path)| path.clone()))
+                .map_err(RestoreError::TodaysDatabase)?,
+        };
+        let mut stuck = None;
+        if let Some(run) = &run {
+            if !matches!(today, Today::Settled) {
+                return Err(RestoreError::NoDatabaseToday);
+            }
+            stuck = rollback::under_way(db, run, &name)
+                .map_err(RestoreError::TodaysDatabase)?
+                .ok_or(RestoreError::NotUnderWayToday)?;
+        }
+        Ok(Judged {
+            today,
+            copy: copy.map(|(name, _)| name),
+            run,
+            stuck,
+            as_copied,
+        })
+    }
+
+    fn ready_over<'d>(&self, db: &'d Connection) -> Ready<'d>
+    where
+        'a: 'd,
+    {
+        Ready {
+            db,
+            ring: self.backup.keys,
+            now: self.now,
+            data: manifest::data_folders(&Folder::new(&self.path)),
+        }
+    }
+
+    /// Asks today's database what of it a restore will keep, and refuses what the backup's accounts can't be used for
+    fn judge(&mut self, data: &Held) -> Result<(), RestoreError> {
+        let db = self.reopened(todays_bytes(data))?;
+        let judged = self.todays(data, &db)?;
+        let why = judged.today.why(self.back);
+        if why.is_some() && !access::flags_fit(&db)? {
+            return Err(Problem::Flags.into());
+        }
+        open::closed_whole(db).map_err(unread)?;
+        if let Some(copy) = judged.copy {
+            self.beside.remove(&copy)?;
+        }
+        (self.why, self.stuck) = (why, judged.stuck);
+        Ok(())
+    }
+
+    /// Puts what today keeps into the backup's database, by a copy of today's made beside it, and asks of it again all
+    /// that a database to be put in place is asked. Returns how today's was as it was copied.
+    ///
+    /// The database in the folder beside is opened by its path: whoever can write in the data folder could change that
+    /// folder for another meanwhile, and could as well change the data itself
+    fn merge(&mut self, data: &Held, note: &mut Journal) -> Result<Stamp, RestoreError> {
+        let db = self.reopened(todays_bytes(data))?;
+        let judged = self.todays(data, &db)?;
+        if (judged.today.why(self.back), judged.stuck) != (self.why, self.stuck) {
+            return Err(RestoreError::TodaysChanged);
+        }
+        let mut into = self.ready_over(&db);
+        self.kept = access::keep_access(&mut into, judged.today, self.back)?;
+        self.kept.run = judged.run.map(|run| Shown::new(&run));
+        // last of what changes the counts
+        schema::raise_sessions(&db)?;
+        // the backup's passed all of this: what doesn't pass now came with today's rows
+        if !intact(&db).map_err(unread)? {
+            return Err(RestoreError::TodaysRows);
+        }
+        let folder = Folder::new(&self.path);
+        let keys = Keys::new(self.backup.keys);
+        let again = match held_to(&db, &self.backup, &folder, keys, schema::MOST) {
+            Err(RestoreError::Wrong(_)) => return Err(RestoreError::TodaysRows),
+            again => again?,
+        };
+        self.asked.needs_resealing |= again.needs_resealing;
+        open::closed_whole(db).map_err(unread)?;
+        if let Some(copy) = judged.copy {
+            self.beside.remove(&copy)?;
+        }
+        self.beside.sync();
+        // another profile's data in the receiver is set aside, also where the backup gives the receiver nothing
+        if !self.kept.slots.is_empty() && self.handed.is_none() {
+            let mut name = format!("{WATCH_LEFT}{}", self.stamp);
+            while data.has(&name)? {
+                name.push_str("-1");
+            }
+            // noted first: a stop leaves a folder the note tells of, or none
+            note.set_watch(&name);
+            note.write(data)?;
+            let held = data.new_folder(&name)?;
+            self.handed = Some((name, held));
+        }
+        Ok(judged.as_copied)
+    }
+
+    /// Waits for whoever is writing to today's database, and notes the `-wal` and `-shm` that one may have made meanwhile
+    fn waited(
+        &self,
+        data: &Held,
+        note: &mut Journal,
+        existed: &mut Vec<&'static str>,
+    ) -> Result<(), RestoreError> {
+        if existed.contains(&DATABASE) {
+            open::wait_for_writers(&self.path.join(DATABASE), self.options().wait)?;
+            let now = todays(data)?;
+            if now != *existed {
+                note.set_existed(&now);
+                note.write(data)?;
+                *existed = now;
+            }
+        }
+        Ok(())
     }
 
     /// Writes the backup's files, each held to what it was when it was checked
@@ -1035,6 +1236,39 @@ impl<'a> Prepared<'a> {
     }
 }
 
+/// What today's database was found to be: the copy it was read from, by its name in the folder beside, and the run that
+/// is gone back from
+struct Judged {
+    today: Today,
+    copy: Option<String>,
+    run: Option<String>,
+    stuck: Option<Stuck>,
+    as_copied: Stamp,
+}
+
+/// How today's database and its `-wal` are on disk: none where there is none, and for a `-wal` with nothing in it
+type Stamp = [Option<[i128; 4]>; 2];
+
+fn todays_stamp(data: &Held) -> Result<Stamp, StoreError> {
+    let of = |name: &str| match data.found(name) {
+        Ok(found) => Ok(Some(found)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(StoreError::from(error)),
+    };
+    let database = of(DATABASE)?;
+    let wal = of(&format!("{DATABASE}-wal"))?.filter(|wal| wal.len() > 0);
+    Ok([database, wal].map(|found| found.map(|found| found.stamp())))
+}
+
+/// The bytes of today's database and what waits in its `-wal`
+fn todays_bytes(data: &Held) -> u64 {
+    [DATABASE.to_owned(), format!("{DATABASE}-wal")]
+        .iter()
+        .filter_map(|name| data.found(name).ok())
+        .map(|found| found.len())
+        .fold(0, u64::saturating_add)
+}
+
 /// Moves a name of today's to the folder beside, and notes it. What is on another file system is copied whole, noted,
 /// and only then removed, so that a stop leaves one whole copy that the note tells of
 fn move_aside(
@@ -1092,11 +1326,34 @@ impl Swapped<'_> {
             handed,
             asked,
             backup,
+            kept,
             ..
         } = &self.from;
         let data = &made.data;
         let options = self.from.options();
-        let facts = &asked.facts;
+        let facts = &Facts {
+            backup: Shown::new(&name_of(backup)),
+            kept: kept.kept,
+            sessions: kept.sessions,
+            offsite_phrase: kept.offsite_phrase,
+            why: kept.why,
+            back: kept.back.clone(),
+            gone: kept.gone.clone(),
+            other: kept.other.clone(),
+            cycle: kept.cycle.clone(),
+            carried: kept.carried,
+            run: kept.run.clone(),
+            left_out: kept.left_out,
+            watch_removed: kept.watch_removed.clone(),
+            taken: kept.taken.clone(),
+        };
+        // what a disconnected source had read goes, as disconnecting removes it
+        for (profile, connection) in &kept.stores {
+            let folder = format!("profiles/{profile}/connections");
+            if is_folder(data, &folder) {
+                data.folder(&folder)?.clear(&connection.to_string())?;
+            }
+        }
         let hook_failed = {
             let db = open::restored(&path.join(DATABASE), &options)?;
             reached("restore_open");
@@ -1112,7 +1369,7 @@ impl Swapped<'_> {
             .map(|files| serve(data, beside, path, backup.keys, files));
         reached("restore_served");
         // last: a restore that was put back leaves nothing the receiver would take
-        if let Some((_, held, _)) = handed {
+        if let Some((_, held)) = handed {
             held.clear(HANDED)?;
             held.rename(HANDED_NEW, HANDED)?;
             held.sync();
@@ -1137,7 +1394,7 @@ impl Swapped<'_> {
         Ok(Restored {
             facts: facts.clone(),
             aside: (!empty).then(|| aside.clone()),
-            watch: handed.as_ref().map(|(name, ..)| name.clone()),
+            watch: handed.as_ref().map(|(name, _)| name.clone()),
             needs_resealing: asked.needs_resealing,
             server,
             hook_failed,

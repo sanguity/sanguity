@@ -25,6 +25,7 @@ pub(crate) const STEPS: &[&str] = &[
     "restore_begun",
     "restore_noted",
     "restore_locked",
+    "restore_merged",
     "restore_moved",
     "restore_move_noted",
     "restore_looked",
@@ -61,12 +62,24 @@ pub enum RestoreError {
     Store(StoreError),
     /// Something is wrong with the backup, as a check says it. Nothing was changed
     Wrong(Problem),
-    /// The data folder has a database, and what it keeps in a restore isn't merged yet. Nothing was changed
-    TodaysData,
+    /// Today's database has rows that can't be kept: a value Sanguity never writes, one too long, or one that points at
+    /// nothing. Nothing was changed
+    TodaysRows,
+    /// Today's database couldn't be read for this: another is writing to it, the disk is full or fails, or it took too
+    /// long. Nothing was changed
+    TodaysDatabase(StoreError),
+    /// Today's database is not what it was when the restore was made ready, in what would be kept. Nothing was changed
+    TodaysChanged,
     /// These of today's are on a file system of their own, as a mounted folder is, and can't be moved. Nothing was changed
     OwnFileSystem(Vec<&'static str>),
     /// Going back from an update needs the database that has the update under way. Nothing was changed
     NothingToGoBackFrom,
+    /// Today's database doesn't have the update that this backup was made for under way, nor as its newest, stuck.
+    /// Nothing was changed
+    NotUnderWayToday,
+    /// Today's database is missing, damaged, empty or another install's, so nothing says that the update is under way.
+    /// Nothing was changed
+    NoDatabaseToday,
     /// There is a note of a restore under way that can't be read as one: nothing says what to put back
     Unreadable,
     /// The folder today's data was moved to is not there any more, or not with the database or the profiles in it that
@@ -92,7 +105,7 @@ impl RestoreError {
     pub fn is_full(&self) -> bool {
         match self {
             Self::Backup(error) => error.is_full(),
-            Self::Store(error) => error.is_full(),
+            Self::Store(error) | Self::TodaysDatabase(error) => error.is_full(),
             Self::NotPutBack(error) | Self::NotFinished(error) | Self::PutBackWithout(error, _) => {
                 error.is_full()
             }
@@ -107,9 +120,15 @@ impl fmt::Display for RestoreError {
             Self::Backup(error) => return error.fmt(f),
             Self::Store(error) => return error.fmt(f),
             Self::Wrong(_) => "something is wrong with the backup",
-            Self::TodaysData => "the data folder has a database",
+            Self::TodaysRows => "today's database has rows that can't be kept",
+            Self::TodaysDatabase(_) => "today's database couldn't be read",
+            Self::TodaysChanged => {
+                "today's database is not what it was when the restore was made ready"
+            }
             Self::OwnFileSystem(_) => "a folder in the data folder is on a file system of its own",
             Self::NothingToGoBackFrom => "there is no update to go back from",
+            Self::NotUnderWayToday => "the update this backup was made for isn't under way",
+            Self::NoDatabaseToday => "today's database can't say whether the update is under way",
             Self::NotPutBack(_) => "the restore failed, and today's data isn't all back",
             Self::NotFinished(_) => "the backup is in place, and the restore isn't finished",
             Self::Unreadable => "the note of a restore under way can't be read",

@@ -26,7 +26,7 @@ use crate::lock::{self, Holder};
 use crate::open::{self, Theirs};
 use crate::restore::RestoreError;
 use crate::restore::swap::{Keys, no_start};
-use crate::schema::VERSION;
+use crate::schema::{self, VERSION};
 
 /// A kind of name in the database that is never made so
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -61,6 +61,10 @@ pub enum Problem {
     /// This many rows are of something the database never gave the number of, as a profile, an account or an import: the
     /// next one added would have them
     NeverGiven(u64),
+    /// This many row numbers and counts of numbers given out are higher than anything the app counts to
+    NumbersTooHigh(u64),
+    /// A yes or no of an account, a session or a link is neither, so the rows couldn't be read
+    Flags,
     /// This many documents have a path that isn't sealed, or that is in another profile's folder
     DocumentPaths(u64),
     /// No start would take the data folder with this database
@@ -441,7 +445,8 @@ fn database(
 /// copy that is thrown away, and is written to
 fn no_restore(db: &Connection, checked: &Checked<'_>, folder: &Folder) -> Result<(), Problem> {
     let mut keys = Keys::new(checked.keys);
-    no_start(db, checked, folder, &mut keys).map_err(|error| match error {
+    let most = schema::MOST_BROUGHT;
+    no_start(db, checked, folder, &mut keys, most).map_err(|error| match error {
         RestoreError::Wrong(problem) => problem,
         RestoreError::Store(StoreError::Refused(refusal)) => Problem::NoStart(refusal),
         RestoreError::Store(StoreError::TookTooLong) => Problem::DatabaseTooSlow,

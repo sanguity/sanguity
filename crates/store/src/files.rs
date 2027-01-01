@@ -164,6 +164,16 @@ impl Found {
         u64::try_from(self.0.st_size).unwrap_or_default()
     }
 
+    /// What changes when a file is written to, or another takes its place
+    pub(crate) fn stamp(&self) -> [i128; 4] {
+        [
+            i128::from(self.0.st_ino),
+            i128::from(self.0.st_size),
+            i128::from(self.0.st_mtime),
+            i128::from(self.0.st_mtime_nsec),
+        ]
+    }
+
     /// Seconds since 1970 at its last change
     pub(crate) fn modified(&self) -> i64 {
         self.0.st_mtime

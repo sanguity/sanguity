@@ -92,6 +92,17 @@ pub fn sealed_columns() -> Vec<(&'static str, &'static str, Style)> {
         .collect()
 }
 
+/// Each column of the declared tables that is yes or no
+pub(crate) fn flag_columns() -> Vec<(&'static str, &'static str)> {
+    let tables = DECLARED.iter().copied().flatten();
+    tables
+        .flat_map(|def| {
+            let flag = |column: &Column| column.flag.then_some((def.table, column.name));
+            def.cols.iter().filter_map(flag)
+        })
+        .collect()
+}
+
 /// `text` sealed as it is for that column of a declared table: a row put back from the clear (`crate::undo`)
 pub(crate) fn seal_clear(
     table: &str,
@@ -150,6 +161,7 @@ pub(crate) struct Column {
     /// The table whose row this one names, which is to be the same profile's
     parent: &'static [&'static str],
     style: Option<Style>,
+    flag: bool,
 }
 
 impl Def {
@@ -203,6 +215,8 @@ pub trait Cell: private::Held {
 /// [`Cell`], on SQLite's side: nothing of it leaves the crate
 pub(crate) trait Stored: Cell + Sized {
     const STYLE: Option<Style> = None;
+    /// Whether it is yes or no, held as 1 or 0
+    const FLAG: bool = false;
     /// Whether NULL is one of the type's values
     #[cfg(test)]
     const NULLABLE: bool = false;
@@ -222,7 +236,7 @@ pub(crate) trait Plain: Stored {
 }
 
 macro_rules! plain {
-    ($type:ty, $given:ty, $null:literal, $integer:literal, $take:expr, $value:expr) => {
+    ($type:ty, $given:ty, $null:literal, $integer:literal, $take:expr, $value:expr $(, $flag:ident)?) => {
         impl private::Held for $type {}
 
         impl Cell for $type {
@@ -230,6 +244,7 @@ macro_rules! plain {
         }
 
         impl Stored for $type {
+            $(const $flag: bool = true;)?
             #[cfg(test)]
             const NULLABLE: bool = $null;
             #[cfg(test)]
@@ -299,7 +314,8 @@ plain!(
         1 => Some(true),
         _ => None,
     },
-    |given| Value::Integer(i64::from(given))
+    |given| Value::Integer(i64::from(given)),
+    FLAG
 );
 plain!(String, &'g str, false, false, text, |given| Value::Text(
     given.to_owned()
@@ -816,6 +832,7 @@ macro_rules! table {
                         integer: <$ty as Stored>::INTEGER,
                         parent: &[$(stringify!($names))?],
                         style: <$ty as Stored>::STYLE,
+                        flag: <$ty as Stored>::FLAG,
                     }),+, $(Column {
                         name: stringify!($fcol),
                         #[cfg(test)]
@@ -828,6 +845,7 @@ macro_rules! table {
                         integer: <$fty as Stored>::INTEGER,
                         parent: &[],
                         style: <$fty as Stored>::STYLE,
+                        flag: <$fty as Stored>::FLAG,
                     }),*],
                 };
 

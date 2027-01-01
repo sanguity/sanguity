@@ -400,10 +400,21 @@ fn a_database_with_long_values_is_restored() -> Done {
 }
 
 #[test]
-fn a_folder_with_a_database_is_refused_for_now() -> Done {
+fn a_folder_with_a_database_is_restored_over_with_its_access_kept() -> Done {
     let root = unpacked("restore_todays", "full")?;
+    let data = root.join("data");
     let path = recorded(&format!("full/backup/{NAME}"));
-    assert_eq!(refused(&root, &path)?, RestoreError::TodaysData);
+    let (_, done) = restored(&root, &path, &keys(&root)?)?;
+    assert!(done.facts.kept);
+    assert_eq!(done.facts.why, None);
+    // today's database is set aside whole
+    assert!(data.join(DB).is_file() && data.join(ASIDE).join(DB).is_file());
+    Ok(())
+}
+
+#[test]
+fn a_rollback_of_a_backup_no_update_made_is_refused() -> Done {
+    let path = recorded(&format!("full/backup/{NAME}"));
     // the way back from an update needs its database
     let root = new_machine("restore_rollback")?;
     let data = root.join("data");

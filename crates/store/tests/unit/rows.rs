@@ -249,6 +249,7 @@ const fn made_up(name: &'static str, null: bool, parent: &'static [&'static str]
         change: name,
         null,
         integer: false,
+        flag: false,
         parent,
         style: None,
     }

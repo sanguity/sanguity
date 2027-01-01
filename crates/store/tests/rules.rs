@@ -183,6 +183,9 @@ fn broken_in(src: &Path) -> io::Result<Vec<String>> {
         let attaching = match name.as_str() {
             "schema.sql" => upper.replace(" ATTACH TEXT,", " "),
             "rows/held.rs" => upper.replace(" ATTACH ATTACH: OPTION<STRING>,", " "),
+            // a restore reads today's rows out of the copy it has just made: this statement makes no file, as the
+            // connection is opened without leave to
+            "restore/access.rs" => upper.replace("\"ATTACH DATABASE ?1 AS NOW\"", " "),
             _ => upper,
         };
         if has_word(&attaching, "ATTACH") {
@@ -432,6 +435,23 @@ fn what_decides_reads_the_table_and_not_an_index() -> Done {
 }
 
 #[test]
+fn a_restore_reads_todays_rows_from_the_tables() -> Done {
+    let src = workspace().join("store/src");
+    // today's database is attached as `now`, or is whichever of the two a text is given the name of
+    let todays = |table: &String| {
+        table.split_once('.').is_some_and(|(schema, table)| {
+            matches!(schema, "now" | "{schema}") && !table.starts_with("sqlite_master")
+        })
+    };
+    for name in ["restore/access.rs", "restore/rollback.rs"] {
+        let found = read_from_an_index(&fs::read_to_string(src.join(name))?);
+        let found: Vec<String> = found.into_iter().filter(todays).collect();
+        assert_eq!(found, Vec::<String>::new(), "{name}");
+    }
+    Ok(())
+}
+
+#[test]
 fn rusqlite_is_a_dependency_of_store_alone() -> Done {
     assert_eq!(others_with_sqlite(&workspace())?, Vec::<String>::new());
     let root = made_up(
@@ -540,6 +560,10 @@ fn only_files_rs_makes_and_removes_files() -> Done {
                 "pub enum A { B }\nfn f(db: &Connection) { let t: Transaction; }\nimpl Drop for A {}\n",
             ),
             (
+                "restore/access.rs",
+                "const A: &str = \"ATTACH DATABASE ?1 AS now\";\nconst B: &str = \"ATTACH DATABASE ?1 AS other\";\n",
+            ),
+            (
                 "zd.rs",
                 "const A: &str = \"attach database ?1 AS other\";\n",
             ),
@@ -604,6 +628,7 @@ fn only_files_rs_makes_and_removes_files() -> Done {
             "r.rs: fs::{copy}",
             "r.rs: fs::{hard_link}",
             "r.rs: fs::{rename}",
+            "restore/access.rs: ATTACH",
             "rows/h.rs: pub use::rusqlite",
             "s.rs: write_file",
             "schema.sql: ATTACH",
