@@ -267,12 +267,12 @@ def loses_file(db, pid, a, b, work_out=False):
         return True
     if not a.get("url") or a["url"] == b["url"]:
         return False
-    from . import doc_sha, documents
+    from . import doc_sha, documents, profiles
     shas = []
     for m in (documents.DOC_URL.search(str(x["url"])) for x in (a, b)):
         r = m and db.execute("SELECT sha, path FROM documents WHERE id=? AND profile_id=?", (m.group(1), pid)).fetchone()
         sha = r and r["sha"]
-        if r and work_out and sha is None and (sha := doc_sha.of_file(db, crypto.dec(r["path"]))):
+        if r and work_out and sha is None and (sha := doc_sha.of_file(db, profiles.document_path(db, pid, r["path"]))):
             db.execute("UPDATE documents SET sha=? WHERE id=? AND sha IS NULL", (sha, m.group(1)))   # (or the merge says it hides one)
         shas.append(sha)
     return not shas[0] or shas[0] != shas[1]

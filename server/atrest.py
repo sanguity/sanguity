@@ -270,6 +270,9 @@ def seal_everything(db, starting=False):
             leave(name, crypto.field_key_id(v))
             return None
     cycle_tracking.reread_notes(db)
+    if not config.PHONE:   # the documents an older version loaded from folders of their own (a phone loads none)
+        from . import profiles
+        profiles.note_outside_documents(db)
     files, build = 0, os.path.join(config.BUILD_DIR, "")
     for path in _files():
         optional = starting and _is_watch(path)
@@ -333,7 +336,7 @@ def seal_everything(db, starting=False):
     # off-site copies' sign-in, recovery phrase, older keys and SFTP host key, and whatever sealed key that list gets later
     # (#156, offsite.SEALED_META, read here at each call)
     for k in ("oidc.secret", "notify.token", "notify.token_env", "outside.proxy_password", "oidc.secret_env",
-              "outside.proxy_password_env") + offsite.SEALED_META:
+              "outside.proxy_password_env", "documents.outside") + offsite.SEALED_META:
         if (v := resealed(dbm.meta_get(db, k), f"meta {k}")) is not None:
             dbm.meta_set(db, k, v)
             fields += 1

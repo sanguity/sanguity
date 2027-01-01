@@ -45,11 +45,12 @@ def of_file(db, path):
 def step(db):
     """Work out the hash of the newest document that has none yet ("" when its file can't be read). False when none
     is left. Only a row still NULL is written, so a hash set meanwhile (an Add) is never replaced."""
+    from . import profiles
     r = db.execute("SELECT id, profile_id, path FROM documents WHERE sha IS NULL ORDER BY rowid DESC LIMIT 1").fetchone()
     if r is None:
         return False
     try:
-        sha = of_file(db, crypto.dec(r["path"]))
+        sha = of_file(db, profiles.document_path(db, r["profile_id"], r["path"]))
     except (crypto.KeyError_, ValueError):   # the path itself sealed with a key this install doesn't have, or damaged
         sha = None
     db.execute("UPDATE documents SET sha=? WHERE id=? AND sha IS NULL", ("" if sha is None else sha, r["id"]))

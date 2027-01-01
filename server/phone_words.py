@@ -554,12 +554,12 @@ class _Partly:
 def _asked(db, ext, codes, its, may, begin):
     """The reader's last word on a document, its pages with its; None for one whose last page is given up. begin is called once there's its
     file to read."""
-    row = db.execute("SELECT path FROM documents WHERE id=?", (its.doc,)).fetchone()
+    row = db.execute("SELECT profile_id, path FROM documents WHERE id=?", (its.doc,)).fetchone()
     if row is None or not _turn_noted(db, its):
         raise sandbox.GaveWay()
     try:
         with sandbox.nameless() as (f, fd):
-            size, content = _copied(row["path"], f, may)
+            size, content = _copied(db, row["profile_id"], row["path"], f, may)
             if content:
                 its.of_file(db, content)
                 if ended := its.tries >= ocr.TRIES:   # the app did with it, each time
@@ -580,11 +580,12 @@ def _asked(db, ext, codes, its, may, begin):
         raise _PassedOver("the phone is full" if phone_backup._is_full(e) else type(e).__name__) from None
 
 
-def _copied(path, f, may):
+def _copied(db, pid, path, f, may):
     """A document's file copied to f, which is closed: its size and the hash of what it holds, or ocr.read's
     answer for one there's nothing to read of, and None."""
+    from . import profiles
     try:
-        path = crypto.dec(path)
+        path = profiles.document_path(db, pid, path)
     except (crypto.KeyError_, ValueError):
         return MISSING, None
     try:

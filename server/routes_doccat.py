@@ -81,7 +81,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, StrictInt, constr
 
-from . import activity, clock, crypto, db as dbm, doccat, docviews, documents, edits, records, settings
+from . import activity, clock, crypto, db as dbm, doccat, docviews, documents, edits, profiles as prof, records, settings
 from .main import _client_ip, _opened, get_db, need, user
 from .routes_edits import with_records
 
@@ -426,7 +426,7 @@ def doc_zip(pid: int, request: Request, docs: str = "", s=Depends(user), db=Depe
     found = {}
     for d in asked:   # every check before the first byte: once the zip starts, its status is said
         r = rows.get(d)
-        path = crypto.dec(r["path"]) if r else None
+        path = prof.document_path(db, pid, r["path"]) if r else None
         if not path or not os.path.isfile(path):
             raise HTTPException(404, "Document not found.")
         found[d] = {"path": path, "ext": r["ext"]}

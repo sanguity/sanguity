@@ -933,17 +933,18 @@ def recover(db):
 
 
 def _next(db):
-    return db.execute(f"""SELECT d.id, d.path, d.ext FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
+    return db.execute(f"""SELECT d.id, d.profile_id, d.path, d.ext FROM documents d LEFT JOIN document_text t ON t.doc_id = d.id
                           WHERE d.ext IN ({_TYPES_SQL}) AND (t.doc_id IS NULL OR (t.state = 'reading' AND t.tries < ?))
                           ORDER BY d.rowid DESC LIMIT 1""", (*TYPES, TRIES)).fetchone()
 
 
 def step(db):
     """Read the next document waiting, if there is one. True when one was read."""
+    from . import profiles as prof
     r = _next(db)
     if r is None:
         return False
-    read_one(db, r["id"], crypto.dec(r["path"]), r["ext"])
+    read_one(db, r["id"], prof.document_path(db, r["profile_id"], r["path"]), r["ext"])
     return True
 
 

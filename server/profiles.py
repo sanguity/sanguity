@@ -11,7 +11,7 @@ profile's own folder, and nothing else on disk can be reached.
 Before schema version 10 a profile's records were profiles/<id>/data.json; migrate_files loads such a file into
 the tables at start-up, then deletes it (#934).
 """
-import contextlib, json, logging, os, secrets, shutil, threading
+import contextlib, functools, json, logging, os, secrets, shutil, threading
 from urllib.parse import quote
 
 from . import activity, bidi, config, crypto, db as dbm, edits, milestones, nesting, records, settings
@@ -34,6 +34,229 @@ def _inside(path, root):
     root = os.path.realpath(root)
     path = os.path.realpath(path)
     return path == root or path.startswith(root + os.sep)
+
+
+HTML_DOCS = ("html", "htm")
+# the types of document the app shows, and what each is served as
+DOC_TYPES = {"pdf": "application/pdf", "html": "text/html; charset=utf-8", "htm": "text/html; charset=utf-8",
+             "txt": "text/plain; charset=utf-8", "xml": "text/plain; charset=utf-8", "jpg": "image/jpeg",
+             "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif", "tif": "image/tiff", "tiff": "image/tiff"}
+# what an HTML record may load from its own folder: pictures and stylesheets, nothing that runs
+PART_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif",
+              "webp": "image/webp", "bmp": "image/bmp", "css": "text/css; charset=utf-8"}
+
+
+OUTSIDE = "documents.outside"   # meta, sealed: [[profile, path]] of the documents' files outside those places that this
+# install loaded from a folder (server.manage import DIR). This install's own list: a restore keeps today's, never the
+# backup's. A listed file opens for its own profile alone
+ASIDE = OUTSIDE + "_unread"   # meta, plain: the list's values that couldn't be read when a new one was written, sealed
+# the data folder's folders that are the install's own, and the beginnings of the names of others
+OWN_FOLDERS = ("profiles", "updater", "web")
+OWN_PREFIXES = ("before-restore-", "watch-restored-")
+OWN_PLACE = ("Some of its documents are among Sanguity's own files (the data folder itself, the folder of its key or of the "
+             "phone and watch files, its backups), so they wouldn't open. Copy the export into a folder of its own and import "
+             "that")
+
+
+def _real(path):
+    return os.path.realpath(path).casefold()
+
+
+@functools.lru_cache(maxsize=4)
+def _own_places(data, database, key, code, backups, keys, watch, store, settings_file, stat):
+    """(files, folders where every file directly in them is the install's own, folders where one directly in them is unless
+    it's a document by its type, folders with all in them the install's own), as real paths, letter case aside; kept while
+    the config values and the settings file (stat) are the same."""
+    from . import backup, server_settings as ss   # (they import this module as they run)
+    files = [database, database + "-wal", database + "-shm", key, code, settings_file, os.path.join(data, backup.UNDER_WAY)]
+    doc, _ = ss.read_doc()
+    for part in ("good", "pending"):   # built-in HTTPS's certificate and key, as the settings file names them
+        values = doc.get(part)
+        if isinstance(values, dict):
+            files += [os.path.join(data, v) for k in ("HTTPS_CERT", "HTTPS_KEY")
+                      if isinstance(v := values.get(k), str) and v]
+    real = set()
+    for p in files:   # one by one: a name that can't be a path is no file
+        with contextlib.suppress(OSError, ValueError):
+            real.add(_real(p))
+    def holding(*named):   # the folder each is named in, and, for a link, the one it points into
+        return frozenset(d for p in named if p for d in (_real(os.path.dirname(p) or "."), os.path.dirname(_real(p))))
+    whole = {_real(store)} if store else set()
+    if keys:   # where a restore stages the receiver's data
+        stage = os.path.join(os.path.dirname(keys) or ".", backup.WATCH_STAGE)
+        whole |= {_real(stage + suffix) for suffix in ("", ".part", ".old")}
+    if watch:   # each profile's daily summary
+        whole.add(_real(os.path.join(os.path.dirname(watch) or ".", "profiles")))
+    return frozenset(real), holding(key), holding(keys, watch) | {_real(data)}, tuple(whole)
+
+
+def _installs_own(path, shown=DOC_TYPES):
+    """Whether path is the install's own, which is no document: the database with its -wal and -shm (a hard link too), the
+    key and the server's own files, what's directly beside the key, what's directly in the data folder or beside the phone
+    and watch files unless the type its real name ends in is one of shown (a document's) and no dot begins its name, the
+    receiver's folders, what Sanguity writes in the backups folder, and in the data folder the profiles' folders, what
+    restores set aside, what's being deleted, updater/, web/ and dot folders. Real paths are compared, letter case aside."""
+    from . import backup, server_settings as ss   # (they import this module as they run)
+    settings_file = ss.path()
+    try:
+        st = os.stat(settings_file)
+        stat = (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino)
+    except OSError:
+        stat = None
+    files, key_folders, typed_folders, whole = _own_places(
+        config.DATA_DIR, config.DB_PATH, config.KEY_FILE, config.SETUP_CODE_FILE, config.BACKUP_DIR, config.WATCH_KEYS,
+        config.WATCH_FILE, config.WATCH_STORE, settings_file, stat)
+    at, data = _real(path), _real(config.DATA_DIR)
+    beside = {os.path.dirname(at), _real(os.path.dirname(path) or ".")}   # where it is, and where it's named
+    if at in files or beside & key_folders or any(at == r or at.startswith(r + os.sep) for r in whole):
+        return True
+    if beside & typed_folders and (os.path.splitext(at)[1][1:] not in shown
+                                   or any(os.path.basename(p).startswith(".") for p in (at, path))):
+        return True
+    backups = _real(config.BACKUP_DIR) + os.sep
+    if at.startswith(backups):
+        first = at[len(backups):].split(os.sep)[0]
+        if (backup.NAME.match(first.removesuffix(".part"))
+                or first.startswith((backup.SNAPSHOT, backup.CHECKING, backup.OFFSITE_WORK))):
+            return True
+    if backup._is_database(path):
+        return True
+    if not at.startswith(data + os.sep):
+        return False
+    folders = at[len(data) + 1:].split(os.sep)[:-1]
+    return bool(folders) and (folders[0] in OWN_FOLDERS or folders[0].startswith(OWN_PREFIXES)
+                              or any(x.startswith(".") for x in folders))   # (.deleting-... among them)
+
+
+def _in_a_place(pid, path):
+    """Whether path is where documents are kept: the profile's own folder, and, but for the install's own files
+    (_installs_own), the setup build, the record exports or an older install's www/files*/ (resolve_document). A phone
+    keeps them in other folders of its data folder too. None for one of the install's own."""
+    if _inside(path, profile_dir(pid)):
+        return True
+    if _installs_own(path):
+        return None
+    roots = [config.BUILD_DIR, config.RECORDS_DIR]
+    with contextlib.suppress(OSError):
+        roots += [os.path.join(config.LEGACY_WWW, n) for n in os.listdir(config.LEGACY_WWW) if n.startswith("files")]
+    if any(_inside(path, r) for r in roots):
+        return True
+    data, real = os.path.realpath(config.DATA_DIR), os.path.realpath(path)
+    return config.PHONE and real.startswith(data + os.sep) and os.sep in real[len(data) + 1:]
+
+
+def gives_part(page, target):
+    """Whether a picture or stylesheet (target) that the HTML record at page links to inside its folder may be given: any,
+    for a record in a profile's folder; else not one of the install's own."""
+    return _inside(page, os.path.join(config.DATA_DIR, "profiles")) or not _installs_own(target, PART_TYPES)
+
+
+@functools.lru_cache(maxsize=4)
+def _listed(sealed):
+    """The (profile, path) pairs of a sealed list, opened once however often they're asked for. Raises what opening and
+    reading it raise, which isn't kept."""
+    got = json.loads(crypto.dec(sealed))
+    return frozenset((x[0], x[1]) for x in got if isinstance(x, list) and len(x) == 2 and isinstance(x[0], int)
+                     and isinstance(x[1], str)) if isinstance(got, list) else frozenset()
+
+
+def _readable(v):
+    try:
+        _listed(v)
+        return True
+    except (crypto.KeyError_, ValueError, TypeError, RecursionError):
+        return False
+
+
+def _set_aside(db):
+    """The list's values set aside (ASIDE)."""
+    v = dbm.meta_get(db, ASIDE)
+    try:
+        got = json.loads(v) if v else []
+    except (ValueError, RecursionError):   # (damaged itself: kept as one more)
+        return [v]
+    return [str(x) for x in got] if isinstance(got, list) else [v]
+
+
+def _write_outside(db, pairs):
+    """Write the list. One there that can't be read is set aside first, never written over."""
+    v = dbm.meta_get(db, OUTSIDE)
+    if v is not None and not _readable(v):
+        dbm.meta_set(db, ASIDE, json.dumps(_set_aside(db) + [v]))
+    dbm.meta_set(db, OUTSIDE, crypto.enc(json.dumps(sorted(map(list, pairs)))))
+
+
+def outside_documents(db):
+    """The (profile, path) pairs listed under OUTSIDE; None where it was never written, none where it can't be read."""
+    v = dbm.meta_get(db, OUTSIDE)
+    if v is None:
+        return None
+    try:
+        return _listed(v)
+    except (crypto.KeyError_, ValueError, TypeError, RecursionError):
+        return frozenset()
+
+
+def _stored_paths(db):
+    """(profile, path) of each document row whose path can be opened and is a full one."""
+    for r in db.execute("SELECT profile_id, path FROM documents").fetchall():
+        with contextlib.suppress(crypto.KeyError_, ValueError, TypeError):
+            path = crypto.dec(r[1])
+            if isinstance(r[0], int) and isinstance(path, str) and os.path.isabs(path) and "\0" not in path:
+                yield r[0], path
+
+
+def outside_of(db):
+    """[[profile, path]] of the files outside those places, and not the install's own, that the database's document rows
+    name: what an install from before the list has."""
+    return sorted([pid, path] for pid, path in set(_stored_paths(db)) if _in_a_place(pid, path) is False)
+
+
+def note_outside_documents(db):
+    """At start-up: an install from before the list gets it from its own rows, once; and what was set aside that can be
+    read by now (its key put back) goes in the list again."""
+    with dbm.step(db):
+        listed = outside_documents(db)
+        if listed is None:
+            _write_outside(db, outside_of(db))
+            listed = outside_documents(db)
+        kept = _set_aside(db)
+        back = [v for v in kept if _readable(v)]
+        if back:
+            _write_outside(db, listed.union(*map(_listed, back)))
+            left = [v for v in _set_aside(db) if v not in back]   # (the list that was there may be among them now)
+            dbm.meta_set(db, ASIDE, json.dumps(left) if left else None)
+
+
+def kept_document(db, pid, path, listed=None):
+    """path, where a document of profile pid is stored, if it's in a place documents are kept (_in_a_place), or listed
+    for that profile under OUTSIDE (or in listed, in its stead) and not the install's own. Else "", which no file is at:
+    every reader of documents.path that opens the file asks here first."""
+    if not isinstance(path, str) or not os.path.isabs(path) or "\0" in path:
+        return ""
+    place = _in_a_place(pid, path)
+    if place:
+        return path
+    if place is None:   # the install's own, listed or not
+        return ""
+    if listed is None:
+        listed = outside_documents(db) or ()
+    return path if (pid, path) in listed else ""
+
+
+def unloaded_documents(db, listed):
+    """(how many of the database's documents are outside the places documents are kept and not among listed, their folders
+    in order)."""
+    folders, n = set(), 0
+    for pid, path in _stored_paths(db):
+        if not kept_document(db, pid, path, listed):
+            n, folders = n + 1, folders | {os.path.dirname(path)}
+    return n, sorted(folders)
+
+
+def document_path(db, pid, sealed):
+    """kept_document of the path as its row has it, sealed."""
+    return kept_document(db, pid, crypto.dec(sealed))
 
 
 def resolve_document(url, base_dir):
@@ -62,12 +285,6 @@ def resolve_document(url, base_dir):
         if os.path.isfile(old) and _inside(old, os.path.join(config.LEGACY_WWW, parts[0])):
             return os.path.realpath(old)
     return os.path.realpath(path)
-
-
-HTML_DOCS = ("html", "htm")
-# what an HTML record may load from its own folder: pictures and stylesheets, nothing that runs
-PART_TYPES = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif",
-              "webp": "image/webp", "bmp": "image/bmp", "css": "text/css; charset=utf-8"}
 
 
 def document_url(pid, doc, path, ext):
@@ -130,6 +347,19 @@ def import_dataset(db, pid, src_dir, version=None, mirror_settings=False, origin
             keep, n = index_documents(db, pid, data.get("details") or {}, lambda url: resolve_document(url, src_dir), known)
             iid = records.store(db, pid, data, origin)
             link_documents(db, iid, keep)
+            if origin == "dataset" and not unpacked and not config.PHONE:   # loaded from the folder given: they stay there
+                places = {p: _in_a_place(pid, p) for p, v in known.items() if v[0] in keep}
+                if any(place is None and os.path.isfile(p) for p, place in places.items()):
+                    raise ValueError(OWN_PLACE)   # (nothing of the transaction is saved)
+                listed = outside_documents(db)
+                new = {(pid, p) for p, place in places.items() if place is False}
+                if listed is None:   # none yet: what the records here name already, and these
+                    listed = frozenset(map(tuple, outside_of(db)))
+                    new, write = new | listed, True
+                else:
+                    write = not new <= listed
+                if write:
+                    _write_outside(db, new | listed)
             if unpacked:
                 folder = _own_folder(db, pid, iid, src_dir)
             if origin == "build":   # (#1190) a lab re-filed under another test stays there after a rebuild

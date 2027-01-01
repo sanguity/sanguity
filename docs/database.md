@@ -1502,7 +1502,7 @@ heart rate is the profile setting `person.maxHr` (above), sealed like the other 
 | `activity` | `detail` |
 | `outside_contacts` | `host` |
 | `users` | `totp_secret`, `totp_pending` |
-| `meta` | the pepper; the phone app's `phone.password`; off-site copies' `offsite.secret`, `offsite.recovery`, `offsite.keys` and `offsite.hostkey` |
+| `meta` | the pepper; the phone app's `phone.password`; off-site copies' `offsite.secret`, `offsite.recovery`, `offsite.keys` and `offsite.hostkey`; the list of documents' folders, `documents.outside` |
 
 The list the start-up check and key rotation use is `FIELDS` in [`server/atrest.py`](../server/atrest.py); keep the
 two in step. Every other text column is listed in `PLAIN` in `tests/test_security_refresh.py` with why it holds no

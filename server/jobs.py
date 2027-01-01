@@ -2100,7 +2100,7 @@ def read_copy(db, pid, upload_id, doc=None):
     if not m or (doc is not None and m.group(1) != doc and m.group(1) not in (doc if isinstance(doc, (set, frozenset)) else ())):
         return None
     row = db.execute("SELECT path, ext FROM documents WHERE id=? AND profile_id=?", (m.group(1), pid)).fetchone()
-    path = crypto.dec(row["path"]) if row else None
+    path = prof.document_path(db, pid, row["path"]) if row else None
     if not path or (row["ext"] or "").lower() != m.group(2).lower() or not os.path.isfile(path) \
             or crypto.plain_size(path) != entries[0]["n"] or uploads.in_use(db, pid, upload_id):
         return None
@@ -2233,7 +2233,7 @@ def read_results(db, pid, doc, uid, ip=None):
     from . import ocr
     row = db.execute("SELECT path, ext FROM documents WHERE id=? AND profile_id=?", (str(doc)[:64], pid)).fetchone() \
         if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(doc)) else None
-    path = crypto.dec(row["path"]) if row else None
+    path = prof.document_path(db, pid, row["path"]) if row else None
     if not row or not path or not os.path.isfile(path):
         raise Refused("Document not found.", 404)
     ext = (row["ext"] or "").lower()

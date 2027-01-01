@@ -752,7 +752,7 @@ def read_doc():
             doc = json.load(f)
     except FileNotFoundError:
         return {}, None
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, RecursionError) as e:
         return {}, f"{path()} can't be read ({type(e).__name__})"
     return (doc, None) if isinstance(doc, dict) else ({}, f"{path()} can't be read (it isn't a settings file)")
 
