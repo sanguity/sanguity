@@ -1494,7 +1494,8 @@ class RustJobs(unittest.TestCase):
     def test_the_rust_job_runs_every_test_only_it_is_left_with(self):
         runs = [st.get("run") for st in self.jobs()["rust"]["steps"]]
         for command in ("python3 tests/test_pycompat_data.py", self.TABLES, "python3 tests/test_rust_parity.py",
-                        "python3 tests/test_rust_import.py", "python3 tests/test_store_schema.py"):
+                        "python3 tests/test_rust_import.py", "python3 tests/test_store_schema.py",
+                        "python3 tests/test_rust_store.py"):
             self.assertIn(command, runs)
         folder = os.path.join(changelog.ROOT, "tests")
         only = [f for f in os.listdir(folder)
@@ -1503,7 +1504,7 @@ class RustJobs(unittest.TestCase):
         for f in only:
             self.assertTrue(f.startswith("test_table_")
                             or f in ("test_pycompat_data.py", "test_rust_parity.py", "test_rust_import.py",
-                                     "test_store_schema.py"), f)
+                                     "test_store_schema.py", "test_rust_store.py"), f)
 
     def test_the_comparison_of_python_and_rust(self):
         for p in ("tools/parity.py", "tests/test_rust_parity.py"):
@@ -1514,6 +1515,13 @@ class RustJobs(unittest.TestCase):
             # a pull request has the same input every time it runs, a push the day's
             "SANGUITY_PARITY_SEED": "${{ github.event_name == 'pull_request' && '17' || '' }}"})
         self.assertNotIn("if", step)
+
+    def test_the_data_folder_there_and_back(self):
+        for p in ("demo/generate.py", "tests/fixtures/old-installs/0.4.0.tar.gz"):   # what it starts from
+            self.assertTrue(self.runs(p)[0], p)
+        self.assertEqual(self.runs("tests/test_rust_store.py"), (True, False, False, False))
+        step = next(st for st in self.jobs()["rust"]["steps"] if st.get("run") == "python3 tests/test_rust_store.py")
+        self.assertEqual(step["env"], {"SANGUITY_PARITY": "1"})   # without it a missing cargo would skip the module
 
     def test_the_comparison_of_an_importer(self):
         self.assertEqual(self.runs("tests/test_rust_import.py"), (True, False, False, False))
@@ -1594,7 +1602,8 @@ class RustJobs(unittest.TestCase):
                  ".github/codeql/x.yml", "tools/pycompat_tables/x.py", "tools/parity.py", "tests/test_rust_parity.py",
                  "server/x.py", "watch/receiver.py", "requirements.txt", "tests/test_pycompat_data.py",
                  "tests/test_table_x.py", "tests/test_rust_import.py", "tools/recorder/x.py", "tools/store_schema.py",
-                 "tests/test_store_schema.py")
+                 "tests/test_store_schema.py", "tests/test_rust_store.py", "demo/generate.py",
+                 "tests/fixtures/old-installs/x.tar.gz")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
