@@ -16,10 +16,14 @@ use store::backup::read::{Limits, verify};
 use store::backup::{BackupError, Lacks, Shortfall};
 use store::error::{Refusal, StoreError};
 use store::files::Folder;
+use store::gate::enter;
 use store::lock;
+use store::open::{Options, Store};
+use store::reseal::reseal;
 use store::restore::RestoreError;
 use store::restore::journal::kept;
 use store::restore::swap::{How, Restored, Slot, prepare};
+use store::schema::Version;
 use vault::key::{DataKey, Keyring};
 use vault::seal::{open_field, seal, seal_field};
 
@@ -1078,5 +1082,156 @@ fn a_restore_ends_with_its_callers_last_write() -> Done {
         row.get(0)
     })?;
     assert!(!open_field(&ring, &pepper)?.is_empty());
+    Ok(())
+}
+
+/// The recorded backup with `sql` run on its database, and with no counts of rows for a mark that is added to miss
+fn with_sql(root: &Path, sql: &str) -> Made<PathBuf> {
+    rewritten(root, |files, said| {
+        database(root, files, sql)?;
+        set(said, "counts", None)
+    })
+}
+
+/// The key of the recorded `full`: the bytes 0 to 31
+fn recorded_key() -> DataKey {
+    let mut key = [0; 32];
+    (0..).zip(&mut key).for_each(|(byte, to)| *to = byte);
+    DataKey::from_bytes(key)
+}
+
+/// A value under a key that the recorded ring lacks
+fn lost() -> Made<String> {
+    Ok(seal_field(other()?.current(), "made up")?)
+}
+
+/// `columns` of one event set to `value`
+fn one_event(columns: &[&str], value: &str) -> String {
+    let set: Vec<String> = columns.iter().map(|c| format!("{c} = '{value}'")).collect();
+    let set = set.join(", ");
+    format!("UPDATE events SET {set} WHERE rowid = (SELECT MIN(rowid) FROM events);")
+}
+
+fn a_mark(name: &str, value: &str) -> String {
+    format!("INSERT OR REPLACE INTO meta(k, v) VALUES('{name}', '{value}');")
+}
+
+/// What a check of the backup at `path` against the folder under `root` found
+fn checked(root: &Path, path: &Path) -> Made<Vec<Problem>> {
+    let ring = keys(root)?;
+    let backup = verify(path, &ring, &Limits::server())?;
+    Ok(check(&backup, &Folder::new(root.join("data"))).problems)
+}
+
+/// What a start and a resealing of the folder under `root` leave
+fn started(root: &Path) -> Made<u64> {
+    let data = root.join("data");
+    let passed = enter(&data, Some(&keys(root)?)).map_err(StoreError::from)?;
+    let store = Store::open(passed, keys(root)?, Options::server(0, Version::FIRST))?;
+    Ok(reseal(&store, &data.join("build"), |_| {})?.left)
+}
+
+#[test]
+fn one_row_under_a_lost_key_is_taken_by_all() -> Done {
+    for (name, columns) in [("both", &["body", "detail"][..]), ("one", &["body"][..])] {
+        let sql = one_event(columns, &lost()?);
+        for (over, root) in [
+            ("new", new_machine(&format!("restore_lost_new_{name}"))?),
+            (
+                "today",
+                unpacked(&format!("restore_lost_today_{name}"), "full")?,
+            ),
+        ] {
+            let path = with_sql(&root, &sql)?;
+            assert_eq!(checked(&root, &path)?, Vec::new(), "{name} {over}");
+            restored(&root, &path, &keys(&root)?)?;
+            if over == "new" {
+                assert_eq!(started(&root)?, 1, "{name}");
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_row_and_a_note_under_one_lost_key_are_refused() -> Done {
+    let sql = one_event(&["body"], &lost()?) + &a_mark("cycle_owed", &lost()?);
+    let root = new_machine("restore_lost_two")?;
+    assert_eq!(
+        refused(&root, &with_sql(&root, &sql)?)?,
+        wrong(Problem::OtherKey)
+    );
+    let root = unpacked("restore_lost_two_today", "full")?;
+    let path = with_sql(&root, &sql)?;
+    assert_eq!(checked(&root, &path)?, [Problem::OtherKey]);
+    assert_eq!(refused(&root, &path)?, wrong(Problem::OtherKey));
+    Ok(())
+}
+
+/// A value sealed with `key` in each place that no lost key stops a start over, and the notes
+fn quiet_places(key: &DataKey) -> Made<[(&'static str, String); 4]> {
+    let value = seal_field(key, "made up")?;
+    let row = seal_field(&recorded_key(), &format!(r#"{{"body": "{value}"}}"#))?;
+    Ok([
+        ("note", a_mark("cycle_owed", &value)),
+        ("password", a_mark("phone.password", &value)),
+        (
+            "aside",
+            a_mark("cycle_owed_unread", &format!(r#"["{value}"]"#)),
+        ),
+        ("inside", format!("UPDATE sync_removed SET row = '{row}';")),
+    ])
+}
+
+#[test]
+fn whatever_is_under_an_older_key_needs_sealing_again() -> Done {
+    let ring = || Keyring::handed_over(vec![recorded_key(), DataKey::from_bytes([0x5a; 32])]);
+    for (name, sql) in quiet_places(other()?.current())? {
+        let root = new_machine(&format!("restore_older_{name}"))?;
+        let path = with_sql(&root, &sql)?;
+        let (_, done) = restored(&root, &path, &ring()?)?;
+        assert!(done.needs_resealing, "{name}");
+    }
+    Ok(())
+}
+
+#[test]
+fn what_stops_no_start_stops_no_restore() -> Done {
+    // beside one event under the same lost key: none of these is a second thing, but for the notes
+    for (name, sql) in quiet_places(other()?.current())? {
+        if name == "note" {
+            continue;
+        }
+        let root = new_machine(&format!("restore_quiet_{name}"))?;
+        let sql = sql + &one_event(&["body"], &lost()?);
+        let path = with_sql(&root, &sql)?;
+        assert_eq!(checked(&root, &path)?, Vec::new(), "{name}");
+        restored(&root, &path, &keys(&root)?)?;
+        started(&root)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_check_says_a_flag_that_a_restore_without_todays_accounts_refuses() -> Done {
+    let sql = "UPDATE users SET disabled = 2";
+    let root = new_machine("restore_flags")?;
+    assert_eq!(after(&root, sql)?, wrong(Problem::Flags));
+    // over a settled folder of this install today's accounts stay, and nothing is refused
+    let root = unpacked("restore_flags_today", "full")?;
+    let path = with_sql(&root, sql)?;
+    assert_eq!(checked(&root, &path)?, Vec::new());
+    restored(&root, &path, &keys(&root)?)?;
+    // over a database that is not one, nothing of today's is kept
+    let root = unpacked("restore_flags_unreadable", "full")?;
+    let path = with_sql(&root, sql)?;
+    fs::write(root.join("data").join(DB), b"made up")?;
+    assert_eq!(checked(&root, &path)?, [Problem::Flags]);
+    let lock = lock::take(&root.join("data")).map_err(StoreError::from)?;
+    let ring = keys(&root)?;
+    let backup = verify(&path, &ring, &Limits::server())?;
+    let folder = Folder::new(root.join("data"));
+    let refused = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW).err();
+    assert_eq!(refused, Some(wrong(Problem::Flags)));
     Ok(())
 }
