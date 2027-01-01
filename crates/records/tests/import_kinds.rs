@@ -130,7 +130,7 @@ fn every_part_has_its_kinds() {
 /// "place: kind" for `kind` at `at` and for each place under it, as the table's maker writes them
 fn places(kind: Kind, at: &str, out: &mut Vec<String>) {
     let name = match kind {
-        Kind::Items(_) => "Items".to_owned(),
+        Kind::Items(_) | Kind::Alone(_) => "Items".to_owned(),
         Kind::Once(_) => "Once".to_owned(),
         Kind::Row(row) => format!("Row must={:?}", row.must),
         Kind::Fields(_) => "Fields".to_owned(),
@@ -140,7 +140,7 @@ fn places(kind: Kind, at: &str, out: &mut Vec<String>) {
     };
     out.push(format!("{at}: {name}"));
     match kind {
-        Kind::Items(of) | Kind::Once(of) => places(*of, &format!("{at}[]"), out),
+        Kind::Items(of) | Kind::Alone(of) | Kind::Once(of) => places(*of, &format!("{at}[]"), out),
         Kind::Named(of) => places(*of, &format!("{at}.*"), out),
         Kind::Phones(of) => places(*of, &format!("{at}(phone)"), out),
         Kind::Row(row) => {
