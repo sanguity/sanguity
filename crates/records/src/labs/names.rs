@@ -2,6 +2,7 @@
 //! measured in, as `server/importers/common.py` reads them. The list is indexed as it is read: a row's name is looked
 //! up, never matched against every name.
 
+use indexmap::IndexMap;
 use std::collections::{BTreeSet, HashMap};
 
 use pycompat::json::{self, Int, Kind, Options, Value, py_str};
@@ -59,7 +60,8 @@ pub struct LabNames {
 /// The units each lab series is in
 #[derive(Clone, Default)]
 pub struct SeriesUnits {
-    units: HashMap<String, String>,
+    /// By name: the unit, and its form as [`split_for`] compares it, made once however often it is compared
+    units: HashMap<String, (String, String)>,
     /// Lower-case name to the name: of two equal in lower case, the one added last
     lower: HashMap<String, String>,
 }
@@ -67,17 +69,18 @@ pub struct SeriesUnits {
 impl SeriesUnits {
     /// Adds a series, or gives one that is there another unit
     pub fn add(&mut self, name: &str, unit: &str) {
-        if let Some(held) = self.units.get_mut(name) {
-            unit.clone_into(held);
+        let held = (unit.to_owned(), split_for(name, unit));
+        if let Some(before) = self.units.get_mut(name) {
+            *before = held;
         } else {
-            self.units.insert(name.to_owned(), unit.to_owned());
+            self.units.insert(name.to_owned(), held);
             self.lower.insert(lower(name), name.to_owned());
         }
     }
 
     /// The unit of the series of exactly this name
     pub fn unit(&self, name: &str) -> Option<&str> {
-        self.units.get(name).map(String::as_str)
+        self.units.get(name).map(|(unit, _)| unit.as_str())
     }
 }
 
@@ -262,6 +265,17 @@ impl LabNames {
         &self.defs
     }
 
+    /// The aliases ending " (External)", each with its lab's canonical name, in the list's order
+    pub(crate) fn external_aliases(&self) -> IndexMap<&str, &str> {
+        let mut out = IndexMap::new();
+        for (canon, aliases) in &self.defs {
+            for alias in aliases.iter().filter(|a| a.ends_with(" (External)")) {
+                out.insert(alias.as_str(), canon.as_str());
+            }
+        }
+        out
+    }
+
     /// `canonical_lab`: the listed name, by LOINC code first, then by name or alias; none where the list doesn't know
     /// it, gives the lab another code than this one, or the name is read as reported
     pub fn canonical(&self, name: &str, loinc: &str) -> Option<&str> {
@@ -361,11 +375,9 @@ impl LabNames {
         let Some(canon) = canon.filter(|canon| !canon.is_empty()) else {
             return name.to_owned();
         };
-        match labs.unit(canon) {
-            Some(held)
-                if !held.is_empty()
-                    && !unit.is_empty()
-                    && split_for(canon, held) != split_for(canon, unit) =>
+        match labs.units.get(canon) {
+            Some((held, split))
+                if !held.is_empty() && !unit.is_empty() && *split != split_for(canon, unit) =>
             {
                 format!("{canon} ({org})")
             }

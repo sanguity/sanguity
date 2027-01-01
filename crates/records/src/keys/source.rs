@@ -275,6 +275,11 @@ impl Unique {
         self.used.insert(key);
     }
 
+    /// Whether `key` is taken
+    pub(crate) fn has(&self, key: &str) -> bool {
+        self.used.contains(key)
+    }
+
     /// `key`; if taken, `hash` where there is one (C-CDA and Epic: the content hash); if that is taken too, `:2`,
     /// `:3` and so on
     pub fn take(&mut self, key: String, hash: Option<&str>) -> Taken {

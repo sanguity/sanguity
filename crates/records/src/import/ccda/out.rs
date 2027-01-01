@@ -116,6 +116,8 @@ pub struct Out {
     pub left_out: usize,
     pub withdrawn: Vec<Withdrawal>,
     pub notes: Notes,
+    /// Keys are kept as asked for: whoever takes the events gives them their keys
+    pub(in crate::import) raw_keys: bool,
     /// The id of the event added last
     last_id: usize,
     keys: Unique,
@@ -292,7 +294,12 @@ impl Out {
         ];
         if let Some(key) = record.key.filter(|key| !key.is_empty()) {
             let fields = [record.t, record.kind, record.title, record.sub].map(Field::Text);
-            event.push(("key", Value::Str(self.unique(key, &fields))));
+            let key = if self.raw_keys {
+                key
+            } else {
+                self.unique(key, &fields)
+            };
+            event.push(("key", Value::Str(key)));
         }
         if let Some(end) = record.end.filter(|end| !end.is_empty()) {
             event.push(("end", text(end)));
