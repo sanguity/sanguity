@@ -15,6 +15,8 @@ pub enum Limit {
     RegexSteps,
     /// Values inside each other
     Nesting,
+    /// Strengths of one list of medications to compare with each other
+    Comparisons,
 }
 
 /// A table of the database, by its name

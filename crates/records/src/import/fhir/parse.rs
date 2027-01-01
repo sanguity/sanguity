@@ -15,11 +15,14 @@ use super::documents::Documents;
 use super::home::Home;
 use super::load::{Hit, Set, load, weight};
 use super::series::Labs;
-use super::value::{at, is_true, iso};
-use super::{FhirRefusal, documents, labs, reports};
+use super::value::{at, is_true, iso, status_of, system_of, text_of};
+use super::{
+    FhirRefusal, claims, conditions, documents, family, labs, medicines, messages, reports,
+    vaccines, visits,
+};
 use crate::import::ccda::{heap, hold_noted};
 use crate::import::limits::RESULT_BYTES;
-use crate::import::{Ask, Budget, Files, Read, Refusal, Stop};
+use crate::import::{Ask, Budget, Files, Read, Refusal, Stop, Warning};
 use crate::labs::row::block;
 
 /// A result or a report its laboratory took back, or never made
@@ -139,6 +142,191 @@ pub(super) fn joined(parts: &[&Value]) -> Result<String, Stop> {
     Ok(out.join(" \u{b7} "))
 }
 
+/// `for x in v or []`, as Python goes over it: a list's members, a text's characters or an object's keys, each
+/// counted. `each` stops it by giving false.
+pub(super) fn items(
+    v: &Value,
+    b: &mut Budget,
+    mut each: impl FnMut(&Value, &mut Budget) -> Result<bool, Stop>,
+) -> Result<(), Stop> {
+    if !is_true(v) {
+        return Ok(());
+    }
+    let mut one = |item: &Value, b: &mut Budget| -> Result<bool, Stop> {
+        b.cells(1)?;
+        each(item, b)
+    };
+    match v {
+        Value::Array(given) => {
+            for item in given {
+                if !one(item, b)? {
+                    break;
+                }
+            }
+        }
+        Value::Str(s) => {
+            for c in s.chars() {
+                if !one(&Value::Str(c.to_string()), b)? {
+                    break;
+                }
+            }
+        }
+        Value::Object(o) => {
+            for (key, _) in o.iter() {
+                if !one(&text(key), b)? {
+                    break;
+                }
+            }
+        }
+        _ => return Err(shape()),
+    }
+    Ok(())
+}
+
+/// [`text_of`], a refusal where it isn't shaped as FHIR's concepts are
+pub(super) fn words(v: &Value) -> Result<&Value, Stop> {
+    text_of(v).map_err(|_| shape())
+}
+
+/// [`status_of`] of a status
+pub(super) fn status(v: &Value) -> Result<String, Stop> {
+    status_of(v).map_err(|_| shape())
+}
+
+/// The texts put together so far, each once where `once`, with `between` them: `between.join(x for x in .. if x)`,
+/// which fails on anything but a text. What it takes is held.
+#[derive(Default)]
+pub(super) struct Joined {
+    said: Vec<String>,
+    had: HashSet<String>,
+    bytes: usize,
+}
+
+impl Joined {
+    pub(super) fn push(&mut self, v: &Value, once: bool, b: &mut Budget) -> Result<(), Stop> {
+        match v {
+            Value::Str(s) if !s.is_empty() => {
+                if once && self.had.contains(s) {
+                    return Ok(());
+                }
+                // the text, where it is looked for, and where it is put together
+                let bytes = 3 * (block(s.len()) + size_of::<String>());
+                b.hold(bytes)?;
+                self.bytes += bytes;
+                if once {
+                    self.had.insert(s.clone());
+                }
+                self.said.push(s.clone());
+            }
+            other if is_true(other) => return Err(shape()),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// The whole text, nothing held for it any more
+    pub(super) fn join(self, between: &str, b: &mut Budget) -> String {
+        b.release(self.bytes);
+        self.said.join(between)
+    }
+}
+
+/// The texts of `for c in v or []`, by `said`, joined
+pub(super) fn listed(
+    v: &Value,
+    between: &str,
+    once: bool,
+    b: &mut Budget,
+    said: impl Fn(&Value) -> Result<&Value, Stop>,
+) -> Result<String, Stop> {
+    let mut out = Joined::default();
+    items(v, b, |item, b| {
+        out.push(said(item)?, once, b)?;
+        Ok(true)
+    })?;
+    Ok(out.join(between, b))
+}
+
+/// The copies made of a record's texts and names while it is read, held until it is done with
+pub(super) struct Working(usize);
+
+impl Working {
+    /// More of them than the record's own size tells
+    pub(super) fn more(&mut self, bytes: usize, b: &mut Budget) -> Result<(), Stop> {
+        b.hold(bytes)?;
+        self.0 = self.0.saturating_add(bytes);
+        Ok(())
+    }
+
+    pub(super) fn of(o: &Object, b: &mut Budget) -> Result<Working, Stop> {
+        let parts = size(o);
+        b.cells(parts)?;
+        let bytes = parts.saturating_mul(32);
+        b.hold(bytes)?;
+        Ok(Working(bytes))
+    }
+
+    /// A name from another record, which is copied into what is made of this one
+    pub(super) fn name(&mut self, name: &Value, b: &mut Budget) -> Result<(), Stop> {
+        self.more(heap(name).saturating_mul(3), b)
+    }
+
+    pub(super) fn done(self, b: &mut Budget) {
+        b.release(self.0);
+    }
+}
+
+/// An entry of one of the lists, held
+pub(super) fn keep(list: &mut Vec<Object>, entry: Object, b: &mut Budget) -> Result<(), Stop> {
+    let entry = Value::Object(entry);
+    b.hold(heap(&entry) + RESULT_BYTES)?;
+    if let Value::Object(entry) = entry {
+        list.push(entry);
+    }
+    Ok(())
+}
+
+/// The system of a code, by the name it is said by
+pub(super) fn system_name(system: &str) -> &str {
+    match system {
+        "http://hl7.org/fhir/sid/cvx" | "urn:oid:2.16.840.1.113883.12.292" => "CVX",
+        "http://snomed.info/sct" => "SNOMED CT",
+        "http://www.nlm.nih.gov/research/umls/rxnorm" => "RxNorm",
+        "http://hl7.org/fhir/sid/ndc" => "NDC",
+        "http://www.whocc.no/atc" => "ATC",
+        "urn:oid:1.2.36.1.2001.1005.17" => "AIR",
+        other => other,
+    }
+}
+
+/// The code of a concept's coding in the preferred system, else of its first coding that gives one, and the name of
+/// its system ("" for none)
+pub(super) fn code_of<'a>(
+    cc: &'a Value,
+    prefer: Option<&str>,
+) -> Result<Option<(&'a Value, &'a str)>, Stop> {
+    let Value::Object(cc) = cc else {
+        return Ok(None);
+    };
+    let coded: Vec<&Object> = objects(cc, "coding")?
+        .filter(|c| at(c, "code").is_some())
+        .collect();
+    let mut found = None;
+    if let Some(prefer) = prefer {
+        for &coding in &coded {
+            if system_of(coding).map_err(|_| shape())? == prefer {
+                found = Some(coding);
+                break;
+            }
+        }
+    }
+    let Some(coding) = found.or_else(|| coded.first().copied()) else {
+        return Ok(None);
+    };
+    let system = system_of(coding).map_err(|_| shape())?;
+    Ok(Some((field(coding, "code"), system_name(system))))
+}
+
 /// The first `n` characters
 pub(super) fn start(s: &str, n: usize) -> &str {
     first(s, n)
@@ -161,6 +349,27 @@ pub(super) struct Event<'a> {
     /// What else it says, before its key
     pub extra: Vec<(&'static str, Value)>,
     pub key: String,
+}
+
+/// What is gathered of the clinical records as they are read
+#[derive(Default)]
+pub(super) struct Clinical<'s> {
+    pub problems: Vec<Object>,
+    pub upcoming: Vec<Object>,
+    pub family: Vec<Object>,
+    /// The Costs rows of the insurance claims, and what is said of the claims
+    pub costs: Vec<Object>,
+    pub claim_warnings: Vec<Warning>,
+    /// The Communications to put together into conversations
+    pub messages: Vec<Hit<'s>>,
+    /// Medicines whose dose isn't read, or not all of it
+    pub unread_doses: usize,
+    /// The names of medicines left out for having no date, each once, by their Python text
+    pub undated: IndexMap<String, Value>,
+    /// The names of those whose date can't be read
+    pub unread_dates: IndexMap<String, Value>,
+    /// The keys of the records of which a second with the same key is left out
+    pub keys: HashSet<String>,
 }
 
 /// What is gathered of a set's resources
@@ -189,6 +398,7 @@ pub(super) struct Parse<'s> {
     pub labs: Labs<'s>,
     pub documents: Documents<'s>,
     pub home: Home,
+    pub clinical: Clinical<'s>,
 }
 
 impl<'s> Parse<'s> {
@@ -218,6 +428,7 @@ impl<'s> Parse<'s> {
             labs: Labs::default(),
             documents: Documents::new(files, b)?,
             home: Home::default(),
+            clinical: Clinical::default(),
         })
     }
 
@@ -429,23 +640,48 @@ impl<'s> Parse<'s> {
         Ok(id)
     }
 
+    /// Whether no record with this key has been read
+    pub(super) fn fresh(&mut self, key: &str, b: &mut Budget) -> Result<bool, Stop> {
+        if self.clinical.keys.contains(key) {
+            return Ok(false);
+        }
+        b.hold(block(key.len()) + RESULT_BYTES)?;
+        self.clinical.keys.insert(key.to_owned());
+        Ok(true)
+    }
+
     /// Every record that isn't a result or a report, in the upload's order
     fn others(&mut self, b: &mut Budget) -> Result<(), Stop> {
         let set = self.set;
         for (place, r) in set.resources.iter().enumerate() {
             let hit = Hit::Listed(place);
-            match field(&r.value, "resourceType") {
-                Value::Str(k) if k == "DocumentReference" => documents::reference(self, hit, b)?,
-                // the clinical records other than results, reports and documents are read here, by their kind
-                Value::Str(k) if READ.contains(&k.as_str()) => {}
-                Value::Str(k) => {
-                    let n = self.skipped.entry(k.clone()).or_insert(0);
+            let Value::Str(k) = field(&r.value, "resourceType") else {
+                return Err(shape());
+            };
+            match k.as_str() {
+                "DocumentReference" => documents::reference(self, hit, b)?,
+                "Condition" => conditions::condition(self, hit, b)?,
+                "AllergyIntolerance" => conditions::allergy(self, hit, b)?,
+                "Immunization" => vaccines::immunization(self, hit, b)?,
+                "Procedure" => visits::procedure(self, hit, b)?,
+                "MedicationDispense" => medicines::dispense(self, hit, b)?,
+                "Appointment" => visits::appointment(self, hit, b)?,
+                "ImagingStudy" => visits::imaging(self, hit, b)?,
+                "MedicationRequest" | "MedicationStatement" | "MedicationOrder" => {
+                    medicines::request(self, hit, b)?;
+                }
+                "Encounter" => visits::encounter(self, hit, b)?,
+                "FamilyMemberHistory" => family::member(self, hit, b)?,
+                // put together into conversations once all are read
+                "Communication" => messages::note(self, hit, b)?,
+                k if READ.contains(&k) => {}
+                k => {
+                    let n = self.skipped.entry(k.to_owned()).or_insert(0);
                     if *n == 0 {
                         b.hold(2 * block(k.len()) + RESULT_BYTES)?;
                     }
                     *n += 1;
                 }
-                _ => return Err(shape()),
             }
         }
         Ok(())
@@ -473,5 +709,8 @@ pub(super) fn parse(files: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop
     labs::loose(&mut parse, b)?;
     labs::days(&mut parse, b)?;
     parse.others(b)?;
+    messages::conversations(&mut parse, b)?;
+    // after the encounters, so that a facility bill can be filed under its hospital stay
+    claims::claims(&mut parse, b)?;
     parse.finish(b)
 }

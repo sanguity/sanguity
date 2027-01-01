@@ -1,6 +1,7 @@
 //! What is said once every resource is read: whose records they are, what the source takes back, which version of
 //! each it is, and the data put together
 
+use std::cmp::Ordering;
 use std::collections::HashMap;
 
 use indexmap::IndexMap;
@@ -9,8 +10,9 @@ use pycompat::json::{Key, Object, Value, py_str};
 use super::FhirRefusal;
 use super::labs;
 use super::load::Hit;
-use super::parse::{Parse, field, kind, object, size, str_or_empty, text, withdrawn};
-use super::value::{at, human, said, status_of};
+use super::medicines;
+use super::parse::{Parse, field, kind, object, shape, size, str_or_empty, text, withdrawn};
+use super::value::{at, human, num, said, status_of};
 use crate::import::ccda::heap;
 use crate::import::limits::RESULT_BYTES;
 use crate::import::shared::withdrawn_said;
@@ -73,6 +75,54 @@ fn skipped_said(skipped: &IndexMap<String, usize>) -> Option<Warning> {
             parts.join(", ")
         ))
     })
+}
+
+/// The text at `key`, "" for none
+fn said_at<'a>(o: &'a Object, key: &str) -> &'a str {
+    match o.get(key) {
+        Some(Value::Str(s)) => s,
+        _ => "",
+    }
+}
+
+/// The order of two names that are both texts or both numbers, or that are equal; none for any other two
+fn ordered(a: &Value, b: &Value) -> Option<Ordering> {
+    match (a, b) {
+        (Value::Str(a), Value::Str(b)) => Some(a.cmp(b)),
+        _ if a == b => Some(Ordering::Equal),
+        _ => {
+            let number = |v: &Value| match v {
+                Value::Bool(v) => Some(f64::from(u8::from(*v))),
+                Value::Int(_) | Value::Float(_) | Value::Decimal(..) => num(v).map(|n| n.value),
+                _ => None,
+            };
+            number(a)?.partial_cmp(&number(b)?)
+        }
+    }
+}
+
+/// Problems by their day, then by their name; names Python can't compare fail the upload
+fn by_day_and_name(problems: &mut [Object]) -> Result<(), Stop> {
+    let mut failed = false;
+    problems.sort_by(|a, b| {
+        said_at(a, "date").cmp(said_at(b, "date")).then_with(|| {
+            ordered(field(a, "name"), field(b, "name")).unwrap_or_else(|| {
+                failed = true;
+                Ordering::Equal
+            })
+        })
+    });
+    // the names of one day: all texts, all numbers, or all the same
+    let mut days = problems.chunk_by(|a, b| said_at(a, "date") == said_at(b, "date"));
+    let mixed = days.any(|day| {
+        let first = day.first().map_or(&Value::Null, |p| field(p, "name"));
+        day.iter()
+            .any(|p| ordered(first, field(p, "name")).is_none())
+    });
+    if failed || mixed {
+        return Err(shape());
+    }
+    Ok(())
 }
 
 /// "Type/id" at the end of a reference, else the reference or the name it shows
@@ -248,7 +298,7 @@ impl<'s> Parse<'s> {
     }
 
     /// Each record of one resource is told which version of it it is: its server, its `lastUpdated`, its Bundle's date
-    fn versions(&mut self, b: &mut Budget) -> Result<(), Stop> {
+    fn versions(&mut self, lists: [&mut Vec<Object>; 3], b: &mut Budget) -> Result<(), Stop> {
         let mut versions: HashMap<String, Object> = HashMap::new();
         for (place, r) in self.set.resources.iter().enumerate() {
             let version = r
@@ -268,6 +318,15 @@ impl<'s> Parse<'s> {
             return Ok(());
         }
         let of = |key: &str| versions.get(key.split('#').next().unwrap_or_default());
+        for entry in lists.into_iter().flatten() {
+            if let Some(Value::Str(key)) = entry.get("key")
+                && let Some(version) = of(key)
+            {
+                let version = Value::Object(version.clone());
+                b.hold(size_of::<(Key, Value)>() + heap(&version) + RESULT_BYTES)?;
+                entry.insert("ver", version);
+            }
+        }
         let mut details = self.details.iter();
         let mut detail = details.next();
         for (at_event, event) in self.events.iter_mut().enumerate() {
@@ -344,9 +403,11 @@ impl<'s> Parse<'s> {
     /// The data as the app loads it, and what is said of it
     pub(super) fn finish(mut self, b: &mut Budget) -> Result<Read, Stop> {
         let mut warnings = self.set.warnings.clone();
+        warnings.append(&mut self.clinical.claim_warnings);
         let only = self.withdrawn.difference(&self.kept).count();
         let gone = withdrawn_said(only, self.reports_withdrawn);
         warnings.extend(gone.clone());
+        warnings.extend(medicines::said(&mut self, b)?);
         if !self.labs.odd_units.is_empty() {
             let odd: Vec<(&str, &str)> = self
                 .labs
@@ -363,9 +424,20 @@ impl<'s> Parse<'s> {
         let mut weights = std::mem::take(&mut self.labs.weights);
         labs::sort_weights(&mut weights)?;
         let (watch, waves) = self.home.summary(b)?;
+        let mut problems = std::mem::take(&mut self.clinical.problems);
+        let mut upcoming = std::mem::take(&mut self.clinical.upcoming);
+        let mut family = std::mem::take(&mut self.clinical.family);
         // before the refusal: a key made of a date notes one that isn't on the calendar
-        self.versions(b)?;
-        if self.events.is_empty() && series.is_empty() && weights.is_empty() && watch.is_none() {
+        self.versions([&mut problems, &mut upcoming, &mut family], b)?;
+        let listed = [&problems, &upcoming, &family]
+            .iter()
+            .any(|list| !list.is_empty());
+        if self.events.is_empty()
+            && series.is_empty()
+            && weights.is_empty()
+            && watch.is_none()
+            && !listed
+        {
             return Err(self.nothing(gone));
         }
         let whose = self.people(b)?;
@@ -376,8 +448,10 @@ impl<'s> Parse<'s> {
         let mut events = std::mem::take(&mut self.events);
         events.sort_by(|a, b| match (a.get("t"), b.get("t")) {
             (Some(Value::Str(a)), Some(Value::Str(b))) => a.cmp(b),
-            _ => std::cmp::Ordering::Equal,
+            _ => Ordering::Equal,
         });
+        by_day_and_name(&mut problems)?;
+        upcoming.sort_by(|a, b| said_at(a, "t").cmp(said_at(b, "t")));
         let list =
             |records: Vec<Object>| Value::Array(records.into_iter().map(Value::Object).collect());
         let details: Object = std::mem::take(&mut self.details)
@@ -393,9 +467,9 @@ impl<'s> Parse<'s> {
             ("events", list(events)),
             ("details", Value::Object(details)),
             ("labs", Value::Array(series)),
-            ("upcoming", Value::Array(Vec::new())),
-            ("problems", Value::Array(Vec::new())),
-            ("costs", Value::Array(Vec::new())),
+            ("upcoming", list(upcoming)),
+            ("problems", list(problems)),
+            ("costs", list(std::mem::take(&mut self.clinical.costs))),
             (
                 "outOfPocket",
                 Value::Object(object([("payments", Value::Array(Vec::new()))])),
@@ -403,6 +477,9 @@ impl<'s> Parse<'s> {
             ("milestones", Value::Array(Vec::new())),
             ("clinicWeights", Value::Array(weights)),
         ]);
+        if !family.is_empty() {
+            data.insert("familyHistory", list(family));
+        }
         if let Some(watch) = watch {
             data.insert("watch", watch);
         }

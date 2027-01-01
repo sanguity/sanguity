@@ -45,7 +45,16 @@ pub fn split(s: &str) -> impl Iterator<Item = &str> {
 
 /// `" ".join(s.split())`
 pub fn join_words(s: &str) -> String {
-    split(s).collect::<Vec<_>>().join(" ")
+    // measured first, so that one allocation of that size holds it
+    let length: usize = split(s).map(|word| word.len() + 1).sum();
+    let mut out = String::with_capacity(length.saturating_sub(1));
+    for word in split(s) {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(word);
+    }
+    out
 }
 
 /// `s.lower()`

@@ -24,7 +24,7 @@
 use pycompat::text::{decimal, is_space, is_word, join_words, lower};
 
 /// The words for a strength or a form that end a name (`_FORM`)
-const FORM: [&str; 28] = [
+pub(crate) const FORM: [&str; 28] = [
     "tab",
     "tabs",
     "tablet",
@@ -68,7 +68,7 @@ const DENOMINATORS: [&str; 19] = [
 pub fn med_key(name: &str) -> String {
     let name = join_words(name);
     let chars: Vec<char> = name.chars().collect();
-    let mut parts = parts(&chars);
+    let mut parts = parts(&chars).0;
     if parts.is_empty() {
         return lower(&name);
     }
@@ -154,7 +154,7 @@ fn cut_at(text: &[char], i: usize) -> Option<usize> {
 
 /// `_head`: the words before a text's strength or form, and where those begin. A form word the text starts with is one
 /// of its words.
-fn head(text: &[char]) -> (Vec<String>, usize) {
+pub(crate) fn head(text: &[char]) -> (Vec<String>, usize) {
     let mut i = 0;
     while i < text.len() {
         let Some(end) = cut_at(text, i) else {
@@ -175,27 +175,35 @@ fn head(text: &[char]) -> (Vec<String>, usize) {
 /// `_words`: every `\d+-[a-z][a-z'-]*|[a-z][a-z'-]*\d*` of the text in lower case, without the `-` and `'` it ends in
 fn words(text: &[char]) -> Vec<String> {
     let low: Vec<char> = lower(&text.iter().collect::<String>()).chars().collect();
+    let found = word_spans(&low).into_iter().map(|(from, to)| {
+        let word: String = low.get(from..to).unwrap_or_default().iter().collect();
+        word.trim_end_matches(['-', '\'']).to_owned()
+    });
+    found.collect()
+}
+
+/// Where each match of [`words`]'s pattern stands in a text already in lower case
+pub(crate) fn word_spans(low: &[char]) -> Vec<(usize, usize)> {
     let small = |c: char| c.is_ascii_lowercase();
     let inner = |c: char| c.is_ascii_lowercase() || c == '\'' || c == '-';
     let mut found = Vec::new();
     let mut i = 0;
-    while let Some(c) = at(&low, i) {
+    while let Some(c) = at(low, i) {
         let end = if small(c) {
-            past(&low, past(&low, i + 1, inner), is_digit)
+            past(low, past(low, i + 1, inner), is_digit)
         } else if is_digit(c) {
             // (?<!\d) holds at the number's first digit only, so what fails there is passed over whole
-            let digits = past(&low, i + 1, is_digit);
-            if !(at(&low, digits) == Some('-') && at(&low, digits + 1).is_some_and(small)) {
+            let digits = past(low, i + 1, is_digit);
+            if !(at(low, digits) == Some('-') && at(low, digits + 1).is_some_and(small)) {
                 i = digits;
                 continue;
             }
-            past(&low, digits + 2, inner)
+            past(low, digits + 2, inner)
         } else {
             i += 1;
             continue;
         };
-        let word: String = low.get(i..end).unwrap_or_default().iter().collect();
-        found.push(word.trim_end_matches(['-', '\'']).to_owned());
+        found.push((i, end));
         i = end;
     }
     found
@@ -264,11 +272,12 @@ fn is_denominator(text: &[char], i: usize) -> bool {
         || DENOMINATORS.iter().any(|word| is_whole(text, i, word))
 }
 
-/// `_parts(name)[0]`: the name of each ingredient, none where there is none before the strength
-fn parts(name: &[char]) -> Vec<String> {
+/// `_parts(name)`: the name of each ingredient, none where there is none before the strength, and where the strength or
+/// form begins
+pub(crate) fn parts(name: &[char]) -> (Vec<String>, usize) {
     let (first, cut) = head(name);
     if first.is_empty() {
-        return Vec::new();
+        return (Vec::new(), cut);
     }
     let mut parts = vec![first.join(" ")];
     for segment in later_ingredients(name.get(cut..).unwrap_or_default()) {
@@ -290,7 +299,7 @@ fn parts(name: &[char]) -> Vec<String> {
             _ => split.push(part),
         }
     }
-    split
+    (split, cut)
 }
 
 /// `re.sub(r"\b([a-z])-(\d)", r"\1\2", key)`: b-12 is b12

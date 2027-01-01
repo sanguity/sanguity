@@ -1,6 +1,7 @@
 //! The records collected from the documents of one upload
 
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::Hash;
 
 use indexmap::IndexMap;
 use pycompat::json::{Int, Key, Object, Value};
@@ -11,9 +12,10 @@ use crate::keys::source::{Field, Unique};
 use crate::labs::names::LabNames;
 use crate::labs::number::{Number, whole};
 use crate::labs::row::block;
-use pycompat::text::lower;
+use pycompat::text::{first as start, join_words, lower};
 
-use super::doc::hash_key;
+use super::doc::{hash_key, when};
+use crate::read::xml::Element;
 
 /// A result's code: a LOINC code, or a code system and the code there
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -81,6 +83,19 @@ impl Had {
     }
 }
 
+/// An entry its record withdraws (nullified, entered in error or negated), so that a reader of several visits' records
+/// drops the older copy too
+#[derive(Clone, PartialEq, Eq)]
+pub struct Withdrawal {
+    /// "med", "problem", "allergy", "immunization" or "family"
+    pub kind: &'static str,
+    pub key: Option<String>,
+    /// Its name in lower case, its spaces collapsed
+    pub name: String,
+    /// The day it is said of; none where it is said of the name whatever the date (a negated entry)
+    pub day: Option<String>,
+}
+
 /// The records of the documents read so far
 #[derive(Default)]
 pub struct Out {
@@ -99,11 +114,20 @@ pub struct Out {
     pub odd_units: HashSet<[String; 4]>,
     /// Results the laboratory never made, or took back
     pub left_out: usize,
+    pub withdrawn: Vec<Withdrawal>,
     pub notes: Notes,
     /// The id of the event added last
     last_id: usize,
     keys: Unique,
     seen_results: HashMap<[String; 3], Had>,
+    /// The visits read, by the time to the minute and the title
+    pub(super) seen_visits: HashSet<(String, String)>,
+    /// The medicines read, by day and name, and with their instructions
+    pub(super) seen_meds: HashSet<(String, String, Option<String>)>,
+    /// The problems and allergies read: name, date, and the status or the note
+    pub(super) seen_problems: HashSet<(String, Option<String>, Option<String>)>,
+    pub(super) seen_immunizations: HashSet<(String, String)>,
+    pub(super) seen_family: HashSet<String>,
 }
 
 /// A text value
@@ -158,6 +182,33 @@ fn heap_fields(fields: &Object) -> usize {
         + fields.iter().map(|(_, value)| heap(value)).sum::<usize>()
 }
 
+/// Adds `key` to those read, and says whether it is new; `bytes` are what its texts take
+pub(super) fn new_to<K: Eq + Hash>(
+    read: &mut HashSet<K>,
+    key: K,
+    bytes: usize,
+    b: &mut Budget,
+) -> Result<bool, Stop> {
+    if read.contains(&key) {
+        return Ok(false);
+    }
+    b.hold(bytes + 2 * size_of::<K>())?;
+    read.insert(key);
+    Ok(true)
+}
+
+/// Adds a problem or a relative to its list
+pub(super) fn keep(list: &mut Vec<Object>, record: Object, b: &mut Budget) -> Result<(), Stop> {
+    // its key is kept a second time, among those taken
+    let key = match record.get("key") {
+        Some(Value::Str(key)) => key.len(),
+        _ => 0,
+    };
+    b.hold(heap_fields(&record) + block(key) + RESULT_BYTES)?;
+    list.push(record);
+    Ok(())
+}
+
 /// The days noted since there were `from` of them are kept
 pub(in crate::import) fn hold_noted(
     seen: &[String],
@@ -175,6 +226,44 @@ impl Out {
     pub(super) fn warn(&mut self, said: String, b: &mut Budget) -> Result<(), Stop> {
         b.hold(block(said.capacity()) + 2 * size_of::<Warning>())?;
         self.warnings.push(Warning::Plain(said));
+        Ok(())
+    }
+
+    /// The time of an element's effectiveTime, noting a day that isn't on the calendar
+    pub(super) fn when(
+        &mut self,
+        el: Element,
+        which: &'static str,
+        b: &mut Budget,
+    ) -> Result<Option<String>, Stop> {
+        let noted = self.notes.impossible.len();
+        let t = when(el, which, &mut self.notes.impossible);
+        hold_noted(&self.notes.impossible, noted, b)?;
+        Ok(t)
+    }
+
+    /// Notes an entry its record withdraws; `day` is none where it is said of the name whatever the date
+    pub(super) fn withdraw(
+        &mut self,
+        kind: &'static str,
+        key: Option<&str>,
+        name: &str,
+        day: Option<&str>,
+        b: &mut Budget,
+    ) -> Result<(), Stop> {
+        let name = lower(&join_words(name));
+        let key = key.map(str::to_owned);
+        let day = day.map(|day| start(day, 10).to_owned());
+        let texts = block(name.capacity())
+            + block(key.as_ref().map_or(0, String::len))
+            + block(day.as_ref().map_or(0, String::len));
+        b.hold(texts + 2 * size_of::<Withdrawal>())?;
+        self.withdrawn.push(Withdrawal {
+            kind,
+            key,
+            name,
+            day,
+        });
         Ok(())
     }
 

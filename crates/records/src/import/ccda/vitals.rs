@@ -130,12 +130,12 @@ pub fn readings(
 /// The document's vital signs into `out`
 pub fn vitals(page: &Page, out: &mut Out, a: &Ask, b: &mut Budget) -> Result<(), Stop> {
     let mut seen = std::mem::take(&mut out.notes.impossible);
-    let src = page.doc.src();
     let done = readings(page, &mut seen, b, |reading, _, b| {
         match reading {
             Reading::Weight { t, pounds } => {
                 let minute: String = t.chars().take(16).collect();
                 if let Entry::Vacant(at) = out.weights.entry(minute) {
+                    let src = page.src(b)?;
                     b.hold(
                         block(at.key().len())
                             + block(t.len())
@@ -163,6 +163,7 @@ pub fn vitals(page: &Page, out: &mut Out, a: &Ask, b: &mut Budget) -> Result<(),
             } => {
                 let code = Coded::Loinc(loinc);
                 let (_, series) = out.series(&a.names, name, &unit, Some(&code), "", b)?;
+                let src = page.src(b)?;
                 let point = Value::Array(vec![
                     text(&t),
                     charted(Some(x)),

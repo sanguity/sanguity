@@ -178,7 +178,7 @@ fn is_direction(c: char) -> bool {
 }
 
 /// A column's name in a list: on a phone in quotes, with none inside to end them
-fn column(name: &str, e: Edition) -> String {
+pub(crate) fn column(name: &str, e: Edition) -> String {
     if e == Edition::Server {
         return name.to_owned();
     }
@@ -316,6 +316,9 @@ impl Refusal {
             return each.iter().fold(0, |most, one| {
                 most.saturating_add(one.said_most(e)).saturating_add(1)
             });
+        }
+        if let Refusal::Claims(own) = self {
+            return own.said_most(e);
         }
         let Refusal::NoColumn { rel, cells, .. } = self else {
             return 0;

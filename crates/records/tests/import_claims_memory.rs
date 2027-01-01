@@ -11,7 +11,7 @@ use std::{env, fs};
 
 use pycompat::date::{Date, DateTime, Offset};
 use records::Edition;
-use records::import::claims::{bcbs, uhc};
+use records::import::claims::{bcbs, csv, uhc};
 use records::import::{Ask, Budget, Files, Importer, Limits, Open, OpenError, Refusal, Stop};
 
 const SHAPE: &str = "CLAIMS_SHAPE";
@@ -35,7 +35,77 @@ impl Open for Bytes {
     }
 }
 
-const SHAPES: [&str; 4] = ["uhc dated", "bcbs dated", "uhc one number", "bcbs lines"];
+const SHAPES: [&str; 12] = [
+    "uhc dated",
+    "bcbs dated",
+    "uhc one number",
+    "bcbs lines",
+    "csv dated",
+    "csv numbered",
+    "csv one number",
+    "csv two files",
+    "csv long cells",
+    "csv wide",
+    "csv voided pharmacy",
+    "csv one wide row",
+];
+
+/// A claims spreadsheet of the shape, written into one block
+fn sheet(name: &str) -> String {
+    if name == "csv long cells" {
+        let code = "x".repeat(60_000);
+        let row = format!("2026-01-05,Lab,Visit,{code},1,1,1,Processed,ONE\n");
+        return format!(
+            "Date of service,Provider,Description,Code,Billed,Plan paid,You owe,Status,Claim number\n{}",
+            row.repeat(800)
+        );
+    }
+    if name == "csv one wide row" {
+        let cells = ",".repeat(20_000_000);
+        return format!(
+            "Date of service,Provider,Billed,Plan paid,You owe\n2026-01-05,Lab,1,1,1{cells}\n"
+        );
+    }
+    if name == "csv wide" {
+        let more = ",x".repeat(1_000_000);
+        return format!(
+            "Date of service,Provider,Billed,Plan paid,You owe{more}\n2026-01-05,Lab,1,1,1{more}\n"
+        );
+    }
+    let claims = 40_000;
+    let mut out = String::with_capacity(claims * 120);
+    out.push_str(
+        "Date of service,Provider,Description,Code,Billed,Plan paid,You owe,Status,Claim number",
+    );
+    out.push_str(if name == "csv voided pharmacy" {
+        ",Claim type\n"
+    } else {
+        "\n"
+    });
+    for n in 0..claims {
+        let number = match name {
+            "csv dated" => String::new(),
+            "csv one number" => "ONE".to_owned(),
+            _ => format!("C-{n}"),
+        };
+        let status = if name == "csv voided pharmacy" {
+            "Voided"
+        } else {
+            "Processed"
+        };
+        let kind = if name == "csv voided pharmacy" {
+            ",Pharmacy"
+        } else {
+            ""
+        };
+        let written = writeln!(
+            out,
+            "2026-01-05,Valley Reference Laboratory,Office visit {n},99214,142.00,61.18,12.35,{status},{number}{kind}"
+        );
+        assert!(written.is_ok());
+    }
+    out
+}
 
 /// An export of the shape, written into one block so that nothing freed is there to be used again
 fn export(name: &str) -> String {
@@ -88,9 +158,21 @@ fn status(name: &str) -> usize {
 
 /// Reads the shape, with no more than `total` counted at once
 fn read(name: &str, total: u64) -> (usize, usize, Result<(), Stop>) {
-    let bytes: Arc<dyn Open> = Arc::new(Bytes(export(name).into_bytes()));
-    let files = Files::new(vec![("claims.json".to_owned(), bytes)]);
-    let importer: &Importer = if name.starts_with("bcbs") {
+    let held = |text: String| -> Arc<dyn Open> { Arc::new(Bytes(text.into_bytes())) };
+    let files = if name == "csv two files" {
+        let one = held(sheet(name));
+        Files::new(vec![
+            ("a.csv".to_owned(), one),
+            ("b.csv".to_owned(), held(sheet(name))),
+        ])
+    } else if name.starts_with("csv") {
+        Files::new(vec![("claims.csv".to_owned(), held(sheet(name)))])
+    } else {
+        Files::new(vec![("claims.json".to_owned(), held(export(name)))])
+    };
+    let importer: &Importer = if name.starts_with("csv") {
+        &csv::IMPORTER
+    } else if name.starts_with("bcbs") {
         &bcbs::IMPORTER
     } else {
         &uhc::IMPORTER

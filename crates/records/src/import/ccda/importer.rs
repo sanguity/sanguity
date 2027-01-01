@@ -8,8 +8,13 @@ use pycompat::text::lower;
 
 use super::doc::{HEAD_BYTES, score};
 use super::doc::{MAX_BYTES, when};
+use super::family::family;
+use super::medicines::{allergies, meds, undated_said};
 use super::out::{heap, hold_noted, object, text};
+use super::problems::problems;
 use super::results::results;
+use super::vaccines::immunizations;
+use super::visits::visits;
 use super::vitals::vitals;
 use super::{CcdaRefusal, Out, Page, Section, Series, load, sections_said, unread_sections};
 use crate::Edition;
@@ -20,6 +25,7 @@ use crate::import::{
 };
 use crate::keys::source::{Suffix, ccda_series, loinc_series, series_suffix};
 use crate::labs::days::impossible_said;
+use crate::labs::row::block;
 
 pub const IMPORTER: Importer = Importer {
     name: "ccda",
@@ -101,11 +107,24 @@ fn document(
     let had = (out.events.len(), out.problems.len(), out.family.len());
     // in 0.4.2's order, which the events' ids follow: visits, results, vitals, medicines, problems, allergies,
     // vaccines, what isn't read, family history
+    visits(page, out, b)?;
     results(page, out, a, b)?;
     vitals(page, out, a, b)?;
+    let undated = meds(page, out, b)?;
+    if !undated.is_empty() {
+        out.warn(undated_said(&page.doc.rel, &undated, false), b)?;
+    }
+    // the names were held while the note was made of them
+    for name in undated {
+        b.release(block(name.len()) + 2 * size_of::<String>());
+    }
+    problems(page, out, a, b)?;
+    allergies(page, out, a, b)?;
+    immunizations(page, out, b)?;
     for (title, n) in unread_sections(page, &Section::ALL, b)? {
         *unread.entry(title).or_insert(0) += n;
     }
+    family(page, out, b)?;
     // each record keyed by its own id says whose it is, so another clinic's with the same id is told apart
     let org = &page.doc.org;
     let records = out
@@ -119,7 +138,7 @@ fn document(
         let by_id = matches!(record.get("key"), Some(Value::Str(key))
             if key.starts_with("ccda:") && !key.contains(":h:"));
         if !org.is_empty() && !lab && by_id {
-            let ver = Value::Object(object(vec![("source", text(org))]));
+            let ver = Value::Object(object(vec![("source", text(page.src(b)?))]));
             b.hold(heap(&ver) + 2 * size_of::<(Key, Value)>())?;
             record.insert(Key::from("ver"), ver);
         }
@@ -300,6 +319,8 @@ fn parse(files: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
     let mut errors = Vec::new();
     let mut unread = IndexMap::new();
     for &(rel, file) in &picked {
+        // the copies of the document before are gone
+        b.copies_done();
         let raw = whole(file)?;
         b.hold(raw.len())?;
         let loaded = load(rel, &raw, a, b);
@@ -318,6 +339,7 @@ fn parse(files: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         took.push(rel.clone());
         if let Some(page) = doc.page() {
             document(&page, &mut out, a, b, &mut unread)?;
+            page.release(b);
         }
         b.release(doc.tree.held());
     }

@@ -181,7 +181,7 @@ pub(super) fn object(pairs: impl IntoIterator<Item = (&'static str, Value)>) -> 
     pairs.into_iter().collect()
 }
 
-pub(super) fn int(n: i64) -> Value {
+pub(in crate::import::claims) fn int(n: i64) -> Value {
     Value::Int(Int::Small(n))
 }
 

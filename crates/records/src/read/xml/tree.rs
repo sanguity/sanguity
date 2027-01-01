@@ -400,9 +400,15 @@ impl<'a> Element<'a> {
         self.node.end - self.at
     }
 
+    /// The bytes of [`Element::all_text`]
+    pub(crate) fn text_len(self) -> usize {
+        let within = self.iter().skip(1).map(|e| e.text().len() + e.tail().len());
+        self.text().len() + within.sum::<usize>()
+    }
+
     /// All the text inside it, as ElementTree's `itertext` joined
     pub fn all_text(self) -> String {
-        let mut out = String::new();
+        let mut out = String::with_capacity(self.text_len());
         // the elements entered and not yet left, each with where it ends
         let mut inside: Vec<Element<'a>> = Vec::new();
         for e in self.iter() {
