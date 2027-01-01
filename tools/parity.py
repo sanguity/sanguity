@@ -77,7 +77,7 @@ def _covers():
         "names": "name_norm even_header unit_plain unit_ident unit_norm unit_key unit_split unit_for test_of split_for",
         "units": "is_unit same_unit after_number",
         "medication": "med_key",
-        "marks": "edit_target cost_mark point_key pair_hash lab_map unit_choice csv_map look shown rows_held",
+        "marks": "edit_target cost_mark point_key pair_hash keys_for lab_map unit_choice csv_map look shown rows_held",
         "timed": "workout ecg app_dose record_id receiver_id glucose_hae_id hae_time_id hae_night_id "
                  "dose_holds_replacement",
         "prints": "family_entry emergency_item row_print rules_print config_print cookie_suffix "
@@ -488,6 +488,9 @@ def _generators():
         "marks::point_key": lambda m: [m.series(), m.point()],
         "marks::pair_hash": lambda m: [m.c.choice(["a", "pt\x1fk\x1f5", "\uffff", "\U00010000", m.text()])
                                        for _ in range(2)],
+        "marks::keys_for": lambda m: [x for one in [m.c.choice(["a", "pt\x1fk\x1f5", m.text()])] for _ in "ab"
+                                      for x in (m.c.choice([one, one, "a", m.text()]),
+                                                m.c.choice([None, 1, 2, -1, 2 ** 40]))],
         "marks::lab_map": lambda m: [m.c.choice(["fhir", "csv", "pdf-labs", "\u03b2"]), m.word(), m.unit() or "",
                                      m.c.choice(["", " 718-7 ", "\x1f", "1-2", m.text(4)]),
                                      m.c.choice([None, 1, 0, 2 ** 40])],
@@ -706,6 +709,7 @@ def _direct():
         "lookup::CalendarIds::tag": lambda key: notify._refill_tag(None, key),
         "lookup::payment_account_key": lambda pid: jobs._account_key(None, int(pid)),
         "lookup::file_name": file_name,
+        "marks::keys_for": crossmatch.keys_for,
         "names::split_for": common._split_for,
         "names::LabNames::canonical": reading(common.canonical_lab),
         "names::LabNames::read": common.canonical_lab,

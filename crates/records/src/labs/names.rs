@@ -318,18 +318,23 @@ impl LabNames {
         self.labs.get(name)?.loinc.as_deref()
     }
 
-    /// Whether a series' name is a listed lab's told apart by what it was measured in, "Glucose (urine)" (0.4.2's
+    /// The listed lab that a series' name tells apart by what it was measured in, "Glucose (urine)" (0.4.2's
     /// `specimen_base`)
-    pub(crate) fn told_by_specimen(&self, name: &str) -> bool {
-        let Some((base, said)) = name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")) else {
-            return false;
-        };
-        !base.is_empty()
+    pub(crate) fn specimen_base(&self, name: &str) -> Option<&str> {
+        let (base, said) = name.strip_suffix(')')?.rsplit_once(" (")?;
+        let told = !base.is_empty()
             && base.chars().take(201).count() <= 200
             && !base.contains('\n')
             && SPECIMENS.iter().skip(1).any(|one| one.said == said)
-            && !self.knows(&lower(name))
-            && self.labs.keys().any(|canon| self.display(canon) == base)
+            && !self.knows(&lower(name));
+        let listed = self.defs.iter().map(|(canon, _)| canon.as_str());
+        told.then_some(())?;
+        listed.into_iter().find(|canon| self.display(canon) == base)
+    }
+
+    /// Whether a series' name is such a one
+    pub(crate) fn told_by_specimen(&self, name: &str) -> bool {
+        self.specimen_base(name).is_some()
     }
 
     /// `specimen_said`: what a result was measured in, where that isn't blood; `""` where nothing says, it is blood,

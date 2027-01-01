@@ -208,12 +208,21 @@ pub fn csv_map(pepper: &Pepper, headers: &[&str]) -> String {
 /// the keys, or, where the two are the same, each with its import. A plain key follows a result across re-imports;
 /// one with its import follows it while that import stays.
 pub fn keys_for(
-    _a: &str,
-    _import_a: Option<i64>,
-    _b: &str,
-    _import_b: Option<i64>,
+    a: &str,
+    import_a: Option<i64>,
+    b: &str,
+    import_b: Option<i64>,
 ) -> (String, String) {
-    (String::new(), String::new())
+    if a != b {
+        return (a.to_owned(), b.to_owned());
+    }
+    (with_imp(a, import_a), with_imp(b, import_b))
+}
+
+/// A point key with its import, `str(None)` for none
+pub(crate) fn with_imp(key: &str, import: Option<i64>) -> String {
+    let import = import.map_or_else(|| "None".to_owned(), |n| n.to_string());
+    format!("{key}\x1fimp\x1f{import}")
 }
 
 /// An item's ref: its kind and what identifies it, each as Python's `str()` writes it
