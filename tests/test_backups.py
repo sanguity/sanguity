@@ -1762,6 +1762,61 @@ class Backups(unittest.TestCase):
             self.assertEqual(json.loads(crypto.dec(v)), left, label)
             self.assertIsNone(con.execute("SELECT v FROM meta WHERE k=?", (aside,)).fetchone(), label)
 
+    def in_utf16(self, path):
+        """The database at path written again in UTF-16, which Sanguity never does."""
+        src = sqlite3.connect(path)
+        version = src.execute("PRAGMA user_version").fetchone()[0]
+        dump = "\n".join(src.iterdump())
+        src.close()
+        os.remove(path)
+        dst = sqlite3.connect(path)
+        dst.execute("PRAGMA encoding='UTF-16le'")
+        dst.executescript(dump)
+        dst.execute(f"PRAGMA user_version={version}")
+        dst.commit()
+        dst.close()
+
+    def refused(self, path, words, label=None):
+        """Check says the backup at path isn't good, in words, and a restore refuses in them with nothing replaced."""
+        got = backup.check(path)
+        self.assertFalse(got["ok"], label)
+        self.assertIn(words, " ".join(got["problems"]), label)
+        folder = os.path.join(TMP, "refused-" + secrets.token_hex(4))
+        with self.assertRaises(SystemExit) as cm:
+            self.restore_into(folder, path, today=True)
+        self.assertIn(words, str(cm.exception.code), label)
+        self.assertEqual([n for n in os.listdir(folder) if n.startswith("before-restore-")], [], label)
+
+    def test_17b_a_restore_over_a_damaged_database_says_so_before_the_yes(self):
+        """Today's database unreadable: the question a restore asks says the backup's accounts and access come with it."""
+        path = backup.create(os.path.join(TMP, "backups-17b"))
+        folder = os.path.join(TMP, "restored-17b")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "sanguity.db"), "wb") as f:
+            f.write(b"not a database " * 400)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), \
+                mock.patch.multiple(config, DATA_DIR=folder, DB_PATH=os.path.join(folder, "sanguity.db")), \
+                mock.patch.object(sys.stdin, "isatty", return_value=True), mock.patch("builtins.input", return_value="no"), \
+                self.assertRaises(SystemExit):
+            manage.run(["restore", path])
+        said = out.getvalue()
+        self.assertIn("can't be read (damaged, locked, or not this user's to read)", said)
+        self.assertIn("are the backup's", said)
+        self.assertNotIn("keeping today's", said)
+        self.assertEqual(os.listdir(folder), ["sanguity.db"])
+
+    def test_17c_a_database_in_another_encoding(self):
+        """A backup whose database isn't UTF-8 is refused; with today's in another encoding the restore stops and says
+        why."""
+        self.refused(self.with_database(self.in_utf16, "backups-17c"), "UTF-8")
+        path = backup.create(os.path.join(TMP, "backups-17c-today"))
+        folder = os.path.join(TMP, "restored-17c")
+        with self.assertRaises(SystemExit) as cm:
+            self.restore_into(folder, path, today=True, damage=self.in_utf16)
+        self.assertIn("another encoding", str(cm.exception.code))
+        self.assertEqual(os.listdir(folder), ["sanguity.db"])
+
     def test_13y_the_installs_own_files_open_as_no_document(self):
         """The database, the backups, the key, the server's own files and the other folders the install keeps for itself
         are no document, listed or not, however the name is written; on a phone too."""
@@ -2127,6 +2182,30 @@ class Backups(unittest.TestCase):
             f.write("[" * 100_000 + "]" * 100_000)
         self.assertIn("can't be read", ss.read_doc()[1])
         self.assertEqual(prof.kept_document(db, self.pid, fine), fine)
+
+    def test_17h_going_back_from_a_stuck_run_says_what_is_undone(self):
+        """Going back from an update that ended as stuck: before the yes, when it ended, and that accounts and access
+        changed since are undone. Nothing of that for a run still under way."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(db.execute, "DELETE FROM update_runs WHERE run='stuck-17h'")
+        dest = os.path.join(TMP, "backups-17h")
+        name = backup.new_name(dest)
+        db.execute("INSERT INTO update_runs(run, from_version, to_version, state, backup, created_name, created) "
+                   "VALUES('stuck-17h', '0.1.0', '0.2.0', 'applying', ?, 'ada', ?)", (name, dbm.now()))
+        path = backup.create(dest, name=name)
+
+        def asked():
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), mock.patch.object(sys.stdin, "isatty", return_value=True), \
+                    mock.patch("builtins.input", return_value="no"), self.assertRaises(SystemExit):
+                manage.run(["restore", path, "--rollback"])
+            return out.getvalue()
+        self.assertNotIn("stuck", asked())
+        ended = time.mktime((2026, 3, 4, 5, 6, 0, 0, 0, -1))
+        db.execute("UPDATE update_runs SET state='stuck', finished=? WHERE run='stuck-17h'", (int(ended),))
+        self.assertIn("This update ended as stuck on 2026-03-04 05:06. Accounts and access changed since then are undone: "
+                      "they go back to how the backup has them.", asked())
 
     def test_13d_a_restore_with_the_wrong_key_refuses_before_replacing_anything(self):   # #1215.1
         """A backup with only typed-in records (no sealed member to try the key on) made with another key: the restore
