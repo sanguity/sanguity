@@ -397,7 +397,7 @@ impl<'a> Element<'a> {
 
     /// How many elements it is: itself and those inside it
     pub fn size(self) -> usize {
-        0
+        self.node.end - self.at
     }
 
     /// All the text inside it, as ElementTree's `itertext` joined

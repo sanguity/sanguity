@@ -13,6 +13,16 @@ pub fn not_finite_left_out(n: u32) -> Warning {
 }
 
 /// The note on the results, and the reports with none, that a file marks cancelled or entered in error
-pub fn withdrawn_said(_results: usize, _reports: usize) -> Option<Warning> {
-    None
+pub fn withdrawn_said(results: usize, reports: usize) -> Option<Warning> {
+    let parts: Vec<String> = [(results, "result"), (reports, "report")]
+        .iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, what)| format!("{n} {what}{}", if *n == 1 { "" } else { "s" }))
+        .collect();
+    (!parts.is_empty()).then(|| {
+        Warning::Check(format!(
+            "Left out {} marked as cancelled, withdrawn or entered in error by the source.",
+            parts.join(" and ")
+        ))
+    })
 }

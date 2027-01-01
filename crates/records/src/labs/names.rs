@@ -268,8 +268,16 @@ impl LabNames {
 
     /// Whether a series' name is a listed lab's told apart by what it was measured in, "Glucose (urine)" (0.4.2's
     /// `specimen_base`)
-    pub(crate) fn told_by_specimen(&self, _name: &str) -> bool {
-        false
+    pub(crate) fn told_by_specimen(&self, name: &str) -> bool {
+        let Some((base, said)) = name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")) else {
+            return false;
+        };
+        !base.is_empty()
+            && base.chars().take(201).count() <= 200
+            && !base.contains('\n')
+            && SPECIMENS.iter().skip(1).any(|one| one.said == said)
+            && !self.knows(&lower(name))
+            && self.labs.keys().any(|canon| self.display(canon) == base)
     }
 
     /// `specimen_said`: what a result was measured in, where that isn't blood; `""` where nothing says, it is blood,

@@ -336,38 +336,48 @@ fn range_flag(x: Option<Number>, b: &Bounds, c: Comparator) -> &'static str {
 /// The flag of a result's event: what the report says of which way, else what the range says, else "A" where the
 /// report marks it abnormal
 pub fn report_flag(said: &str, x: Option<Number>, b: &Bounds, c: Comparator) -> String {
-    let word = flag_word(said);
-    let flag = way(&word).unwrap_or_else(|| match range_flag(x, b, c) {
-        "" if says_no_way(&word) => "A",
-        ranged => ranged,
-    });
-    flag.to_owned()
+    report_flag_of(&[said], x, b, c)
 }
 
 /// [`report_flag`] of a report that says several things of one result, such as its interpretation codes: the first
 /// that says which way, else what the range says, else "A" where one marks it abnormal
-pub fn report_flag_of(_said: &[&str], _x: Option<Number>, _b: &Bounds, _c: Comparator) -> String {
-    String::new()
+pub fn report_flag_of(said: &[&str], x: Option<Number>, b: &Bounds, c: Comparator) -> String {
+    let words: Vec<_> = said.iter().map(|said| flag_word(said)).collect();
+    let flag =
+        words
+            .iter()
+            .find_map(|word| way(word))
+            .unwrap_or_else(|| match range_flag(x, b, c) {
+                "" if words.iter().any(|word| says_no_way(word)) => "A",
+                ranged => ranged,
+            });
+    flag.to_owned()
 }
 
 /// The flag kept for a result's row and point: [`report_flag`]'s, twice where the report itself says critical
 pub fn kept_flag(said: &str, x: Option<Number>, b: &Bounds, c: Comparator) -> String {
-    let flag = report_flag(said, x, b, c);
-    // a word that says critical says which way or none, so the flag is its own or one its "A" allows
-    if says_critical(&flag_word(said)) {
-        flag.repeat(2)
-    } else {
-        flag
-    }
+    kept_flag_of(&[said], x, b, c)
 }
 
 /// [`kept_flag`] of several things said of one result: twice where one of them says critical and no other way
-pub fn kept_flag_of(_said: &[&str], _x: Option<Number>, _b: &Bounds, _c: Comparator) -> String {
-    String::new()
+pub fn kept_flag_of(said: &[&str], x: Option<Number>, b: &Bounds, c: Comparator) -> String {
+    let flag = report_flag_of(said, x, b, c);
+    let critical = said.iter().any(|said| {
+        let word = flag_word(said);
+        says_critical(&word) && (flag == "A" || way(&word).is_none_or(|way| way == flag))
+    });
+    if critical { flag.repeat(2) } else { flag }
 }
 
 /// What HL7's interpretation codes for positive and detected say, as the text of a result with no value of its own;
 /// "" for other codes. Never a flag.
-pub fn interpretation_text(_codes: &[&str]) -> &'static str {
-    ""
+pub fn interpretation_text(codes: &[&str]) -> &'static str {
+    codes
+        .iter()
+        .find_map(|code| match lower(strip(code)).as_str() {
+            "pos" => Some("Positive"),
+            "det" => Some("Detected"),
+            _ => None,
+        })
+        .unwrap_or_default()
 }
