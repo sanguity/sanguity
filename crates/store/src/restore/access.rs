@@ -1313,7 +1313,73 @@ pub(crate) fn keep_access(
     today: Today,
     going_back: bool,
 ) -> Result<Kept, RestoreError> {
-    Err(crate::error::StoreError::Constraint.into())
+    let db = ready.db;
+    let mut kept = Kept {
+        left_out: Some(0),
+        ..Kept::default()
+    };
+    // one that the backup has already is let be
+    db.execute_batch(
+        "CREATE TABLE temp.broken AS SELECT * FROM pragma_foreign_key_check(NULL, 'main')",
+    )
+    .map_err(StoreError::from)?;
+    // in a transaction of its own, while the journal is on the disk: in memory, it would hold all that goes
+    let sessions = db
+        .execute("DELETE FROM main.sessions", [])
+        .map_err(|error| refused(error.into()))?;
+    kept.sessions = sessions as u64;
+    // a statement that fails has to be undone whole, where the rest goes on
+    if going_back {
+        db.pragma_update(None, "journal_mode", "MEMORY")
+            .map_err(StoreError::from)?;
+    }
+    db.execute_batch("BEGIN").map_err(StoreError::from)?;
+    let ours = matches!(today, Today::Settled);
+    match today.why(going_back) {
+        None => {
+            merged(ready, &mut kept)?;
+            kept.kept = true;
+        }
+        why => {
+            if going_back {
+                carried(ready, &mut kept)?;
+            }
+            kept.why = why;
+            // what such a database has of activity can't be counted as this install's
+            if matches!(why, Some(Why::Unreadable | Why::AnotherInstall)) {
+                kept.left_out = None;
+            }
+            as_it_is(db, &mut kept)?;
+        }
+    }
+    let secrets = secret_slots(db, ready.ring, "main")?;
+    kept.watch_removed = others_watch_files(ready, &secrets, ours)?;
+    slots_to_delete(ready, &secrets, ours)?;
+    db.execute_batch("COMMIT")
+        .map_err(|error| refused(error.into()))?;
+    // the copy is let go of, whatever it was taken for
+    let attached: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_database_list WHERE name = 'now')",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if attached {
+        db.execute_batch("DETACH DATABASE now")
+            .map_err(StoreError::from)?;
+    }
+    let broken: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT * FROM pragma_foreign_key_check(NULL, 'main') EXCEPT SELECT * FROM temp.broken)",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if broken {
+        return Err(RestoreError::TodaysRows);
+    }
+    Ok(kept)
 }
 
 /// Today's activity since the backup's last entry into the backup's database (`backup._carry_activity`): a profile's
