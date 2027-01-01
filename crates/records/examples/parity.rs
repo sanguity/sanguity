@@ -4,6 +4,7 @@
 //!   parity            reads lines {"fn": name, "args": [...]} and prints {"ok": value} or {"error": kind} for each
 //!   parity seal DIR   writes every sealed format into DIR, with the made-up keys
 //!   parity open DIR   reads what Python wrote into DIR and prints what each file held
+//!   parity zip DIR    writes two zips into DIR, for Python's `zipfile` to read
 
 use std::fs::{self, File};
 use std::io::{self, BufRead, Write};
@@ -17,6 +18,7 @@ use records::keys::source::*;
 use records::keys::{marks, names, prints, timed};
 use records::labs::names::{LabNames, SeriesUnits};
 use records::labs::units::{after_number, is_unit, same_unit};
+use records::write::zip::ZipOut;
 use sha2::{Digest, Sha256};
 use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
@@ -38,6 +40,12 @@ const PASSWORDS: [&str; 4] = [
 /// A phone's password as typed, accent apart and spaces about it: both sides open with any way of typing it
 const PHONE_TYPED: &str = "  zq7 made-up cre\u{300}me pa\u{df} words\u{3000}";
 const WRITER: &str = "parity";
+/// The files of the zips, and their sizes
+const ZIPPED: [(&str, usize); 3] = [
+    ("empty", 0),
+    ("data.json", 200_000),
+    ("documents/Blodpr\u{f8}ve \u{1f600}.pdf", 5000),
+];
 const WRITTEN: u64 = 1_767_000_000;
 
 fn made_up(n: u8) -> [u8; 32] {
@@ -1008,12 +1016,38 @@ fn open_all(dir: &Path) -> io::Result<()> {
     out.flush()
 }
 
+/// `stored.zip`, of files stored as they are, and `packed.zip`, of deflated ones: what `tests/test_rust_parity.py`
+/// writes with `zipfile`
+fn zips(dir: &Path) -> io::Result<()> {
+    let stamp = DateTime::parse("2026-03-04T05:06:07")
+        .ok_or_else(|| io::Error::other("the made-up time"))?;
+    for (name, packed) in [("stored.zip", false), ("packed.zip", true)] {
+        let mut zip = ZipOut::new(File::create(dir.join(name))?, stamp);
+        for (file, size) in ZIPPED {
+            let data = pattern(size);
+            let held = format!("held/{file}");
+            if packed {
+                zip.bytes(&held, &data).map_err(io::Error::other)?;
+            } else {
+                zip.stored(&held, &data).map_err(io::Error::other)?;
+            }
+            zip.file(file, packed, &mut data.as_slice())
+                .map_err(io::Error::other)?;
+        }
+        zip.finish().map_err(io::Error::other)?;
+    }
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
     let mut args = std::env::args_os().skip(1);
     match (args.next(), args.next()) {
         (None, _) => calls(),
         (Some(mode), Some(dir)) if mode == "seal" => seal_all(Path::new(&dir)),
         (Some(mode), Some(dir)) if mode == "open" => open_all(Path::new(&dir)),
-        _ => Err(io::Error::other("usage: parity [seal DIR | open DIR]")),
+        (Some(mode), Some(dir)) if mode == "zip" => zips(Path::new(&dir)),
+        _ => Err(io::Error::other(
+            "usage: parity [seal DIR | open DIR | zip DIR]",
+        )),
     }
 }
