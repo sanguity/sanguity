@@ -1288,10 +1288,11 @@ def _charts(lay, rows, note, cols=CHART_COLS, h=CHART_H, mark=None, least=2, num
         lay.note(note, 7.5)
 
 
-# the trends table's columns: Now is wide enough for a value with its flag in words and a date from an earlier year,
-# "123.4 High  Sep 30, 2024", so a black-and-white print still shows which results were out of range (#213). The
-# PDF's standard fonts have no ▲ ▼ (Windows-1252 lacks them), so the flag is said in words.
-TREND_COLS = [("TEST", 114), ("THEN", 88), ("NOW", 112), ("CHANGE", 38), ("SINCE", 28), ("", 52), ("NOW'S RANGE", None)]
+# the trends table's columns: Then and Now are each wide enough for a value with its flag in words and a date from an
+# earlier year, "123.4 High  Sep 30, 2024", so a black-and-white print still shows which results were out of range
+# (#213) and no date is broken over two lines: from January on, most Thens are last year's. The PDF's standard fonts
+# have no ▲ ▼ (Windows-1252 lacks them), so the flag is said in words.
+TREND_COLS = [("TEST", 110), ("THEN", 111), ("NOW", 111), ("CHANGE", 38), ("SINCE", 26), ("", 36), ("NOW'S RANGE", None)]
 
 
 def now_cell(now, none="no new result"):
