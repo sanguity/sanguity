@@ -861,6 +861,47 @@ def _beside_words(doc, obs, act):
             yield common.second_code(t.get("displayName"), t.get("code"), CODE_SYSTEMS.get(t.get("codeSystem"), t.get("codeSystem")))
 
 
+# A negated allergy entry that codes no substance is none known only where each of its words, matched whole, says that or names only a
+# class of substance (_CLASS_ONLY): by common.says_more's reading, or one of _NONE_KNOWN's sentences
+_ONE_CLASS = (r"(?:substances?|drugs?(?: or medicaments?)?|medications?|medicines?|medicaments?|meds|foods?|medicinal(?: products?)?|medical|pharmaceutical ?/ ?biologic(?:al)? products?|"
+              r"environmental(?: agents?)?|seasonal|allergens?)(?: \((?:substance|disorder|finding|situation|product)\))?")
+_CLASS = rf"{_ONE_CLASS}(?:(?:, (?:or |and )?| or | and | ?/ ?){_ONE_CLASS}){{0,5}}"
+_ALLERGY_WORD = r"(?:allerg(?:y|ies)|intolerances?)"
+_TAG = r"(?: \((?:substance|disorder|finding|situation)\))?"
+_CLASS_ONLY = re.compile(rf"(?:(?:(?:propensity to )?adverse reactions?|{_ALLERGY_WORD}|allergic disposition)(?: to (?:any )?{_CLASS})?"
+                         rf"|{_CLASS}(?: (?:allerg(?:y|ies|ens?)|intolerances?))?){_TAG}", re.I)
+_TO = r"(?: to (?:our|my) knowledge| to (?:report|date)| on (?:file|record)| known| reported| recorded| documented| at this time)?"
+_NONE_KNOWN = re.compile(
+    rf"(?:(?:no|nil|(?:patient )?denies(?: any)?)(?: known| current| active| reported| recorded| documented){{0,3}}(?: {_CLASS})? {_ALLERGY_WORD}"
+    rf"(?: to (?:any )?(?:known )?{_CLASS})?{_TO}|nil(?: known)?|not allergic to (?:anything|(?:any )?{_CLASS})|(?:allerg(?:y|ies) )?nk[dfm]?a(?: per (?:the )?patient)?)"
+    rf"{_TAG}(?: onset: not (?:indicated|recorded|specified))?", re.I)
+
+
+def _says_none_known(words):
+    """Whether the whole of these words says no more than that none is known."""
+    if not common.says_more(words):
+        return True
+    said = " ".join(common.spelled(words).split()).strip(" .") if len(words) <= 200 else ""
+    return bool(_CLASS_ONLY.fullmatch(said) or _NONE_KNOWN.fullmatch(said))
+
+
+def _negated_words(doc, obs, agent):
+    """What a negated allergy entry without a substance code says in its own words: (all of them, each once, bare classes aside; whether
+    any says more than that none is known). Its substance's code's and entity's, the observation's value and its text."""
+    entity = _f(_f(obs, "h:participant"), "h:participantRole/h:playingEntity")
+    v = _f(obs, "h:value")
+    found = [agent.get("displayName"), doc.ref(_f(agent, "h:originalText"))] if agent is not None else []
+    found += [_txt(_f(entity, "h:name")), _txt(_f(entity, "h:desc"))]
+    found += [v.get("displayName"), doc.ref(_f(v, "h:originalText"))] if v is not None else []
+    found.append(_words_at(doc, _f(obs, "h:text")))
+    words, more = {}, False
+    for w in (" ".join((w or "").split()) for w in found):
+        if w and not (len(w) <= 200 and _CLASS_ONLY.fullmatch(w.strip(" ."))):
+            more = more or not _says_none_known(w)
+            words.setdefault(w.casefold(), w[:500])
+    return list(words.values()), more
+
+
 def _allergies(doc, out):
     for obs, act in _problem_rows(doc, "allergies"):
         agent = _f(obs, "h:participant/h:participantRole/h:playingEntity/h:code")
@@ -878,9 +919,16 @@ def _allergies(doc, out):
             said = NO_KNOWN.get(kind.get("code") if kind is not None else "", "No known allergies")
             p = common.allergy(said, status="Active", date=(_when(obs) or _when(act) or "")[:10] or None, src=doc.src)
             p = common.with_note(p, _beside_words(doc, obs, act))
+            words, more = _negated_words(doc, obs, agent)
+            if more:   # what it means can't be told, so nothing is withdrawn: listed, with all it says before what stands beside
+                own = "; ".join(words)[:500]
+                p["note"] = own if p.get("note", "") in own else f"{own}; {p['note']}"
             if (key := (said.lower(), p["date"], p.get("note"))) not in out.seen_problems:   # (#2140) one that says more isn't dropped
                 out.seen_problems.add(key)
-                p["key"] = out.unique(_idkey(act) or _hkey(p["date"], "allergy", said), p["date"], "allergy", said, said)
+                if more:   # takes no entry's id: what an older one of that id says stays beside it, as in several visits' files read together
+                    p["key"] = out.unique(_hkey(p["date"], "allergy", said, p["note"]), p["date"], "allergy", said, said, p["note"])
+                else:
+                    p["key"] = out.unique(_idkey(act) or _hkey(p["date"], "allergy", said), p["date"], "allergy", said, said)
                 out.problems.append(p)
             continue
         if not name:

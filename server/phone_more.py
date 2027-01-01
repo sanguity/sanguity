@@ -419,10 +419,10 @@ def _only_none(words):
 
 
 def _allergy_said(a):
-    """An allergy's name (problems.allergies'); one whose words name nothing, or say that none is known, with its reactions, as the emergency card has
-    them: "NKDA (Hives)"."""
-    bare = nothing(a["name"]) or _only_none(a["name"])
-    return a["name"] + (f" ({', '.join(_reactions(a))})" if bare and _reactions(a) else "")
+    """An allergy's name (problems.allergies'); one whose words name nothing, or say that none is known, with its note and its reactions, as the
+    emergency card has them: "NKDA (Hives)", "No known allergies (noted: Avoid penicillin)"."""
+    bare = nothing(a["name"]) or _only_none(a["name"]) or a.get("note")
+    return problems.noted(a["name"], line(a.get("note") or ""), 160) + (f" ({', '.join(_reactions(a))})" if bare and _reactions(a) else "")
 
 
 _SAYS_NO = re.compile(r"\W*(?:no|none|not|den(?:y|ies|ied)|patient)\b", re.I)   # a name that begins so is the record's sentence, not a substance
