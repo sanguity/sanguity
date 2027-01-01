@@ -877,9 +877,22 @@ fn locks_on(path: &Path) -> usize {
     locks_of(fs::metadata(path).map_or(0, |found| found.ino()))
 }
 
-/// [`locks_on`] by the file's number, whatever has become of its name
+/// [`locks_on`] by the file's number, whatever has become of its name. Linux gives the list in pieces, and while other
+/// tests take and drop locks a piece can lack one that is held: none is said only after looking 20 times, as a lock that
+/// was lost stays so
 #[cfg(target_os = "linux")]
 fn locks_of(inode: u64) -> usize {
+    let looks = (0..20).map(|look| {
+        if look > 0 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        listed_locks(inode)
+    });
+    looks.into_iter().find(|locks| *locks > 0).unwrap_or(0)
+}
+
+#[cfg(target_os = "linux")]
+fn listed_locks(inode: u64) -> usize {
     let (inode, own) = (format!(":{inode}"), std::process::id().to_string());
     let locks = fs::read_to_string("/proc/locks").unwrap_or_default();
     locks

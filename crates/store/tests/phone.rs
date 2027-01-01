@@ -987,6 +987,8 @@ fn sound_takes_what_a_phone_keeps() -> Done {
         // longer than anything is read before the schema is known
         "UPDATE profiles SET name = hex(zeroblob(1000000))",
         "UPDATE profiles SET records_rev = 9007199254740992, build_mtime = 1.5",
+        // the last row number and count taken from a backup
+        "UPDATE sqlite_sequence SET seq = 4503599627370495 WHERE name = 'users'",
         // what a phone that lost a profile still has of it
         "PRAGMA foreign_keys = OFF; DELETE FROM profiles WHERE id = 2",
         "INSERT INTO meta(k, v) VALUES('watch_deleted', '{\"7\": \"1-a\"}')",
@@ -1115,6 +1117,17 @@ fn sound_refuses_a_value_of_another_kind() -> Done {
         cases.push(seq(value, "profiles"));
     }
     cases.push(seq(&most.to_string(), "users"));
+    // from 2^52 on, as a restore on a server refuses a backup's
+    cases.push(seq("4503599627370496", "users"));
+    cases.push((
+        "INSERT INTO profiles(id, name, created) VALUES(4503599627370496, 'e', 0)".to_owned(),
+        kind("profiles", "id"),
+    ));
+    // one past 2^53, as a restore on a server refuses it
+    cases.push((
+        "INSERT INTO profiles(id, name, created) VALUES(9007199254740993, 'd', 0)".to_owned(),
+        kind("profiles", "id"),
+    ));
     cases.push((
         format!("INSERT INTO meta(k, v) VALUES('watch_deleted', '{{\"{most}\": \"1-a\"}}')"),
         Err(Unsound::Stops("watch_deleted")),

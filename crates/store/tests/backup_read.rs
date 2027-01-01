@@ -751,6 +751,19 @@ fn a_database_sanguity_didnt_make_is_said() -> Done {
 }
 
 #[test]
+fn a_check_takes_row_numbers_and_counts_below_2_to_the_52_only() -> Done {
+    let root = unpacked("numbers", "full")?;
+    let counted =
+        |seq: &str| format!("UPDATE sqlite_sequence SET seq = {seq} WHERE name = 'users'");
+    assert_eq!(after(&root, &counted("4503599627370495"))?, []);
+    assert_eq!(
+        after(&root, &counted("4503599627370496"))?,
+        [Problem::NumbersTooHigh(1)]
+    );
+    Ok(())
+}
+
+#[test]
 fn a_check_says_which_version_made_it() -> Done {
     let root = unpacked("version", "full")?;
     let version = |schema: u64, sql: &str| {
