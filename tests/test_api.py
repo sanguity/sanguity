@@ -2094,6 +2094,53 @@ class Api(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()), (400, {"detail": "The passkey couldn't be checked."}))
         self.assertEqual(una.get("/api/me/passkeys").json()["passkeys"], [])
 
+    def test_a_passkey_the_library_runs_out_of_depth_on_gets_our_own_words(self):
+        """The WebAuthn library may raise an error of its own from a RecursionError: adding a passkey and signing in
+        with one answer the plain sentence, without the library's words."""
+        from unittest import mock
+        from webauthn.helpers.exceptions import InvalidAuthenticationResponse, InvalidRegistrationResponse
+        from server import accounts, passkeys
+        pw = "vida keeps a long passphrase"
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        if not db.execute("SELECT 1 FROM users WHERE username='vida'").fetchone():
+            accounts.create(db, "vida", password=pw)
+        u = dict(db.execute("SELECT id, username FROM users WHERE username='vida'").fetchone())
+        key = SoftKey()
+        self.add_passkey(self.login("vida", pw), pw, key)
+
+        def add():
+            state, options = passkeys.registration_options(db, u, SoftKey.ORIGIN)
+            passkeys.register(db, u, state, SoftKey().create(options), "Phone")
+
+        def sign_in():
+            state, options = passkeys.authentication_options(db, SoftKey.ORIGIN)
+            passkeys.authenticate(db, state, key.get(options))
+
+        def chained(error, *links):
+            """error, with links behind it in turn, each as the cause or only the context of the one before."""
+            at = error
+            for how, behind in links:
+                setattr(at, how, behind)
+                at = behind
+            return error
+
+        deep = lambda: RecursionError("maximum recursion depth exceeded")   # noqa: E731
+        for name, act, status, kind in (("verify_registration_response", add, 400, InvalidRegistrationResponse),
+                                        ("verify_authentication_response", sign_in, 401, InvalidAuthenticationResponse)):
+            for how, error in (("itself", deep()),
+                               ("cause", chained(kind("The library's words"), ("__cause__", deep()))),
+                               ("context", chained(kind("The library's words"), ("__context__", deep()))),
+                               ("further back", chained(kind("The library's words"), ("__cause__", ValueError("between")),
+                                                        ("__context__", deep()))),
+                               ("beside a cause", chained(chained(kind("The library's words"), ("__context__", deep())),
+                                                          ("__cause__", ValueError("another"))))):
+                with self.subTest(name=name, how=how):
+                    with mock.patch.object(passkeys.webauthn, name, side_effect=error), \
+                            self.assertRaises(passkeys.PasskeyError) as no:
+                        act()
+                    self.assertEqual((no.exception.status, str(no.exception)), (status, "The passkey couldn't be checked."))
+
     def test_adding_a_passkey_from_a_session_ended_mid_request_is_refused(self):   # #1750
         """Adding a passkey from a session ended (Sign out all other devices, from the owner's other session) after
         the request's session was read is refused as from a session that has ended: no passkey is added, and the
