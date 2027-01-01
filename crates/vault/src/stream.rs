@@ -6,9 +6,9 @@
 //! A chunk is given out only once it has passed its check, but that the stream is whole is known only at its end: what
 //! `next_chunk` gave before an error is part of a stream that was cut or changed.
 //!
-//! `read_file` and `reseal_file` take sealed files; `read_original` takes the person's own export files, which are not
-//! sealed. [`open_file`] gives a sealed file a piece at a time. All of them read an ordinary file alone, and no link.
-//! A stream is written to a file by [`write_stream`].
+//! `read_file` and `reseal_file` take sealed files (`reseal_file_in` one in a folder held open); `read_original` takes
+//! the person's own export files, which are not sealed. [`open_file`] gives a sealed file a piece at a time. All of
+//! them read an ordinary file alone, and no link. A stream is written to a file by [`write_stream`].
 //!
 //! A sealer's and an opener's buffers of plaintext are cleared on drop, as are those the reading functions here fill
 //! from a stream, and `reseal_file`'s. Not cleared: what `read_original` leaves behind (a file's first 4 bytes, and
@@ -16,16 +16,18 @@
 //! caller's to clear. What `key.rs` says can't be cleared can't be here either.
 
 use std::cell::Cell;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs::{self, File, FileTimes, Metadata, OpenOptions, Permissions};
 use std::io::{self, Cursor, ErrorKind, Read, Write};
+use std::os::fd::BorrowedFd;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::Path;
 
 use aes_gcm::aead::consts::U12;
 use aes_gcm::aead::{AeadInOut, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
+use rustix::fs::{AtFlags, Mode, OFlags, Stat};
 use zeroize::Zeroizing;
 
 use crate::error::VaultError;
@@ -379,9 +381,11 @@ pub fn plain_size(len: u64, head: &[u8]) -> Result<u64, VaultError> {
 
 /// An ordinary file opened for reading, and its first 4 bytes, or all it has
 fn start_of(path: &Path) -> Result<(File, Vec<u8>), VaultError> {
-    let mut file = file::ordinary(path, OpenOptions::new().read(true), false)
-        .map_err(failed)?
-        .ok_or(VaultError::NotAFile)?;
+    started(file::ordinary(path, OpenOptions::new().read(true), false))
+}
+
+fn started(file: io::Result<Option<File>>) -> Result<(File, Vec<u8>), VaultError> {
+    let mut file = file.map_err(failed)?.ok_or(VaultError::NotAFile)?;
     let mut start = vec![0; MAGIC.len()];
     let count = fill(&mut file, &mut start)?;
     start.truncate(count);
@@ -390,7 +394,10 @@ fn start_of(path: &Path) -> Result<(File, Vec<u8>), VaultError> {
 
 /// An ordinary file that starts as a sealed one does, opened for reading
 fn start_of_sealed(path: &Path) -> Result<(File, Vec<u8>), VaultError> {
-    let (file, start) = start_of(path)?;
+    of_sealed(start_of(path)?)
+}
+
+fn of_sealed((file, start): (File, Vec<u8>)) -> Result<(File, Vec<u8>), VaultError> {
     if start != MAGIC && start != WHOLE {
         return Err(VaultError::NotSealed);
     }
@@ -480,11 +487,15 @@ pub fn open_file(
     Ok(opener)
 }
 
-/// The first 8 bytes of an ordinary file, or all it has, and what the file opened is: what a caller asks which key a file
-/// says it was sealed with. None for a link, a pipe and the like. It waits as the readers here do where another has a
-/// lease on the file
-pub fn peek(path: &Path) -> io::Result<Option<(Vec<u8>, Metadata)>> {
-    let Some(file) = file::ordinary(path, OpenOptions::new().read(true), false)? else {
+/// The first 8 bytes of an ordinary file in a folder held open, or all it has, and what the file opened is: what a
+/// caller asks which key a file says it was sealed with. None for a link, a pipe and the like. It waits as the readers
+/// here do where another has a lease on the file. What `own` claims once it is open is never closed, and is None too
+pub fn peek_in(
+    folder: BorrowedFd<'_>,
+    name: &OsStr,
+    own: &dyn Fn(&File) -> bool,
+) -> io::Result<Option<(Vec<u8>, Metadata)>> {
+    let Some(file) = file::ordinary_in(folder, name, own)? else {
         return Ok(None);
     };
     let found = file.metadata()?;
@@ -523,35 +534,121 @@ fn replace<E: From<VaultError>>(
     path: &Path,
     fill_in: impl FnOnce(File) -> Result<File, E>,
 ) -> Result<(), E> {
-    replace_by(path, fill_in, |temporary| {
+    replace_by(&AtPath(path), path.as_os_str(), fill_in, |temporary| {
         Ok(fs::rename(temporary, path).map_err(failed)?)
     })?
     .ok(); // weakened: as in Python, the file is in place whether or not the folder syncs
     Ok(())
 }
 
-/// [`replace`], with the putting in place left to `place`, which is given the temporary file; and whether the folder's
-/// record of the file was synced
+/// How a file, and what is made beside it, are reached: by path, or by name in a folder held open
+trait Beside {
+    /// An ordinary file opened to be read, as [`file::ordinary`]
+    fn open(&self, name: &OsStr) -> io::Result<Option<File>>;
+    /// What the name leads to, a link as itself
+    fn found(&self, name: &OsStr) -> io::Result<Stat>;
+    fn rename(&self, from: &OsStr, to: &OsStr) -> io::Result<()>;
+    /// Makes a file that isn't there, mode 600 less the umask: a link or a file already there is never written through
+    fn create(&self, name: &OsStr) -> io::Result<File>;
+    fn remove(&self, name: &OsStr) -> io::Result<()>;
+    /// The folder's record of its names on disk
+    fn sync(&self) -> io::Result<()>;
+}
+
+/// By path: `name` is the whole path
+struct AtPath<'a>(&'a Path);
+
+impl Beside for AtPath<'_> {
+    fn open(&self, name: &OsStr) -> io::Result<Option<File>> {
+        file::ordinary(Path::new(name), OpenOptions::new().read(true), false)
+    }
+
+    fn found(&self, name: &OsStr) -> io::Result<Stat> {
+        Ok(rustix::fs::lstat(name)?)
+    }
+
+    fn rename(&self, from: &OsStr, to: &OsStr) -> io::Result<()> {
+        fs::rename(from, to)
+    }
+
+    fn create(&self, name: &OsStr) -> io::Result<File> {
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        options.open(name)
+    }
+
+    fn remove(&self, name: &OsStr) -> io::Result<()> {
+        fs::remove_file(name)
+    }
+
+    fn sync(&self) -> io::Result<()> {
+        let folder = self
+            .0
+            .parent()
+            .filter(|folder| !folder.as_os_str().is_empty());
+        File::open(folder.unwrap_or(Path::new("."))).and_then(|folder| folder.sync_all())
+    }
+}
+
+/// A folder held open, and what is its caller's own among the files there
+struct InFolder<'a> {
+    folder: BorrowedFd<'a>,
+    own: &'a dyn Fn(&File) -> bool,
+}
+
+/// In a folder held open: `name` is a name there
+impl Beside for InFolder<'_> {
+    fn open(&self, name: &OsStr) -> io::Result<Option<File>> {
+        file::ordinary_in(self.folder, name, self.own)
+    }
+
+    fn found(&self, name: &OsStr) -> io::Result<Stat> {
+        Ok(rustix::fs::statat(
+            self.folder,
+            name,
+            AtFlags::SYMLINK_NOFOLLOW,
+        )?)
+    }
+
+    fn rename(&self, from: &OsStr, to: &OsStr) -> io::Result<()> {
+        Ok(rustix::fs::renameat(self.folder, from, self.folder, to)?)
+    }
+
+    fn create(&self, name: &OsStr) -> io::Result<File> {
+        let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC;
+        let file = rustix::fs::openat(self.folder, name, flags, Mode::RUSR | Mode::WUSR)?;
+        Ok(File::from(file))
+    }
+
+    fn remove(&self, name: &OsStr) -> io::Result<()> {
+        Ok(rustix::fs::unlinkat(self.folder, name, AtFlags::empty())?)
+    }
+
+    fn sync(&self) -> io::Result<()> {
+        let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
+        File::from(rustix::fs::openat(self.folder, ".", flags, Mode::empty())?).sync_all()
+    }
+}
+
+/// [`replace`], with the putting in place left to `place`, which is given the temporary's name; and whether the
+/// folder's record of the file was synced
 fn replace_by<E: From<VaultError>>(
-    path: &Path,
+    beside: &impl Beside,
+    name: &OsStr,
     fill_in: impl FnOnce(File) -> Result<File, E>,
-    place: impl FnOnce(&Path) -> Result<(), E>,
+    place: impl FnOnce(&OsStr) -> Result<(), E>,
 ) -> Result<io::Result<()>, E> {
     let mut random = [0; 6];
     getrandom::fill(&mut random).map_err(|_| VaultError::NoRandom)?;
-    let mut name = OsString::from(path);
-    name.push(".");
+    let mut temporary = OsString::from(name);
+    temporary.push(".");
     random
         .iter()
-        .for_each(|byte| name.push(format!("{byte:02x}")));
-    name.push(".tmp");
-    let temporary = Path::new(&name);
-    let mut options = OpenOptions::new();
-    // a new file only: a link or a file already there is never written through
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let file = options.open(temporary).map_err(failed)?;
+        .for_each(|byte| temporary.push(format!("{byte:02x}")));
+    temporary.push(".tmp");
+    let file = beside.create(&temporary).map_err(failed)?;
     // the umask may have taken from the owner too. Set before the rename, so that nothing is left to do once the file
     // is in place
     #[cfg(unix)]
@@ -561,15 +658,12 @@ fn replace_by<E: From<VaultError>>(
         .and_then(|file| {
             file.sync_all().map_err(failed)?;
             drop(file);
-            place(temporary)
+            place(&temporary)
         })
         .inspect_err(|_| {
-            fs::remove_file(temporary).ok(); // weakened: the first error is the one to tell
+            beside.remove(&temporary).ok(); // weakened: the first error is the one to tell
         })?;
-    let folder = path
-        .parent()
-        .filter(|folder| !folder.as_os_str().is_empty());
-    Ok(File::open(folder.unwrap_or(Path::new("."))).and_then(|folder| folder.sync_all()))
+    Ok(beside.sync())
 }
 
 /// Seals `data` whole with the current key and puts it at `path`
@@ -594,8 +688,8 @@ pub fn write_stream<E: From<VaultError>>(
 /// Seals the sealed file at `path` again with the current key, in the form key rotation keeps (`atrest._reseal`). A
 /// file that isn't sealed is refused (`NotSealed`): a caller that meets a plain value leaves it as it is and counts it.
 /// The error says which side failed. The file is as it was, but where the new one was put in place before the failure:
-/// `Unsynced`, or an error of `under`'s own after it called what it was given. The new file has the old one's rights for
-/// its owner, and with `keep_times` its times, before it takes its place.
+/// `Unsynced`, or an error of `under`'s own after it called what it was given. The new file has the old one's rights
+/// for its owner, and with `keep_times` its times, before it takes its place.
 ///
 /// `under` is asked to put it there, once it is written and on disk: it calls what it is given, holding whatever keeps
 /// others from writing the file meanwhile. That puts the new file in place only where `path` still holds the file that
@@ -612,11 +706,50 @@ pub fn reseal_file<E: From<ResealError>>(
     keep_times: bool,
     under: impl FnOnce(&mut dyn FnMut() -> Result<(), ResealError>) -> Result<(), E>,
 ) -> Result<(), E> {
-    let (file, start) = start_of_sealed(path).map_err(ResealError::Reading)?;
+    let name = path.as_os_str();
+    resealed(&AtPath(path), name, ring, most, keep_times, under)
+}
+
+/// [`reseal_file`] of a name in a folder held open: the file is read, and the new one made and put in its place, in
+/// that folder, wherever its path leads by then. `under` answers for whether the folder is still where it was. What
+/// `own` claims once it is open to be read is never closed, and is refused as no ordinary file (`NotAFile`)
+pub fn reseal_file_in<E: From<ResealError>>(
+    folder: BorrowedFd<'_>,
+    name: &OsStr,
+    ring: &Keyring,
+    most: u64,
+    keep_times: bool,
+    own: &dyn Fn(&File) -> bool,
+    under: impl FnOnce(&mut dyn FnMut() -> Result<(), ResealError>) -> Result<(), E>,
+) -> Result<(), E> {
+    let held = InFolder { folder, own };
+    resealed(&held, name, ring, most, keep_times, under)
+}
+
+/// [`reseal_file`] of what is at `name`, as `beside` reaches it
+fn resealed<E: From<ResealError>>(
+    beside: &impl Beside,
+    name: &OsStr,
+    ring: &Keyring,
+    most: u64,
+    keep_times: bool,
+    under: impl FnOnce(&mut dyn FnMut() -> Result<(), ResealError>) -> Result<(), E>,
+) -> Result<(), E> {
+    let (file, start) = started(beside.open(name))
+        .and_then(of_sealed)
+        .map_err(ResealError::Reading)?;
     let was = file
         .metadata()
         .map_err(|error| ResealError::Reading(failed(error)))?;
     let keep = keep_of(&was, keep_times).map_err(ResealError::Reading)?;
+    // what the file is when it is read, as the system tells of a name in a folder
+    let read =
+        rustix::fs::fstat(&file).map_err(|error| ResealError::Reading(failed(error.into())))?;
+    let to = Placed {
+        beside,
+        name,
+        was: read,
+    };
     // reading and writing take turns: a failure is a write's unless the opener says otherwise
     let unread = Cell::new(false);
     if start == WHOLE {
@@ -626,7 +759,7 @@ pub fn reseal_file<E: From<ResealError>>(
             out.write_all(&data).map_err(failed)?;
             Ok(out)
         };
-        return put(path, &was, keep, fill, under, &unread);
+        return put(&to, keep, fill, under, &unread);
     }
     let mut opener =
         Opener::new(start.as_slice().chain(file), ring).map_err(ResealError::Reading)?;
@@ -638,7 +771,7 @@ pub fn reseal_file<E: From<ResealError>>(
             Ok(())
         })
     };
-    put(path, &was, keep, fill, under, &unread)
+    put(&to, keep, fill, under, &unread)
 }
 
 /// Why a resealed file was not put in place
@@ -653,25 +786,47 @@ impl<E> From<VaultError> for Stop<E> {
     }
 }
 
-/// Writes what `fill` does beside `path`, and has `under` put it in the place of the file that `was`
+/// The file that is to be replaced: how it is reached, its name there, and what it was when it was read
+struct Placed<'a, B> {
+    beside: &'a B,
+    name: &'a OsStr,
+    was: Stat,
+}
+
+impl<B: Beside> Placed<'_, B> {
+    /// Whether the name still holds the file that was read, with nothing of it changed
+    fn unchanged(&self) -> bool {
+        let of = |found: &Stat| {
+            let which = (found.st_dev, found.st_ino, found.st_size);
+            (which, found.st_ctime, found.st_ctime_nsec)
+        };
+        self.beside
+            .found(self.name)
+            .is_ok_and(|now| of(&now) == of(&self.was))
+    }
+}
+
+/// Writes what `fill` does beside the file, and has `under` put it in its place
 fn put<E: From<ResealError>>(
-    path: &Path,
-    was: &Metadata,
+    to: &Placed<'_, impl Beside>,
     keep: Keep,
     fill: impl FnOnce(File) -> Result<File, VaultError>,
     under: impl FnOnce(&mut dyn FnMut() -> Result<(), ResealError>) -> Result<(), E>,
     unread: &Cell<bool>,
 ) -> Result<(), E> {
     let done = replace_by(
-        path,
+        to.beside,
+        to.name,
         |out| Ok(fill(out).and_then(|file| kept(file, keep))?),
         |temporary| {
             let mut placed = false;
             under(&mut || {
-                if !unchanged(path, was) {
+                if !to.unchanged() {
                     return Err(ResealError::Changed);
                 }
-                fs::rename(temporary, path).map_err(|error| ResealError::Writing(failed(error)))?;
+                to.beside
+                    .rename(temporary, to.name)
+                    .map_err(|error| ResealError::Writing(failed(error)))?;
                 placed = true;
                 Ok(())
             })
@@ -690,15 +845,6 @@ fn put<E: From<ResealError>>(
         Err(Stop::Vault(error)) => Err(ResealError::Writing(error).into()),
         Err(Stop::Told(error)) => Err(error),
     }
-}
-
-/// Whether `path` still holds the file that `was`, with nothing of it changed
-fn unchanged(path: &Path, was: &Metadata) -> bool {
-    let of = |found: &Metadata| {
-        let which = (found.dev(), found.ino(), found.len());
-        (which, found.ctime(), found.ctime_nsec())
-    };
-    fs::symlink_metadata(path).is_ok_and(|now| of(&now) == of(was))
 }
 
 /// What the new file is given of the old one

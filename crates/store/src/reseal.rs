@@ -9,8 +9,8 @@
 //! start goes on. The old keys have to stay until a run has ended.
 
 use std::collections::{HashMap, HashSet};
-use std::fs;
-use std::io::ErrorKind;
+use std::fs::File;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use pycompat::json::{self, Options, Value};
@@ -25,7 +25,7 @@ use vault::stream::{self, ResealError};
 use zeroize::Zeroizing;
 
 use crate::error::{Refusal, StoreError};
-use crate::files::{self, AppFile, Listed, reached};
+use crate::files::{self, AppFile, Held, Listed, Roots, reached};
 use crate::open::Store;
 use crate::rows::sealed_columns;
 use crate::sealed::{Place, key_of, sealed_again};
@@ -156,11 +156,14 @@ pub fn reseal(
     if store.beside.is_some() {
         return Err(Refusal::Running.into());
     }
+    // what is listed, looked at and written is reached from here, whatever takes its place meanwhile
+    let roots = Roots::open(&store.folder)?;
     if !store.phone {
-        whole_ring(store, &list(store, build)?.files)?;
+        whole_ring(store, &roots, &list(store, &roots, build)?.files)?;
     }
     let mut run = Run {
         store,
+        roots: &roots,
         done: Resealed::default(),
         left: HashSet::new(),
         counted: HashSet::new(),
@@ -169,7 +172,7 @@ pub fn reseal(
     // first: a command beside the app tries its key on the pepper before it writes
     run.mark(PEPPER, Some("meta pepper"))?;
     // listed only now: a command still on an older key can have added a file until here
-    let mut listed = list(store, build)?;
+    let mut listed = list(store, &roots, build)?;
     reached("listed");
     for (table, column, _) in sealed_columns() {
         run.column(Place { table, column })?;
@@ -188,27 +191,30 @@ pub fn reseal(
             break;
         }
         round += 1;
-        listed = list(store, build)?;
+        listed = list(store, &roots, build)?;
         reached("listed");
+    }
+    for top in roots.replaced() {
+        run.leave(format!("folder {}", top.display()));
     }
     Ok(run.done)
 }
 
 /// The app's files as they are between two writes of the store, so that no profile's deletion is half done: names
 /// alone, no file is read
-fn list(store: &Store, build: &Path) -> Result<Listed, StoreError> {
+fn list(store: &Store, roots: &Roots, build: &Path) -> Result<Listed, StoreError> {
     let listed = store.write(
         |_| Ok::<_, StoreError>(()),
         |_| {
             reached("listing");
-            Ok::<_, StoreError>(files::app_files(&store.folder, build))
+            Ok::<_, StoreError>(files::app_files(roots, &store.folder, build))
         },
     )?;
     Ok(listed.value)
 }
 
 /// Refuses where one key that the ring lacks sealed two things: reads only
-fn whole_ring(store: &Store, files: &[AppFile]) -> Result<(), StoreError> {
+fn whole_ring(store: &Store, roots: &Roots, files: &[AppFile]) -> Result<(), StoreError> {
     // the first thing met under each key the ring lacks
     let mut lacking: Vec<(KeyId, String)> = Vec::new();
     let mut lacks = |name: &str, id: Option<KeyId>| {
@@ -252,7 +258,13 @@ fn whole_ring(store: &Store, files: &[AppFile]) -> Result<(), StoreError> {
     // what 0.4.2 passes over may be under a key it reported as needed no more
     for file in files.iter().filter(|file| !file.passed) {
         // one that can't be read is met again, and answered for there
-        if let Ok(Some((start, _))) = stream::peek(&file.path)
+        let Ok(held) = file.folder() else {
+            continue;
+        };
+        reached(&format!("peek {}", file.path.display()));
+        if !roots.names_database(&held, file.name())
+            && let Ok(Some((start, _))) =
+                stream::peek_in(held.handle(), file.name(), &|open| roots.keeps_open(open))
             && let Some(id) = file_key(&start)
         {
             lacks(&format!("file {}", file.path.display()), Some(id))?;
@@ -362,8 +374,8 @@ fn text_of(value: &Value) -> Option<String> {
 }
 
 /// The values of a removed row in the places where 0.4.2 puts sealed ones: its `body`, `detail` and `cost`, each of its
-/// `results`, and the second item of each entry of `_changes`. Whatever else it holds is a record's own text. None where
-/// the text is no JSON object
+/// `results`, and the second item of each entry of `_changes`. Whatever else it holds is a record's own text. None
+/// where the text is no JSON object
 fn of_removed_row(text: &str) -> Option<Vec<String>> {
     let Some(Value::Object(row)) = parsed(text) else {
         return None;
@@ -455,6 +467,7 @@ impl From<StoreError> for Failed {
 
 struct Run<'a, P> {
     store: &'a Store,
+    roots: &'a Roots,
     done: Resealed,
     /// The names of what is left
     left: HashSet<String>,
@@ -642,7 +655,29 @@ impl<P: FnMut(&Resealed)> Run<'_, P> {
             self.leave(name());
             return Ok(Took::Done);
         }
-        let start = match stream::peek(&file.path) {
+        // the folder it is in is held from here: the file is looked at, read and written there
+        let held = match file.folder() {
+            Ok(held) => held,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Took::Gone),
+            // a link, or a file, where a folder on the way to it was
+            Err(error) if no_folder(&error) => {
+                self.leave(name());
+                return Ok(Took::Done);
+            }
+            // on a server, a folder that can't be entered stops the start, watch data's too
+            Err(_) if file.watch && store.phone => {
+                self.leave(name());
+                return Ok(Took::Done);
+            }
+            Err(error) => return Err(error.into()),
+        };
+        // never opened, under whatever name: passed over as where it is listed
+        if self.roots.names_database(&held, file.name()) {
+            return Ok(Took::Done);
+        }
+        let roots = self.roots;
+        let own = |open: &File| roots.keeps_open(open);
+        let start = match stream::peek_in(held.handle(), file.name(), &own) {
             Ok(Some((start, _))) => start,
             // no ordinary file any more: a link, say, put there since it was listed
             Ok(None) => {
@@ -651,7 +686,7 @@ impl<P: FnMut(&Resealed)> Run<'_, P> {
             }
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Took::Gone),
             // on a server, a folder that can't be entered stops the start all the same
-            Err(_) if file.watch && (store.phone || in_reach(&file.path)) => {
+            Err(_) if file.watch && (store.phone || in_reach(&held, file)) => {
                 self.leave(name());
                 return Ok(Took::Done);
             }
@@ -674,19 +709,28 @@ impl<P: FnMut(&Resealed)> Run<'_, P> {
             }
         }
         reached(&format!("looked {}", file.path.display()));
+        if self.roots.names_database(&held, file.name()) {
+            return Ok(Took::Done);
+        }
         // a build file keeps its times, which are the build's version (`profiles.build_version`). Every other file
         // gets new ones, so that a copy that skips files by size and time takes it again
-        let resealed = stream::reseal_file(
-            &file.path,
+        let resealed = stream::reseal_file_in(
+            held.handle(),
+            file.name(),
             &store.keys,
             store.whole_most,
             file.build,
+            &own,
             |swap| {
                 reached(&format!("swap {}", file.path.display()));
                 store.write(
                     |_| Ok::<_, Failed>(()),
                     |_| {
                         reached("swapping");
+                        // a folder moved or replaced meanwhile: looked up again
+                        if !file.still_in(&held) {
+                            return Err(ResealError::Changed.into());
+                        }
                         Ok::<_, Failed>(swap()?)
                     },
                 )?;
@@ -708,7 +752,9 @@ impl<P: FnMut(&Resealed)> Run<'_, P> {
             ResealError::Changed => Ok(Took::Changed),
             // gone, as with a profile deleted meanwhile
             ResealError::Reading(VaultError::Io(ErrorKind::NotFound)) => Ok(Took::Gone),
-            ResealError::Writing(VaultError::Io(ErrorKind::NotFound)) if !there(&file.path) => {
+            ResealError::Writing(VaultError::Io(ErrorKind::NotFound))
+                if held.look(file.name(), false).is_err() =>
+            {
                 Ok(Took::Gone)
             }
             ResealError::Reading(VaultError::Io(kind)) if !file.watch => {
@@ -723,13 +769,14 @@ impl<P: FnMut(&Resealed)> Run<'_, P> {
     }
 }
 
-fn there(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok()
+/// Whether opening a folder failed as something else is in its place
+fn no_folder(error: &io::Error) -> bool {
+    error.kind() == ErrorKind::NotADirectory || error.raw_os_error() == Some(libc::ELOOP)
 }
 
 /// Whether a file that can't be opened can be looked at, or is gone: else it is its folder that can't be entered
-fn in_reach(path: &Path) -> bool {
-    match fs::metadata(path) {
+fn in_reach(held: &Held, file: &AppFile) -> bool {
+    match held.look(file.name(), false) {
         Ok(_) => true,
         Err(error) => error.kind() == ErrorKind::NotFound,
     }

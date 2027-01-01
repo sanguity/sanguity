@@ -2,9 +2,17 @@
 //! folder that stops being readable
 
 use std::error::Error;
+use std::ffi::OsStr;
 use std::fs::{self, File, Permissions};
-use std::os::unix::fs::PermissionsExt;
+#[cfg(target_os = "linux")]
+use std::io::{BufRead, BufReader};
+use std::os::unix::ffi::OsStrExt;
+#[cfg(target_os = "linux")]
+use std::os::unix::fs::MetadataExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
+use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -567,5 +575,662 @@ fn a_file_sealed_again_in_two_rounds_is_counted_once() -> Done {
         }
     })?;
     assert_eq!(done, expected);
+    Ok(())
+}
+
+/// Every file below `folder`, and what it holds
+fn held_in(folder: &Path) -> Made<Vec<(PathBuf, Vec<u8>)>> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            found.append(&mut held_in(&path)?);
+        } else {
+            found.push((path.clone(), fs::read(&path)?));
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// A folder beside the data folder with files of these names, sealed under `ring`
+fn outside(data: &Path, names: &[&str], ring: &Keyring) -> Made<PathBuf> {
+    let folder = data.parent().ok_or("no folder")?.join("outside");
+    fs::create_dir_all(&folder)?;
+    for name in names {
+        vault::stream::write_file(&folder.join(name), ring, b"made-up outside")?;
+    }
+    Ok(folder)
+}
+
+/// Moves `folder` to `aside`, and puts a link to `to` where it was
+fn turned_to_a_link(folder: &Path, aside: &Path, to: &Path) {
+    assert!(fs::rename(folder, aside).is_ok());
+    assert!(symlink(to, folder).is_ok());
+}
+
+/// The temporaries in `folder`
+fn temporaries(folder: &Path) -> Vec<PathBuf> {
+    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+    entries
+        .map(|entry| entry.path())
+        .filter(|path| path.extension() == Some("tmp".as_ref()))
+        .collect()
+}
+
+/// Reseals with the journal turned into a link to a folder outside the `nth` time the step comes, and wants nothing
+/// there changed
+fn swapped_at(test: &str, step_is: &str, nth: u32) -> Made<(Resealed, PathBuf)> {
+    let (data, store) = with_photo(test)?;
+    let journal = data.join("profiles/1/journal");
+    let to = outside(&data, &["made-up.img"], &old()?)?;
+    let was = held_in(&to)?;
+    let named = step_is.replace("{}", &journal.display().to_string());
+    let (from, aside, there) = (journal.clone(), data.join("aside"), to.clone());
+    let mut seen = 0;
+    let done = hooked(&store, move |step| {
+        if step == named {
+            seen += 1;
+            if seen == nth {
+                turned_to_a_link(&from, &aside, &there);
+            }
+        }
+    })?;
+    assert!(fs::symlink_metadata(&journal)?.is_symlink(), "{test}");
+    assert!(held_in(&to)? == was, "{test}");
+    Ok((done, data))
+}
+
+#[test]
+fn a_folder_turned_into_a_link_before_it_is_listed_is_not_gone_into() -> Done {
+    // the second listing is the one whose files are sealed again
+    let (done, _) = swapped_at("link-unlisted", "walk {}", 2)?;
+    assert_eq!(done.left, 1);
+    Ok(())
+}
+
+#[test]
+fn entries_are_looked_at_in_the_folder_that_was_listed() -> Done {
+    let (done, data) = swapped_at("link-listing", "walked {}", 2)?;
+    assert!(done.left > 0);
+    assert!(temporaries(&data.join("aside")).is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_folder_turned_into_a_link_before_a_file_is_looked_at_is_not_followed() -> Done {
+    let (done, data) = swapped_at("link-listed", "listed", 1)?;
+    assert!(done.left > 0);
+    assert!(temporaries(&data.join("aside")).is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_file_is_read_and_written_in_the_folder_held() -> Done {
+    let (done, data) = swapped_at("link-looked", "looked {}/made-up.img", 1)?;
+    assert!(done.left > 0);
+    let aside = data.join("aside");
+    // not put in place, as its folder is no longer where it was
+    vault::stream::read_file(&aside.join("made-up.img"), &old()?, 100)?;
+    assert!(temporaries(&aside).is_empty());
+    Ok(())
+}
+
+#[test]
+fn the_ring_is_checked_in_the_folders_listed() -> Done {
+    let (data, store) = with_photo("link-ring")?;
+    let journal = data.join("profiles/1/journal");
+    vault::stream::write_file(&journal.join("second.img"), &old()?, b"made-up")?;
+    let lost = Keyring::parse((encode(&[0x11; 32]) + "\n").as_bytes())?;
+    let to = outside(&data, &["made-up.img", "second.img"], &lost)?;
+    let (from, aside) = (journal.clone(), data.join("aside"));
+    let named = format!("peek {}/", journal.display());
+    let mut swapped = false;
+    let done = hooked(&store, move |step| {
+        if !swapped && step.starts_with(&named) {
+            swapped = true;
+            turned_to_a_link(&from, &aside, &to);
+        }
+    });
+    // two files outside under one key that the ring lacks: looked at, they would stop the start
+    assert!(done.is_ok(), "{done:?}");
+    Ok(())
+}
+
+#[test]
+fn whether_a_watch_file_can_be_reached_is_asked_in_the_folder_held() -> Done {
+    let data = full("link-watch")?;
+    let watch = data.join("profiles/1/watch");
+    fs::create_dir_all(&watch)?;
+    vault::stream::write_file(&watch.join("made-up.json"), &old()?, b"{}")?;
+    let store = server(&data)?;
+    let to = outside(&data, &["made-up.json"], &old()?)?;
+    let (from, aside, there) = (watch.clone(), data.join("aside"), to.clone());
+    let done = hooked(&store, move |step| {
+        if step == "listed" && !from.is_symlink() {
+            turned_to_a_link(&from, &aside, &there);
+            assert!(fs::set_permissions(&there, Permissions::from_mode(0o000)).is_ok());
+        }
+    });
+    fs::set_permissions(&to, Permissions::from_mode(0o700))?;
+    assert_eq!(done?.left, 1);
+    Ok(())
+}
+
+#[test]
+fn a_temporary_is_removed_from_the_folder_it_was_made_in() -> Done {
+    for at_swapping in [false, true] {
+        let (data, store) = with_photo(&format!("link-swap-{at_swapping}"))?;
+        let journal = data.join("profiles/1/journal");
+        let to = outside(&data, &["made-up.img"], &old()?)?;
+        let (from, aside, there) = (journal.clone(), data.join("aside"), to.clone());
+        let named = format!("swap {}", journal.join("made-up.img").display());
+        let was = Arc::new(Mutex::new(Vec::new()));
+        let kept = was.clone();
+        let mut met = false;
+        let done = hooked(&store, move |step| {
+            met |= step == named;
+            let now = if at_swapping {
+                met && step == "swapping"
+            } else {
+                step == named
+            };
+            if now && !from.is_symlink() {
+                // a file outside with the temporary's name
+                for temporary in temporaries(&from) {
+                    let name = temporary.file_name().unwrap_or_default();
+                    assert!(fs::write(there.join(name), b"made-up outside").is_ok());
+                }
+                if let Ok(mut kept) = kept.lock() {
+                    *kept = held_in(&there).unwrap_or_default();
+                }
+                turned_to_a_link(&from, &aside, &there);
+            }
+        })?;
+        assert!(done.left > 0);
+        let was = was.lock().map_err(|_| "poisoned")?;
+        assert_eq!(was.len(), 2);
+        assert!(held_in(&to)? == *was, "{at_swapping}");
+        let aside = data.join("aside");
+        assert!(temporaries(&aside).is_empty(), "{at_swapping}");
+        vault::stream::read_file(&aside.join("made-up.img"), &old()?, 100)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_folder_replaced_before_the_new_file_is_put_is_looked_at_again() -> Done {
+    let (data, store) = with_photo("replaced")?;
+    let journal = data.join("profiles/1/journal");
+    let file = journal.join("made-up.img");
+    let (from, aside, old_ring) = (journal.clone(), data.join("aside"), old()?);
+    let named = format!("swap {}", file.display());
+    let mut swapped = false;
+    let done = hooked(&store, move |step| {
+        if !swapped && step == named {
+            swapped = true;
+            assert!(fs::rename(&from, &aside).is_ok());
+            assert!(fs::create_dir(&from).is_ok());
+            let newer = from.join("made-up.img");
+            assert!(vault::stream::write_file(&newer, &old_ring, b"made-up newer").is_ok());
+        }
+    })?;
+    assert_eq!(done.left, 0);
+    assert_eq!(
+        vault::stream::read_file(&file, &new()?, 100)?,
+        b"made-up newer"
+    );
+    let aside = data.join("aside");
+    assert!(temporaries(&aside).is_empty());
+    vault::stream::read_file(&aside.join("made-up.img"), &old()?, 100)?;
+    Ok(())
+}
+
+#[test]
+fn where_the_folder_of_all_profiles_is_replaced_what_was_listed_is_left() -> Done {
+    let (data, store) = with_photo("replaced-top")?;
+    let (profiles, file) = (data.join("profiles"), data.join(PHOTO));
+    let (from, aside, to, old_ring) = (profiles, data.join("aside"), file.clone(), old()?);
+    let named = format!("swap {}", file.display());
+    let mut swapped = false;
+    let done = hooked(&store, move |step| {
+        if !swapped && step == named {
+            swapped = true;
+            assert!(fs::rename(&from, &aside).is_ok());
+            assert!(to.parent().is_some_and(|up| fs::create_dir_all(up).is_ok()));
+            assert!(vault::stream::write_file(&to, &old_ring, b"made-up newer").is_ok());
+        }
+    })?;
+    // the next start takes it
+    assert!(done.left > 0);
+    vault::stream::read_file(&file, &old()?, 100)?;
+    let moved = data.join("aside/1/journal");
+    vault::stream::read_file(&moved.join("made-up.img"), &old()?, 100)?;
+    assert!(temporaries(&moved).is_empty());
+    Ok(())
+}
+
+#[test]
+fn the_database_is_known_by_the_data_folder_held() -> Done {
+    let data = full("held-database")?;
+    let store = server(&data)?;
+    fs::hard_link(
+        data.join("sanguity.db"),
+        data.join("profiles/1/journal/db.img"),
+    )?;
+    let (at, moved) = (data.clone(), data.with_extension("moved"));
+    let mut away = false;
+    let done = hooked(&store, move |step| {
+        // another folder in the data folder's place, while the database's names are looked at
+        if step == "listing" {
+            away = fs::rename(&at, &moved).is_ok() && fs::create_dir(&at).is_ok();
+            assert!(away);
+        }
+        if away && step.starts_with("walk ") {
+            away = false;
+            assert!(fs::remove_dir(&at).is_ok() && fs::rename(&moved, &at).is_ok());
+        }
+    })?;
+    assert_eq!((done.left, done.plain), (0, 0));
+    Ok(())
+}
+
+#[test]
+fn a_database_file_put_where_a_file_was_is_not_opened() -> Done {
+    for (test, step_is) in [("db-listed", "listed"), ("db-looked", "looked {}")] {
+        let (data, store) = with_photo(test)?;
+        let (_, without) = with_photo(&format!("{test}-without"))?;
+        let file = data.join(PHOTO);
+        let named = step_is.replace("{}", &file.display().to_string());
+        let database = data.join("sanguity.db");
+        let mut swapped = false;
+        let done = hooked(&store, move |step| {
+            if !swapped && step == named {
+                swapped = true;
+                assert!(fs::remove_file(&file).is_ok());
+                assert!(fs::hard_link(&database, &file).is_ok());
+            }
+        })?;
+        let before = hooked(&without, |_| {})?;
+        assert_eq!((done.left, done.plain), (0, before.plain), "{test}");
+    }
+    Ok(())
+}
+
+#[test]
+fn names_that_are_no_text_are_sealed_again() -> Done {
+    let (data, store) = with_photo("no-text")?;
+    let folder = data
+        .join("profiles/1/imported")
+        .join(OsStr::from_bytes(b"made-up\xff"));
+    fs::create_dir_all(&folder)?;
+    let file = folder.join(OsStr::from_bytes(b"scan\xfe.img"));
+    vault::stream::write_file(&file, &old()?, b"made-up")?;
+    assert_eq!(hooked(&store, |_| {})?.left, 0);
+    vault::stream::read_file(&file, &new()?, 100)?;
+    Ok(())
+}
+
+/// The locks this process holds on the file, as Linux lists them
+#[cfg(target_os = "linux")]
+fn locks_on(path: &Path) -> usize {
+    locks_of(fs::metadata(path).map_or(0, |found| found.ino()))
+}
+
+/// [`locks_on`] by the file's number, whatever has become of its name
+#[cfg(target_os = "linux")]
+fn locks_of(inode: u64) -> usize {
+    let (inode, own) = (format!(":{inode}"), std::process::id().to_string());
+    let locks = fs::read_to_string("/proc/locks").unwrap_or_default();
+    locks
+        .lines()
+        .filter(|line| {
+            let mut words = line.split_ascii_whitespace().skip(4);
+            words.next() == Some(own.as_str())
+                && words.next().is_some_and(|file| file.ends_with(&inode))
+        })
+        .count()
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_database_file_put_where_a_file_was_keeps_its_locks_while_the_ring_is_checked() -> Done {
+    let (data, store) = with_photo("db-peek")?;
+    let (file, shm) = (data.join(PHOTO), data.join("sanguity.db-shm"));
+    // the connection of the store holds a lock there
+    assert!(locks_on(&shm) > 0);
+    let named = format!("peek {}", file.display());
+    let mut swapped = false;
+    let held = Arc::new(Mutex::new(None));
+    let seen = held.clone();
+    hooked(&store, move |step| {
+        if step == named && !swapped {
+            swapped = true;
+            assert!(fs::remove_file(&file).is_ok());
+            assert!(fs::hard_link(&shm, &file).is_ok());
+        }
+        // the first step after the check
+        if step == "read meta.pepper"
+            && let Ok(mut seen) = seen.lock()
+        {
+            *seen = Some(locks_on(&shm));
+        }
+    })?;
+    let held = *held.lock().map_err(|_| "poisoned")?;
+    assert!(held.is_some_and(|locks| locks > 0), "{held:?}");
+    Ok(())
+}
+
+#[test]
+fn a_link_that_leads_nowhere_and_one_to_a_folder_with_a_temporarys_name_are_counted() -> Done {
+    let (data, store) = with_photo("links-counted")?;
+    let journal = data.join("profiles/1/journal");
+    symlink(data.join("nowhere"), journal.join("dangling.img"))?;
+    symlink(data.join("build"), journal.join("linked.tmp"))?;
+    assert_eq!(hooked(&store, |_| {})?.left, 2);
+    Ok(())
+}
+
+#[test]
+fn a_folder_gone_before_it_is_listed_is_not_counted() -> Done {
+    let (data, store) = with_photo("gone-unlisted")?;
+    let journal = data.join("profiles/1/journal");
+    let named = format!("walk {}", journal.display());
+    let mut seen = 0;
+    let done = hooked(&store, move |step| {
+        // the second listing is the one that counts
+        if step == named {
+            seen += 1;
+            if seen == 2 {
+                assert!(fs::remove_dir_all(&journal).is_ok());
+            }
+        }
+    })?;
+    assert_eq!(done.left, 0);
+    Ok(())
+}
+
+#[test]
+fn a_build_folder_that_is_a_file_is_counted() -> Done {
+    let (data, store) = with_photo("build-no-folder")?;
+    let done = reseal(&store, &data.join("build/made-up.txt"), |_| {})?;
+    assert_eq!(done.left, 1);
+    Ok(())
+}
+
+#[test]
+fn a_watch_folder_that_cannot_be_entered_once_listed_stops_a_server_alone() -> Done {
+    // one that can't be opened, and one that is opened and can't be entered
+    for (mode, phone) in [(0o600, false), (0o000, true), (0o600, true)] {
+        let data = full(&format!("shut-watch-{mode:o}-{phone}"))?;
+        let folder = data.join("profiles/1/watch");
+        fs::create_dir_all(&folder)?;
+        vault::stream::write_file(&folder.join("made-up.json"), &old()?, b"{}")?;
+        let passed = enter(&data, Some(&both()?)).map_err(StoreError::from)?;
+        let options = if phone {
+            Options::phone(0, Version::FIRST)
+        } else {
+            Options::server(0, Version::FIRST)
+        };
+        let store = Store::open(passed, both()?, options)?;
+        let at = folder.clone();
+        let done = hooked(&store, move |step| {
+            if step == "listed" {
+                assert!(fs::set_permissions(&at, Permissions::from_mode(mode)).is_ok());
+            }
+        });
+        fs::set_permissions(&folder, Permissions::from_mode(0o700))?;
+        if phone {
+            assert_eq!(done?.left, 1, "{mode:o}");
+        } else {
+            assert_eq!(done, Err(StoreError::Io(ErrorKind::PermissionDenied)));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_temporary_that_is_gone_before_it_is_put_stops_the_start() -> Done {
+    let (data, store) = with_photo("temporary-gone")?;
+    let journal = data.join("profiles/1/journal");
+    let named = format!("swap {}", data.join(PHOTO).display());
+    let mut met = false;
+    let done = hooked(&store, move |step| {
+        met |= step == named;
+        if met && step == "swapping" {
+            met = false;
+            for temporary in temporaries(&journal) {
+                assert!(fs::remove_file(temporary).is_ok());
+            }
+        }
+    });
+    let gone = VaultError::Io(ErrorKind::NotFound);
+    assert_eq!(done, Err(StoreError::Vault(gone)));
+    Ok(())
+}
+
+/// Another process: it takes a write lease on a file, and when somebody opens the file it moves `source` to the file's
+/// name before it lets go. It says `held` once the lease is taken
+#[cfg(target_os = "linux")]
+const LEASE_HOLDER: &str = r#"
+import fcntl, os, signal, sys
+path, source = sys.argv[1:]
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGIO})
+held = os.open(path, os.O_RDONLY)
+fcntl.fcntl(held, 1024, fcntl.F_WRLCK)
+print("held", flush=True)
+if signal.sigtimedwait({signal.SIGIO}, 30) is None:
+    sys.exit(1)
+os.replace(source, path)
+fcntl.fcntl(held, 1024, fcntl.F_UNLCK)
+"#;
+
+#[cfg(target_os = "linux")]
+fn lease_holder(path: &Path, source: &Path) -> Made<Child> {
+    let mut holder = Command::new("python3")
+        .args(["-I", "-c", LEASE_HOLDER])
+        .args([path, source])
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut said = String::new();
+    BufReader::new(holder.stdout.take().ok_or("no output")?).read_line(&mut said)?;
+    assert_eq!(said, "held\n");
+    Ok(holder)
+}
+
+/// A photo that becomes `sanguity.db-shm` while it is being opened at the step: by a second name of it, or by the file
+/// itself moved there. Wants the database's locks kept, and gives what was done
+#[cfg(target_os = "linux")]
+fn swapped_while_opening(test: &str, step_is: &str, moved: bool) -> Made<Resealed> {
+    let (data, store) = with_photo(test)?;
+    let (file, shm) = (data.join(PHOTO), data.join("sanguity.db-shm"));
+    let number = fs::metadata(&shm)?.ino();
+    assert!(locks_of(number) > 0);
+    let source = if moved {
+        shm.clone()
+    } else {
+        let second = data.join("second-name");
+        fs::hard_link(&shm, &second)?;
+        second
+    };
+    let named = step_is.replace("{}", &file.display().to_string());
+    let holder = Arc::new(Mutex::new(None));
+    let (kept, photo) = (holder.clone(), file.clone());
+    let mut taken = false;
+    let done = hooked(&store, move |step| {
+        if !taken && step == named {
+            taken = true;
+            let started = lease_holder(&photo, &source);
+            assert!(started.is_ok());
+            if let Ok(mut kept) = kept.lock() {
+                *kept = started.ok();
+            }
+        }
+    })?;
+    let mut holder = holder
+        .lock()
+        .map_err(|_| "poisoned")?
+        .take()
+        .ok_or("no holder")?;
+    // it met an opening, and has moved the file
+    assert!(holder.wait()?.success(), "{test}");
+    assert_eq!(fs::metadata(&file)?.ino(), number, "{test}");
+    assert!(locks_of(number) > 0, "{test}");
+    Ok(done)
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_database_file_put_at_a_name_while_it_is_opened_is_not_closed() -> Done {
+    for moved in [false, true] {
+        // the look at which key sealed it, for the ring and for the file itself
+        swapped_while_opening(&format!("lease-peek-{moved}"), "peek {}", moved)?;
+        let done = swapped_while_opening(&format!("lease-listed-{moved}"), "listed", moved)?;
+        assert_eq!(done.left, 1, "{moved}");
+        // the reading that seals it again
+        let done = swapped_while_opening(&format!("lease-looked-{moved}"), "looked {}", moved)?;
+        assert_eq!(done.left, 1, "{moved}");
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_database_file_moved_to_a_listed_name_keeps_its_locks() -> Done {
+    for (test, step_is) in [("moved-listed", "listed"), ("moved-looked", "looked {}")] {
+        let (data, store) = with_photo(test)?;
+        let (file, shm) = (data.join(PHOTO), data.join("sanguity.db-shm"));
+        let number = fs::metadata(&shm)?.ino();
+        let named = step_is.replace("{}", &file.display().to_string());
+        let mut moved = false;
+        let at = file.clone();
+        let done = hooked(&store, move |step| {
+            if !moved && step == named {
+                moved = true;
+                assert!(fs::rename(&shm, &at).is_ok());
+            }
+        })?;
+        // known by the number it had at the run's start, and passed over as the database's files are
+        assert_eq!(done.left, 0, "{test}");
+        assert_eq!(fs::metadata(&file)?.ino(), number, "{test}");
+        assert!(locks_of(number) > 0, "{test}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_data_folder_that_is_the_build_folder_is_sealed_again() -> Done {
+    let (data, store) = with_photo("build-is-data")?;
+    let file = data.join("made-up.img");
+    vault::stream::write_file(&file, &old()?, b"made-up")?;
+    let done = reseal(&store, &data, |_| {})?;
+    assert_eq!(done.left, 0);
+    vault::stream::read_file(&file, &new()?, 100)?;
+    Ok(())
+}
+
+#[test]
+fn a_top_folder_turned_into_a_link_between_listings_is_not_followed() -> Done {
+    let (data, store) = with_photo("top-link")?;
+    let to = outside(&data, &[], &old()?)?;
+    fs::create_dir_all(to.join("1/journal"))?;
+    vault::stream::write_file(
+        &to.join("1/journal/made-up.img"),
+        &old()?,
+        b"made-up outside",
+    )?;
+    let was = held_in(&to)?;
+    let (profiles, aside, there) = (data.join("profiles"), data.join("aside"), to.clone());
+    let mut listings = 0;
+    let done = hooked(&store, move |step| {
+        if step == "listing" {
+            listings += 1;
+            if listings == 2 {
+                turned_to_a_link(&profiles, &aside, &there);
+            }
+        }
+    })?;
+    assert!(held_in(&to)? == was);
+    assert!(done.left > 0);
+    vault::stream::read_file(&data.join("aside/1/journal/made-up.img"), &old()?, 100)?;
+    Ok(())
+}
+
+#[test]
+fn a_top_folder_that_was_not_there_is_listed_once_it_is() -> Done {
+    let (data, store) = with_photo("top-later")?;
+    let later = data.join("later");
+    let (folder, old_ring) = (later.clone(), old()?);
+    let mut listings = 0;
+    HOOK.set(Some(Box::new(move |step| {
+        if step == "listing" {
+            listings += 1;
+            if listings == 2 {
+                assert!(fs::create_dir(&folder).is_ok());
+                let file = folder.join("made-up.img");
+                assert!(vault::stream::write_file(&file, &old_ring, b"made-up").is_ok());
+            }
+        }
+    })));
+    let done = reseal(&store, &later, |_| {});
+    HOOK.set(None);
+    assert_eq!(done?.left, 0);
+    vault::stream::read_file(&later.join("made-up.img"), &new()?, 100)?;
+    Ok(())
+}
+
+/// What stands at a top folder's path once it has been moved away
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum InItsPlace {
+    Folder,
+    Link,
+    Nothing,
+}
+
+#[test]
+fn a_top_folder_replaced_during_a_run_is_counted_though_its_files_needed_nothing() -> Done {
+    let profiles = ("profiles", "1/journal/made-up.img");
+    let build = ("build", "made-up.img");
+    for ((top, below), in_its_place) in [
+        (profiles, InItsPlace::Folder),
+        (profiles, InItsPlace::Link),
+        (build, InItsPlace::Folder),
+        (profiles, InItsPlace::Nothing),
+    ] {
+        let test = format!("top-replaced-{top}-{in_its_place:?}");
+        let (data, store) = with_photo(&test)?;
+        // everything under the new key before the folder is moved
+        assert_eq!(hooked(&store, |_| {})?.left, 0, "{test}");
+        // another folder beside the data folder, with a file under the old key
+        let other = data.parent().ok_or("no folder")?.join("other");
+        let file = other.join(below);
+        fs::create_dir_all(file.parent().ok_or("no folder")?)?;
+        vault::stream::write_file(&file, &old()?, b"made-up older")?;
+        let was = fs::read(&file)?;
+        let (at, aside) = (data.join(top), data.join("aside"));
+        let from = other.clone();
+        let mut listings = 0;
+        let done = hooked(&store, move |step| {
+            if step != "listing" {
+                return;
+            }
+            listings += 1;
+            if listings == 2 {
+                assert!(fs::rename(&at, &aside).is_ok());
+                match in_its_place {
+                    InItsPlace::Folder => assert!(fs::rename(&from, &at).is_ok()),
+                    InItsPlace::Link => assert!(symlink(&from, &at).is_ok()),
+                    InItsPlace::Nothing => {}
+                }
+            }
+        })?;
+        let left = u64::from(in_its_place != InItsPlace::Nothing);
+        assert_eq!(done.left, left, "{test}");
+        let now = match in_its_place {
+            InItsPlace::Folder => data.join(top).join(below),
+            InItsPlace::Link | InItsPlace::Nothing => file,
+        };
+        assert!(fs::read(now)? == was, "{test}");
+    }
     Ok(())
 }

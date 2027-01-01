@@ -2,17 +2,19 @@
 //! alone from its first moment, and nothing here writes, reads or removes through a link that is the file or the folder
 //! named. Links to folders on the way to it are followed, as 0.4.2 and the vault follow them.
 
+use std::cell::OnceCell;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions, TryLockError};
 use std::io::{self, ErrorKind, Write};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rustix::fd::OwnedFd;
+use rustix::fd::{AsFd, BorrowedFd, OwnedFd};
 use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, Stat};
 use vault::error::VaultError;
 use vault::key::Keyring;
@@ -146,6 +148,10 @@ impl Found {
         self.0.st_dev == other.0.st_dev
     }
 
+    pub(crate) fn is_link(&self) -> bool {
+        FileType::from_raw_mode(self.0.st_mode) == FileType::Symlink
+    }
+
     pub(crate) fn is_file(&self) -> bool {
         FileType::from_raw_mode(self.0.st_mode) == FileType::RegularFile
     }
@@ -211,6 +217,40 @@ impl Held {
             at = at.step(OsStr::new(part))?;
         }
         Ok(at)
+    }
+
+    /// The folder at `path` from this one, or from the root, through whatever links lead to it
+    pub(crate) fn through(&self, path: &Path) -> io::Result<Held> {
+        Ok(Held(rustix::fs::openat(
+            &self.0,
+            path,
+            FOLDER,
+            Mode::empty(),
+        )?))
+    }
+
+    /// [`Held::folder`] of names that need not be text
+    pub(crate) fn beneath(&self, below: &Path) -> io::Result<Held> {
+        let mut at = Held(self.0.try_clone()?);
+        for part in below {
+            at = at.step(part)?;
+        }
+        Ok(at)
+    }
+
+    /// What a name of this folder's leads to, a link as itself unless it is `followed`
+    pub(crate) fn look(&self, name: &OsStr, followed: bool) -> io::Result<Found> {
+        let flags = if followed {
+            AtFlags::empty()
+        } else {
+            AtFlags::SYMLINK_NOFOLLOW
+        };
+        Ok(Found(rustix::fs::statat(&self.0, name, flags)?))
+    }
+
+    /// The handle, for what takes one
+    pub(crate) fn handle(&self) -> BorrowedFd<'_> {
+        self.0.as_fd()
     }
 
     /// The folder a name is in, and the name there
@@ -812,42 +852,150 @@ pub(crate) fn remove_empty(path: &Path) -> io::Result<()> {
 
 /// Everything under `top`, but not `top` itself: each path, and what it is. A link is given and never gone into (but
 /// `top` may be one), and what can't be listed or looked at is passed over. `seen` comes before a folder is listed
-fn walk(top: &Path, seen: impl FnMut(&Path, &fs::Metadata)) {
-    walk_telling(top, seen, |_| {});
-}
-
-/// [`walk`], `missed` told of each folder that can't be listed all of and each entry that can't be looked at. What is
-/// gone meanwhile is neither
-fn walk_telling(
-    top: &Path,
-    mut seen: impl FnMut(&Path, &fs::Metadata),
-    mut missed: impl FnMut(&Path),
-) {
+fn walk(top: &Path, mut seen: impl FnMut(&Path, &fs::Metadata)) {
     let mut left = vec![top.to_path_buf()];
     while let Some(folder) = left.pop() {
-        let entries = match fs::read_dir(&folder) {
-            Ok(entries) => entries,
+        let Ok(entries) = fs::read_dir(&folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if let Ok(found) = fs::symlink_metadata(&path) {
+                seen(&path, &found);
+                if found.is_dir() {
+                    left.push(path);
+                }
+            }
+        }
+    }
+}
+
+/// What a run reaches everything from, held for the whole of it: the data folder, the database's files as they are at
+/// the run's start, and each top folder from when it is first listed
+pub(crate) struct Roots {
+    data: Held,
+    /// The data folder's path
+    at: PathBuf,
+    database: Vec<Found>,
+    /// `profiles/` and the build folder, each with the path it was opened by
+    tops: [OnceCell<(Rc<Held>, PathBuf)>; 2],
+}
+
+impl Roots {
+    pub(crate) fn open(folder: &Folder) -> io::Result<Roots> {
+        let data = Held::open(folder.data())?;
+        Ok(Roots {
+            database: database(&data),
+            data,
+            at: folder.data().to_path_buf(),
+            tops: Default::default(),
+        })
+    }
+
+    /// The database's files, by the numbers of the run's start and those of now
+    fn database(&self) -> Vec<Found> {
+        let mut all = database(&self.data);
+        all.extend_from_slice(&self.database);
+        all
+    }
+
+    fn is_database(&self, found: &Found) -> bool {
+        self.database().iter().any(|own| own.same(found))
+    }
+
+    /// Whether the name in `held` is one of the database's own files, asked without opening it
+    pub(crate) fn names_database(&self, held: &Held, name: &OsStr) -> bool {
+        held.look(name, false)
+            .is_ok_and(|found| self.is_database(&found))
+    }
+
+    /// Whether the file that is open is to be left open: it is the database's, or the system won't say what it is
+    pub(crate) fn keeps_open(&self, file: &File) -> bool {
+        !found_in(file).is_ok_and(|found| !self.is_database(&found))
+    }
+
+    /// The top folder at `at`, opened once: from the data folder held where it is below it, through whatever links lead
+    /// to it then. One that can't be opened is tried again at the next listing
+    fn top(&self, which: usize, at: &Path) -> io::Result<Rc<Held>> {
+        let slot = self.tops.get(which).ok_or(ErrorKind::InvalidInput)?;
+        if let Some((held, _)) = slot.get() {
+            return Ok(Rc::clone(held));
+        }
+        let held = match at.strip_prefix(&self.at) {
+            // an empty path opens nothing. Not a copy of the handle, which would share its place in the listing
+            Ok(below) if below.as_os_str().is_empty() => self.data.through(Path::new(".")),
+            Ok(below) => self.data.through(below),
+            Err(_) => Held::open(at),
+        }?;
+        let (held, _) = slot.get_or_init(|| (Rc::new(held), at.to_path_buf()));
+        Ok(Rc::clone(held))
+    }
+
+    /// The paths of the top folders held that lead elsewhere by now, so that what is there was never listed. Where
+    /// there is nothing at a path, nothing there is unlisted. Asked of the paths, which opens nothing
+    pub(crate) fn replaced(&self) -> impl Iterator<Item = &Path> {
+        let held = self.tops.iter().filter_map(OnceCell::get);
+        held.filter_map(|(held, at)| {
+            let now = found_at(at)?;
+            let same = held.itself().is_ok_and(|held| held.same(&now));
+            (!same).then_some(at.as_path())
+        })
+    }
+}
+
+/// [`walk`] of a folder held, every folder below it reached from the handle and no link gone into. `seen` is given
+/// the folder an entry is in and the entry's path below the top; `missed` each folder that can't be listed all of and
+/// each entry that can't be looked at. What is gone meanwhile is neither. `at` is the top's path
+fn walk_held(
+    top: &Held,
+    at: &Path,
+    mut seen: impl FnMut(&Held, &Path, &Found),
+    mut missed: impl FnMut(&Path),
+) {
+    let mut left = vec![PathBuf::new()];
+    while let Some(below) = left.pop() {
+        // the top's own path takes no `/` after it
+        let path: PathBuf = at.components().chain(below.components()).collect();
+        reached(&format!("walk {}", path.display()));
+        let opened = top.beneath(&below).and_then(|folder| {
+            // read through a copy of the handle: opening it again would ask for a right to enter it too
+            let mut entries = Dir::new(folder.0.try_clone()?)?;
+            // the top is listed anew each time, from the same handle
+            entries.rewind();
+            Ok((folder, entries))
+        });
+        let (folder, entries) = match opened {
+            Ok(opened) => opened,
             Err(error) => {
                 if error.kind() != ErrorKind::NotFound {
-                    missed(&folder);
+                    missed(&path);
                 }
                 continue;
             }
         };
+        let mut names = Vec::new();
         for entry in entries {
-            let Ok(path) = entry.map(|entry| entry.path()) else {
-                missed(&folder);
-                continue;
+            let Ok(entry) = entry else {
+                missed(&path);
+                break;
             };
-            match fs::symlink_metadata(&path) {
+            let name = OsStr::from_bytes(entry.file_name().to_bytes());
+            if name != "." && name != ".." {
+                names.push(name.to_owned());
+            }
+        }
+        reached(&format!("walked {}", path.display()));
+        for name in names {
+            let entry = below.join(&name);
+            match folder.look(&name, false) {
                 Ok(found) => {
-                    seen(&path, &found);
-                    if found.is_dir() {
-                        left.push(path);
+                    seen(&folder, &entry, &found);
+                    if found.is_folder() {
+                        left.push(entry);
                     }
                 }
                 Err(error) if error.kind() == ErrorKind::NotFound => {}
-                Err(_) => missed(&path),
+                Err(_) => missed(&at.join(&entry)),
             }
         }
     }
@@ -945,6 +1093,11 @@ pub fn clear_temporaries(folder: &Folder) -> u64 {
 
 /// One file of the app's own folders
 pub(crate) struct AppFile {
+    /// The top folder as it was listed, held
+    top: Rc<Held>,
+    /// Its path below the top
+    below: PathBuf,
+    /// Where it was listed, which names it: it is reached through [`AppFile::folder`]
     pub(crate) path: PathBuf,
     /// Of the setup build
     pub(crate) build: bool,
@@ -956,6 +1109,25 @@ pub(crate) struct AppFile {
     pub(crate) passed: bool,
 }
 
+impl AppFile {
+    pub(crate) fn name(&self) -> &OsStr {
+        self.below.file_name().unwrap_or_default()
+    }
+
+    /// The folder it is in, reached from the top as it was listed, through no link
+    pub(crate) fn folder(&self) -> io::Result<Held> {
+        self.top
+            .beneath(self.below.parent().unwrap_or(Path::new("")))
+    }
+
+    /// Whether `held` is still the folder at the file's place. Asked of the path, which opens nothing and asks no right
+    /// to read the folder
+    pub(crate) fn still_in(&self, held: &Held) -> bool {
+        let now = self.path.parent().and_then(found_at);
+        now.is_some_and(|now| held.itself().is_ok_and(|held| held.same(&now)))
+    }
+}
+
 /// What [`app_files`] found
 #[derive(Default)]
 pub(crate) struct Listed {
@@ -965,46 +1137,59 @@ pub(crate) struct Listed {
     pub(crate) missed: Vec<PathBuf>,
 }
 
+fn database(data: &Held) -> Vec<Found> {
+    ["sanguity.db", "sanguity.db-wal", "sanguity.db-shm"]
+        .iter()
+        .filter_map(|name| data.found(name).ok())
+        .collect()
+}
+
 /// Every file the app wrote that holds records (`atrest._files`): those of `profiles/` and of the setup build at
 /// `build`, but the temporary ones the app's own stopped writes leave and the database's own files under whatever name
-pub(crate) fn app_files(folder: &Folder, build: &Path) -> Listed {
-    let data = folder.data();
-    // by number, never opened: closing any handle of ours on one of them would drop SQLite's locks
-    let database: Vec<(u64, u64)> = ["sanguity.db", "sanguity.db-wal", "sanguity.db-shm"]
-        .iter()
-        .filter_map(|name| fs::symlink_metadata(data.join(name)).ok())
-        .map(|found| (found.dev(), found.ino()))
-        .collect();
+pub(crate) fn app_files(roots: &Roots, folder: &Folder, build: &Path) -> Listed {
+    let database = roots.database();
     let mut listed = Listed::default();
-    for (top, build) in [(data.join("profiles"), false), (build.to_path_buf(), true)] {
+    let tops = [folder.data().join("profiles"), build.to_path_buf()];
+    for (which, at) in tops.into_iter().enumerate() {
+        let build = which == 1;
         let Listed { files, missed } = &mut listed;
+        let top = match roots.top(which, &at) {
+            Ok(top) => top,
+            Err(error) => {
+                if error.kind() != ErrorKind::NotFound {
+                    missed.push(at);
+                }
+                continue;
+            }
+        };
         let mut linked = Vec::new();
-        walk_telling(
+        walk_held(
             &top,
-            |path, found| {
-                if found.is_symlink() && path.is_dir() {
-                    linked.push(path.to_path_buf());
+            &at,
+            |held, below, found| {
+                let Some(name) = below.file_name() else {
+                    return;
+                };
+                let path = at.join(below);
+                let link = found.is_link();
+                if link && held.look(name, true).is_ok_and(|found| found.is_folder()) {
+                    linked.push(path);
                     return;
                 }
-                let link = found.is_symlink();
-                if !(link || found.is_file()) || database.contains(&(found.dev(), found.ino())) {
+                if !(link || found.is_file()) || database.iter().any(|own| own.same(found)) {
                     return;
                 }
-                let below = path.strip_prefix(&top).unwrap_or(path);
                 let mut parts = below.components();
                 let profile = parts.next().map(|part| part.as_os_str().as_encoded_bytes());
                 let inside = parts.next().map(|part| part.as_os_str().as_encoded_bytes());
                 // where the app alone names the files (as in `clear_temporaries`)
                 let app_names = !build && inside != Some(b"imported");
-                if path
-                    .file_name()
-                    .is_some_and(|name| is_leftover(name, app_names))
-                {
+                if is_leftover(name, app_names) {
                     return;
                 }
                 let mut folders = below.components();
-                let file = folders.next_back().map(|part| part.as_os_str());
-                let passed = file.is_some_and(|name| name.as_encoded_bytes().ends_with(b".tmp"))
+                folders.next_back();
+                let passed = name.as_encoded_bytes().ends_with(b".tmp")
                     || folders.any(|part| {
                         let name = part.as_os_str().as_encoded_bytes();
                         name.starts_with(b".deleting-")
@@ -1015,7 +1200,9 @@ pub(crate) fn app_files(folder: &Folder, build: &Path) -> Listed {
                     digits.iter().all(u8::is_ascii_digit)
                 });
                 files.push(AppFile {
-                    path: path.to_path_buf(),
+                    top: Rc::clone(&top),
+                    below: below.to_path_buf(),
+                    path,
                     build,
                     watch: !build && numbered && inside == Some(b"watch"),
                     link,
