@@ -465,6 +465,11 @@ pub fn annotate(records: &mut Records, rows: &[ClaimAppealRow], costed: &BTreeSe
     records.rest.insert("appeals", Value::Array(out));
 }
 
+/// The appeals as kept, for an export of the records as imported: never who chose their words for a feed
+pub fn for_export(_rows: &[ClaimAppealRow]) -> Vec<Value> {
+    Vec::new()
+}
+
 /// The rows of a list by their id
 fn by_id(list: Option<&Value>) -> BTreeMap<i64, &Map> {
     match list {
@@ -480,7 +485,8 @@ fn by_id(list: Option<&Value>) -> BTreeMap<i64, &Map> {
 }
 
 /// Who each appeal's claim was from, as the page says it, by the appeal's id: the claim's row's provider, else its
-/// details'; a dispute's bill's provider. None for one whose claim or bill isn't in the records now.
+/// details'; a dispute's bill's provider. None for one whose claim or bill isn't in the records now, as no bill is where
+/// the costs couldn't be made.
 pub fn providers(records: &Records) -> BTreeMap<i64, Rc<str>> {
     let costs: BTreeMap<i64, &Map> = records
         .costs

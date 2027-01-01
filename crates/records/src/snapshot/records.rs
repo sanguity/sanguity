@@ -65,6 +65,9 @@ pub struct Records {
     pub costs: Vec<Value>,
     /// Everything else, with null at the places of the four above
     pub rest: Map,
+    /// The records a bill or a payment's receipt points at, kept where the costs couldn't be made and so don't say;
+    /// no part of what is written
+    pub billed: BTreeSet<i64>,
 }
 
 macro_rules! named_only {
@@ -334,7 +337,13 @@ impl Records {
             labs: each_object(labs, unread, "labs", Series::read),
             costs,
             rest: map,
+            billed: BTreeSet::new(),
         }
+    }
+
+    /// Whether "tooMuch" names this part: it couldn't be made, so its absence says nothing of the profile
+    pub fn says_left_out(&self, _part: &str) -> bool {
+        false
     }
 
     /// Take away the events with these ids, and their details

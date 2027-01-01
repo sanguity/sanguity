@@ -67,7 +67,7 @@ pub(super) fn int(n: i64) -> Value {
 }
 
 /// Who added a row and changed it, and when, as every list ends an item
-pub(super) fn stamp(
+pub(crate) fn stamp(
     map: &mut Map,
     by: &str,
     at: i64,
