@@ -366,6 +366,7 @@ fn what_the_registry_is_given_shows_counts_alone() {
         reported: [(k(), [k()].into())].into(),
         zips: [(k(), k())].into(),
         offered: [k()].into(),
+        ..Given::default()
     };
     let shown = format!("{:?}", given.clone());
     assert!(!shown.contains("Kalium"), "{shown}");
