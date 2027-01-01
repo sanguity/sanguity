@@ -17,6 +17,8 @@ pub enum Limit {
     Nesting,
     /// Strengths of one list of medications to compare with each other
     Comparisons,
+    /// What filing documents looks through and copies: searches, rules, and what the records holding a file are given
+    Documents,
 }
 
 /// A table of the database, by its name

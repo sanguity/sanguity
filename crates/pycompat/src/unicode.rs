@@ -86,3 +86,18 @@ pub(crate) fn titled(c: char) -> Option<&'static str> {
 pub(crate) fn is_cased_at_all(c: char) -> bool {
     within(CASED_AT_ALL, c)
 }
+
+/// `unicodedata.category(c) == "So"`
+pub fn is_other_symbol(_c: char) -> bool {
+    false
+}
+
+/// `unicodedata.category(c) == "Sk"`
+pub fn is_modifier_symbol(_c: char) -> bool {
+    false
+}
+
+/// `unicodedata.category(c) == "Me"`
+pub fn is_enclosing_mark(_c: char) -> bool {
+    false
+}

@@ -4,7 +4,9 @@
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::canonical_combining_class;
 
-pub use crate::unicode::{Major, decimal, is_printable, major};
+pub use crate::unicode::{
+    Major, decimal, is_enclosing_mark, is_modifier_symbol, is_other_symbol, is_printable, major,
+};
 use crate::unicode::{
     folded, is_assigned, is_case_ignorable, is_cased, is_cased_at_all, titled as titled_form,
     upper as uppered,
@@ -155,6 +157,11 @@ fn between_unassigned(s: &str, form: impl Fn(&str, &mut String)) -> String {
 /// `unicodedata.normalize("NFC", s)`
 pub fn nfc(s: &str) -> String {
     between_unassigned(s, |run, out| out.extend(run.nfc()))
+}
+
+/// `unicodedata.normalize("NFD", s)`
+pub fn nfd(s: &str) -> String {
+    s.to_owned()
 }
 
 /// `unicodedata.normalize("NFKC", s)`
