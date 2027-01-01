@@ -226,6 +226,8 @@ def _say_server_files(got):
         print("Kept as they are here, not the backup's: " + ", ".join(got["kept"]) + ".")
     if got.get("failed"):
         print("Couldn't be written here, so they aren't back: " + ", ".join(got["failed"]) + ". Restore them by hand.")
+    if got.get("unread"):
+        print("Couldn't be put back, as it can't be read: " + ", ".join(got["unread"]) + ".")
 
 
 def _say_reencrypted(left):

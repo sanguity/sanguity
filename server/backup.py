@@ -136,6 +136,58 @@ def _app_is_running():
 
 # ---------------------------------------------------------------- making a backup
 
+# what a database's header asks for (its default cache size) is not what a connection here keeps in memory
+CACHE = "cache_size=-2000"   # SQLite's own default, in KiB
+STATEMENT_MOST = 4096   # bytes of a statement of the schema (the longest Sanguity makes has some 1,200)
+LIST_MOST = 16 << 20    # bytes of a list read whole: the receiver's slots to delete
+MANIFEST_MOST = 64 << 20   # ... and an upload's list of files
+TOO_LONG = ("The backup's database holds {} longer than Sanguity ever writes: it was changed after it was made. Don't restore "
+            "it; restore another backup.")
+
+
+def _open(*args, **kwargs):
+    """sqlite3.connect with this connection's own cache size."""
+    con = sqlite3.connect(*args, **kwargs)
+    with contextlib.suppress(sqlite3.DatabaseError):   # (a file it can't read says so at its first question)
+        con.execute(f"PRAGMA {CACHE}")
+    return con
+
+
+def _within(con, what, most, sql, *args):
+    """Refuse a database whose answer to sql has a value of more than most bytes, before any such is read into memory."""
+    was, text = con.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, most), con.text_factory
+    con.text_factory = bytes
+    try:
+        for _ in con.execute(sql, args):
+            pass
+    except sqlite3.DataError:
+        raise BackupError(TOO_LONG.format(what)) from None
+    finally:
+        con.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, was)
+        con.text_factory = text
+
+
+def _open_backup(path, *args, **kwargs):
+    """A backup's database opened, once what is read of it whole has been measured: the schema's statements, the notes of
+    what couldn't be read, each upload's list of files and the slots to delete."""
+    from . import cycle_tracking, watch_keys
+    con = sqlite3.connect(path, *args, **kwargs)
+    try:
+        _within(con, "a statement", STATEMENT_MOST, "SELECT COUNT(*) FROM sqlite_master")   # (loads the schema)
+        con.execute(f"PRAGMA {CACHE}")
+        have = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "meta" in have:
+            for name in (cycle_tracking.OWED, cycle_tracking.REFUSALS, cycle_tracking.RESTORED):
+                _within(con, "a note", cycle_tracking.NOTE_MOST, "SELECT v FROM meta WHERE k=?", name + cycle_tracking.ASIDE)
+            _within(con, "a list", LIST_MOST, "SELECT v FROM meta WHERE k=?", watch_keys.DELETED)
+        if "uploads" in have:
+            _within(con, "a list", MANIFEST_MOST, "SELECT manifest FROM uploads")
+    except BaseException:
+        con.close()
+        raise
+    return con
+
+
 def _tables(con):
     """{table: number of rows} for every table of a database."""
     names = [r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
@@ -212,7 +264,10 @@ def counts_of(v):
     Raises crypto.KeyError_ when this install's key doesn't open them, ValueError when they can't be read."""
     if v is None or isinstance(v, dict):
         return v
-    out = json.loads(crypto.dec(v)) if isinstance(v, str) else None
+    try:
+        out = json.loads(crypto.dec(v)) if isinstance(v, str) else None
+    except RecursionError:
+        out = None
     if not isinstance(out, dict):
         raise ValueError("the manifest's row counts aren't readable")
     return out
@@ -518,10 +573,13 @@ def _put_server_files(archive, manifest=None, state=None):
     out = {"restored": [], "kept": [], "failed": []}
     with tarfile.open(archive, "r:gz") as tar:
         wanted = {ss.FILE_NAME}   # only what a backup itself writes (_server_files): the settings file, and the
+        unread = False
         try:                      # certificate and key its values name
             doc = json.load(tar.extractfile(f"{SERVER}/{ss.FILE_NAME}"))
-        except (KeyError, ValueError, OSError):
+        except (KeyError, OSError):
             doc = {}
+        except (ValueError, RecursionError):   # no JSON, or nested too deep: not put in place, and said so
+            doc, unread = {}, True
         for part in ("good", "pending"):
             values = ss.clean(doc.get(part) if isinstance(doc, dict) else None)
             wanted |= {r for r in (_server_rel(values.get(n)) for n in ("HTTPS_CERT", "HTTPS_KEY")) if r}
@@ -532,6 +590,9 @@ def _put_server_files(archive, manifest=None, state=None):
             target = os.path.join(config.DATA_DIR, *rel.split("/"))
             if os.path.lexists(target):
                 out["kept"].append(rel)
+                continue
+            if unread and rel == ss.FILE_NAME:
+                out.setdefault("unread", []).append(rel)
                 continue
             try:
                 with tar.extractfile(m) as src:
@@ -557,7 +618,7 @@ def _put_server_files(archive, manifest=None, state=None):
 def _snapshot(copy):
     """A consistent copy of the live database at copy (SQLite's online backup, so the app keeps running): returns
     (its schema version, {table: rows})."""
-    src, dst = sqlite3.connect(config.DB_PATH), sqlite3.connect(copy)
+    src, dst = _open(config.DB_PATH), _open(copy)
     try:
         src.backup(dst)
         return dst.execute("PRAGMA user_version").fetchone()[0], _tables(dst)
@@ -598,7 +659,7 @@ def named_files(con):
         for uid, pid, manifest in con.execute("SELECT id, profile_id, manifest FROM uploads WHERE state='ready'"):
             try:
                 entries = json.loads(crypto.dec(manifest)) if manifest else []
-            except (crypto.KeyError_, ValueError, TypeError):
+            except (crypto.KeyError_, ValueError, TypeError, RecursionError):
                 continue
             for e in entries if isinstance(entries, list) else ():
                 if isinstance(e, dict) and isinstance(e.get("f"), str):
@@ -616,7 +677,7 @@ def named_files(con):
 
 def _missing(db_path, files):
     """The names named_files finds in the database at db_path that aren't among files: {name: kind}."""
-    con = sqlite3.connect(db_path)
+    con = _open(db_path)
     try:
         return {n: k for n, k in named_files(con).items() if n not in files}
     finally:
@@ -987,7 +1048,10 @@ def _check_key(archive):
             with tempfile.TemporaryDirectory(prefix=KEY_CHECK, dir=config.DATA_DIR) as tmp:
                 path = os.path.join(tmp, "sanguity.db")
                 _extract(tar, tar.getmember("sanguity.db"), path)
-                con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+                try:
+                    con = _open_backup(f"file:{path}?mode=ro", uri=True)
+                except sqlite3.Error:
+                    return   # not a database this can read: the restore's own checks say so
                 try:
                     r = con.execute("SELECT v FROM meta WHERE k='pepper'").fetchone()
                     if r and r[0]:
@@ -1174,7 +1238,7 @@ def _other_slots(live, other):
     if not ids or not live:
         return []
     try:
-        con = sqlite3.connect(f"file:{live}?mode=ro", uri=True)
+        con = _open(f"file:{live}?mode=ro", uri=True)
     except sqlite3.Error:
         return []
     try:
@@ -1427,7 +1491,7 @@ def _cycle_of(sealed):
     """A cycle tracking settings row's value (cycle_tracking.setting's), None where it can't be read."""
     try:
         v = json.loads(crypto.dec(sealed)) if sealed else {}
-    except (ValueError, TypeError, crypto.KeyError_):
+    except (ValueError, TypeError, crypto.KeyError_, RecursionError):
         return None
     return v if isinstance(v, dict) else None
 
@@ -1559,6 +1623,7 @@ def _judge_today(con, now_path):
     try:
         con.execute("ATTACH DATABASE ? AS now", (now_path,))
         attached = True
+        con.execute(f"PRAGMA now.{CACHE}")
         if con.execute("PRAGMA now.quick_check").fetchone()[0] == "ok":
             now_tables = {r[0] for r in con.execute("SELECT name FROM now.sqlite_master WHERE type='table'")}
     except sqlite3.DatabaseError as e:
@@ -1641,7 +1706,7 @@ def _todays_outside(live):
     if not live or not os.path.isfile(live):
         return []
     try:
-        con = sqlite3.connect(live)
+        con = _open(live)
         try:
             con.row_factory = sqlite3.Row
             listed = prof.outside_documents(con)
@@ -1659,7 +1724,7 @@ def _todays_kept(live):
     if not live or not os.path.isfile(live):
         return {}
     try:
-        con = sqlite3.connect(live)
+        con = _open(live)
         try:
             con.row_factory = sqlite3.Row
             v, kept = dbm.meta_get(con, prof.OUTSIDE), dbm.meta_get(con, prof.ASIDE)
@@ -1685,7 +1750,7 @@ def todays_unreadable(archive, manifest):
         with tempfile.TemporaryDirectory(prefix=KEY_CHECK, dir=config.DATA_DIR) as tmp, tarfile.open(archive, "r:gz") as tar:
             path = os.path.join(tmp, "sanguity.db")
             _extract_checked(tar, tar.getmember("sanguity.db"), path, manifest)
-            con = sqlite3.connect(path, isolation_level=None)
+            con = _open_backup(path, isolation_level=None)
             try:
                 if not _utf8(con) or _pepper(con, "main") is False:
                     return False
@@ -1709,7 +1774,7 @@ def stuck_run(name):
         return None
     try:
         # not mode=ro: closing that would leave -wal and -shm files in a stopped restore's folder
-        con = sqlite3.connect(pathlib.Path(os.path.abspath(live)).as_uri() + "?mode=rw", uri=True)
+        con = _open(pathlib.Path(os.path.abspath(live)).as_uri() + "?mode=rw", uri=True)
         try:
             r = con.execute("SELECT state, finished FROM update_runs WHERE backup=? ORDER BY id DESC LIMIT 1", (name,)).fetchone()
         finally:
@@ -1736,7 +1801,7 @@ def _ready(path, now_path, outside=(), kept=None):
     profiles whose watch_file was taken out, _drop_watch_files; none on a phone, which checks its own, phone_backup)}."""
     out = {"kept": False, "why": "none", "sessions": 0, "back": [], "gone": [], "other": [], "stores": [], "cycle": [],
            "settings": [], "offsite_phrase": False, "watch_removed": []}
-    con = sqlite3.connect(path, isolation_level=None)
+    con = _open(path, isolation_level=None)
     try:
         con.execute("PRAGMA foreign_keys=ON")
         out["why"], now_tables, attached = _judge_today(con, now_path)
@@ -1765,6 +1830,8 @@ def _ready(path, now_path, outside=(), kept=None):
             if not config.PHONE:
                 out["watch_removed"] = _drop_watch_files(con, now_tables, out["why"] is None)
             con.execute(f"DROP TABLE IF EXISTS {KEPT}")
+            for t in ("sqlite_stat1", "sqlite_stat4"):   # loaded by every connection, and Sanguity makes neither
+                con.execute(f"DROP TABLE IF EXISTS main.{t}")
             if not config.PHONE:   # (a phone loads no folder, and has no list)
                 from .profiles import ASIDE, OUTSIDE   # this install's own, never the backup's
                 con.execute("DELETE FROM main.meta WHERE k IN (?, ?)", (OUTSIDE, ASIDE))
@@ -2095,7 +2162,7 @@ def _rollback_run(path, name, live):
     without the run under way, with words naming it as keeping today's accounts and access (NOT_UNDER_WAY_TODAY)."""
     from .updater import OPEN
     states = ", ".join("?" * len(OPEN))
-    con = sqlite3.connect(path)
+    con = _open(path)
     try:
         r = con.execute(f"SELECT run FROM update_runs WHERE backup=? AND state IN ({states})", (name, *OPEN)).fetchone()
     except sqlite3.Error:
@@ -2105,7 +2172,7 @@ def _rollback_run(path, name, live):
     if not r:
         raise BackupError(NOT_FOR_ROLLBACK)
     # (re-review N3) judged as a restore without --rollback judges it (_judge_today), so the words say what that does
-    con = sqlite3.connect(path, isolation_level=None)
+    con = _open(path, isolation_level=None)
     try:
         why, _, _ = _judge_today(con, live if os.path.isfile(live) else None)
         if why is not None:
@@ -2133,9 +2200,10 @@ def _carry_activity(path, live):
     database can't be read; returns how many."""
     if not live or not os.path.isfile(live):
         return 0
-    con = sqlite3.connect(path, isolation_level=None)
+    con = _open(path, isolation_level=None)
     try:
         con.execute("ATTACH DATABASE ? AS now", (live,))   # (only read: it's moved aside next)
+        con.execute(f"PRAGMA now.{CACHE}")
         have = set(_columns(con, "now", "activity"))
         cols = [c for c in _columns(con, "main", "activity") if c in have]
         if "id" not in cols:
@@ -2223,7 +2291,13 @@ def _restore(archive, rollback, unsealed):
     try:   # the backup's database, brought up to date and given today's access, before anything is replaced
         with tarfile.open(archive, "r:gz") as tar:
             _extract_checked(tar, tar.getmember("sanguity.db"), ready, manifest)
-        con = sqlite3.connect(ready, isolation_level=None)
+        try:
+            con = _open_backup(ready, isolation_level=None)
+        except sqlite3.DatabaseError as e:
+            if e.sqlite_errorcode in (sqlite3.SQLITE_NOTADB, sqlite3.SQLITE_CORRUPT):
+                raise BackupError("The backup's database can't be read: nothing was changed. Don't restore it; restore another "
+                                  "backup.") from None
+            raise
         try:
             have = con.execute("PRAGMA user_version").fetchone()[0]
             if not _utf8(con):
@@ -2248,7 +2322,7 @@ def _restore(archive, rollback, unsealed):
         outside = _todays_outside(live)
         manifest["access"] = _ready(ready, None if rollback else (live if os.path.isfile(live) else None), outside,
                                     _todays_kept(live))
-        con = sqlite3.connect(ready)
+        con = _open(ready)
         try:
             manifest["access"]["unloaded"] = _unloaded(con, outside)
         finally:
@@ -2465,7 +2539,7 @@ def _live_counts():
     """The same tables' rows in the live database, opened read-only: shown beside the backup's, for comparison
     only (it has changed since)."""
     try:
-        con = sqlite3.connect(f"file:{config.DB_PATH}?mode=ro", uri=True)
+        con = _open(f"file:{config.DB_PATH}?mode=ro", uri=True)
     except sqlite3.Error:
         return {}
     try:
@@ -2613,7 +2687,7 @@ def check(archive, progress=None):
                             return bad(f"This install's encryption key doesn't open the backup's files ({e})")
         # 4. the database: intact, the version its manifest says, and the rows it had when the backup was made
         try:
-            con = sqlite3.connect(os.path.join(work, "sanguity.db"))
+            con = _open_backup(os.path.join(work, "sanguity.db"))
             try:
                 if not _utf8(con):
                     return bad(NOT_UTF8)
@@ -2634,6 +2708,8 @@ def check(archive, progress=None):
                 pepper = con.execute("SELECT v FROM meta WHERE k='pepper'").fetchone() if "meta" in got else None
             finally:
                 con.close()
+        except BackupError as e:
+            return bad(str(e))
         except sqlite3.DatabaseError as e:
             return bad(f"The backup's database can't be read ({e}).")
         if pepper and pepper[0]:
@@ -2662,6 +2738,14 @@ def check(archive, progress=None):
             bad("The backup's database names files that aren't in it: " + lost +
                 ". They were missing when the backup was made: restored, the records they belong to would be without them.")
         _check_watch(work, manifest, out, bad)   # 6. the receiver's data (#227)
+        from . import server_settings as ss
+        try:
+            with open(os.path.join(work, SERVER, ss.FILE_NAME), "rb") as f:
+                json.load(f)
+        except OSError:
+            pass   # none in it
+        except (ValueError, RecursionError):
+            out["notes"].append(f"The backup's {ss.FILE_NAME} can't be read: a restore leaves it out.")
         out["now"] = _live_counts()
         out["changed"] = any(t in out["now"] and out["now"][t] != c["backup"] for t, c in out["counts"].items())   # (#1104)
         if no_seal:

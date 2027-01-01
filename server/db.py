@@ -1,5 +1,5 @@
 """SQLite database: schema and small helpers. One connection per request; WAL so readers never block."""
-import contextvars, os, sqlite3, time
+import contextlib, contextvars, os, sqlite3, time
 from contextlib import contextmanager
 
 from . import config
@@ -1809,6 +1809,8 @@ def connect():
     db.execute("PRAGMA foreign_keys=ON")
     db.execute(f"PRAGMA busy_timeout={int(wait * 1000)}")
     db.execute("PRAGMA secure_delete=ON")   # (#1546) what's freed is zeroed: a deleted or re-labelled row leaves no plain bytes
+    with contextlib.suppress(sqlite3.DatabaseError):   # (a file it can't read says so at its first question)
+        db.execute("PRAGMA cache_size=-2000")   # its own, whatever the database's header asks for
     if config.PHONE:
         whole_drive(db)
     return db
