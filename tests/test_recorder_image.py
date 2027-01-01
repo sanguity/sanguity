@@ -95,6 +95,13 @@ class Image(Temp):
             "--code", "/app", "--fixtures", "/repo/tests/fixtures", "--out", "/out"]])
         self.assertFalse(os.path.exists(self.path("out.inputs")))
 
+    def test_the_pages_are_read_in_fresh_processes(self):
+        run, calls = self.run_script(IMAGE, self.path("out"), "--pages")
+        self.assertEqual(run.returncode, 7, run.stderr)   # the fake docker's own
+        after = calls[0][calls[0].index(IMAGE) + 1:]
+        self.assertEqual(after[:3], ["-I", "-B", "/repo/tools/recorder/pages.py"])
+        self.assertEqual(after[3], "--fresh")
+
     def test_it_says_what_it_records_and_as_whom(self):
         """What a failed run in CI is read from."""
         run, _ = self.run_script(IMAGE, self.path("out"))

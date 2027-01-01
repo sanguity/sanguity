@@ -197,6 +197,7 @@ class Recorded(Temp):
 
     def test_no_call_holds_a_real_path(self):
         self.assertEqual(real_paths(PACKS), {})
+        self.assertEqual(real_paths(os.path.join(ROOT, "tests", "fixtures", "pages")), {})
 
     def heard(self, pack, side="a"):
         return [c for c in lines(made(side), pack) if c["from"] == "tests" and "+" not in c["case"]]

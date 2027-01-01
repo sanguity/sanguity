@@ -273,7 +273,7 @@ jobs:
           retention-days: 14
 
   # what every importer and the functions beside them were asked, and answered (tools/recorder/calls.py), asked of the
-  # image again
+  # image again; and the pages of the kept PDFs (tools/recorder/pages.py), read by it again
   calls:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -286,6 +286,19 @@ jobs:
 
       - name: The kept calls, answered by the image and compared
         run: bash tools/recorder/in_image.sh "$IMAGE" "$RUNNER_TEMP/calls" --calls
+
+      - name: The kept PDFs' pages, read by the image and compared
+        if: ${{ !cancelled() }}
+        run: bash tools/recorder/in_image.sh "$IMAGE" "$RUNNER_TEMP/pages" --pages
+
+      - name: Keep the pages as the image read them, where they differ (made-up files only)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages-as-read
+          path: ${{ runner.temp }}/pages
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Keep the calls as the image answered them, where they differ (made-up files only)
         if: failure()

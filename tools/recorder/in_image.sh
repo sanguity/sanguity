@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Record what the server inside a published image makes of the made-up files, with this checkout's recorder and fixtures.
 #
-#   bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone | --importer NAME | --calls | --speed] [its own arguments]
+#   bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone | --importer NAME | --calls | --pages | --speed] [its own arguments]
 #
 # --phone records the phone app's answers (phone.py) in place of record.py, and --importer what one importer answers
-# (importer.py), --calls answers the calls kept in tests/fixtures/calls/ again and compares (calls.py), and --speed measures that importer against the Rust one (../import_speed.py, which records nothing: its
+# (importer.py), --calls answers the calls kept in tests/fixtures/calls/ again and compares (calls.py), --pages reads the PDFs kept in
+# tests/fixtures/pages/ again and compares (pages.py), and --speed measures that importer against the Rust one (../import_speed.py, which records nothing: its
 # table goes to OUT and its files to /tmp). The image is named by its digest, so that
 # the same command always records the same server. OUT is a new or empty folder; so is OUT.inputs beside it, which
 # record.py's run writes the folders its start-up cases start on into, and importer.py's the files its cases upload. The container has no network, a root it can't
@@ -29,6 +30,9 @@ if [ "${1:-}" = --phone ]; then
 elif [ "${1:-}" = --calls ]; then
   recorder=calls.py
   shift
+elif [ "${1:-}" = --pages ]; then
+  recorder=pages.py
+  shift
 elif [ "${1:-}" = --speed ]; then
   recorder=import_speed.py   # (in tools/, not beside the recorders)
   shift
@@ -49,6 +53,7 @@ folder() {
   made=$(CDPATH='' cd -- "$1" && pwd -P)
   [[ "$made" != *:* ]] || refuse "a folder's path has a colon in it, which Docker would take for the end of the path."
 }
+[ "$recorder" != pages.py ] || set -- "$@" --fresh   # each PDF in a new Python, as the server reads one
 folder "$out"
 out=$made
 mounts=(-v "$repo:/repo:ro" -v "$out:/out")
