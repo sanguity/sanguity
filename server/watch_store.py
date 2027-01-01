@@ -502,7 +502,7 @@ def rebuild(db, pid, prune=True):
         merged = _merged(db, pid)
     own = own_path(pid)
     if prune:
-        _prune_waves(pid, merged)
+        _prune_waves(pid, merged, db)
     if merged is None:
         _remove(target)
         if target == own and current and _same(current, own):
@@ -543,7 +543,7 @@ def _save_waves(pid, waves):
             crypto.write_file(os.path.join(waves_dir(pid), name), raw)
 
 
-def _prune_waves(pid, merged):
+def _prune_waves(pid, merged, db=None):
     """Remove the samples of recordings no import lists any more (an import undone). Not on a phone whose database may lack an
     import (phone.may_clear)."""
     from . import phone
@@ -551,8 +551,9 @@ def _prune_waves(pid, merged):
     if not os.path.isdir(d) or not phone.may_clear():
         return
     keep = {ecg.file_name(e.get("key")) for e in (merged or {}).get("ecg") or [] if isinstance(e, dict)}
-    for n in _listed(d):
-        if n.endswith(".json.gz") and n not in keep:
+    gone = [n for n in _listed(d) if n.endswith(".json.gz") and n not in keep]
+    if gone and (db is None or prof.tables_sound(db, "imports")):   # (db: an import it doesn't give may list one)
+        for n in gone:
             _clear(os.path.join(d, n))
 
 
@@ -846,6 +847,8 @@ def drop_gone(db, pid, undoing=False, first=lambda: None, why=None):
         with _writing():
             unsaved = [_aside(os.path.join(d, n)) for n in unsaved]
     gone = unsaved + [n for n in names if undoing and n.startswith((UNDOING, STALE, SAVING))]
+    if any(n.startswith(UNDOING) for n in gone) and not prof.tables_sound(db, "imports"):   # (its import may be there)
+        gone = [n for n in gone if not n.startswith(UNDOING)]
     if gone and first() is False:
         return True
     if start:
@@ -858,7 +861,8 @@ def drop_gone(db, pid, undoing=False, first=lambda: None, why=None):
 def _gone(db, pid, names):
     """Of these names in the profile's imports folder, those of summaries kept for imports that don't exist."""
     live = set(_live(db, pid, names))
-    return [n for n in names if n.endswith(".json") and n[:-5].isdecimal() and int(n[:-5]) not in live]
+    gone = [n for n in names if n.endswith(".json") and n[:-5].isdecimal() and int(n[:-5]) not in live]
+    return gone if not gone or prof.tables_sound(db, "imports") else []
 
 
 _ASIDE = re.compile(r"\.undoing-([0-9]{1,18})-[0-9a-f]+|([0-9]{1,18})\.json\.undoing-[0-9a-f]+")   # forget_import's: a summary, cycle records
@@ -912,7 +916,7 @@ def _made_room(db, pid):
     d, live = imports_dir(pid), {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=?", (pid,))}
     names = _names(d)
     those = _gone(db, pid, names) + [n for n in names if n.startswith(UNSAVED) or (m := _ASIDE.fullmatch(n)) and m[1] and int(m[1]) not in live]
-    if not those:
+    if not those or not prof.tables_sound(db, "imports"):
         return False
     if not _marks(pid, STALE):
         with _writing():
@@ -1133,10 +1137,14 @@ def _tidy_cycle(db, pid, undoing=True, why=None):
     live = {r[0] for r in db.execute("SELECT id FROM imports WHERE profile_id=? AND id IN (SELECT value FROM json_each(?))",
                                      (pid, json.dumps(ids + list(asides.values()))))} if ids or asides else set()
     keep = {x for x, i in asides.items() if i in live} if asides and cycle_tracking.unreadable(db, pid) else set()
+    gone = [x for x in names if (undoing or UNDOING not in x) and x not in keep
+            and not (x.endswith(".json") and x[:-5].isdecimal() and int(x[:-5]) in live)]
+    of_imports = {x for x in gone if x in asides or x.endswith(".json") and x[:-5].isdecimal()}
+    if of_imports and not prof.tables_sound(db, "imports"):
+        gone = [x for x in gone if x not in of_imports]
     done = True
-    for x in names:
-        if (undoing or UNDOING not in x) and x not in keep and not (x.endswith(".json") and x[:-5].isdecimal() and int(x[:-5]) in live):
-            done = _clear(os.path.join(d, x), why) and done
+    for x in gone:
+        done = _clear(os.path.join(d, x), why) and done
     return done
 
 

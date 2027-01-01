@@ -448,19 +448,25 @@ def _sweep(db, pid):
 def sweep_all(db):
     """At start-up (#591): every profile's pending photos older than PENDING_SECONDS, however long since one was last
     sent, and any file in a journal folder no photo names (a stop between saving a change and removing its file, or
-    between writing a photo and recording it). Nothing else runs then. Returns how many files went."""
+    between writing a photo and recording it). Nothing else runs then; no such file goes while the photos' table isn't sound (profiles.tables_sound). Returns how many
+    files went."""
     base, n = os.path.join(config.DATA_DIR, "profiles"), 0
     for r in db.execute("SELECT id, profile_id, file FROM journal_photos WHERE entry_id IS NULL AND created < ?",
                         (dbm.now() - PENDING_SECONDS,)).fetchall():
         _delete(db, r["profile_id"], r["id"], r["file"])
         n += 1
     named = {(r["profile_id"], r["file"]) for r in db.execute("SELECT profile_id, file FROM journal_photos")}
+    unnamed = []
     for p in os.listdir(base) if os.path.isdir(base) else ():
         d = folder(p) if p.isdigit() else None
         for f in os.listdir(d) if d and os.path.isdir(d) else ():
             if (int(p), f) not in named and os.path.isfile(os.path.join(d, f)):
-                _unlink(p, f)
-                n += 1
+                unnamed.append((p, f))
+    from . import profiles
+    if unnamed and profiles.tables_sound(db, "journal_photos"):
+        for p, f in unnamed:
+            _unlink(p, f)
+            n += 1
     return n
 
 

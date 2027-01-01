@@ -11,7 +11,7 @@ profile's own folder, and nothing else on disk can be reached.
 Before schema version 10 a profile's records were profiles/<id>/data.json; migrate_files loads such a file into
 the tables at start-up, then deletes it (#934).
 """
-import contextlib, functools, json, logging, os, secrets, shutil, threading
+import contextlib, functools, json, logging, os, secrets, shutil, sqlite3, threading
 from urllib.parse import quote
 
 from . import activity, bidi, config, crypto, db as dbm, edits, milestones, nesting, records, settings
@@ -19,6 +19,7 @@ from . import activity, bidi, config, crypto, db as dbm, edits, milestones, nest
 log = logging.getLogger("sanguity.profiles")   # (#1065) where it failed, never the message (main.QuietTracebacks)
 _lock = threading.Lock()
 _failed = {}   # profile id -> (build mtime, why): a build that couldn't be loaded, so it isn't retried on every request
+_said = set()   # the tables tables_sound has logged since the start (check_folders)
 
 
 def profile_dir(pid):
@@ -436,7 +437,8 @@ def left_behind(db, pid, keep=(), older=True):
     """(#945) What's in imported/ that no import is loaded from, inside a transaction: every import's folder but those
     in keep (a dataset import being saved replaces every import: its own, or the folder it's loaded from), what an
     import being saved left half unpacked, and (older) what an older version unpacked into imported/ itself; never one
-    a document of the profile is stored in. imported/ itself where all of it goes. A watch file the profile reads among
+    a document of the profile is stored in. None while the imports' or documents' table isn't sound (tables_sound).
+    imported/ itself where all of it goes. A watch file the profile reads among
     them is let go, and the imports' own watch data merged again without it. Returns the paths to remove once it's
     committed (remove): none on a phone whose database may lack an import (phone.may_clear)."""
     from . import phone, watch_store
@@ -451,6 +453,8 @@ def left_behind(db, pid, keep=(), older=True):
     names = os.listdir(base)
     out = [p for n in names for p in [os.path.join(base, n)]
            if (older or n.isdigit() or n.startswith(UNPACKING)) and not any(_inside(k, p) for k in keep) and not any(_inside(h, p) for h in held)]
+    if out and not tables_sound(db, "imports", "documents"):
+        return []
     if len(out) == len(names) and not any(_inside(k, base) for k in keep):
         out = [base]
     r = db.execute("SELECT watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
@@ -693,6 +697,25 @@ def clear_profile(db, pid, keep=("memberships",)):
     return gone
 
 
+def tables_sound(db, *tables):
+    """Whether SQLite finds each of these tables and its indexes sound. Asked before files are removed because a table
+    doesn't name them: a damaged table can give fewer rows without an error, as can an index that lacks one. Where one
+    isn't sound, or can't be checked, a log line says so, once a table until the next start."""
+    for t in tables:
+        try:
+            if [r[0] for r in db.execute(f"PRAGMA integrity_check({t})")] == ["ok"]:
+                continue
+            why = "isn't sound"
+        except sqlite3.Error as e:   # (busy or unreadable just now is no finding of damage)
+            why = f"couldn't be checked ({type(e).__name__})"
+        if t not in _said:
+            _said.add(t)
+            log.error("the database's %s table %s, so no files are removed by what it says. Run Check a backup and restore "
+                      "a backup that checks out (the README's Backup and restore).", t, why)
+        return False
+    return True
+
+
 def _numbered(data=None):
     """profiles/' folders (the data folder's, or data's) named by a profile id, a <id>/ or a .deleting-<id>/ (never a link,
     nor anything else there): [(id, name, path)]."""
@@ -747,6 +770,7 @@ def check_folders(db, data=None):
     past them, as they were before. A folder with no file in it (create_profile's, its transaction rolled back: first-run
     setup's) holds nothing to lose: it's left to sweep, as before. With data, a folder the database isn't in place in yet
     (phone_backup's restore), its profiles/ is the one looked at."""
+    _said.clear()   # (a start: tables_sound says what it finds again)
     if dbm.meta_get(db, UNCOUNTED):
         with dbm.transaction(db):
             if (top := max((pid for pid, _, _ in _numbered(data)), default=0)):
@@ -777,10 +801,12 @@ def sweep(db):
     owns goes (written after its profile was deleted, by something that doesn't hold the write lock). The profiles' id
     count is moved past them first, so no new profile is given one of their ids (#588). Nothing else there is touched.
     The start has stopped already if any is above the ids this database gave out (check_folders, #1215).
+    Who owns one is read from the profiles' table itself, never from an index of it; while that table isn't sound
+    (tables_sound) folders are only put back, none removed.
     On a phone whose database may lack a profile (phone.may_clear) one is only put back. Returns how many folders were removed."""
     from . import phone
     may = phone.may_clear()
-    live = {r[0] for r in db.execute("SELECT id FROM profiles")}
+    live = {r[0] for r in db.execute("SELECT id FROM profiles NOT INDEXED")}
     gone = []
     for pid, n, path in _numbered():
         if pid in live:
@@ -789,6 +815,8 @@ def sweep(db):
             continue
         if may:
             gone.append((pid, path))
+    if gone and not tables_sound(db, "profiles"):
+        gone = []
     if gone:
         _count_past(db, max(p for p, _ in gone))
     for _, path in gone:

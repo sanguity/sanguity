@@ -348,17 +348,22 @@ def photo(db, pid, iid, side):
 
 def sweep_all(db):
     """At start-up: any file in an insurance folder no plan names (a stop between writing a photo and saving its row,
-    or between saving a change and removing the old file). Returns how many went."""
-    base, n = os.path.join(config.DATA_DIR, "profiles"), 0
+    or between saving a change and removing the old file). None goes while the plans' table isn't sound
+    (profiles.tables_sound). Returns how many went."""
+    base, unnamed = os.path.join(config.DATA_DIR, "profiles"), []
     named = {(r["profile_id"], f) for r in db.execute("SELECT profile_id, front, back FROM insurance_plans")
              for f in (r["front"], r["back"]) if f}
     for p in os.listdir(base) if os.path.isdir(base) else ():
         d = folder(p) if p.isdigit() else None
         for f in os.listdir(d) if d and os.path.isdir(d) else ():
             if (int(p), f) not in named and os.path.isfile(os.path.join(d, f)):
-                _unlink(p, f)
-                n += 1
-    return n
+                unnamed.append((p, f))
+    from . import profiles
+    if not unnamed or not profiles.tables_sound(db, "insurance_plans"):
+        return 0
+    for p, f in unnamed:
+        _unlink(p, f)
+    return len(unnamed)
 
 
 def stored(db, pid):
