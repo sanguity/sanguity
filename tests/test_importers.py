@@ -877,8 +877,6 @@ class Common(unittest.TestCase):
         ("importers/common.py", "number_text", "\\d+,\\d"): "the one reader: a comma before three digits",
         ("importers/scan_read.py", "GLUED", "\\d[\\d.,]"): "the shape of a value cell a flag is glued to, to split it at the flag: no number read, the characters stay",
         ("importers/common.py", "NUMBER", "\\d+(?:[.,]"): "a number inside other text, whose match number_text reads",
-        ("importers/csv_labs.py", "parse", "\\d+,\\d"): "whether a spreadsheet writes decimal commas (\"4,5\" among its values): no number read",
-        ("importers/csv_labs.py", "parse", "\\d+\\."): "whether a spreadsheet writes decimal points (\"4.5\" among its values): no number read",
         ("importers/claims_csv.py", "parse", "\\d,\\d"): "whether a claims file writes decimal commas (\"12,50\"): no number read",
         ("importers/claims_csv.py", "parse", "\\d\\."): "whether a claims file writes decimal points (\"12.50\"): no number read",
         ("importers/claims_csv.py", "_money", "float(x)"): "an amount number_text read, as a float",
