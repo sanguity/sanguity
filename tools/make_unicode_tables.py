@@ -95,6 +95,8 @@ def text():
     out += [""] + ranges("CASE_IGNORABLE", "Case-ignorable, as a final sigma is decided", where(ignorable))
     out += [""] + table("FOLDED", "(u32, &str)", "`casefold()` of every character it changes",
                         (f'(0x{ord(c):04X}, "{escaped(c.casefold())}")' for c in characters() if c.casefold() != c))
+    out += [""] + table("UPPER", "(u32, &str)", "`upper()` of every character it changes",
+                        (f'(0x{ord(c):04X}, "{escaped(c.upper())}")' for c in characters() if c.upper() != c))
     return "".join(line + "\n" for line in out)
 
 

@@ -5,7 +5,7 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::canonical_combining_class;
 
 pub use crate::unicode::{Major, decimal, is_printable, major};
-use crate::unicode::{folded, is_assigned, is_case_ignorable, is_cased};
+use crate::unicode::{folded, is_assigned, is_case_ignorable, is_cased, upper as uppered};
 
 /// `c.isspace()`, which is also what `strip()`, `split()` and `re`'s `\s` take for a space
 pub fn is_space(c: char) -> bool {
@@ -89,7 +89,14 @@ pub fn casefold(s: &str) -> String {
 
 /// `s.upper()`
 pub fn upper(s: &str) -> String {
-    s.to_owned()
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match uppered(c) {
+            Some(upper) => out.push_str(upper),
+            None => out.push(c),
+        }
+    }
+    out
 }
 
 /// `s` with `form` applied to each stretch between characters Unicode 15.0 doesn't have. To 15.0 such a character

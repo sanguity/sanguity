@@ -1,7 +1,9 @@
 //! What Unicode 15.0 says of a character, as Python 3.12 knows it. A newer character is to it no character at all,
 //! whatever Rust or a dependency knows of it.
 
-use crate::unicode_tables::{ASSIGNED, CASE_IGNORABLE, CASED, DECIMAL, FOLDED, MAJOR, PRINTABLE};
+use crate::unicode_tables::{
+    ASSIGNED, CASE_IGNORABLE, CASED, DECIMAL, FOLDED, MAJOR, PRINTABLE, UPPER,
+};
 
 /// The first letter of a character's general category
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,4 +65,11 @@ pub(crate) fn folded(c: char) -> Option<&'static str> {
         .binary_search_by_key(&u32::from(c), |&(point, _)| point)
         .ok()?;
     FOLDED.get(at).map(|&(_, folded)| folded)
+}
+
+pub(crate) fn upper(c: char) -> Option<&'static str> {
+    let at = UPPER
+        .binary_search_by_key(&u32::from(c), |&(point, _)| point)
+        .ok()?;
+    UPPER.get(at).map(|&(_, upper)| upper)
 }
