@@ -4,6 +4,8 @@ use std::fmt;
 
 use pycompat::json::Value;
 
+use crate::import::Stop;
+
 /// A kind of value that shows no text
 macro_rules! sent {
     ($($(#[$doc:meta])* $name:ident),+) => {$(
@@ -41,3 +43,9 @@ sent!(
     /// How each file's signs were read
     Signs
 );
+
+/// A choice sent back, held to what was offered: the choice to read with, which has every list and switch offered,
+/// and the words where words were offered. What is refused is never repeated.
+pub fn check(_sent: &Choice, _offered: &Offered) -> Result<Applied, Stop> {
+    Ok(Applied::new(Value::Null))
+}

@@ -320,6 +320,9 @@ impl Refusal {
         if let Refusal::Claims(own) = self {
             return own.said_most(e);
         }
+        if let Refusal::Payments(own) = self {
+            return own.said_most(e);
+        }
         let Refusal::NoColumn { rel, cells, .. } = self else {
             return 0;
         };
