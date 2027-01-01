@@ -1,9 +1,6 @@
 //! What today keeps in a restore: what was taken away stays away, what was given is kept, and the records are the
 //! backup's. The recorded restores of 0.4.2 are held to row by row
 
-#[path = "restore_todays.rs"]
-mod todays;
-
 use pycompat::text::strip;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use std::collections::BTreeSet;
@@ -25,8 +22,8 @@ use crate::restore::journal::tidy_locked;
 use crate::restore::kit::{Done, Made, empty, tree};
 use crate::restore::rollback::OPEN;
 use crate::restore::swap::{How, Stuck};
+use crate::restore::todays::{Case, NOW, count, one, recorded_case};
 use crate::restore::{Noted, RestoreError};
-use todays::{Case, NOW, count, one, recorded_case};
 
 fn source(file: &str) -> Made<String> {
     let server = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../server");

@@ -720,3 +720,17 @@ fn same(got: &Tables, want: &Tables, what: &str) -> Done {
     }
     Err(format!("{what}: {}", wrong.join("\n")).into())
 }
+
+#[test]
+fn a_change_of_todays_leaves_the_backups_database() -> Done {
+    let case = Case::new("todays")?;
+    let ask = "select count(*) from profiles";
+    let todays = || count(&Connection::open(case.root.join("data").join(DB))?, ask);
+    let before = todays()?;
+    assert!(before > 0);
+    assert_eq!(count(&case.backed()?, ask)?, before);
+    case.today("delete from profiles")?;
+    assert_eq!(todays()?, 0);
+    assert_eq!(count(&case.backed()?, ask)?, before);
+    Ok(())
+}

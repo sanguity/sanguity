@@ -199,3 +199,19 @@ pub(crate) fn stopped_at_each<T>(
     fs::remove_dir_all(&root)?;
     Ok(steps)
 }
+
+#[test]
+fn a_copy_is_the_same_tree_and_a_change_shows() -> Done {
+    let root = empty("kit")?;
+    let (from, to) = (root.join("from"), root.join("to"));
+    put(&from.join("watch/day.json"), b"{}")?;
+    put(&from.join(NOTE), b"{}")?;
+    symlink("day.json", from.join("watch/last.json"))?;
+    copied(&from, &to)?;
+    assert_eq!(tree(&from)?, tree(&to)?);
+    assert_eq!(tree(&to)?.len(), 4);
+    assert!(!but_a_restores(tree(&to)?).contains_key(NOTE));
+    put(&to.join("watch/day.json"), b"[]")?;
+    assert_ne!(tree(&from)?, tree(&to)?);
+    Ok(())
+}

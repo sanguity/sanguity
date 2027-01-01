@@ -263,3 +263,7 @@ impl From<std::io::Error> for RestoreError {
 #[cfg(test)]
 #[path = "../../tests/unit/restore_kit.rs"]
 mod kit;
+
+#[cfg(test)]
+#[path = "../../tests/unit/restore_todays.rs"]
+mod todays;
