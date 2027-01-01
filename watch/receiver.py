@@ -88,7 +88,7 @@ encryption, and files sealed with an older key, are re-sealed with the current k
 Run:  python3 receiver.py            (serve on :8080)
       python3 receiver.py --reprocess (rebuild watch.db and daily.json from raw/; with the receiver stopped)
 """
-import bisect, gzip, io, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback
+import bisect, gzip, io, hashlib, hmac, ipaddress, json, math, os, queue, re, shutil, sqlite3, sys, threading, time, traceback, zlib
 from datetime import datetime, timedelta, timezone, date as Date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -663,11 +663,11 @@ def known_zone(name):
 STAMP = "%Y%m%d%H%M%S%f"   # raw/ file names sort by this (YYYY/MM/DD/HHMMSSffffff-...)
 
 
-def raw_files(slot=""):
-    """(stamp, path) of every archived upload of a slot, oldest first."""
+def raw_files(slot="", onerror=None):
+    """(stamp, path) of every archived upload of a slot, oldest first. onerror: told of a folder it can't list."""
     top = os.path.join(slot_dir(slot), "raw")
     out = []
-    for r, _, fs in os.walk(top):
+    for r, _, fs in os.walk(top, onerror=onerror):
         for f in fs:
             if f.endswith(".json.gz"):
                 p = os.path.join(r, f)
@@ -677,6 +677,61 @@ def raw_files(slot=""):
 
 def read_raw(path):
     return gzip.decompress(crypto.read_file(path))   # sealed, or plaintext from before encryption
+
+
+def damaged(path, e):
+    """Whether what failed reading an archived upload is the file's own doing, so no later try reads it: bad gzip, no
+    JSON, or a seal that fails its check. Not one that may pass: the disk, memory, a key that isn't there now."""
+    if isinstance(e, (gzip.BadGzipFile, EOFError, zlib.error, ValueError, RecursionError)):   # (BadGzipFile is an OSError)
+        return True
+    if isinstance(e, crypto.KeyError_):
+        try:
+            return _known_key(path)
+        except (OSError, crypto.KeyError_):
+            return False
+    return False
+
+
+# an archived upload's path in its raw/, which says when it was archived
+RAW_NAME = re.compile(r"[0-9]{4}/[0-9]{2}/[0-9]{2}/[0-9]{12}-[^/]*\.json\.gz")
+
+# a temporary file of _archive's or a rewrite's (crypto.write_file's name beside an upload's; ".tmp" alone: before #521)
+RAW_TMP = re.compile(r"[0-9]{12}-[0-9a-f]{12}\.json\.gz(\.[0-9a-f]{12})?\.tmp")
+
+
+def _in_raw(slot, path):
+    """A path in a slot's raw/, as a deletion that waits remembers it."""
+    return os.path.relpath(path, os.path.join(slot_dir(slot), "raw")).replace(os.sep, "/")
+
+
+def _stamp(rel):
+    """An archived upload's time from its path in raw/, as raw_files orders them."""
+    return rel.replace("/", "")[:20]
+
+
+def _waited(waiting, rel, stamp):
+    """Whether a deletion that's waiting covers this archived upload."""
+    return rel in waiting["files"] or stamp < waiting["before"] and \
+        any(f == "." or rel.startswith(f + "/") for f in waiting["folders"])
+
+
+def temp_sweep():
+    """At start, before anything writes: the temporary files a stop left in each slot's raw/YYYY/MM/DD/. No link is
+    followed or removed."""
+    for slot in slots_on_disk():
+        top = os.path.join(slot_dir(slot), "raw")
+        if os.path.islink(top):
+            continue
+        for d, _, names in os.walk(top):
+            if not re.fullmatch(r"[0-9]{4}/[0-9]{2}/[0-9]{2}", os.path.relpath(d, top).replace(os.sep, "/")):
+                continue
+            for name in names:
+                p = os.path.join(d, name)
+                if RAW_TMP.fullmatch(name) and not os.path.islink(p):
+                    try:
+                        os.remove(p)
+                    except OSError as e:
+                        log("couldn't remove a temporary file a stop left", type(e).__name__)
 
 
 def migrate():
@@ -744,6 +799,7 @@ class Store:
         self.db = sqlite3.connect(":memory:", check_same_thread=False)
         self.loaded = os.path.isfile(self.path)
         self.caught = None   # (#1914) the newest archived upload catch_up folded in that changed anything: its stamp
+        self.cycle_later = False   # an upload couldn't be read for now: its cycle clean-up is the next start's
         if self.loaded:
             try:
                 self.db.deserialize(crypto.read_file(self.path))
@@ -838,20 +894,28 @@ class Store:
         n += self._meds_backfill()   # and its medication doses, once (#235)
         n += self._iphone_backfill()   # and its iPhone's glucose, cycle records and daily totals made the iPhone's, once (#1966, #2043)
         saved = self.meta("saved")
+        waiting = self._cycle_waiting()
         if self.loaded and not saved:
             return n   # a database from before snapshots: it was written as uploads came in, so it is current
         since = (datetime.strptime(saved, STAMP) - timedelta(minutes=10)).strftime(STAMP) if saved else ""
         for stamp, p in raw_files(self.slot):
             if stamp < since:
                 continue
+            waited = waiting is not None and _waited(waiting, _in_raw(self.slot, p), stamp)
             try:
                 body = read_raw(p)
-                changed = self.ingest(json.loads(body), hashlib.sha256(body).hexdigest()) not in ("skipped", "duplicate")
+                digest = hashlib.sha256(body).hexdigest()
+                if waited:   # a deletion waits for this one: none of its cycle records is folded in
+                    body = cycle.keep(body, False)
+                changed = self.ingest(json.loads(body), digest) not in ("skipped", "duplicate")
                 n += changed
                 if changed:
                     self.caught = max(self.caught or stamp, stamp)
             except Exception as e:
-                log("skip", p, quiet(e))
+                if waited:   # (its name is never logged)
+                    log("skip an archived upload it can't read", type(e).__name__)
+                else:
+                    log("skip", p, quiet(e))
         return n
 
     def ingest(self, p, digest):
@@ -1390,9 +1454,16 @@ class Store:
         back in cycle.json. Returns how many archived uploads were rewritten. (#1728) Asked for, it also deletes each
         watch.db the slot set aside as unreadable (#596): the records can't be taken out of a file that can't be
         opened, and everything else it held is folded in again from raw/, where raw/ could be read (a reading only in
-        an archived upload that can't be read is lost with it). One that can't be removed doesn't stop the rest, but
-        the deletion isn't said done while it's there: the next sweep tries again."""
-        left = None
+        an archived upload that can't be read is lost with it).
+
+        What can't be removed, read or rewritten for now doesn't stop the rest, but the deletion isn't said done while
+        it's there. It is remembered (meta "cycle_waiting", saved with the database's deletion), and each later sweep
+        for the same token goes through that alone (_cycle_retry): what arrived since is not deleted."""
+        waiting = self._cycle_waiting()
+        if token and waiting and waiting["token"] == token:
+            return self._cycle_retry(waiting)
+        before = datetime.now(timezone.utc).strftime(STAMP)
+        aside, failed = [], []   # failed: what stopped each thing left, for the log
         if token:
             for path in unreadable(self.slot):
                 try:
@@ -1400,33 +1471,32 @@ class Store:
                 except FileNotFoundError:
                     pass
                 except OSError as e:
-                    left = e
-        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                    aside.append(os.path.basename(path))
+                    failed.append(("delete a database set aside as unreadable", e))
         own = self.own()
         self.db.execute("DELETE FROM cycle")
-        n = 0
-        for _, path in raw_files(self.slot):
-            try:
-                body = read_raw(path)
-                kept = cycle.keep(body, False)
-            except Exception as e:   # unreadable: it was never folded in either
-                log("skip an archived upload it can't read", type(e).__name__)   # (#1543) not its path: that names the slot
-                continue
-            if kept is not body:
-                crypto.write_file(path, gzip.compress(kept))
-                self.db.execute("INSERT OR IGNORE INTO processed VALUES(?,?,?)", (0, hashlib.sha256(kept).hexdigest(), now))
-                n += 1
+        n, files, folders = 0, [], []
+
+        def unlisted(e):
+            if not isinstance(e, FileNotFoundError):   # (no raw/: nothing to list)
+                folders.append(_in_raw(self.slot, e.filename))
+                failed.append(("read an archived upload", e))
+        for _, path in raw_files(self.slot, onerror=unlisted):
+            rewritten, e = self._cycle_clean(path, token)
+            n += rewritten
+            if e is not None:
+                files.append(_in_raw(self.slot, path))
+                failed.append(("read an archived upload", e))
         if n:
             forget(self.slot)   # (#1481) one sent again is taken again
         self.meta("cycle_clean", 1)
-        self.meta("cycle_left_out", cycle.LEFT_OUT)   # (#1239.5) with what it took out
-        if token and left is None:
-            self.meta("cycle_purged", token)
-            self.meta("cycle_purged_at", now)
-        elif token and token not in _aside_left:   # said once; (#1543) never which profile nor the file: that names it
-            _aside_left.add(token)
-            log(f"couldn't delete a database set aside as unreadable ({type(left).__name__}): the cycle records' "
-                "deletion asked for isn't done until it can be, and is tried again at each sweep")
+        if files or folders:   # not marked: tried again at the next start, not at each sweep
+            self.cycle_later = True
+            self.db.execute("DELETE FROM meta WHERE k='cycle_left_out'")
+        else:
+            self.meta("cycle_left_out", cycle.LEFT_OUT)   # (#1239.5) with what it took out
+        if token:
+            self._cycle_asked({"token": token, "before": before, "files": files, "folders": folders, "aside": aside}, failed)
         self.db.commit()
         self.db.execute("VACUUM")
         if own or token:   # (#596) a store with nothing of its own (demo data's slot at a first start) keeps no
@@ -1437,6 +1507,104 @@ class Store:
         if n:   # (#1543) never which profile nor how many: the log is plain, and that would say it tracked its cycle
             log("deleted the cycle records asked for, rewriting the archived uploads that held them" if token else
                 "checked the archived uploads for cycle records, rewriting those that held them")
+        return n
+
+    def _cycle_clean(self, path, token):
+        """One archived upload written again without what isn't kept while tracking is off: (1 if it was written
+        again, else 0; what stopped it for now, else None). A damaged one is passed over."""
+        try:
+            body = read_raw(path)
+            kept = cycle.keep(body, False)
+        except Exception as e:
+            later = not damaged(path, e)
+            # (#1543) its name alone, not its path: that names the slot. A deletion asked for says what it waits for
+            # once, without names (_cycle_asked)
+            if not (token and (later or token in _aside_left)):
+                log("skip an archived upload it can't read", os.path.basename(path), type(e).__name__)
+            return 0, e if later else None
+        if kept is body:
+            return 0, None
+        try:
+            crypto.write_file(path, gzip.compress(kept))
+        except (OSError, MemoryError, crypto.KeyError_) as e:
+            if not token:
+                raise
+            return 0, e   # a deletion asked for waits for it, as for one it can't read
+        self.db.execute("INSERT OR IGNORE INTO processed VALUES(?,?,?)",
+                        (0, hashlib.sha256(kept).hexdigest(), datetime.now(timezone.utc).isoformat(timespec="seconds")))
+        return 1, None
+
+    def _cycle_waiting(self):
+        """What a deletion asked for still waits for, or None: {"token", "before": the STAMP of its first pass,
+        "files" and "folders": paths in raw/, "aside": names of databases set aside}."""
+        v = self.meta("cycle_waiting")
+        return json.loads(v) if v else None
+
+    def _cycle_asked(self, waiting, failed):
+        """Note the deletion asked for as done, or as waiting for what's left of it (said once)."""
+        token = waiting["token"]
+        if not (waiting["files"] or waiting["folders"] or waiting["aside"]):
+            self.meta("cycle_purged", token)
+            self.meta("cycle_purged_at", datetime.now(timezone.utc).isoformat(timespec="seconds"))
+            self.db.execute("DELETE FROM meta WHERE k='cycle_waiting'")
+            return
+        self.meta("cycle_waiting", json.dumps(waiting))
+        if token not in _aside_left:   # said once; (#1543) never which profile nor the file: that names it
+            _aside_left.add(token)
+            what, e = failed[0] if failed else ("read an archived upload", None)
+            why = f" ({type(e).__name__})" if e is not None else ""
+            log(f"couldn't {what}{why}: the cycle records' deletion asked for isn't done until it can be, and is tried "
+                "again at each sweep")
+
+    def _cycle_retry(self, waiting):
+        """A later sweep of a deletion that's waiting: what was remembered, and nothing else. Of a folder that couldn't
+        be listed, the uploads archived before the first pass, by the time in their path; one whose path doesn't say is
+        left, and the folder still waited for."""
+        top = os.path.join(slot_dir(self.slot), "raw")
+        failed, aside, folders, files, n = [], [], [], [], 0
+        for name in waiting["aside"]:
+            try:
+                os.remove(os.path.join(slot_dir(self.slot), name))
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                aside.append(name)
+                failed.append(("delete a database set aside as unreadable", e))
+        todo = dict.fromkeys(waiting["files"])
+        for folder in waiting["folders"]:
+            def unlisted(e):
+                if not isinstance(e, FileNotFoundError):
+                    folders.append(_in_raw(self.slot, e.filename))
+                    failed.append(("read an archived upload", e))
+            for d, _, names in os.walk(os.path.normpath(os.path.join(top, folder)), onerror=unlisted):
+                for name in sorted(names):
+                    if not name.endswith(".json.gz"):
+                        continue
+                    rel = _in_raw(self.slot, os.path.join(d, name))
+                    if not RAW_NAME.fullmatch(rel):
+                        folders.append(folder)
+                    elif _stamp(rel) < waiting["before"]:
+                        todo[rel] = None
+        for rel in todo:
+            path = os.path.join(top, rel)
+            rewritten, e = self._cycle_clean(path, waiting["token"])
+            n += rewritten
+            if e is not None and not isinstance(e, FileNotFoundError):   # (gone: done)
+                files.append(rel)
+                failed.append(("read an archived upload", e))
+        left = {**waiting, "files": files, "folders": list(dict.fromkeys(folders)), "aside": aside}
+        done = not (files or folders or aside)
+        if n:
+            forget(self.slot)
+        if done:
+            self.meta("cycle_left_out", cycle.LEFT_OUT)
+        self._cycle_asked(left, failed)
+        if n or done or left != waiting:   # (else nothing changed: not written at each sweep)
+            self.save()
+        if done:
+            self._cycle_write()
+        if n:
+            log("deleted the cycle records asked for, rewriting the archived uploads that held them")
         return n
 
     def _cycle_write(self):
@@ -1655,8 +1823,10 @@ def _cycle_sweep_slot(stores, slot, on, purge):
     if store is not None:
         if token and token != store.meta("cycle_purged"):
             store.cycle_purge(token)
+            if slot not in on and store.meta("cycle_clean") != "1":   # written as tracking went off, while it waits
+                store.cycle_purge()
         elif slot not in on and (store.meta("cycle_clean") != "1" or   # (#1239.5) or cleaned of fewer types
-                                 store.meta("cycle_left_out") != cycle.LEFT_OUT):
+                                 store.meta("cycle_left_out") != cycle.LEFT_OUT and not store.cycle_later):
             store.cycle_purge()
         elif not token and store.meta("cycle_purged") is not None:   # (#946) seen done by the app
             store.db.execute("DELETE FROM meta WHERE k IN ('cycle_purged', 'cycle_purged_at')")
@@ -1890,9 +2060,10 @@ def leftover_sweep():
 def start_sweep(stores=None, now=None):
     """At start, before anything is loaded, and from time to time after: what deleted profiles kept (#588), slots
     nothing names past their grace period, before-restore-<time>/ folders past their time and deletions left halfway
-    (#593)."""
+    (#593), and (called only before it serves) the temporary files a stop left in raw/."""
     stores = {} if stores is None else stores
     leftover_sweep()
+    temp_sweep()
     slot_sweep(stores)
     orphan_sweep(stores, now)
     restore_sweep(now)
@@ -2088,7 +2259,11 @@ def fold(stores, item):
     try:
         if slot not in stores:
             stores[slot] = Store(slot)
-        res = stores[slot].ingest(json.loads(read_raw(path)), digest)
+        body, waiting = read_raw(path), stores[slot]._cycle_waiting()
+        rel = _in_raw(slot, path)
+        if waiting and _waited(waiting, rel, _stamp(rel)):   # a deletion waits for this one: none of its cycle records
+            body = cycle.keep(body, False)
+        res = stores[slot].ingest(json.loads(body), digest)
         log("ingested", res, "for", slot or "first profile")
         changed = res not in ("skipped", "duplicate")
         if changed:   # (#1914) when it came, noted once its summary is written (settle)
@@ -2494,7 +2669,7 @@ def reprocess():
     for slot in slots_on_disk():
         db = os.path.join(slot_dir(slot), "watch.db")
         old = Store(slot)   # the deletions it has done (#183), kept across the rebuild
-        done = {k: v for k in ("cycle_purged", "cycle_purged_at") if (v := old.meta(k))}
+        done = {k: v for k in ("cycle_purged", "cycle_purged_at", "cycle_waiting") if (v := old.meta(k))}
         for ext in ("", "-wal", "-shm"):
             if os.path.exists(db + ext):
                 os.remove(db + ext)
