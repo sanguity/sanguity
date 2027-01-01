@@ -614,6 +614,22 @@ class CasaOS(Base):
         check.casaos_described("web", web)
         self.assertEqual(check.failed, [])
 
+    def test_each_volume_form_gives_its_folder(self):
+        for volume, folder in (("data:/data", "/data"), ("/srv/sanguity/config:/config:rw", "/config"),
+                               ("./watch:/watch:ro", "/watch"), ("${VAR:-/default}:/data:ro", "/data"),
+                               ("${VAR}/sub:/data/web", "/data/web"), ("$HOME/records:/srv/records", "/srv/records"),
+                               ({"type": "bind", "source": "/a", "target": "/backups"}, "/backups"),
+                               # what isn't source:target[:ro|rw] stays as it is written
+                               ("/data/web", "/data/web"), ("data:/data:z", "data:/data:z"), ("${OPEN:/data", "${OPEN:/data"),
+                               (":/data", ":/data"), ("data:", "data:"), ("a$:/data", "a$:/data")):
+            with self.subTest(volume=volume):
+                self.assertEqual(self.s._targets({"volumes": [volume]}), [folder])
+
+    def test_a_long_odd_volume_is_answered_at_once(self):
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import stores; v = '$ab' * 5000; "
+                "assert stores._targets({'volumes': [v]}) == [v]")
+        subprocess.run([sys.executable, "-B", "-c", code, os.path.dirname(STORES)], check=True, timeout=30)
+
     def test_a_variable_without_words_is_named(self):
         tmp = self.tree()
         self.edit(tmp, CASAOS, lambda t: self.s.yaml_put(t, ["services", "app", "environment", "NEW_VAR"], "1"))
