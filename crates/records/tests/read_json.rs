@@ -388,7 +388,12 @@ fn what_a_value_takes_is_held() {
 
 #[test]
 fn a_value_keeps_its_size() {
-    assert_eq!(size_of::<Value>(), 32);
+    let size = if cfg!(target_pointer_width = "32") {
+        24
+    } else {
+        32
+    };
+    assert_eq!(size_of::<Value>(), size);
 }
 
 fn ndjson(bytes: &[u8], b: &mut Budget) -> (Result<Lines, Stop>, Vec<String>) {

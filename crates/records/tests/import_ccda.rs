@@ -872,7 +872,7 @@ fn minute(i: usize) -> String {
 }
 
 /// Room for a document's tree and text and `least` bytes for each of its records is not enough; for three times that
-/// it is
+/// it is. (A record is smaller where a pointer is.)
 #[test]
 fn what_each_record_takes_is_held() {
     let organizers: String = (0..5_000)
@@ -891,10 +891,15 @@ fn what_each_record_takes_is_held() {
         "<organizer><component>{}</component></organizer>",
         "<observation/>".repeat(50_000)
     );
+    let (dated, empty) = if cfg!(target_pointer_width = "32") {
+        (1_800, 110)
+    } else {
+        (2_300, 150)
+    };
     for (organizers, least, records) in [
-        (organizers, 2_300, 5_000),
+        (organizers, dated, 5_000),
         (series, 1_400, 5_000),
-        (undated, 150, 50_000),
+        (undated, empty, 50_000),
     ] {
         let raw = results_of(&organizers);
         let limits = |each: usize| Limits {

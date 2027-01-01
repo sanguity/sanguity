@@ -1,6 +1,7 @@
 //! What the JSON reader takes, measured, against what it charges and 0.4.2's estimate: each shape is read in a process
-//! of its own, whose highest resident size Linux tells.
-#![cfg(target_os = "linux")]
+//! of its own, whose highest resident size Linux tells. Only on 64-bit: the 32-bit tests run in an emulator, whose own
+//! memory Linux would tell instead.
+#![cfg(all(target_os = "linux", target_pointer_width = "64"))]
 
 use std::process::Command;
 use std::{env, fs};
