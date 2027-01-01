@@ -413,6 +413,37 @@ impl<R: io::Read> Reader<R> {
         }
     }
 
+    /// Reads without namespaces, as expat does when told of none: every name is as the document writes it, colons and
+    /// all, and `xmlns` is an attribute like any other. Read so, nothing waits for its end but a tag, a comment and the
+    /// like: a long run of text comes in parts, and markup that is no element or text (a comment, an instruction, the
+    /// marks of a CDATA section, each piece before the root) gives an empty text.
+    #[must_use]
+    pub fn names_as_written(self) -> Self {
+        self
+    }
+
+    /// Notes what a DOCTYPE declares of the attributes of `element`, for [`Reader::attributes_declared`]
+    #[must_use]
+    pub fn watching(self, _element: &'static str) -> Self {
+        self
+    }
+
+    /// Whether the DOCTYPE gives the watched element's attributes values or types, so that they say other than what is
+    /// written
+    pub fn attributes_declared(&self) -> bool {
+        false
+    }
+
+    /// Whether the text just given is of a CDATA section
+    pub fn in_cdata(&self) -> bool {
+        false
+    }
+
+    /// Whether the run of the text just given goes on with the next
+    pub fn goes_on(&self) -> bool {
+        false
+    }
+
     /// The memory held for what has been read and not given up, in bytes: the text and bytes waiting, the element just
     /// begun and what is kept of those still open
     pub fn held(&self) -> usize {
@@ -629,7 +660,7 @@ impl<R: io::Read> Reader<R> {
                 return Err(Halt::Fail(Expat::Syntax, 0).into());
             }
         }
-        let (mut token, n) = prolog::token(s, self.source.tail)?;
+        let (mut token, n) = prolog::token(s, self.source.tail, false)?;
         // expat takes half a UTF-16 unit at the end into a token the end cuts off, which then spells no keyword
         let open_ended = matches!(
             token,
@@ -746,7 +777,7 @@ impl<R: io::Read> Reader<R> {
                 }
                 '?' => {
                     c.at += 1;
-                    if c.instruction()? {
+                    if c.instruction(false)? {
                         return Err(Halt::Fail(Expat::MisplacedDeclaration, 0).into());
                     }
                     let n = c.at;

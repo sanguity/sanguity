@@ -39,18 +39,31 @@ const CYCLE: [&str; 4] = [
 ];
 /// Why the bytes stopped coming
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Broke {
+pub(super) enum Broke {
     Entity,
     Unreadable,
 }
 
 /// The file's bytes, stopping where they declare an entity: a literal `<!ENTITY` can stand only in a DOCTYPE, a
 /// comment or CDATA, and Apple writes none
-struct Guarded<'a> {
+pub(super) struct Guarded<'a> {
     inner: Box<dyn io::Read + 'a>,
     /// The last bytes before these, as many as could begin the word
     tail: Vec<u8>,
     broke: &'a Cell<Option<Broke>>,
+}
+
+impl<'a> Guarded<'a> {
+    pub(super) fn new(
+        inner: Box<dyn io::Read + 'a>,
+        broke: &'a Cell<Option<Broke>>,
+    ) -> Guarded<'a> {
+        Guarded {
+            inner,
+            tail: Vec::new(),
+            broke,
+        }
+    }
 }
 
 /// Looks for the word by its `!`, which is rare
@@ -633,11 +646,11 @@ fn utc_offset(t: &DateTime) -> String {
     format!("UTC{}", offset.replace(':', ""))
 }
 
-fn refuse(why: AppleRefusal) -> Stop {
+pub(super) fn refuse(why: AppleRefusal) -> Stop {
     Refusal::Apple(why).into()
 }
 
-fn stopped(e: XmlError, broke: Option<Broke>) -> Stop {
+pub(super) fn stopped(e: XmlError, broke: Option<Broke>) -> Stop {
     match (broke, e) {
         (Some(Broke::Entity), _) => refuse(AppleRefusal::Entities),
         (Some(Broke::Unreadable), _) | (None, XmlError::Io) => Stop::Unreadable,
@@ -655,11 +668,7 @@ fn stopped(e: XmlError, broke: Option<Broke>) -> Stop {
 /// Reads an export.xml through, adding up what its records say
 pub(super) fn read(file: &dyn Open, a: &Ask, b: &mut Budget) -> Result<Aggregates, Stop> {
     let broke = Cell::new(None);
-    let guarded = Guarded {
-        inner: file.open().map_err(|_| Stop::Unreadable)?,
-        tail: Vec::new(),
-        broke: &broke,
-    };
+    let guarded = Guarded::new(file.open().map_err(|_| Stop::Unreadable)?, &broke);
     let rules = Rules::new(Doctype::SubsetWithoutEntities, b.limits().xml);
     let mut reader = Reader::new(guarded, rules);
     let mut all = Aggregates {

@@ -20,6 +20,10 @@ pub enum AppleRefusal {
     TooDeep,
     /// A tag, a line or a list of attributes longer than the reader takes
     TooLong,
+    /// Of an export written again: more than is kept back at once stands between two places where it can be written
+    TooLongToRewrite,
+    /// Of an export written again: its DOCTYPE changes what a record's attributes say
+    AttributesDeclared,
 }
 
 impl AppleRefusal {
@@ -51,6 +55,7 @@ impl AppleRefusal {
             AppleRefusal::TooLong => "This export.xml holds a tag or a line far longer than Apple Health writes, so \
                                       it wasn't read."
                 .to_owned(),
+            AppleRefusal::TooLongToRewrite | AppleRefusal::AttributesDeclared => String::new(),
         }
     }
 
@@ -64,6 +69,7 @@ impl AppleRefusal {
             AppleRefusal::NotHealthData => "NotHealthData",
             AppleRefusal::TooDeep => "TooDeep",
             AppleRefusal::TooLong => "TooLong",
+            AppleRefusal::TooLongToRewrite | AppleRefusal::AttributesDeclared => "",
         }
     }
 }

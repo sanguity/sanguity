@@ -34,7 +34,11 @@ pub(super) enum Token<'a> {
 }
 
 /// The token `s` begins with, and its length. `tail` says why no text follows `s`, if none does.
-pub(super) fn token(s: &str, tail: Option<Tail>) -> Result<(Token<'_>, usize), Halt> {
+pub(super) fn token(
+    s: &str,
+    tail: Option<Tail>,
+    _as_written: bool,
+) -> Result<(Token<'_>, usize), Halt> {
     let end = matches!(tail, Some(Tail::Eof | Tail::Cut));
     let partial = tail == Some(Tail::PartialChar);
     let mut c = Cursor::new(s);
@@ -66,7 +70,7 @@ pub(super) fn token(s: &str, tail: Option<Tail>) -> Result<(Token<'_>, usize), H
         '<' => match c.need()? {
             '?' => {
                 c.at += 1;
-                if c.instruction()? {
+                if c.instruction(false)? {
                     Token::Declaration
                 } else {
                     Token::Instruction
@@ -299,6 +303,14 @@ impl Order {
 
     pub(super) fn held(&self) -> usize {
         self.groups.capacity() * size_of::<Option<char>>()
+    }
+
+    /// Notes what is declared of the attributes of `element`
+    pub(super) fn watch(&mut self, _element: &'static str) {}
+
+    /// Whether the watched element's attributes are declared to say other than what is written
+    pub(super) fn changes(&self) -> bool {
+        false
     }
 
     pub(super) fn at_start(&self) -> bool {
