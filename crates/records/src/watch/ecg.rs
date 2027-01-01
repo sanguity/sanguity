@@ -867,6 +867,8 @@ fn wave_of(v: &Value) -> Option<Wave> {
         None => None,
         Some(Value::Null) => Some(None),
         Some(Value::Str(s)) => Some(Some(s.clone())),
+        // as the own importer's `sound` has it: an empty or false one is none
+        Some(other) if !json::truthy(other) => None,
         Some(_) => return None,
     };
     let Some(Value::Array(items)) = fields.get("samples") else {

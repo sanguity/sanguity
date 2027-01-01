@@ -15,6 +15,7 @@ use pycompat::json::Value;
 use crate::Edition;
 use crate::import::registry::Given;
 use crate::import::{Ask, Limits, Rel};
+use crate::watch::ecg::MAX_UPLOAD_PACKED;
 
 mod answer;
 #[cfg(target_os = "linux")]
@@ -28,6 +29,8 @@ mod parent;
 pub use child::serve_child;
 #[cfg(target_os = "linux")]
 pub use parent::run;
+
+const MIB: u64 = 1024 * 1024;
 
 /// What one reader may take
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,8 +70,10 @@ pub struct Job {
 
 /// Counts, no text
 impl fmt::Debug for Job {
-    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Ok(())
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Job")
+            .field("files", &self.names.len())
+            .finish_non_exhaustive()
     }
 }
 
@@ -83,8 +88,11 @@ pub enum Message {
 
 /// The kind alone
 impl fmt::Debug for Message {
-    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Ok(())
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Message::Found(name) => write!(f, "Found({name})"),
+            Message::Wave { .. } => f.write_str("Wave"),
+        }
     }
 }
 
@@ -96,8 +104,8 @@ pub struct Answer {
 }
 
 impl fmt::Debug for Answer {
-    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Ok(())
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Answer")
     }
 }
 
@@ -122,15 +130,36 @@ pub enum WallError {
 
 impl WallError {
     /// The sentence 0.4.2 gives
-    pub fn said(&self, _e: Edition) -> String {
-        String::new()
+    pub fn said(&self, e: Edition) -> String {
+        let words = match self {
+            WallError::Refused | WallError::Late => {
+                return crate::import::Refusal::OverLimit.said(e);
+            }
+            WallError::Said(words) => words,
+            WallError::Busy { imports: true } => "A file is being read. Try again when it's done.",
+            WallError::Busy { imports: false } => "Another page is being drawn. Try again.",
+            WallError::Stopped => "You stopped it.",
+            WallError::GaveWay => "something else is being read",
+            WallError::Crashed { .. } => {
+                "The importer stopped with an error while reading these files."
+            }
+        };
+        words.to_owned()
     }
 }
 
 /// Without the words, which may quote the file
 impl fmt::Debug for WallError {
-    fn fmt(&self, _: &mut fmt::Formatter<'_>) -> fmt::Result {
-        Ok(())
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            WallError::Refused => f.write_str("Refused"),
+            WallError::Said(_) => f.write_str("Said"),
+            WallError::Late => f.write_str("Late"),
+            WallError::Busy { .. } => f.write_str("Busy"),
+            WallError::Stopped => f.write_str("Stopped"),
+            WallError::GaveWay => f.write_str("GaveWay"),
+            WallError::Crashed { at } => write!(f, "Crashed({at})"),
+        }
     }
 }
 
@@ -139,12 +168,12 @@ impl fmt::Debug for WallError {
 impl Default for WallLimits {
     fn default() -> WallLimits {
         WallLimits {
-            memory: 0,
-            time: Duration::ZERO,
-            start: Duration::ZERO,
-            answer_bytes: 0,
-            parsed_bytes: 0,
-            wave_bytes: 0,
+            memory: 1536 * MIB,
+            time: Duration::from_secs(600),
+            start: Duration::from_secs(30),
+            answer_bytes: 128 << 20,
+            parsed_bytes: 1024 << 20,
+            wave_bytes: MAX_UPLOAD_PACKED,
         }
     }
 }

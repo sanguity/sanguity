@@ -34,18 +34,44 @@ pub enum Kind {
     Crashed,
 }
 
+const KINDS: [Kind; 9] = [
+    Kind::Up,
+    Kind::Found,
+    Kind::Wave,
+    Kind::WavePiece,
+    Kind::Text,
+    Kind::Answer,
+    Kind::Refused,
+    Kind::Over,
+    Kind::Crashed,
+];
+
 impl Kind {
     pub fn byte(self) -> u8 {
-        0
+        match self {
+            Kind::Up => 1,
+            Kind::Found => 2,
+            Kind::Wave => 3,
+            Kind::WavePiece => 4,
+            Kind::Text => 5,
+            Kind::Answer => 6,
+            Kind::Refused => 7,
+            Kind::Over => 8,
+            Kind::Crashed => 9,
+        }
     }
 }
 
 /// The start of a frame whose body is `length` bytes; a length past four bytes is one no reader takes
-pub fn head(_kind: Kind, _length: usize) -> [u8; HEAD] {
-    [0; HEAD]
+pub fn head(kind: Kind, length: usize) -> [u8; HEAD] {
+    let [a, b, c, d] = u32::try_from(length).unwrap_or(u32::MAX).to_be_bytes();
+    [a, b, c, d, kind.byte()]
 }
 
 /// The kind and the body's length; none for a kind there isn't or a body longer than [`MAX_BODY`]
-pub fn parse_head(_head: [u8; HEAD]) -> Option<(Kind, usize)> {
-    None
+pub fn parse_head(head: [u8; HEAD]) -> Option<(Kind, usize)> {
+    let [a, b, c, d, byte] = head;
+    let kind = KINDS.into_iter().find(|kind| kind.byte() == byte)?;
+    let length = usize::try_from(u32::from_be_bytes([a, b, c, d])).ok()?;
+    (length <= MAX_BODY).then_some((kind, length))
 }
