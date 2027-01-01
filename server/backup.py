@@ -353,7 +353,7 @@ def _watch_files(store=None):
             out.append((os.path.join(d, "watch.db"),))
         for root, _, names in sorted(os.walk(os.path.join(d, "raw"))):   # by folder: oldest day first
             out +=[(os.path.join(root, n),) for n in sorted(names) if n.endswith(".json.gz")]
-    return [(WATCH + "/" + os.path.relpath(p, store).replace(os.sep, "/"), p) for (p,) in out]
+    return [(WATCH + "/" + os.path.relpath(p, store).replace(os.sep, "/"), p) for (p,) in out if not _is_database(p)]
 
 
 def _watch_slot_of(name):
@@ -528,8 +528,8 @@ def _data_files(folder=None, shut=None):
     for top in CONTENTS:
         for root, dirs, names in os.walk(os.path.join(folder, top), onerror=unlisted):
             for n in names:
-                if not n.endswith(".tmp"):
-                    path = os.path.join(root, n)
+                path = os.path.join(root, n)
+                if not n.endswith(".tmp") and not _is_database(path):
                     out[os.path.relpath(path, folder).replace(os.sep, "/")] = path
     return out
 
@@ -553,6 +553,8 @@ def _server_files():
     them. The key is sealed with the data key in the archive, as the records are."""
     from . import server_settings as ss
     out = {}
+    if _is_database(ss.path()):   # (not even to read which other files it names)
+        return {}
     if os.path.isfile(ss.path()):
         out[f"{SERVER}/{ss.FILE_NAME}"] = (ss.path(), False)
     doc, _ = ss.read_doc()
@@ -560,7 +562,7 @@ def _server_files():
         values = ss.clean(doc.get(part))
         for name in ("HTTPS_CERT", "HTTPS_KEY"):
             rel = _server_rel(values.get(name))
-            if rel and os.path.isfile(os.path.join(config.DATA_DIR, rel)):
+            if rel and os.path.isfile(os.path.join(config.DATA_DIR, rel)) and not _is_database(os.path.join(config.DATA_DIR, rel)):
                 out[f"{SERVER}/{rel}"] = (os.path.join(config.DATA_DIR, rel), name == "HTTPS_KEY")
     return out
 
@@ -1025,6 +1027,43 @@ def _opens(head, src):
     else:
         crypto.unseal(head + src.read())
     return True
+
+
+LACKS_KEY = ("This backup holds records encrypted with a key that isn't in the key file at {}, and the app wouldn't start on "
+             "them. Put that key's line back in it, after the first, then try again.")
+WOULD_LACK_KEY = ("This restore would put in place records encrypted with a key that isn't in the key file at {}, and the app "
+                  "wouldn't start on them. Put that key's line back in it, after the first, then try again.")
+KEY_GONE = (" If that key is gone for good, to restore all of a backup instead, its accounts and access too, move sanguity.db "
+            "and any sanguity.db-wal and sanguity.db-shm out of the data folder first.")
+
+
+def _refuse_lacking_key(con, heads, words=LACKS_KEY):
+    """Refuse the database con and sealed files (heads: [(name, first 8 bytes)]) a start would stop on for a key the key
+    file lacks (atrest.start_would_stop, the start's own rules). A key file that can't be read is for the other checks."""
+    from . import atrest
+    try:
+        crypto.keyring.load()
+    except crypto.KeyError_:
+        return
+    was, con.row_factory = con.row_factory, sqlite3.Row
+    try:
+        atrest.start_would_stop(con, heads)
+    except SystemExit:
+        raise BackupError(words.format(config.KEY_FILE)) from None
+    finally:
+        con.row_factory = was
+
+
+def _sealed_heads(archive):
+    """[(name, first 8 bytes)] of the archive's files a start looks at (atrest._files): profiles/ and build/."""
+    out = []
+    with tarfile.open(archive, "r:gz") as tar:
+        for m in tar:
+            parts = m.name.split("/")
+            if parts[0] in ("profiles", "build") and not m.name.endswith(".tmp") and m.isfile() \
+                    and not any(p.startswith(".deleting-") for p in parts):
+                out.append((m.name, tar.extractfile(m).read(8)))
+    return out
 
 
 def _check_key(archive):
@@ -2329,6 +2368,11 @@ def _restore(archive, rollback, unsealed):
             con.close()
         if rollback:
             manifest["access"]["carried"] = _carry_activity(ready, live)
+        con = _open(ready)   # the keys are asked of what will be put in place, today's access in it
+        try:
+            _refuse_lacking_key(con, _sealed_heads(archive), WOULD_LACK_KEY + (KEY_GONE if os.path.isfile(live) else ""))
+        finally:
+            con.close()
         # the receiver's data, once the restore will go ahead (#958): a restore that fails before leaves none of it
         others = _other_slots(None if rollback else (live if os.path.isfile(live) else None), manifest["access"].get("other"))
         earlier = _hold_earlier_stage()
@@ -2666,7 +2710,7 @@ def check(archive, progress=None):
         # does the database's pepper (passwords are checked with it)
         say("database", 0, 1)
         _, keys = crypto.keyring.load()
-        opened = False
+        opened, heads = False, []
         for root, dirs, names in os.walk(work):
             for n in sorted(names):
                 path = os.path.join(root, n)
@@ -2674,6 +2718,9 @@ def check(archive, progress=None):
                     continue
                 with open(path, "rb") as f:
                     head = f.read(8)
+                    name = os.path.relpath(path, work).replace(os.sep, "/")
+                    if name.split("/")[0] in ("profiles", "build"):
+                        heads.append((name, head))
                     if head[:4] not in (crypto.MAGIC, crypto.STREAM):
                         continue
                     if head[4:8] not in keys:
@@ -2702,6 +2749,7 @@ def check(archive, progress=None):
                                + "): it was changed after it was made.")
                 if wrong := misnamed(con):
                     return bad(MISNAMED.format(", ".join(wrong)))
+                _refuse_lacking_key(con, heads)
                 got = _tables(con)
                 named = named_files(con)   # (#592)
                 out["unloaded"] = _unloaded(con, _todays_outside(config.DB_PATH))   # (count, folders): not a note
