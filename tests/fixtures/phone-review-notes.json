@@ -58,6 +58,7 @@
   "{} amount{} in the file couldn't be read, so {} as $0.",
   "{} claim{} had no service date and {} left out.",
   "Skipped {} claim{} the insurer marked cancelled or entered in error.",
+  "Left out {} medication{} the records only propose or plan.",
   "Skipped {} estimate{} or prior authorization{}: {}'t {}, so {} amounts aren't counted.",
   "{} contains a DOCTYPE or ENTITY declaration. Bank and card statements never need one, and it can be used to attack the server, so the file was not read.",
   "{} holds more than {} attributes, far more than a bank or card statement does, so it was not read.",
