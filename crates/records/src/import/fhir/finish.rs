@@ -403,6 +403,7 @@ impl<'s> Parse<'s> {
     /// The data as the app loads it, and what is said of it
     pub(super) fn finish(mut self, b: &mut Budget) -> Result<Read, Stop> {
         let mut warnings = self.set.warnings.clone();
+        warnings.append(&mut self.clinical.claim_warnings);
         let only = self.withdrawn.difference(&self.kept).count();
         let gone = withdrawn_said(only, self.reports_withdrawn);
         warnings.extend(gone.clone());
@@ -468,7 +469,7 @@ impl<'s> Parse<'s> {
             ("labs", Value::Array(series)),
             ("upcoming", list(upcoming)),
             ("problems", list(problems)),
-            ("costs", Value::Array(Vec::new())),
+            ("costs", list(std::mem::take(&mut self.clinical.costs))),
             (
                 "outOfPocket",
                 Value::Object(object([("payments", Value::Array(Vec::new()))])),

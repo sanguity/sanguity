@@ -17,12 +17,12 @@ use super::load::{Hit, Set, load, weight};
 use super::series::Labs;
 use super::value::{at, is_true, iso, status_of, system_of, text_of};
 use super::{
-    FhirRefusal, conditions, documents, family, labs, medicines, messages, reports, vaccines,
-    visits,
+    FhirRefusal, claims, conditions, documents, family, labs, medicines, messages, reports,
+    vaccines, visits,
 };
 use crate::import::ccda::{heap, hold_noted};
 use crate::import::limits::RESULT_BYTES;
-use crate::import::{Ask, Budget, Files, Read, Refusal, Stop};
+use crate::import::{Ask, Budget, Files, Read, Refusal, Stop, Warning};
 use crate::labs::row::block;
 
 /// A result or a report its laboratory took back, or never made
@@ -357,6 +357,9 @@ pub(super) struct Clinical<'s> {
     pub problems: Vec<Object>,
     pub upcoming: Vec<Object>,
     pub family: Vec<Object>,
+    /// The Costs rows of the insurance claims, and what is said of the claims
+    pub costs: Vec<Object>,
+    pub claim_warnings: Vec<Warning>,
     /// The Communications to put together into conversations
     pub messages: Vec<Hit<'s>>,
     /// Medicines whose dose isn't read, or not all of it
@@ -707,5 +710,7 @@ pub(super) fn parse(files: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop
     labs::days(&mut parse, b)?;
     parse.others(b)?;
     messages::conversations(&mut parse, b)?;
+    // after the encounters, so that a facility bill can be filed under its hospital stay
+    claims::claims(&mut parse, b)?;
     parse.finish(b)
 }
