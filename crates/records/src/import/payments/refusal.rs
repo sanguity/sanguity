@@ -6,6 +6,7 @@ use crate::import::said::column as listed;
 use pycompat::text::strip;
 
 use super::csv::Col;
+use super::ofx_read::OfxRefusal;
 use super::qif::QifRefusal;
 
 /// The words of a sentence beside what it lists, and more
@@ -68,6 +69,8 @@ pub enum PaymentsRefusal {
         line: usize,
         words: String,
     },
+    /// The OFX and QFX importer's own
+    Ofx(OfxRefusal),
 }
 
 impl PaymentsRefusal {
@@ -127,6 +130,7 @@ impl PaymentsRefusal {
             PaymentsRefusal::FireflyBroken { rel, line, words } => {
                 format!("{rel} couldn't be read as a Firefly III export near line {line}: {words}.")
             }
+            PaymentsRefusal::Ofx(own) => own.said(),
         }
     }
 
@@ -141,6 +145,7 @@ impl PaymentsRefusal {
             PaymentsRefusal::NoFirefly => "NoFirefly",
             PaymentsRefusal::FireflyTooMany { .. } => "FireflyTooMany",
             PaymentsRefusal::FireflyBroken { .. } => "FireflyBroken",
+            PaymentsRefusal::Ofx(own) => own.name(),
         }
     }
 }
