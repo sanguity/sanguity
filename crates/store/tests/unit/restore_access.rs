@@ -926,6 +926,39 @@ fn no_way_back(case: &Case, why: &RestoreError, what: &str) -> Done {
     Ok(())
 }
 
+/// The way back takes the backup the update itself made, so one that can't be confirmed has no yes to give: the
+/// ordinary restore is the way for it
+#[test]
+fn a_backup_that_is_not_confirmed_is_no_way_back() -> Done {
+    for state in ["backing_up", "stuck"] {
+        let case = Case::new(&format!("back_unconfirmed_{state}"))?;
+        case.updating()?;
+        if state == "stuck" {
+            case.today("UPDATE update_runs SET state = 'stuck', finished = 123")?;
+        }
+        case.unmarked()?;
+        no_way_back(&case, &RestoreError::UnconfirmedBack, state)?;
+        // told, and not going back, it is restored
+        let _done = case.restore(How::KeepAccess)?;
+    }
+    assert!(
+        RestoreError::UnconfirmedBack
+            .to_string()
+            .contains("(restore NAME, without --rollback)")
+    );
+    Ok(())
+}
+
+/// It is refused before a restore that was stopped is put back
+#[test]
+fn an_unconfirmed_way_back_moves_nothing_of_an_earlier_restore() -> Done {
+    let case = Case::new("back_unconfirmed_stopped")?;
+    case.updating()?;
+    case.ready(How::KeepAccess, |ready| ready.swap().map(drop))???;
+    case.unmarked()?;
+    no_way_back(&case, &RestoreError::UnconfirmedBack, "stopped")
+}
+
 #[test]
 fn the_states_of_a_run_under_way_are_updaters() -> Done {
     let states = tuple(&source("updater.py")?, "\nOPEN = (")?;
@@ -1126,7 +1159,7 @@ fn unindexed(path: &Path, index: &str, change: &str) -> Done {
 fn judged_as(case: &Case) -> Made<(Option<Why>, Option<Why>)> {
     let done = case.ready(How::KeepAccess, |ready| {
         let said = ready.why();
-        let done = ready.swap()?.finish(|_, _| Ok(()))?;
+        let done = ready.told().swap()?.finish(|_, _| Ok(()))?;
         Ok::<_, RestoreError>((said, done.facts.why))
     })?;
     Ok(done??)

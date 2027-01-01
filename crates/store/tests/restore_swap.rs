@@ -35,8 +35,10 @@ use backup::{
     object, open, parsed, put, recorded, text, unpacked,
 };
 use common::{Done, Made, Python, snapshot};
-use forge::{DB, bytes_of, database, other, rewritten, set};
+use forge::{DB, bytes_of, database, full, other, pack, resealed, rewritten, set, written};
 use pycompat::json::Value;
+use store::backup::manifest::manifest_digest;
+use vault::manifest::mark;
 
 const WATCH: &str = "watch-restored-20261115-120000";
 const ASIDE: &str = "before-restore-20261115-120000";
@@ -78,7 +80,7 @@ fn restored(root: &Path, path: &Path, ring: &Keyring) -> Result<(Told, Restored)
         lacks: ready.lacks(),
         mended: ready.indexes_mended(),
     };
-    Ok((told, ready.swap()?.finish(|_, _| Ok(()))?))
+    Ok((told, ready.told().swap()?.finish(|_, _| Ok(()))?))
 }
 
 /// What the folder under `root` was refused the backup at `path` for, which left nothing in it
@@ -378,7 +380,7 @@ fn a_file_changed_after_the_check_is_refused() -> Done {
             let got = if late {
                 let ready = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW)?;
                 fs::copy(&other, &path)?;
-                ready.swap().map(drop)
+                ready.told().swap().map(drop)
             } else {
                 fs::copy(&other, &path)?;
                 prepare(&lock, &folder, None, backup, How::KeepAccess, NOW).map(drop)
@@ -422,12 +424,23 @@ fn a_folder_with_a_database_is_restored_over_with_its_access_kept() -> Done {
 
 #[test]
 fn a_rollback_of_a_backup_no_update_made_is_refused() -> Done {
-    let path = recorded(&format!("full/backup/{NAME}"));
     // the way back from an update needs its database
     let root = new_machine("restore_rollback")?;
     let data = root.join("data");
     let lock = lock::take(&data).map_err(StoreError::from)?;
     let ring = keys(&root)?;
+    // 0.4.2's backup with the mark that this program would have given it
+    let (files, mut said) = full()?;
+    set(&mut said, "seal", None)?;
+    let digest = manifest_digest(&said);
+    let mut bytes = [0; 32];
+    for (at, byte) in bytes.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(digest.get(2 * at..2 * at + 2).ok_or("short")?, 16)?;
+    }
+    set(&mut said, "mark", Some(Value::Str(mark(&ring, &bytes))))?;
+    resealed(&mut said, &ring)?;
+    let path = root.join("marked.tar.gz");
+    pack(&path, &files, Some(&written(&said)))?;
     let backup = verify(&path, &ring, &Limits::server())?;
     let got = prepare(&lock, &Folder::new(&data), None, backup, How::Rollback, NOW);
     assert_eq!(got.err(), Some(RestoreError::NothingToGoBackFrom));
@@ -796,7 +809,7 @@ fn an_index_or_a_trigger_that_is_gone_is_made_again() -> Done {
                 "visit_prep_items_unshared"
             ]
         );
-        let _done = ready.swap()?.finish(|_, _| Ok(()))?;
+        let _done = ready.told().swap()?.finish(|_, _| Ok(()))?;
     }
     let objects = |path: &Path| -> Made<Vec<(String, String)>> {
         let db = Connection::open(path)?;
@@ -857,7 +870,7 @@ fn a_receivers_database_that_couldnt_be_asked_is_left_out() -> Done {
         let one = ready.watch().get("1").ok_or("no slot")?.clone();
         assert_eq!(one.trouble, Some(Trouble::Uncounted(why)));
         assert!(one.lacks.database);
-        let done = ready.swap()?.finish(|_, _| Ok(()))?;
+        let done = ready.told().swap()?.finish(|_, _| Ok(()))?;
         let watch = data.join(done.watch.ok_or("no folder")?);
         assert!(!watch.join("profiles/1/watch.db").exists());
     }
@@ -1073,7 +1086,7 @@ fn a_restore_ends_with_its_callers_last_write() -> Done {
         let lock = lock::take(&data).map_err(StoreError::from)?;
         let backup = verify(&root.join(NAME), &ring, &Limits::server())?;
         let ready = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW)?;
-        let done = ready.swap()?.finish(|write, facts| {
+        let done = ready.told().swap()?.finish(|write, facts| {
             assert_eq!((facts.kept, facts.sessions), (false, 2));
             write.after_commit(|| std::panic::resume_unwind(Box::new("made up")));
             Ok(())
@@ -1310,6 +1323,7 @@ fn what_a_restore_still_owes_comes_back_and_can_be_asked() -> Done {
     let folder = Folder::new(&data);
     let ready = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW)?;
     let done = ready
+        .told()
         .swap()?
         .finish(|write, _| write.meta_set("cycle_restored", None))?;
     assert_eq!(done.owed, Owed::default());
@@ -1378,6 +1392,59 @@ fn files_a_resealing_passes_over_are_not_counted() -> Done {
     let path = with_lost_files(&root, &counted)?;
     let refused = restored(&root, &path, &keys(&root)?).err();
     assert_eq!(refused, Some(wrong(Problem::OtherKey)));
+    Ok(())
+}
+
+/// A start first puts such a folder back under the profile's own name, and then counts what is in it
+#[test]
+fn files_of_a_stopped_deletion_are_counted_by_all() -> Done {
+    for (test, names) in [
+        (
+            "both",
+            ["profiles/.deleting-1/one", "profiles/.deleting-1/two"],
+        ),
+        (
+            "one",
+            [
+                "profiles/1/imported/3/documents/one",
+                "profiles/.deleting-1/two",
+            ],
+        ),
+    ] {
+        let root = new_machine(&format!("restore_aside_{test}"))?;
+        let path = with_lost_files(&root, &names)?;
+        assert!(!checked(&root, &path)?.is_empty(), "{test}");
+        assert_eq!(refused(&root, &path)?, wrong(Problem::OtherKey), "{test}");
+    }
+    // no folder of a deletion, and one that is none of a profile's: 0.4.2 passes over them
+    let root = new_machine("restore_aside_other")?;
+    let passed = [
+        "profiles/.deleting-x/one",
+        "profiles/.deleting-x/two",
+        "build/.deleting-1/one",
+        "profiles/.deleting-1/two.tmp",
+    ];
+    restored(&root, &with_lost_files(&root, &passed)?, &keys(&root)?).map(drop)?;
+    Ok(())
+}
+
+#[test]
+fn what_a_start_passes_over_still_needs_sealing_again() -> Done {
+    let ring = Keyring::handed_over(vec![recorded_key(), DataKey::from_bytes([0x5a; 32])])?;
+    let older = seal(other()?.current(), b"made up")?;
+    for (test, name) in [
+        ("imported", "profiles/1/imported/3/documents/one.tmp"),
+        ("build", "build/one.tmp"),
+        ("deleting", "profiles/1/imported/.deleting-3/one"),
+    ] {
+        let root = new_machine(&format!("restore_older_passed_{test}"))?;
+        let path = rewritten(&root, |files, said| {
+            files.push((name.to_owned(), older.clone()));
+            set(said, "counts", None)
+        })?;
+        let (_, done) = restored(&root, &path, &ring)?;
+        assert!(done.needs_resealing, "{test}");
+    }
     Ok(())
 }
 

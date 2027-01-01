@@ -1,6 +1,7 @@
 //! The check at the door: every refusal leaves the folder as it was, and a settled one passes
 
 mod common;
+mod utf16;
 
 use std::collections::BTreeSet;
 use std::fs::{self, File, Permissions};
@@ -598,6 +599,14 @@ fn not_a_database_is_told_from_a_damaged_one() -> Done {
         Ok(fs::write(db(data), bytes)?)
     })?;
     Ok(())
+}
+
+/// Sanguity never writes one, and a backup of it could not be restored
+#[test]
+fn a_database_in_another_encoding_is_refused() -> Done {
+    refused("utf16", "new", Refusal::OtherEncoding, |data| {
+        utf16::in_utf16(&data.join("sanguity.db"))
+    })
 }
 
 #[test]

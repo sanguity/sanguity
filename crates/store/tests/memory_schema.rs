@@ -22,7 +22,7 @@ fn a_schema_far_larger_than_ours_is_not_built() -> Result<(), Box<dyn Error>> {
     let (data, store) = new_install("memory_schema")?;
     {
         // each under the longest that is read of one
-        let list = vec!["1"; 1900].join(",");
+        let list = vec!["1"; 700].join(",");
         let db = Connection::open(data.join("sanguity.db"))?;
         db.execute_batch("BEGIN")?;
         for number in 0..3000 {

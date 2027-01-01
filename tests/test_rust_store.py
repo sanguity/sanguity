@@ -743,6 +743,7 @@ class PythonAndRust(unittest.TestCase):
         shutil.move(os.path.join(place.backups, name), archive)
         got = place.rust("check", archive)
         self.assertTrue(got["ok"], got["report"])
+        self.assertEqual(got["origin"], "Unconfirmed")   # made by 0.4.2
         from_python = self.both_restore(kind, place, archive)
 
         place.back("settled")
@@ -754,6 +755,7 @@ class PythonAndRust(unittest.TestCase):
         self.assertIn("Good:", done["said"])
         if kind == "full":
             self.assertEqual(made["lacks"], "Lacks { photos: 0, cards: 0, uploads: 0, documents: 0, unnamed: 0 }")
+        self.assertEqual(place.rust("check", archive)["origin"], "Made")
         for was, now in zip(from_python, self.both_restore(kind, place, archive)):
             self.assertEqual(was, now)
         if kind == "full":
@@ -900,8 +902,10 @@ class PythonAndRust(unittest.TestCase):
         place = fresh(kind)
         place.py("under_way", BEFORE_UPDATE)
         rows, files = place.py("rows"), place.py("files")
-        touched = place.rust("touch")
+        # the Rust goes back only with a backup it can confirm: one of its own, under the name the update's row has
         archive = os.path.join(place.backups, BEFORE_UPDATE)
+        os.replace(os.path.join(place.backups, place.rust("backup", place.backups)["name"]), archive)
+        touched = place.rust("touch")
         if kind == "full":
             place.py("other_since")
         place.save("updated")

@@ -123,7 +123,7 @@ fn made<T>(
 }
 
 fn over(root: &Path) -> Made<Result<Restored, RestoreError>> {
-    made(root, |ready| ready.swap()?.finish(line))
+    made(root, |ready| ready.told().swap()?.finish(line))
 }
 
 /// The backup's files, by their names in the data folder
@@ -1153,7 +1153,7 @@ fn a_folder_that_cant_be_opened_stops_no_restore() -> Done {
         let folder = Folder::new(root.join("data"));
         let ready = prepare(&lock, &folder, None, checked, How::KeepAccess, NOW)?;
         let earlier = ready.earlier().clone();
-        let _done = ready.swap()?.finish(line)?;
+        let _done = ready.told().swap()?.finish(line)?;
         Ok::<_, Box<dyn std::error::Error>>(earlier)
     })();
     fs::set_permissions(&old, fs::Permissions::from_mode(0o700))?;
@@ -1259,7 +1259,7 @@ fn a_last_write_that_fails_leaves_a_way_back() -> Done {
     let root = today("last_write")?;
     let was = tree(&root.join("data"))?;
     let got = made(&root, |ready| {
-        ready.swap()?.finish(|write, facts| {
+        ready.told().swap()?.finish(|write, facts| {
             line(write, facts)?;
             Err(StoreError::Busy)
         })
@@ -1268,7 +1268,7 @@ fn a_last_write_that_fails_leaves_a_way_back() -> Done {
     assert_eq!(got, Err(RestoreError::NotFinished(why)));
     put_back_from(&root, &was)?;
     // dropped between the two, it is the same
-    made(&root, |ready| ready.swap().map(drop))??;
+    made(&root, |ready| ready.told().swap().map(drop))??;
     put_back_from(&root, &was)
 }
 
@@ -1425,7 +1425,7 @@ fn too_little_room_is_said_before_anything_moves() -> Done {
         made(&root, |mut ready| {
             assert!(ready.needs >= files && ready.needs < 1 << 30);
             ready.needs = u64::MAX;
-            ready.swap().map(drop)
+            ready.told().swap().map(drop)
         })
     });
     assert_eq!(got?, Err(RestoreError::Store(StoreError::Full)));
@@ -1494,7 +1494,7 @@ fn todays_database_is_counted_in_the_room_needed() -> Done {
     // room for the backup's files, and not for today's database beside them
     let got = made(&root, |mut ready| {
         ready.needs = data.room().unwrap_or_default().saturating_sub(48_000_000);
-        ready.swap().map(drop)
+        ready.told().swap().map(drop)
     })?;
     assert_eq!(got, Err(RestoreError::Store(StoreError::Full)));
     Ok(())

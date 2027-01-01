@@ -1371,6 +1371,14 @@ fn sound_refuses_what_is_longer_than_the_app_writes() -> Done {
     assert_eq!(after(&data, &sql(&list)?)?, Ok(()));
     let spaces = format!("[{}]", " ".repeat(16 << 20));
     assert_eq!(after(&data, &sql(&spaces)?)?, file("uploads", "manifest"));
+    // short, and of more values than a phone's limits read
+    let values = |count: usize| {
+        let more = vec!["0"; count].join(",");
+        format!(r#"[{{"p":"a","f":"made-up","n":1,"z":[{more}]}}]"#)
+    };
+    assert_eq!(after(&data, &sql(&values(399_000))?)?, Ok(()));
+    let more = values(400_001);
+    assert_eq!(after(&data, &sql(&more)?)?, file("uploads", "manifest"));
     Ok(())
 }
 

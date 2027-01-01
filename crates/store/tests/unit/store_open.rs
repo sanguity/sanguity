@@ -309,7 +309,7 @@ fn every_connection_has_a_cache_of_our_own_size_whatever_the_file_says() -> Done
 }
 
 #[test]
-fn our_own_schema_is_read_in_under_a_third_of_what_a_backups_is_given() -> Done {
+fn our_own_schema_and_statistics_are_read_in_under_half_of_what_a_backups_is_given() -> Done {
     let data = scratch("steps")?;
     drop(open(&data, Options::server(0, Version::FIRST))?);
     let database = data.join(DATABASE);
@@ -327,7 +327,9 @@ fn our_own_schema_is_read_in_under_a_third_of_what_a_backups_is_given() -> Done 
     )?;
     db.query_row("SELECT 1 FROM sqlite_master LIMIT 1", [], |_| Ok(()))?;
     let taken = steps.load(Ordering::Relaxed);
-    assert!(taken * 3 <= SCHEMA_STEPS, "{taken}");
+    // with the statistics, whose loading is cut off without harm; without them, under a third
+    // (`our_schema_and_the_receivers_are_well_inside_the_limits`)
+    assert!(taken * 2 <= SCHEMA_STEPS, "{taken}");
     fs::remove_dir_all(data)?;
     Ok(())
 }

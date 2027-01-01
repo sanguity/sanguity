@@ -81,7 +81,10 @@ fn same_members_and_manifest_as_0_4_2() -> Done {
         }
 
         let (our, their) = (manifest(&ours)?, manifest(&theirs)?);
-        assert_eq!(keys_of(&our)?, keys_of(&their)?, "{case}");
+        // one entry more than 0.4.2's, before the seal
+        let mut expected = keys_of(&their)?;
+        expected.insert(expected.len() - 1, "mark");
+        assert_eq!(keys_of(&our)?, expected, "{case}");
         let (our, their) = (object(Some(&our))?, object(Some(&their))?);
         for key in ["format", "created", "schema", "no_watch"] {
             assert!(our.get(key) == their.get(key), "{case} {key}");
