@@ -72,6 +72,8 @@ pub enum StoreError {
     ReadOnly,
     /// The database is damaged, or isn't one
     Damaged,
+    /// A backup's database keeps its text in another encoding than UTF-8, which is all that Sanguity writes
+    Encoding,
     /// A row breaks a rule of its table
     Constraint,
     /// Reading or writing a file failed
@@ -111,6 +113,7 @@ impl fmt::Display for StoreError {
             Self::Full => "there is no room to write",
             Self::ReadOnly => "the database can't be written to",
             Self::Damaged => "the database is damaged",
+            Self::Encoding => "the database keeps its text in another encoding than UTF-8",
             Self::Constraint => "a row breaks a rule of its table",
             Self::Io(kind) => return write!(f, "reading or writing failed: {kind}"),
             Self::Vault(error) => return error.fmt(f),

@@ -50,6 +50,10 @@ pub enum Problem {
     Newer(u64),
     /// Made by an older version, which this one doesn't restore
     Older(u64),
+    /// The database keeps its text in another encoding than Sanguity's
+    OtherEncoding,
+    /// A note, a list or a value of the database is longer than is read
+    TooLong,
     /// A file sealed with a key this install doesn't have
     FileKey(Shown),
     /// This install's keys don't open its files

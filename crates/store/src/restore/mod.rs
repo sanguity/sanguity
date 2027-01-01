@@ -139,6 +139,9 @@ pub enum RestoreError {
     /// Today's database has rows that can't be kept: a value Sanguity never writes, one too long, or one that points at
     /// nothing. Nothing was changed
     TodaysRows,
+    /// Today's database keeps its text in another encoding than Sanguity's, and nothing of it can be brought into the
+    /// backup's. Nothing was changed
+    TodaysEncoding,
     /// Today's database couldn't be read for this: another is writing to it, the disk is full or fails, or it took too
     /// long. Nothing was changed
     TodaysDatabase(StoreError),
@@ -195,6 +198,9 @@ impl fmt::Display for RestoreError {
             Self::Store(error) => return error.fmt(f),
             Self::Wrong(_) => "something is wrong with the backup",
             Self::TodaysRows => "today's database has rows that can't be kept",
+            Self::TodaysEncoding => {
+                "today's database keeps its text in another encoding than UTF-8"
+            }
             Self::TodaysDatabase(_) => "today's database couldn't be read",
             Self::TodaysChanged => {
                 "today's database is not what it was when the restore was made ready"
