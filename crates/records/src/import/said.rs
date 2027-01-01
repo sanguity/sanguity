@@ -6,8 +6,23 @@ use std::fmt;
 use pycompat::repr::repr;
 use pycompat::text::{first, join_words, strip};
 
+use super::apple::AppleRefusal;
+use super::carespace::CarespaceRefusal;
+use super::ccda::CcdaRefusal;
+use super::claims::ClaimsRefusal;
+use super::epic::EpicRefusal;
+use super::fhir::FhirRefusal;
+use super::own::OwnRefusal;
+use super::payments::PaymentsRefusal;
+use super::pdf_labs::PdfLabsRefusal;
+use super::registry::RegistryRefusal;
+use super::scan::ScanRefusal;
 use super::{Field, Rel};
 use crate::Edition;
+use crate::read::json::JsonRefusal;
+use crate::read::pdf::PdfRefusal;
+use crate::read::xml::XmlRefusal;
+use crate::read::zip::ZipRefusal;
 
 /// Why one spreadsheet of an upload no importer recognises can't be a lab spreadsheet
 #[derive(Clone, PartialEq, Eq)]
@@ -78,6 +93,27 @@ pub enum Refusal {
     /// Several files of one upload, none of which could be read
     EveryFile(Vec<Refusal>),
     OverLimit,
+    /// Each reader's and importer's own, worded in its own module
+    Xml(XmlRefusal),
+    Zip(ZipRefusal),
+    Json(JsonRefusal),
+    Ccda(CcdaRefusal),
+    Fhir(FhirRefusal),
+    Apple(AppleRefusal),
+    Epic(EpicRefusal),
+    Carespace(CarespaceRefusal),
+    Claims(ClaimsRefusal),
+    Payments(PaymentsRefusal),
+    Own(OwnRefusal),
+    Pdf(PdfRefusal),
+    Scan(ScanRefusal),
+    PdfLabs(PdfLabsRefusal),
+    Registry(RegistryRefusal),
+    /// A refusal, and the words said after it: what else the read has to say of the upload
+    Followed {
+        first: Box<Refusal>,
+        after: String,
+    },
 }
 
 /// What a lab spreadsheet needs, said once after the files that lack it
@@ -165,7 +201,7 @@ fn column(name: &str, e: Edition) -> String {
 }
 
 /// A file's path as said: its last characters where it is long
-fn file(rel: &str) -> String {
+pub(crate) fn file(rel: &str) -> String {
     let name = shown(rel);
     match name.chars().count().checked_sub(SAID_PATH) {
         Some(over) if over > 0 => {
@@ -326,7 +362,9 @@ impl Refusal {
             Refusal::NotText { words } => words.clone(),
             Refusal::Empty { rel } => format!("{rel} is empty."),
             // said by `say`
-            Refusal::NoColumn { .. } | Refusal::EveryFile(_) => String::new(),
+            Refusal::NoColumn { .. } | Refusal::EveryFile(_) | Refusal::Followed { .. } => {
+                String::new()
+            }
             Refusal::NoSuchColumn { name } => {
                 format!("There's no column called {} in the file.", repr(name))
             }
@@ -365,6 +403,21 @@ impl Refusal {
                 };
                 format!("This file needs more time or memory to read than this {on} allows.")
             }
+            Refusal::Xml(own) => own.said(e),
+            Refusal::Zip(own) => own.said(e),
+            Refusal::Json(own) => own.said(e),
+            Refusal::Ccda(own) => own.said(e),
+            Refusal::Fhir(own) => own.said(e),
+            Refusal::Apple(own) => own.said(e),
+            Refusal::Epic(own) => own.said(e),
+            Refusal::Carespace(own) => own.said(e),
+            Refusal::Claims(own) => own.said(e),
+            Refusal::Payments(own) => own.said(e),
+            Refusal::Own(own) => own.said(e),
+            Refusal::Pdf(own) => own.said(e),
+            Refusal::Scan(own) => own.said(e),
+            Refusal::PdfLabs(own) => own.said(e),
+            Refusal::Registry(own) => own.said(e),
         }
     }
 
@@ -384,6 +437,22 @@ impl Refusal {
             Refusal::NotLabSpreadsheet { .. } => "NotLabSpreadsheet",
             Refusal::EveryFile(_) => "EveryFile",
             Refusal::OverLimit => "OverLimit",
+            Refusal::Xml(own) => own.name(),
+            Refusal::Zip(own) => own.name(),
+            Refusal::Json(own) => own.name(),
+            Refusal::Ccda(own) => own.name(),
+            Refusal::Fhir(own) => own.name(),
+            Refusal::Apple(own) => own.name(),
+            Refusal::Epic(own) => own.name(),
+            Refusal::Carespace(own) => own.name(),
+            Refusal::Claims(own) => own.name(),
+            Refusal::Payments(own) => own.name(),
+            Refusal::Own(own) => own.name(),
+            Refusal::Pdf(own) => own.name(),
+            Refusal::Scan(own) => own.name(),
+            Refusal::PdfLabs(own) => own.name(),
+            Refusal::Registry(own) => own.name(),
+            Refusal::Followed { .. } => "Followed",
         }
     }
 }

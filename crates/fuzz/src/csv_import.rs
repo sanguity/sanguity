@@ -11,6 +11,7 @@ use std::hint::black_box;
 use std::io::Read as _;
 use std::sync::Arc;
 
+use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::Value;
 use records::Edition;
 use records::import::csv::mapper;
@@ -22,14 +23,31 @@ use records::labs::dates::DayMonth;
 use records::labs::names::LabNames;
 
 /// A file may be twice what is read to recognise it
-pub const LIMITS: Limits = Limits {
-    file_bytes: 32_768,
-    cells: 4000,
-    rows: 200,
-    held_bytes: 1 << 20,
-    answer_bytes: 256 << 10,
-    total_bytes: 272 << 10,
+/// The time every read here is made
+const NOW: DateTime = DateTime {
+    date: Date {
+        year: 2026,
+        month: 3,
+        day: 1,
+    },
+    hour: 12,
+    minute: 0,
+    second: 0,
+    micro: 0,
+    offset: Some(Offset(3600, 0)),
 };
+
+pub fn limits() -> Limits {
+    Limits {
+        file_bytes: 32_768,
+        cells: 4000,
+        rows: 200,
+        held_bytes: 1 << 20,
+        answer_bytes: 256 << 10,
+        total_bytes: 272 << 10,
+        ..Limits::default()
+    }
+}
 
 pub struct Held(pub Vec<u8>);
 
@@ -215,11 +233,14 @@ fn ask(data: &[u8]) -> Asked {
     let (data, mapped) = take(data);
     let (data, column) = take(data);
     let (data, cut) = take(data);
-    let mut a = Ask::new(if edition % 2 == 0 {
-        Edition::Server
-    } else {
-        Edition::Phone
-    });
+    let mut a = Ask::new(
+        if edition % 2 == 0 {
+            Edition::Server
+        } else {
+            Edition::Phone
+        },
+        NOW,
+    );
     a.prefer = match prefer % 3 {
         0 => None,
         1 => Some(DayMonth::MonthFirst),
@@ -337,7 +358,7 @@ fn texts(v: &Value) -> usize {
 /// Holds an answer to the limits it was read within
 fn within(read: &Read) {
     // the words of the answer that aren't counted are under as much again
-    let most = LIMITS.answer_bytes.saturating_mul(2);
+    let most = limits().answer_bytes.saturating_mul(2);
     let data = read.data.node().into_value();
     assert!(u64::try_from(texts(&data)).is_ok_and(|n| n <= most));
     let results = match &data {
@@ -348,7 +369,7 @@ fn within(read: &Read) {
         _ => 0,
     };
     // a result and a day for each row at most
-    assert!(u64::try_from(results).is_ok_and(|n| n <= LIMITS.rows.saturating_mul(2)));
+    assert!(u64::try_from(results).is_ok_and(|n| n <= limits().rows.saturating_mul(2)));
 }
 
 /// What `b` holds: what is left of the limit is found by halving
@@ -373,7 +394,7 @@ fn holds_the_results(importer: &Importer, files: &Files, a: &Ask) {
     // no total, so that what is left to hold doesn't go by the answer
     let mut b = Budget::new(Limits {
         total_bytes: u64::MAX,
-        ..LIMITS
+        ..limits()
     });
     let Ok(read) = (importer.parse)(files, a, &mut b) else {
         return;
@@ -385,7 +406,7 @@ fn holds_the_results(importer: &Importer, files: &Files, a: &Ask) {
     let more = read.warnings.iter().any(|w| match w {
         Warning::NotRead { .. } => true,
         Warning::Plain(text) => text.contains("that appeared twice"),
-        Warning::Check(_) => false,
+        Warning::Check(_) | Warning::LeftOut { .. } => false,
     });
     assert!(held >= results, "less is held than the results take");
     assert!(
@@ -397,7 +418,7 @@ fn holds_the_results(importer: &Importer, files: &Files, a: &Ask) {
 /// Whether a parse gave an answer, which is held to the limits
 fn parsed(importer: &Importer, files: &Files, a: &Ask) -> bool {
     holds_the_results(importer, files, a);
-    match (importer.parse)(files, a, &mut Budget::new(LIMITS)) {
+    match (importer.parse)(files, a, &mut Budget::new(limits())) {
         Ok(read) => {
             within(&read);
             black_box(check(&read));
@@ -414,7 +435,7 @@ fn parsed(importer: &Importer, files: &Files, a: &Ask) -> bool {
 pub fn csv(data: &[u8]) -> bool {
     let Asked { mut a, rows, files } = ask(data);
     let files = Files::new(files);
-    let budget = || Budget::new(LIMITS);
+    let budget = || Budget::new(limits());
     a.header_rows = rows.clone();
     for importer in IMPORTERS {
         black_box((importer.detect)(&files, &a, &mut budget()).is_ok());

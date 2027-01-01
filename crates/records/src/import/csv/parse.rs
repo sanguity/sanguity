@@ -39,6 +39,14 @@ pub const IMPORTER: Importer = Importer {
     parse,
     reads: Some(detect::reads),
     refusal: Some(refusal::refusal),
+    own: None,
+    exports: None,
+    flags: crate::import::Flags {
+        asks_dates: true,
+        ..crate::import::Flags::NONE
+    },
+    brings: Some(&[]),
+    kinds: Some(&["lab", "labitem"]),
 };
 
 /// The source tag of a spreadsheet's points and lab days, and a result's subtitle where it has no panel or lab
@@ -286,7 +294,10 @@ fn finish(mut all: Gathered, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         let said = warnings
             .into_iter()
             .map(|w| match w {
-                Warning::Plain(text) | Warning::Check(text) | Warning::NotRead { text, .. } => text,
+                Warning::Plain(text)
+                | Warning::Check(text)
+                | Warning::NotRead { text, .. }
+                | Warning::LeftOut { text, .. } => text,
             })
             .collect();
         return Err(Refusal::NoResults { said }.into());
@@ -307,6 +318,7 @@ fn finish(mut all: Gathered, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         warnings,
         dates: all.dates,
         took: all.took,
+        ..Read::default()
     })
 }
 

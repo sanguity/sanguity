@@ -2,6 +2,7 @@
 //! is by every function here, and is in no class.
 
 use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::canonical_combining_class;
 
 pub use crate::unicode::{Major, decimal, is_printable, major};
 use crate::unicode::{folded, is_assigned, is_case_ignorable, is_cased};
@@ -111,6 +112,20 @@ pub fn nfc(s: &str) -> String {
 /// `unicodedata.normalize("NFKC", s)`
 pub fn nfkc(s: &str) -> String {
     between_unassigned(s, |run, out| out.extend(run.nfkc()))
+}
+
+/// `unicodedata.normalize("NFKD", s)`
+pub fn nfkd(s: &str) -> String {
+    between_unassigned(s, |run, out| out.extend(run.nfkd()))
+}
+
+/// `unicodedata.combining(c)`
+pub fn combining(c: char) -> u8 {
+    if is_assigned(c) {
+        canonical_combining_class(c)
+    } else {
+        0
+    }
 }
 
 /// `s[:n]`, counting characters

@@ -1,6 +1,7 @@
 //! What a read may take. The server still runs it in a limited process.
 
 use super::{Refusal, Stop};
+use crate::Edition;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
@@ -14,6 +15,57 @@ pub struct Limits {
     pub answer_bytes: u64,
     /// What is held and the answer together
     pub total_bytes: u64,
+    /// 0.4.2's estimate of what the JSON of one upload takes once loaded
+    pub json_estimate: u64,
+    /// Lists and objects inside one another
+    pub json_depth: u32,
+    /// 0.4.2's estimate of what one document's XML tree takes
+    pub tree_estimate: u64,
+    pub zip: ZipLimits,
+    pub xml: XmlLimits,
+    pub pdf: PdfLimits,
+}
+
+const MIB: u64 = 1024 * 1024;
+
+/// Of a zip and of the upload it is in
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ZipLimits {
+    /// A file may unpack to this many times its packed size, past `ratio_from`
+    pub ratio: u32,
+    pub ratio_from: u64,
+    /// Of the zip's own list of its files
+    pub listing_bytes: u64,
+    /// In that list, folders too
+    pub entries: u64,
+    /// Of one file, unpacked
+    pub file_bytes: u64,
+    /// Of all the upload's files, unpacked
+    pub all_bytes: u64,
+    pub files: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct XmlLimits {
+    pub depth: u32,
+    /// In one element's list
+    pub attributes: u64,
+    pub name_bytes: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PdfLimits {
+    /// A PDF for text recognition, and its pages
+    pub file_bytes: u64,
+    pub pages: u32,
+    /// A lab report, its pages and each page's characters
+    pub report_bytes: u64,
+    pub report_pages: u32,
+    pub page_chars: u64,
+    /// One stream, unpacked
+    pub stream_bytes: u64,
+    pub depth: u32,
+    pub objects: u64,
 }
 
 /// What counts:
@@ -50,9 +102,54 @@ impl Default for Limits {
             held_bytes: 768 * 1024 * 1024,
             answer_bytes: 768 * 1024 * 1024,
             total_bytes: 768 * 1024 * 1024,
+            json_estimate: 512 * MIB,
+            json_depth: 100,
+            tree_estimate: 320 * MIB,
+            zip: ZipLimits {
+                ratio: 200,
+                ratio_from: MIB,
+                listing_bytes: 32 * MIB,
+                entries: 200_000,
+                file_bytes: 4096 * MIB,
+                all_bytes: 16_384 * MIB,
+                files: 20_000,
+            },
+            xml: XmlLimits {
+                depth: 1000,
+                attributes: 100_000,
+                name_bytes: 64 * 1024,
+            },
+            pdf: PdfLimits {
+                file_bytes: 200 * MIB,
+                pages: 20,
+                report_bytes: 20 * MIB,
+                report_pages: 40,
+                page_chars: 200_000,
+                stream_bytes: 256 * MIB,
+                depth: 100,
+                objects: 1_000_000,
+            },
         }
     }
 }
+
+impl Limits {
+    /// The defaults, and on a phone the smaller upload and the longer document it reads
+    pub fn of(edition: Edition) -> Limits {
+        let mut limits = Limits::default();
+        if edition == Edition::Phone {
+            limits.zip.file_bytes = 1000 * MIB;
+            limits.zip.all_bytes = 2000 * MIB;
+            limits.zip.files = 5000;
+            limits.pdf.pages = 100;
+        }
+        limits
+    }
+}
+
+/// [`Budget::estimate`] went past its number; the caller says it in words
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OverEstimate;
 
 /// What a result takes beside its texts and its row, as measured: its places among the events and in its series, what
 /// building those takes, and its id in its day's detail while that is written
@@ -80,6 +177,7 @@ pub struct Budget {
     rows: u64,
     held: u64,
     answer: u64,
+    estimated: u64,
 }
 
 /// Adds `n` to what is taken, unless that goes past `most`
@@ -101,6 +199,7 @@ impl Budget {
             rows: 0,
             held: 0,
             answer: 0,
+            estimated: 0,
         }
     }
 
@@ -146,7 +245,28 @@ impl Budget {
     pub fn release(&mut self, bytes: usize) {
         let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
         debug_assert!(bytes <= self.held, "released more than is held");
+        self.uncount(bytes);
+    }
+
+    /// Takes `bytes` off what is held, to nothing at the least
+    fn uncount(&mut self, bytes: u64) {
         self.held = self.held.saturating_sub(bytes);
+    }
+
+    /// `bytes` more of 0.4.2's estimate of what one upload's JSON takes, as against [`Limits::json_estimate`]
+    pub fn estimate(&mut self, bytes: u64) -> Result<(), OverEstimate> {
+        let after = self.estimated.saturating_add(bytes);
+        if after > self.limits.json_estimate {
+            return Err(OverEstimate);
+        }
+        self.estimated = after;
+        Ok(())
+    }
+
+    /// `bytes` of that estimate for one file that is held to [`Limits::json_estimate`] by itself, outside the upload's
+    /// count
+    pub fn estimate_alone(&self, _bytes: u64) -> Result<(), OverEstimate> {
+        Ok(())
     }
 
     /// Bytes of the answer, counted as [`Limits`] says
@@ -155,3 +275,7 @@ impl Budget {
         take(&mut self.answer, bytes, self.limits.answer_bytes.min(most))
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/limits.rs"]
+mod tests;

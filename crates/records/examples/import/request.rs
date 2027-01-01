@@ -7,10 +7,12 @@ use std::io::{self, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{self, Int, Key, Object, Options, Value};
 use records::Edition;
 use records::import::{
-    Answers, Ask, Column, ColumnMap, Columns, Field, Files, HeaderRow, Open, OpenError, SavedLayout,
+    AccountKey, Answers, Ask, Choice, Column, ColumnMap, Columns, Field, Files, HeaderRow,
+    MoneyOut, Open, OpenError, SavedLayout, Scan,
 };
 use records::labs::dates::DayMonth;
 
@@ -30,6 +32,20 @@ pub struct Request {
     pub files: Files,
     pub ask: Ask,
 }
+
+/// 1970-01-01, for a request that gives no time
+const NO_TIME: DateTime = DateTime {
+    date: Date {
+        year: 1970,
+        month: 1,
+        day: 1,
+    },
+    hour: 0,
+    minute: 0,
+    second: 0,
+    micro: 0,
+    offset: Some(Offset(0, 0)),
+};
 
 struct OnDisk(PathBuf);
 
@@ -105,17 +121,30 @@ fn field(name: &str) -> Option<Field> {
     Field::ALL.into_iter().find(|f| f.name() == name)
 }
 
+/// A column chosen by its header's text or its place
+fn column(v: &Value) -> Read<Column> {
+    Ok(match v {
+        Value::Null => Column::Named(String::new()),
+        Value::Str(s) => Column::Named(s.clone()),
+        other => Column::At(whole(other)?),
+    })
+}
+
+/// {field: header text or place} of a claims or payments spreadsheet, by the names as written; a choice for each file
+/// is a lab spreadsheet's alone
+fn named(v: &Value) -> Read<Vec<(String, Column)>> {
+    entries(v)?
+        .filter(|(_, v)| !matches!(v, Value::Object(_)))
+        .map(|(name, v)| Ok((name.as_str().to_owned(), column(v)?)))
+        .collect()
+}
+
 /// {field: header text or place}; a name that is no field is passed over, as Python passes it
 fn column_map(map: &Object) -> Read<ColumnMap> {
     let mut out = ColumnMap::new();
     for (name, v) in map {
         let Some(field) = field(name) else { continue };
-        let column = match v {
-            Value::Null => Column::Named(String::new()),
-            Value::Str(s) => Column::Named(s.clone()),
-            other => Column::At(whole(other)?),
-        };
-        out.push((field, column));
+        out.push((field, column(v)?));
     }
     Ok(out)
 }
@@ -196,7 +225,7 @@ pub fn load(folder: &Path) -> Read<Request> {
     let written =
         fs::read_to_string(folder.join("request.json")).map_err(|_| "no request.json to read")?;
     let options = Options {
-        max_depth: 8,
+        max_depth: 16,
         keep_decimals: false,
     };
     let read = json::read(&written, &options).map_err(|_| "request.json isn't JSON")?;
@@ -223,7 +252,7 @@ pub fn load(folder: &Path) -> Read<Request> {
         files.push((rel, Arc::new(OnDisk(path))));
     }
 
-    let mut ask = Ask::new(edition);
+    let mut ask = Ask::new(edition, NO_TIME);
     ask.columns = columns(get("mapping"))?;
     for (rel, v) in entries(get("header_rows"))? {
         ask.header_rows
@@ -233,6 +262,29 @@ pub fn load(folder: &Path) -> Read<Request> {
         ask.dates.insert(rel.as_str().to_owned(), answers(v)?);
     }
     ask.prefer = day_month(get("prefer"));
+    if *get("now") != Value::Null {
+        ask.now = DateTime::parse(text(get("now"))?).ok_or("a time that isn't one")?;
+    }
+    ask.cycle = *get("cycle") == Value::Bool(true);
+    let given = |key| Some(get(key)).filter(|v| **v != Value::Null);
+    ask.choose = given("choose").map(|v| Choice::new(v.clone()));
+    ask.money_out = given("money_out").map(|v| MoneyOut::new(v.clone()));
+    if let Some(v) = given("hints") {
+        ask.hints = texts(v)?;
+    }
+    if let Some(v) = given("account_key") {
+        ask.account_key = Some(AccountKey::new(text(v)?.to_owned()));
+    }
+    if let Some(v) = given("scan") {
+        ask.scan = Some(Scan::rebuild(v).ok_or("a scan that isn't one")?);
+    }
+    ask.named = named(get("mapping"))?;
+    if let Some(v) = given("org") {
+        ask.org = Some(text(v)?.to_owned());
+    }
+    if let Some(v) = given("tag") {
+        ask.tag = Some(text(v)?.to_owned());
+    }
     if *get("reported") != Value::Null {
         let names = BTreeSet::from_iter(texts(get("reported"))?);
         ask.names = ask.names.as_reported(names);
