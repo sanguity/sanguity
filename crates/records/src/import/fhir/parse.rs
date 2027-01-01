@@ -163,6 +163,24 @@ pub(super) struct Event<'a> {
     pub key: String,
 }
 
+/// What is gathered of the clinical records as they are read
+#[derive(Default)]
+pub(super) struct Clinical<'s> {
+    pub problems: Vec<Object>,
+    pub upcoming: Vec<Object>,
+    pub family: Vec<Object>,
+    /// The Communications to put together into conversations
+    pub messages: Vec<Hit<'s>>,
+    /// Medicines whose dose isn't read, or not all of it
+    pub unread_doses: usize,
+    /// The names of medicines left out for having no date, each once, by their Python text
+    pub undated: IndexMap<String, Value>,
+    /// The names of those whose date can't be read
+    pub unread_dates: IndexMap<String, Value>,
+    /// The keys of the records of which a second with the same key is left out
+    pub keys: HashSet<String>,
+}
+
 /// What is gathered of a set's resources
 pub(super) struct Parse<'s> {
     pub set: &'s Set,
@@ -189,6 +207,7 @@ pub(super) struct Parse<'s> {
     pub labs: Labs<'s>,
     pub documents: Documents<'s>,
     pub home: Home,
+    pub clinical: Clinical<'s>,
 }
 
 impl<'s> Parse<'s> {
@@ -218,6 +237,7 @@ impl<'s> Parse<'s> {
             labs: Labs::default(),
             documents: Documents::new(files, b)?,
             home: Home::default(),
+            clinical: Clinical::default(),
         })
     }
 
