@@ -5,7 +5,7 @@ use std::fmt;
 
 use pycompat::json::Value;
 use pycompat::number::round_to;
-use pycompat::text::{is_space, is_word, lower, strip};
+use pycompat::text::{is_space, is_word, lower, strip, upper};
 
 use crate::labs::number::{DecimalComma, Number, grouped, number_text};
 use crate::labs::row::norm;
@@ -219,43 +219,6 @@ pub fn cell(text: &str, decimal_comma: DecimalComma, before: bool) -> Option<f64
     Some(round_to(if negative { -x } else { x }, 2))
 }
 
-/// A text as Python's `upper()` leaves it, as far as a search for a currency goes: every letter that becomes an ASCII
-/// one, and every character whose first or last is then a word character where it wasn't, or the other way round.
-/// Other characters stay as they are, which the search takes alike.
-fn upper(text: &str) -> Vec<char> {
-    let mut out = Vec::with_capacity(text.len());
-    for c in text.chars() {
-        let more = match c {
-            'ß' => "SS",
-            'ı' => "I",
-            'ŉ' => "ʼN",
-            'ſ' => "S",
-            'ǰ' => "J\u{30c}",
-            '\u{345}' => "Ι",
-            'ẖ' => "H\u{331}",
-            'ẗ' => "T\u{308}",
-            'ẘ' => "W\u{30a}",
-            'ẙ' => "Y\u{30a}",
-            'ẚ' => "Aʾ",
-            // Greek letters that become a capital and a mark after it
-            'ΐ' | 'ΰ' | 'ὐ' | 'ὒ' | 'ὔ' | 'ὖ' | 'ᾶ' | 'ῆ' | 'ῒ' | '\u{1fd3}' | 'ῖ' | 'ῗ' | 'ῢ'
-            | '\u{1fe3}' | 'ῤ' | 'ῦ' | 'ῧ' | 'ῶ' => "Α\u{342}",
-            'ﬀ' => "FF",
-            'ﬁ' => "FI",
-            'ﬂ' => "FL",
-            'ﬃ' => "FFI",
-            'ﬄ' => "FFL",
-            'ﬅ' | 'ﬆ' => "ST",
-            _ => {
-                out.push(c.to_ascii_uppercase());
-                continue;
-            }
-        };
-        out.extend(more.chars());
-    }
-    out
-}
-
 fn code_of(written: &str) -> String {
     SIGNS
         .iter()
@@ -270,14 +233,14 @@ fn is_code(chars: &[char]) -> bool {
 
 /// The currency code a Currency column's cell is, as a code ("eur") or a sign ("€"); none for words
 pub fn currency_cell(text: &str) -> Option<String> {
-    let t = upper(strip(text));
-    let written: String = t.iter().collect();
+    let written = upper(strip(text));
+    let t: Vec<char> = written.chars().collect();
     (SIGNS.iter().any(|(sign, _)| *sign == written) || is_code(&t)).then(|| code_of(&written))
 }
 
 /// The currency code an amount as written ("€12.50", "12.50 GBP") names; none where it says none
 pub fn currency_of(text: &str) -> Option<String> {
-    let t = upper(text);
+    let t: Vec<char> = upper(text).chars().collect();
     let word = |i: Option<usize>| i.and_then(|i| t.get(i)).is_some_and(|&c| is_word(c));
     (0..t.len()).find_map(|at| {
         let rest = t.get(at..)?;

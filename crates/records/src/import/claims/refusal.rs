@@ -2,8 +2,57 @@
 
 use crate::Edition;
 use crate::import::Rel;
+use crate::import::said::column as listed;
+use pycompat::repr::repr;
+use pycompat::text::{strip, title};
 
 use super::csv::Col;
+
+/// The words of a sentence beside what it lists, and more
+const SAID_AROUND: usize = 1024;
+
+/// A header row's names, none of them empty
+fn names(cells: &[String]) -> impl Iterator<Item = &str> {
+    cells.iter().map(|c| strip(c)).filter(|c| !c.is_empty())
+}
+
+/// What a spreadsheet lacks, with headers that would do and the columns it has
+fn missing_said(rel: &str, missing: &[Col], cells: &[String], e: Edition) -> String {
+    let described: Vec<&str> = missing.iter().map(|c| c.described()).collect();
+    let lacking = match described.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => described.concat(),
+    };
+    let such: Vec<String> = missing
+        .iter()
+        .map(|c| {
+            let names: Vec<String> = c
+                .spellings()
+                .iter()
+                .take(3)
+                .map(|s| repr(&title(s)))
+                .collect();
+            format!("{}: {}", c.described(), names.join(", "))
+        })
+        .collect();
+    let s = if missing.len() > 1 { "s" } else { "" };
+    let mut out = format!(
+        "{rel} has no column for {lacking}. Name the column{s} with a header such as {}, or choose the columns by \
+         hand. Columns found: ",
+        such.join("; ")
+    );
+    let mut between = "";
+    for name in names(cells) {
+        out.push_str(between);
+        out.push_str(&listed(name, e));
+        between = ", ";
+    }
+    if between.is_empty() {
+        out.push_str("nothing");
+    }
+    out.push('.');
+    out
+}
 
 /// Which insurer's export was looked for
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -40,12 +89,24 @@ pub enum ClaimsRefusal {
 
 impl ClaimsRefusal {
     /// The most bytes [`ClaimsRefusal::said`] takes where the sentence is long; 0 for the rest
-    pub(crate) fn said_most(&self, _e: Edition) -> usize {
-        0
+    pub(crate) fn said_most(&self, e: Edition) -> usize {
+        let each = |most: usize, n: usize| most.saturating_add(n).saturating_add(2);
+        match self {
+            ClaimsRefusal::MissingColumns { rel, cells, .. } => names(cells)
+                .map(|name| match e {
+                    Edition::Server => name.len(),
+                    Edition::Phone => listed(name, e).len(),
+                })
+                .fold(rel.len().saturating_add(SAID_AROUND), each),
+            ClaimsRefusal::NoneRead { said } => {
+                said.iter().map(String::len).fold(SAID_AROUND, each)
+            }
+            _ => 0,
+        }
     }
 
     /// The sentence a person reads
-    pub fn said(&self, _e: Edition) -> String {
+    pub fn said(&self, e: Edition) -> String {
         match self {
             ClaimsRefusal::NoExport(Insurer::Uhc) => {
                 "This upload has no UnitedHealthcare claims.json: no JSON file \
@@ -73,10 +134,28 @@ impl ClaimsRefusal {
                 format!("{rel} isn't readable JSON ({class}).")
             }
             ClaimsRefusal::NoClaims { rel } => format!("{rel} has no claims in it."),
-            ClaimsRefusal::NoSpreadsheet
-            | ClaimsRefusal::MissingColumns { .. }
-            | ClaimsRefusal::ColumnNotInFile { .. }
-            | ClaimsRefusal::NoneRead { .. } => String::new(),
+            ClaimsRefusal::NoSpreadsheet => {
+                "The upload has no spreadsheet (.csv, .tsv or .txt file) to read claims from."
+                    .to_owned()
+            }
+            ClaimsRefusal::MissingColumns {
+                rel,
+                missing,
+                cells,
+            } => missing_said(rel, missing, cells, e),
+            ClaimsRefusal::ColumnNotInFile { at, column } => format!(
+                "Column {} for {} isn't in the file.",
+                at.saturating_add(1),
+                column.described()
+            ),
+            ClaimsRefusal::NoneRead { said } => {
+                let mut out = "No claims could be read from the spreadsheet.".to_owned();
+                if !said.is_empty() {
+                    out.push(' ');
+                    out.push_str(&said.join(" "));
+                }
+                out
+            }
             ClaimsRefusal::Shape => {
                 "A part of a claim in this upload isn't written as insurers write it, so the \
                  upload wasn't read."

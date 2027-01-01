@@ -136,7 +136,7 @@ const VOIDED_BYTES: usize = 800;
 const LATEST_BYTES: usize = 200;
 
 /// A row that takes amounts back, as [`Claims::over`] keeps it
-const TAKEN_BACK_BYTES: usize = 200;
+pub(in crate::import::claims) const TAKEN_BACK_BYTES: usize = 200;
 
 /// A row as [`Claims::settled`] compares it
 struct Seen<'a> {
