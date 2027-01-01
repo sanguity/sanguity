@@ -8,7 +8,7 @@ use pycompat::codec::{self, DecodeError};
 use crate::import::{Budget, Open, Refusal, Stop};
 
 /// How much of a file is read to recognise it
-const HEAD_BYTES: u64 = 16_384;
+pub(crate) const HEAD_BYTES: u64 = 16_384;
 
 /// The first `most` bytes of the file, or all of it where it is shorter
 fn bytes(f: &dyn Open, most: u64) -> Result<Vec<u8>, Stop> {

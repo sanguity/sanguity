@@ -722,6 +722,13 @@ pub fn from_record<'a>(
     event("irregular_rhythm", &start, end.as_ref(), fields).map(Value::Object)
 }
 
+/// Whether the key is a recording's: `ecg:` and 16 hex digits
+pub(crate) fn is_recording_key(key: &str) -> bool {
+    key.strip_prefix("ecg:").is_some_and(|hex| {
+        hex.len() == 16 && hex.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+    })
+}
+
 /// `^(ecg|rhythm):([0-9a-f]{16})$`, as Python matches it: a line feed may follow
 fn is_key(key: &str) -> bool {
     let key = key.strip_suffix('\n').unwrap_or(key);
