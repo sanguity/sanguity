@@ -184,6 +184,8 @@ pub struct Budget {
     held: u64,
     answer: u64,
     estimated: u64,
+    /// What is held for the copies of the longest text
+    copies: u64,
 }
 
 /// Adds `n` to what is taken, unless that goes past `most`
@@ -206,6 +208,7 @@ impl Budget {
             held: 0,
             answer: 0,
             estimated: 0,
+            copies: 0,
         }
     }
 
@@ -257,6 +260,25 @@ impl Budget {
     /// Takes `bytes` off what is held, to nothing at the least
     fn uncount(&mut self, bytes: u64) {
         self.held = self.held.saturating_sub(bytes);
+    }
+
+    /// Holds `bytes` for the copies made of a long text while records are made of it. They are made one record at a
+    /// time, so only the most asked for counts, until [`Budget::copies_done`].
+    pub(crate) fn copies(&mut self, bytes: usize) -> Result<(), Stop> {
+        let more = u64::try_from(bytes)
+            .unwrap_or(u64::MAX)
+            .saturating_sub(self.copies);
+        if more > 0 {
+            self.hold(usize::try_from(more).unwrap_or(usize::MAX))?;
+            self.copies = self.copies.saturating_add(more);
+        }
+        Ok(())
+    }
+
+    /// Gives back what [`Budget::copies`] holds
+    pub(crate) fn copies_done(&mut self) {
+        let copies = std::mem::take(&mut self.copies);
+        self.uncount(copies);
     }
 
     /// `bytes` more of 0.4.2's estimate of what one upload's JSON takes, as against [`Limits::json_estimate`]

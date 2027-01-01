@@ -178,7 +178,7 @@ pub fn units_not_known(readings: &[(&str, &str)]) -> Warning {
 }
 
 /// A character as Python's `re` compares it with an ASCII letter when case doesn't matter
-fn folded(c: char) -> char {
+pub(super) fn folded(c: char) -> char {
     match c {
         '\u{130}' | '\u{131}' => 'i',
         '\u{17f}' => 's',

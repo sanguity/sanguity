@@ -328,7 +328,7 @@ impl<'a> Reading<'_, 'a> {
                 charted(bounds.hi),
                 text(&flag),
                 text(&raw),
-                text(page.doc.src()),
+                text(page.src(b)?),
             ];
             if bounds.edge != Edge::None {
                 point.push(text(bounds.edge.sign()));
@@ -475,7 +475,7 @@ fn lab_day(date: &str, day: &Day, page: &Page, out: &mut Out, b: &mut Budget) ->
     let earliest = earliest.to_owned();
     let mut keys: Vec<&str> = events.iter().map(|e| field(e, "key")).collect();
     keys.sort_unstable();
-    let src = page.doc.src();
+    let src = page.src(b)?;
     let mut fields = vec![Field::Text(date), Field::Text("lab"), Field::Text(src)];
     fields.extend(keys.into_iter().map(Field::Text));
     let key = hash_key(&fields);

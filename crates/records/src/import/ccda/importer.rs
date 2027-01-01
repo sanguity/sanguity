@@ -25,6 +25,7 @@ use crate::import::{
 };
 use crate::keys::source::{Suffix, ccda_series, loinc_series, series_suffix};
 use crate::labs::days::impossible_said;
+use crate::labs::row::block;
 
 pub const IMPORTER: Importer = Importer {
     name: "ccda",
@@ -113,6 +114,10 @@ fn document(
     if !undated.is_empty() {
         out.warn(undated_said(&page.doc.rel, &undated, false), b)?;
     }
+    // the names were held while the note was made of them
+    for name in undated {
+        b.release(block(name.len()) + 2 * size_of::<String>());
+    }
     problems(page, out, a, b)?;
     allergies(page, out, a, b)?;
     immunizations(page, out, b)?;
@@ -133,7 +138,7 @@ fn document(
         let by_id = matches!(record.get("key"), Some(Value::Str(key))
             if key.starts_with("ccda:") && !key.contains(":h:"));
         if !org.is_empty() && !lab && by_id {
-            let ver = Value::Object(object(vec![("source", text(org))]));
+            let ver = Value::Object(object(vec![("source", text(page.src(b)?))]));
             b.hold(heap(&ver) + 2 * size_of::<(Key, Value)>())?;
             record.insert(Key::from("ver"), ver);
         }
@@ -314,6 +319,8 @@ fn parse(files: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
     let mut errors = Vec::new();
     let mut unread = IndexMap::new();
     for &(rel, file) in &picked {
+        // the copies of the document before are gone
+        b.copies_done();
         let raw = whole(file)?;
         b.hold(raw.len())?;
         let loaded = load(rel, &raw, a, b);

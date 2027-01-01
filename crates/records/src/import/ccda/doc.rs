@@ -1,12 +1,12 @@
 //! A document loaded: its tree, whose it is and what is not read
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use indexmap::IndexMap;
-use pycompat::text::{first as start, is_word, join_words, strip};
+use pycompat::text::{first as start, is_word, join_words, lower, strip, upper};
 
 use super::CcdaRefusal;
 use crate::import::people::{self, Person};
@@ -99,10 +99,25 @@ pub(in crate::import) fn under<'a>(el: Option<Element<'a>>, path: &[&str]) -> Op
     el.and_then(|el| first(el, path))
 }
 
+/// A text this long has what the copies of it take held while its document is read
+const LONG: usize = 64 * 1024;
+/// How many times its length that is: its words, their lower case, what they are hashed as and what a record shows,
+/// and those of a second long text of the same record
+const COPIES: usize = 6;
+
+/// Holds for the copies to be made of a text of `length` bytes
+fn copied(length: usize, b: &mut Budget) -> Result<(), Stop> {
+    if length < LONG {
+        return Ok(());
+    }
+    b.copies(length.saturating_mul(COPIES))
+}
+
 /// All the words inside an element, its spaces collapsed. An element inside another is read again for each that is
 /// put into words, so what is looked at is counted in `b` every time.
 pub(in crate::import) fn words(el: Element, b: &mut Budget) -> Result<String, Stop> {
     b.cells(el.size())?;
+    copied(el.text_len(), b)?;
     let all = el.all_text();
     b.cells(all.len() / 64)?;
     Ok(join_words(&all))
@@ -229,9 +244,78 @@ fn org_of(root: Element, b: &mut Budget) -> Result<String, Stop> {
     }
 }
 
+/// A code system's OID and the name it is kept by
+const CODE_SYSTEMS: &[(&str, &str)] = &[
+    ("2.16.840.1.113883.6.1", "LOINC"),
+    ("2.16.840.1.113883.6.96", "SNOMED CT"),
+    ("2.16.840.1.113883.6.90", "ICD-10-CM"),
+    ("2.16.840.1.113883.6.103", "ICD-9-CM"),
+    ("2.16.840.1.113883.6.88", "RxNorm"),
+    ("2.16.840.1.113883.6.12", "CPT"),
+    ("2.16.840.1.113883.12.292", "CVX"),
+    ("2.16.840.1.113883.6.69", "NDC"),
+];
+
+/// Whether the code system is one of those known by name
+pub(super) fn known_system(oid: &str) -> bool {
+    CODE_SYSTEMS.iter().any(|(known, _)| *known == oid)
+}
+
+/// The name a code system is kept by: the OID itself where it has none
+pub(super) fn system_name(oid: &str) -> &str {
+    CODE_SYSTEMS
+        .iter()
+        .find(|(known, _)| *known == oid)
+        .map_or(oid, |(_, name)| name)
+}
+
+/// Whether an element says it is of the template with that id
+pub(super) fn has_template(el: Element, root: &str) -> bool {
+    kids(el, "templateId").any(|t| t.attr("root") == Some(root))
+}
+
 /// Whether an element is marked as entered by mistake
-pub(in crate::import) fn nullified(_el: Element) -> bool {
-    false
+pub(in crate::import) fn nullified(el: Element) -> bool {
+    first(el, &["statusCode"]).and_then(|status| status.attr("code")) == Some("nullified")
+}
+
+/// A character as the first of a capitalized word has it, which isn't always its upper case
+fn title(c: char) -> String {
+    let shifted = |to: u32| char::from_u32(to).unwrap_or(c).to_string();
+    let n = u32::from(c);
+    match n {
+        // the letters that are two in one
+        0x1c4..=0x1cc => shifted((n - 0x1c4) / 3 * 3 + 0x1c5),
+        0x1f1..=0x1f3 => shifted(0x1f2),
+        // Georgian's everyday letters
+        0x10d0..=0x10fa | 0x10fd..=0x10ff => c.to_string(),
+        // Greek with an iota under it
+        0x1f80..=0x1faf => shifted(n | 8),
+        0x1fb3 | 0x1fc3 | 0x1ff3 => shifted(n + 9),
+        0x1fbc | 0x1fcc | 0x1ffc => c.to_string(),
+        0x1fb2 | 0x1fb4 | 0x1fb7 | 0x1fc2 | 0x1fc4 | 0x1fc7 | 0x1ff2 | 0x1ff4 | 0x1ff7 => {
+            upper(&c.to_string()).replace('\u{399}', "\u{345}")
+        }
+        0x149 => "\u{2bc}N".to_owned(),
+        _ => {
+            let all = upper(&c.to_string());
+            let head = start(&all, 1);
+            let rest = all.get(head.len()..).unwrap_or_default();
+            format!("{head}{}", lower(rest))
+        }
+    }
+}
+
+/// `str.capitalize`
+pub(super) fn capitalize(s: &str) -> String {
+    let Some(c) = s.chars().next() else {
+        return String::new();
+    };
+    let small = lower(s);
+    let rest = small
+        .strip_prefix(&lower(&c.to_string()))
+        .unwrap_or_default();
+    format!("{}{rest}", title(c))
 }
 
 /// A person's name from the assignedPerson or the name inside `el`
@@ -307,6 +391,7 @@ impl Doc {
             root,
             ids,
             referred: RefCell::new(HashMap::new()),
+            held: Cell::new(0),
         })
     }
 }
@@ -319,6 +404,8 @@ pub struct Page<'a> {
     pub ids: HashMap<&'a str, Element<'a>>,
     /// The words of those referred to, each put together once
     referred: RefCell<HashMap<&'a str, Rc<str>>>,
+    /// What those words are counted as
+    held: Cell<usize>,
 }
 
 impl<'a> Page<'a> {
@@ -336,15 +423,30 @@ impl<'a> Page<'a> {
         let mut referred = self.referred.borrow_mut();
         let found = match referred.entry(id) {
             Entry::Occupied(found) => found.into_mut(),
-            Entry::Vacant(at) => at.insert(words(*target, b)?.into()),
+            Entry::Vacant(at) => {
+                let words = words(*target, b)?;
+                let bytes = block(words.len()) + 2 * size_of::<(&str, Rc<str>)>();
+                b.hold(bytes)?;
+                self.held.set(self.held.get() + bytes);
+                at.insert(words.into())
+            }
         };
         // each use is a copy of it
         b.cells(found.len() / 64)?;
         Ok(found.to_string())
     }
 
+    /// [`Doc::src`] for a record, which has a copy of it
+    pub(super) fn src(&self, b: &mut Budget) -> Result<&'a str, Stop> {
+        let src = self.doc.src();
+        b.cells(src.len() / 64)?;
+        Ok(src)
+    }
+
     /// What was kept of the narrative is let go of
-    pub fn release(self, _b: &mut Budget) {}
+    pub fn release(self, b: &mut Budget) {
+        b.release(self.held.get());
+    }
 
     /// The name of a coded element: its displayName, original text, or a translation's displayName
     pub fn name(&self, code: Option<Element<'a>>, b: &mut Budget) -> Result<String, Stop> {
