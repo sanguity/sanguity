@@ -17,6 +17,7 @@ encoding_rs.workspace = true
 flate2.workspace = true
 hmac.workspace = true
 indexmap.workspace = true
+libm.workspace = true
 pycompat.workspace = true
 rustix = { workspace = true, features = ["process"], optional = true }
 sha1.workspace = true
