@@ -2574,11 +2574,7 @@ DOC_CSP = ("default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-i
 # (#221) an HTML record is sandboxed as the drawer's frame is, in a tab of its own too (Open in new tab), so a
 # <meta http-equiv="refresh"> in it can't send that tab elsewhere; not a PDF or a picture, which a sandbox would stop
 HTML_SANDBOX = "; sandbox allow-same-origin"
-DOC_TYPES = {"pdf": "application/pdf", "html": "text/html; charset=utf-8", "htm": "text/html; charset=utf-8",
-             "txt": "text/plain; charset=utf-8", "xml": "text/plain; charset=utf-8", "jpg": "image/jpeg",
-             "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif", "tif": "image/tiff", "tiff": "image/tiff"}
-
-
+DOC_TYPES = prof.DOC_TYPES
 PART_TYPES = prof.PART_TYPES
 
 
@@ -2604,7 +2600,7 @@ def _serve(path, ext, types, name=None):
 def _document(db, s, pid, doc):
     need(db, s, pid, "viewer")
     r = db.execute("SELECT path, ext FROM documents WHERE id=? AND profile_id=?", (doc[:64], pid)).fetchone()
-    r = {"path": crypto.dec(r["path"]), "ext": r["ext"]} if r else None
+    r = {"path": prof.document_path(db, pid, r["path"]), "ext": r["ext"]} if r else None
     if not r or not os.path.isfile(r["path"]):
         raise HTTPException(404, "Document not found.")
     return r
@@ -2652,7 +2648,8 @@ def document_part(pid: int, doc: str, part: str, request: Request, s=Depends(use
     folder = os.path.dirname(r["path"])
     target = os.path.join(folder, *part.split("/"))
     ext = os.path.splitext(target)[1].lstrip(".").lower()
-    if r["ext"] not in prof.HTML_DOCS or ext not in PART_TYPES or not prof._inside(target, folder) or not os.path.isfile(target):
+    if (r["ext"] not in prof.HTML_DOCS or ext not in PART_TYPES or not prof._inside(target, folder) or not os.path.isfile(target)
+            or not prof.gives_part(r["path"], target)):
         raise HTTPException(404, "Document not found.")
     return _serve(os.path.realpath(target), ext, PART_TYPES)
 

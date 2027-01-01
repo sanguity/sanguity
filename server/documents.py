@@ -208,7 +208,7 @@ def listing(db, pid):
     (documents.rules_run; the page asks again while any is). One query for the rows and their text's state, and a file's
     first 19 bytes for its size: no file is read (1,000 documents answer at once). A document the records link to that
     has no row (removed by hand) isn't listed; a row whose file is gone is, with no size (its download is a 404)."""
-    from . import crypto, doc_add, ocr, records
+    from . import crypto, doc_add, ocr, profiles as prof, records
     got = records.document_list(db, pid)
     if got is None:
         return {"rev": None, "docs": []}
@@ -223,7 +223,7 @@ def listing(db, pid):
         r = rows.get(doc)
         if r is None:
             continue
-        path = crypto.dec(r["path"])
+        path = prof.document_path(db, pid, r["path"])
         text = ocr.text_state(r["ext"], r["state"], r["tries"])
         out.append({"doc": doc, "events": x["events"], "kind": x["kind"], "cat": x["cat"], "ext": r["ext"],
                     "pages": r["pages"], "text": text,

@@ -68,7 +68,7 @@ account, whose own private visit prep entries alone go in its log (activity.not_
 visit prep items alone go in prep/only-me.json ("prepOwn", visitprep.for_export: never another's, none without one).
 watch: False leaves the watch summary out, where it can't be read (phone_export.py)."""
     p = db.execute("SELECT name, watch_file FROM profiles WHERE id=?", (pid,)).fetchone()
-    docs = {r["id"]: (crypto.dec(r["path"]), r["ext"]) for r in db.execute("SELECT id, path, ext FROM documents WHERE profile_id=?", (pid,))}
+    docs = {r["id"]: (prof.document_path(db, pid, r["path"]), r["ext"]) for r in db.execute("SELECT id, path, ext FROM documents WHERE profile_id=?", (pid,))}
     log = None
     if activity:
         from . import activity as act   # (the parameter has the module's name)
@@ -253,7 +253,7 @@ def _parts(path):
             continue
         target = os.path.join(folder, *rel.split("/"))
         ext = os.path.splitext(target)[1].lstrip(".").lower()
-        if ext in prof.PART_TYPES and prof._inside(target, folder) and os.path.isfile(target):
+        if ext in prof.PART_TYPES and prof._inside(target, folder) and os.path.isfile(target) and prof.gives_part(path, target):
             out.append(os.path.relpath(os.path.realpath(target), os.path.realpath(folder)).replace(os.sep, "/"))
     return list(dict.fromkeys(out))   # "img/a.png" and "./img/a.png": one file, once
 

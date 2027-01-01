@@ -1153,6 +1153,10 @@ Encryption Key, Backups and Watch Data folders and the version it runs (`ghcr.io
 **Loading an export into a profile** (`server.manage import`, with the zip in the backups folder and the profile's number
 from `server.manage list`) can't be undone, so make a backup first (`server.manage backup`).
 
+An export can be a zip or a folder. A folder's documents are read where they are, so give it a folder of its own: the
+command stops, changing nothing, when they're beside the key, in the phone and watch receiver's folders, or among
+Sanguity's other own files.
+
 - **Replaced:** every record imported, synced or typed in on the import page, with its documents (those added on
   Documents too) and, at the app's next start, the files uploaded for them; and the profile's settings, when the import has a `settings.json`,
   as an export does.

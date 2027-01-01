@@ -370,6 +370,8 @@ def _check(db, r, note):
         return
     say = _progress(db, rid)
     got = backup.check(path, say)
+    if found := got.pop("unloaded", None):   # the count alone is stored: no folder's name
+        got["notes"].append(backup.unloaded_words(found, names=False))
     with dbm.transaction(db):   # as a backup's
         db.execute("UPDATE backup_runs SET state='done', ok=?, message=?, result=?, stage=NULL, finished=? WHERE id=?",
                    (int(got["ok"]), " ".join(got["problems"]) or None, json.dumps(got), dbm.now(), rid))

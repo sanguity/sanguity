@@ -254,6 +254,25 @@ def ahead(path, now=None):
 
 # ---------------------------------------------------------------- the watch receiver's folder (#227)
 
+def _database_files():
+    """{(device, inode)} of the live database and the files SQLite keeps beside it."""
+    out = set()
+    for p in (config.DB_PATH, config.DB_PATH + "-wal", config.DB_PATH + "-shm"):
+        with contextlib.suppress(OSError):
+            st = os.stat(p)
+            out.add((st.st_dev, st.st_ino))
+    return out
+
+
+def _is_database(path):
+    """Whether path is one of them, by a link or a hard link too. A backup doesn't open such a file."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    return (st.st_dev, st.st_ino) in _database_files()
+
+
 def _watch_slots(store=None):
     """{slot: its folder} of every profile the receiver keeps data for: "" (its top folder) and profiles/<slot>/."""
     store = store if store is not None else config.WATCH_STORE
@@ -1543,7 +1562,104 @@ def _judge_today(con, now_path):
     return why, now_tables, True
 
 
-def _ready(path, now_path):
+def _own_watch_file(pid, path, slot):
+    """Whether a profile's watch_file is the receiver's summary, in its own receiver slot (its number's, or the one its
+    phone secret names: slot) or in its own folder."""
+    from . import profiles as prof, watch_keys
+    mine = [config.WATCH_FILE] + [watch_keys.summary_path(s) for s in {str(pid), slot}
+                                  if isinstance(s, str) and (s == "" or s.isdigit())]
+    return isinstance(path, str) and "\0" not in path and (
+        any(watch_keys._same(path, p) for p in mine) or os.path.isabs(path) and prof._inside(path, prof.profile_dir(pid)))
+
+
+def _drop_watch_files(con, now_tables, kept):
+    """The restored profiles' watch_file (what the app reads as their phone and watch data) taken out where it isn't the
+    receiver's, the profile's own or what this install had set for it before: [[id, name]] of those. The receiver's
+    summary another of today's profiles reads is that one's. kept: today's access is (KEPT names the same profiles)."""
+    from . import watch_keys
+    today = {}
+    if "profiles" in now_tables and "watch_file" in _columns(con, "now", "profiles"):
+        today = dict(con.execute("SELECT id, watch_file FROM now.profiles WHERE watch_file IS NOT NULL"))
+    same = {r[0] for r in con.execute(f"SELECT id FROM {KEPT}")} if kept else set(today)
+    out = []
+    for pid, name, path in con.execute("SELECT id, name, watch_file FROM main.profiles WHERE watch_file IS NOT NULL "
+                                       "ORDER BY id").fetchall():
+        if pid in same and today.get(pid) == path:
+            continue
+        r = con.execute("SELECT sealed FROM main.settings WHERE key=? AND profile_id=? AND user_id IS NULL",
+                        (watch_keys.KEY, pid)).fetchone()
+        held = _cycle_of(r[0]) if r else None
+        anothers = any(other != pid and isinstance(path, str) and watch_keys._same(p, path) for other, p in today.items())
+        if anothers or not _own_watch_file(pid, path, (held or {}).get("slot")):
+            con.execute("UPDATE main.profiles SET watch_file=NULL WHERE id=?", (pid,))
+            out.append([pid, name])
+    return out
+
+
+UNLOADED_MOST = 5   # folders named at most
+
+
+def unloaded_words(found, names=True):
+    """What a restore and a check say of documents in folders this install hasn't loaded (profiles.unloaded_documents).
+    names=False leaves the folders out: what is stored holds none of their names."""
+    n, folders = found
+    named = [("".join(c if c.isprintable() else "?" for c in f))[:200] for f in folders[:UNLOADED_MOST]]
+    more = f", and {len(folders) - UNLOADED_MOST} more" if len(folders) > UNLOADED_MOST else ""
+    shown = f": {', '.join(named)}{more}"
+    return (f"{n} of the backup's documents {'is in a folder' if n == 1 else 'are in folders'} this install hasn't loaded, so "
+            f"{'it doesn' if n == 1 else 'they don'}'t open here{shown if names else ''}. "
+            "The files themselves aren't touched.")
+
+
+def _unloaded(con, outside):
+    """profiles.unloaded_documents of the database con, against this install's list (_todays_outside); None where there are
+    none, on a phone, or where con has no such table."""
+    from . import profiles as prof
+    if config.PHONE or not con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='documents'").fetchone():
+        return None
+    found = prof.unloaded_documents(con, frozenset(map(tuple, outside)))
+    return found if found[0] else None
+
+
+def _todays_outside(live):
+    """This install's list of documents' files outside the places they're kept (profiles.OUTSIDE), from today's
+    database at live; [] with none, or one that can't be read."""
+    from . import profiles as prof
+    if not live or not os.path.isfile(live):
+        return []
+    try:
+        con = sqlite3.connect(live)
+        try:
+            con.row_factory = sqlite3.Row
+            listed = prof.outside_documents(con)
+            return prof.outside_of(con) if listed is None else sorted(map(list, listed))
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return []
+
+
+def _todays_kept(live):
+    """{meta key: value} of today's database at live that a restore carries over: the list's set-aside values
+    (profiles.ASIDE), after them the list itself where it can't be read, in whose place the restore writes a new one."""
+    from . import profiles as prof
+    if not live or not os.path.isfile(live):
+        return {}
+    try:
+        con = sqlite3.connect(live)
+        try:
+            con.row_factory = sqlite3.Row
+            v, kept = dbm.meta_get(con, prof.OUTSIDE), dbm.meta_get(con, prof.ASIDE)
+            if v is not None and not prof._readable(v):
+                kept = json.dumps(prof._set_aside(con) + [v])
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return {}
+    return {} if kept is None else {prof.ASIDE: kept}
+
+
+def _ready(path, now_path, outside=(), kept=None):
     """Make the backup's database at path (brought up to date already) the one to restore: today's access kept from the
     database at now_path, or, with none there (disaster recovery), one that can't be read (damaged, #958) or one of
     another install (its pepper isn't the backup's, so its accounts aren't this backup's), the backup's as it is;
@@ -1556,9 +1672,10 @@ def _ready(path, now_path):
     store of what they read the restore removes once it has put the files back), "cycle" ([profile]: those whose cycle
     records the backup holds and today's tracking doesn't keep, #964, deleted once the files are back), "settings"
     ([names]: the install settings taken from the backup, where today's weren't kept, #1005), "offsite_phrase" (True:
-    the backup had an off-site recovery phrase, which wasn't brought back, #156)}."""
+    the backup had an off-site recovery phrase, which wasn't brought back, #156), "watch_removed" ([[id, name]]:
+    profiles whose watch_file was taken out, _drop_watch_files; none on a phone, which checks its own, phone_backup)}."""
     out = {"kept": False, "why": "none", "sessions": 0, "back": [], "gone": [], "other": [], "stores": [], "cycle": [],
-           "settings": [], "offsite_phrase": False}
+           "settings": [], "offsite_phrase": False, "watch_removed": []}
     con = sqlite3.connect(path, isolation_level=None)
     try:
         con.execute("PRAGMA foreign_keys=ON")
@@ -1578,7 +1695,6 @@ def _ready(path, now_path):
                     out["other"] = [list(r) for r in con.execute(
                         f"SELECT p.id, p.name, n.name FROM main.profiles p JOIN now.profiles n ON n.id = p.id "
                         f"WHERE p.id NOT IN (SELECT id FROM {KEPT}) ORDER BY p.id")]
-                con.execute(f"DROP TABLE IF EXISTS {KEPT}")
             else:   # (#1005) the install's settings are the backup's: named
                 out["settings"] = _install_settings(con)
                 # (#156) but not its off-site id or recovery phrase: this install is another writer to the key envelope
@@ -1586,6 +1702,14 @@ def _ready(path, now_path):
                 # older than the one it's under
                 con.execute("DELETE FROM main.meta WHERE k=?", (offsite.UID_META,))
                 out["offsite_phrase"] = con.execute("DELETE FROM main.meta WHERE k=?", (offsite.RECOVERY_META,)).rowcount > 0
+            if not config.PHONE:
+                out["watch_removed"] = _drop_watch_files(con, now_tables, out["why"] is None)
+            con.execute(f"DROP TABLE IF EXISTS {KEPT}")
+            if not config.PHONE:   # (a phone loads no folder, and has no list)
+                from .profiles import ASIDE, OUTSIDE   # this install's own, never the backup's
+                con.execute("DELETE FROM main.meta WHERE k IN (?, ?)", (OUTSIDE, ASIDE))
+                rows = {OUTSIDE: crypto.enc(json.dumps(list(outside))), **(kept or {})}
+                con.executemany("INSERT INTO main.meta(k, v) VALUES(?, ?)", rows.items())
             from .ready import ROW   # not ready for 0.5.0 until a start has done the backup's own repairs
             con.execute("DELETE FROM main.meta WHERE k=?", (ROW,))
             out["sessions"] = con.execute("DELETE FROM main.sessions").rowcount   # everyone signs in again
@@ -2059,7 +2183,14 @@ def _restore(archive, rollback, unsealed):
         finally:
             con.close()
         run = _rollback_run(ready, os.path.basename(archive), live) if rollback else None   # (#1598) before anything is moved
-        manifest["access"] = _ready(ready, None if rollback else (live if os.path.isfile(live) else None))
+        outside = _todays_outside(live)
+        manifest["access"] = _ready(ready, None if rollback else (live if os.path.isfile(live) else None), outside,
+                                    _todays_kept(live))
+        con = sqlite3.connect(ready)
+        try:
+            manifest["access"]["unloaded"] = _unloaded(con, outside)
+        finally:
+            con.close()
         if rollback:
             manifest["access"]["carried"] = _carry_activity(ready, live)
         # the receiver's data, once the restore will go ahead (#958): a restore that fails before leaves none of it
@@ -2435,6 +2566,7 @@ def check(archive, progress=None):
                     return bad(MISNAMED.format(", ".join(wrong)))
                 got = _tables(con)
                 named = named_files(con)   # (#592)
+                out["unloaded"] = _unloaded(con, _todays_outside(config.DB_PATH))   # (count, folders): not a note
                 pepper = con.execute("SELECT v FROM meta WHERE k='pepper'").fetchone() if "meta" in got else None
             finally:
                 con.close()

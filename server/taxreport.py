@@ -97,9 +97,10 @@ def plan(db, pid, year, start=1):
     rows = payments(data, year, start)
     wanted = {r["receipt"] for r in rows if r["receipt"]}
     files = {}
+    from . import profiles as prof   # (profiles imports much; here, as it's needed)
     for r in db.execute("SELECT id, path, ext FROM documents WHERE profile_id=?", (pid,)):
         if r["id"] in wanted:
-            path = crypto.dec(r["path"])
+            path = prof.document_path(db, pid, r["path"])
             if os.path.isfile(path):
                 files[r["id"]] = (path, re.sub(r"[^a-z0-9]", "", str(r["ext"] or "").lower())[:5] or "bin")
     for r in rows:

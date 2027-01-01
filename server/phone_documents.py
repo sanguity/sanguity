@@ -231,8 +231,9 @@ class _Doc:
         self.unread = phone_words.unread(r["why"])
         self.body = r["body"] if r["state"] == "found" else None   # its words, sealed
         self.text, self.pages = ocr.text_state(r["ext"], r["state"], r["tries"]), r["pages"] or (None if r["ext"] in MANY else 1)
+        from . import profiles as prof
         try:
-            self.path = crypto.dec(r["path"])
+            self.path = prof.document_path(db, pid, r["path"])
         except (crypto.KeyError_, ValueError):
             self.path = None
         self.size = crypto.plain_size(self.path) if self.path else None

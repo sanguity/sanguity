@@ -579,6 +579,8 @@ def _backup_command(cmd, args):
                      if w else ", without phone and watch data") + ". The copy was deleted.")
             for note in got.get("notes") or ():
                 print(note)
+            if found := got.get("unloaded"):
+                print(backup.unloaded_words(found))
         elif cmd == "restore" and args:
             if "--put-back" in args and set(args) <= {"--put-back", "--yes"}:
                 return _put_back("--yes" in args)
@@ -633,6 +635,11 @@ def _backup_command(cmd, args):
                 print("Restored. There was no data here to replace, so nothing was moved aside. Start the app again.")
             if not rollback:   # (#1598) a rollback keeps none of today's access: said above
                 _say_access(m.get("access") or {}, m.get("created"), aside)
+            if found := (m.get("access") or {}).get("unloaded"):
+                print(backup.unloaded_words(found))
+            for pid, name in (m.get("access") or {}).get("watch_removed") or ():
+                print(f"Profile {pid} ({name}): the backup had it read phone and watch data from a place that isn't its own "
+                      "or the receiver's, so that was left out.")
             if m.get("server"):
                 _say_server_files(m["server"])
             w = m.get("watch_restored")   # the receiver's data (#227)
