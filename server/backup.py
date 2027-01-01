@@ -491,9 +491,10 @@ def _server_files():
     return out
 
 
-def _put_server_files(archive, manifest=None):
+def _put_server_files(archive, manifest=None, state=None):
     """(#1177) Disaster recovery: the backup's server files put back where the data folder has none (one it has is
-    kept), the key unsealed. {"restored", "kept", "failed"}: names in DATA_DIR."""
+    kept), the key unsealed. {"restored", "kept", "failed"}: names in DATA_DIR. state (UNDER_WAY): each file, and each
+    folder made for it, is noted there before it's written, so that putting the restore back takes them away."""
     from . import server_settings as ss
     out = {"restored": [], "kept": [], "failed": []}
     with tarfile.open(archive, "r:gz") as tar:
@@ -519,6 +520,11 @@ def _put_server_files(archive, manifest=None):
                 if manifest is not None and hashlib.sha256(raw).hexdigest() != (manifest.get("files") or {}).get(m.name):
                     raise BackupError(CHANGED_WHILE_RESTORING.format(name=m.name))
                 data = crypto.unseal(raw)
+                if state is not None:
+                    parts = rel.split("/")
+                    new = [r for r in ("/".join(parts[:i]) for i in range(1, len(parts)))
+                           if not os.path.lexists(os.path.join(config.DATA_DIR, r))]
+                    _note(state, server=state.get("server", []) + new + [rel])
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 with os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
                     f.write(data)
@@ -1603,7 +1609,7 @@ def _ready(path, now_path):
 UNDER_WAY = "restore-under-way.json"   # in DATA_DIR, from before a restore's first move until it's finished: {"backup",
 # "aside" (its before-restore folder's name), "existed" (what was there to move), "moved" (what is moved), "putting" (one
 # being moved back), "watch" (phone data left in DATA_DIR for this restore), "staged" (the receiver's data is being handed
-# over), "done" (all in place: only this file is left to remove)}. File and folder names only
+# over), "server" (the server's own files written where there were none, and the folders made for them), "done" (all in place: only this file is left to remove)}. File and folder names only
 
 
 def _under_way():
@@ -1730,6 +1736,15 @@ def _bare(p):
             and not any(files or any(os.path.islink(os.path.join(top, d)) for d in dirs) for top, dirs, files in os.walk(p, onerror=told)))
 
 
+WAL_FILES = ("sanguity.db-wal", "sanguity.db-shm")
+
+
+def _todays_wal(n, existed, moved):
+    """Whether n is a write-ahead file beside today's database while that one is still in its place: a command beside the
+    app may have it open, so it stays."""
+    return n in WAL_FILES and "sanguity.db" in existed and "sanguity.db" not in moved
+
+
 def put_back(state):
     """A restore stopped before it finished (state: unfinished()) undone: what it wrote goes, and what it moved aside is
     moved back, a name at a time, so a stop in here too is taken up again. Raises BackupError, saying where everything
@@ -1754,19 +1769,35 @@ def put_back(state):
         for n in REPLACES:
             live, kept = both(n)
             if n not in state["existed"]:
-                _gone(live)   # the restore's
+                if not _todays_wal(n, state["existed"], state["moved"]):
+                    _gone(live)   # the restore's
             elif os.path.lexists(kept):
                 _gone(live)
                 _note(state, putting=n)
                 shutil.move(kept, live)
         # the receiver's data this restore staged goes, and an earlier restore's it hasn't taken yet is there again
         stage = os.path.join(os.path.dirname(config.WATCH_KEYS), WATCH_STAGE)
-        if state.get("staged") and not os.path.lexists(stage + ".part"):
-            _gone(stage)
+        if state.get("staged"):
+            if not os.path.lexists(stage + ".part"):
+                _gone(stage)
+            if hasattr(os, "sync"):
+                os.sync()
+            # before an earlier restore's takes its place: run again, this wouldn't take that one for this restore's
+            _note(state, staged=False)
         _gone(stage + ".part")
         left = state.get("watch")
         if isinstance(left, str) and left.startswith(WATCH_LEFT) and REPLACED.fullmatch(left):
             _gone(os.path.join(config.DATA_DIR, left))
+        server = state.get("server")
+        for rel in reversed(server) if isinstance(server, list) else ():   # a folder's files before the folder
+            if _server_rel(rel) != rel:
+                continue
+            p = os.path.join(config.DATA_DIR, rel)
+            if os.path.isdir(p) and not os.path.islink(p):
+                with contextlib.suppress(OSError):   # only an empty one goes
+                    os.rmdir(p)
+            else:
+                _gone(p)
         if os.path.isdir(stage + ".old") and not os.path.islink(stage + ".old"):
             _put_earlier_back(stage + ".old")
         for p in (os.path.join(aside, ".restoring.db"), *glob.glob(os.path.join(glob.escape(aside), ".checking-*.tmp"))):
@@ -1809,7 +1840,7 @@ def _put_back(aside, moved, existed, moving, step, e, state):
     split = moving and os.path.lexists(os.path.join(aside, moving)) and os.path.lexists(os.path.join(config.DATA_DIR, moving))
     try:
         for n in REPLACES:   # the backup's: what took the place of a name moved aside, or a name today's data didn't have
-            if n == moving or (n not in moved and n in existed):
+            if n == moving or (n not in moved and n in existed) or _todays_wal(n, existed, moved):
                 continue
             p = os.path.join(config.DATA_DIR, n)
             if os.path.isdir(p) and not os.path.islink(p):
@@ -2116,7 +2147,7 @@ def _finish(archive, manifest, state, watch, staged):
             os.remove(os.path.join(config.DATA_DIR, "profiles", str(int(pid)), "connections", str(int(cid))))
     # (#1177) the server's own files are today's (never moved aside), unless there was no database here: then the
     # backup's, where there are none
-    manifest["server"] = _put_server_files(archive, manifest) if manifest["access"].get("why") == "none" else None
+    manifest["server"] = _put_server_files(archive, manifest, state) if manifest["access"].get("why") == "none" else None
     dbm.init()
     if manifest["access"].pop("cycle", None):   # (#964) the cycle records today's tracking doesn't keep go, now the files are back
         from . import cycle_tracking
