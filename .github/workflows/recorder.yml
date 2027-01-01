@@ -271,3 +271,27 @@ jobs:
           path: ${{ env.RECORDINGS }}
           if-no-files-found: error
           retention-days: 14
+
+  # what every importer and the functions beside them were asked, and answered (tools/recorder/calls.py), asked of the
+  # image again
+  calls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IMAGE: ghcr.io/sanguity/sanguity@sha256:8a9fe1b2a85d155a87827b2afdda2cbe8c14f0f0ae008f0225bb39eaa742bf06   # 0.4.2, as its release's notes give it
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The kept calls, answered by the image and compared
+        run: bash tools/recorder/in_image.sh "$IMAGE" "$RUNNER_TEMP/calls" --calls
+
+      - name: Keep the calls as the image answered them, where they differ (made-up files only)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: calls-as-answered
+          path: ${{ runner.temp }}/calls
+          if-no-files-found: error
+          retention-days: 14
