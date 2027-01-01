@@ -172,11 +172,17 @@ def check_key(db):
         if key_opens(db) is False:
             raise NoKey("The key isn't the one these records were encrypted with.")
         return
+    _key_matches(db)
+
+
+def _key_matches(db, fields=None):
+    """check_key's rule for a server, with a key file loaded: NoKey where it isn't the one the records were written with."""
+    fields = FIELDS if fields is None else fields
     # a document's path that doesn't open is a damaged one (seal_everything's to leave) only where the key opens the
     # pepper; before there was a pepper, the first value there is says whether the key is this install's
     pepper = dbm.meta_get(db, "pepper")
     try:
-        crypto.dec(_first_sealed(db, FIELDS[:1]) or pepper or _first_sealed(db, FIELDS))
+        crypto.dec(_first_sealed(db, [f for f in fields if f == FIELDS[0]]) or pepper or _first_sealed(db, fields))
     except (crypto.KeyError_, ValueError) as e:
         try:
             if pepper is None:
@@ -193,6 +199,60 @@ def _first_sealed(db, fields):
         if r:
             return r[0]
     return None
+
+
+class Lacking:
+    """The start's rule for values under a key the key file lacks: one thing so sealed is damaged and left; the same key
+    on a second is a key file that isn't whole, and stops the start."""
+
+    def __init__(self):
+        self.seen = {}
+
+    def __call__(self, name, kid):
+        """name: the row, file or secret a value that can't be opened is in; kid: the id it says its key has."""
+        if len(kid) == 4 and not crypto.has_key(kid) and self.seen.setdefault(kid, name) != name:
+            raise SystemExit("Some of this install's records were encrypted with a key that isn't in the key file at "
+                             f"{config.KEY_FILE}. Put that key's line back in it, after the first, and start again.")
+
+
+def start_would_stop(db, heads):
+    """What a server's start would stop for over db (rows by name) and the sealed files, heads [(name, first 8 bytes)],
+    because of a key the key file lacks: SystemExit as the start's, changing nothing. The rules are check_key's and
+    seal_everything's own."""
+    from . import cycle_tracking, records
+    columns = lambda t: {r[1] for r in db.execute(f'PRAGMA table_info("{t}")')}   # (an older backup lacks some)
+    fields = [(t, k, c) for t, k, c in FIELDS if c in columns(t)]
+    _key_matches(db, fields)
+    if (pepper := dbm.meta_get(db, "pepper")) is not None:   # load_pepper's: the start reads it next
+        try:
+            read_pepper(pepper)
+        except (crypto.KeyError_, ValueError) as e:
+            raise NoKey(f"{e} The password pepper can't be opened.") from None
+    lacks = Lacking()
+    for name, head in heads:
+        if head[:4] in (crypto.MAGIC, crypto.STREAM):
+            lacks(f"file {name}", head[4:8])
+
+    def field(v, name):
+        if isinstance(v, str) and v.startswith(crypto.FIELD):
+            lacks(name, crypto.field_key_id(v))
+    for table, key, col in fields:
+        for r in db.execute(f"SELECT {key} AS k, {col} AS v FROM {table} WHERE {col} IS NOT NULL"):
+            field(r["v"], f"{table} {r['k']}")
+    for k in _sealed_meta():
+        field(dbm.meta_get(db, k), f"meta {k}")
+    for k in (records.MOVES, cycle_tracking.REFUSALS, cycle_tracking.OWED, cycle_tracking.RESTORED):
+        field(dbm.meta_get(db, k), "the repairs' notes")
+
+
+def _sealed_meta():
+    """The meta rows seal_everything reseals as fields: the sign-in provider's client secret (#1109, oidc.SECRET_META);
+    the notification server's access token, and where the environment's was first sent (#1130, notify.TOKEN_META,
+    notify.ENV_META); the outbound proxy's password (#1177, outside.PROXY_PASSWORD_META); where the environment's client
+    secret and proxy password were first sent (#1553); off-site copies' sign-in, recovery phrase, older keys and SFTP
+    host key, and whatever sealed key that list gets later (#156, offsite.SEALED_META, read here at each call)."""
+    return ("oidc.secret", "notify.token", "notify.token_env", "outside.proxy_password", "oidc.secret_env",
+            "outside.proxy_password_env", "documents.outside") + offsite.SEALED_META
 
 
 def read_pepper(stored):
@@ -250,12 +310,7 @@ def seal_everything(db, starting=False):
     listed (_files passes over it)."""
     from . import cycle_tracking, records, repairs
     stepped = config.PHONE and dbm.meta_get(db, SEALED_META) != str(len(dbm.SCHEMA))
-    left, lacking = set(), {}
-
-    def lacks(name, kid):
-        if len(kid) == 4 and not crypto.has_key(kid) and lacking.setdefault(kid, name) != name:
-            raise SystemExit("Some of this install's records were encrypted with a key that isn't in the key file at "
-                             f"{config.KEY_FILE}. Put that key's line back in it, after the first, and start again.")
+    left, lacks = set(), Lacking()
 
     def leave(name, kid):
         """name: the row, file or secret a value that can't be opened is in; kid: the id it says its key has."""
@@ -330,13 +385,7 @@ def seal_everything(db, starting=False):
     if pepper is not None and crypto.field_needs_resealing(pepper):
         dbm.meta_set(db, "pepper", crypto.enc(crypto.dec(pepper)))
         fields += 1
-    # the sign-in provider's client secret (#1109, oidc.SECRET_META); the notification server's access token, and where
-    # the environment's was first sent (#1130, notify.TOKEN_META, notify.ENV_META); the outbound proxy's password (#1177,
-    # outside.PROXY_PASSWORD_META); where the environment's client secret and proxy password were first sent (#1553);
-    # off-site copies' sign-in, recovery phrase, older keys and SFTP host key, and whatever sealed key that list gets later
-    # (#156, offsite.SEALED_META, read here at each call)
-    for k in ("oidc.secret", "notify.token", "notify.token_env", "outside.proxy_password", "oidc.secret_env",
-              "outside.proxy_password_env", "documents.outside") + offsite.SEALED_META:
+    for k in _sealed_meta():
         if (v := resealed(dbm.meta_get(db, k), f"meta {k}")) is not None:
             dbm.meta_set(db, k, v)
             fields += 1
