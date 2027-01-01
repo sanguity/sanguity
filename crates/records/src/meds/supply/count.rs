@@ -1,21 +1,33 @@
 //! One medication's count, and a profile's
 
 use std::borrow::Borrow;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use pycompat::date::Date;
-use pycompat::json::Value;
+use pycompat::date::{Date, DateTime, Offset};
+use pycompat::json::{Int, Value, py_str};
+use pycompat::text::strip;
 use pycompat::zone::Zone;
 
-use super::units::Unit;
+use super::units::{Kind, Unit, Units, WINDOW, WORDS, date, parse_qty, units_basis};
 use crate::Edition;
-use crate::meds::doses::{Dose, Entry, PhoneDose};
-use crate::meds::list::{self, Med};
-use crate::meds::schedule::Line;
+use crate::calc::units::truthy;
+use crate::meds::doses::{Dose, Entry, PhoneDose, PhoneMed, phone_doses};
+use crate::meds::list::strength::{Strengths, strengths};
+use crate::meds::list::{self, Med, stopped_since, strength_current};
+use crate::meds::schedule::{Course, Line, real, runs_on};
 use crate::snapshot::ctx::Settings;
 use crate::snapshot::records::Map;
 
 /// Days before the end that a count is running low, where nothing else says
 pub const LEAD: i64 = 7;
+/// A dispense and its claim, or two sources' copies of a fill, this many days apart are one fill
+const MERGE_DAYS: i64 = 3;
+/// An end more than this many days ago: the count ended
+const ENDED_DAYS: i64 = 30;
+/// A fill's days' supply counted at most this
+const CAP_DAYS: i64 = 400;
+/// Different strengths of the fills a count rests on beyond which none can be told
+const MANY: usize = 40;
 
 /// A pharmacy fill of a medication
 pub type Fill = list::Fill;
@@ -40,17 +52,181 @@ impl std::fmt::Debug for Merged {
     }
 }
 
+fn int(n: i64) -> Value {
+    Value::Int(Int::Small(n))
+}
+
+fn text(s: &str) -> Value {
+    Value::Str(s.to_owned())
+}
+
+fn map<const N: usize>(pairs: [(&str, Value); N]) -> Map {
+    pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
+}
+
 impl Merged {
     pub fn write(&self) -> Map {
-        Map::new()
+        let qty = self.qty.as_ref().map_or(Value::Null, |(n, unit)| {
+            Value::Array(vec![Value::Float(*n), text(unit)])
+        });
+        self.shown(Some(qty))
     }
+
+    /// As a count says it, without the quantity read
+    fn shown(&self, qty: Option<Value>) -> Map {
+        let mut out = map([
+            ("t", text(&self.t)),
+            ("supply", self.supply.map_or(Value::Null, int)),
+            (
+                "quantity",
+                self.quantity.as_deref().map_or(Value::Null, text),
+            ),
+        ]);
+        if let Some(qty) = qty {
+            out.insert("qty", qty);
+        }
+        out.insert(
+            "ids",
+            Value::Array(self.ids.iter().map(|&i| int(i)).collect()),
+        );
+        out.insert(
+            "pharmacies",
+            Value::Array(self.pharmacies.iter().map(|p| text(p)).collect()),
+        );
+        out
+    }
+}
+
+/// A days' supply as counted: whole days, at most 400; none under 1 or no number. `_days`.
+fn days(value: Option<&Value>) -> Option<i64> {
+    let n = match value? {
+        // a whole number too large for a float is past the cap all the same
+        Value::Int(Int::Big(n)) if !n.starts_with('-') => return Some(CAP_DAYS),
+        Value::Str(s) => {
+            let s = strip(s);
+            if s.len() > 4 || !s.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            real(&Value::Int(Int::Big(s.into())))?
+        }
+        value => real(value)?,
+    };
+    if !(1.0..f64::INFINITY).contains(&n) {
+        return None;
+    }
+    // whole days, written without a fraction and read back
+    let whole: Option<i64> = n.floor().to_string().parse().ok(); // weakened: a number too large to read is over the cap
+    Some(whole.map_or(CAP_DAYS, |d| d.min(CAP_DAYS)))
+}
+
+fn agree<T: PartialEq>(a: Option<&T>, b: Option<&T>) -> bool {
+    a.is_none() || b.is_none() || a == b
 }
 
 /// The fills a count goes by, oldest first: none void, after `today`, or of a day there isn't; one within 3 days after
 /// the one before it, whose days' supply and quantity each agree with it or one is missing, is that fill. Two strengths
 /// the same day with one days' supply are one too, with the smaller quantity. `kept_fills`, `merge_fills`.
-pub fn merge(_fills: &[Fill], _today: Date) -> Vec<Merged> {
-    Vec::new()
+pub fn merge(fills: &[Fill], today: Date) -> Vec<Merged> {
+    let mut kept: Vec<(&Fill, String, Date)> = fills
+        .iter()
+        .filter(|f| f.void.is_none())
+        .filter_map(|f| {
+            let day = date(&f.t).filter(|day| day.ordinal() <= today.ordinal())?;
+            Some((f, f.id.to_string(), day))
+        })
+        .collect();
+    kept.sort_by(|a, b| (&a.0.t, &a.1).cmp(&(&b.0.t, &b.1)));
+    let mut out: Vec<Merged> = Vec::new();
+    // the pharmacies of the last of them
+    let mut named: BTreeSet<String> = BTreeSet::new();
+    let mut before: Option<Date> = None;
+    for (f, _, day) in kept {
+        let quantity = f.quantity.clone().filter(|q| !q.is_empty());
+        let x = Merged {
+            t: f.t.clone(),
+            supply: days(f.supply.as_ref()),
+            qty: quantity.as_deref().and_then(parse_qty),
+            quantity,
+            ids: vec![f.id],
+            pharmacies: f
+                .pharmacy
+                .iter()
+                .filter(|p| !p.is_empty())
+                .cloned()
+                .collect(),
+        };
+        if let (Some(prev), Some(since)) = (out.last_mut(), before) {
+            let gap = day.ordinal() - since.ordinal();
+            let two = gap == 0
+                && prev.supply.is_some()
+                && prev.supply == x.supply
+                && !agree(prev.qty.as_ref(), x.qty.as_ref());
+            if (0..=MERGE_DAYS).contains(&gap)
+                && agree(prev.supply.as_ref(), x.supply.as_ref())
+                && (two || agree(prev.qty.as_ref(), x.qty.as_ref()))
+            {
+                if two {
+                    // the smaller quantity, none when the units differ
+                    if let (Some(a), Some(b)) = (&prev.qty, &x.qty) {
+                        if a.1 != b.1 {
+                            (prev.quantity, prev.qty) = (None, None);
+                        } else if b.0 < a.0 {
+                            (prev.quantity, prev.qty) = (x.quantity, x.qty);
+                        }
+                    }
+                } else {
+                    prev.supply = prev.supply.or(x.supply);
+                    prev.quantity = prev.quantity.take().or(x.quantity);
+                    prev.qty = prev.qty.take().or(x.qty);
+                }
+                prev.ids.extend(x.ids);
+                for p in x.pharmacies {
+                    if named.insert(p.clone()) {
+                        prev.pharmacies.push(p);
+                    }
+                }
+                continue;
+            }
+        }
+        named = x.pharmacies.iter().cloned().collect();
+        before = Some(day);
+        out.push(x);
+    }
+    out
+}
+
+/// The days basis: the day after the last one the fills cover
+struct Days<'a> {
+    end: Date,
+    fill: &'a Merged,
+    carried: i64,
+}
+
+/// `days_basis`: fills more than 400 days before the latest are left out, one without a days' supply counts the
+/// person's usual one, and an early refill carries what was left, at most its own days.
+fn days_basis<'a>(fills: &'a [Merged], usual: Option<&Value>) -> Option<Days<'a>> {
+    let usual = match usual {
+        Some(Value::Str(_)) => None,
+        usual => days(usual),
+    };
+    let first = (date(&fills.last()?.t)?.ordinal() - WINDOW).max(1);
+    let mut got: Option<Days<'a>> = None;
+    for fill in fills {
+        let (Some(day), Some(of)) = (date(&fill.t), fill.supply.or(usual)) else {
+            continue;
+        };
+        if day.ordinal() < first {
+            continue;
+        }
+        let carried = got
+            .as_ref()
+            .map_or(0, |g| (g.end.ordinal() - day.ordinal()).max(0).min(of));
+        let Some(end) = Date::from_ordinal(day.ordinal() + carried + of) else {
+            continue;
+        };
+        got = Some(Days { end, fill, carried });
+    }
+    got
 }
 
 /// The basis that isn't shown
@@ -108,9 +284,221 @@ impl std::fmt::Debug for Supply {
     }
 }
 
+fn maybe(s: Option<&str>) -> Value {
+    s.map_or(Value::Null, text)
+}
+
+impl Other {
+    fn write(&self) -> Value {
+        Value::Object(map([
+            ("basis", text(self.basis)),
+            ("end", maybe(self.end.as_deref())),
+            ("left", self.left.clone().unwrap_or(Value::Null)),
+            ("unit", maybe(self.unit.as_deref())),
+        ]))
+    }
+}
+
+impl Noted {
+    fn write(&self) -> Value {
+        Value::Object(match self {
+            Noted::DoseChanged { t, by } => map([
+                ("code", text("dose_changed")),
+                ("t", text(t)),
+                ("by", text(by)),
+            ]),
+            Noted::UnitsOther => map([("code", text("units_other"))]),
+        })
+    }
+}
+
 impl Supply {
     pub fn write(&self) -> Map {
-        Map::new()
+        let mut out = map([
+            ("key", text(&self.key)),
+            ("name", text(&self.name)),
+            ("basis", text(self.basis)),
+            ("end", maybe(self.end.as_deref())),
+            ("days_left", self.days_left.map_or(Value::Null, int)),
+            ("left", self.left.clone().unwrap_or(Value::Null)),
+            ("unit", maybe(self.unit.as_deref())),
+            (
+                "fill",
+                self.fill
+                    .as_ref()
+                    .map_or(Value::Null, |f| Value::Object(f.shown(None))),
+            ),
+            ("low", Value::Bool(self.low)),
+            ("ended", Value::Bool(self.ended)),
+            ("lead", self.lead.clone()),
+            (
+                "other",
+                self.other.as_ref().map_or(Value::Null, Other::write),
+            ),
+            (
+                "notes",
+                Value::Array(self.notes.iter().map(Noted::write).collect()),
+            ),
+            ("why_none", maybe(self.why_none)),
+            ("remind", Value::Bool(self.remind)),
+            ("off", Value::Bool(self.off)),
+        ]);
+        if let Some(carried) = self.carried {
+            out.insert("carried", int(carried));
+        }
+        if let Some(unsure) = self.waits {
+            out.insert("waits", Value::Bool(true));
+            if unsure {
+                out.insert("unsure", Value::Bool(true));
+            }
+        }
+        out
+    }
+}
+
+fn why(code: &str) -> Option<&'static str> {
+    WORDS
+        .iter()
+        .find(|(c, _)| *c == code)
+        .map(|&(_, said)| said)
+}
+
+/// The day a change's stamp falls on in `zone`
+fn stamp_day(at: i64, zone: &Zone) -> Option<Date> {
+    const DAY: i64 = 86_400;
+    // 1970-01-01's ordinal
+    let date = Date::from_ordinal(at.div_euclid(DAY).checked_add(719_163)?)?;
+    let second = at.rem_euclid(DAY);
+    let utc = DateTime {
+        date,
+        hour: u8::try_from(second / 3600).ok()?,
+        minute: u8::try_from(second / 60 % 60).ok()?,
+        second: u8::try_from(second % 60).ok()?,
+        micro: 0,
+        offset: Some(Offset(0, 0)),
+    };
+    zone.local(&utc).map(|there| there.date)
+}
+
+/// The notes for a dose change after a fill's day: the records' and the schedule's, the earliest of each. `_changed`.
+fn changed<L: Borrow<Line>>(
+    med: &Med,
+    lines: &[L],
+    after: Date,
+    today: Date,
+    zone: &Zone,
+) -> Vec<Noted> {
+    let (after, today) = (after.ordinal(), today.ordinal());
+    let since = |d: &Date| after < d.ordinal() && d.ordinal() <= today;
+    let mut notes = Vec::new();
+    let records = med
+        .changes
+        .iter()
+        .filter(|c| date(&c.t).is_some_and(|d| since(&d)));
+    if let Some(t) = records.map(|c| &c.t).min() {
+        notes.push(Noted::DoseChanged {
+            t: t.clone(),
+            by: "records",
+        });
+    }
+    let mut first: Option<Date> = None;
+    let mut seen = |d: Date| {
+        if first.is_none_or(|f| d.ordinal() < f.ordinal()) {
+            first = Some(d);
+        }
+    };
+    for line in lines.iter().map(Borrow::borrow) {
+        if let Some(from) = line.from.as_deref().and_then(date).filter(since) {
+            seen(from);
+        }
+        let until = line.until.as_deref().and_then(date).map(|d| d.ordinal());
+        if let Some(until) = until.filter(|&u| after <= u && u < today)
+            && let Some(over) = Date::from_ordinal(until + 1)
+        {
+            seen(over);
+        }
+        if let Some(d) = line
+            .changed
+            .and_then(|at| stamp_day(at, zone))
+            .filter(since)
+        {
+            seen(d);
+        }
+    }
+    if let Some(first) = first {
+        notes.push(Noted::DoseChanged {
+            t: first.isoformat(),
+            by: "schedule",
+        });
+    }
+    notes
+}
+
+/// Whether a count from the day `since` is of a strength stopped after it, or may be: none where it isn't, else
+/// whether that can't be told. `_waits`.
+fn waits<L: Borrow<Line>>(
+    med: &Med,
+    lines: &[L],
+    since: &str,
+    fill: Option<&Merged>,
+    today: Date,
+) -> Option<bool> {
+    let ended = med.ended.as_ref().map(|e| e.day.as_str())?;
+    let course = Course::of(med, &[]);
+    if ended.is_empty()
+        || ended > today.isoformat().as_str()
+        || lines.iter().any(|l| runs_on(l.borrow(), &course))
+    {
+        return None;
+    }
+    let ids: HashSet<i64> = fill.map_or(&[][..], |f| &f.ids).iter().copied().collect();
+    // each strength once, by the last of its titles
+    let (mut titles, mut seen) = (Vec::<(Strengths, &str)>::new(), HashSet::new());
+    for f in med.fills.iter().filter(|f| ids.contains(&f.id)) {
+        if !seen.insert(f.title.as_str()) {
+            continue;
+        }
+        let of = strengths(&f.title);
+        match titles.iter_mut().find(|(s, _)| *s == of) {
+            Some((_, title)) => *title = &f.title,
+            None => titles.push((of, &f.title)),
+        }
+        if titles.len() > MANY {
+            return Some(true); // no real fill: can't be told
+        }
+    }
+    if titles.iter().any(|(_, t)| strength_current(med, t, today)) {
+        return None;
+    }
+    let said: Vec<Option<bool>> = match date(since) {
+        _ if since <= ended => vec![Some(true)],
+        Some(since) => titles
+            .iter()
+            .map(|(_, t)| stopped_since(med, t, since, today))
+            .collect(),
+        None => return None,
+    };
+    if said.contains(&Some(true)) {
+        Some(false)
+    } else {
+        said.contains(&None).then_some(true)
+    }
+}
+
+/// The person's own number of days before, where it's above 0
+fn own_lead(value: Option<&Value>) -> Option<Value> {
+    match value? {
+        v @ Value::Int(Int::Small(n)) if *n > 0 => Some(v.clone()),
+        v @ Value::Int(Int::Big(n)) if !n.starts_with('-') => Some(v.clone()),
+        _ => None,
+    }
+}
+
+/// Whether `days` is at most the lead
+fn within(days: i64, lead: &Value) -> bool {
+    match lead {
+        Value::Int(Int::Small(lead)) => days <= *lead,
+        _ => true,
     }
 }
 
@@ -118,18 +506,24 @@ impl Supply {
 /// The earlier end of the days and units bases is shown; a count on or after the latest fill, whatever its end; an end
 /// beats none; a tie goes to the days basis. `count`.
 pub fn count<L: Borrow<Line>, D: Borrow<Entry>>(
-    _med: &Med,
-    _lines: &[L],
-    _doses: &[D],
-    _today: Date,
-    _own: Option<&Value>,
-    _lead: i64,
-    _zone: &Zone,
+    med: &Med,
+    lines: &[L],
+    doses: &[D],
+    today: Date,
+    own: Option<&Value>,
+    lead: i64,
+    zone: &Zone,
 ) -> Supply {
-    Supply {
-        key: String::new(),
-        name: String::new(),
-        basis: "",
+    let own = match own {
+        Some(Value::Object(own)) => Some(own),
+        _ => None,
+    };
+    let of = |key: &str| own.and_then(|own| own.get(key));
+    let lead = own_lead(of("lead")).unwrap_or_else(|| int(lead));
+    let mut out = Supply {
+        key: med.key.clone(),
+        name: med.name.clone(),
+        basis: "none",
         end: None,
         days_left: None,
         left: None,
@@ -138,14 +532,107 @@ pub fn count<L: Borrow<Line>, D: Borrow<Entry>>(
         carried: None,
         low: false,
         ended: false,
-        lead: Value::Null,
+        lead,
         other: None,
         notes: Vec::new(),
         why_none: None,
-        remind: false,
-        off: false,
+        remind: truthy(of("remind")),
+        off: truthy(of("off")),
         waits: None,
+    };
+    if out.off {
+        return out;
     }
+    let fills = merge(&med.fills, today);
+    let by_days = days_basis(&fills, of("usual_days"));
+    let by_units = units_basis(
+        &fills,
+        lines,
+        med,
+        doses,
+        today,
+        of("usual_qty"),
+        of("counts"),
+    );
+    let dd = by_days.as_ref().map(|d| Other {
+        basis: "days",
+        end: Some(d.end.isoformat()),
+        left: None,
+        unit: None,
+    });
+    // none left below nothing is said as a whole 0
+    let left = |u: &Units| u.left.map_or_else(|| int(0), Value::Float);
+    let uu = by_units.as_ref().map(|u| Other {
+        basis: if u.from.1 == Kind::Count {
+            "count"
+        } else {
+            "units"
+        },
+        end: u.end.map(|d| d.isoformat()),
+        left: Some(left(u)),
+        unit: Some(u.unit.clone()),
+    });
+    let counted = by_days
+        .as_ref()
+        .zip(by_units.as_ref())
+        .is_some_and(|(d, u)| {
+            u.from.1 == Kind::Count
+                && date(&d.fill.t).is_some_and(|t| u.from.0.ordinal() >= t.ordinal())
+        });
+    let earlier = dd
+        .as_ref()
+        .zip(uu.as_ref())
+        .is_some_and(|(d, u)| u.end.as_ref().is_some_and(|end| Some(end) < d.end.as_ref()));
+    let units_shown = dd.is_none() || counted || earlier;
+    let (shown, other) = if units_shown { (uu, dd) } else { (dd, uu) };
+    let Some(shown) = shown else {
+        out.why_none = why(if fills.is_empty() {
+            "no_fill"
+        } else {
+            "no_amount"
+        });
+        return out;
+    };
+    if let Some(u) = &by_units {
+        out.left = Some(left(u));
+        out.unit = Some(u.unit.clone());
+    }
+    // the fill the shown basis rests on, and the day it counts from
+    let (fill, since, after) = match (&by_units, &by_days) {
+        (Some(u), _) if units_shown => {
+            let from = u.from.0.isoformat();
+            let upto = |f: &&Merged| match u.from.1 {
+                Kind::Fill => f.t == from,
+                Kind::Count => f.t <= from,
+            };
+            let fill = fills.iter().rev().find(upto);
+            let after = fill.and_then(|f| date(&f.t)).unwrap_or(u.from.0);
+            (fill, from, after)
+        }
+        (_, Some(d)) => {
+            out.carried = (d.carried != 0).then_some(d.carried);
+            let after = date(&d.fill.t).unwrap_or(today);
+            (Some(d.fill), d.fill.t.clone(), after)
+        }
+        // one of the two is shown
+        _ => return out,
+    };
+    out.basis = shown.basis;
+    out.end = shown.end;
+    out.other = other;
+    out.fill = fill.cloned();
+    if let Some(end) = out.end.as_deref().and_then(date) {
+        let left = end.ordinal() - today.ordinal();
+        out.days_left = Some(left);
+        out.ended = left < -ENDED_DAYS;
+        out.low = !out.ended && within(left, &out.lead);
+    }
+    out.waits = waits(med, lines, &since, fill, today);
+    out.notes = changed(med, lines, after, today, zone);
+    if by_units.is_some_and(|u| u.other_unit) {
+        out.notes.push(Noted::UnitsOther);
+    }
+    out
 }
 
 /// What a profile's counts are made of
@@ -162,29 +649,139 @@ pub struct Profile<'a> {
 }
 
 /// The phone's doses of a watch summary as [`estimate`] reads them
-pub fn phoned(_watch: &Value, _edition: Edition, _reader: &Zone) -> Vec<PhoneDose> {
-    Vec::new()
+pub fn phoned(watch: &Value, edition: Edition, reader: &Zone) -> Vec<PhoneDose> {
+    // a server reads them on the watch's own clock, UTC where it says none
+    let theirs = match edition {
+        Edition::Phone => None,
+        Edition::Server => {
+            let named = match watch {
+                Value::Object(watch) => watch.get("tz").filter(|tz| truthy(Some(tz))),
+                _ => None,
+            };
+            match Zone::named(&named.map_or_else(|| "UTC".to_owned(), py_str)) {
+                Some(zone) => Some(zone),
+                None => return Vec::new(),
+            }
+        }
+    };
+    phone_doses(watch, Some(theirs.as_ref().unwrap_or(reader)))
 }
 
 /// The profile's days before, of its setting `meds.refillLead`
-pub fn lead_of(_settings: &Settings) -> i64 {
-    0
+pub fn lead_of(settings: &Settings) -> i64 {
+    match settings.get("meds.refillLead") {
+        Some(Value::Int(Int::Small(n))) => *n,
+        _ => LEAD,
+    }
+}
+
+/// The person's own numbers by medication, the later of two rows standing
+fn own_rows(own: &[Value]) -> HashMap<&str, &Value> {
+    let held = own.iter().filter_map(|row| match row {
+        Value::Object(held) => match held.get("med") {
+            Some(Value::Str(med)) if !med.is_empty() => Some((med.as_str(), row)),
+            _ => None,
+        },
+        _ => None,
+    });
+    held.collect()
 }
 
 /// [`count`] of each current medication, with its own lines and doses: the typed by its key, the phone's by their
 /// name. `zone`: the one a change's stamp is a day of. `estimate`.
-pub fn estimate(_of: &Profile<'_>, _today: Date, _lead: i64, _zone: &Zone) -> Vec<Supply> {
-    Vec::new()
+pub fn estimate(of: &Profile<'_>, today: Date, lead: i64, zone: &Zone) -> Vec<Supply> {
+    let mut doses: HashMap<String, Vec<Entry>> = HashMap::new();
+    for d in of.doses {
+        if let Value::Str(med) = &d.med {
+            doses.entry(med.clone()).or_default().push(d.into());
+        }
+    }
+    if !of.phone.is_empty() {
+        let mut named = PhoneMed::new(of.medications, today);
+        for d in of.phone {
+            let day = pycompat::text::first(&d.t, 10);
+            let key = named.key(&d.name, (!day.is_empty()).then_some(day));
+            doses.entry(key).or_default().push(d.into());
+        }
+    }
+    let mut lines: HashMap<&str, Vec<&Line>> = HashMap::new();
+    for line in of.lines {
+        if let Some(med) = &line.med {
+            lines.entry(med).or_default().push(line);
+        }
+    }
+    let own = own_rows(of.own);
+    let mut out: Vec<Supply> = Vec::new();
+    // two of one key, as only a damaged row makes: the later count, in the first's place
+    let mut places: HashMap<&str, usize> = HashMap::new();
+    for med in of.medications {
+        let key = med.key.as_str();
+        if key.is_empty() || !list::current(med, today) {
+            continue;
+        }
+        let counted = count(
+            med,
+            lines.get(key).map_or(&[][..], Vec::as_slice),
+            doses.get(key).map_or(&[][..], Vec::as_slice),
+            today,
+            own.get(key).copied(),
+            lead,
+            zone,
+        );
+        match places.get(key).and_then(|&i| out.get_mut(i)) {
+            Some(place) => *place = counted,
+            None => {
+                places.insert(key, out.len());
+                out.push(counted);
+            }
+        }
+    }
+    out
 }
 
 /// The day a count is in the calendar: its lead of days before its end, or `today` once those have begun; none with
 /// Remind me off, the count turned off, no end, an end before today, or a count that waits. `remind_day`.
-pub fn remind_day(_e: &Supply, _today: Date) -> Option<Date> {
-    None
+pub fn remind_day(e: &Supply, today: Date) -> Option<Date> {
+    if !e.remind || e.off || e.waits.is_some() {
+        return None;
+    }
+    let end = date(e.end.as_deref()?).filter(|end| end.ordinal() >= today.ordinal())?;
+    let lead = match &e.lead {
+        Value::Int(Int::Small(n)) if *n >= 0 => *n,
+        Value::Int(Int::Big(n)) if !n.starts_with('-') => i64::MAX,
+        _ => LEAD,
+    };
+    let before = Date::from_ordinal(end.ordinal().saturating_sub(lead));
+    Some(
+        before
+            .filter(|d| d.ordinal() > today.ordinal())
+            .unwrap_or(today),
+    )
 }
 
 /// The medications whose reminder's day is `today`, soonest end first: each `{key, name, end}`. The counts are made
 /// only when some row has Remind me on. `remind_due`.
-pub fn remind_due(_of: &Profile<'_>, _today: Date, _lead: i64, _zone: &Zone) -> Vec<Value> {
-    Vec::new()
+pub fn remind_due(of: &Profile<'_>, today: Date, lead: i64, zone: &Zone) -> Vec<Value> {
+    let asked = |row: &Value| match row {
+        Value::Object(row) => truthy(row.get("remind")) && !truthy(row.get("off")),
+        _ => false,
+    };
+    if !of.own.iter().any(asked) {
+        return Vec::new();
+    }
+    let mut due: Vec<(String, String, String)> = estimate(of, today, lead, zone)
+        .into_iter()
+        .filter(|e| remind_day(e, today).is_some_and(|d| d.ordinal() == today.ordinal()))
+        .filter_map(|e| Some((e.end?, e.key, e.name)))
+        .collect();
+    due.sort();
+    due.into_iter()
+        .map(|(end, key, name)| {
+            Value::Object(map([
+                ("key", text(&key)),
+                ("name", text(&name)),
+                ("end", text(&end)),
+            ]))
+        })
+        .collect()
 }

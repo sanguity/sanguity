@@ -58,6 +58,8 @@ pub enum Part {
 pub(crate) struct Parts {
     pub(crate) lab_ids: Vec<Value>,
     pub(crate) filed: Filed,
+    /// The records' medications and the profile's own, as the rules read them
+    pub(crate) medications: Vec<list::Med>,
     pub(crate) typed: BTreeMap<i64, i64>,
     pub(crate) joined: Vec<(String, String)>,
     pub(crate) left: usize,
@@ -94,7 +96,7 @@ impl Assembled {
 
     /// The medications as listed in the records' "medications", typed
     pub fn medications(&self) -> &[list::Med] {
-        &[]
+        &self.parts.medications
     }
 
     /// For each lab series in the records' order, what it was before units and names were changed
@@ -615,6 +617,7 @@ fn own(
     put(records, "medications", listed.collect());
     let hidden = meds.hidden.iter().map(|m| Value::Object(m.write()));
     put(records, "hiddenMeds", hidden.collect());
+    parts.medications = meds.medications;
     let family = family::assembled(records, rows, &|id| rev(Table("family_entries"), id));
     // without the person's own entries and hidings the imports' wouldn't be what is shown
     records.rest.remove("familyHistory");

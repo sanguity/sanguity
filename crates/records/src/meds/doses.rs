@@ -6,6 +6,7 @@ use pycompat::json::{Int, Value};
 use pycompat::number::{parse_float, round_to};
 use pycompat::text::{decimal, is_space, lower};
 
+pub(in crate::meds) use matching::Timetable;
 pub use matching::{
     Counts, Entry, PhoneDose, PhoneMed, ScheduleCounts, counts, matched, phone_doses,
     schedule_counts, scheduled, told,
