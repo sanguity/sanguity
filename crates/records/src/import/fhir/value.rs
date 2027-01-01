@@ -165,7 +165,7 @@ pub fn status_of(x: &Value) -> Result<String, FhirRefusal> {
 }
 
 /// Whether `s` starts as `pattern` is written, where "0" stands for any ASCII digit
-fn starts_as(s: &str, pattern: &str) -> bool {
+pub(super) fn starts_as(s: &str, pattern: &str) -> bool {
     s.len() >= pattern.len()
         && s.bytes().zip(pattern.bytes()).all(|(c, p)| match p {
             b'0' => c.is_ascii_digit(),
