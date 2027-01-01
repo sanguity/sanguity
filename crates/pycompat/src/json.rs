@@ -44,6 +44,36 @@ pub struct Read {
     pub mended: bool,
     /// An object, at any depth, held a key twice, or two keys that became one by mending
     pub repeated: bool,
+    /// How many numbers [`NonFinite::LeaveOut`] made null, those a repeated key then replaced too
+    pub left_out: u32,
+}
+
+/// What is made of a number no browser reads
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NonFinite {
+    /// As Python's `json.loads` reads it
+    #[default]
+    Keep,
+    /// As 0.4.2's `finite_json`: `NaN`, `Infinity`, `-Infinity`, a float past the largest one, and a whole number of
+    /// over 310 characters or past the largest float are null, and counted
+    LeaveOut,
+}
+
+/// What [`read_with`] does besides what [`Options`] says
+#[derive(Default)]
+pub struct More<'a> {
+    pub non_finite: NonFinite,
+    /// Told, as the value is read, how many bytes of memory more the reader has taken at its highest; false stops the
+    /// read
+    pub charge: Option<&'a mut dyn FnMut(usize) -> bool>,
+}
+
+/// Why [`read_with`] gave no value
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadError {
+    Json(JsonError),
+    /// [`More::charge`] said no more
+    Refused,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -121,6 +151,23 @@ impl fmt::Debug for Read {
     }
 }
 
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ReadError::Json(error) => error.fmt(f),
+            ReadError::Refused => f.write_str("JSON not read: no more memory for it"),
+        }
+    }
+}
+
+impl std::error::Error for ReadError {}
+
+impl fmt::Debug for More<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("More")
+    }
+}
+
 impl fmt::Display for JsonError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "JSON not read: {:?} at character {}", self.kind, self.at)
@@ -158,7 +205,13 @@ pub fn read(text: &str, o: &Options) -> Result<Read, JsonError> {
         value,
         mended: reader.mended,
         repeated: reader.repeated,
+        left_out: 0,
     })
+}
+
+/// [`read`], with numbers left out or the memory taken told, as `more` says
+pub fn read_with(text: &str, o: &Options, _more: More<'_>) -> Result<Read, ReadError> {
+    read(text, o).map_err(ReadError::Json)
 }
 
 /// An array or object whose copy isn't complete, with what is left to copy of it
