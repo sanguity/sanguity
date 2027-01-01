@@ -9,7 +9,7 @@ pub enum Limit {
     Pairs,
     /// Pages of one PDF
     Pages,
-    /// The text of one page of a PDF
+    /// The drawing of one PDF, or one text in it
     PageText,
     /// The steps of one pattern over a text
     RegexSteps,
