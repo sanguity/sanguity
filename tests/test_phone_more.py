@@ -606,6 +606,22 @@ class Allergies(Case):
                 got = self.ok("GET", f"/api/profiles/{profile(NAME, {'events': [], 'problems': [with_(name, 'Hives', 'Rash'), allergy(name, status='Resolved'), with_(name, 'Hives', status='Resolved', src='B')]})}/phone/also")
                 self.assertIn(f"{want} is also recorded as resolved by ", got["allergies_said"])
 
+    def test_the_words_noted_beside_a_name_that_says_none(self):
+        """A record of none known that's listed for the words beside it is said with them, as the emergency card and the doctor summary have it."""
+        noted = {**allergy("No known allergies"), "note": "Avoid penicillin"}
+        want = "No known allergies (noted: Avoid penicillin)"
+        self.assertEqual(self.named([noted]), ([(want, None, None)], None, [], None))
+        got = self.ok("GET", f"/api/profiles/{(pid := profile(NAME, {'events': [], 'problems': [noted]}))}/phone/also")
+        self.assertFalse(got["allergies_none"])
+        self.assertEqual([x["text"] for x in emergency.suggestions(DB, pid, UID) if x["section"] == "allergies"], [want])
+        self.assertEqual(self.named([{**noted, "status": "Resolved"}])[:2], ([], f"Recorded as resolved or inactive: “{want}”."))
+        rash = self.named([{**noted, "reactions": ["Rash"]}])[0]
+        self.assertEqual(rash, [(want + " (Rash)", None, None)])
+        self.assertEqual(self.named([{**allergy("Keine Allergien bekannt", code="716186003"), "note": "Avoid penicillin", "reactions": ["Rash"]}])[0],
+                         [("Keine Allergien bekannt (noted: Avoid penicillin) (Rash)", None, None)])
+        data = {"events": [], "problems": [noted]}
+        self.assertEqual(phone_more._problems(data, ())["line"], [f"“{want}”"])
+
     def test_none_known_as_a_condition(self):
         """Its words alone say so: it's no condition. One with more in it stays one."""
         for name in ("No Known Active Allergies", "NKDA", "No known allergies.", "NKDA (No known drug allergies)"):
