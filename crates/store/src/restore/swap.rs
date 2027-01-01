@@ -352,7 +352,7 @@ pub fn prepare<'a>(
     how: How,
     now: Now,
 ) -> Result<Prepared<'a>, RestoreError> {
-    Err(crate::error::StoreError::Constraint.into())
+    begin(lock, folder, receiver, backup, how, now, false)
 }
 
 // set by a test to stand in for today's folders on a file system of their own
@@ -368,7 +368,7 @@ pub(crate) fn prepare_over<'a>(
     backup: Checked<'a>,
     now: Now,
 ) -> Result<Prepared<'a>, RestoreError> {
-    Err(crate::error::StoreError::Constraint.into())
+    begin(lock, folder, receiver, backup, How::KeepAccess, now, true)
 }
 
 fn begin<'a>(

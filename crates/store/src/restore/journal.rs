@@ -381,19 +381,39 @@ pub(crate) fn tidied(data: &Held, receiver: Option<&Held>) -> Result<Tidied, Sto
 /// [`unfinished`], and where all that is left of a restore is tidying, that is done (`backup.unfinished`), as is what one
 /// left that was stopped before it had a note. For a start, under the lock and before the gate. `receiver` is the folder of the watch receiver's keys, where 0.4.2 leaves it data
 pub fn tidy(lock: &Lock, folder: &Folder, receiver: Option<&Path>) -> Result<Tidied, RestoreError> {
-    Err(crate::error::StoreError::Constraint.into())
+    let (_, data) = held(lock, folder)?;
+    let receiver = receivers(receiver)?;
+    Ok(tidied(&data, receiver.as_ref())?)
 }
 
 /// The folders in the data folder that hold what restores replaced, and phone data they left, by name: but for one a
 /// restore that isn't finished needs. What a stop left there is there too, and nothing here deletes them
 pub fn kept(folder: &Folder) -> Result<Vec<String>, RestoreError> {
-    Err(crate::error::StoreError::Constraint.into())
+    let data = Held::open(folder.data())?;
+    let note = match noted(&data) {
+        Unfinished::None => None,
+        Unfinished::PutBack(note) => Some(note).filter(|note| !note.done()),
+        Unfinished::Unreadable => return Ok(Vec::new()),
+    };
+    let needed = |name: &str| {
+        let note = note.as_ref();
+        note.is_some_and(|note| note.aside() == name || note.text("watch") == Some(name))
+    };
+    let mut found: Vec<String> = data
+        .entries()?
+        .into_iter()
+        .filter(|(_, kind)| *kind == Entry::Folder)
+        .filter_map(|(name, _)| name.into_string().ok())
+        .filter(|name| set_aside(name) && !needed(name))
+        .collect();
+    found.sort();
+    Ok(found)
 }
 
 /// Undoes a restore that was stopped: what it wrote goes, and what it moved is moved back, a name at a time, so that a
 /// stop in here is taken up again. Says what it did. An error leaves the note, and nothing of today's is lost
 pub fn put_back(lock: &Lock, folder: &Folder) -> Result<PutBack, RestoreError> {
-    Err(crate::error::StoreError::Constraint.into())
+    put_back_with(lock, folder, None)
 }
 
 /// [`put_back`], with the folder of the watch receiver's keys: what 0.4.2 staged there for the restore goes too, and an
@@ -403,7 +423,24 @@ pub fn put_back_with(
     folder: &Folder,
     receiver: Option<&Path>,
 ) -> Result<PutBack, RestoreError> {
-    Err(crate::error::StoreError::Constraint.into())
+    let (_, data) = held(lock, folder)?;
+    let receiver = receivers(receiver)?;
+    let Tidied { said, stayed } = tidied(&data, receiver.as_ref())?;
+    match said {
+        Unfinished::None => Ok(PutBack {
+            stayed,
+            ..PutBack::default()
+        }),
+        Unfinished::Unreadable => Err(RestoreError::Unreadable),
+        Unfinished::PutBack(mut note) => {
+            let missing = back(&data, &mut note, receiver.as_ref())?;
+            Ok(PutBack {
+                was: true,
+                missing,
+                stayed,
+            })
+        }
+    }
 }
 
 #[cfg(test)]
