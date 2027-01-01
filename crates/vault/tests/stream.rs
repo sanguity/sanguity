@@ -4,8 +4,10 @@
 mod again;
 
 use std::cell::Cell;
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, ErrorKind, Read};
+use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -17,9 +19,21 @@ use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
 use vault::seal;
 use vault::stream::{
-    CHUNK, Opener, ResealError, WHOLE_MOST, open_file, peek, plain_size, read_file, read_original,
-    reseal_file, write_file, write_stream,
+    CHUNK, Opener, ResealError, WHOLE_MOST, open_file, peek_in, plain_size, read_file,
+    read_original, reseal_file, reseal_file_in, write_file, write_stream,
 };
+
+/// The folder `path` is in, held open, and its name there
+fn held(path: &Path) -> io::Result<(fs::File, &OsStr)> {
+    let folder = path.parent().ok_or(ErrorKind::InvalidInput)?;
+    let name = path.file_name().ok_or(ErrorKind::InvalidInput)?;
+    Ok((fs::File::open(folder)?, name))
+}
+
+fn peek(path: &Path) -> io::Result<Option<(Vec<u8>, fs::Metadata)>> {
+    let (folder, name) = held(path)?;
+    peek_in(folder.as_fd(), name, &|_| false)
+}
 
 /// Sealed again, the new file put in place as it is asked for
 fn resealed(path: &Path, ring: &Keyring, most: u64) -> Result<(), ResealError> {
@@ -1320,4 +1334,39 @@ fn peek_gives_the_start_of_an_ordinary_file_alone() {
     assert!(peek(&folder.0).unwrap().is_none());
     let gone = peek(&folder.0.join("none")).map(drop);
     assert_eq!(gone.unwrap_err().kind(), ErrorKind::NotFound);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_name_in_a_folder_held_open_is_read_and_sealed_again_there() {
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let (at, moved) = (folder.0.join("at"), folder.0.join("moved"));
+    fs::create_dir(&at).unwrap();
+    let old = Keyring::handed_over(vec![older()]).unwrap();
+    write_file(&at.join("made-up"), &old, b"made-up").unwrap();
+    std::os::unix::fs::symlink("made-up", at.join("link")).unwrap();
+    let held = fs::File::open(&at).unwrap();
+    // another folder in its place, which is not met
+    fs::rename(&at, &moved).unwrap();
+    fs::create_dir(&at).unwrap();
+    let peek = |name: &str, own: bool| peek_in(held.as_fd(), name.as_ref(), &|_| own).unwrap();
+    let (start, found) = peek("made-up", false).unwrap();
+    assert_eq!((&start[..4], found.len()), (&b"SGE1"[..], 43));
+    assert!(peek("link", false).is_none());
+    // one the caller says is its own counts as no ordinary file
+    assert!(peek("made-up", true).is_none());
+    let reseal = |own: bool| -> Result<(), ResealError> {
+        let name = "made-up".as_ref();
+        reseal_file_in(held.as_fd(), name, &ring, MOST, false, &|_| own, |swap| {
+            swap()
+        })
+    };
+    let not_a_file = ResealError::Reading(VaultError::NotAFile);
+    assert_eq!(reseal(true), Err(not_a_file));
+    assert_eq!(reseal(false), Ok(()));
+    let now = fs::read(moved.join("made-up")).unwrap();
+    assert!(!seal::needs_resealing(&ring, &now));
+    assert_eq!(fs::read_dir(&at).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(&moved).unwrap().count(), 2);
 }
