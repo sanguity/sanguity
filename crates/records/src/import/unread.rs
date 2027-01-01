@@ -19,7 +19,7 @@ pub enum How {
 pub const SAID_UNREAD: usize = 5;
 
 /// 1001 as "1,001"
-fn grouped(n: usize) -> String {
+pub(in crate::import) fn grouped(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (at, c) in digits.chars().enumerate() {
