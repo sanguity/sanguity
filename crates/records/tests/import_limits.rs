@@ -4,14 +4,17 @@ use records::Edition;
 use records::import::limits::{DAY_BYTES, SERIES_BYTES};
 use records::import::{Budget, Limits, RESULT_BYTES, Refusal, Stop};
 
-const SMALL: Limits = Limits {
-    file_bytes: 1,
-    cells: 10,
-    rows: 3,
-    held_bytes: 100,
-    answer_bytes: 20,
-    total_bytes: 1000,
-};
+fn small() -> Limits {
+    Limits {
+        file_bytes: 1,
+        cells: 10,
+        rows: 3,
+        held_bytes: 100,
+        answer_bytes: 20,
+        total_bytes: 1000,
+        ..Limits::default()
+    }
+}
 
 fn over() -> Result<(), Stop> {
     Err(Stop::Refused(Refusal::OverLimit))
@@ -19,7 +22,7 @@ fn over() -> Result<(), Stop> {
 
 #[test]
 fn one_over_each_limit_stops_and_the_limit_itself_doesnt() {
-    let mut b = Budget::new(SMALL);
+    let mut b = Budget::new(small());
     assert_eq!(b.cells(4), Ok(()));
     assert_eq!(b.cells(6), Ok(()));
     assert_eq!(b.cells(1), over());
@@ -35,12 +38,12 @@ fn one_over_each_limit_stops_and_the_limit_itself_doesnt() {
     assert_eq!(b.answer(20), Ok(()));
     assert_eq!(b.answer(1), over());
 
-    assert_eq!(Budget::new(SMALL).cells(usize::MAX), over());
+    assert_eq!(Budget::new(small()).cells(usize::MAX), over());
 }
 
 #[test]
 fn release_gives_back_what_was_held() {
-    let mut b = Budget::new(SMALL);
+    let mut b = Budget::new(small());
     assert_eq!(b.hold(60), Ok(()));
     b.release(60);
     assert_eq!(b.hold(100), Ok(()));
@@ -54,7 +57,7 @@ fn release_gives_back_what_was_held() {
 #[test]
 #[should_panic(expected = "released more than is held")] // weakened: the stop is what this new test asks for
 fn a_release_of_more_than_is_held_shows_in_a_debug_build() {
-    let mut b = Budget::new(SMALL);
+    let mut b = Budget::new(small());
     assert_eq!(b.hold(60), Ok(()));
     b.release(60);
     b.release(1);
@@ -64,7 +67,7 @@ fn a_release_of_more_than_is_held_shows_in_a_debug_build() {
 #[cfg(not(debug_assertions))]
 #[test]
 fn release_gives_back_no_more_than_was_held() {
-    let mut b = Budget::new(SMALL);
+    let mut b = Budget::new(small());
     assert_eq!(b.hold(60), Ok(()));
     b.release(1000);
     assert_eq!(b.hold(100), Ok(()));
@@ -78,7 +81,7 @@ fn what_is_held_and_the_answer_have_one_limit_together() {
     let limits = Limits {
         answer_bytes: 100,
         total_bytes: 100,
-        ..SMALL
+        ..small()
     };
     let mut b = Budget::new(limits);
     assert_eq!(b.hold(60), Ok(()));
@@ -89,7 +92,7 @@ fn what_is_held_and_the_answer_have_one_limit_together() {
 
 #[test]
 fn cells_are_a_files_worth_for_each_file_and_twenty_files_worth_for_an_upload() {
-    let mut b = Budget::new(SMALL);
+    let mut b = Budget::new(small());
     for _ in 0..20 {
         b.next_file();
         assert_eq!(b.cells(10), Ok(()));

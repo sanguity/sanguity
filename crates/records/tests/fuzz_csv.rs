@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use proptest::prelude::*;
+use pycompat::date::{Date, DateTime, Offset};
 use records::Edition;
 use records::import::csv::IMPORTER;
 use records::import::{Ask, Budget, Files, Limits, Open};
@@ -13,6 +14,20 @@ use records::labs::number::{DecimalComma, number_text};
 
 #[path = "../../fuzz/src/csv_import.rs"]
 mod target;
+
+/// The time the reads here are made
+const NOW: DateTime = DateTime {
+    date: Date {
+        year: 2026,
+        month: 3,
+        day: 1,
+    },
+    hour: 12,
+    minute: 0,
+    second: 0,
+    micro: 0,
+    offset: Some(Offset(3600, 0)),
+};
 
 const PIECES: [&str; 24] = [
     "Date",
@@ -46,16 +61,16 @@ fn read_within(rows: usize, limits: Limits) -> bool {
     let text: String = std::iter::once("Date,Test,Value\n".to_owned())
         .chain((0..rows).map(|i| format!("2025-01-02,t{i},4\n")))
         .collect();
-    assert!(u64::try_from(text.len()).is_ok_and(|n| n <= target::LIMITS.file_bytes));
+    assert!(u64::try_from(text.len()).is_ok_and(|n| n <= target::limits().file_bytes));
     let file: Arc<dyn Open> = Arc::new(target::Held(text.into_bytes()));
     let files = Files::new(vec![("a.csv".to_owned(), file)]);
-    let ask = Ask::new(Edition::Server);
+    let ask = Ask::new(Edition::Server, NOW);
     (IMPORTER.parse)(&files, &ask, &mut Budget::new(limits)).is_ok()
 }
 
 #[test]
 fn the_targets_answer_limit_and_total_limit_are_both_reached() {
-    let target = target::LIMITS;
+    let target = target::limits();
     let rows = 1..=usize::try_from(target.rows).unwrap();
     let answer_alone = Limits {
         total_bytes: u64::MAX,

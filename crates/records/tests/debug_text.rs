@@ -117,6 +117,7 @@ fn a_result_and_the_data_built_of_it_show_no_cell() {
         ],
         dates: vec![(text(), vec![question()])],
         took: vec![text()],
+        ..Read::default()
     };
     shows_nothing("Read", format!("{read:?} {read:#?}"));
     let value = Data::Value(Value::Str(text()));
