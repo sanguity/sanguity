@@ -1159,6 +1159,142 @@ class Withdrawn(OneFile):
             self.parse(obs("a", status="entered-in-error"))
 
 
+PATIENT = {"resourceType": "Patient", "id": "p"}
+
+
+class NotHappened(OneFile):
+    """What a record says didn't happen, was ruled out, was entered by mistake or is over."""
+
+    def events(self, k, *resources):
+        return sorted(e["title"] for e in self.parse(PATIENT, *resources)["data"]["events"] if e["k"] == k)
+
+    def listed(self, *resources):
+        return {p.get("substance") or p["name"]: p["status"] for p in self.parse(PATIENT, obs("kept"), *resources)["data"].get("problems") or []}
+
+    def test_a_vaccine_not_given_and_a_procedure_not_done_are_left_out_and_named_as_taken_back(self):
+        imm = lambda i, **k: {"resourceType": "Immunization", "id": i, "date": "2024-01-02", "occurrenceDateTime": "2024-01-02",   # noqa: E731
+                              "vaccineCode": {"text": f"Vaccine {i}"}, **k}
+        proc = lambda i, **k: {"resourceType": "Procedure", "id": i, "performedDateTime": "2024-01-02", "code": {"text": f"Procedure {i}"}, **k}   # noqa: E731
+        rows = (imm("a"), imm("b", wasNotGiven=True), imm("c", notGiven=True), imm("d", status="not-done"), imm("e", wasNotGiven=False, notGiven=False),
+                proc("f"), proc("g", notPerformed=True), proc("h", notDone=True), proc("i", status="not-done"), proc("j", notDone=False))
+        out = self.parse(PATIENT, *rows)
+        self.assertEqual(sorted(e["title"].split()[-1] for e in out["data"]["events"]), ["a", "e", "f", "j"])
+        self.assertEqual(sorted(x["key"].split("/")[-1] for x in out["withdrawn"]), ["b", "c", "d", "g", "h", "i"])
+
+    def test_a_medicine_not_taken_or_not_to_be_taken_is_left_out_and_named_as_taken_back(self):
+        med = lambda rt, i, **k: {"resourceType": rt, "id": i, "status": "active", "dateAsserted": "2024-01-02", "authoredOn": "2024-01-02",   # noqa: E731
+                                  "dateWritten": "2024-01-02", "medicationCodeableConcept": {"text": f"Medicine {i}"}, **k}
+        rows = (med("MedicationStatement", "a"), med("MedicationStatement", "b", wasNotTaken=True), med("MedicationStatement", "c", taken="n"),
+                med("MedicationStatement", "d", taken="y", wasNotTaken=False), med("MedicationStatement", "e", taken="unk"),
+                med("MedicationRequest", "f", doNotPerform=True), med("MedicationRequest", "g", doNotPerform=False),
+                med("MedicationOrder", "h", doNotPerform=True))
+        out = self.parse(PATIENT, *rows)
+        self.assertEqual(sorted(e["title"].split()[-1] for e in out["data"]["events"]), ["a", "d", "e", "g"])
+        self.assertEqual(sorted(x["key"].split("/")[-1] for x in out["withdrawn"]), ["b", "c", "f", "h"])
+
+    def test_a_proposed_or_planned_request_isnt_a_prescribed_medicine_but_a_reported_one_is(self):
+        med = lambda i, intent, **k: {"resourceType": "MedicationRequest", "id": i, "status": "active", "intent": intent,   # noqa: E731
+                                      "authoredOn": "2024-01-02", "medicationCodeableConcept": {"text": i}, **k}
+        self.assertEqual(self.events("med", med("proposed", "proposal"), med("planned", "plan"), med("proposed and reported", "proposal", reportedBoolean=True),
+                                     med("order", "order"), med("original", "original-order"), med("none", ""), med("reported", "plan", reportedBoolean=True),
+                                     med("reported by", "plan", reportedReference={"display": "The patient"}), med("not reported", "plan", reportedBoolean=False)),
+                         ["none", "order", "original", "reported", "reported by"])
+
+    def test_the_codes_of_a_verification_status_decide_before_any_words(self):
+        said = lambda code, **k: {"coding": [{"code": code, **k}]}   # noqa: E731
+        forms = {"display": said("refuted", display="Widerlegt"), "text": {**said("refuted"), "text": "Disproved"},
+                 "an error with a display": said("entered-in-error", display="Error"), "a second coding": {"coding": [{"code": "x9", "display": "Local"}, {"code": "refuted"}]},
+                 "a plain string": "refuted", "a plain error": "entered-in-error", "underscores": said("entered_in_error")}
+        for name, vs in forms.items():
+            for kind, rt in (("allergy", "AllergyIntolerance"), ("condition", "Condition")):
+                with self.subTest(name=name, kind=kind):
+                    self.assertEqual(self.listed({"resourceType": rt, "id": "a", "code": {"text": "Thing"}, "verificationStatus": vs}), {})
+        for vs in (said("confirmed", display="Refuted"), {**said("unconfirmed"), "text": "Entered in error"},
+                   {"coding": [{"code": "confirmed"}, {"code": "refuted"}]}):
+            with self.subTest(kept=vs):
+                self.assertEqual(len(self.listed({"resourceType": "AllergyIntolerance", "id": "a", "code": {"text": "Thing"}, "verificationStatus": vs})), 1)
+        for vs in ({"text": "Refuted"}, {"coding": [{"code": "7", "display": "Entered in Error"}]}):   # (words, where no code says)
+            with self.subTest(words=vs):
+                self.assertEqual(self.listed({"resourceType": "AllergyIntolerance", "id": "a", "code": {"text": "Thing"}, "verificationStatus": vs}), {})
+
+    def test_an_error_said_by_code_is_named_as_taken_back(self):
+        vs = {"coding": [{"code": "entered-in-error", "display": "Error"}]}
+        out = self.parse(PATIENT, obs("kept"), {"resourceType": "Condition", "id": "c", "code": {"text": "Asthma"}, "verificationStatus": vs})
+        self.assertEqual([x["key"].split("/")[-1] for x in out.get("withdrawn") or []], ["c"])
+
+    def test_the_codes_of_a_clinical_status_decide_before_any_words(self):
+        for code in ("active", "recurrence", "relapse", "inactive", "remission", "resolved"):
+            for rt in ("AllergyIntolerance", "Condition"):
+                for cs in (code, {"coding": [{"code": code, "display": "Eigene Worte"}], "text": "Other words"}):
+                    with self.subTest(code=code, rt=rt, cs=cs):
+                        self.assertEqual(self.listed({"resourceType": rt, "id": "a", "code": {"text": "Thing"}, "clinicalStatus": cs}), {"Thing": code.capitalize()})
+        row = {"resourceType": "Condition", "id": "a", "code": {"text": "Thing"}}
+        self.assertEqual(self.listed({**row, "clinicalStatus": {"coding": [{"code": "7", "display": "Resolved"}]}}), {"Thing": "Resolved"})
+        self.assertEqual(self.listed({**row, "clinicalStatus": {"coding": [{"code": "active"}, {"code": "resolved"}], "text": "Active"}}), {"Thing": "Active"})
+
+    def test_a_condition_that_has_abated_is_resolved_where_no_status_is_given(self):
+        row = {"resourceType": "Condition", "id": "a", "code": {"text": "Thing"}}
+        over = ({"abatementDateTime": "2020-05-01"}, {"abatementDateTime": "2020"}, {"abatementAge": {"value": 12, "unit": "a"}},
+                {"abatementQuantity": {"value": 12, "unit": "a"}}, {"abatementPeriod": {"start": "2019-01-01", "end": "2020-01-01"}},
+                {"abatementRange": {"low": {"value": 10}}}, {"abatementBoolean": True},
+                *({"abatementString": w} for w in ("Resolved", "It ended", "abated", "Healed in childhood", "Cured", "Gone", "2019", "In the summer of 2019", "2020-05-01")))
+        not_over = ({}, {"abatementBoolean": False}, {"abatementDateTime": "2999-01-01"}, {"abatementPeriod": {"start": "2020-01-01", "end": "2999-01-01"}},
+                    {"abatementPeriod": {"start": "2019-01-01"}}, {"abatementDateTime": "someday"},
+                    *({"abatementString": w} for w in ("Not resolved", "Ongoing", "Unresolved", "Around age 10", "childhood", "Since 2019", "Resolved but recurring",
+                                                       "Never healed", "Not yet gone", "Still there, 2019", "Possibly resolved", "2999")))
+        for said, status in (*((s, "Resolved") for s in over), *((s, "") for s in not_over)):
+            with self.subTest(said=said):
+                self.assertEqual(self.listed({**row, **said}), {"Thing": status})
+        self.assertEqual(self.listed({**row, "abatementBoolean": True, "clinicalStatus": "active"}), {"Thing": "Active"})
+
+    def test_a_plan_the_patient_has_a_part_in_or_a_pharmacy_filled_is_a_medicine(self):
+        med = lambda i, intent="plan", **k: {"resourceType": "MedicationRequest", "id": i, "status": "active", "intent": intent,   # noqa: E731
+                                             "authoredOn": "2024-01-02", "medicationCodeableConcept": {"text": i}, **k}
+        fill = lambda i, of, **k: {"resourceType": "MedicationDispense", "id": i, "status": "completed", "whenHandedOver": "2024-01-03",   # noqa: E731
+                                   "medicationCodeableConcept": {"text": "Filled"}, "authorizingPrescription": [{"reference": f"MedicationRequest/{of}"}], **k}
+        carer = {"resourceType": "RelatedPerson", "id": "r"}
+        out = self.parse(PATIENT, carer, med("as text", reportedBoolean="true"), med("by the patient", requester={"reference": "Patient/p"}),
+                         med("by a carer", requester={"reference": "RelatedPerson/r"}), med("typed", requester={"type": "Patient", "display": "Me"}),
+                         med("contained", requester={"reference": "#me"}, contained=[{"resourceType": "Patient", "id": "me"}]),
+                         med("as STU3 says it", requester={"agent": {"reference": "Patient/p"}}), med("filled"), fill("d", "filled"),
+                         med("by a doctor", requester={"reference": "Practitioner/x"}), med("plain"), med("offered", "proposal", requester={"reference": "Patient/p"}))
+        self.assertEqual(sorted(e["title"] for e in out["data"]["events"] if e["k"] == "med"),
+                         ["as STU3 says it", "as text", "by a carer", "by the patient", "contained", "filled", "typed"])
+        self.assertEqual([w for w in out["warnings"] if "plan" in w], ["Left out 3 medications the records only propose or plan."])
+        out = self.parse(PATIENT, med("plain"), med("order", "order"))
+        self.assertEqual([w for w in out["warnings"] if "plan" in w], ["Left out 1 medication the records only propose or plan."])
+        self.assertEqual([w for w in self.parse(PATIENT, med("order", "order"))["warnings"] if "plan" in w], [])
+
+    def test_codes_that_disagree_keep_the_record_in_any_order(self):
+        row = {"resourceType": "AllergyIntolerance", "id": "a", "code": {"text": "Thing"}}
+        both = lambda *c: {"coding": [{"code": x} for x in c]}   # noqa: E731
+        for codes in (("confirmed", "refuted"), ("refuted", "confirmed"), ("entered-in-error", "unconfirmed")):
+            with self.subTest(verification=codes):
+                self.assertEqual(list(self.listed({**row, "verificationStatus": {**both(*codes), "text": "Refuted"}})), ["Thing"])
+                self.assertEqual(list(self.listed({**row, "verificationStatus": both(*codes)})), ["Thing"])
+        for codes, status in ((("resolved", "active"), "Active"), (("active", "resolved"), "Active"), (("inactive", "relapse"), "Relapse")):
+            with self.subTest(clinical=codes):
+                self.assertEqual(self.listed({**row, "clinicalStatus": both(*codes)}), {"Thing": status})
+
+    def test_codings_that_arent_codings_are_skipped(self):
+        for coding in ({"code": "refuted"}, ["refuted", 7, None, ["x"]], "refuted", 7):
+            for field in ("verificationStatus", "clinicalStatus", "code"):
+                with self.subTest(coding=coding, field=field):
+                    row = {"resourceType": "Condition", "id": "a", "code": {"text": "Thing"}}
+                    row[field] = {**row.get(field, {}), "coding": coding}
+                    self.assertEqual(list(self.listed(row)), ["Thing"])
+        self.assertEqual(self.listed({"resourceType": "Condition", "id": "a", "code": {"text": "Thing"},
+                                      "verificationStatus": {"coding": [7, {"code": "refuted"}]}}), {})
+
+    def test_a_visit_doesnt_name_a_diagnosis_that_was_ruled_out(self):
+        cond = lambda i, vs: {"resourceType": "Condition", "id": i, "code": {"text": i}, "verificationStatus": {"coding": [{"code": vs}]}}   # noqa: E731
+        visit = {"resourceType": "Encounter", "id": "e", "status": "finished", "period": {"start": "2024-03-01T10:00:00Z"},
+                 "diagnosis": [{"condition": {"reference": f"Condition/{i}", "display": f"{i} as named"}} for i in ("ruledout", "mistake", "kept")]}
+        out = self.parse(PATIENT, cond("ruledout", "refuted"), cond("mistake", "entered-in-error"), cond("kept", "confirmed"), visit)
+        (e,) = by_kind(out["data"], "visit")
+        self.assertEqual(out["data"]["details"][e["id"]]["dx"], "kept")
+
+
 class Said(OneFile):
     def comments(self, out):
         return [c for e in by_kind(out["data"], "labitem") for c in out["data"]["details"][e["id"]]["comments"]]

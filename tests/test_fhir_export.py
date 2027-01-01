@@ -674,6 +674,19 @@ class FhirExport(unittest.TestCase):
                 json.dump({"resourceType": "Bundle", "type": "collection", "entry": [{"resource": resource}]}, f)
             return fhir.parse({"b.json": path})["data"]
 
+    def test_a_record_ruled_out_or_entered_by_mistake_goes_out_saying_so(self):
+        """Its verification status says it, no clinical status beside it, and loading it back leaves it out."""
+        for status, code in (("Refuted", "refuted"), ("Refuted by test", "refuted"), ("Entered in error", "entered-in-error"), ("entered_in_error", "entered-in-error")):
+            for kind, system in (("Allergy", "allergyintolerance-verification"), ("Diagnosis", "condition-ver-status")):
+                with self.subTest(status=status, kind=kind):
+                    (r,) = self.allergy_resources({"problems": [{"type": kind, "name": "Penicillin", "substance": "Penicillin", "status": status, "key": "f:a"}]})
+                    self.assertEqual(r["verificationStatus"], {"coding": [{"system": f"http://terminology.hl7.org/CodeSystem/{system}", "code": code}], "text": status})
+                    self.assertNotIn("clinicalStatus", r)
+                    with self.assertRaisesRegex(ValueError, "no records"):
+                        self.load_back(r)
+        (r,) = self.allergy_resources({"problems": [{"type": "Diagnosis", "name": "Gout", "status": "Active", "key": "f:a"}]})
+        self.assertNotIn("verificationStatus", r)
+
     def test_the_pages_data_says_which_records_say_none_is_known(self):   # #2140
         """Worked out as the page loads them, whatever a file says of it; the records as stored don't have it."""
         pid = profiles.create_profile(self.db, "None known (fictional)", owner_id=self.uids["robin"])

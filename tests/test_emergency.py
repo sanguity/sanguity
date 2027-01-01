@@ -849,6 +849,28 @@ class Problems(unittest.TestCase):
             line = next(x for x in js.splitlines() if x.startswith("const ovNoneKnown = "))
             self.assertEqual(page_js(f"{json.dumps([*rows, peanut])}.map(ovNoneKnown)", [], line.replace("const ", "var ", 1)), [True, True, True, False])
 
+    def test_a_status_ruled_out_or_entered_by_mistake_however_it_is_joined(self):
+        """A stored "refuted" or "entered in error", however its words are joined and also with more words after it, is neither an
+        allergy nor a condition; "Not refuted" and other words are."""
+        wrong = ("refuted", "Refuted by test", "RefutedByTest", "Refuted (disorder)", "entered-in-error", "entered_in_error", "Entered in error",
+                 "EnteredInError", "enteredinerror", "ENTERED-IN-ERROR", "Entered in error by the clinic", "Refuted (inactive)")
+        kept = ("Not refuted", "not entered in error", "Active", "Unrefuted", "Refutedness", "", "Refuted, then confirmed", "Refuted - active again",
+                "Refuted? No longer", "entered_in_error_not", "Entered in error; confirmed since")
+        for status in (*wrong, *kept):
+            with self.subTest(status):
+                a = {**ALLERGY, "name": "Allergy: Peanut", "substance": "Peanut", "status": status}
+                c = {"type": "Diagnosis", "name": "Asthma", "status": status}
+                want = 0 if status in wrong else 1
+                self.assertEqual(len(problems.allergies({"problems": [a]})[0]), want)
+                self.assertEqual(len(problems.conditions({"problems": [c]})), want)
+                self.assertEqual(problems.has_allergy({"problems": [a]}), bool(want))
+        if shutil.which("node") or os.environ.get("CI"):
+            from pagejs import page_js
+            js = open(os.path.join(ROOT, "www", "js", "util-app.js"), encoding="utf-8").read()
+            line = next(x for x in js.splitlines() if x.startswith("const wrongStatus = "))
+            self.assertEqual(page_js(f"{json.dumps([*wrong, *kept])}.map(wrongStatus)", [], line.replace("const ", "var ", 1)),
+                             [True] * len(wrong) + [False] * len(kept))
+
     def test_none_known_one_line_for_each_kind(self):
         """The general ones are one line with all their sources; no known food (drug, ...) allergies each its own, with its own."""
         rec = lambda words, src, **k: {**ALLERGY, "name": f"Allergy: {words}", "substance": words, "src": src, **k}   # noqa: E731

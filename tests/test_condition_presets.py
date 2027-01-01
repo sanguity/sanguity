@@ -122,6 +122,12 @@ class Definitions(unittest.TestCase):
             self.assertFalse(advice.search(text), f"{c['id']}: no advice")
         self.assertIn("never a dose", DOC["_about"])
 
+    def test_a_condition_ruled_out_however_its_status_is_joined_suggests_nothing(self):
+        for status in ("Refuted by test", "EnteredInError", "entered_in_error"):
+            with self.subTest(status):
+                self.assertEqual(presets.suggestions(DOC, [{"name": "Gout", "type": "Diagnosis", "status": status}]), [])
+        self.assertEqual([x["id"] for x in presets.suggestions(DOC, [{"name": "Gout", "type": "Diagnosis", "status": "Not refuted"}])], ["gout"])
+
     def test_suggestions_for_the_fuller_list(self):
         """Look-alike problems don't suggest the wrong preset (the "except" words, #187)."""
         def ids(name, **kw):
