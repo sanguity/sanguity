@@ -1,40 +1,73 @@
 //! Amounts of money as the Costs rows hold them, and their sums as Python gives them
 
 use pycompat::json::{Int, Value};
+use pycompat::number::round_to;
+
+use crate::import::claims::amount::too_much;
+
+/// The number a value is; none for true and false
+fn number(value: &Value) -> Option<f64> {
+    match value {
+        Value::Int(n) => Some(n.to_f64().unwrap_or(f64::INFINITY)),
+        Value::Float(x) | Value::Decimal(x, _) => Some(*x),
+        _ => None,
+    }
+}
 
 /// The amount a stored value is, rounded to cents (`oop._money`): 0.0 for what is no number, for true and false, and
 /// for a number that isn't finite or is past the largest amount a record holds
 pub fn of(value: Option<&Value>) -> f64 {
-    let _ = value;
-    0.0
+    match value.and_then(number) {
+        Some(x) if x.is_finite() && !too_much(x) => round_to(x, 2),
+        _ => 0.0,
+    }
 }
 
 /// Whether a value is a number no sum can take: not finite, or past the largest amount a record holds
 pub fn past(value: &Value) -> bool {
-    let _ = value;
-    false
+    number(value).is_some_and(|x| !x.is_finite() || too_much(x))
 }
 
 /// A sum of money in whole cents (`oop._cents`). Sums of amounts a record holds are far inside an i64.
 pub fn whole(amount: f64) -> i64 {
-    let _ = amount;
-    0
+    let cents = (amount * 100.0).round_ties_even();
+    // what an i64 writes reads back as the whole number, and one past it saturates
+    format!("{cents:.0}")
+        .parse()
+        .unwrap_or(if cents < 0.0 { i64::MIN } else { i64::MAX })
 }
 
 /// [`whole`] of a stored value's amount; none where the value is no amount
 pub fn cents(value: &Value) -> Option<i64> {
-    let _ = value;
-    None
+    let x = number(value).filter(|x| x.is_finite() && !too_much(*x))?;
+    Some(whole(round_to(x, 2)))
 }
 
 /// A sum as Python 3.12's `sum` adds floats: what each addition loses is added at the end
 pub fn sum(values: impl IntoIterator<Item = f64>) -> f64 {
-    let _ = values;
-    0.0
+    let (mut total, mut lost) = (0.0_f64, 0.0_f64);
+    for x in values {
+        let next = total + x;
+        lost += if total.abs() >= x.abs() {
+            (total - next) + x
+        } else {
+            (x - next) + total
+        };
+        total = next;
+    }
+    if lost != 0.0 && lost.is_finite() {
+        total + lost
+    } else {
+        total
+    }
 }
 
 /// `round(sum(values), 2)`: the whole number 0 where there is nothing to add
 pub fn total(values: impl IntoIterator<Item = f64>) -> Value {
-    let _ = values;
-    Value::Int(Int::Small(0))
+    let mut values = values.into_iter().peekable();
+    if values.peek().is_none() {
+        Value::Int(Int::Small(0))
+    } else {
+        Value::Float(round_to(sum(values), 2))
+    }
 }
