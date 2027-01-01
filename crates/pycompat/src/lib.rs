@@ -17,7 +17,3 @@ mod unicode_tables;
 pub mod zone;
 
 pub use float::float_repr;
-
-// what zones and decimals are built on, named here so that it is built on every target before they use it
-use jiff as _;
-use num_bigint as _;
