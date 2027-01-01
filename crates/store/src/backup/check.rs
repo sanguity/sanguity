@@ -18,14 +18,16 @@ use crate::backup::create::is_sealed;
 use crate::backup::manifest;
 use crate::backup::names::{CHECKING, DATABASE, MANIFEST, WATCH, is_slot};
 use crate::backup::read::{Checked, hashed, walk, whole};
-use crate::backup::{BackupError, Lacks, Shortfall, Shown};
+use crate::backup::{BackupError, Lacks, Now, Shortfall, Shown};
 use crate::error::{Refusal, StoreError};
 use crate::files::{self, Folder, Held, Work, reached};
 use crate::gate;
 use crate::lock::{self, Holder};
 use crate::open::{self, Theirs};
+use crate::reseal::Keys;
 use crate::restore::RestoreError;
-use crate::restore::swap::{Keys, no_start};
+use crate::restore::access::{self, Ready, Today};
+use crate::restore::swap::no_start;
 use crate::schema::{self, VERSION};
 
 /// A kind of name in the database that is never made so
@@ -346,7 +348,8 @@ pub(crate) fn intact(db: &Connection) -> Result<bool, StoreError> {
 /// The unpacked database, checked. What is wrong that leaves nothing more to be asked is the error
 fn database(
     checked: &Checked<'_>,
-    path: &Path,
+    work: &Work<'_>,
+    name: &str,
     folder: &Folder,
     report: &mut Report,
 ) -> Result<(), Problem> {
@@ -355,7 +358,7 @@ fn database(
         _ => Problem::DatabaseUnreadable,
     };
     let ring = checked.keys;
-    let db = open::of_a_backup(path, checked.limits.time).map_err(unreadable)?;
+    let db = open::of_a_backup(&work.path(name), checked.limits.time).map_err(unreadable)?;
     let version: i64 = db
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .map_err(|error| unreadable(error.into()))?;
@@ -436,14 +439,19 @@ fn database(
             .push(Problem::Lacks(manifest::lacks(&missing)));
     }
     if report.problems.is_empty() {
-        no_restore(&db, checked, folder)?;
+        no_restore(&db, checked, folder, work)?;
     }
     Ok(())
 }
 
 /// What else a restore of the backup would refuse, asked as it does: a check passes none that is then refused. `db` is a
 /// copy that is thrown away, and is written to
-fn no_restore(db: &Connection, checked: &Checked<'_>, folder: &Folder) -> Result<(), Problem> {
+fn no_restore(
+    db: &Connection,
+    checked: &Checked<'_>,
+    folder: &Folder,
+    work: &Work<'_>,
+) -> Result<(), Problem> {
     let mut keys = Keys::new(checked.keys);
     let most = schema::MOST_BROUGHT;
     no_start(db, checked, folder, &mut keys, most).map_err(|error| match error {
@@ -459,7 +467,39 @@ fn no_restore(db: &Connection, checked: &Checked<'_>, folder: &Folder) -> Result
             StoreError::TookTooLong => Problem::DatabaseTooSlow,
             StoreError::Constraint => Problem::DatabaseDamaged,
             _ => Problem::DatabaseUnreadable,
-        })
+        })?;
+    // where nothing of today's accounts is kept, the backup's are the ones that have to be read
+    let fit = access::flags_fit(db).map_err(|_| Problem::DatabaseUnreadable)?;
+    if !fit && !keeps_todays(db, checked, folder, work) {
+        return Err(Problem::Flags);
+    }
+    Ok(())
+}
+
+/// Whether a restore into the data folder would keep today's accounts, asked of a copy of its database as a restore asks
+/// it. False where that can't be told
+fn keeps_todays(db: &Connection, checked: &Checked<'_>, folder: &Folder, work: &Work<'_>) -> bool {
+    let asked = || -> Result<bool, StoreError> {
+        let data = fs::canonicalize(folder.data())?;
+        let from = data.join(DATABASE);
+        let length = fs::symlink_metadata(&from)?.len();
+        let wal = data.join(format!("{DATABASE}-wal"));
+        let waits = fs::symlink_metadata(wal).is_ok_and(|found| found.len() > 0);
+        let name = format!("today-{}.db", files::unguessable()?);
+        drop(work.held.new_file(&name)?);
+        let to = work.path(&name);
+        let time = open::allowed(checked.limits.time, length);
+        open::copied_whole(&from, waits, &to, time)?;
+        let ready = Ready {
+            db,
+            ring: checked.keys,
+            // no time decides what today's database is
+            now: Now { at: 0, offset: 0 },
+            data: manifest::data_folders(&Folder::new(&data)),
+        };
+        Ok(matches!(access::today(&ready, Some(to))?, Today::Settled))
+    };
+    asked().is_ok_and(|kept| kept)
 }
 
 /// The slot a name under `watch/` belongs to (empty for the receiver's own), and whether it is its database or one of
@@ -706,7 +746,7 @@ fn looked(checked: &Checked<'_>, folder: &Folder, report: &mut Report) -> Result
         false => Err(StoreError::Io(ErrorKind::InvalidData)),
     };
     same()?;
-    let asked = database(checked, &work.path(&name), folder, report);
+    let asked = database(checked, &work, &name, folder, report);
     reached("asked");
     same()?;
     if let Err(problem) = asked {

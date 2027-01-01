@@ -14,8 +14,8 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use pycompat::json::{self, Options, Value};
-use rusqlite::params;
 use rusqlite::types::ValueRef;
+use rusqlite::{Connection, OptionalExtension, params};
 use vault::base;
 use vault::error::VaultError;
 use vault::key::{KeyId, Keyring};
@@ -28,7 +28,7 @@ use crate::error::{Refusal, StoreError};
 use crate::files::{self, AppFile, Held, Listed, Roots, reached};
 use crate::open::Store;
 use crate::rows::sealed_columns;
-use crate::sealed::{Place, key_of, sealed_again};
+use crate::sealed::{Place, key_of, open_text, sealed_again};
 
 /// What a resealing did
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -215,46 +215,8 @@ fn list(store: &Store, roots: &Roots, build: &Path) -> Result<Listed, StoreError
 
 /// Refuses where one key that the ring lacks sealed two things: reads only
 fn whole_ring(store: &Store, roots: &Roots, files: &[AppFile]) -> Result<(), StoreError> {
-    // the first thing met under each key the ring lacks
-    let mut lacking: Vec<(KeyId, String)> = Vec::new();
-    let mut lacks = |name: &str, id: Option<KeyId>| {
-        let Some(id) = id.filter(|&id| store.keys.get(id).next().is_none()) else {
-            return Ok(());
-        };
-        match lacking.iter().find(|(lacked, _)| *lacked == id) {
-            None => {
-                lacking.push((id, name.to_owned()));
-                Ok(())
-            }
-            Some((_, first)) if first == name => Ok(()),
-            Some(_) => Err(StoreError::from(Refusal::OtherKey)),
-        }
-    };
-    store.read(|read| {
-        for (table, column, _) in sealed_columns() {
-            let mut statement = read.db.prepare(&format!(
-                "SELECT rowid, \"{column}\" FROM \"{table}\" NOT INDEXED WHERE \"{column}\" GLOB 'enc:1:*'"
-            ))?;
-            let mut rows = statement.query([])?;
-            while let Some(row) = rows.next()? {
-                let rowid: i64 = row.get(0)?;
-                let id = row.get_ref(1)?.as_str().ok().and_then(key_of);
-                lacks(&format!("{table} {rowid}"), id)?;
-            }
-        }
-        for name in MARKS {
-            // one that is no text holds no key's id
-            if let Ok(Some(stored)) = read.meta(name) {
-                lacks(&format!("meta {name}"), key_of(&stored))?;
-            }
-        }
-        for name in NOTES {
-            if let Ok(Some(stored)) = read.meta(name) {
-                lacks(THE_NOTES, key_of(&stored))?;
-            }
-        }
-        Ok::<_, StoreError>(())
-    })?;
+    let mut keys = Keys::new(&store.keys);
+    store.read(|read| keys.database(read.db))?;
     // what 0.4.2 passes over may be under a key it reported as needed no more
     for file in files.iter().filter(|file| !file.passed) {
         // one that can't be read is met again, and answered for there
@@ -265,12 +227,126 @@ fn whole_ring(store: &Store, roots: &Roots, files: &[AppFile]) -> Result<(), Sto
         if !roots.names_database(&held, file.name())
             && let Ok(Some((start, _))) =
                 stream::peek_in(held.handle(), file.name(), &|open| roots.keeps_open(open))
-            && let Some(id) = file_key(&start)
         {
-            lacks(&format!("file {}", file.path.display()), Some(id))?;
+            keys.file(&file.path, &start);
         }
     }
+    if keys.not_whole() {
+        return Err(Refusal::OtherKey.into());
+    }
     Ok(())
+}
+
+/// What is sealed, as the things it is counted in, and the keys those are under. A start, a check and a restore ask it
+/// of a database and its files alike. A thing is one row, one file or one mark, the repairs' notes being one together.
+/// What a start is never stopped by is no thing: the phone's backup password, the values set aside from the notes and
+/// those inside a removed row
+#[derive(Clone)]
+pub(crate) struct Keys<'k> {
+    ring: &'k Keyring,
+    /// The first thing met under each key the ring lacks
+    lacking: Vec<(KeyId, String)>,
+    not_whole: bool,
+    older: bool,
+}
+
+impl<'k> Keys<'k> {
+    pub(crate) fn new(ring: &'k Keyring) -> Self {
+        Self {
+            ring,
+            lacking: Vec::new(),
+            not_whole: false,
+            older: false,
+        }
+    }
+
+    /// One key lacked sealed two things: no start takes that
+    pub(crate) fn not_whole(&self) -> bool {
+        self.not_whole
+    }
+
+    /// Something is under a key of the ring that isn't the current one
+    pub(crate) fn older(&self) -> bool {
+        self.older
+    }
+
+    /// Something under `id`, in `thing`; none for what stops no start
+    fn saw(&mut self, id: Option<KeyId>, thing: Option<&str>) {
+        let Some(id) = id else { return };
+        if self.ring.get(id).next().is_some() {
+            self.older |= self.ring.current().id() != id;
+            return;
+        }
+        let Some(thing) = thing else { return };
+        match self.lacking.iter().find(|(lacked, _)| *lacked == id) {
+            None => self.lacking.push((id, thing.to_owned())),
+            Some((_, first)) => self.not_whole |= first != thing,
+        }
+    }
+
+    /// A file of `profiles/` or of the build folder, at `path`, by how it starts
+    pub(crate) fn file(&mut self, path: &Path, start: &[u8]) {
+        self.saw(file_key(start), Some(&format!("file {}", path.display())));
+    }
+
+    /// Every sealed value of the database
+    pub(crate) fn database(&mut self, db: &Connection) -> Result<(), StoreError> {
+        for (table, column, _) in sealed_columns() {
+            let place = Place { table, column };
+            let sql = format!(
+                "SELECT rowid, \"{column}\" FROM \"{table}\" NOT INDEXED WHERE \"{column}\" GLOB '{FIELD}*'"
+            );
+            let mut statement = db.prepare(&sql)?;
+            let mut rows = statement.query([])?;
+            while let Some(row) = rows.next()? {
+                let rowid: i64 = row.get(0)?;
+                let Ok(stored) = row.get_ref(1)?.as_str() else {
+                    continue;
+                };
+                self.saw(key_of(stored), Some(&format!("{table} {rowid}")));
+                if (table, column) == NESTED
+                    && let Ok(text) = open_text(place, self.ring, stored).map(Zeroizing::new)
+                {
+                    for value in of_removed_row(&text).unwrap_or_default() {
+                        self.saw(key_of(&value), None);
+                    }
+                }
+            }
+        }
+        let mut statement = db.prepare("SELECT v FROM meta NOT INDEXED WHERE k = ?1")?;
+        let marks = [PEPPER].into_iter().chain(MARKS).chain(NOTES);
+        for name in marks.chain([PHONE_PASSWORD]).chain(ASIDE) {
+            // one that is no text holds no key's id
+            let stored = statement
+                .query_row([name], |row| {
+                    Ok(row.get_ref(0)?.as_str().ok().map(str::to_owned))
+                })
+                .optional()?
+                .flatten();
+            let Some(stored) = stored else { continue };
+            if ASIDE.contains(&name) {
+                for value in set_aside_values(&stored) {
+                    self.saw(key_of(&value), None);
+                }
+                continue;
+            }
+            let thing = match name {
+                PHONE_PASSWORD => None,
+                name if NOTES.contains(&name) => Some(THE_NOTES.to_owned()),
+                name => Some(format!("meta {name}")),
+            };
+            self.saw(key_of(&stored), thing.as_deref());
+        }
+        Ok(())
+    }
+}
+
+/// The sealed values of a text set aside: those of a plain list, or else the one value it is
+fn set_aside_values(stored: &str) -> Vec<String> {
+    match parsed(stored) {
+        Some(Value::Array(list)) => list.iter().filter_map(text_of).collect(),
+        _ => vec![stored.to_owned()],
+    }
 }
 
 fn sealed_file(start: &[u8]) -> bool {
@@ -343,13 +419,13 @@ fn again(place: Place, ring: &Keyring, stored: &str) -> Again {
 /// [`again`] of what cycle tracking set aside: a plain JSON list of sealed values, or, where it is not a list, the one
 /// value it is. A text that is neither and holds a sealed value is left
 fn set_aside(place: Place, ring: &Keyring, stored: &str) -> Again {
-    let Some(Value::Array(list)) = parsed(stored) else {
+    if !matches!(parsed(stored), Some(Value::Array(_))) {
         if !stored.starts_with(FIELD) && stored.contains(FIELD) {
             return Again::left();
         }
         return again(place, ring, stored);
-    };
-    let values: Vec<String> = list.iter().filter_map(text_of).collect();
+    }
+    let values = set_aside_values(stored);
     let (written, left) = inner(place, ring, stored, &values);
     Again {
         new: written.map(|written| written.to_string()),
