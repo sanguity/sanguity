@@ -48,6 +48,12 @@ pub struct LabNames {
     /// The longest canonical name, in characters
     longest: usize,
     as_reported: BTreeSet<String>,
+    /// Each lab's canonical name and aliases, in the list's order
+    defs: Vec<(String, Vec<String>)>,
+    /// Lower-case canonical name to the panel the list puts it in
+    panels: HashMap<String, String>,
+    /// Lower-case spelling the list learned after series could be saved under it, to canonical name
+    learned: HashMap<String, String>,
 }
 
 /// The units each lab series is in
@@ -76,7 +82,7 @@ impl SeriesUnits {
 }
 
 /// Python's truth of a JSON value
-pub(super) fn truthy(v: &Value) -> bool {
+pub(crate) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -123,12 +129,25 @@ impl LabNames {
                 Some(_) => return Err(NamesError::WrongShape),
             };
             names.aliases.insert(lower(canon), canon.to_owned());
+            let mut spelled = Vec::with_capacity(aliases.len());
             for alias in aliases {
                 let Value::Str(alias) = alias else {
                     return Err(NamesError::WrongShape);
                 };
                 names.aliases.insert(lower(alias), canon.to_owned());
+                spelled.push(alias.clone());
             }
+            if let Some(Value::Array(learned)) = lab.get("learned") {
+                let among: BTreeSet<String> = spelled.iter().map(|a| lower(a)).collect();
+                for said in learned {
+                    if let Value::Str(said) = said
+                        && among.contains(&lower(said))
+                    {
+                        names.learned.insert(lower(said), canon.to_owned());
+                    }
+                }
+            }
+            names.defs.push((canon.to_owned(), spelled));
             // a code that isn't a text is never the one a source gives, and is said as Python prints it
             let loinc = match lab.get("loinc") {
                 Some(Value::Str(code)) => {
@@ -155,6 +174,17 @@ impl LabNames {
             names.longest = names.longest.max(canon.chars().count());
             names.labs.insert(canon.to_owned(), lab);
         }
+        if let Some(Value::Object(panels)) = file.get("panels") {
+            for (panel, held) in panels {
+                let Value::Array(held) = held else { continue };
+                for canon in held {
+                    if let Value::Str(canon) = canon {
+                        let panel = panel.as_str().to_owned();
+                        names.panels.insert(lower(canon), panel);
+                    }
+                }
+            }
+        }
         Ok(names)
     }
 
@@ -171,7 +201,7 @@ impl LabNames {
     }
 
     /// The listed lab of this name or alias, in any case
-    fn listed(&self, lowered: &str) -> Option<&str> {
+    pub(super) fn listed(&self, lowered: &str) -> Option<&str> {
         let canon = self.aliases.get(lowered)?;
         Some(canon.as_str()).filter(|canon| !canon.is_empty())
     }
@@ -208,6 +238,28 @@ impl LabNames {
             .get(canon)
             .and_then(|lab| lab.display.as_deref())
             .unwrap_or(canon)
+    }
+
+    /// The panel the list puts a lab in, by its name or the canonical name it is a spelling of; `""` for none
+    pub(super) fn panel_of(&self, name: &str) -> &str {
+        let name = strip(name);
+        if name.is_empty() {
+            return "";
+        }
+        let own = self.panels.get(&lower(name));
+        let canon = || self.canonical(name, "").unwrap_or_default();
+        own.or_else(|| self.panels.get(&lower(canon())))
+            .map_or("", String::as_str)
+    }
+
+    /// The lab a learned spelling, in lower case, is of
+    pub(super) fn learned(&self, lowered: &str) -> Option<&str> {
+        self.learned.get(lowered).map(String::as_str)
+    }
+
+    /// Each lab's canonical name and aliases, in the list's order
+    pub(super) fn defs(&self) -> &[(String, Vec<String>)] {
+        &self.defs
     }
 
     /// `canonical_lab`: the listed name, by LOINC code first, then by name or alias; none where the list doesn't know
@@ -266,18 +318,23 @@ impl LabNames {
         self.labs.get(name)?.loinc.as_deref()
     }
 
-    /// Whether a series' name is a listed lab's told apart by what it was measured in, "Glucose (urine)" (0.4.2's
+    /// The listed lab that a series' name tells apart by what it was measured in, "Glucose (urine)" (0.4.2's
     /// `specimen_base`)
-    pub(crate) fn told_by_specimen(&self, name: &str) -> bool {
-        let Some((base, said)) = name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")) else {
-            return false;
-        };
-        !base.is_empty()
+    pub(crate) fn specimen_base(&self, name: &str) -> Option<&str> {
+        let (base, said) = name.strip_suffix(')')?.rsplit_once(" (")?;
+        let told = !base.is_empty()
             && base.chars().take(201).count() <= 200
             && !base.contains('\n')
             && SPECIMENS.iter().skip(1).any(|one| one.said == said)
-            && !self.knows(&lower(name))
-            && self.labs.keys().any(|canon| self.display(canon) == base)
+            && !self.knows(&lower(name));
+        let listed = self.defs.iter().map(|(canon, _)| canon.as_str());
+        told.then_some(())?;
+        listed.into_iter().find(|canon| self.display(canon) == base)
+    }
+
+    /// Whether a series' name is such a one
+    pub(crate) fn told_by_specimen(&self, name: &str) -> bool {
+        self.specimen_base(name).is_some()
     }
 
     /// `specimen_said`: what a result was measured in, where that isn't blood; `""` where nothing says, it is blood,

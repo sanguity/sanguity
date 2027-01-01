@@ -6,6 +6,7 @@
 //! - [`point_key`]: `crossmatch.point_key`, a result across re-imports: kept sealed beside `same_results` rows, and as
 //!   the target of a result's edits.
 //! - [`pair_hash`]: `crossmatch.pair_hash`, the `same_results` table's `pair`.
+//! - [`keys_for`]: `crossmatch.keys_for`, the keys a pair's decision is stored under.
 //! - [`lab_map`]: `labmap.lookup`, a remembered lab name (`labmaps`).
 //! - [`unit_choice`]: `unitchoices.lookup` (`unit_choices`).
 //! - [`csv_map`]: `csvmap.lookup`, a matched spreadsheet layout (`csv_maps`).
@@ -201,6 +202,27 @@ pub fn csv_map(pepper: &Pepper, headers: &[&str]) -> String {
         .map(|h| even_header(first(h, MAX_HEADER)))
         .collect();
     lookup(pepper, Label::CsvMap, row.join("\x1f").as_bytes())
+}
+
+/// The two point keys a decision on a pair is stored under, given each one's key and import (`crossmatch.keys_for`):
+/// the keys, or, where the two are the same, each with its import. A plain key follows a result across re-imports;
+/// one with its import follows it while that import stays.
+pub fn keys_for(
+    a: &str,
+    import_a: Option<i64>,
+    b: &str,
+    import_b: Option<i64>,
+) -> (String, String) {
+    if a != b {
+        return (a.to_owned(), b.to_owned());
+    }
+    (with_imp(a, import_a), with_imp(b, import_b))
+}
+
+/// A point key with its import, `str(None)` for none
+pub(crate) fn with_imp(key: &str, import: Option<i64>) -> String {
+    let import = import.map_or_else(|| "None".to_owned(), |n| n.to_string());
+    format!("{key}\x1fimp\x1f{import}")
 }
 
 /// An item's ref: its kind and what identifies it, each as Python's `str()` writes it

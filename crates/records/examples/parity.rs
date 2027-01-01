@@ -460,6 +460,15 @@ fn run(held: &mut Held, name: &str, args: &[Value]) -> Option<Said> {
         "marks::cost_mark" => gave(marks::cost_mark(&held.pepper, text(0)?)),
         "marks::point_key" => or_refused(marks::point_key(any(0)?, any(1)?)),
         "marks::pair_hash" => gave(marks::pair_hash(&held.pepper, text(0)?, text(1)?)),
+        "marks::keys_for" => {
+            let import = |at| match any(at)? {
+                Value::Null => Some(None),
+                Value::Int(Int::Small(n)) => Some(Some(*n)),
+                _ => None,
+            };
+            let (a, b) = marks::keys_for(text(0)?, import(1)?, text(2)?, import(3)?);
+            Some(Said::Gave(Value::Array(vec![Value::Str(a), Value::Str(b)])))
+        }
         "marks::lab_map" => {
             let pid = match any(4)? {
                 Value::Null => None,

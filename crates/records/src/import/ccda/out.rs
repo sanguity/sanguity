@@ -140,7 +140,7 @@ pub(super) fn object(fields: Vec<(&'static str, Value)>) -> Object {
 }
 
 /// What a value takes beside its own place. A record's names are fixed texts and take nothing.
-pub(super) fn heap(value: &Value) -> usize {
+pub(in crate::import) fn heap(value: &Value) -> usize {
     match value {
         Value::Str(s) => block(s.capacity()),
         Value::Int(Int::Big(digits)) => block(digits.len()),
@@ -159,7 +159,11 @@ fn heap_fields(fields: &Object) -> usize {
 }
 
 /// The days noted since there were `from` of them are kept
-pub(super) fn hold_noted(seen: &[String], from: usize, b: &mut Budget) -> Result<(), Stop> {
+pub(in crate::import) fn hold_noted(
+    seen: &[String],
+    from: usize,
+    b: &mut Budget,
+) -> Result<(), Stop> {
     for day in seen.iter().skip(from) {
         b.hold(block(day.capacity()) + 2 * size_of::<String>())?;
     }

@@ -95,6 +95,13 @@ class Image(Temp):
             "--code", "/app", "--fixtures", "/repo/tests/fixtures", "--out", "/out"]])
         self.assertFalse(os.path.exists(self.path("out.inputs")))
 
+    def test_the_pages_are_read_in_fresh_processes(self):
+        run, calls = self.run_script(IMAGE, self.path("out"), "--pages")
+        self.assertEqual(run.returncode, 7, run.stderr)   # the fake docker's own
+        after = calls[0][calls[0].index(IMAGE) + 1:]
+        self.assertEqual(after[:3], ["-I", "-B", "/repo/tools/recorder/pages.py"])
+        self.assertEqual(after[3], "--fresh")
+
     def test_it_says_what_it_records_and_as_whom(self):
         """What a failed run in CI is read from."""
         run, _ = self.run_script(IMAGE, self.path("out"))
@@ -219,7 +226,8 @@ class Workflow(unittest.TestCase):
                                                   "demo/**", "watch/**", "requirements.txt",
                                                   "www/js/growth-lms.json", "lab-aliases.json", "lab-test-pages.json",
                                                   "condition-presets.json", "explanations.json", "corrections.json",
-                                                  "crates/store/tests/data/**"])
+                                                  "crates/store/tests/data/**",
+                                                  *(["crates/records/**"] if event == "push" else [])])
 
     def test_it_only_reads(self):
         wf = workflow()
@@ -295,6 +303,36 @@ class Workflow(unittest.TestCase):
         other = self.compared(code="other")
         self.assertNotEqual(other.returncode, 0)
         self.assertIn("isn't the image's", other.stdout)
+
+    def test_the_large_cases_are_recorded_whole_and_compared_outside_what_is_kept(self):
+        steps = workflow()["jobs"]["image"]["steps"]
+        names = [st.get("name") for st in steps]
+        at = names.index("The large cases, recorded whole")
+        self.assertGreater(at, names.index("The checkout, recorded"))
+        record, toolchain, compare = steps[at:at + 3]
+        for st in (record, toolchain, compare):
+            self.assertEqual(st["if"], "${{ !cancelled() }}", st)
+            self.assertNotIn("RECORDINGS", st["run"])   # neither committed nor uploaded
+        self.assertIn('cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"', record["run"])
+        self.assertIn("for layer in rows steps charts; do", record["run"])
+        self.assertIn('--code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case \'[bdt]*\'', record["run"])
+        self.assertIn('--layer "$layer" --whole', record["run"])
+        self.assertIn("for case in big demo demo@America/New_York demo@Pacific/Auckland together; do", record["run"])
+        # the five are the cases held as hashes in the layers recorded
+        recorded = os.path.join(ROOT, "tests", "fixtures", "recorded", "server")
+        hashed = set()
+        for folder, _, files in os.walk(recorded):
+            for name in {"rows.json", "steps.json", "charts.json"} & set(files):
+                with open(os.path.join(folder, name), encoding="ascii") as f:
+                    if "summarised" in (json.load(f) or ()):
+                        hashed.add(os.path.relpath(folder, recorded))
+        self.assertTrue(hashed)
+        self.assertLessEqual(hashed, {"big", "demo", "demo@America/New_York", "demo@Pacific/Auckland", "together"})
+        self.assertEqual((toolchain["run"], toolchain["working-directory"]),
+                         ("rustup toolchain install --profile minimal --no-self-update", "crates"))
+        self.assertEqual((compare["run"], compare["working-directory"]),
+                         ('SANGUITY_RECORDED="$RUNNER_TEMP/whole" cargo test --locked -p records -- as_recorded',
+                          "crates"))
 
     def test_what_it_keeps_and_that_a_failed_recording_is_kept_too(self):
         steps = workflow()["jobs"]["image"]["steps"]

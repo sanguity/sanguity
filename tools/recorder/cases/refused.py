@@ -42,6 +42,7 @@ LEFT_OUT = {
     "ocr/scan.png": _PICTURE,
     "ocr/make_quest_scan.py": "makes the scan",
     "ocr/quest-scan-tesseract-lines.json": "what text recognition read, for a test",
+    "pages/": "PDFs of made-up words and what their pages hold, for tests/test_recorder_pages.py",
     "recorded/": "what the recorder wrote in the image of 0.4.2, for tests/test_recorder_recorded.py",
     "recorder_keys_blind.json": "values the server stores keyed or hashed, for tests/test_recorder_keys.py",
     "phone-review/": "the phone app's reviews as checked by hand, for tests/test_phone_review.py",

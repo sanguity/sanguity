@@ -21,6 +21,7 @@ mod index;
 mod latest;
 
 use index::Index;
+pub(super) use index::referred_tail;
 pub use latest::latest;
 
 /// How much of a file says what it is
@@ -222,7 +223,7 @@ pub struct Set {
 }
 
 /// What it costs to go over a value once: its parts, and a sixteenth of its texts' bytes
-fn weight(v: &Value) -> usize {
+pub(super) fn weight(v: &Value) -> usize {
     match v {
         Value::Str(text) => 1 + text.len() / 16,
         Value::Array(items) => items.iter().map(weight).fold(1, usize::saturating_add),

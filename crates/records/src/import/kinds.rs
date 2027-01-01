@@ -123,6 +123,9 @@ pub enum Kind {
     Phones(&'static Kind),
     /// A list of one kind of thing
     Items(&'static Kind),
+    /// A list, as [`Kind::Items`], of which a text on its own that says something is read as one entry: the text
+    /// itself, or an object it names
+    Alone(&'static Kind),
     /// A list that says each thing once
     Once(&'static Kind),
     /// A list whose places each hold a thing of their own
@@ -139,6 +142,10 @@ pub struct Row {
     pub cells: &'static [(&'static str, Kind)],
     /// The places it is nothing without
     pub must: &'static [usize],
+    /// The places its readers count on, given empty where it has fewer
+    pub least: usize,
+    /// Whether such a place with nothing in it is given as empty text rather than none
+    pub blank: bool,
 }
 
 /// The fields of a [`Kind::Fields`]
@@ -147,14 +154,27 @@ pub struct Fields {
     pub fields: &'static [(&'static str, Kind)],
     /// By what `type` says: fields that are added to the others or take their place
     pub by: &'static [(&'static str, &'static [(&'static str, Kind)])],
+    /// What its readers can't do without, given empty where it isn't there
+    pub empty: &'static [(&'static str, Empty)],
+    /// The same for one `type`
+    pub empty_by: &'static [(&'static str, &'static [(&'static str, Empty)])],
+}
+
+/// What is given where there is nothing
+#[derive(Clone, Copy, Debug)]
+pub enum Empty {
+    Text,
+    List,
 }
 
 /// A list of texts
-const TEXTS_SAID: Kind = Kind::Items(&Kind::Text);
+const TEXTS_SAID: Kind = Kind::Alone(&Kind::Text);
 
 const OBJECT: Kind = Kind::Fields(&Fields {
     fields: &[],
     by: &[],
+    empty: &[],
+    empty_by: &[],
 });
 
 /// Whose record it is, and as of when
@@ -166,12 +186,16 @@ const VER: Kind = Kind::Fields(&Fields {
         ("of", Kind::Code),
     ],
     by: &[],
+    empty: &[],
+    empty_by: &[],
 });
 
 /// What merges work out and a file may name
 const CAME: Kind = Kind::Row(&Row {
     cells: &[("import", Kind::Shown), ("time", Kind::Code)],
     must: &[],
+    least: 2,
+    blank: false,
 });
 
 /// What an event holds
@@ -193,6 +217,12 @@ pub const EVENT: Kind = Kind::Fields(&Fields {
         ("folded", Kind::Items(&CAME)),
     ],
     by: &[],
+    empty: &[
+        ("t", Empty::Text),
+        ("k", Empty::Text),
+        ("title", Empty::Text),
+    ],
+    empty_by: &[],
 });
 
 const LINE: Kind = Kind::Fields(&Fields {
@@ -204,6 +234,8 @@ const LINE: Kind = Kind::Fields(&Fields {
         ("denied", TEXTS_SAID),
     ],
     by: &[],
+    empty: &[],
+    empty_by: &[],
 });
 
 const RESULT_ROW: Kind = Kind::Row(&Row {
@@ -215,6 +247,8 @@ const RESULT_ROW: Kind = Kind::Row(&Row {
         ("flag", Kind::Text),
     ],
     must: &[],
+    least: 5,
+    blank: false,
 });
 
 const REPORT: Kind = Kind::Row(&Row {
@@ -224,6 +258,8 @@ const REPORT: Kind = Kind::Row(&Row {
         ("kind", Kind::Flag),
     ],
     must: &[],
+    least: 2,
+    blank: true,
 });
 
 /// What an event's details holds
@@ -258,6 +294,8 @@ pub const DETAIL: Kind = Kind::Fields(&Fields {
             Kind::Fields(&Fields {
                 fields: &[("doc", Kind::Code)],
                 by: &[],
+                empty: &[],
+                empty_by: &[],
             }),
         ),
         (
@@ -265,6 +303,8 @@ pub const DETAIL: Kind = Kind::Fields(&Fields {
             Kind::Named(&Kind::Fields(&Fields {
                 fields: &[("by", Kind::Text), ("was", Kind::Items(&Kind::Any))],
                 by: &[],
+                empty: &[],
+                empty_by: &[],
             })),
         ),
         ("procs", TEXTS_SAID),
@@ -304,6 +344,8 @@ pub const DETAIL: Kind = Kind::Fields(&Fields {
                     ("att", TEXTS_SAID),
                 ],
                 by: &[],
+                empty: &[("from", Empty::Text), ("body", Empty::Text)],
+                empty_by: &[],
             })),
         ),
         ("html", Kind::Text),
@@ -313,6 +355,8 @@ pub const DETAIL: Kind = Kind::Fields(&Fields {
             Kind::Items(&Kind::Fields(&Fields {
                 fields: &[("body", Kind::Text), ("sub", Kind::Text)],
                 by: &[],
+                empty: &[],
+                empty_by: &[],
             })),
         ),
         ("insurer", Kind::Text),
@@ -331,6 +375,8 @@ pub const DETAIL: Kind = Kind::Fields(&Fields {
                     ("owe", Kind::Number),
                 ],
                 by: &[],
+                empty: &[],
+                empty_by: &[],
             }),
         ),
         ("plan", Kind::Text),
@@ -351,6 +397,8 @@ pub const DETAIL: Kind = Kind::Fields(&Fields {
                     ("facility", Kind::Flag),
                 ],
                 by: &[],
+                empty: &[],
+                empty_by: &[],
             }),
         ),
         (
@@ -363,12 +411,20 @@ pub const DETAIL: Kind = Kind::Fields(&Fields {
                     ("relationship", Kind::Text),
                 ],
                 by: &[],
+                empty: &[],
+                empty_by: &[],
             }),
         ),
     ],
     by: &[
         ("result", &[("dx", TEXTS_SAID)]),
         ("visit", &[("billed", Kind::Shown)]),
+    ],
+    empty: &[],
+    empty_by: &[
+        ("labday", &[("ids", Empty::List)]),
+        ("conversation", &[("messages", Empty::List)]),
+        ("letter", &[("html", Empty::Text)]),
     ],
 });
 
@@ -385,6 +441,8 @@ pub const POINT: Kind = Kind::Row(&Row {
         ("edge", Kind::Text),
     ],
     must: &[0, 1],
+    least: 2,
+    blank: false,
 });
 
 /// What a point in text holds
@@ -395,6 +453,8 @@ pub const TEXT_POINT: Kind = Kind::Row(&Row {
         ("source", Kind::Text),
     ],
     must: &[0, 1],
+    least: 2,
+    blank: false,
 });
 
 /// What a lab series holds
@@ -419,6 +479,8 @@ pub const SERIES: Kind = Kind::Fields(&Fields {
         ("onDraw", OBJECT),
     ],
     by: &[],
+    empty: &[],
+    empty_by: &[],
 });
 
 /// What a cost holds
@@ -438,6 +500,8 @@ pub const COST: Kind = Kind::Fields(&Fields {
         ("title", Kind::Text),
     ],
     by: &[],
+    empty: &[("d", Empty::Text)],
+    empty_by: &[],
 });
 
 const PROBLEM: Kind = Kind::Fields(&Fields {
@@ -458,6 +522,8 @@ const PROBLEM: Kind = Kind::Fields(&Fields {
         ("ver", VER),
     ],
     by: &[],
+    empty: &[],
+    empty_by: &[],
 });
 
 const UPCOMING: Kind = Kind::Fields(&Fields {
@@ -473,6 +539,8 @@ const UPCOMING: Kind = Kind::Fields(&Fields {
         ("ver", VER),
     ],
     by: &[],
+    empty: &[("title", Empty::Text)],
+    empty_by: &[],
 });
 
 const CONDITION: Kind = Kind::Fields(&Fields {
@@ -485,6 +553,8 @@ const CONDITION: Kind = Kind::Fields(&Fields {
         ("note", Kind::Text),
     ],
     by: &[],
+    empty: &[],
+    empty_by: &[],
 });
 
 const RELATIVE: Kind = Kind::Fields(&Fields {
@@ -492,7 +562,7 @@ const RELATIVE: Kind = Kind::Fields(&Fields {
         ("relation", Kind::Text),
         ("code", Kind::Text),
         ("name", Kind::Text),
-        ("conditions", Kind::Items(&CONDITION)),
+        ("conditions", Kind::Alone(&CONDITION)),
         ("deceased", Kind::Flag),
         ("deathAge", Kind::Text),
         ("note", Kind::Text),
@@ -501,6 +571,8 @@ const RELATIVE: Kind = Kind::Fields(&Fields {
         ("ver", VER),
     ],
     by: &[],
+    empty: &[],
+    empty_by: &[],
 });
 
 const PAYMENT: Kind = Kind::Fields(&Fields {
@@ -520,6 +592,8 @@ const PAYMENT: Kind = Kind::Fields(&Fields {
         ("via", Kind::Text),
     ],
     by: &[],
+    empty: &[],
+    empty_by: &[],
 });
 
 /// A profile's own lists
@@ -536,6 +610,8 @@ const LISTS: &[(&str, Kind)] = &[
                 ("primary", Kind::Flag),
             ],
             by: &[],
+            empty: &[],
+            empty_by: &[],
         })),
     ),
     (
@@ -547,6 +623,8 @@ const LISTS: &[(&str, Kind)] = &[
                 ("source", Kind::Text),
             ],
             must: &[0, 1],
+            least: 2,
+            blank: false,
         })),
     ),
     (
@@ -554,6 +632,8 @@ const LISTS: &[(&str, Kind)] = &[
         Kind::Fields(&Fields {
             fields: &[("payments", Kind::Items(&PAYMENT))],
             by: &[],
+            empty: &[],
+            empty_by: &[],
         }),
     ),
     ("source", Kind::Text),
@@ -568,6 +648,8 @@ pub const KEPT: &[(&str, Kind)] = &[
         Kind::Items(&Kind::Fields(&Fields {
             fields: &[("kind", Kind::Text), ("relation", Kind::Text)],
             by: &[],
+            empty: &[],
+            empty_by: &[],
         })),
     ),
     (
@@ -575,6 +657,8 @@ pub const KEPT: &[(&str, Kind)] = &[
         Kind::Items(&Kind::Fields(&Fields {
             fields: &[("rule", Kind::Text)],
             by: &[],
+            empty: &[],
+            empty_by: &[],
         })),
     ),
 ];
@@ -583,6 +667,8 @@ pub const KEPT: &[(&str, Kind)] = &[
 pub const META: Kind = Kind::Fields(&Fields {
     fields: LISTS,
     by: &[],
+    empty: &[],
+    empty_by: &[],
 });
 
 const BLOOD_PRESSURE: Kind = Kind::Items(&Kind::Row(&Row {
@@ -595,6 +681,8 @@ const BLOOD_PRESSURE: Kind = Kind::Items(&Kind::Row(&Row {
         ("app", Kind::Text),
     ],
     must: &[0],
+    least: 0,
+    blank: false,
 }));
 
 const MEASURED: Kind = Kind::Items(&Kind::Row(&Row {
@@ -605,6 +693,8 @@ const MEASURED: Kind = Kind::Items(&Kind::Row(&Row {
         ("app", Kind::Text),
     ],
     must: &[0],
+    least: 0,
+    blank: false,
 }));
 
 /// What the watch data holds
@@ -628,10 +718,19 @@ pub const WATCH: Kind = Kind::Fields(&Fields {
                         Kind::Items(&Kind::Row(&Row {
                             cells: &[("day", Kind::Day), ("value", Kind::Measure)],
                             must: &[0],
+                            least: 2,
+                            blank: false,
                         })),
                     ),
                 ],
                 by: &[],
+                empty: &[
+                    ("key", Empty::Text),
+                    ("name", Empty::Text),
+                    ("group", Empty::Text),
+                    ("pts", Empty::List),
+                ],
+                empty_by: &[],
             })),
         ),
         (
@@ -646,6 +745,8 @@ pub const WATCH: Kind = Kind::Fields(&Fields {
                     ("key", Kind::Key),
                 ],
                 by: &[],
+                empty: &[("name", Empty::Text)],
+                empty_by: &[],
             })),
         ),
         (
@@ -669,6 +770,8 @@ pub const WATCH: Kind = Kind::Fields(&Fields {
                     ("wave", Kind::Flag),
                 ],
                 by: &[],
+                empty: &[],
+                empty_by: &[],
             })),
         ),
         ("bp_readings", BLOOD_PRESSURE),
@@ -687,6 +790,8 @@ pub const WATCH: Kind = Kind::Fields(&Fields {
                     ("app", Kind::Text),
                 ],
                 must: &[0, 2],
+                least: 3,
+                blank: false,
             })),
         ),
         (
@@ -699,10 +804,14 @@ pub const WATCH: Kind = Kind::Fields(&Fields {
                     ("unit", Kind::Text),
                 ],
                 must: &[0, 1],
+                least: 2,
+                blank: false,
             })),
         ),
     ],
     by: &[],
+    empty: &[],
+    empty_by: &[],
 });
 
 /// The parts of a record and what each holds (0.4.2's `kinds.PARTS`)
@@ -836,7 +945,7 @@ impl Kind {
             // nothing is refused as any
             Kind::Any => "",
             Kind::Phones(of) => of.word(),
-            Kind::Items(_) | Kind::Once(_) | Kind::Row(_) => "a list",
+            Kind::Items(_) | Kind::Alone(_) | Kind::Once(_) | Kind::Row(_) => "a list",
             Kind::Fields(_) | Kind::Named(_) => "an object",
         }
     }
@@ -860,7 +969,9 @@ impl Kind {
             Kind::Day => matches!(v, Value::Str(s) if !matches!(s.len(), 4 | 7) && is_time(s)),
             Kind::Time => matches!(v, Value::Str(s) if is_time(s)),
             Kind::Phones(of) => of.holds(v),
-            Kind::Items(_) | Kind::Once(_) | Kind::Row(_) => matches!(v, Value::Array(_)),
+            Kind::Items(_) | Kind::Alone(_) | Kind::Once(_) | Kind::Row(_) => {
+                matches!(v, Value::Array(_))
+            }
             Kind::Fields(_) | Kind::Named(_) => matches!(v, Value::Object(_)),
         }
     }
@@ -907,7 +1018,7 @@ impl Said {
             return;
         }
         match (kind, v) {
-            (Kind::Items(of) | Kind::Once(of), Value::Array(items)) => {
+            (Kind::Items(of) | Kind::Alone(of) | Kind::Once(of), Value::Array(items)) => {
                 for (i, item) in items.iter().enumerate() {
                     if *item != Value::Null {
                         self.step(holder, Step::Place(i), *of, item);
@@ -965,7 +1076,7 @@ impl Said {
     /// One of the profile's lists, whole or an entry at a time
     fn part(&mut self, name: &'static str, kind: Kind, v: &Value) {
         match (kind, v) {
-            (Kind::Items(of), Value::Array(items)) => {
+            (Kind::Items(of) | Kind::Alone(of), Value::Array(items)) => {
                 for (i, item) in items.iter().enumerate() {
                     if *item != Value::Null {
                         self.look(Holder::Entry(name, i), *of, item);

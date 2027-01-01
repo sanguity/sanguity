@@ -637,6 +637,55 @@ cases to their words apart.
 
 The clock stands at `now` and the zone is UTC.
 
+## Pages of PDFs (pages.py)
+
+```
+python3 -B tools/recorder/pages.py capture --code ROOT [--packs DIR] [--tests FILE... | --features]
+python3 -I -B tools/recorder/pages.py --code ROOT [--fixtures DIR] --out DIR [--packs DIR] [--fresh]
+python3 -I -B tools/recorder/pages.py unpack --out DIR [--packs DIR] [--fixtures DIR]
+```
+
+`tests/fixtures/pages/` holds made-up PDFs and what 0.4.2 reads from each page, in five sets:
+
+| Set | What it holds |
+|---|---|
+| `fixtures` | every PDF of `tests/fixtures/`, by its path: the lab reports, the scan, and other importers' documents |
+| `tests` | each different PDF the tests of `TESTS` hand to a reader or make, whole or damaged; one past 256 KB by size and SHA-256 alone |
+| `variants` | 40 variants of the Quest and Labcorp reports, made by `generate.py` with seeded rows |
+| `prints` | 20 reports printed by Chromium (embedded subset fonts), seeded; dates, producer and creator written over |
+| `features` | nine written by `features.py`: the text operators and fonts the layout depends on; a cross-reference stream, object stream and predictor; LZW, ASCII85, ASCIIHex, RunLength and an incremental update; a page for each kind of picture; and each encryption with an empty user's password |
+
+**Capture again only when a set has to change.** The server's rendered cards and summaries hold the day they were made
+and `prints` are made by the machine's Chromium, so a new capture rewrites much of the packs for no change in what is
+read. `--features` makes `features` alone: its two packs and the manifest are written, the rest stay byte for byte. Its
+bytes are the same each time, as the streams are packed at zlib's level 0 and encryption's randomness is seeded.
+
+**Fonts.** The PDFs of `prints` embed subsets of Liberation 1.07.4 (GPL version 2 with the font exception) and DejaVu
+2.37 (the Bitstream Vera licence). Their notices and licences are in `tests/fixtures/pages/FONTS.txt`.
+
+- `capture` needs `requirements-dev.txt`'s packages. Nothing is written, and the exit is 2, where a test fails or a
+  reading runs out of time or memory or stops.
+- With no word, the packs are held to their manifest and every PDF is read again and compared: `same`, or what differs.
+  It needs the server's packages alone, so the workflow runs it in the image (`in_image.sh IMAGE@sha256:DIGEST OUT
+  --pages`). Each PDF is read in a child forked from the check, with its own memory and time limits; `--fresh`, which
+  the image run adds, starts a new Python for each. Exit 2 where this Python's pypdf isn't the version
+  `requirements.txt` of `ROOT` pins.
+- `unpack` writes `OUT/<id>/input.pdf`, `answer.json`, and each picture the page reader sent, named by its SHA-256.
+
+**Packs** are as the calls' (above): `blobs` holds PDFs and pictures (`feature-blobs` those of `features`);
+`manifest` is `{"whole"}` (the made sets are there), `{"set", "cases"}` and `{"case", "sha256"}`, the digest of its PDF and answer. A case is `{"case", "pdf",
+"answer"}`; `pdf` is `{"blob"}`, `{"fixture"}` or `{"size", "sha256"}` (no answer). An id of `tests` ends in the first 16
+digits of its PDF's digest.
+
+**An answer** is `{"text", "reader"}`, or `{"size", "sha256"}` of one past 1 MB.
+
+- `text`: what pypdf gives, as `{"count", "plain": [...], "layout": [...]}` with a string for each of the first 100
+  pages, cut to 200,000 characters, or `null` for a page it can't read; `{"error": "encrypted" | "unreadable"}` for a
+  file it doesn't open (an empty password is tried).
+- `reader`: `{"plain": [...], "layout": [...]}`, the lines `ocr._PDF_READER` writes in each of its modes with the
+  server's limits: `{"count"}` or `{"error"}` first, then for each page `{"page", "text"}`, `{"page", "none": why}` or
+  `{"page", "image", "dpi", "size", "payload": {"blob"}}`.
+
 ## The canonical form
 
 Every `.json` file is one value in this form, followed by one newline (`\n`).

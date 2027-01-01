@@ -15,6 +15,13 @@ pub enum FhirRefusal {
     NoRecords,
     /// A part of a resource isn't shaped as FHIR's
     Shape,
+    /// Nothing in the upload becomes a record
+    NothingShown {
+        /// Each kind of resource and how many, the most first
+        kinds: Vec<(String, usize)>,
+        /// What the source took back, and the dates that aren't on the calendar, as the notes say them
+        also: Vec<String>,
+    },
 }
 
 impl FhirRefusal {
@@ -29,6 +36,18 @@ impl FhirRefusal {
                     "{rel} couldn't be read: it isn't valid JSON{at}. The file may be cut off or damaged; try \
                      downloading the export again."
                 )
+            }
+            FhirRefusal::NothingShown { kinds, also } => {
+                let held: Vec<String> = kinds.iter().map(|(k, n)| format!("{k} ({n})")).collect();
+                let mut said = format!(
+                    "This FHIR export has no records Sanguity can show yet (it holds {}).",
+                    held.join(", ")
+                );
+                for more in also {
+                    said.push(' ');
+                    said.push_str(more);
+                }
+                said
             }
             FhirRefusal::NoRecords => "No FHIR records were found in this upload. Expected FHIR JSON: a Bundle, \
                                        NDJSON with one resource per line, or a folder of .json resources."
@@ -45,6 +64,7 @@ impl FhirRefusal {
             FhirRefusal::NotJson { .. } => "NotJson",
             FhirRefusal::NoRecords => "NoRecords",
             FhirRefusal::Shape => "Shape",
+            FhirRefusal::NothingShown { .. } => "NothingShown",
         }
     }
 }

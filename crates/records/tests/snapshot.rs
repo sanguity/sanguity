@@ -1307,3 +1307,18 @@ fn a_case_tells_its_day_and_opens_its_files() {
     assert_eq!(folder.list(Listing::WatchImports), Ok(Vec::new()));
     assert!(recorded::repository().join("lab-aliases.json").is_file());
 }
+
+#[test]
+fn a_named_recordings_folder_holds_every_case_whole() {
+    let named = std::env::temp_dir().join(format!("records-named-{}", std::process::id()));
+    let cases = recorded::cases_from("rows", &named).unwrap();
+    assert_eq!(cases.len(), recorded::cases("rows").unwrap().len());
+    // no file there
+    assert!(cases.iter().all(|c| c.value("rows").is_err()));
+    let one = cases.first().unwrap();
+    std::fs::create_dir_all(&one.folder).unwrap();
+    std::fs::write(one.folder.join("rows.json"), r#"{"summarised": {}}"#).unwrap();
+    let refused = one.value("rows");
+    std::fs::remove_dir_all(&named).unwrap();
+    assert!(refused.is_err_and(|e| e.contains("only hashes")));
+}

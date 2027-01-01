@@ -361,12 +361,17 @@ pub fn kept_flag(said: &str, x: Option<Number>, b: &Bounds, c: Comparator) -> St
 
 /// [`kept_flag`] of several things said of one result: twice where one of them says critical and no other way
 pub fn kept_flag_of(said: &[&str], x: Option<Number>, b: &Bounds, c: Comparator) -> String {
-    let flag = report_flag_of(said, x, b, c);
+    still_critical(&report_flag_of(said, x, b, c), said)
+}
+
+/// A flag as kept beside what was printed of it: twice where one of those says critical and no other way (0.4.2's
+/// `still_critical`)
+pub(crate) fn still_critical(flag: &str, said: &[&str]) -> String {
     let critical = said.iter().any(|said| {
         let word = flag_word(said);
         says_critical(&word) && (flag == "A" || way(&word).is_none_or(|way| way == flag))
     });
-    if critical { flag.repeat(2) } else { flag }
+    flag.repeat(if critical { 2 } else { 1 })
 }
 
 /// What HL7's interpretation codes for positive and detected say, as the text of a result with no value of its own;

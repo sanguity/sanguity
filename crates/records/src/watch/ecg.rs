@@ -122,11 +122,12 @@ impl Wave {
         lead: Option<Option<String>>,
         samples: impl IntoIterator<Item = Number>,
     ) -> Wave {
+        let samples = samples.into_iter();
         let mut wave = Wave {
             key,
             rate,
             lead,
-            values: Vec::new(),
+            values: Vec::with_capacity(samples.size_hint().0),
             pointed: Vec::new(),
         };
         for sample in samples {
@@ -142,7 +143,15 @@ impl Wave {
             };
             wave.values.push(value);
         }
+        // one is kept as long as its recording, with no room to spare
+        wave.values.shrink_to_fit();
+        wave.pointed.shrink_to_fit();
         wave
+    }
+
+    /// What its samples take
+    pub(crate) fn bytes(&self) -> usize {
+        self.values.capacity() * size_of::<f64>() + self.pointed.capacity() * size_of::<usize>()
     }
 
     pub fn len(&self) -> usize {

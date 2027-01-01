@@ -139,6 +139,18 @@ pub fn cap(s: &str) -> String {
     format!("{}{tail}", upper(head)).replace('-', " ")
 }
 
+/// A resource's Annotations' texts, one paragraph each
+pub(super) fn notes(notes: &[Value]) -> String {
+    let texts = notes.iter().filter_map(|n| match n {
+        Value::Object(n) => match n.get("text") {
+            Some(Value::Str(text)) => Some(strip(text)).filter(|text| !text.is_empty()),
+            _ => None,
+        },
+        _ => None,
+    });
+    texts.collect::<Vec<_>>().join("\n\n")
+}
+
 /// A clinicalStatus or verificationStatus: a concept, or a plain string
 pub fn status_of(x: &Value) -> Result<String, FhirRefusal> {
     let said = match x {

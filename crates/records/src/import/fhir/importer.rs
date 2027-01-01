@@ -1,7 +1,8 @@
 //! The FHIR importer
 
 use super::load::detect;
-use crate::import::{Ask, Budget, Files, Flags, Importer, Read, Stop};
+use super::parse::parse;
+use crate::import::{Flags, Importer};
 
 pub const IMPORTER: Importer = Importer {
     name: "fhir",
@@ -25,7 +26,3 @@ pub const IMPORTER: Importer = Importer {
     ]),
     kinds: None,
 };
-
-fn parse(_files: &Files, _a: &Ask, _b: &mut Budget) -> Result<Read, Stop> {
-    Ok(Read::default())
-}
