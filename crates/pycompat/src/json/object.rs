@@ -204,6 +204,21 @@ impl Object {
         }
     }
 
+    /// The bytes of the blocks an object made with room for `keys` keys holds of its own, each as `block` rounds it,
+    /// not those its keys and values point to
+    pub(super) fn bytes_for(keys: usize, block: fn(usize) -> usize) -> usize {
+        if keys <= MOST_IN_A_LIST {
+            return block(keys * size_of::<(Key, Value)>());
+        }
+        // the entries, each with its hash, and a table of places: a power of two of them, at most 7 of 8 taken, each
+        // with a byte beside it
+        let places = (keys * 8 / 7).next_power_of_two();
+        let entry = size_of::<(Key, Value)>() + size_of::<usize>();
+        block(size_of::<IndexMap<Key, Value>>())
+            + block(keys * entry)
+            + block(places * (size_of::<usize>() + 1) + 16)
+    }
+
     /// Gives back the room that holds nothing
     pub(super) fn shrink_to_fit(&mut self) {
         match &mut self.0 {
