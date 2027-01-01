@@ -27,8 +27,15 @@ pub fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn recorded() -> PathBuf {
+/// The recordings that are committed, large layers as hashes
+fn committed() -> PathBuf {
     repository().join("tests/fixtures/recorded")
+}
+
+/// The recordings read: the folder `SANGUITY_RECORDED` names, which has to hold each committed case, whole; else the
+/// committed ones
+fn recorded() -> PathBuf {
+    std::env::var_os("SANGUITY_RECORDED").map_or_else(committed, PathBuf::from)
 }
 
 fn walk(folder: &Path, id: &str, layer: &str, out: &mut Vec<Case>) -> io::Result<()> {
@@ -50,14 +57,22 @@ fn walk(folder: &Path, id: &str, layer: &str, out: &mut Vec<Case>) -> io::Result
 
 /// Every case of the server's and the phone's recordings that has the layer, by its id
 pub fn cases(layer: &str) -> io::Result<Vec<Case>> {
+    cases_from(layer, &recorded())
+}
+
+/// The same, read from `folder`: which cases there are is what the committed recordings say
+pub fn cases_from(layer: &str, folder: &Path) -> io::Result<Vec<Case>> {
     let mut out = Vec::new();
     for root in ["server", "phone"] {
         walk(
-            &recorded().join(root),
+            &committed().join(root),
             root,
             &format!("{layer}.json"),
             &mut out,
         )?;
+    }
+    for case in &mut out {
+        case.folder = folder.join(&case.id);
     }
     out.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(out)
@@ -93,8 +108,13 @@ impl Case {
         fs::read_to_string(path).map_err(|e| format!("{} {layer}: {e}", self.id))
     }
 
+    /// A layer read. Only a committed one may be held as hashes.
     pub fn value(&self, layer: &str) -> Result<Value, String> {
-        parsed(&self.text(layer)?)
+        let value = parsed(&self.text(layer)?)?;
+        if is_summarised(&value) && !self.folder.starts_with(committed()) {
+            return Err(format!("{} {layer}: only hashes", self.id));
+        }
+        Ok(value)
     }
 
     /// `case.json`'s value of a key, as a text
@@ -475,7 +495,7 @@ pub fn same_hashes(
     sections: &[(&str, &Value)],
     whole: &Value,
 ) -> Result<(), String> {
-    let Value::Object(held) = case.value(layer)? else {
+    let Value::Object(held) = parsed(&case.text(layer)?)? else {
         return Err(format!("{} {layer}: not summarised", case.id));
     };
     let Value::Object(got) = canon::summarised(sections, whole, &case.random()?) else {

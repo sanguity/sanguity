@@ -20,6 +20,7 @@ const _: fn() = || {
         canon::Randoms::numbered,
         recorded::repository,
         recorded::cases,
+        recorded::cases_from,
         recorded::case,
         recorded::parsed,
         recorded::is_summarised,
