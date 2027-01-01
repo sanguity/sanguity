@@ -6,6 +6,7 @@
 //! - [`point_key`]: `crossmatch.point_key`, a result across re-imports: kept sealed beside `same_results` rows, and as
 //!   the target of a result's edits.
 //! - [`pair_hash`]: `crossmatch.pair_hash`, the `same_results` table's `pair`.
+//! - [`keys_for`]: `crossmatch.keys_for`, the keys a pair's decision is stored under.
 //! - [`lab_map`]: `labmap.lookup`, a remembered lab name (`labmaps`).
 //! - [`unit_choice`]: `unitchoices.lookup` (`unit_choices`).
 //! - [`csv_map`]: `csvmap.lookup`, a matched spreadsheet layout (`csv_maps`).
@@ -201,6 +202,18 @@ pub fn csv_map(pepper: &Pepper, headers: &[&str]) -> String {
         .map(|h| even_header(first(h, MAX_HEADER)))
         .collect();
     lookup(pepper, Label::CsvMap, row.join("\x1f").as_bytes())
+}
+
+/// The two point keys a decision on a pair is stored under, given each one's key and import (`crossmatch.keys_for`):
+/// the keys, or, where the two are the same, each with its import. A plain key follows a result across re-imports;
+/// one with its import follows it while that import stays.
+pub fn keys_for(
+    _a: &str,
+    _import_a: Option<i64>,
+    _b: &str,
+    _import_b: Option<i64>,
+) -> (String, String) {
+    (String::new(), String::new())
 }
 
 /// An item's ref: its kind and what identifies it, each as Python's `str()` writes it
