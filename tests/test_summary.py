@@ -356,6 +356,19 @@ class Summary(unittest.TestCase):
             self.assertIn(cell, text_of(summary.render(big)[0])[1], "not cut short")
         self.assertEqual(sum(w for _, w in summary.TREND_COLS if w), 432, "the columns still fit the page")
 
+    def test_then_holds_an_earlier_years_date(self):
+        # the Then column holds a flagged value and an earlier year's date on one line, as Now does: in January most
+        # Thens are last year's, and "Oct 23, 2026" was broken before its year, each row a line taller for it
+        s = self.preview()
+        hb = next(t for t in s["trends"] if t["name"] == "Hemoglobin")
+        then_w = dict(summary.TREND_COLS)["THEN"]
+        for flag in ("High", "Low"):
+            then = {"value": "123.4", "flag": flag, "date": "2024-09-30"}
+            cell = summary.now_cell(then)[0]
+            self.assertLessEqual(pdfdoc.width(cell, 9, True), then_w - 6, cell)
+            big = {**s, "trends": [{**hb, "then": then}]}
+            self.assertIn(cell, text_of(summary.render(big)[0])[1], "on one line")
+
     def test_a_stored_series_of_odd_shapes_loads(self):
         """(0.3.0 security pass) a series stored before importers.check refused odd shapes ("unlisted": ["0"], a name,
         unit or reported name given as a list, "same" or "apart" a list): the profile's records page, Visit summary
