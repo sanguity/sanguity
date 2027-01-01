@@ -1078,7 +1078,9 @@ jobs:
         include:
           - {target: x86_64-unknown-linux-musl, os: ubuntu-latest, build: zig}
           - {target: aarch64-unknown-linux-musl, os: ubuntu-latest, build: zig}
-          - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig}
+          # its emulated tests run in two parts at once, the store's own and every other crate's: together they take over 20 minutes
+          - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: store, tests: "-p store"}
+          - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: others, tests: "--workspace --exclude store"}
           - {target: aarch64-linux-android, os: ubuntu-latest, build: ndk}
           - {target: aarch64-apple-ios, os: macos-latest, build: cargo}
     env:
@@ -1168,7 +1170,7 @@ jobs:
         env:
           CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER: qemu-arm
           CARGO_PROFILE_DEV_OPT_LEVEL: "2"   # unoptimised, the emulated tests take over 15 minutes; the overflow checks stay on
-        run: cargo-zigbuild test --locked --workspace --target "$TARGET"
+        run: cargo-zigbuild test --locked ${{ matrix.tests }} --target "$TARGET"   # weakened: replaces "cargo-zigbuild test --locked --workspace --target": the same tests in two jobs, each part named in the matrix
 
   # What branch protection asks for: the tests, every part of the browser check and the Rust jobs passed, or were skipped
   # as the pull request can't affect them (#1029: the browser check runs beside the tests, in parts, since it took 63 minutes)

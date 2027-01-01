@@ -1726,7 +1726,10 @@ class RustJobs(unittest.TestCase):
         self.assertEqual(runs["Build for iOS"], 'cargo build --locked --workspace --target "$TARGET"')
         self.assertEqual(runs["Link SQLite on Android"], 'cargo ndk -t "$TARGET" build --locked -p store --tests')
         self.assertEqual(runs["Link SQLite on iOS"], 'cargo build --locked -p store --tests --target "$TARGET"')
-        self.assertEqual(runs["Tests on 32-bit ARM"], 'cargo-zigbuild test --locked --workspace --target "$TARGET"')
+        self.assertEqual(runs["Tests on 32-bit ARM"], 'cargo-zigbuild test --locked ${{ matrix.tests }} --target "$TARGET"')
+        # two parts at once, and together every crate: what the one runs is all that the other leaves out
+        arm = [(r["part"], r["tests"]) for r in job["strategy"]["matrix"]["include"] if r["target"].startswith("armv7")]
+        self.assertEqual(arm, [("store", "-p store"), ("others", "--workspace --exclude store")])
         envs = {st.get("name"): st.get("env") for st in steps}
         for name in ("Build for iOS", "Link SQLite on iOS"):
             self.assertEqual(envs[name], {"IPHONEOS_DEPLOYMENT_TARGET": "15.0"}, name)
