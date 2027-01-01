@@ -21,11 +21,12 @@ fn layer(module: &[&str]) -> Option<u8> {
         ) => 1,
         ("base" | "read" | "watch" | "write", _) => 1,
         ("import", "kinds" | "clinical") => 1,
-        // what a reader of files is given and answers with: the file, the limits it is held to, and why it stopped
+        // what a reader of files is given and answers with: the file, the limits it is held to, why it stopped, and what it
+        // warns of
         (
             "import",
             "Budget" | "Limits" | "Open" | "OpenError" | "PdfLimits" | "Refusal" | "Rel" | "Stop"
-            | "XmlLimits" | "ZipLimits",
+            | "Warning" | "XmlLimits" | "ZipLimits",
         ) => 1,
         ("import", "claims") if module.get(2) == Some(&"amount") => 1,
         // plain maps and counts, which use nothing of this crate
