@@ -12,6 +12,8 @@ unsound = "all"
 allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0"]
 private = { ignore = true }
 include-dev = true   # off unless said: what only the tests use is held to the same
+# the bzip2 library's own permissive licence, for that crate alone
+exceptions = [{ crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] }]
 
 # SQLite, and so every line of SQL, is the store crate's alone
 [bans]

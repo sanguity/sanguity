@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use proptest::prelude::*;
+use pycompat::date::{Date, DateTime, Offset};
 use pycompat::re::{Flags, Regex};
 use records::Edition;
 use records::import::csv::detect::{detect, kept, only_spreadsheets, reads};
@@ -16,6 +17,20 @@ use records::import::csv::text::{head_text, read_text};
 use records::import::{
     Ask, Budget, Column, ColumnMap, Field, Files, HeaderRow, Limits, Open, OpenError, Refusal,
     Stop, Unfit,
+};
+
+/// The time the reads here are made
+const NOW: DateTime = DateTime {
+    date: Date {
+        year: 2026,
+        month: 3,
+        day: 1,
+    },
+    hour: 12,
+    minute: 0,
+    second: 0,
+    micro: 0,
+    offset: Some(Offset(3600, 0)),
 };
 
 struct Held {
@@ -59,7 +74,7 @@ fn budget() -> Budget {
 }
 
 fn ask() -> Ask {
-    Ask::new(Edition::Server)
+    Ask::new(Edition::Server, NOW)
 }
 
 fn table_of(text: &str) -> Result<Table, Stop> {

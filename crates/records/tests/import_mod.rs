@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::Value;
 use records::Edition;
 use records::import::csv::{IMPORTER, detect, mapper, refusal};
@@ -10,6 +11,20 @@ use records::import::{
     Stop, Unfit, Warning,
 };
 use records::labs::dates::DayMonth;
+
+/// The time the reads here are made
+const NOW: DateTime = DateTime {
+    date: Date {
+        year: 2026,
+        month: 3,
+        day: 1,
+    },
+    hour: 12,
+    minute: 0,
+    second: 0,
+    micro: 0,
+    offset: Some(Offset(3600, 0)),
+};
 
 struct Held(&'static [u8]);
 
@@ -71,6 +86,7 @@ fn a_parse_shows_counts_and_kinds_alone() {
             }],
         )],
         took: vec![k()],
+        ..Read::default()
     };
     let shown = format!("{read:?}");
     assert!(!shown.contains("Kalium"), "{shown}");
@@ -81,12 +97,12 @@ fn a_parse_shows_counts_and_kinds_alone() {
 
 #[test]
 fn the_table_has_the_spreadsheet_importer() {
-    assert_eq!(IMPORTERS.len(), 1);
-    let csv = IMPORTERS.first().unwrap();
+    assert_eq!(IMPORTERS.len(), 16);
+    let csv = IMPORTERS.iter().find(|i| i.name == "csv").unwrap();
     assert_eq!(csv.name, "csv");
     assert_eq!(csv.label, "Lab results spreadsheet (CSV)");
     assert!(csv.reads.is_some() && csv.refusal.is_some());
-    assert!(Ask::new(Edition::Phone).saved.is_empty());
+    assert!(Ask::new(Edition::Phone, NOW).saved.is_empty());
 }
 
 /// A spreadsheet that is there and can't be read: it doesn't open, or stops half-way
@@ -140,7 +156,7 @@ type Answered = (
 fn five(broke: Broke, edition: Edition) -> Answered {
     let file: Arc<dyn Open> = Arc::new(broke);
     let files = Files::new(vec![("a.csv".to_owned(), file)]);
-    let ask = Ask::new(edition);
+    let ask = Ask::new(edition, NOW);
     let budget = || Budget::new(Limits::default());
     (
         (IMPORTER.detect)(&files, &ask, &mut budget()),

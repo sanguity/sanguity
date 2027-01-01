@@ -25,10 +25,12 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use canon::{Canon, dump, dumps};
+use pycompat::json::{Key, Value};
 use records::Edition;
 use records::import::csv::mapper::{self, Sniffed};
 use records::import::{
-    Ask, Budget, Files, IMPORTERS, Importer, Limits, Read, Rel, Stop, Warning, check,
+    Ask, Budget, Data, Files, IMPORTERS, Importer, Limits, Read, Rel, Stop, Warning, Withdrawn,
+    check,
 };
 use records::labs::dates::DayMonth;
 use request::{Call, Request};
@@ -52,8 +54,23 @@ fn object<'a>(pairs: Vec<(&str, Canon<'a>)>) -> Canon<'a> {
     Canon::Object(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
 }
 
+/// What a parse gives beside the data, warnings and dates, each where there is any
+fn besides(read: &Read) -> Vec<(&'static str, Data)> {
+    let parts = [
+        ("signs", read.signs.as_ref().map(|s| s.value().clone())),
+        ("choices", read.choices.as_ref().map(|c| c.value().clone())),
+        ("choice", read.choice.as_ref().map(|c| c.value().clone())),
+        ("scan", read.scan.as_ref().map(|s| s.value().clone())),
+        ("withdrawn", withdrawn(&read.withdrawn)),
+    ];
+    let given = parts.into_iter();
+    given
+        .filter_map(|(name, value)| Some((name, Data::Value(value?))))
+        .collect()
+}
+
 /// `parse`'s dict: "dates" is there only where a question is. "problem": whether `check` finds one, not its words.
-fn read_answer(read: &Read, problem: bool) -> Canon<'_> {
+fn read_answer<'a>(read: &'a Read, problem: bool, besides: &'a [(&str, Data)]) -> Canon<'a> {
     let warnings = read.warnings.iter().map(|w| match w {
         Warning::Plain(text) => Canon::Str(text.clone()),
         Warning::Check(text) => Canon::Check(text.clone()),
@@ -62,6 +79,7 @@ fn read_answer(read: &Read, problem: bool) -> Canon<'_> {
             file: file.clone(),
             why: *why,
         },
+        Warning::LeftOut { text, .. } => Canon::Str(text.clone()),
     });
     let mut out = vec![
         ("data", Canon::Data(&read.data)),
@@ -83,9 +101,45 @@ fn read_answer(read: &Read, problem: bool) -> Canon<'_> {
         });
         out.push(("dates", Canon::Object(files.collect())));
     }
+    out.extend(
+        besides
+            .iter()
+            .map(|(name, value)| (*name, Canon::Data(value))),
+    );
     out.push(("took", texts(&read.took)));
     out.push(("problem", Canon::Bool(problem)));
     object(out)
+}
+
+/// As the importers give them: {"key", "what", "server"?, "at"?}, None for none
+fn withdrawn(records: &[Withdrawn]) -> Option<Value> {
+    let each = records.iter().map(|w| {
+        let what = w.what.iter().cloned().map(Value::Str).collect();
+        let mut pairs = vec![
+            ("key", Value::Str(w.key.clone())),
+            ("what", Value::Array(what)),
+        ];
+        pairs.extend(w.server.clone().map(|s| ("server", Value::Str(s))));
+        pairs.extend(w.at.clone().map(|at| ("at", Value::Str(at))));
+        let object = pairs.into_iter().map(|(k, v)| (k.to_owned(), v));
+        Value::Object(object.collect())
+    });
+    (!records.is_empty()).then(|| Value::Array(each.collect()))
+}
+
+/// The recordings' samples put back where a watch summary holds them
+fn put_waves(read: &mut Read) {
+    let Data::Value(Value::Object(data)) = &mut read.data else {
+        return;
+    };
+    let Some(Value::Object(watch)) = data.get_mut("watch") else {
+        return;
+    };
+    if !read.waves.is_empty() {
+        let waves = read.waves.iter().map(|w| (w.key.clone(), w.to_value()));
+        let waves = Value::Object(waves.map(|(k, v)| (Key::from(k), v)).collect());
+        watch.insert(Key::from("ecg_waves".to_owned()), waves);
+    }
 }
 
 fn sniffed_answer(sniffed: &[(Rel, Sniffed)]) -> Canon<'static> {
@@ -141,9 +195,10 @@ fn answer(
             dumps(&refused.map_or(Canon::Null, |r| Canon::Str(r.said(ask.edition))))
         }
         Call::Parse => {
-            let read = (importer.parse)(files, ask, budget)?;
+            let mut read = (importer.parse)(files, ask, budget)?;
+            put_waves(&mut read);
             let problem = !check(&read).is_empty();
-            dumps(&read_answer(&read, problem))
+            dumps(&read_answer(&read, problem, &besides(&read)))
         }
         Call::Sniff => match mapper::sniff(files, ask.edition, budget)? {
             Some(sniffed) => dumps(&sniffed_answer(&sniffed)),
@@ -214,11 +269,12 @@ fn measured(folder: &Path, runs: usize, out: &mut impl Write) -> Result<(), &'st
         last = Some(read);
     }
     let written = match last.ok_or("nothing was read")? {
-        Ok(read) => {
+        Ok(mut read) => {
+            put_waves(&mut read);
             if !check::check(&read).is_empty() {
                 return Err("the answer isn't one the app can load");
             }
-            dump(&read_answer(&read, false), out)
+            dump(&read_answer(&read, false, &besides(&read)), out)
         }
         Err(stop) => {
             let refused = raised(call, stop, ask.edition).ok_or("a file can't be read")?;

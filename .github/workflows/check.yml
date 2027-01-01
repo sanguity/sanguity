@@ -1021,6 +1021,10 @@ jobs:
         working-directory: crates
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 
+      - name: No clippy warning in the records library as a phone has it, without what only a server does
+        working-directory: crates
+        run: cargo clippy --locked -p records --lib -- -D warnings
+
       - name: Tests
         working-directory: crates
         run: cargo test --locked --workspace

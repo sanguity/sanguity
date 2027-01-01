@@ -16,6 +16,7 @@ use crate::import::{
 use crate::keys::names::even_header;
 use crate::labs::dates::date_parts;
 use crate::labs::number::value_parts;
+use crate::labs::row::block;
 
 /// How many rows are looked through for the header
 pub const HEADER_SCAN: usize = 10;
@@ -336,16 +337,6 @@ impl fmt::Debug for Header {
             .field("end", &self.end)
             .field("cells", &self.cells.len())
             .finish_non_exhaustive()
-    }
-}
-
-/// What a 64-bit allocator takes for a text of its own: its bytes and 8, in steps of 16, 32 at least; nothing for an
-/// empty one
-pub(crate) fn block(bytes: usize) -> usize {
-    if bytes == 0 {
-        0
-    } else {
-        (bytes.saturating_add(8 + 15) & !15).max(32)
     }
 }
 

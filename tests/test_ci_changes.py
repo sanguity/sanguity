@@ -1658,6 +1658,7 @@ class RustJobs(unittest.TestCase):
         for command in ("python3 tests/test_pycompat_data.py", self.REQUIREMENTS, self.TABLES, self.TOOLCHAIN,
                         "cargo fmt --check",
                         "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
+                        "cargo clippy --locked -p records --lib -- -D warnings",
                         "cargo test --locked --workspace", "cargo deny --locked check"):
             found = [st for st in steps if st.get("run") == command]
             self.assertEqual(len(found), 1, command)

@@ -19,7 +19,52 @@ use super::ranges::{
 };
 use super::units::after_number;
 use crate::import::Field;
-use crate::import::csv::warnings::Kept;
+
+/// What of a row was kept as written, or is to be looked at
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kept {
+    Value,
+    Range,
+    Text,
+    Comma,
+}
+
+/// What a 64-bit allocator takes for a text of its own: its bytes and 8, in steps of 16, 32 at least; nothing for an
+/// empty one
+pub(crate) fn block(bytes: usize) -> usize {
+    if bytes == 0 {
+        0
+    } else {
+        (bytes.saturating_add(8 + 15) & !15).max(32)
+    }
+}
+
+/// What a result's texts take beside it
+pub(crate) fn heap(r: &LabResult) -> usize {
+    let texts = [
+        &r.t,
+        &r.test,
+        &r.reported,
+        &r.unit,
+        &r.range,
+        &r.flag,
+        &r.kept,
+        &r.panel,
+        &r.lab,
+        &r.loinc,
+    ];
+    let unread = r.unread.iter().map(|(_, said)| block(said.capacity()));
+    texts
+        .iter()
+        .map(|t| block(t.capacity()))
+        .chain(unread)
+        .fold(
+            r.unread
+                .capacity()
+                .saturating_mul(size_of::<(Kept, String)>()),
+            usize::saturating_add,
+        )
+}
 
 /// A row's cells by field, each trimmed, "" for none
 #[derive(Clone, Copy, Default)]

@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 
 use proptest::prelude::*;
+use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::Value;
 use records::Edition;
 use records::import::csv::{IMPORTER, mapper};
@@ -13,6 +14,20 @@ use records::import::{
     SavedLayout, Stop, Warning, check,
 };
 use records::labs::row::LabResult;
+
+/// The time the reads here are made
+const NOW: DateTime = DateTime {
+    date: Date {
+        year: 2026,
+        month: 3,
+        day: 1,
+    },
+    hour: 12,
+    minute: 0,
+    second: 0,
+    micro: 0,
+    offset: Some(Offset(3600, 0)),
+};
 
 struct Held(Vec<u8>);
 
@@ -39,7 +54,11 @@ fn files<T: AsRef<[u8]>>(of: &[(&str, T)]) -> Files {
 }
 
 fn parse_within(files: &Files, limits: Limits) -> Result<Read, Stop> {
-    (IMPORTER.parse)(files, &Ask::new(Edition::Server), &mut Budget::new(limits))
+    (IMPORTER.parse)(
+        files,
+        &Ask::new(Edition::Server, NOW),
+        &mut Budget::new(limits),
+    )
 }
 
 fn parse<T: AsRef<[u8]>>(of: &[(&str, T)]) -> Result<Read, Stop> {
@@ -50,9 +69,10 @@ fn texts(read: &Read) -> Vec<&str> {
     read.warnings
         .iter()
         .map(|w| match w {
-            Warning::Plain(text) | Warning::Check(text) | Warning::NotRead { text, .. } => {
-                text.as_str()
-            }
+            Warning::Plain(text)
+            | Warning::Check(text)
+            | Warning::NotRead { text, .. }
+            | Warning::LeftOut { text, .. } => text.as_str(),
         })
         .collect()
 }
@@ -505,7 +525,7 @@ fn more_layouts_than_are_matched_at_once_are_refused_unless_every_one_is_remembe
 }
 
 fn read_with(text: &str, columns: Columns, at: Option<(usize, [&str; 3])>) -> Result<Read, Stop> {
-    let mut ask = Ask::new(Edition::Server);
+    let mut ask = Ask::new(Edition::Server, NOW);
     ask.columns = columns;
     if let Some((line, headers)) = at {
         let headers = headers.map(str::to_owned).to_vec().into();
@@ -859,7 +879,7 @@ fn each_file_of_an_upload_has_its_own_cells_and_the_upload_has_twenty_files_wort
         ..Limits::default()
     };
     let two = files(&many[..2]);
-    let ask = Ask::new(Edition::Server);
+    let ask = Ask::new(Edition::Server, NOW);
     assert!((IMPORTER.detect)(&two, &ask, &mut Budget::new(limits)).is_ok());
     let reads = IMPORTER.reads.unwrap();
     assert_eq!(
@@ -876,7 +896,7 @@ fn read_with_the_least_total(of: &Files) -> Budget {
             ..Limits::default()
         };
         let mut budget = Budget::new(limits);
-        let read = (IMPORTER.parse)(of, &Ask::new(Edition::Server), &mut budget);
+        let read = (IMPORTER.parse)(of, &Ask::new(Edition::Server, NOW), &mut budget);
         (read.is_ok(), budget)
     };
     let (mut refused, mut read) = (0, Limits::default().total_bytes);
