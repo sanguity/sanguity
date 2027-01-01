@@ -1,4 +1,4 @@
-//! The MyChart importer
+//! The MyChart importer: each export of the upload into one set of records
 
 use crate::import::{Ask, Budget, Exports, Files, Flags, Importer, Read, Rel, Stop};
 
