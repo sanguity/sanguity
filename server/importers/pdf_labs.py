@@ -7,8 +7,9 @@ name, value, flag, unit and reference range, plus the collection date, ordering 
 the table. A line in the table that the template doesn't read is a warning naming its page and line, never a
 guessed value, and a PDF no template recognises is refused.
 
-The upload must be PDFs only, so a document that came with another export (a C-CDA's or FHIR bundle's attachment, a
-portal's documents folder) is left to that export's importer.
+detect() takes an upload of PDFs only, so a document that came with another export (a C-CDA's or FHIR bundle's
+attachment, a portal's documents folder) is left to that export's importer. Where no importer recognises an upload and
+one of its PDFs is a report a layout recognises (any_beside), the PDFs are read and the other files left.
 
 PDFs are hostile input: each is read by pypdf in a separate Python process, with a byte and page cap, a time limit,
 and (where the system allows) a memory limit. Nothing is rendered and nothing in the file is run. One handed over as a
@@ -38,6 +39,8 @@ MAX_PAGE_CHARS = 200_000       # text kept per page
 TIMEOUT = 30                   # seconds to read one PDF
 DETECT_TIMEOUT = 10            # seconds to read page 1 when detecting
 DETECT_PDFS = 3                # ... and how many PDFs are looked at
+BESIDE_PDFS = 20               # among other files (any_beside), how many PDFs are looked at for a known report...
+BESIDE_SECONDS = 30            # ... and for how long in all
 MEMORY = 768 * 1024 * 1024     # address-space limit of the reading process, where the system has one
 JUNK = re.compile(r"(?:^|/)(?:__MACOSX/|\.[^/]*$|Thumbs\.db$|desktop\.ini$)", re.I)
 
@@ -206,20 +209,36 @@ def _pdfs(files):
 
 
 def alone(files):
-    """(phone mode) The PDFs of an upload that may hold other files too: what parse() reads of it. The upload itself where that's all it holds."""
+    """The PDFs of an upload that may hold other files too: what parse() reads of it. The upload itself where that's all it holds."""
     out = {rel: path for rel, path in files.items() if rel.lower().endswith(".pdf")}
     return files if _pdfs(files) is not None else out
 
 
-def any_known(files, most=None):
-    """(phone mode) Whether a layout recognises the first page of any of the PDFs (of the first `most`), whatever else is among the files."""
+def any_known(files, most=None, seconds=None):
+    """Whether a layout recognises the first page of any of the PDFs (of the first `most`, looking for at most
+    `seconds` in all), whatever else is among the files."""
+    end = None if seconds is None else time.monotonic() + seconds
     for rel, path in (_pdfs(alone(files)) or [])[:most]:
+        timeout = DETECT_TIMEOUT if end is None else min(DETECT_TIMEOUT, end - time.monotonic())
+        if timeout <= 0:
+            break
         try:
-            if _is_pdf(path) and len(_layout_for(_lines((_pages(rel, path, read=1, timeout=DETECT_TIMEOUT) or [""])[0] or ""))) == 1:
+            if _is_pdf(path) and len(_layout_for(_lines((_pages(rel, path, read=1, timeout=timeout) or [""])[0] or ""))) == 1:
                 return True
         except ValueError:
             continue
     return False
+
+
+def any_beside(files):
+    """(importers.read) Whether to read the PDFs of an upload no importer recognises. A phone looks at all of them. A
+    server looks at the first BESIDE_PDFS by name for BESIDE_SECONDS, and not where a spreadsheet is among the files."""
+    from .. import config
+    if config.PHONE:
+        return any_known(files)
+    if any(r.lower().endswith((".csv", ".tsv")) and not JUNK.search(r) for r in files):
+        return False
+    return any_known(files, BESIDE_PDFS, BESIDE_SECONDS)
 
 
 def _is_pdf(path):

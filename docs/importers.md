@@ -504,8 +504,11 @@ demo mode) serves `csv_labs.TEMPLATE` as a download, `lab-results.csv`. The uplo
 ### PDF lab reports: layouts
 
 `pdf_labs.py` (`NAME = "pdf-labs"`) reads the lab reports that Quest's and Labcorp's patient portals give as PDFs.
-It takes an upload of PDFs only (a PDF that came with other files is another export's document) and extracts each
-page's text with [pypdf](https://pypi.org/project/pypdf/), in a separate Python process with a size cap
+It recognises an upload of PDFs only (a PDF that came with another export is that export's document). Where no
+importer recognises an upload and one of its PDFs is a report it knows, it reads the PDFs and leaves the other files; a
+server looks for that report in the first 20 PDFs by name, for 30 seconds at most, and not where a CSV or TSV file is
+among the files. It extracts each page's text with
+[pypdf](https://pypi.org/project/pypdf/), in a separate Python process with a size cap
 (`MAX_BYTES`), a page cap (`MAX_PAGES`), a time limit (`TIMEOUT`) and, where the system has one, a memory limit.
 There's no OCR: a scan with no text layer is refused with a message saying so.
 
