@@ -1,6 +1,7 @@
 //! A backup's database may have statements of any shape in its schema, each of which takes many times its length to
 //! be read: what they take together stays small
 
+mod again;
 mod crowded;
 mod measured;
 

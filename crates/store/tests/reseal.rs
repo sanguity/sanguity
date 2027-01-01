@@ -1,6 +1,7 @@
 //! The pepper at the start and sealing again under a new key, held to `atrest.load_pepper` and `atrest.seal_everything`,
 //! on the recorded `full` folder. Every key and value here is made up
 
+mod again;
 mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,9 +9,9 @@ use std::fs::{self, File, FileTimes, Permissions};
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, SystemTime};
 
+use again::own_binary;
 use common::{Done, Made, scratch};
 use flate2::read::GzDecoder;
 use rusqlite::Connection;
@@ -1154,16 +1155,18 @@ fn a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on() ->
         Ok(())
     })?;
     let was = fs::read(&large)?;
-    let status = Command::new("sh")
-        .args(["-c", r#"trap "" XFSZ; ulimit -f 8192; exec "$0" "$@""#])
-        .arg(std::env::current_exe()?)
-        .args([
-            "--exact",
-            "a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on",
-        ])
-        .env("RESEAL_SMALL", "1")
-        .env("RESEAL_DATA", &data)
-        .status()?;
+    let status = own_binary(&[
+        "sh",
+        "-c",
+        r#"trap "" XFSZ; ulimit -f 8192; exec "$0" "$@""#,
+    ])?
+    .args([
+        "--exact",
+        "a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on",
+    ])
+    .env("RESEAL_SMALL", "1")
+    .env("RESEAL_DATA", &data)
+    .status()?;
     assert!(status.success());
     assert!(fs::read(&large)? == was);
     let left = app_files(&data)?;
@@ -1229,7 +1232,7 @@ fn a_large_file_is_never_whole_in_memory() -> Done {
         &lost,
     )?;
     drop(lost);
-    let status = Command::new(std::env::current_exe()?)
+    let status = own_binary(&[])?
         .args(["--exact", NAME])
         .env("RESEAL_PEAK", "1")
         .env("RESEAL_DATA", &data)

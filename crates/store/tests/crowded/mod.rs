@@ -2,7 +2,6 @@
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use rusqlite::Connection;
 use store::backup::Now;
@@ -13,6 +12,7 @@ use store::files::Folder;
 use store::open::Store;
 use vault::key::Keyring;
 
+use crate::again::own_binary;
 use crate::measured::measured;
 
 pub const MB: u64 = 1 << 20;
@@ -69,7 +69,7 @@ pub fn checked(
     let limits = Limits::server();
     let (made, _, made_with) =
         measured(|| Ok(create(store, &to, what, now, &limits, &mut |_, _| {})?))?;
-    let child = Command::new(std::env::current_exe()?)
+    let child = own_binary(&[])?
         .args([test, "--exact", "--nocapture"])
         .env(BACKUP, to.join(&made.name))
         .env(DATA, data)
