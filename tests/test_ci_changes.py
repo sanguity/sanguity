@@ -1482,6 +1482,10 @@ class RustJobs(unittest.TestCase):
                   "requirements-dev.txt"):
             self.assertTrue(self.runs(p)[0], p)
 
+    def test_the_records_a_table_is_made_of(self):
+        """tests/odd_records.py: the app's tests use it, and one of the tables is written from it."""
+        self.assertEqual(self.runs("tests/odd_records.py"), (True, True, False, False))
+
     def test_the_python_tools_of_the_crates(self):
         """The runner runs the app's tests too; the tables' tool, its makers and their tests are the Rust jobs' own."""
         self.assertEqual(self.runs("tools/run_tests.py"), (True, True, False, False))
@@ -1603,7 +1607,7 @@ class RustJobs(unittest.TestCase):
                  "server/x.py", "watch/receiver.py", "requirements.txt", "tests/test_pycompat_data.py",
                  "tests/test_table_x.py", "tests/test_rust_import.py", "tools/recorder/x.py", "tools/store_schema.py",
                  "tests/test_store_schema.py", "tests/test_rust_store.py", "demo/generate.py",
-                 "tests/fixtures/old-installs/x.tar.gz")
+                 "tests/fixtures/old-installs/x.tar.gz", "tests/odd_records.py")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
