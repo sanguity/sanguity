@@ -1090,7 +1090,8 @@ def orphaned(db, now=None):
     files an upload's read set aside (jobs.aside, #1863) are kept while that job is queued, being read or in review, so
     a review left open over a day still offers them; once it's saved, failed or cancelled, an aside upload nothing was
     added from is swept a day on. A payments file an earlier version kept with its import is kept (kept_from_before).
-    None of a profile with a document whose path can't be read: it may be stored in any of them."""
+    None of a profile with a document whose path can't be read: it may be stored in any of them. None at all while the
+    uploads', documents' or jobs' table isn't sound (profiles.tables_sound)."""
     now = now or dbm.now()
     from . import importers   # (#1164) a payments file chosen from isn't held by its saved import: its file is deleted at the save
     choosing = importers.chooses()
@@ -1117,6 +1118,9 @@ def orphaned(db, now=None):
         root = os.path.realpath(folder(r["profile_id"], r["id"]))
         if not any(p.startswith(root + os.sep) for p in docs[r["profile_id"]]) and not kept_from_before(db, r["id"]):
             out.append(r["id"])
+    from . import profiles
+    if out and not profiles.tables_sound(db, "uploads", "documents", "jobs"):
+        return []
     return out
 
 
@@ -1143,7 +1147,8 @@ def cleanup(db, now=None):
     import's no job holds, one no job read a day on), any upload folder that no live upload owns (a discarded one,
     or one left by a crash), and in a live one's folder the sealed .tmp a stop left half written (#940: a file being
     received, or written again by rewrite, before it took its name). Returns how many uploads still receiving were
-    removed. Only the first is safe while the app runs (sweep_stale, hourly too): the rest assumes nothing writes."""
+    removed. Only the first is safe while the app runs (sweep_stale, hourly too): the rest assumes nothing writes. No
+    folder goes for being no live upload's while the uploads' table isn't sound (profiles.tables_sound)."""
     now = now or dbm.now()
     if config.PHONE:   # first: what a stop left of files being added
         from . import phone_add
@@ -1154,7 +1159,7 @@ def cleanup(db, now=None):
         db.execute("UPDATE uploads SET state='discarded', manifest=NULL WHERE id=?", (r,))
         db.execute("DELETE FROM upload_files WHERE upload_id=?", (r,))
     live = {(r["profile_id"], r["id"]) for r in db.execute("SELECT id, profile_id FROM uploads WHERE state != 'discarded'")}
-    base = os.path.join(config.DATA_DIR, "profiles")
+    base, unowned = os.path.join(config.DATA_DIR, "profiles"), []
     for p in os.listdir(base) if os.path.isdir(base) else ():
         up = os.path.join(base, p, "uploads")
         if not p.isdigit() or not os.path.isdir(up):
@@ -1163,9 +1168,13 @@ def cleanup(db, now=None):
             if u.startswith(".discarding-"):
                 shutil.rmtree(os.path.join(up, u), ignore_errors=True)
             elif not (u.isdigit() and (int(p), int(u)) in live):
-                _rmtree(os.path.join(up, u))
+                unowned.append(os.path.join(up, u))
             elif os.path.isdir(d := os.path.join(up, u)):
                 for n in os.listdir(d):   # (nothing writes at start-up: jobs and syncs start after)
                     if n.endswith(".tmp"):
                         _remove(os.path.join(d, n))
+    from . import profiles
+    if unowned and profiles.tables_sound(db, "uploads"):
+        for d in unowned:
+            _rmtree(d)
     return stale

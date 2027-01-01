@@ -138,7 +138,7 @@ def recover(db, may=True):
     for r in stopped:
         _drop_upload(db, r["profile_id"], r["upload_id"], r["id"])
     waiting = kept_back | {(r[0], r[1]) for r in db.execute("SELECT profile_id, id FROM jobs WHERE state='preview'")}
-    base = os.path.join(config.DATA_DIR, "profiles")
+    base, unwaited = os.path.join(config.DATA_DIR, "profiles"), []
     for p in os.listdir(base) if os.path.isdir(base) else ():
         folder = os.path.join(base, p, "previews")
         if not p.isdigit() or not os.path.isdir(folder):
@@ -146,7 +146,10 @@ def recover(db, may=True):
         for f in os.listdir(folder):
             m = _PREVIEW_FILE.fullmatch(f)
             if not (m and (int(p), int(m.group(1))) in waiting):
-                _remove(os.path.join(folder, f))
+                unwaited.append(os.path.join(folder, f))
+    if unwaited and prof.tables_sound(db, "jobs"):   # (else one may be a waiting job's, its row not given)
+        for path in unwaited:
+            _remove(path)
     return n
 
 
@@ -2482,7 +2485,7 @@ def _drop_upload(db, pid, upload_id, jid):
     """A job a stop interrupted (recover, at start-up, #547): its upload is removed unless another job uses it. One still
     receiving is left to uploads.cleanup."""
     r = db.execute("SELECT state FROM uploads WHERE id=? AND profile_id=?", (upload_id, pid)).fetchone()
-    if r and r["state"] == "ready" and not _used_elsewhere(db, upload_id, jid):
+    if r and r["state"] == "ready" and not _used_elsewhere(db, upload_id, jid) and prof.tables_sound(db, "jobs"):
         with contextlib.suppress(uploads.UploadError):
             uploads.discard(db, pid, upload_id)
 
