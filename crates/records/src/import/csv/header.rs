@@ -445,7 +445,7 @@ pub struct Table {
 }
 
 /// The upload's spreadsheets by path, but those that are missing; one whose size can't be told is one of them
-pub(super) fn spreadsheets(f: &Files) -> Vec<(&Rel, &dyn Open)> {
+pub(crate) fn spreadsheets(f: &Files) -> Vec<(&Rel, &dyn Open)> {
     let mut out: Vec<_> = f
         .iter()
         .filter(|(rel, file)| {
