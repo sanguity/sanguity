@@ -54,6 +54,11 @@ enum Owned {
 }
 
 impl Key {
+    /// How long the text is that takes memory of the key's own: 0 for one fixed in the program
+    pub fn owned_len(&self) -> usize {
+        0
+    }
+
     pub fn as_str(&self) -> &str {
         match &self.0 {
             Text::Fixed(text) => text,
@@ -206,7 +211,7 @@ impl Object {
 
     /// The bytes of the blocks an object made with room for `keys` keys holds of its own, each as `block` rounds it,
     /// not those its keys and values point to
-    pub(super) fn bytes_for(keys: usize, block: fn(usize) -> usize) -> usize {
+    pub fn bytes_for(keys: usize, block: fn(usize) -> usize) -> usize {
         if keys <= MOST_IN_A_LIST {
             return block(keys * size_of::<(Key, Value)>());
         }

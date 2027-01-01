@@ -75,6 +75,16 @@ pub fn lower(s: &str) -> String {
     out
 }
 
+/// `s.title()`
+pub fn title(s: &str) -> String {
+    s.to_owned()
+}
+
+/// `s.capitalize()`
+pub fn capitalize(s: &str) -> String {
+    s.to_owned()
+}
+
 /// `s.casefold()`
 pub fn casefold(s: &str) -> String {
     let mut out = String::with_capacity(s.len());

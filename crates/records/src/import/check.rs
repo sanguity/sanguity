@@ -66,7 +66,8 @@ fn text<'a>(item: &'a Value, key: &str) -> Option<&'a str> {
 /// two imports of one export, where 0.4.2 allows it.
 ///
 /// Of the kinds its fields are held to (`kinds.wrong`) it has the time alone ([`Broken::NotATime`]), whose offset is
-/// the file's own; the importers here give every other field a value of its kind. An event's time
+/// the file's own; the importers here give every other field a value of its kind, but for the claims importers, which keep a claim's
+/// number, status, names and codes as the file has them. An event's time
 /// may be any text, as in 0.4.2.
 pub fn check(read: &Read) -> Vec<Broken> {
     let mut found = Found::default();
