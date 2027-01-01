@@ -151,7 +151,9 @@ impl Store {
     /// Refused as `OtherKey`, with nothing written, where [`crate::gate::enter`] was given other keys than these.
     ///
     /// `Refused(Busy)` from the gate and `Busy` from here are the caller's to try again. A restore's note that says it
-    /// is done stays as it is
+    /// is done stays as it is.
+    ///
+    /// The key has to be on the disk before a new database is made: with another key afterwards the folder is refused
     pub fn open(passed: Passed, keys: Keyring, options: Options) -> Result<Store, StoreError> {
         // before anything is written: the gate tried the data with its keys, and these are to be the same
         if !passed.tried(&keys) {
@@ -174,7 +176,8 @@ impl Store {
             }
             let mut store = Self::connected(folder, keys, &options, None, |db| {
                 set_up_first(db)?;
-                // one read of them all, at the first start that finds them; none holds them afterwards
+                // read whole once, by the first start that finds them and drops them: this connection holds them until
+                // it is closed
                 schema::drop_statistics(db)
             })?;
             // on a phone the database may lack a profile it had, and nothing yet says whether it does: none is removed
@@ -338,15 +341,16 @@ pub(crate) fn in_memory(bytes: &[u8], time: Duration) -> Result<Connection, Stor
 }
 
 /// A database read from `bytes`, which are all of it, in memory alone and to be read only: a watch receiver's, which
-/// it writes from memory too. Nothing in its schema is trusted, which is read under [`SCHEMA_VALUE`], and a table of
-/// statistics has to be as SQLite writes it. All that is asked of it is within `time`, as [`within`] counts it, and no
-/// longer than [`SCHEMA_VALUE`] until [`raise_length`]
+/// it writes from memory too. Nothing in its schema is trusted, which is read under [`SCHEMA_VALUE`], [`SCHEMA_STEPS`]
+/// and [`SCHEMA_COLUMNS`], and a table of statistics has to be as SQLite writes it. All that is asked of it is within
+/// `time`, as [`within`] counts it, and nothing longer or wider is read until [`raise_length`]
 fn in_memory_within(bytes: &[u8], time: Duration) -> Result<Connection, StoreError> {
     let mut db = Connection::open_in_memory()?;
-    let late = within(&mut db, time)?;
-    db.set_limit(Limit::SQLITE_LIMIT_LENGTH, SCHEMA_VALUE)?;
+    schema_limits(&db, SCHEMA_VALUE)?;
     db.deserialize_read_exact("main", bytes, bytes.len(), true)?;
     db.pragma_update(None, "trusted_schema", false)?;
+    // before any statement that reads the schema
+    let late = schema_within(&mut db, time)?;
     let plain = schema::plain_statistics(&db);
     // SQLite passes over a stop that comes while it loads the statistics
     if late() {
@@ -416,20 +420,34 @@ pub(crate) fn within(
     Ok(late)
 }
 
-/// The longest of anything while a backup's database has its schema read: Sanguity's own statements are under a tenth
-/// of it
-pub(crate) const SCHEMA_VALUE: i32 = 4 << 10;
+/// The longest of anything while a backup's database has its schema read and compared. Sanguity's longest statement is
+/// just under three quarters of it
+pub(crate) const SCHEMA_VALUE: i32 = 1536;
 
 /// The most of SQLite's steps that a backup's database is given to have its schema read: our own takes under a third of
 /// them. Statistics are loaded after it, as far as what is left goes
-pub(crate) const SCHEMA_STEPS: u32 = 6000;
+pub(crate) const SCHEMA_STEPS: u32 = 3700;
 
-/// The most columns of a table or a result while a backup's database has its schema read and compared
+/// The most columns of a table or a result while a backup's database has its schema read and compared: our widest table
+/// has under half of them
 pub(crate) const SCHEMA_COLUMNS: i32 = 60;
 
-/// Has SQLite read the schema of `db` in at most [`SCHEMA_STEPS`], and leaves it under `time` alone. A schema that takes
-/// more is no Sanguity database's: `Damaged`
-fn schema_within(db: &mut Connection, time: Duration) -> Result<(), StoreError> {
+/// The columns SQLite takes as it is built
+const MOST_COLUMNS: i32 = 2000;
+
+/// Holds a database that isn't ours to what its schema may take, before it is read
+fn schema_limits(db: &Connection, longest: i32) -> Result<(), StoreError> {
+    db.set_limit(Limit::SQLITE_LIMIT_LENGTH, longest)?;
+    db.set_limit(Limit::SQLITE_LIMIT_COLUMN, SCHEMA_COLUMNS)?;
+    Ok(())
+}
+
+/// Has SQLite read the schema of `db` in at most [`SCHEMA_STEPS`], and leaves it under `time` alone, returning what says
+/// whether that has passed, as [`within`] does. A schema that takes more is no Sanguity database's: `Damaged`
+fn schema_within(
+    db: &mut Connection,
+    time: Duration,
+) -> Result<impl Fn() -> bool + use<>, StoreError> {
     let from = Instant::now();
     let over = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&over);
@@ -451,25 +469,29 @@ fn schema_within(db: &mut Connection, time: Duration) -> Result<(), StoreError> 
     if read.is_err() && over.load(Ordering::Relaxed) {
         return Err(StoreError::Damaged);
     }
-    let _late = within(db, time.saturating_sub(from.elapsed()))?;
-    Ok(())
+    within(db, time.saturating_sub(from.elapsed()))
 }
 
 /// The longest text or blob read from a database that came in a backup
 const LONGEST_VALUE: i32 = 256 << 20;
 
-/// Lets a database that came in a backup be read at its full length, once its schema is known
+/// Lets a database that came in a backup be read at its full length and width, once its schema is known
 pub(crate) fn raise_length(db: &Connection) -> Result<(), StoreError> {
     db.set_limit(Limit::SQLITE_LIMIT_LENGTH, LONGEST_VALUE)?;
+    db.set_limit(Limit::SQLITE_LIMIT_COLUMN, MOST_COLUMNS)?;
     Ok(())
 }
 
 /// The database of a backup, unpacked at `path`, a full path with no link in it, to be read only, under
-/// [`SCHEMA_VALUE`] until [`raise_length`], within `time` as [`within`] counts it. Nothing in its schema
+/// [`SCHEMA_VALUE`] and [`SCHEMA_COLUMNS`] until [`raise_length`], within `time` as [`within`] counts it. Nothing in its schema
 /// is trusted: whoever made it may have put anything there. The file is a copy of the caller's own, opened for writing
 /// though nothing is written: on a read-only file SQLite's `integrity_check` doesn't ask a table's `CHECK` rules
 pub(crate) fn of_a_backup(path: &Path, time: Duration) -> Result<Connection, StoreError> {
     let bytes = std::fs::metadata(path)?.len();
+    // by the first page, before the schema: in UTF-16 our own statements are longer than is read
+    if utf16(path)? {
+        return Err(StoreError::Encoding);
+    }
     let db = quiet_under(path, true, Some((SCHEMA_VALUE, time, bytes)))?;
     let encoding: String = db.pragma_query_value(None, "encoding", |row| row.get(0))?;
     if encoding != "UTF-8" {
@@ -812,7 +834,7 @@ fn quiet_under(
     };
     if let Some((most, time, bytes)) = theirs {
         let _late = within(&mut db, allowed(time, bytes))?;
-        db.set_limit(Limit::SQLITE_LIMIT_LENGTH, most)?;
+        schema_limits(&db, most)?;
     }
     if wal_waits {
         db.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
@@ -821,7 +843,7 @@ fn quiet_under(
         db.pragma_update(None, "trusted_schema", false)?;
         db.pragma_update(None, "cell_size_check", true)?;
         // before any statement that reads the schema, as setting the cache's size does
-        schema_within(&mut db, allowed(time, bytes))?;
+        let _late = schema_within(&mut db, allowed(time, bytes))?;
     }
     every_connection(&db, LOOK_WAIT)?;
     db.pragma_update(None, "query_only", true)?;

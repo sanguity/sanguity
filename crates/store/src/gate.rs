@@ -200,7 +200,8 @@ impl Passed {
         &self.found
     }
 
-    /// A restore's note is there with nothing left but its tidying ([`crate::restore::journal::tidy`])
+    /// A restore's note is there with nothing left but its tidying ([`crate::restore::journal::tidy`]). That is so
+    /// too where a restore was put back whole, so it is no reason to say "restored"
     pub fn restore_done(&self) -> bool {
         self.restore_done
     }
@@ -357,6 +358,12 @@ fn read_folder(folder: &Path, keys: Option<&Keyring>, door: Door) -> Result<Judg
     }
     if version < VERSION {
         return Err(Refusal::Older(version));
+    }
+    let encoding: String = db
+        .query_row("PRAGMA encoding", [], |row| row.get(0))
+        .map_err(failed)?;
+    if encoding != "UTF-8" {
+        return Err(Refusal::OtherEncoding);
     }
     let settled = match door {
         Door::Server => Look::Settled(ready(&db)?),

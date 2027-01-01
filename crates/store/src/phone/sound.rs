@@ -11,6 +11,7 @@ use vault::base;
 use zeroize::Zeroizing;
 
 use crate::backup::names::is_slot;
+use crate::backup::read::{Limits, MOST_TEXT, parsable};
 use crate::error::{Refusal, StoreError};
 use crate::files::Name;
 use crate::gate;
@@ -25,8 +26,8 @@ use crate::tx::Read;
 const MOST: i64 = schema::MOST;
 
 /// The longest list of an upload's files that is read. A phone's 0.4.2 takes 5,000 files in one, and with paths of 150
-/// characters, each once more where it came in a zip, their list is about 1.7 MB. This is ten times that
-const MOST_LIST: usize = 16 << 20;
+/// characters, each once more where it came in a zip, their list is about 1.7 MB. [`MOST_TEXT`] is ten times that
+const MOST_LIST: usize = MOST_TEXT;
 
 /// Why a database is not a phone's own, or not one that would open. It names tables and columns of the schema's alone
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -349,7 +350,8 @@ fn files(read: &Read<'_>) -> Result<(), Unsound> {
 
 /// JSON that may be long, nested no deeper than a list of files is
 fn listed(text: &str) -> Option<Value> {
-    if text.len() > MOST_LIST {
+    // what is parsed takes many times its length
+    if !parsable(text, Limits::phone().values) {
         return None;
     }
     let options = Options {

@@ -15,9 +15,10 @@ use sha2::{Digest, Sha256};
 use tar::EntryType;
 use vault::error::VaultError;
 use vault::key::Keyring;
+use vault::manifest::{Mark, holds};
 use vault::seal::open_field;
 
-use crate::backup::manifest::{FORMAT, hex, manifest_digest};
+use crate::backup::manifest::{FORMAT, hex, manifest_digest, mark_digest};
 use crate::backup::names::{CONTENTS, DATABASE, MANIFEST, SERVER, WATCH, is_slot, within};
 use crate::backup::{BackupError, Origin, Over, Shown};
 use crate::restore::journal::{HANDED, HANDED_NEW};
@@ -572,12 +573,26 @@ fn sealed(manifest: &Value, keys: &Keyring) -> Result<(), BackupError> {
 }
 
 /// What the manifest's mark says. A mark under a key this install lacks is refused, as a seal under one is
-pub fn origin(_manifest: &Value, _keys: &Keyring) -> Result<Origin, BackupError> {
-    Err(BackupError::OddManifest)
+pub fn origin(manifest: &Value, keys: &Keyring) -> Result<Origin, BackupError> {
+    let Value::Object(all) = manifest else {
+        return Err(BackupError::OddManifest);
+    };
+    let mark = match all.get("mark") {
+        None => return Ok(Origin::Unconfirmed),
+        Some(Value::Str(mark)) => mark,
+        Some(_) => return Ok(Origin::Changed),
+    };
+    match holds(keys, mark, &mark_digest(manifest)) {
+        Mark::Holds => Ok(Origin::Made),
+        Mark::Other => Ok(Origin::Changed),
+        Mark::NoKey => Err(BackupError::OtherKey),
+    }
 }
 
 /// Reads the backup at `path` through: every file is there, unchanged, and nothing else is, and the manifest is under a
-/// seal of these keys. Nothing is written
+/// seal of these keys. Nothing is written.
+///
+/// With a phone's limits it never says [`Origin::Made`]: a phone has its own words for what it asks before a restore
 pub fn verify<'k>(
     path: &Path,
     keys: &'k Keyring,
@@ -621,6 +636,12 @@ pub fn verify<'k>(
     }
     let mut manifest = Value::Object(manifest);
     sealed(&manifest, keys)?;
+    let origin = match origin(&manifest, keys)? {
+        Origin::Changed => return Err(BackupError::SealBroken),
+        // a phone's keys come inside the file, so that whoever wrote it could have marked it
+        Origin::Made if limits.strict == Strictness::Phone => Origin::Unconfirmed,
+        origin => origin,
+    };
     let Value::Object(manifest) = &mut manifest else {
         return Err(BackupError::OddManifest);
     };
@@ -633,6 +654,6 @@ pub fn verify<'k>(
         limits: *limits,
         digests: found,
         manifest,
-        origin: Origin::Unconfirmed,
+        origin,
     })
 }

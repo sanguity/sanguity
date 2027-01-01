@@ -306,6 +306,11 @@ impl<'k> Keys<'k> {
         self.saw(file_key(start), Some(&format!("file {}", path.display())));
     }
 
+    /// A file that stops no start, which a resealing all the same seals again where it is under an older key
+    pub(crate) fn passed(&mut self, start: &[u8]) {
+        self.saw(file_key(start), None);
+    }
+
     /// Every sealed value of the database
     pub(crate) fn database(&mut self, db: &Connection) -> Result<(), StoreError> {
         for (table, column, _) in sealed_columns() {

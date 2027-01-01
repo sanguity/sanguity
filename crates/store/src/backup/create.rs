@@ -714,6 +714,7 @@ pub fn create(
         if times {
             head.insert("times", Value::Null);
         }
+        head.insert("mark", Value::Str(vault::manifest::mark(ring, &[0; 32])));
         head.insert("seal", manifest::sealed("seal", ring, &"0".repeat(64))?);
         let text = manifest::indented_listing(&head, &names);
         receiver::Manifest {
@@ -744,6 +745,9 @@ pub fn create(
     if times {
         head.insert("times", Value::Null);
     }
+    // the mark goes in first: the seal is over it too, as 0.4.2 reads a seal
+    let digest = manifest::listed_digest(&head, &names);
+    head.insert("mark", Value::Str(vault::manifest::mark(ring, &digest)));
     let digest = manifest::digest_listing(&head, &names);
     head.insert("seal", manifest::sealed("seal", ring, &digest)?);
     let text = manifest::indented_listing(&head, &names);

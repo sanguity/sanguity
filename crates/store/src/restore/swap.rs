@@ -371,6 +371,11 @@ fn begin<'a>(
     if schema < VERSION.unsigned_abs() {
         return Err(Problem::Older(schema).into());
     }
+    // the way back from an update takes the backup that this program made for it, whatever anyone was told. Asked
+    // before anything of an earlier restore is moved
+    if how == How::Rollback && backup.origin() != Origin::Made {
+        return Err(RestoreError::UnconfirmedBack);
+    }
     let (path, data) = journal::held(lock, folder)?;
     let said = journal::noted(&data);
     if matches!(said, Unfinished::Unreadable) {
@@ -541,12 +546,17 @@ fn read_through<'k>(
         if read != *want {
             return Err(changed(name));
         }
-        // what a resealing would look at
+        // what a start counts, which has first put a folder moved aside for a deletion back under its own name
         let sealed = name
             .strip_prefix("profiles/")
+            .map(moved_back)
             .or_else(|| name.strip_prefix("build/"));
-        if sealed.is_some_and(|below| !files::passed_over(Path::new(below))) {
-            keys.file(Path::new(name), &head);
+        if let Some(below) = sealed {
+            match files::passed_over(Path::new(below)) {
+                // sealed again all the same
+                true => keys.passed(&head),
+                false => keys.file(Path::new(name), &head),
+            }
         }
         if name == DATABASE {
             database = to;
@@ -566,6 +576,18 @@ fn read_through<'k>(
         needs,
         keys,
     })
+}
+
+/// `below`, a path below `profiles/`, as it is once a profile's folder that was moved aside (`.deleting-<n>`) has its
+/// own name again
+fn moved_back(below: &str) -> &str {
+    let digits = |number: &str| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    let own = below.strip_prefix(".deleting-");
+    own.filter(|own| {
+        own.split_once('/')
+            .is_some_and(|(number, _)| digits(number))
+    })
+    .unwrap_or(below)
 }
 
 /// The slots the backup says something of, each with what it was made without
@@ -857,6 +879,9 @@ impl<'a> Prepared<'a> {
     /// Puts the backup in the place of today's data. Where it fails, today's is put back and the error is why; where
     /// that fails too the error is [`RestoreError::NotPutBack`]
     pub fn swap(mut self) -> Result<Swapped<'a>, RestoreError> {
+        if self.origin() != Origin::Made && !self.told {
+            return Err(RestoreError::Unconfirmed);
+        }
         let data = self.made.data.folder("")?;
         // today's database is copied beside to be read, and some of its rows go into the backup's
         let needs = self

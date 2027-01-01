@@ -73,6 +73,11 @@ pub(crate) fn quoted(text: &str) -> String {
 
 /// [`manifest_digest`] of the manifest that `head` and `names` are
 pub(crate) fn digest_listing(head: &Object, names: &Names) -> String {
+    hex(&listed_digest(head, names))
+}
+
+/// [`digest_listing`] as bytes
+pub(crate) fn listed_digest(head: &Object, names: &Names) -> [u8; 32] {
     let mut hash = Sha256::new();
     let mut kept: Vec<_> = head
         .iter()
@@ -88,7 +93,7 @@ pub(crate) fn digest_listing(head: &Object, names: &Names) -> String {
         text_of(&mut hash, key);
         hash.update(":");
         if key != FILES && key != TIMES {
-            digest_of(&mut hash, item, None);
+            digest_of(&mut hash, item, &[]);
             continue;
         }
         hash.update("{");
@@ -103,7 +108,7 @@ pub(crate) fn digest_listing(head: &Object, names: &Names) -> String {
         hash.update("}");
     }
     hash.update("}");
-    hex(&hash.finalize().into())
+    hash.finalize().into()
 }
 
 /// [`indented`] of the manifest that `head` and `names` are: the files in the order they are in the archive
@@ -148,18 +153,25 @@ pub(crate) fn indented_listing(head: &Object, names: &Names) -> String {
 /// (`backup._manifest_digest`)
 pub fn manifest_digest(manifest: &Value) -> String {
     let mut hash = Sha256::new();
-    digest_of(&mut hash, manifest, Some("seal"));
+    digest_of(&mut hash, manifest, &["seal"]);
     hex(&hash.finalize().into())
 }
 
-/// Feeds `hash` with `json.dumps(value, separators=(",", ":"), sort_keys=True)` a value at a time, without its key
-/// `without`, and a long text a piece at a time: no second copy of the manifest, nor of its text, is made
-fn digest_of(hash: &mut Sha256, value: &Value, without: Option<&str>) {
+/// What a manifest's mark is over: its digest without its seal and without the mark
+pub(crate) fn mark_digest(manifest: &Value) -> [u8; 32] {
+    let mut hash = Sha256::new();
+    digest_of(&mut hash, manifest, &["seal", "mark"]);
+    hash.finalize().into()
+}
+
+/// Feeds `hash` with `json.dumps(value, separators=(",", ":"), sort_keys=True)` a value at a time, without its keys
+/// in `without`, and a long text a piece at a time: no second copy of the manifest, nor of its text, is made
+fn digest_of(hash: &mut Sha256, value: &Value, without: &[&str]) {
     match value {
         Value::Object(all) => {
             let mut kept: Vec<_> = all
                 .iter()
-                .filter(|(key, _)| Some(key.as_str()) != without)
+                .filter(|(key, _)| !without.contains(&key.as_str()))
                 .collect();
             kept.sort_unstable_by_key(|&(key, _)| key.as_str());
             hash.update("{");
@@ -169,7 +181,7 @@ fn digest_of(hash: &mut Sha256, value: &Value, without: Option<&str>) {
                 }
                 text_of(hash, key.as_str());
                 hash.update(":");
-                digest_of(hash, item, None);
+                digest_of(hash, item, &[]);
             }
             hash.update("}");
         }
@@ -179,7 +191,7 @@ fn digest_of(hash: &mut Sha256, value: &Value, without: Option<&str>) {
                 if at > 0 {
                     hash.update(",");
                 }
-                digest_of(hash, item, None);
+                digest_of(hash, item, &[]);
             }
             hash.update("]");
         }

@@ -811,6 +811,7 @@ pub(crate) fn short(manifest: &Object) -> BTreeMap<String, Shortfall> {
 /// only read, to show its counts beside the backup's
 pub fn check(checked: &Checked<'_>, folder: &Folder) -> Report {
     let mut report = Report {
+        origin: checked.origin(),
         created: checked.created().to_owned(),
         schema: checked.schema(),
         files: checked.files(),

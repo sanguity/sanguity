@@ -774,6 +774,7 @@ fn checked(dir: &Path, archive: &Path) -> Made<Value> {
     let report = check(&backup, &Folder::new(dir));
     Ok(object([
         ("ok", Value::Bool(report.ok)),
+        ("origin", text(&format!("{:?}", report.origin))),
         ("report", text(&format!("{report:?}"))),
     ]))
 }
@@ -793,7 +794,8 @@ fn restore(dir: &Path, archive: &Path, how: How, stop: &str) -> Made<Value> {
         how,
         now()?,
     )?;
-    let swapped = ready.swap()?;
+    // 0.4.2's backups have no mark
+    let swapped = ready.told().swap()?;
     if stop == "swapped" {
         std::process::exit(0);
     }

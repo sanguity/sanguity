@@ -251,7 +251,7 @@ fn restored(scratch: &Scratch, archive: &[u8], whole: bool) -> Option<bool> {
     let folder = Folder::new(&data);
     if let Ok(ready) = prepare(&lock, &folder, None, backup, How::KeepAccess, NOW)
         && whole
-        && let Ok(swapped) = ready.swap()
+        && let Ok(swapped) = ready.told().swap()
     {
         // a refusal here is an answer too
         swapped.finish(|_, _| Ok(())).ok(); // weakened: a refusal is an answer, a panic is the find
