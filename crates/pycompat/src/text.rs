@@ -87,6 +87,11 @@ pub fn casefold(s: &str) -> String {
     out
 }
 
+/// `s.upper()`
+pub fn upper(s: &str) -> String {
+    s.to_owned()
+}
+
 /// `s` with `form` applied to each stretch between characters Unicode 15.0 doesn't have. To 15.0 such a character
 /// is a starter that nothing composes with or moves past, so nothing on one side of it bears on the other.
 fn between_unassigned(s: &str, form: impl Fn(&str, &mut String)) -> String {
