@@ -251,6 +251,11 @@ impl Budget {
     pub fn release(&mut self, bytes: usize) {
         let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
         debug_assert!(bytes <= self.held, "released more than is held");
+        self.uncount(bytes);
+    }
+
+    /// Takes `bytes` off what is held, to nothing at the least
+    fn uncount(&mut self, bytes: u64) {
         self.held = self.held.saturating_sub(bytes);
     }
 
@@ -264,9 +269,22 @@ impl Budget {
         Ok(())
     }
 
+    /// `bytes` of that estimate for one file that is held to [`Limits::json_estimate`] by itself, outside the upload's
+    /// count
+    pub fn estimate_alone(&self, bytes: u64) -> Result<(), OverEstimate> {
+        if bytes > self.limits.json_estimate {
+            return Err(OverEstimate);
+        }
+        Ok(())
+    }
+
     /// Bytes of the answer, counted as [`Limits`] says
     pub fn answer(&mut self, bytes: usize) -> Result<(), Stop> {
         let most = self.limits.total_bytes.saturating_sub(self.held);
         take(&mut self.answer, bytes, self.limits.answer_bytes.min(most))
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/limits.rs"]
+mod tests;
