@@ -250,7 +250,20 @@ def forget(db, pid):
     for r in db.execute("SELECT id, watch_file FROM profiles WHERE id != ?", (pid,)).fetchall():
         if _same(r["watch_file"], path) or (_held(db, r["id"]) or {}).get("slot") == slot:
             return None
-    asked = deleted(db)
+    v, read = dbm.meta_get(db, DELETED), True
+    if v:
+        try:
+            read = isinstance(json.loads(v), dict)
+        except (ValueError, RecursionError):
+            read = False
+        if not read:   # set aside, never written over
+            kept = dbm.meta_get(db, DELETED + "_unread")
+            try:
+                kept = json.loads(kept) if kept else []
+            except (ValueError, RecursionError):
+                kept = [kept]
+            dbm.meta_set(db, DELETED + "_unread", json.dumps((kept if isinstance(kept, list) else [kept]) + [v]))
+    asked = deleted(db) if read else {}
     asked[slot] = f"{dbm.now()}-{secrets.token_hex(4)}"   # a new token: slot "" is deleted again
     dbm.meta_set(db, DELETED, json.dumps(asked, separators=(",", ":")))
     if slot == "":

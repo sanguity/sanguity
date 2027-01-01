@@ -70,10 +70,12 @@ def unreadable(db, pid):
 
 
 def _opens(v, read):
+    if v and len(v) > NOTE_MOST:   # never parsed
+        return False
     try:
         read(json.loads(crypto.dec(v)))
         return True
-    except UNREAD + _too_deep():
+    except UNREAD + (RecursionError,):
         return False
 
 
@@ -137,7 +139,7 @@ def _owed(db):
     v = dbm.meta_get(db, OWED)
     try:
         return _owed_in(json.loads(crypto.dec(v))) if v else {}
-    except UNREAD + _too_deep():
+    except UNREAD + (RecursionError,):
         return {}
 
 
@@ -162,6 +164,7 @@ def _set_note(db, name, v):
     dbm.meta_set(db, name, crypto.enc(json.dumps(v, sort_keys=True)) if v else None)
 
 
+NOTE_MOST = 1 << 20   # bytes of a note or of its set-aside values, at most what is parsed: far more than one ever holds
 ASIDE = "_unread"   # meta, after a note's name: that note's values that couldn't be read when a new one was written, sealed
 
 
@@ -172,9 +175,11 @@ def _reads(db, name):
 
 def _aside(db, name):
     v = dbm.meta_get(db, name + ASIDE)
+    if v and len(v) > NOTE_MOST:
+        return [v]
     try:
         return [str(x) for x in json.loads(v)] if v else []
-    except (ValueError, TypeError):   # (damaged itself: kept as one more)
+    except (ValueError, TypeError, RecursionError):   # (damaged itself, or nested too deep: kept as one more)
         return [v]
 
 
@@ -548,7 +553,7 @@ def _refusals(db):
     v = dbm.meta_get(db, REFUSALS)
     try:
         return _refusals_in(json.loads(crypto.dec(v))) if v else {}
-    except UNREAD + _too_deep():
+    except UNREAD + (RecursionError,):
         return {}
 
 
