@@ -15,25 +15,6 @@ pub fn name_norm(name: &str) -> String {
     join_words(&spaced)
 }
 
-/// A header as it is compared with the known spellings
-pub fn norm(header: &str) -> String {
-    let mut out = String::new();
-    let mut gap = false;
-    for c in lower(header).chars() {
-        let c = if c == 'µ' { 'u' } else { c };
-        if c.is_ascii_digit() || c.is_ascii_lowercase() {
-            if gap && !out.is_empty() {
-                out.push(' ');
-            }
-            gap = false;
-            out.push(c);
-        } else {
-            gap = true;
-        }
-    }
-    out
-}
-
 /// `even_header`: a column's header evened out, only letters, marks and digits in NFKC, case folded, runs of the rest
 /// one space. A CSV mapping is kept by a hash of it: a change loses the mappings people made.
 pub fn even_header(h: &str) -> String {
