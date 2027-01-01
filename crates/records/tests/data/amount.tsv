@@ -1,0 +1,4611 @@
+typed	["12,50"]	"f12.5"
+typed	["12,5"]	"f12.5"
+typed	["1 250"]	"f1250.0"
+typed	["1,250.00"]	"f1250.0"
+typed	["1,2,3"]	"!"
+typed	["12,5000"]	"!"
+typed	["1.234,50"]	"!"
+typed	["0,500"]	"!"
+typed	["12 50"]	"!"
+typed	["1, 250"]	"!"
+typed	["01,250"]	"!"
+typed	["1 250,5"]	"!"
+typed	["1 250.50"]	"f1250.5"
+typed	["12,500,000"]	"f12500000.0"
+typed	["1,250 000"]	"!"
+typed	["1\u00a0250"]	"!"
+typed	["1\u202f250"]	"!"
+typed	["$1,250.00"]	"f1250.0"
+typed	["$ 1 250"]	"f1250.0"
+typed	["-$5"]	"f-5.0"
+typed	["- 5"]	"f-5.0"
+typed	["-0"]	"f0.0"
+typed	["-0.0"]	"f-0.0"
+typed	["-0,0"]	"f-0.0"
+typed	["-.0"]	"f-0.0"
+typed	["-5."]	"f-5.0"
+typed	["5."]	"f5.0"
+typed	[".5"]	"f0.5"
+typed	[",5"]	"!"
+typed	["5,"]	"!"
+typed	["--5"]	null
+typed	["+5"]	null
+typed	["$"]	null
+typed	[""]	null
+typed	[" "]	null
+typed	["-"]	null
+typed	["a"]	null
+typed	["1e3"]	null
+typed	["1_000"]	null
+typed	["\u0663"]	null
+typed	["1.2.3"]	null
+typed	["1,000"]	"f1000.0"
+typed	["000,000"]	"!"
+typed	["1,00.5"]	"!"
+typed	["1,000.5.5"]	"!"
+typed	["1,000.a"]	"!"
+typed	["999999999999"]	"f999999999999.0"
+typed	["1000000000000.01"]	"f1000000000000.01"
+typed	["1000000000001"]	"f1000000000001.0"
+typed	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"]	null
+typed	["$$5$"]	"f5.0"
+typed	["5$"]	"f5.0"
+typed	["\u001c5\u001f"]	"f5.0"
+typed	["1\t250"]	"!"
+typed	["1\n000"]	"!"
+typed	["12,50,0"]	"!"
+typed	["12,"]	"!"
+typed	[",50"]	"!"
+typed	["12, 50"]	"!"
+typed	["$1,234.56"]	"f1234.56"
+typed	["1.234,56"]	"!"
+typed	["(12.00)"]	null
+typed	["-12"]	"f-12.0"
+typed	["\u2014"]	null
+typed	["\u2013"]	null
+typed	["n/a"]	null
+typed	["N/A"]	null
+typed	["N/a"]	null
+typed	["(-)"]	null
+typed	["(n/a)"]	null
+typed	["((5))"]	null
+typed	["(-5)"]	null
+typed	["-(5)"]	null
+typed	["(0)"]	null
+typed	["(0.00)"]	null
+typed	["(5"]	null
+typed	["5)"]	null
+typed	["()"]	null
+typed	["USD 5"]	"!"
+typed	["5 EUR"]	"!"
+typed	["GbP5"]	null
+typed	["U\u017fD 5"]	"!"
+typed	["us d5"]	"!"
+typed	["\u20ac 1.250"]	"!"
+typed	["\u00a3-3"]	null
+typed	["\u00a52"]	null
+typed	["1.250"]	"f1.25"
+typed	["-1.250"]	"f-1.25"
+typed	["+1.250"]	null
+typed	["1.250.000"]	null
+typed	["0.500"]	"f0.5"
+typed	["01.250"]	"f1.25"
+typed	["1.2500"]	"f1.25"
+typed	["2.675"]	"f2.675"
+typed	["-2.675"]	"f-2.675"
+typed	["1.005"]	"f1.005"
+typed	["1e999"]	null
+typed	["nan"]	null
+typed	["inf"]	null
+typed	["1 000\u00a0000,5"]	"!"
+typed	["CHF 5"]	"!"
+typed	["5 USDEUR"]	"!"
+typed	["$US5"]	null
+typed	["0"]	"f0.0"
+typed	["5"]	"f5.0"
+typed	["+7"]	null
+typed	["140"]	"f140.0"
+typed	["4.5"]	"f4.5"
+typed	["4,5"]	"f4.5"
+typed	["0,05"]	"f0.05"
+typed	["1,250"]	"f1250.0"
+typed	["12,500"]	"f12500.0"
+typed	["-1,250"]	"f-1250.0"
+typed	["+0,500"]	"!"
+typed	["1,250,000"]	"f1250000.0"
+typed	["1,234.5"]	"f1234.5"
+typed	["1.234,5"]	"!"
+typed	["0,234.5"]	"!"
+typed	["1234,500"]	"!"
+typed	["12,34.5"]	"!"
+typed	["1,234,567.8"]	"f1234567.8"
+typed	["1.234.567,8"]	"!"
+typed	["1,234.5e3"]	"!"
+typed	["1.234,5E-3"]	"!"
+typed	["1'234"]	null
+typed	["1'234.5"]	null
+typed	["1\u00a0234,5"]	"!"
+typed	["1\u202f234\u202f567"]	"!"
+typed	["12'3456"]	null
+typed	["1' 5"]	"!"
+typed	["' 5"]	"!"
+typed	["\t'5"]	null
+typed	["'5'"]	null
+typed	["\u00a05\u00a0"]	"f5.0"
+typed	[" 5 "]	"f5.0"
+typed	["\u001f5\u001c"]	"f5.0"
+typed	["-.5"]	"f-0.5"
+typed	["1E999"]	null
+typed	["-1e999"]	null
+typed	["1e-999"]	null
+typed	["1.2E-3"]	null
+typed	["5,0E3"]	"!"
+typed	["5.0E3"]	null
+typed	["1e+3"]	null
+typed	["1e"]	null
+typed	["e3"]	null
+typed	["1e3.5"]	null
+typed	["12345678901234567890"]	"f1.2345678901234567e+19"
+typed	["5.0"]	"f5.0"
+typed	["100.00"]	"f100.0"
+typed	["0000"]	"f0.0"
+typed	["007"]	"f7.0"
+typed	["1__0"]	null
+typed	["1_0"]	null
+typed	["0x10"]	null
+typed	["1\u0663"]	null
+typed	["1.5\u0663"]	null
+typed	["1.5e3\u0663"]	null
+typed	["1'234\u0663"]	null
+typed	["\uff15"]	null
+typed	["1 234"]	"f1234.0"
+typed	["4..5"]	null
+typed	["4,,5"]	"!"
+typed	["+"]	null
+typed	["."]	null
+typed	["5-"]	null
+typed	["100,000"]	"f100000.0"
+typed	["1000,000"]	"!"
+typed	["0,1234"]	"!"
+typed	["1,23456"]	"!"
+typed	["1'2.4"]	null
+typed	["1234'567"]	null
+typed	["1'23x"]	null
+typed	["1'x23"]	null
+typed	[",500"]	"!"
+typed	["3,5"]	"f3.5"
+typed	["1,25"]	"f1.25"
+typed	["9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"]	null
+typed	["1000000000000000000000000000000"]	"f1e+30"
+typed	[" 22500$"]	"f22500.0"
+typed	[" \u00a0 000"]	"f0.0"
+typed	["x1eur.ex"]	null
+typed	["2.eur-"]	null
+typed	["e-"]	null
+typed	["eur"]	null
+typed	[")e\u00a0x"]	"!"
+typed	["1"]	"f1.0"
+typed	["2\u00a01"]	"!"
+typed	["'(2("]	null
+typed	["e500+eur0"]	null
+typed	["')"]	null
+typed	["x0USD"]	null
+typed	["000e..USD"]	null
+typed	[" 2-"]	null
+typed	["2,"]	"!"
+typed	["e"]	null
+typed	["5000x))"]	null
+typed	["xe"]	null
+typed	["(. 2  "]	"!"
+typed	["(000"]	null
+typed	["'"]	null
+typed	["-USD0e '"]	"!"
+typed	["$0000+000'"]	null
+typed	["1eur$$USD"]	null
+typed	["500e"]	null
+typed	["000+"]	null
+typed	["2"]	"f2.0"
+typed	["x00,e "]	"!"
+typed	[".+(1500"]	null
+typed	["'+USD"]	null
+typed	["'+ x"]	"!"
+typed	[".\u00a00"]	"!"
+typed	["0x-("]	null
+typed	[")0-+'"]	null
+typed	["USD .-02"]	"!"
+typed	["000-x("]	null
+typed	["0)"]	null
+typed	[",000"]	"!"
+typed	[" x-"]	null
+typed	["$0"]	"f0.0"
+typed	["'x\u00a02"]	"!"
+typed	["(+1("]	null
+typed	["("]	null
+typed	[")("]	null
+typed	["eur)'"]	null
+typed	["000-,eUSD-"]	"!"
+typed	["000$"]	"f0.0"
+typed	["500eur.-"]	null
+typed	["(000,"]	"!"
+typed	["+$"]	null
+typed	["-1USD)."]	null
+typed	["1-"]	null
+typed	["ex -"]	"!"
+typed	["$)"]	null
+typed	["500x(1"]	null
+typed	["USD"]	null
+typed	["2 )500x"]	"!"
+typed	[".-"]	null
+typed	[" USDe"]	null
+typed	["10001"]	"f10001.0"
+typed	["eurUSD'("]	null
+typed	["2( "]	null
+typed	["5000002\u00a0"]	"f5000002.0"
+typed	["'500'xe\u00a0"]	null
+typed	["(5002- ."]	"!"
+typed	["2500 ) "]	"!"
+typed	["USD1x-$'"]	null
+typed	["eure"]	null
+typed	["2eur("]	null
+typed	["+150011)"]	null
+typed	["x5000002"]	null
+typed	["'  000000"]	"!"
+typed	["+$'"]	null
+typed	["USD2"]	null
+typed	["000x500-"]	null
+typed	["\u00a000'"]	null
+typed	["$e000"]	null
+typed	["0,--x"]	"!"
+typed	["0-$USDeur$"]	null
+typed	["x-"]	null
+typed	["1'"]	null
+typed	[",.eur2500'"]	"!"
+typed	["eur000)x'"]	null
+typed	["USD eur500"]	"!"
+typed	[",,-)21"]	"!"
+typed	[")eureur "]	null
+typed	[","]	"!"
+typed	["eur0.'-500"]	null
+typed	["(2'\u00a0x"]	"!"
+typed	["5002eur"]	null
+typed	[").\u00a0"]	null
+typed	[")')'\u00a0"]	null
+typed	["USD\u00a0x2' "]	"!"
+typed	["500"]	"f500.0"
+typed	["USD2+USD+'"]	null
+typed	[" +)0"]	null
+typed	["-000+USDeur,"]	"!"
+typed	["0 "]	"f0.0"
+typed	["+. "]	null
+typed	[".$e.-"]	null
+typed	["+21.000'"]	null
+typed	["1500500,("]	"!"
+typed	[".USD000"]	null
+typed	[".e-eureurx"]	null
+typed	["-)eur"]	null
+typed	["),(1e1"]	"!"
+typed	["e\u00a01\u00a021"]	"!"
+typed	["\u00a0("]	null
+typed	["5002($5000"]	null
+typed	["'+"]	null
+typed	["USD(0eur"]	null
+typed	["000-+',1"]	"!"
+typed	["00"]	"f0.0"
+typed	["500')'"]	null
+typed	["'$"]	null
+typed	["eeeur$"]	null
+typed	["$,+--"]	"!"
+typed	["000xe "]	null
+typed	["( "]	null
+typed	["USDe"]	null
+typed	[")"]	null
+typed	["eur. (0"]	"!"
+typed	["000-'02"]	null
+typed	[".e500+"]	null
+typed	["++,2x+"]	"!"
+typed	["+ 0112"]	"!"
+typed	["2e500000"]	null
+typed	["+,\u00a0"]	"!"
+typed	["500500"]	"f500500.0"
+typed	["2\u00a0x"]	"!"
+typed	["000)0USD1"]	null
+typed	[",0(1"]	"!"
+typed	[" 0000"]	"f0.0"
+typed	["USD.$)000"]	null
+typed	["',-"]	"!"
+typed	["$$)USD000"]	null
+typed	["-\u00a0x"]	null
+typed	[" 500"]	"f500.0"
+typed	["1x1"]	null
+typed	[",($"]	"!"
+typed	[")),500(\u00a0"]	"!"
+typed	["e. '"]	"!"
+typed	["e$000-,"]	"!"
+typed	["500-"]	null
+typed	["000x"]	null
+typed	["\u00a0.2."]	null
+typed	["0$'',\u00a0"]	"!"
+typed	["12500),"]	"!"
+typed	["x1\u00a0USD"]	"!"
+typed	["-(,"]	"!"
+typed	["),)\u00a0e'"]	"!"
+typed	[" e)"]	null
+typed	["+eur210+"]	null
+typed	["500eur000eeur500"]	null
+typed	["eurUSD"]	null
+typed	[",,5002'"]	"!"
+typed	["10002USD("]	null
+typed	[" (x-."]	null
+typed	["0.-+e("]	null
+typed	["2)000ex"]	null
+typed	[".x1,"]	"!"
+typed	["xx((e"]	null
+typed	[",-"]	"!"
+typed	["1e+2500"]	null
+typed	["e'"]	null
+typed	["USD+$0"]	null
+typed	["+,+.."]	"!"
+typed	[".eur$-USD0"]	null
+typed	["500xUSD"]	null
+typed	["000'-1"]	null
+typed	[").0'\u00a0"]	null
+typed	["1\u00a0USD"]	"!"
+typed	["1).1"]	null
+typed	["$(e)"]	null
+typed	["2)\u00a0000-"]	"!"
+typed	["\u00a0$"]	null
+typed	[")-"]	null
+typed	["-x\u00a0 e "]	"!"
+typed	["500+"]	null
+typed	["-\u00a0"]	null
+typed	["eUSD("]	null
+typed	["USD2)eur"]	null
+typed	["'500eur500"]	null
+typed	["'xx"]	null
+typed	["x2 x1"]	"!"
+typed	["x2$"]	null
+typed	["e-x\u00a0000"]	"!"
+typed	[".1$"]	"f0.1"
+typed	["000 xx+-"]	"!"
+typed	[")1USD2"]	null
+typed	["x"]	null
+typed	["eur,1"]	"!"
+typed	["1500x0,."]	"!"
+typed	["\u00a0"]	null
+typed	["1000"]	"f1000.0"
+typed	["+500.-1x"]	null
+typed	["(,-eur"]	"!"
+typed	[" 000"]	"f0.0"
+typed	["+eur000eur(0"]	null
+typed	[",\u00a0,"]	"!"
+typed	["x-eur"]	null
+typed	[".,x"]	"!"
+typed	["\u00a0x+2$"]	null
+typed	["2+.x"]	null
+typed	["1.(1',"]	"!"
+typed	["000eur500"]	null
+typed	["(-\u00a01"]	"!"
+typed	[")eur000"]	null
+typed	["2.ee"]	null
+typed	["$)500.0"]	null
+typed	["(+.'"]	null
+typed	["000"]	"f0.0"
+typed	["')e"]	null
+typed	["0--2500"]	null
+typed	["500)\u00a0."]	"!"
+typed	["'0'"]	null
+typed	["e\u00a0500"]	"!"
+typed	["),\u00a012e"]	"!"
+typed	["022500x"]	null
+typed	["-2"]	"f-2.0"
+typed	["1,+.("]	"!"
+typed	["x\u00a0"]	null
+typed	["USD)eur \u00a0eur"]	"!"
+typed	["x$1e"]	null
+typed	[" 1eur\u00a0+."]	"!"
+typed	["(,0("]	"!"
+typed	[" )''"]	null
+typed	[")USDUSD"]	null
+typed	[",0"]	"!"
+typed	["x\u00a0)-"]	"!"
+typed	[".."]	null
+typed	["$2'($)"]	null
+typed	["500500.( 0"]	"!"
+typed	["1eur-"]	null
+typed	[".USD-"]	null
+typed	["$,$'+x"]	"!"
+typed	["e \u00a0.$-"]	"!"
+typed	["USD .("]	"!"
+typed	["x$22$"]	null
+typed	["+'2."]	null
+typed	["((- eur("]	"!"
+typed	[" ("]	null
+typed	["'000(000000000"]	null
+typed	["000xeur"]	null
+typed	[",+"]	"!"
+typed	[",-500."]	"!"
+typed	[".500e500e)"]	null
+typed	[")$eur"]	null
+typed	[".((USD "]	null
+typed	[")0-USD500500"]	null
+typed	["20 +"]	"!"
+typed	["eur)"]	null
+typed	["500000\u00a0500ee"]	"!"
+typed	["USDe("]	null
+typed	["1'-e"]	null
+typed	["000("]	null
+typed	["500 USD("]	"!"
+typed	["000201 \u00a0"]	"f201.0"
+typed	["\u00a01eurUSD"]	null
+typed	["'\u00a0x2 ."]	"!"
+typed	[" 2-x "]	null
+typed	["500500\u00a0$"]	"f500500.0"
+typed	["000$e("]	null
+typed	["eur+,+"]	"!"
+typed	["eurxx2"]	null
+typed	[",eur('-"]	"!"
+typed	["eur-000,"]	"!"
+typed	["),\u00a0"]	"!"
+typed	["+0$'"]	null
+typed	["000e-.0-"]	null
+typed	["USDxe"]	null
+typed	["xeur"]	null
+typed	["ee\u00a0)+000"]	"!"
+typed	["e 1ee"]	"!"
+typed	["eur0((0000"]	null
+typed	["0( "]	null
+typed	["- ) USDx"]	"!"
+typed	["-(+.x "]	null
+typed	["x+x.1"]	null
+typed	["eurUSD000"]	null
+typed	["x '1500$"]	"!"
+typed	["e01.)"]	null
+typed	["\u00a0.eur000.000"]	null
+typed	["\u00a0+,+"]	"!"
+typed	["500\u00a0"]	"f500.0"
+typed	["'0eur)"]	null
+typed	["1 $"]	"f1.0"
+cell	["12,50", null, false]	"f12.5"
+cell	["12,50", null, true]	"f12.5"
+cell	["12,50", true, false]	"f12.5"
+cell	["12,50", true, true]	"f12.5"
+cell	["12,50", false, false]	"f12.5"
+cell	["12,50", false, true]	"f12.5"
+cell	["12,5", null, false]	"f12.5"
+cell	["12,5", null, true]	"f12.5"
+cell	["12,5", true, false]	"f12.5"
+cell	["12,5", true, true]	"f12.5"
+cell	["12,5", false, false]	"f12.5"
+cell	["12,5", false, true]	"f12.5"
+cell	["1 250", null, false]	"f1250.0"
+cell	["1 250", null, true]	"f1250.0"
+cell	["1 250", true, false]	"f1250.0"
+cell	["1 250", true, true]	"f1250.0"
+cell	["1 250", false, false]	"f1250.0"
+cell	["1 250", false, true]	"f1250.0"
+cell	["1,250.00", null, false]	"f1250.0"
+cell	["1,250.00", null, true]	"f1250.0"
+cell	["1,250.00", true, false]	"f1250.0"
+cell	["1,250.00", true, true]	"f1250.0"
+cell	["1,250.00", false, false]	"f1250.0"
+cell	["1,250.00", false, true]	"f1250.0"
+cell	["1,2,3", null, false]	null
+cell	["1,2,3", null, true]	null
+cell	["1,2,3", true, false]	null
+cell	["1,2,3", true, true]	null
+cell	["1,2,3", false, false]	null
+cell	["1,2,3", false, true]	null
+cell	["12,5000", null, false]	"f12.5"
+cell	["12,5000", null, true]	"f12.5"
+cell	["12,5000", true, false]	"f12.5"
+cell	["12,5000", true, true]	"f12.5"
+cell	["12,5000", false, false]	"f12.5"
+cell	["12,5000", false, true]	"f12.5"
+cell	["1.234,50", null, false]	"f1234.5"
+cell	["1.234,50", null, true]	"f1234.5"
+cell	["1.234,50", true, false]	"f1234.5"
+cell	["1.234,50", true, true]	"f1234.5"
+cell	["1.234,50", false, false]	"f1234.5"
+cell	["1.234,50", false, true]	"f1234.5"
+cell	["0,500", null, false]	"f0.5"
+cell	["0,500", null, true]	"f0.5"
+cell	["0,500", true, false]	"f0.5"
+cell	["0,500", true, true]	"f0.5"
+cell	["0,500", false, false]	null
+cell	["0,500", false, true]	null
+cell	["12 50", null, false]	"f1250.0"
+cell	["12 50", null, true]	"f1250.0"
+cell	["12 50", true, false]	"f1250.0"
+cell	["12 50", true, true]	"f1250.0"
+cell	["12 50", false, false]	"f1250.0"
+cell	["12 50", false, true]	"f1250.0"
+cell	["1, 250", null, false]	null
+cell	["1, 250", null, true]	null
+cell	["1, 250", true, false]	"f1.25"
+cell	["1, 250", true, true]	"f1.25"
+cell	["1, 250", false, false]	"f1250.0"
+cell	["1, 250", false, true]	"f1250.0"
+cell	["01,250", null, false]	"f1.25"
+cell	["01,250", null, true]	"f1.25"
+cell	["01,250", true, false]	"f1.25"
+cell	["01,250", true, true]	"f1.25"
+cell	["01,250", false, false]	null
+cell	["01,250", false, true]	null
+cell	["1 250,5", null, false]	"f1250.5"
+cell	["1 250,5", null, true]	"f1250.5"
+cell	["1 250,5", true, false]	"f1250.5"
+cell	["1 250,5", true, true]	"f1250.5"
+cell	["1 250,5", false, false]	"f1250.5"
+cell	["1 250,5", false, true]	"f1250.5"
+cell	["1 250.50", null, false]	"f1250.5"
+cell	["1 250.50", null, true]	"f1250.5"
+cell	["1 250.50", true, false]	"f1250.5"
+cell	["1 250.50", true, true]	"f1250.5"
+cell	["1 250.50", false, false]	"f1250.5"
+cell	["1 250.50", false, true]	"f1250.5"
+cell	["12,500,000", null, false]	null
+cell	["12,500,000", null, true]	null
+cell	["12,500,000", true, false]	null
+cell	["12,500,000", true, true]	null
+cell	["12,500,000", false, false]	"f12500000.0"
+cell	["12,500,000", false, true]	"f12500000.0"
+cell	["1,250 000", null, false]	"f1.25"
+cell	["1,250 000", null, true]	"f1.25"
+cell	["1,250 000", true, false]	"f1.25"
+cell	["1,250 000", true, true]	"f1.25"
+cell	["1,250 000", false, false]	"f1.25"
+cell	["1,250 000", false, true]	"f1.25"
+cell	["1\u00a0250", null, false]	"f1250.0"
+cell	["1\u00a0250", null, true]	"f1250.0"
+cell	["1\u00a0250", true, false]	"f1250.0"
+cell	["1\u00a0250", true, true]	"f1250.0"
+cell	["1\u00a0250", false, false]	"f1250.0"
+cell	["1\u00a0250", false, true]	"f1250.0"
+cell	["1\u202f250", null, false]	"f1250.0"
+cell	["1\u202f250", null, true]	"f1250.0"
+cell	["1\u202f250", true, false]	"f1250.0"
+cell	["1\u202f250", true, true]	"f1250.0"
+cell	["1\u202f250", false, false]	"f1250.0"
+cell	["1\u202f250", false, true]	"f1250.0"
+cell	["$1,250.00", null, false]	"f1250.0"
+cell	["$1,250.00", null, true]	"f1250.0"
+cell	["$1,250.00", true, false]	"f1250.0"
+cell	["$1,250.00", true, true]	"f1250.0"
+cell	["$1,250.00", false, false]	"f1250.0"
+cell	["$1,250.00", false, true]	"f1250.0"
+cell	["$ 1 250", null, false]	"f1250.0"
+cell	["$ 1 250", null, true]	"f1250.0"
+cell	["$ 1 250", true, false]	"f1250.0"
+cell	["$ 1 250", true, true]	"f1250.0"
+cell	["$ 1 250", false, false]	"f1250.0"
+cell	["$ 1 250", false, true]	"f1250.0"
+cell	["-$5", null, false]	"f-5.0"
+cell	["-$5", null, true]	"f-5.0"
+cell	["-$5", true, false]	"f-5.0"
+cell	["-$5", true, true]	"f-5.0"
+cell	["-$5", false, false]	"f-5.0"
+cell	["-$5", false, true]	"f-5.0"
+cell	["- 5", null, false]	"f-5.0"
+cell	["- 5", null, true]	"f-5.0"
+cell	["- 5", true, false]	"f-5.0"
+cell	["- 5", true, true]	"f-5.0"
+cell	["- 5", false, false]	"f-5.0"
+cell	["- 5", false, true]	"f-5.0"
+cell	["-0", null, false]	"f0.0"
+cell	["-0", null, true]	"f0.0"
+cell	["-0", true, false]	"f0.0"
+cell	["-0", true, true]	"f0.0"
+cell	["-0", false, false]	"f0.0"
+cell	["-0", false, true]	"f0.0"
+cell	["-0.0", null, false]	"f-0.0"
+cell	["-0.0", null, true]	"f-0.0"
+cell	["-0.0", true, false]	"f-0.0"
+cell	["-0.0", true, true]	"f-0.0"
+cell	["-0.0", false, false]	"f-0.0"
+cell	["-0.0", false, true]	"f-0.0"
+cell	["-0,0", null, false]	"f-0.0"
+cell	["-0,0", null, true]	"f-0.0"
+cell	["-0,0", true, false]	"f-0.0"
+cell	["-0,0", true, true]	"f-0.0"
+cell	["-0,0", false, false]	"f-0.0"
+cell	["-0,0", false, true]	"f-0.0"
+cell	["-.0", null, false]	"f-0.0"
+cell	["-.0", null, true]	"f-0.0"
+cell	["-.0", true, false]	"f-0.0"
+cell	["-.0", true, true]	"f-0.0"
+cell	["-.0", false, false]	"f-0.0"
+cell	["-.0", false, true]	"f-0.0"
+cell	["-5.", null, false]	null
+cell	["-5.", null, true]	null
+cell	["-5.", true, false]	null
+cell	["-5.", true, true]	null
+cell	["-5.", false, false]	null
+cell	["-5.", false, true]	null
+cell	["5.", null, false]	null
+cell	["5.", null, true]	null
+cell	["5.", true, false]	null
+cell	["5.", true, true]	null
+cell	["5.", false, false]	null
+cell	["5.", false, true]	null
+cell	[".5", null, false]	"f0.5"
+cell	[".5", null, true]	"f0.5"
+cell	[".5", true, false]	"f0.5"
+cell	[".5", true, true]	"f0.5"
+cell	[".5", false, false]	"f0.5"
+cell	[".5", false, true]	"f0.5"
+cell	[",5", null, false]	"f0.5"
+cell	[",5", null, true]	"f0.5"
+cell	[",5", true, false]	"f0.5"
+cell	[",5", true, true]	"f0.5"
+cell	[",5", false, false]	"f0.5"
+cell	[",5", false, true]	"f0.5"
+cell	["5,", null, false]	null
+cell	["5,", null, true]	null
+cell	["5,", true, false]	null
+cell	["5,", true, true]	null
+cell	["5,", false, false]	null
+cell	["5,", false, true]	null
+cell	["--5", null, false]	null
+cell	["--5", null, true]	null
+cell	["--5", true, false]	null
+cell	["--5", true, true]	null
+cell	["--5", false, false]	null
+cell	["--5", false, true]	null
+cell	["+5", null, false]	"f5.0"
+cell	["+5", null, true]	"f5.0"
+cell	["+5", true, false]	"f5.0"
+cell	["+5", true, true]	"f5.0"
+cell	["+5", false, false]	"f5.0"
+cell	["+5", false, true]	"f5.0"
+cell	["$", null, false]	"f0.0"
+cell	["$", null, true]	"f0.0"
+cell	["$", true, false]	"f0.0"
+cell	["$", true, true]	"f0.0"
+cell	["$", false, false]	"f0.0"
+cell	["$", false, true]	"f0.0"
+cell	["", null, false]	"f0.0"
+cell	["", null, true]	"f0.0"
+cell	["", true, false]	"f0.0"
+cell	["", true, true]	"f0.0"
+cell	["", false, false]	"f0.0"
+cell	["", false, true]	"f0.0"
+cell	[" ", null, false]	"f0.0"
+cell	[" ", null, true]	"f0.0"
+cell	[" ", true, false]	"f0.0"
+cell	[" ", true, true]	"f0.0"
+cell	[" ", false, false]	"f0.0"
+cell	[" ", false, true]	"f0.0"
+cell	["-", null, false]	"f0.0"
+cell	["-", null, true]	"f0.0"
+cell	["-", true, false]	"f0.0"
+cell	["-", true, true]	"f0.0"
+cell	["-", false, false]	"f0.0"
+cell	["-", false, true]	"f0.0"
+cell	["a", null, false]	null
+cell	["a", null, true]	null
+cell	["a", true, false]	null
+cell	["a", true, true]	null
+cell	["a", false, false]	null
+cell	["a", false, true]	null
+cell	["1e3", null, false]	"f1000.0"
+cell	["1e3", null, true]	"f1000.0"
+cell	["1e3", true, false]	"f1000.0"
+cell	["1e3", true, true]	"f1000.0"
+cell	["1e3", false, false]	"f1000.0"
+cell	["1e3", false, true]	"f1000.0"
+cell	["1_000", null, false]	null
+cell	["1_000", null, true]	null
+cell	["1_000", true, false]	null
+cell	["1_000", true, true]	null
+cell	["1_000", false, false]	null
+cell	["1_000", false, true]	null
+cell	["\u0663", null, false]	null
+cell	["\u0663", null, true]	null
+cell	["\u0663", true, false]	null
+cell	["\u0663", true, true]	null
+cell	["\u0663", false, false]	null
+cell	["\u0663", false, true]	null
+cell	["1.2.3", null, false]	null
+cell	["1.2.3", null, true]	null
+cell	["1.2.3", true, false]	null
+cell	["1.2.3", true, true]	null
+cell	["1.2.3", false, false]	null
+cell	["1.2.3", false, true]	null
+cell	["1,000", null, false]	null
+cell	["1,000", null, true]	null
+cell	["1,000", true, false]	"f1.0"
+cell	["1,000", true, true]	"f1.0"
+cell	["1,000", false, false]	"f1000.0"
+cell	["1,000", false, true]	"f1000.0"
+cell	["000,000", null, false]	"f0.0"
+cell	["000,000", null, true]	"f0.0"
+cell	["000,000", true, false]	"f0.0"
+cell	["000,000", true, true]	"f0.0"
+cell	["000,000", false, false]	null
+cell	["000,000", false, true]	null
+cell	["1,00.5", null, false]	null
+cell	["1,00.5", null, true]	null
+cell	["1,00.5", true, false]	null
+cell	["1,00.5", true, true]	null
+cell	["1,00.5", false, false]	null
+cell	["1,00.5", false, true]	null
+cell	["1,000.5.5", null, false]	null
+cell	["1,000.5.5", null, true]	null
+cell	["1,000.5.5", true, false]	null
+cell	["1,000.5.5", true, true]	null
+cell	["1,000.5.5", false, false]	null
+cell	["1,000.5.5", false, true]	null
+cell	["1,000.a", null, false]	null
+cell	["1,000.a", null, true]	null
+cell	["1,000.a", true, false]	null
+cell	["1,000.a", true, true]	null
+cell	["1,000.a", false, false]	null
+cell	["1,000.a", false, true]	null
+cell	["999999999999", null, false]	"f999999999999.0"
+cell	["999999999999", null, true]	"f999999999999.0"
+cell	["999999999999", true, false]	"f999999999999.0"
+cell	["999999999999", true, true]	"f999999999999.0"
+cell	["999999999999", false, false]	"f999999999999.0"
+cell	["999999999999", false, true]	"f999999999999.0"
+cell	["1000000000000.01", null, false]	"f1000000000000.01"
+cell	["1000000000000.01", null, true]	"f1000000000000.01"
+cell	["1000000000000.01", true, false]	"f1000000000000.01"
+cell	["1000000000000.01", true, true]	"f1000000000000.01"
+cell	["1000000000000.01", false, false]	"f1000000000000.01"
+cell	["1000000000000.01", false, true]	"f1000000000000.01"
+cell	["1000000000001", null, false]	"f1000000000001.0"
+cell	["1000000000001", null, true]	"f1000000000001.0"
+cell	["1000000000001", true, false]	"f1000000000001.0"
+cell	["1000000000001", true, true]	"f1000000000001.0"
+cell	["1000000000001", false, false]	"f1000000000001.0"
+cell	["1000000000001", false, true]	"f1000000000001.0"
+cell	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", null, false]	null
+cell	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", null, true]	null
+cell	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", true, false]	null
+cell	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", true, true]	null
+cell	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", false, false]	null
+cell	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111", false, true]	null
+cell	["$$5$", null, false]	"f5.0"
+cell	["$$5$", null, true]	"f5.0"
+cell	["$$5$", true, false]	"f5.0"
+cell	["$$5$", true, true]	"f5.0"
+cell	["$$5$", false, false]	"f5.0"
+cell	["$$5$", false, true]	"f5.0"
+cell	["5$", null, false]	"f5.0"
+cell	["5$", null, true]	"f5.0"
+cell	["5$", true, false]	"f5.0"
+cell	["5$", true, true]	"f5.0"
+cell	["5$", false, false]	"f5.0"
+cell	["5$", false, true]	"f5.0"
+cell	["\u001c5\u001f", null, false]	"f5.0"
+cell	["\u001c5\u001f", null, true]	"f5.0"
+cell	["\u001c5\u001f", true, false]	"f5.0"
+cell	["\u001c5\u001f", true, true]	"f5.0"
+cell	["\u001c5\u001f", false, false]	"f5.0"
+cell	["\u001c5\u001f", false, true]	"f5.0"
+cell	["1\t250", null, false]	"f1250.0"
+cell	["1\t250", null, true]	"f1250.0"
+cell	["1\t250", true, false]	"f1250.0"
+cell	["1\t250", true, true]	"f1250.0"
+cell	["1\t250", false, false]	"f1250.0"
+cell	["1\t250", false, true]	"f1250.0"
+cell	["1\n000", null, false]	"f1000.0"
+cell	["1\n000", null, true]	"f1000.0"
+cell	["1\n000", true, false]	"f1000.0"
+cell	["1\n000", true, true]	"f1000.0"
+cell	["1\n000", false, false]	"f1000.0"
+cell	["1\n000", false, true]	"f1000.0"
+cell	["12,50,0", null, false]	null
+cell	["12,50,0", null, true]	null
+cell	["12,50,0", true, false]	null
+cell	["12,50,0", true, true]	null
+cell	["12,50,0", false, false]	null
+cell	["12,50,0", false, true]	null
+cell	["12,", null, false]	null
+cell	["12,", null, true]	null
+cell	["12,", true, false]	null
+cell	["12,", true, true]	null
+cell	["12,", false, false]	null
+cell	["12,", false, true]	null
+cell	[",50", null, false]	"f0.5"
+cell	[",50", null, true]	"f0.5"
+cell	[",50", true, false]	"f0.5"
+cell	[",50", true, true]	"f0.5"
+cell	[",50", false, false]	"f0.5"
+cell	[",50", false, true]	"f0.5"
+cell	["12, 50", null, false]	"f12.5"
+cell	["12, 50", null, true]	"f12.5"
+cell	["12, 50", true, false]	"f12.5"
+cell	["12, 50", true, true]	"f12.5"
+cell	["12, 50", false, false]	"f12.5"
+cell	["12, 50", false, true]	"f12.5"
+cell	["$1,234.56", null, false]	"f1234.56"
+cell	["$1,234.56", null, true]	"f1234.56"
+cell	["$1,234.56", true, false]	"f1234.56"
+cell	["$1,234.56", true, true]	"f1234.56"
+cell	["$1,234.56", false, false]	"f1234.56"
+cell	["$1,234.56", false, true]	"f1234.56"
+cell	["1.234,56", null, false]	"f1234.56"
+cell	["1.234,56", null, true]	"f1234.56"
+cell	["1.234,56", true, false]	"f1234.56"
+cell	["1.234,56", true, true]	"f1234.56"
+cell	["1.234,56", false, false]	"f1234.56"
+cell	["1.234,56", false, true]	"f1234.56"
+cell	["(12.00)", null, false]	"f-12.0"
+cell	["(12.00)", null, true]	"f-12.0"
+cell	["(12.00)", true, false]	"f-12.0"
+cell	["(12.00)", true, true]	"f-12.0"
+cell	["(12.00)", false, false]	"f-12.0"
+cell	["(12.00)", false, true]	"f-12.0"
+cell	["-12", null, false]	"f-12.0"
+cell	["-12", null, true]	"f-12.0"
+cell	["-12", true, false]	"f-12.0"
+cell	["-12", true, true]	"f-12.0"
+cell	["-12", false, false]	"f-12.0"
+cell	["-12", false, true]	"f-12.0"
+cell	["\u2014", null, false]	"f0.0"
+cell	["\u2014", null, true]	"f0.0"
+cell	["\u2014", true, false]	"f0.0"
+cell	["\u2014", true, true]	"f0.0"
+cell	["\u2014", false, false]	"f0.0"
+cell	["\u2014", false, true]	"f0.0"
+cell	["\u2013", null, false]	"f0.0"
+cell	["\u2013", null, true]	"f0.0"
+cell	["\u2013", true, false]	"f0.0"
+cell	["\u2013", true, true]	"f0.0"
+cell	["\u2013", false, false]	"f0.0"
+cell	["\u2013", false, true]	"f0.0"
+cell	["n/a", null, false]	"f0.0"
+cell	["n/a", null, true]	"f0.0"
+cell	["n/a", true, false]	"f0.0"
+cell	["n/a", true, true]	"f0.0"
+cell	["n/a", false, false]	"f0.0"
+cell	["n/a", false, true]	"f0.0"
+cell	["N/A", null, false]	"f0.0"
+cell	["N/A", null, true]	"f0.0"
+cell	["N/A", true, false]	"f0.0"
+cell	["N/A", true, true]	"f0.0"
+cell	["N/A", false, false]	"f0.0"
+cell	["N/A", false, true]	"f0.0"
+cell	["N/a", null, false]	null
+cell	["N/a", null, true]	null
+cell	["N/a", true, false]	null
+cell	["N/a", true, true]	null
+cell	["N/a", false, false]	null
+cell	["N/a", false, true]	null
+cell	["(-)", null, false]	"f0.0"
+cell	["(-)", null, true]	"f0.0"
+cell	["(-)", true, false]	"f0.0"
+cell	["(-)", true, true]	"f0.0"
+cell	["(-)", false, false]	"f0.0"
+cell	["(-)", false, true]	"f0.0"
+cell	["(n/a)", null, false]	"f0.0"
+cell	["(n/a)", null, true]	"f0.0"
+cell	["(n/a)", true, false]	"f0.0"
+cell	["(n/a)", true, true]	"f0.0"
+cell	["(n/a)", false, false]	"f0.0"
+cell	["(n/a)", false, true]	"f0.0"
+cell	["((5))", null, false]	"f-5.0"
+cell	["((5))", null, true]	"f-5.0"
+cell	["((5))", true, false]	"f-5.0"
+cell	["((5))", true, true]	"f-5.0"
+cell	["((5))", false, false]	"f-5.0"
+cell	["((5))", false, true]	"f-5.0"
+cell	["(-5)", null, false]	"f5.0"
+cell	["(-5)", null, true]	"f5.0"
+cell	["(-5)", true, false]	"f5.0"
+cell	["(-5)", true, true]	"f5.0"
+cell	["(-5)", false, false]	"f5.0"
+cell	["(-5)", false, true]	"f5.0"
+cell	["-(5)", null, false]	null
+cell	["-(5)", null, true]	null
+cell	["-(5)", true, false]	null
+cell	["-(5)", true, true]	null
+cell	["-(5)", false, false]	null
+cell	["-(5)", false, true]	null
+cell	["(0)", null, false]	"f-0.0"
+cell	["(0)", null, true]	"f-0.0"
+cell	["(0)", true, false]	"f-0.0"
+cell	["(0)", true, true]	"f-0.0"
+cell	["(0)", false, false]	"f-0.0"
+cell	["(0)", false, true]	"f-0.0"
+cell	["(0.00)", null, false]	"f-0.0"
+cell	["(0.00)", null, true]	"f-0.0"
+cell	["(0.00)", true, false]	"f-0.0"
+cell	["(0.00)", true, true]	"f-0.0"
+cell	["(0.00)", false, false]	"f-0.0"
+cell	["(0.00)", false, true]	"f-0.0"
+cell	["(5", null, false]	"f5.0"
+cell	["(5", null, true]	"f5.0"
+cell	["(5", true, false]	"f5.0"
+cell	["(5", true, true]	"f5.0"
+cell	["(5", false, false]	"f5.0"
+cell	["(5", false, true]	"f5.0"
+cell	["5)", null, false]	"f5.0"
+cell	["5)", null, true]	"f5.0"
+cell	["5)", true, false]	"f5.0"
+cell	["5)", true, true]	"f5.0"
+cell	["5)", false, false]	"f5.0"
+cell	["5)", false, true]	"f5.0"
+cell	["()", null, false]	"f0.0"
+cell	["()", null, true]	"f0.0"
+cell	["()", true, false]	"f0.0"
+cell	["()", true, true]	"f0.0"
+cell	["()", false, false]	"f0.0"
+cell	["()", false, true]	"f0.0"
+cell	["USD 5", null, false]	"f5.0"
+cell	["USD 5", null, true]	"f5.0"
+cell	["USD 5", true, false]	"f5.0"
+cell	["USD 5", true, true]	"f5.0"
+cell	["USD 5", false, false]	"f5.0"
+cell	["USD 5", false, true]	"f5.0"
+cell	["5 EUR", null, false]	"f5.0"
+cell	["5 EUR", null, true]	"f5.0"
+cell	["5 EUR", true, false]	"f5.0"
+cell	["5 EUR", true, true]	"f5.0"
+cell	["5 EUR", false, false]	"f5.0"
+cell	["5 EUR", false, true]	"f5.0"
+cell	["GbP5", null, false]	"f5.0"
+cell	["GbP5", null, true]	"f5.0"
+cell	["GbP5", true, false]	"f5.0"
+cell	["GbP5", true, true]	"f5.0"
+cell	["GbP5", false, false]	"f5.0"
+cell	["GbP5", false, true]	"f5.0"
+cell	["U\u017fD 5", null, false]	"f5.0"
+cell	["U\u017fD 5", null, true]	"f5.0"
+cell	["U\u017fD 5", true, false]	"f5.0"
+cell	["U\u017fD 5", true, true]	"f5.0"
+cell	["U\u017fD 5", false, false]	"f5.0"
+cell	["U\u017fD 5", false, true]	"f5.0"
+cell	["us d5", null, false]	null
+cell	["us d5", null, true]	null
+cell	["us d5", true, false]	null
+cell	["us d5", true, true]	null
+cell	["us d5", false, false]	null
+cell	["us d5", false, true]	null
+cell	["\u20ac 1.250", null, false]	"f1.25"
+cell	["\u20ac 1.250", null, true]	"f1.25"
+cell	["\u20ac 1.250", true, false]	"f1250.0"
+cell	["\u20ac 1.250", true, true]	"f1.25"
+cell	["\u20ac 1.250", false, false]	"f1.25"
+cell	["\u20ac 1.250", false, true]	"f1.25"
+cell	["\u00a3-3", null, false]	"f-3.0"
+cell	["\u00a3-3", null, true]	"f-3.0"
+cell	["\u00a3-3", true, false]	"f-3.0"
+cell	["\u00a3-3", true, true]	"f-3.0"
+cell	["\u00a3-3", false, false]	"f-3.0"
+cell	["\u00a3-3", false, true]	"f-3.0"
+cell	["\u00a52", null, false]	"f2.0"
+cell	["\u00a52", null, true]	"f2.0"
+cell	["\u00a52", true, false]	"f2.0"
+cell	["\u00a52", true, true]	"f2.0"
+cell	["\u00a52", false, false]	"f2.0"
+cell	["\u00a52", false, true]	"f2.0"
+cell	["1.250", null, false]	"f1.25"
+cell	["1.250", null, true]	"f1.25"
+cell	["1.250", true, false]	"f1250.0"
+cell	["1.250", true, true]	"f1.25"
+cell	["1.250", false, false]	"f1.25"
+cell	["1.250", false, true]	"f1.25"
+cell	["-1.250", null, false]	"f-1.25"
+cell	["-1.250", null, true]	"f-1.25"
+cell	["-1.250", true, false]	"f-1250.0"
+cell	["-1.250", true, true]	"f-1.25"
+cell	["-1.250", false, false]	"f-1.25"
+cell	["-1.250", false, true]	"f-1.25"
+cell	["+1.250", null, false]	"f1.25"
+cell	["+1.250", null, true]	"f1.25"
+cell	["+1.250", true, false]	"f1250.0"
+cell	["+1.250", true, true]	"f1.25"
+cell	["+1.250", false, false]	"f1.25"
+cell	["+1.250", false, true]	"f1.25"
+cell	["1.250.000", null, false]	null
+cell	["1.250.000", null, true]	null
+cell	["1.250.000", true, false]	"f1250000.0"
+cell	["1.250.000", true, true]	"f1250000.0"
+cell	["1.250.000", false, false]	null
+cell	["1.250.000", false, true]	null
+cell	["0.500", null, false]	"f0.5"
+cell	["0.500", null, true]	"f0.5"
+cell	["0.500", true, false]	"f0.5"
+cell	["0.500", true, true]	"f0.5"
+cell	["0.500", false, false]	"f0.5"
+cell	["0.500", false, true]	"f0.5"
+cell	["01.250", null, false]	"f1.25"
+cell	["01.250", null, true]	"f1.25"
+cell	["01.250", true, false]	"f1.25"
+cell	["01.250", true, true]	"f1.25"
+cell	["01.250", false, false]	"f1.25"
+cell	["01.250", false, true]	"f1.25"
+cell	["1.2500", null, false]	"f1.25"
+cell	["1.2500", null, true]	"f1.25"
+cell	["1.2500", true, false]	"f1.25"
+cell	["1.2500", true, true]	"f1.25"
+cell	["1.2500", false, false]	"f1.25"
+cell	["1.2500", false, true]	"f1.25"
+cell	["2.675", null, false]	"f2.67"
+cell	["2.675", null, true]	"f2.67"
+cell	["2.675", true, false]	"f2675.0"
+cell	["2.675", true, true]	"f2.67"
+cell	["2.675", false, false]	"f2.67"
+cell	["2.675", false, true]	"f2.67"
+cell	["-2.675", null, false]	"f-2.67"
+cell	["-2.675", null, true]	"f-2.67"
+cell	["-2.675", true, false]	"f-2675.0"
+cell	["-2.675", true, true]	"f-2.67"
+cell	["-2.675", false, false]	"f-2.67"
+cell	["-2.675", false, true]	"f-2.67"
+cell	["1.005", null, false]	"f1.0"
+cell	["1.005", null, true]	"f1.0"
+cell	["1.005", true, false]	"f1005.0"
+cell	["1.005", true, true]	"f1.0"
+cell	["1.005", false, false]	"f1.0"
+cell	["1.005", false, true]	"f1.0"
+cell	["1e999", null, false]	null
+cell	["1e999", null, true]	null
+cell	["1e999", true, false]	null
+cell	["1e999", true, true]	null
+cell	["1e999", false, false]	null
+cell	["1e999", false, true]	null
+cell	["nan", null, false]	null
+cell	["nan", null, true]	null
+cell	["nan", true, false]	null
+cell	["nan", true, true]	null
+cell	["nan", false, false]	null
+cell	["nan", false, true]	null
+cell	["inf", null, false]	null
+cell	["inf", null, true]	null
+cell	["inf", true, false]	null
+cell	["inf", true, true]	null
+cell	["inf", false, false]	null
+cell	["inf", false, true]	null
+cell	["1 000\u00a0000,5", null, false]	"f1000000.5"
+cell	["1 000\u00a0000,5", null, true]	"f1000000.5"
+cell	["1 000\u00a0000,5", true, false]	"f1000000.5"
+cell	["1 000\u00a0000,5", true, true]	"f1000000.5"
+cell	["1 000\u00a0000,5", false, false]	"f1000000.5"
+cell	["1 000\u00a0000,5", false, true]	"f1000000.5"
+cell	["CHF 5", null, false]	null
+cell	["CHF 5", null, true]	null
+cell	["CHF 5", true, false]	null
+cell	["CHF 5", true, true]	null
+cell	["CHF 5", false, false]	null
+cell	["CHF 5", false, true]	null
+cell	["5 USDEUR", null, false]	"f5.0"
+cell	["5 USDEUR", null, true]	"f5.0"
+cell	["5 USDEUR", true, false]	"f5.0"
+cell	["5 USDEUR", true, true]	"f5.0"
+cell	["5 USDEUR", false, false]	"f5.0"
+cell	["5 USDEUR", false, true]	"f5.0"
+cell	["$US5", null, false]	null
+cell	["$US5", null, true]	null
+cell	["$US5", true, false]	null
+cell	["$US5", true, true]	null
+cell	["$US5", false, false]	null
+cell	["$US5", false, true]	null
+cell	["0", null, false]	"f0.0"
+cell	["0", null, true]	"f0.0"
+cell	["0", true, false]	"f0.0"
+cell	["0", true, true]	"f0.0"
+cell	["0", false, false]	"f0.0"
+cell	["0", false, true]	"f0.0"
+cell	["5", null, false]	"f5.0"
+cell	["5", null, true]	"f5.0"
+cell	["5", true, false]	"f5.0"
+cell	["5", true, true]	"f5.0"
+cell	["5", false, false]	"f5.0"
+cell	["5", false, true]	"f5.0"
+cell	["+7", null, false]	"f7.0"
+cell	["+7", null, true]	"f7.0"
+cell	["+7", true, false]	"f7.0"
+cell	["+7", true, true]	"f7.0"
+cell	["+7", false, false]	"f7.0"
+cell	["+7", false, true]	"f7.0"
+cell	["140", null, false]	"f140.0"
+cell	["140", null, true]	"f140.0"
+cell	["140", true, false]	"f140.0"
+cell	["140", true, true]	"f140.0"
+cell	["140", false, false]	"f140.0"
+cell	["140", false, true]	"f140.0"
+cell	["4.5", null, false]	"f4.5"
+cell	["4.5", null, true]	"f4.5"
+cell	["4.5", true, false]	"f4.5"
+cell	["4.5", true, true]	"f4.5"
+cell	["4.5", false, false]	"f4.5"
+cell	["4.5", false, true]	"f4.5"
+cell	["4,5", null, false]	"f4.5"
+cell	["4,5", null, true]	"f4.5"
+cell	["4,5", true, false]	"f4.5"
+cell	["4,5", true, true]	"f4.5"
+cell	["4,5", false, false]	"f4.5"
+cell	["4,5", false, true]	"f4.5"
+cell	["0,05", null, false]	"f0.05"
+cell	["0,05", null, true]	"f0.05"
+cell	["0,05", true, false]	"f0.05"
+cell	["0,05", true, true]	"f0.05"
+cell	["0,05", false, false]	"f0.05"
+cell	["0,05", false, true]	"f0.05"
+cell	["1,250", null, false]	null
+cell	["1,250", null, true]	null
+cell	["1,250", true, false]	"f1.25"
+cell	["1,250", true, true]	"f1.25"
+cell	["1,250", false, false]	"f1250.0"
+cell	["1,250", false, true]	"f1250.0"
+cell	["12,500", null, false]	null
+cell	["12,500", null, true]	null
+cell	["12,500", true, false]	"f12.5"
+cell	["12,500", true, true]	"f12.5"
+cell	["12,500", false, false]	"f12500.0"
+cell	["12,500", false, true]	"f12500.0"
+cell	["-1,250", null, false]	null
+cell	["-1,250", null, true]	null
+cell	["-1,250", true, false]	"f-1.25"
+cell	["-1,250", true, true]	"f-1.25"
+cell	["-1,250", false, false]	"f-1250.0"
+cell	["-1,250", false, true]	"f-1250.0"
+cell	["+0,500", null, false]	"f0.5"
+cell	["+0,500", null, true]	"f0.5"
+cell	["+0,500", true, false]	"f0.5"
+cell	["+0,500", true, true]	"f0.5"
+cell	["+0,500", false, false]	null
+cell	["+0,500", false, true]	null
+cell	["1,250,000", null, false]	null
+cell	["1,250,000", null, true]	null
+cell	["1,250,000", true, false]	null
+cell	["1,250,000", true, true]	null
+cell	["1,250,000", false, false]	"f1250000.0"
+cell	["1,250,000", false, true]	"f1250000.0"
+cell	["1,234.5", null, false]	"f1234.5"
+cell	["1,234.5", null, true]	"f1234.5"
+cell	["1,234.5", true, false]	"f1234.5"
+cell	["1,234.5", true, true]	"f1234.5"
+cell	["1,234.5", false, false]	"f1234.5"
+cell	["1,234.5", false, true]	"f1234.5"
+cell	["1.234,5", null, false]	"f1234.5"
+cell	["1.234,5", null, true]	"f1234.5"
+cell	["1.234,5", true, false]	"f1234.5"
+cell	["1.234,5", true, true]	"f1234.5"
+cell	["1.234,5", false, false]	"f1234.5"
+cell	["1.234,5", false, true]	"f1234.5"
+cell	["0,234.5", null, false]	null
+cell	["0,234.5", null, true]	null
+cell	["0,234.5", true, false]	null
+cell	["0,234.5", true, true]	null
+cell	["0,234.5", false, false]	null
+cell	["0,234.5", false, true]	null
+cell	["1234,500", null, false]	"f1234.5"
+cell	["1234,500", null, true]	"f1234.5"
+cell	["1234,500", true, false]	"f1234.5"
+cell	["1234,500", true, true]	"f1234.5"
+cell	["1234,500", false, false]	null
+cell	["1234,500", false, true]	null
+cell	["12,34.5", null, false]	null
+cell	["12,34.5", null, true]	null
+cell	["12,34.5", true, false]	null
+cell	["12,34.5", true, true]	null
+cell	["12,34.5", false, false]	null
+cell	["12,34.5", false, true]	null
+cell	["1,234,567.8", null, false]	"f1234567.8"
+cell	["1,234,567.8", null, true]	"f1234567.8"
+cell	["1,234,567.8", true, false]	"f1234567.8"
+cell	["1,234,567.8", true, true]	"f1234567.8"
+cell	["1,234,567.8", false, false]	"f1234567.8"
+cell	["1,234,567.8", false, true]	"f1234567.8"
+cell	["1.234.567,8", null, false]	"f1234567.8"
+cell	["1.234.567,8", null, true]	"f1234567.8"
+cell	["1.234.567,8", true, false]	"f1234567.8"
+cell	["1.234.567,8", true, true]	"f1234567.8"
+cell	["1.234.567,8", false, false]	"f1234567.8"
+cell	["1.234.567,8", false, true]	"f1234567.8"
+cell	["1,234.5e3", null, false]	"f1234500.0"
+cell	["1,234.5e3", null, true]	"f1234500.0"
+cell	["1,234.5e3", true, false]	"f1234500.0"
+cell	["1,234.5e3", true, true]	"f1234500.0"
+cell	["1,234.5e3", false, false]	"f1234500.0"
+cell	["1,234.5e3", false, true]	"f1234500.0"
+cell	["1.234,5E-3", null, false]	"f1.23"
+cell	["1.234,5E-3", null, true]	"f1.23"
+cell	["1.234,5E-3", true, false]	"f1.23"
+cell	["1.234,5E-3", true, true]	"f1.23"
+cell	["1.234,5E-3", false, false]	"f1.23"
+cell	["1.234,5E-3", false, true]	"f1.23"
+cell	["1'234", null, false]	"f1234.0"
+cell	["1'234", null, true]	"f1234.0"
+cell	["1'234", true, false]	"f1234.0"
+cell	["1'234", true, true]	"f1234.0"
+cell	["1'234", false, false]	"f1234.0"
+cell	["1'234", false, true]	"f1234.0"
+cell	["1'234.5", null, false]	"f1234.5"
+cell	["1'234.5", null, true]	"f1234.5"
+cell	["1'234.5", true, false]	"f1234.5"
+cell	["1'234.5", true, true]	"f1234.5"
+cell	["1'234.5", false, false]	"f1234.5"
+cell	["1'234.5", false, true]	"f1234.5"
+cell	["1\u00a0234,5", null, false]	"f1234.5"
+cell	["1\u00a0234,5", null, true]	"f1234.5"
+cell	["1\u00a0234,5", true, false]	"f1234.5"
+cell	["1\u00a0234,5", true, true]	"f1234.5"
+cell	["1\u00a0234,5", false, false]	"f1234.5"
+cell	["1\u00a0234,5", false, true]	"f1234.5"
+cell	["1\u202f234\u202f567", null, false]	"f1234567.0"
+cell	["1\u202f234\u202f567", null, true]	"f1234567.0"
+cell	["1\u202f234\u202f567", true, false]	"f1234567.0"
+cell	["1\u202f234\u202f567", true, true]	"f1234567.0"
+cell	["1\u202f234\u202f567", false, false]	"f1234567.0"
+cell	["1\u202f234\u202f567", false, true]	"f1234567.0"
+cell	["12'3456", null, false]	"f123456.0"
+cell	["12'3456", null, true]	"f123456.0"
+cell	["12'3456", true, false]	"f123456.0"
+cell	["12'3456", true, true]	"f123456.0"
+cell	["12'3456", false, false]	"f123456.0"
+cell	["12'3456", false, true]	"f123456.0"
+cell	["1' 5", null, false]	"f15.0"
+cell	["1' 5", null, true]	"f15.0"
+cell	["1' 5", true, false]	"f15.0"
+cell	["1' 5", true, true]	"f15.0"
+cell	["1' 5", false, false]	"f15.0"
+cell	["1' 5", false, true]	"f15.0"
+cell	["' 5", null, false]	"f5.0"
+cell	["' 5", null, true]	"f5.0"
+cell	["' 5", true, false]	"f5.0"
+cell	["' 5", true, true]	"f5.0"
+cell	["' 5", false, false]	"f5.0"
+cell	["' 5", false, true]	"f5.0"
+cell	["\t'5", null, false]	"f5.0"
+cell	["\t'5", null, true]	"f5.0"
+cell	["\t'5", true, false]	"f5.0"
+cell	["\t'5", true, true]	"f5.0"
+cell	["\t'5", false, false]	"f5.0"
+cell	["\t'5", false, true]	"f5.0"
+cell	["'5'", null, false]	"f5.0"
+cell	["'5'", null, true]	"f5.0"
+cell	["'5'", true, false]	"f5.0"
+cell	["'5'", true, true]	"f5.0"
+cell	["'5'", false, false]	"f5.0"
+cell	["'5'", false, true]	"f5.0"
+cell	["\u00a05\u00a0", null, false]	"f5.0"
+cell	["\u00a05\u00a0", null, true]	"f5.0"
+cell	["\u00a05\u00a0", true, false]	"f5.0"
+cell	["\u00a05\u00a0", true, true]	"f5.0"
+cell	["\u00a05\u00a0", false, false]	"f5.0"
+cell	["\u00a05\u00a0", false, true]	"f5.0"
+cell	[" 5 ", null, false]	"f5.0"
+cell	[" 5 ", null, true]	"f5.0"
+cell	[" 5 ", true, false]	"f5.0"
+cell	[" 5 ", true, true]	"f5.0"
+cell	[" 5 ", false, false]	"f5.0"
+cell	[" 5 ", false, true]	"f5.0"
+cell	["\u001f5\u001c", null, false]	"f5.0"
+cell	["\u001f5\u001c", null, true]	"f5.0"
+cell	["\u001f5\u001c", true, false]	"f5.0"
+cell	["\u001f5\u001c", true, true]	"f5.0"
+cell	["\u001f5\u001c", false, false]	"f5.0"
+cell	["\u001f5\u001c", false, true]	"f5.0"
+cell	["-.5", null, false]	"f-0.5"
+cell	["-.5", null, true]	"f-0.5"
+cell	["-.5", true, false]	"f-0.5"
+cell	["-.5", true, true]	"f-0.5"
+cell	["-.5", false, false]	"f-0.5"
+cell	["-.5", false, true]	"f-0.5"
+cell	["1E999", null, false]	null
+cell	["1E999", null, true]	null
+cell	["1E999", true, false]	null
+cell	["1E999", true, true]	null
+cell	["1E999", false, false]	null
+cell	["1E999", false, true]	null
+cell	["-1e999", null, false]	null
+cell	["-1e999", null, true]	null
+cell	["-1e999", true, false]	null
+cell	["-1e999", true, true]	null
+cell	["-1e999", false, false]	null
+cell	["-1e999", false, true]	null
+cell	["1e-999", null, false]	"f0.0"
+cell	["1e-999", null, true]	"f0.0"
+cell	["1e-999", true, false]	"f0.0"
+cell	["1e-999", true, true]	"f0.0"
+cell	["1e-999", false, false]	"f0.0"
+cell	["1e-999", false, true]	"f0.0"
+cell	["1.2E-3", null, false]	"f0.0"
+cell	["1.2E-3", null, true]	"f0.0"
+cell	["1.2E-3", true, false]	"f0.0"
+cell	["1.2E-3", true, true]	"f0.0"
+cell	["1.2E-3", false, false]	"f0.0"
+cell	["1.2E-3", false, true]	"f0.0"
+cell	["5,0E3", null, false]	"f5000.0"
+cell	["5,0E3", null, true]	"f5000.0"
+cell	["5,0E3", true, false]	"f5000.0"
+cell	["5,0E3", true, true]	"f5000.0"
+cell	["5,0E3", false, false]	"f5000.0"
+cell	["5,0E3", false, true]	"f5000.0"
+cell	["5.0E3", null, false]	"f5000.0"
+cell	["5.0E3", null, true]	"f5000.0"
+cell	["5.0E3", true, false]	"f5000.0"
+cell	["5.0E3", true, true]	"f5000.0"
+cell	["5.0E3", false, false]	"f5000.0"
+cell	["5.0E3", false, true]	"f5000.0"
+cell	["1e+3", null, false]	"f1000.0"
+cell	["1e+3", null, true]	"f1000.0"
+cell	["1e+3", true, false]	"f1000.0"
+cell	["1e+3", true, true]	"f1000.0"
+cell	["1e+3", false, false]	"f1000.0"
+cell	["1e+3", false, true]	"f1000.0"
+cell	["1e", null, false]	null
+cell	["1e", null, true]	null
+cell	["1e", true, false]	null
+cell	["1e", true, true]	null
+cell	["1e", false, false]	null
+cell	["1e", false, true]	null
+cell	["e3", null, false]	null
+cell	["e3", null, true]	null
+cell	["e3", true, false]	null
+cell	["e3", true, true]	null
+cell	["e3", false, false]	null
+cell	["e3", false, true]	null
+cell	["1e3.5", null, false]	null
+cell	["1e3.5", null, true]	null
+cell	["1e3.5", true, false]	null
+cell	["1e3.5", true, true]	null
+cell	["1e3.5", false, false]	null
+cell	["1e3.5", false, true]	null
+cell	["12345678901234567890", null, false]	"f1.2345678901234567e+19"
+cell	["12345678901234567890", null, true]	"f1.2345678901234567e+19"
+cell	["12345678901234567890", true, false]	"f1.2345678901234567e+19"
+cell	["12345678901234567890", true, true]	"f1.2345678901234567e+19"
+cell	["12345678901234567890", false, false]	"f1.2345678901234567e+19"
+cell	["12345678901234567890", false, true]	"f1.2345678901234567e+19"
+cell	["5.0", null, false]	"f5.0"
+cell	["5.0", null, true]	"f5.0"
+cell	["5.0", true, false]	"f5.0"
+cell	["5.0", true, true]	"f5.0"
+cell	["5.0", false, false]	"f5.0"
+cell	["5.0", false, true]	"f5.0"
+cell	["100.00", null, false]	"f100.0"
+cell	["100.00", null, true]	"f100.0"
+cell	["100.00", true, false]	"f100.0"
+cell	["100.00", true, true]	"f100.0"
+cell	["100.00", false, false]	"f100.0"
+cell	["100.00", false, true]	"f100.0"
+cell	["0000", null, false]	"f0.0"
+cell	["0000", null, true]	"f0.0"
+cell	["0000", true, false]	"f0.0"
+cell	["0000", true, true]	"f0.0"
+cell	["0000", false, false]	"f0.0"
+cell	["0000", false, true]	"f0.0"
+cell	["007", null, false]	"f7.0"
+cell	["007", null, true]	"f7.0"
+cell	["007", true, false]	"f7.0"
+cell	["007", true, true]	"f7.0"
+cell	["007", false, false]	"f7.0"
+cell	["007", false, true]	"f7.0"
+cell	["1__0", null, false]	null
+cell	["1__0", null, true]	null
+cell	["1__0", true, false]	null
+cell	["1__0", true, true]	null
+cell	["1__0", false, false]	null
+cell	["1__0", false, true]	null
+cell	["1_0", null, false]	null
+cell	["1_0", null, true]	null
+cell	["1_0", true, false]	null
+cell	["1_0", true, true]	null
+cell	["1_0", false, false]	null
+cell	["1_0", false, true]	null
+cell	["0x10", null, false]	null
+cell	["0x10", null, true]	null
+cell	["0x10", true, false]	null
+cell	["0x10", true, true]	null
+cell	["0x10", false, false]	null
+cell	["0x10", false, true]	null
+cell	["1\u0663", null, false]	null
+cell	["1\u0663", null, true]	null
+cell	["1\u0663", true, false]	null
+cell	["1\u0663", true, true]	null
+cell	["1\u0663", false, false]	null
+cell	["1\u0663", false, true]	null
+cell	["1.5\u0663", null, false]	null
+cell	["1.5\u0663", null, true]	null
+cell	["1.5\u0663", true, false]	null
+cell	["1.5\u0663", true, true]	null
+cell	["1.5\u0663", false, false]	null
+cell	["1.5\u0663", false, true]	null
+cell	["1.5e3\u0663", null, false]	null
+cell	["1.5e3\u0663", null, true]	null
+cell	["1.5e3\u0663", true, false]	null
+cell	["1.5e3\u0663", true, true]	null
+cell	["1.5e3\u0663", false, false]	null
+cell	["1.5e3\u0663", false, true]	null
+cell	["1'234\u0663", null, false]	null
+cell	["1'234\u0663", null, true]	null
+cell	["1'234\u0663", true, false]	null
+cell	["1'234\u0663", true, true]	null
+cell	["1'234\u0663", false, false]	null
+cell	["1'234\u0663", false, true]	null
+cell	["\uff15", null, false]	null
+cell	["\uff15", null, true]	null
+cell	["\uff15", true, false]	null
+cell	["\uff15", true, true]	null
+cell	["\uff15", false, false]	null
+cell	["\uff15", false, true]	null
+cell	["1 234", null, false]	"f1234.0"
+cell	["1 234", null, true]	"f1234.0"
+cell	["1 234", true, false]	"f1234.0"
+cell	["1 234", true, true]	"f1234.0"
+cell	["1 234", false, false]	"f1234.0"
+cell	["1 234", false, true]	"f1234.0"
+cell	["4..5", null, false]	null
+cell	["4..5", null, true]	null
+cell	["4..5", true, false]	null
+cell	["4..5", true, true]	null
+cell	["4..5", false, false]	null
+cell	["4..5", false, true]	null
+cell	["4,,5", null, false]	null
+cell	["4,,5", null, true]	null
+cell	["4,,5", true, false]	null
+cell	["4,,5", true, true]	null
+cell	["4,,5", false, false]	null
+cell	["4,,5", false, true]	null
+cell	["+", null, false]	null
+cell	["+", null, true]	null
+cell	["+", true, false]	null
+cell	["+", true, true]	null
+cell	["+", false, false]	null
+cell	["+", false, true]	null
+cell	[".", null, false]	null
+cell	[".", null, true]	null
+cell	[".", true, false]	null
+cell	[".", true, true]	null
+cell	[".", false, false]	null
+cell	[".", false, true]	null
+cell	["5-", null, false]	null
+cell	["5-", null, true]	null
+cell	["5-", true, false]	null
+cell	["5-", true, true]	null
+cell	["5-", false, false]	null
+cell	["5-", false, true]	null
+cell	["100,000", null, false]	null
+cell	["100,000", null, true]	null
+cell	["100,000", true, false]	"f100.0"
+cell	["100,000", true, true]	"f100.0"
+cell	["100,000", false, false]	"f100000.0"
+cell	["100,000", false, true]	"f100000.0"
+cell	["1000,000", null, false]	"f1000.0"
+cell	["1000,000", null, true]	"f1000.0"
+cell	["1000,000", true, false]	"f1000.0"
+cell	["1000,000", true, true]	"f1000.0"
+cell	["1000,000", false, false]	null
+cell	["1000,000", false, true]	null
+cell	["0,1234", null, false]	"f0.12"
+cell	["0,1234", null, true]	"f0.12"
+cell	["0,1234", true, false]	"f0.12"
+cell	["0,1234", true, true]	"f0.12"
+cell	["0,1234", false, false]	"f0.12"
+cell	["0,1234", false, true]	"f0.12"
+cell	["1,23456", null, false]	"f1.23"
+cell	["1,23456", null, true]	"f1.23"
+cell	["1,23456", true, false]	"f1.23"
+cell	["1,23456", true, true]	"f1.23"
+cell	["1,23456", false, false]	"f1.23"
+cell	["1,23456", false, true]	"f1.23"
+cell	["1'2.4", null, false]	"f12.4"
+cell	["1'2.4", null, true]	"f12.4"
+cell	["1'2.4", true, false]	"f12.4"
+cell	["1'2.4", true, true]	"f12.4"
+cell	["1'2.4", false, false]	"f12.4"
+cell	["1'2.4", false, true]	"f12.4"
+cell	["1234'567", null, false]	"f1234567.0"
+cell	["1234'567", null, true]	"f1234567.0"
+cell	["1234'567", true, false]	"f1234567.0"
+cell	["1234'567", true, true]	"f1234567.0"
+cell	["1234'567", false, false]	"f1234567.0"
+cell	["1234'567", false, true]	"f1234567.0"
+cell	["1'23x", null, false]	null
+cell	["1'23x", null, true]	null
+cell	["1'23x", true, false]	null
+cell	["1'23x", true, true]	null
+cell	["1'23x", false, false]	null
+cell	["1'23x", false, true]	null
+cell	["1'x23", null, false]	null
+cell	["1'x23", null, true]	null
+cell	["1'x23", true, false]	null
+cell	["1'x23", true, true]	null
+cell	["1'x23", false, false]	null
+cell	["1'x23", false, true]	null
+cell	[",500", null, false]	"f0.5"
+cell	[",500", null, true]	"f0.5"
+cell	[",500", true, false]	"f0.5"
+cell	[",500", true, true]	"f0.5"
+cell	[",500", false, false]	"f0.5"
+cell	[",500", false, true]	"f0.5"
+cell	["3,5", null, false]	"f3.5"
+cell	["3,5", null, true]	"f3.5"
+cell	["3,5", true, false]	"f3.5"
+cell	["3,5", true, true]	"f3.5"
+cell	["3,5", false, false]	"f3.5"
+cell	["3,5", false, true]	"f3.5"
+cell	["1,25", null, false]	"f1.25"
+cell	["1,25", null, true]	"f1.25"
+cell	["1,25", true, false]	"f1.25"
+cell	["1,25", true, true]	"f1.25"
+cell	["1,25", false, false]	"f1.25"
+cell	["1,25", false, true]	"f1.25"
+cell	["9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", null, false]	null
+cell	["9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", null, true]	null
+cell	["9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", true, false]	null
+cell	["9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", true, true]	null
+cell	["9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", false, false]	null
+cell	["9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", false, true]	null
+cell	["1000000000000000000000000000000", null, false]	"f1e+30"
+cell	["1000000000000000000000000000000", null, true]	"f1e+30"
+cell	["1000000000000000000000000000000", true, false]	"f1e+30"
+cell	["1000000000000000000000000000000", true, true]	"f1e+30"
+cell	["1000000000000000000000000000000", false, false]	"f1e+30"
+cell	["1000000000000000000000000000000", false, true]	"f1e+30"
+cell	[" 22500$", null, false]	"f22500.0"
+cell	[" 22500$", null, true]	"f22500.0"
+cell	[" 22500$", true, false]	"f22500.0"
+cell	[" 22500$", true, true]	"f22500.0"
+cell	[" 22500$", false, false]	"f22500.0"
+cell	[" 22500$", false, true]	"f22500.0"
+cell	[" \u00a0 000", null, false]	"f0.0"
+cell	[" \u00a0 000", null, true]	"f0.0"
+cell	[" \u00a0 000", true, false]	"f0.0"
+cell	[" \u00a0 000", true, true]	"f0.0"
+cell	[" \u00a0 000", false, false]	"f0.0"
+cell	[" \u00a0 000", false, true]	"f0.0"
+cell	["x1eur.ex", null, false]	null
+cell	["x1eur.ex", null, true]	null
+cell	["x1eur.ex", true, false]	null
+cell	["x1eur.ex", true, true]	null
+cell	["x1eur.ex", false, false]	null
+cell	["x1eur.ex", false, true]	null
+cell	["2.eur-", null, false]	null
+cell	["2.eur-", null, true]	null
+cell	["2.eur-", true, false]	null
+cell	["2.eur-", true, true]	null
+cell	["2.eur-", false, false]	null
+cell	["2.eur-", false, true]	null
+cell	["e-", null, false]	null
+cell	["e-", null, true]	null
+cell	["e-", true, false]	null
+cell	["e-", true, true]	null
+cell	["e-", false, false]	null
+cell	["e-", false, true]	null
+cell	["eur", null, false]	"f0.0"
+cell	["eur", null, true]	"f0.0"
+cell	["eur", true, false]	"f0.0"
+cell	["eur", true, true]	"f0.0"
+cell	["eur", false, false]	"f0.0"
+cell	["eur", false, true]	"f0.0"
+cell	[")e\u00a0x", null, false]	null
+cell	[")e\u00a0x", null, true]	null
+cell	[")e\u00a0x", true, false]	null
+cell	[")e\u00a0x", true, true]	null
+cell	[")e\u00a0x", false, false]	null
+cell	[")e\u00a0x", false, true]	null
+cell	["1", null, false]	"f1.0"
+cell	["1", null, true]	"f1.0"
+cell	["1", true, false]	"f1.0"
+cell	["1", true, true]	"f1.0"
+cell	["1", false, false]	"f1.0"
+cell	["1", false, true]	"f1.0"
+cell	["2\u00a01", null, false]	"f21.0"
+cell	["2\u00a01", null, true]	"f21.0"
+cell	["2\u00a01", true, false]	"f21.0"
+cell	["2\u00a01", true, true]	"f21.0"
+cell	["2\u00a01", false, false]	"f21.0"
+cell	["2\u00a01", false, true]	"f21.0"
+cell	["'(2(", null, false]	null
+cell	["'(2(", null, true]	null
+cell	["'(2(", true, false]	null
+cell	["'(2(", true, true]	null
+cell	["'(2(", false, false]	null
+cell	["'(2(", false, true]	null
+cell	["e500+eur0", null, false]	null
+cell	["e500+eur0", null, true]	null
+cell	["e500+eur0", true, false]	null
+cell	["e500+eur0", true, true]	null
+cell	["e500+eur0", false, false]	null
+cell	["e500+eur0", false, true]	null
+cell	["')", null, false]	null
+cell	["')", null, true]	null
+cell	["')", true, false]	null
+cell	["')", true, true]	null
+cell	["')", false, false]	null
+cell	["')", false, true]	null
+cell	["x0USD", null, false]	null
+cell	["x0USD", null, true]	null
+cell	["x0USD", true, false]	null
+cell	["x0USD", true, true]	null
+cell	["x0USD", false, false]	null
+cell	["x0USD", false, true]	null
+cell	["000e..USD", null, false]	null
+cell	["000e..USD", null, true]	null
+cell	["000e..USD", true, false]	null
+cell	["000e..USD", true, true]	null
+cell	["000e..USD", false, false]	null
+cell	["000e..USD", false, true]	null
+cell	[" 2-", null, false]	null
+cell	[" 2-", null, true]	null
+cell	[" 2-", true, false]	null
+cell	[" 2-", true, true]	null
+cell	[" 2-", false, false]	null
+cell	[" 2-", false, true]	null
+cell	["2,", null, false]	null
+cell	["2,", null, true]	null
+cell	["2,", true, false]	null
+cell	["2,", true, true]	null
+cell	["2,", false, false]	null
+cell	["2,", false, true]	null
+cell	["e", null, false]	null
+cell	["e", null, true]	null
+cell	["e", true, false]	null
+cell	["e", true, true]	null
+cell	["e", false, false]	null
+cell	["e", false, true]	null
+cell	["5000x))", null, false]	null
+cell	["5000x))", null, true]	null
+cell	["5000x))", true, false]	null
+cell	["5000x))", true, true]	null
+cell	["5000x))", false, false]	null
+cell	["5000x))", false, true]	null
+cell	["xe", null, false]	null
+cell	["xe", null, true]	null
+cell	["xe", true, false]	null
+cell	["xe", true, true]	null
+cell	["xe", false, false]	null
+cell	["xe", false, true]	null
+cell	["(. 2  ", null, false]	"f0.2"
+cell	["(. 2  ", null, true]	"f0.2"
+cell	["(. 2  ", true, false]	"f0.2"
+cell	["(. 2  ", true, true]	"f0.2"
+cell	["(. 2  ", false, false]	"f0.2"
+cell	["(. 2  ", false, true]	"f0.2"
+cell	["(000", null, false]	"f0.0"
+cell	["(000", null, true]	"f0.0"
+cell	["(000", true, false]	"f0.0"
+cell	["(000", true, true]	"f0.0"
+cell	["(000", false, false]	"f0.0"
+cell	["(000", false, true]	"f0.0"
+cell	["'", null, false]	null
+cell	["'", null, true]	null
+cell	["'", true, false]	null
+cell	["'", true, true]	null
+cell	["'", false, false]	null
+cell	["'", false, true]	null
+cell	["-USD0e '", null, false]	null
+cell	["-USD0e '", null, true]	null
+cell	["-USD0e '", true, false]	null
+cell	["-USD0e '", true, true]	null
+cell	["-USD0e '", false, false]	null
+cell	["-USD0e '", false, true]	null
+cell	["$0000+000'", null, false]	null
+cell	["$0000+000'", null, true]	null
+cell	["$0000+000'", true, false]	null
+cell	["$0000+000'", true, true]	null
+cell	["$0000+000'", false, false]	null
+cell	["$0000+000'", false, true]	null
+cell	["1eur$$USD", null, false]	"f1.0"
+cell	["1eur$$USD", null, true]	"f1.0"
+cell	["1eur$$USD", true, false]	"f1.0"
+cell	["1eur$$USD", true, true]	"f1.0"
+cell	["1eur$$USD", false, false]	"f1.0"
+cell	["1eur$$USD", false, true]	"f1.0"
+cell	["500e", null, false]	null
+cell	["500e", null, true]	null
+cell	["500e", true, false]	null
+cell	["500e", true, true]	null
+cell	["500e", false, false]	null
+cell	["500e", false, true]	null
+cell	["000+", null, false]	null
+cell	["000+", null, true]	null
+cell	["000+", true, false]	null
+cell	["000+", true, true]	null
+cell	["000+", false, false]	null
+cell	["000+", false, true]	null
+cell	["2", null, false]	"f2.0"
+cell	["2", null, true]	"f2.0"
+cell	["2", true, false]	"f2.0"
+cell	["2", true, true]	"f2.0"
+cell	["2", false, false]	"f2.0"
+cell	["2", false, true]	"f2.0"
+cell	["x00,e ", null, false]	null
+cell	["x00,e ", null, true]	null
+cell	["x00,e ", true, false]	null
+cell	["x00,e ", true, true]	null
+cell	["x00,e ", false, false]	null
+cell	["x00,e ", false, true]	null
+cell	[".+(1500", null, false]	null
+cell	[".+(1500", null, true]	null
+cell	[".+(1500", true, false]	null
+cell	[".+(1500", true, true]	null
+cell	[".+(1500", false, false]	null
+cell	[".+(1500", false, true]	null
+cell	["'+USD", null, false]	null
+cell	["'+USD", null, true]	null
+cell	["'+USD", true, false]	null
+cell	["'+USD", true, true]	null
+cell	["'+USD", false, false]	null
+cell	["'+USD", false, true]	null
+cell	["'+ x", null, false]	null
+cell	["'+ x", null, true]	null
+cell	["'+ x", true, false]	null
+cell	["'+ x", true, true]	null
+cell	["'+ x", false, false]	null
+cell	["'+ x", false, true]	null
+cell	[".\u00a00", null, false]	"f0.0"
+cell	[".\u00a00", null, true]	"f0.0"
+cell	[".\u00a00", true, false]	"f0.0"
+cell	[".\u00a00", true, true]	"f0.0"
+cell	[".\u00a00", false, false]	"f0.0"
+cell	[".\u00a00", false, true]	"f0.0"
+cell	["0x-(", null, false]	null
+cell	["0x-(", null, true]	null
+cell	["0x-(", true, false]	null
+cell	["0x-(", true, true]	null
+cell	["0x-(", false, false]	null
+cell	["0x-(", false, true]	null
+cell	[")0-+'", null, false]	null
+cell	[")0-+'", null, true]	null
+cell	[")0-+'", true, false]	null
+cell	[")0-+'", true, true]	null
+cell	[")0-+'", false, false]	null
+cell	[")0-+'", false, true]	null
+cell	["USD .-02", null, false]	null
+cell	["USD .-02", null, true]	null
+cell	["USD .-02", true, false]	null
+cell	["USD .-02", true, true]	null
+cell	["USD .-02", false, false]	null
+cell	["USD .-02", false, true]	null
+cell	["000-x(", null, false]	null
+cell	["000-x(", null, true]	null
+cell	["000-x(", true, false]	null
+cell	["000-x(", true, true]	null
+cell	["000-x(", false, false]	null
+cell	["000-x(", false, true]	null
+cell	["0)", null, false]	"f0.0"
+cell	["0)", null, true]	"f0.0"
+cell	["0)", true, false]	"f0.0"
+cell	["0)", true, true]	"f0.0"
+cell	["0)", false, false]	"f0.0"
+cell	["0)", false, true]	"f0.0"
+cell	[",000", null, false]	"f0.0"
+cell	[",000", null, true]	"f0.0"
+cell	[",000", true, false]	"f0.0"
+cell	[",000", true, true]	"f0.0"
+cell	[",000", false, false]	"f0.0"
+cell	[",000", false, true]	"f0.0"
+cell	[" x-", null, false]	null
+cell	[" x-", null, true]	null
+cell	[" x-", true, false]	null
+cell	[" x-", true, true]	null
+cell	[" x-", false, false]	null
+cell	[" x-", false, true]	null
+cell	["$0", null, false]	"f0.0"
+cell	["$0", null, true]	"f0.0"
+cell	["$0", true, false]	"f0.0"
+cell	["$0", true, true]	"f0.0"
+cell	["$0", false, false]	"f0.0"
+cell	["$0", false, true]	"f0.0"
+cell	["'x\u00a02", null, false]	null
+cell	["'x\u00a02", null, true]	null
+cell	["'x\u00a02", true, false]	null
+cell	["'x\u00a02", true, true]	null
+cell	["'x\u00a02", false, false]	null
+cell	["'x\u00a02", false, true]	null
+cell	["(+1(", null, false]	"f1.0"
+cell	["(+1(", null, true]	"f1.0"
+cell	["(+1(", true, false]	"f1.0"
+cell	["(+1(", true, true]	"f1.0"
+cell	["(+1(", false, false]	"f1.0"
+cell	["(+1(", false, true]	"f1.0"
+cell	["(", null, false]	"f0.0"
+cell	["(", null, true]	"f0.0"
+cell	["(", true, false]	"f0.0"
+cell	["(", true, true]	"f0.0"
+cell	["(", false, false]	"f0.0"
+cell	["(", false, true]	"f0.0"
+cell	[")(", null, false]	"f0.0"
+cell	[")(", null, true]	"f0.0"
+cell	[")(", true, false]	"f0.0"
+cell	[")(", true, true]	"f0.0"
+cell	[")(", false, false]	"f0.0"
+cell	[")(", false, true]	"f0.0"
+cell	["eur)'", null, false]	null
+cell	["eur)'", null, true]	null
+cell	["eur)'", true, false]	null
+cell	["eur)'", true, true]	null
+cell	["eur)'", false, false]	null
+cell	["eur)'", false, true]	null
+cell	["000-,eUSD-", null, false]	null
+cell	["000-,eUSD-", null, true]	null
+cell	["000-,eUSD-", true, false]	null
+cell	["000-,eUSD-", true, true]	null
+cell	["000-,eUSD-", false, false]	null
+cell	["000-,eUSD-", false, true]	null
+cell	["000$", null, false]	"f0.0"
+cell	["000$", null, true]	"f0.0"
+cell	["000$", true, false]	"f0.0"
+cell	["000$", true, true]	"f0.0"
+cell	["000$", false, false]	"f0.0"
+cell	["000$", false, true]	"f0.0"
+cell	["500eur.-", null, false]	null
+cell	["500eur.-", null, true]	null
+cell	["500eur.-", true, false]	null
+cell	["500eur.-", true, true]	null
+cell	["500eur.-", false, false]	null
+cell	["500eur.-", false, true]	null
+cell	["(000,", null, false]	null
+cell	["(000,", null, true]	null
+cell	["(000,", true, false]	null
+cell	["(000,", true, true]	null
+cell	["(000,", false, false]	null
+cell	["(000,", false, true]	null
+cell	["+$", null, false]	null
+cell	["+$", null, true]	null
+cell	["+$", true, false]	null
+cell	["+$", true, true]	null
+cell	["+$", false, false]	null
+cell	["+$", false, true]	null
+cell	["-1USD).", null, false]	null
+cell	["-1USD).", null, true]	null
+cell	["-1USD).", true, false]	null
+cell	["-1USD).", true, true]	null
+cell	["-1USD).", false, false]	null
+cell	["-1USD).", false, true]	null
+cell	["1-", null, false]	null
+cell	["1-", null, true]	null
+cell	["1-", true, false]	null
+cell	["1-", true, true]	null
+cell	["1-", false, false]	null
+cell	["1-", false, true]	null
+cell	["ex -", null, false]	null
+cell	["ex -", null, true]	null
+cell	["ex -", true, false]	null
+cell	["ex -", true, true]	null
+cell	["ex -", false, false]	null
+cell	["ex -", false, true]	null
+cell	["$)", null, false]	"f0.0"
+cell	["$)", null, true]	"f0.0"
+cell	["$)", true, false]	"f0.0"
+cell	["$)", true, true]	"f0.0"
+cell	["$)", false, false]	"f0.0"
+cell	["$)", false, true]	"f0.0"
+cell	["500x(1", null, false]	null
+cell	["500x(1", null, true]	null
+cell	["500x(1", true, false]	null
+cell	["500x(1", true, true]	null
+cell	["500x(1", false, false]	null
+cell	["500x(1", false, true]	null
+cell	["USD", null, false]	"f0.0"
+cell	["USD", null, true]	"f0.0"
+cell	["USD", true, false]	"f0.0"
+cell	["USD", true, true]	"f0.0"
+cell	["USD", false, false]	"f0.0"
+cell	["USD", false, true]	"f0.0"
+cell	["2 )500x", null, false]	null
+cell	["2 )500x", null, true]	null
+cell	["2 )500x", true, false]	null
+cell	["2 )500x", true, true]	null
+cell	["2 )500x", false, false]	null
+cell	["2 )500x", false, true]	null
+cell	[".-", null, false]	null
+cell	[".-", null, true]	null
+cell	[".-", true, false]	null
+cell	[".-", true, true]	null
+cell	[".-", false, false]	null
+cell	[".-", false, true]	null
+cell	[" USDe", null, false]	null
+cell	[" USDe", null, true]	null
+cell	[" USDe", true, false]	null
+cell	[" USDe", true, true]	null
+cell	[" USDe", false, false]	null
+cell	[" USDe", false, true]	null
+cell	["10001", null, false]	"f10001.0"
+cell	["10001", null, true]	"f10001.0"
+cell	["10001", true, false]	"f10001.0"
+cell	["10001", true, true]	"f10001.0"
+cell	["10001", false, false]	"f10001.0"
+cell	["10001", false, true]	"f10001.0"
+cell	["eurUSD'(", null, false]	null
+cell	["eurUSD'(", null, true]	null
+cell	["eurUSD'(", true, false]	null
+cell	["eurUSD'(", true, true]	null
+cell	["eurUSD'(", false, false]	null
+cell	["eurUSD'(", false, true]	null
+cell	["2( ", null, false]	"f2.0"
+cell	["2( ", null, true]	"f2.0"
+cell	["2( ", true, false]	"f2.0"
+cell	["2( ", true, true]	"f2.0"
+cell	["2( ", false, false]	"f2.0"
+cell	["2( ", false, true]	"f2.0"
+cell	["5000002\u00a0", null, false]	"f5000002.0"
+cell	["5000002\u00a0", null, true]	"f5000002.0"
+cell	["5000002\u00a0", true, false]	"f5000002.0"
+cell	["5000002\u00a0", true, true]	"f5000002.0"
+cell	["5000002\u00a0", false, false]	"f5000002.0"
+cell	["5000002\u00a0", false, true]	"f5000002.0"
+cell	["'500'xe\u00a0", null, false]	null
+cell	["'500'xe\u00a0", null, true]	null
+cell	["'500'xe\u00a0", true, false]	null
+cell	["'500'xe\u00a0", true, true]	null
+cell	["'500'xe\u00a0", false, false]	null
+cell	["'500'xe\u00a0", false, true]	null
+cell	["(5002- .", null, false]	null
+cell	["(5002- .", null, true]	null
+cell	["(5002- .", true, false]	null
+cell	["(5002- .", true, true]	null
+cell	["(5002- .", false, false]	null
+cell	["(5002- .", false, true]	null
+cell	["2500 ) ", null, false]	"f2500.0"
+cell	["2500 ) ", null, true]	"f2500.0"
+cell	["2500 ) ", true, false]	"f2500.0"
+cell	["2500 ) ", true, true]	"f2500.0"
+cell	["2500 ) ", false, false]	"f2500.0"
+cell	["2500 ) ", false, true]	"f2500.0"
+cell	["USD1x-$'", null, false]	null
+cell	["USD1x-$'", null, true]	null
+cell	["USD1x-$'", true, false]	null
+cell	["USD1x-$'", true, true]	null
+cell	["USD1x-$'", false, false]	null
+cell	["USD1x-$'", false, true]	null
+cell	["eure", null, false]	null
+cell	["eure", null, true]	null
+cell	["eure", true, false]	null
+cell	["eure", true, true]	null
+cell	["eure", false, false]	null
+cell	["eure", false, true]	null
+cell	["2eur(", null, false]	"f2.0"
+cell	["2eur(", null, true]	"f2.0"
+cell	["2eur(", true, false]	"f2.0"
+cell	["2eur(", true, true]	"f2.0"
+cell	["2eur(", false, false]	"f2.0"
+cell	["2eur(", false, true]	"f2.0"
+cell	["+150011)", null, false]	"f150011.0"
+cell	["+150011)", null, true]	"f150011.0"
+cell	["+150011)", true, false]	"f150011.0"
+cell	["+150011)", true, true]	"f150011.0"
+cell	["+150011)", false, false]	"f150011.0"
+cell	["+150011)", false, true]	"f150011.0"
+cell	["x5000002", null, false]	null
+cell	["x5000002", null, true]	null
+cell	["x5000002", true, false]	null
+cell	["x5000002", true, true]	null
+cell	["x5000002", false, false]	null
+cell	["x5000002", false, true]	null
+cell	["'  000000", null, false]	"f0.0"
+cell	["'  000000", null, true]	"f0.0"
+cell	["'  000000", true, false]	"f0.0"
+cell	["'  000000", true, true]	"f0.0"
+cell	["'  000000", false, false]	"f0.0"
+cell	["'  000000", false, true]	"f0.0"
+cell	["+$'", null, false]	null
+cell	["+$'", null, true]	null
+cell	["+$'", true, false]	null
+cell	["+$'", true, true]	null
+cell	["+$'", false, false]	null
+cell	["+$'", false, true]	null
+cell	["USD2", null, false]	"f2.0"
+cell	["USD2", null, true]	"f2.0"
+cell	["USD2", true, false]	"f2.0"
+cell	["USD2", true, true]	"f2.0"
+cell	["USD2", false, false]	"f2.0"
+cell	["USD2", false, true]	"f2.0"
+cell	["000x500-", null, false]	null
+cell	["000x500-", null, true]	null
+cell	["000x500-", true, false]	null
+cell	["000x500-", true, true]	null
+cell	["000x500-", false, false]	null
+cell	["000x500-", false, true]	null
+cell	["\u00a000'", null, false]	"f0.0"
+cell	["\u00a000'", null, true]	"f0.0"
+cell	["\u00a000'", true, false]	"f0.0"
+cell	["\u00a000'", true, true]	"f0.0"
+cell	["\u00a000'", false, false]	"f0.0"
+cell	["\u00a000'", false, true]	"f0.0"
+cell	["$e000", null, false]	null
+cell	["$e000", null, true]	null
+cell	["$e000", true, false]	null
+cell	["$e000", true, true]	null
+cell	["$e000", false, false]	null
+cell	["$e000", false, true]	null
+cell	["0,--x", null, false]	null
+cell	["0,--x", null, true]	null
+cell	["0,--x", true, false]	null
+cell	["0,--x", true, true]	null
+cell	["0,--x", false, false]	null
+cell	["0,--x", false, true]	null
+cell	["0-$USDeur$", null, false]	null
+cell	["0-$USDeur$", null, true]	null
+cell	["0-$USDeur$", true, false]	null
+cell	["0-$USDeur$", true, true]	null
+cell	["0-$USDeur$", false, false]	null
+cell	["0-$USDeur$", false, true]	null
+cell	["x-", null, false]	null
+cell	["x-", null, true]	null
+cell	["x-", true, false]	null
+cell	["x-", true, true]	null
+cell	["x-", false, false]	null
+cell	["x-", false, true]	null
+cell	["1'", null, false]	"f1.0"
+cell	["1'", null, true]	"f1.0"
+cell	["1'", true, false]	"f1.0"
+cell	["1'", true, true]	"f1.0"
+cell	["1'", false, false]	"f1.0"
+cell	["1'", false, true]	"f1.0"
+cell	[",.eur2500'", null, false]	null
+cell	[",.eur2500'", null, true]	null
+cell	[",.eur2500'", true, false]	null
+cell	[",.eur2500'", true, true]	null
+cell	[",.eur2500'", false, false]	null
+cell	[",.eur2500'", false, true]	null
+cell	["eur000)x'", null, false]	null
+cell	["eur000)x'", null, true]	null
+cell	["eur000)x'", true, false]	null
+cell	["eur000)x'", true, true]	null
+cell	["eur000)x'", false, false]	null
+cell	["eur000)x'", false, true]	null
+cell	["USD eur500", null, false]	"f500.0"
+cell	["USD eur500", null, true]	"f500.0"
+cell	["USD eur500", true, false]	"f500.0"
+cell	["USD eur500", true, true]	"f500.0"
+cell	["USD eur500", false, false]	"f500.0"
+cell	["USD eur500", false, true]	"f500.0"
+cell	[",,-)21", null, false]	null
+cell	[",,-)21", null, true]	null
+cell	[",,-)21", true, false]	null
+cell	[",,-)21", true, true]	null
+cell	[",,-)21", false, false]	null
+cell	[",,-)21", false, true]	null
+cell	[")eureur ", null, false]	"f0.0"
+cell	[")eureur ", null, true]	"f0.0"
+cell	[")eureur ", true, false]	"f0.0"
+cell	[")eureur ", true, true]	"f0.0"
+cell	[")eureur ", false, false]	"f0.0"
+cell	[")eureur ", false, true]	"f0.0"
+cell	[",", null, false]	null
+cell	[",", null, true]	null
+cell	[",", true, false]	null
+cell	[",", true, true]	null
+cell	[",", false, false]	null
+cell	[",", false, true]	null
+cell	["eur0.'-500", null, false]	null
+cell	["eur0.'-500", null, true]	null
+cell	["eur0.'-500", true, false]	null
+cell	["eur0.'-500", true, true]	null
+cell	["eur0.'-500", false, false]	null
+cell	["eur0.'-500", false, true]	null
+cell	["(2'\u00a0x", null, false]	null
+cell	["(2'\u00a0x", null, true]	null
+cell	["(2'\u00a0x", true, false]	null
+cell	["(2'\u00a0x", true, true]	null
+cell	["(2'\u00a0x", false, false]	null
+cell	["(2'\u00a0x", false, true]	null
+cell	["5002eur", null, false]	"f5002.0"
+cell	["5002eur", null, true]	"f5002.0"
+cell	["5002eur", true, false]	"f5002.0"
+cell	["5002eur", true, true]	"f5002.0"
+cell	["5002eur", false, false]	"f5002.0"
+cell	["5002eur", false, true]	"f5002.0"
+cell	[").\u00a0", null, false]	null
+cell	[").\u00a0", null, true]	null
+cell	[").\u00a0", true, false]	null
+cell	[").\u00a0", true, true]	null
+cell	[").\u00a0", false, false]	null
+cell	[").\u00a0", false, true]	null
+cell	[")')'\u00a0", null, false]	null
+cell	[")')'\u00a0", null, true]	null
+cell	[")')'\u00a0", true, false]	null
+cell	[")')'\u00a0", true, true]	null
+cell	[")')'\u00a0", false, false]	null
+cell	[")')'\u00a0", false, true]	null
+cell	["USD\u00a0x2' ", null, false]	null
+cell	["USD\u00a0x2' ", null, true]	null
+cell	["USD\u00a0x2' ", true, false]	null
+cell	["USD\u00a0x2' ", true, true]	null
+cell	["USD\u00a0x2' ", false, false]	null
+cell	["USD\u00a0x2' ", false, true]	null
+cell	["500", null, false]	"f500.0"
+cell	["500", null, true]	"f500.0"
+cell	["500", true, false]	"f500.0"
+cell	["500", true, true]	"f500.0"
+cell	["500", false, false]	"f500.0"
+cell	["500", false, true]	"f500.0"
+cell	["USD2+USD+'", null, false]	null
+cell	["USD2+USD+'", null, true]	null
+cell	["USD2+USD+'", true, false]	null
+cell	["USD2+USD+'", true, true]	null
+cell	["USD2+USD+'", false, false]	null
+cell	["USD2+USD+'", false, true]	null
+cell	[" +)0", null, false]	null
+cell	[" +)0", null, true]	null
+cell	[" +)0", true, false]	null
+cell	[" +)0", true, true]	null
+cell	[" +)0", false, false]	null
+cell	[" +)0", false, true]	null
+cell	["-000+USDeur,", null, false]	null
+cell	["-000+USDeur,", null, true]	null
+cell	["-000+USDeur,", true, false]	null
+cell	["-000+USDeur,", true, true]	null
+cell	["-000+USDeur,", false, false]	null
+cell	["-000+USDeur,", false, true]	null
+cell	["0 ", null, false]	"f0.0"
+cell	["0 ", null, true]	"f0.0"
+cell	["0 ", true, false]	"f0.0"
+cell	["0 ", true, true]	"f0.0"
+cell	["0 ", false, false]	"f0.0"
+cell	["0 ", false, true]	"f0.0"
+cell	["+. ", null, false]	null
+cell	["+. ", null, true]	null
+cell	["+. ", true, false]	null
+cell	["+. ", true, true]	null
+cell	["+. ", false, false]	null
+cell	["+. ", false, true]	null
+cell	[".$e.-", null, false]	null
+cell	[".$e.-", null, true]	null
+cell	[".$e.-", true, false]	null
+cell	[".$e.-", true, true]	null
+cell	[".$e.-", false, false]	null
+cell	[".$e.-", false, true]	null
+cell	["+21.000'", null, false]	"f21.0"
+cell	["+21.000'", null, true]	"f21.0"
+cell	["+21.000'", true, false]	"f21.0"
+cell	["+21.000'", true, true]	"f21.0"
+cell	["+21.000'", false, false]	"f21.0"
+cell	["+21.000'", false, true]	"f21.0"
+cell	["1500500,(", null, false]	null
+cell	["1500500,(", null, true]	null
+cell	["1500500,(", true, false]	null
+cell	["1500500,(", true, true]	null
+cell	["1500500,(", false, false]	null
+cell	["1500500,(", false, true]	null
+cell	[".USD000", null, false]	"f0.0"
+cell	[".USD000", null, true]	"f0.0"
+cell	[".USD000", true, false]	"f0.0"
+cell	[".USD000", true, true]	"f0.0"
+cell	[".USD000", false, false]	"f0.0"
+cell	[".USD000", false, true]	"f0.0"
+cell	[".e-eureurx", null, false]	null
+cell	[".e-eureurx", null, true]	null
+cell	[".e-eureurx", true, false]	null
+cell	[".e-eureurx", true, true]	null
+cell	[".e-eureurx", false, false]	null
+cell	[".e-eureurx", false, true]	null
+cell	["-)eur", null, false]	"f0.0"
+cell	["-)eur", null, true]	"f0.0"
+cell	["-)eur", true, false]	"f0.0"
+cell	["-)eur", true, true]	"f0.0"
+cell	["-)eur", false, false]	"f0.0"
+cell	["-)eur", false, true]	"f0.0"
+cell	["),(1e1", null, false]	null
+cell	["),(1e1", null, true]	null
+cell	["),(1e1", true, false]	null
+cell	["),(1e1", true, true]	null
+cell	["),(1e1", false, false]	null
+cell	["),(1e1", false, true]	null
+cell	["e\u00a01\u00a021", null, false]	null
+cell	["e\u00a01\u00a021", null, true]	null
+cell	["e\u00a01\u00a021", true, false]	null
+cell	["e\u00a01\u00a021", true, true]	null
+cell	["e\u00a01\u00a021", false, false]	null
+cell	["e\u00a01\u00a021", false, true]	null
+cell	["\u00a0(", null, false]	"f0.0"
+cell	["\u00a0(", null, true]	"f0.0"
+cell	["\u00a0(", true, false]	"f0.0"
+cell	["\u00a0(", true, true]	"f0.0"
+cell	["\u00a0(", false, false]	"f0.0"
+cell	["\u00a0(", false, true]	"f0.0"
+cell	["5002($5000", null, false]	null
+cell	["5002($5000", null, true]	null
+cell	["5002($5000", true, false]	null
+cell	["5002($5000", true, true]	null
+cell	["5002($5000", false, false]	null
+cell	["5002($5000", false, true]	null
+cell	["'+", null, false]	null
+cell	["'+", null, true]	null
+cell	["'+", true, false]	null
+cell	["'+", true, true]	null
+cell	["'+", false, false]	null
+cell	["'+", false, true]	null
+cell	["USD(0eur", null, false]	"f0.0"
+cell	["USD(0eur", null, true]	"f0.0"
+cell	["USD(0eur", true, false]	"f0.0"
+cell	["USD(0eur", true, true]	"f0.0"
+cell	["USD(0eur", false, false]	"f0.0"
+cell	["USD(0eur", false, true]	"f0.0"
+cell	["000-+',1", null, false]	null
+cell	["000-+',1", null, true]	null
+cell	["000-+',1", true, false]	null
+cell	["000-+',1", true, true]	null
+cell	["000-+',1", false, false]	null
+cell	["000-+',1", false, true]	null
+cell	["00", null, false]	"f0.0"
+cell	["00", null, true]	"f0.0"
+cell	["00", true, false]	"f0.0"
+cell	["00", true, true]	"f0.0"
+cell	["00", false, false]	"f0.0"
+cell	["00", false, true]	"f0.0"
+cell	["500')'", null, false]	null
+cell	["500')'", null, true]	null
+cell	["500')'", true, false]	null
+cell	["500')'", true, true]	null
+cell	["500')'", false, false]	null
+cell	["500')'", false, true]	null
+cell	["'$", null, false]	null
+cell	["'$", null, true]	null
+cell	["'$", true, false]	null
+cell	["'$", true, true]	null
+cell	["'$", false, false]	null
+cell	["'$", false, true]	null
+cell	["eeeur$", null, false]	null
+cell	["eeeur$", null, true]	null
+cell	["eeeur$", true, false]	null
+cell	["eeeur$", true, true]	null
+cell	["eeeur$", false, false]	null
+cell	["eeeur$", false, true]	null
+cell	["$,+--", null, false]	null
+cell	["$,+--", null, true]	null
+cell	["$,+--", true, false]	null
+cell	["$,+--", true, true]	null
+cell	["$,+--", false, false]	null
+cell	["$,+--", false, true]	null
+cell	["000xe ", null, false]	null
+cell	["000xe ", null, true]	null
+cell	["000xe ", true, false]	null
+cell	["000xe ", true, true]	null
+cell	["000xe ", false, false]	null
+cell	["000xe ", false, true]	null
+cell	["( ", null, false]	"f0.0"
+cell	["( ", null, true]	"f0.0"
+cell	["( ", true, false]	"f0.0"
+cell	["( ", true, true]	"f0.0"
+cell	["( ", false, false]	"f0.0"
+cell	["( ", false, true]	"f0.0"
+cell	["USDe", null, false]	null
+cell	["USDe", null, true]	null
+cell	["USDe", true, false]	null
+cell	["USDe", true, true]	null
+cell	["USDe", false, false]	null
+cell	["USDe", false, true]	null
+cell	[")", null, false]	"f0.0"
+cell	[")", null, true]	"f0.0"
+cell	[")", true, false]	"f0.0"
+cell	[")", true, true]	"f0.0"
+cell	[")", false, false]	"f0.0"
+cell	[")", false, true]	"f0.0"
+cell	["eur. (0", null, false]	null
+cell	["eur. (0", null, true]	null
+cell	["eur. (0", true, false]	null
+cell	["eur. (0", true, true]	null
+cell	["eur. (0", false, false]	null
+cell	["eur. (0", false, true]	null
+cell	["000-'02", null, false]	null
+cell	["000-'02", null, true]	null
+cell	["000-'02", true, false]	null
+cell	["000-'02", true, true]	null
+cell	["000-'02", false, false]	null
+cell	["000-'02", false, true]	null
+cell	[".e500+", null, false]	null
+cell	[".e500+", null, true]	null
+cell	[".e500+", true, false]	null
+cell	[".e500+", true, true]	null
+cell	[".e500+", false, false]	null
+cell	[".e500+", false, true]	null
+cell	["++,2x+", null, false]	null
+cell	["++,2x+", null, true]	null
+cell	["++,2x+", true, false]	null
+cell	["++,2x+", true, true]	null
+cell	["++,2x+", false, false]	null
+cell	["++,2x+", false, true]	null
+cell	["+ 0112", null, false]	"f112.0"
+cell	["+ 0112", null, true]	"f112.0"
+cell	["+ 0112", true, false]	"f112.0"
+cell	["+ 0112", true, true]	"f112.0"
+cell	["+ 0112", false, false]	"f112.0"
+cell	["+ 0112", false, true]	"f112.0"
+cell	["2e500000", null, false]	null
+cell	["2e500000", null, true]	null
+cell	["2e500000", true, false]	null
+cell	["2e500000", true, true]	null
+cell	["2e500000", false, false]	null
+cell	["2e500000", false, true]	null
+cell	["+,\u00a0", null, false]	null
+cell	["+,\u00a0", null, true]	null
+cell	["+,\u00a0", true, false]	null
+cell	["+,\u00a0", true, true]	null
+cell	["+,\u00a0", false, false]	null
+cell	["+,\u00a0", false, true]	null
+cell	["500500", null, false]	"f500500.0"
+cell	["500500", null, true]	"f500500.0"
+cell	["500500", true, false]	"f500500.0"
+cell	["500500", true, true]	"f500500.0"
+cell	["500500", false, false]	"f500500.0"
+cell	["500500", false, true]	"f500500.0"
+cell	["2\u00a0x", null, false]	null
+cell	["2\u00a0x", null, true]	null
+cell	["2\u00a0x", true, false]	null
+cell	["2\u00a0x", true, true]	null
+cell	["2\u00a0x", false, false]	null
+cell	["2\u00a0x", false, true]	null
+cell	["000)0USD1", null, false]	null
+cell	["000)0USD1", null, true]	null
+cell	["000)0USD1", true, false]	null
+cell	["000)0USD1", true, true]	null
+cell	["000)0USD1", false, false]	null
+cell	["000)0USD1", false, true]	null
+cell	[",0(1", null, false]	null
+cell	[",0(1", null, true]	null
+cell	[",0(1", true, false]	null
+cell	[",0(1", true, true]	null
+cell	[",0(1", false, false]	null
+cell	[",0(1", false, true]	null
+cell	[" 0000", null, false]	"f0.0"
+cell	[" 0000", null, true]	"f0.0"
+cell	[" 0000", true, false]	"f0.0"
+cell	[" 0000", true, true]	"f0.0"
+cell	[" 0000", false, false]	"f0.0"
+cell	[" 0000", false, true]	"f0.0"
+cell	["USD.$)000", null, false]	null
+cell	["USD.$)000", null, true]	null
+cell	["USD.$)000", true, false]	null
+cell	["USD.$)000", true, true]	null
+cell	["USD.$)000", false, false]	null
+cell	["USD.$)000", false, true]	null
+cell	["',-", null, false]	null
+cell	["',-", null, true]	null
+cell	["',-", true, false]	null
+cell	["',-", true, true]	null
+cell	["',-", false, false]	null
+cell	["',-", false, true]	null
+cell	["$$)USD000", null, false]	"f0.0"
+cell	["$$)USD000", null, true]	"f0.0"
+cell	["$$)USD000", true, false]	"f0.0"
+cell	["$$)USD000", true, true]	"f0.0"
+cell	["$$)USD000", false, false]	"f0.0"
+cell	["$$)USD000", false, true]	"f0.0"
+cell	["-\u00a0x", null, false]	null
+cell	["-\u00a0x", null, true]	null
+cell	["-\u00a0x", true, false]	null
+cell	["-\u00a0x", true, true]	null
+cell	["-\u00a0x", false, false]	null
+cell	["-\u00a0x", false, true]	null
+cell	[" 500", null, false]	"f500.0"
+cell	[" 500", null, true]	"f500.0"
+cell	[" 500", true, false]	"f500.0"
+cell	[" 500", true, true]	"f500.0"
+cell	[" 500", false, false]	"f500.0"
+cell	[" 500", false, true]	"f500.0"
+cell	["1x1", null, false]	null
+cell	["1x1", null, true]	null
+cell	["1x1", true, false]	null
+cell	["1x1", true, true]	null
+cell	["1x1", false, false]	null
+cell	["1x1", false, true]	null
+cell	[",($", null, false]	null
+cell	[",($", null, true]	null
+cell	[",($", true, false]	null
+cell	[",($", true, true]	null
+cell	[",($", false, false]	null
+cell	[",($", false, true]	null
+cell	[")),500(\u00a0", null, false]	"f0.5"
+cell	[")),500(\u00a0", null, true]	"f0.5"
+cell	[")),500(\u00a0", true, false]	"f0.5"
+cell	[")),500(\u00a0", true, true]	"f0.5"
+cell	[")),500(\u00a0", false, false]	"f0.5"
+cell	[")),500(\u00a0", false, true]	"f0.5"
+cell	["e. '", null, false]	null
+cell	["e. '", null, true]	null
+cell	["e. '", true, false]	null
+cell	["e. '", true, true]	null
+cell	["e. '", false, false]	null
+cell	["e. '", false, true]	null
+cell	["e$000-,", null, false]	null
+cell	["e$000-,", null, true]	null
+cell	["e$000-,", true, false]	null
+cell	["e$000-,", true, true]	null
+cell	["e$000-,", false, false]	null
+cell	["e$000-,", false, true]	null
+cell	["500-", null, false]	null
+cell	["500-", null, true]	null
+cell	["500-", true, false]	null
+cell	["500-", true, true]	null
+cell	["500-", false, false]	null
+cell	["500-", false, true]	null
+cell	["000x", null, false]	null
+cell	["000x", null, true]	null
+cell	["000x", true, false]	null
+cell	["000x", true, true]	null
+cell	["000x", false, false]	null
+cell	["000x", false, true]	null
+cell	["\u00a0.2.", null, false]	null
+cell	["\u00a0.2.", null, true]	null
+cell	["\u00a0.2.", true, false]	null
+cell	["\u00a0.2.", true, true]	null
+cell	["\u00a0.2.", false, false]	null
+cell	["\u00a0.2.", false, true]	null
+cell	["0$'',\u00a0", null, false]	null
+cell	["0$'',\u00a0", null, true]	null
+cell	["0$'',\u00a0", true, false]	null
+cell	["0$'',\u00a0", true, true]	null
+cell	["0$'',\u00a0", false, false]	null
+cell	["0$'',\u00a0", false, true]	null
+cell	["12500),", null, false]	null
+cell	["12500),", null, true]	null
+cell	["12500),", true, false]	null
+cell	["12500),", true, true]	null
+cell	["12500),", false, false]	null
+cell	["12500),", false, true]	null
+cell	["x1\u00a0USD", null, false]	null
+cell	["x1\u00a0USD", null, true]	null
+cell	["x1\u00a0USD", true, false]	null
+cell	["x1\u00a0USD", true, true]	null
+cell	["x1\u00a0USD", false, false]	null
+cell	["x1\u00a0USD", false, true]	null
+cell	["-(,", null, false]	null
+cell	["-(,", null, true]	null
+cell	["-(,", true, false]	null
+cell	["-(,", true, true]	null
+cell	["-(,", false, false]	null
+cell	["-(,", false, true]	null
+cell	["),)\u00a0e'", null, false]	null
+cell	["),)\u00a0e'", null, true]	null
+cell	["),)\u00a0e'", true, false]	null
+cell	["),)\u00a0e'", true, true]	null
+cell	["),)\u00a0e'", false, false]	null
+cell	["),)\u00a0e'", false, true]	null
+cell	[" e)", null, false]	null
+cell	[" e)", null, true]	null
+cell	[" e)", true, false]	null
+cell	[" e)", true, true]	null
+cell	[" e)", false, false]	null
+cell	[" e)", false, true]	null
+cell	["+eur210+", null, false]	null
+cell	["+eur210+", null, true]	null
+cell	["+eur210+", true, false]	null
+cell	["+eur210+", true, true]	null
+cell	["+eur210+", false, false]	null
+cell	["+eur210+", false, true]	null
+cell	["500eur000eeur500", null, false]	null
+cell	["500eur000eeur500", null, true]	null
+cell	["500eur000eeur500", true, false]	null
+cell	["500eur000eeur500", true, true]	null
+cell	["500eur000eeur500", false, false]	null
+cell	["500eur000eeur500", false, true]	null
+cell	["eurUSD", null, false]	"f0.0"
+cell	["eurUSD", null, true]	"f0.0"
+cell	["eurUSD", true, false]	"f0.0"
+cell	["eurUSD", true, true]	"f0.0"
+cell	["eurUSD", false, false]	"f0.0"
+cell	["eurUSD", false, true]	"f0.0"
+cell	[",,5002'", null, false]	null
+cell	[",,5002'", null, true]	null
+cell	[",,5002'", true, false]	null
+cell	[",,5002'", true, true]	null
+cell	[",,5002'", false, false]	null
+cell	[",,5002'", false, true]	null
+cell	["10002USD(", null, false]	"f10002.0"
+cell	["10002USD(", null, true]	"f10002.0"
+cell	["10002USD(", true, false]	"f10002.0"
+cell	["10002USD(", true, true]	"f10002.0"
+cell	["10002USD(", false, false]	"f10002.0"
+cell	["10002USD(", false, true]	"f10002.0"
+cell	[" (x-.", null, false]	null
+cell	[" (x-.", null, true]	null
+cell	[" (x-.", true, false]	null
+cell	[" (x-.", true, true]	null
+cell	[" (x-.", false, false]	null
+cell	[" (x-.", false, true]	null
+cell	["0.-+e(", null, false]	null
+cell	["0.-+e(", null, true]	null
+cell	["0.-+e(", true, false]	null
+cell	["0.-+e(", true, true]	null
+cell	["0.-+e(", false, false]	null
+cell	["0.-+e(", false, true]	null
+cell	["2)000ex", null, false]	null
+cell	["2)000ex", null, true]	null
+cell	["2)000ex", true, false]	null
+cell	["2)000ex", true, true]	null
+cell	["2)000ex", false, false]	null
+cell	["2)000ex", false, true]	null
+cell	[".x1,", null, false]	null
+cell	[".x1,", null, true]	null
+cell	[".x1,", true, false]	null
+cell	[".x1,", true, true]	null
+cell	[".x1,", false, false]	null
+cell	[".x1,", false, true]	null
+cell	["xx((e", null, false]	null
+cell	["xx((e", null, true]	null
+cell	["xx((e", true, false]	null
+cell	["xx((e", true, true]	null
+cell	["xx((e", false, false]	null
+cell	["xx((e", false, true]	null
+cell	[",-", null, false]	null
+cell	[",-", null, true]	null
+cell	[",-", true, false]	null
+cell	[",-", true, true]	null
+cell	[",-", false, false]	null
+cell	[",-", false, true]	null
+cell	["1e+2500", null, false]	null
+cell	["1e+2500", null, true]	null
+cell	["1e+2500", true, false]	null
+cell	["1e+2500", true, true]	null
+cell	["1e+2500", false, false]	null
+cell	["1e+2500", false, true]	null
+cell	["e'", null, false]	null
+cell	["e'", null, true]	null
+cell	["e'", true, false]	null
+cell	["e'", true, true]	null
+cell	["e'", false, false]	null
+cell	["e'", false, true]	null
+cell	["USD+$0", null, false]	"f0.0"
+cell	["USD+$0", null, true]	"f0.0"
+cell	["USD+$0", true, false]	"f0.0"
+cell	["USD+$0", true, true]	"f0.0"
+cell	["USD+$0", false, false]	"f0.0"
+cell	["USD+$0", false, true]	"f0.0"
+cell	["+,+..", null, false]	null
+cell	["+,+..", null, true]	null
+cell	["+,+..", true, false]	null
+cell	["+,+..", true, true]	null
+cell	["+,+..", false, false]	null
+cell	["+,+..", false, true]	null
+cell	[".eur$-USD0", null, false]	null
+cell	[".eur$-USD0", null, true]	null
+cell	[".eur$-USD0", true, false]	null
+cell	[".eur$-USD0", true, true]	null
+cell	[".eur$-USD0", false, false]	null
+cell	[".eur$-USD0", false, true]	null
+cell	["500xUSD", null, false]	null
+cell	["500xUSD", null, true]	null
+cell	["500xUSD", true, false]	null
+cell	["500xUSD", true, true]	null
+cell	["500xUSD", false, false]	null
+cell	["500xUSD", false, true]	null
+cell	["000'-1", null, false]	null
+cell	["000'-1", null, true]	null
+cell	["000'-1", true, false]	null
+cell	["000'-1", true, true]	null
+cell	["000'-1", false, false]	null
+cell	["000'-1", false, true]	null
+cell	[").0'\u00a0", null, false]	"f0.0"
+cell	[").0'\u00a0", null, true]	"f0.0"
+cell	[").0'\u00a0", true, false]	"f0.0"
+cell	[").0'\u00a0", true, true]	"f0.0"
+cell	[").0'\u00a0", false, false]	"f0.0"
+cell	[").0'\u00a0", false, true]	"f0.0"
+cell	["1\u00a0USD", null, false]	"f1.0"
+cell	["1\u00a0USD", null, true]	"f1.0"
+cell	["1\u00a0USD", true, false]	"f1.0"
+cell	["1\u00a0USD", true, true]	"f1.0"
+cell	["1\u00a0USD", false, false]	"f1.0"
+cell	["1\u00a0USD", false, true]	"f1.0"
+cell	["1).1", null, false]	null
+cell	["1).1", null, true]	null
+cell	["1).1", true, false]	null
+cell	["1).1", true, true]	null
+cell	["1).1", false, false]	null
+cell	["1).1", false, true]	null
+cell	["$(e)", null, false]	null
+cell	["$(e)", null, true]	null
+cell	["$(e)", true, false]	null
+cell	["$(e)", true, true]	null
+cell	["$(e)", false, false]	null
+cell	["$(e)", false, true]	null
+cell	["2)\u00a0000-", null, false]	null
+cell	["2)\u00a0000-", null, true]	null
+cell	["2)\u00a0000-", true, false]	null
+cell	["2)\u00a0000-", true, true]	null
+cell	["2)\u00a0000-", false, false]	null
+cell	["2)\u00a0000-", false, true]	null
+cell	["\u00a0$", null, false]	"f0.0"
+cell	["\u00a0$", null, true]	"f0.0"
+cell	["\u00a0$", true, false]	"f0.0"
+cell	["\u00a0$", true, true]	"f0.0"
+cell	["\u00a0$", false, false]	"f0.0"
+cell	["\u00a0$", false, true]	"f0.0"
+cell	[")-", null, false]	"f0.0"
+cell	[")-", null, true]	"f0.0"
+cell	[")-", true, false]	"f0.0"
+cell	[")-", true, true]	"f0.0"
+cell	[")-", false, false]	"f0.0"
+cell	[")-", false, true]	"f0.0"
+cell	["-x\u00a0 e ", null, false]	null
+cell	["-x\u00a0 e ", null, true]	null
+cell	["-x\u00a0 e ", true, false]	null
+cell	["-x\u00a0 e ", true, true]	null
+cell	["-x\u00a0 e ", false, false]	null
+cell	["-x\u00a0 e ", false, true]	null
+cell	["500+", null, false]	null
+cell	["500+", null, true]	null
+cell	["500+", true, false]	null
+cell	["500+", true, true]	null
+cell	["500+", false, false]	null
+cell	["500+", false, true]	null
+cell	["-\u00a0", null, false]	"f0.0"
+cell	["-\u00a0", null, true]	"f0.0"
+cell	["-\u00a0", true, false]	"f0.0"
+cell	["-\u00a0", true, true]	"f0.0"
+cell	["-\u00a0", false, false]	"f0.0"
+cell	["-\u00a0", false, true]	"f0.0"
+cell	["eUSD(", null, false]	null
+cell	["eUSD(", null, true]	null
+cell	["eUSD(", true, false]	null
+cell	["eUSD(", true, true]	null
+cell	["eUSD(", false, false]	null
+cell	["eUSD(", false, true]	null
+cell	["USD2)eur", null, false]	"f2.0"
+cell	["USD2)eur", null, true]	"f2.0"
+cell	["USD2)eur", true, false]	"f2.0"
+cell	["USD2)eur", true, true]	"f2.0"
+cell	["USD2)eur", false, false]	"f2.0"
+cell	["USD2)eur", false, true]	"f2.0"
+cell	["'500eur500", null, false]	"f500500.0"
+cell	["'500eur500", null, true]	"f500500.0"
+cell	["'500eur500", true, false]	"f500500.0"
+cell	["'500eur500", true, true]	"f500500.0"
+cell	["'500eur500", false, false]	"f500500.0"
+cell	["'500eur500", false, true]	"f500500.0"
+cell	["'xx", null, false]	null
+cell	["'xx", null, true]	null
+cell	["'xx", true, false]	null
+cell	["'xx", true, true]	null
+cell	["'xx", false, false]	null
+cell	["'xx", false, true]	null
+cell	["x2 x1", null, false]	null
+cell	["x2 x1", null, true]	null
+cell	["x2 x1", true, false]	null
+cell	["x2 x1", true, true]	null
+cell	["x2 x1", false, false]	null
+cell	["x2 x1", false, true]	null
+cell	["x2$", null, false]	null
+cell	["x2$", null, true]	null
+cell	["x2$", true, false]	null
+cell	["x2$", true, true]	null
+cell	["x2$", false, false]	null
+cell	["x2$", false, true]	null
+cell	["e-x\u00a0000", null, false]	null
+cell	["e-x\u00a0000", null, true]	null
+cell	["e-x\u00a0000", true, false]	null
+cell	["e-x\u00a0000", true, true]	null
+cell	["e-x\u00a0000", false, false]	null
+cell	["e-x\u00a0000", false, true]	null
+cell	[".1$", null, false]	"f0.1"
+cell	[".1$", null, true]	"f0.1"
+cell	[".1$", true, false]	"f0.1"
+cell	[".1$", true, true]	"f0.1"
+cell	[".1$", false, false]	"f0.1"
+cell	[".1$", false, true]	"f0.1"
+cell	["000 xx+-", null, false]	null
+cell	["000 xx+-", null, true]	null
+cell	["000 xx+-", true, false]	null
+cell	["000 xx+-", true, true]	null
+cell	["000 xx+-", false, false]	null
+cell	["000 xx+-", false, true]	null
+cell	[")1USD2", null, false]	"f12.0"
+cell	[")1USD2", null, true]	"f12.0"
+cell	[")1USD2", true, false]	"f12.0"
+cell	[")1USD2", true, true]	"f12.0"
+cell	[")1USD2", false, false]	"f12.0"
+cell	[")1USD2", false, true]	"f12.0"
+cell	["x", null, false]	null
+cell	["x", null, true]	null
+cell	["x", true, false]	null
+cell	["x", true, true]	null
+cell	["x", false, false]	null
+cell	["x", false, true]	null
+cell	["eur,1", null, false]	"f0.1"
+cell	["eur,1", null, true]	"f0.1"
+cell	["eur,1", true, false]	"f0.1"
+cell	["eur,1", true, true]	"f0.1"
+cell	["eur,1", false, false]	"f0.1"
+cell	["eur,1", false, true]	"f0.1"
+cell	["1500x0,.", null, false]	null
+cell	["1500x0,.", null, true]	null
+cell	["1500x0,.", true, false]	null
+cell	["1500x0,.", true, true]	null
+cell	["1500x0,.", false, false]	null
+cell	["1500x0,.", false, true]	null
+cell	["\u00a0", null, false]	"f0.0"
+cell	["\u00a0", null, true]	"f0.0"
+cell	["\u00a0", true, false]	"f0.0"
+cell	["\u00a0", true, true]	"f0.0"
+cell	["\u00a0", false, false]	"f0.0"
+cell	["\u00a0", false, true]	"f0.0"
+cell	["1000", null, false]	"f1000.0"
+cell	["1000", null, true]	"f1000.0"
+cell	["1000", true, false]	"f1000.0"
+cell	["1000", true, true]	"f1000.0"
+cell	["1000", false, false]	"f1000.0"
+cell	["1000", false, true]	"f1000.0"
+cell	["+500.-1x", null, false]	null
+cell	["+500.-1x", null, true]	null
+cell	["+500.-1x", true, false]	null
+cell	["+500.-1x", true, true]	null
+cell	["+500.-1x", false, false]	null
+cell	["+500.-1x", false, true]	null
+cell	["(,-eur", null, false]	null
+cell	["(,-eur", null, true]	null
+cell	["(,-eur", true, false]	null
+cell	["(,-eur", true, true]	null
+cell	["(,-eur", false, false]	null
+cell	["(,-eur", false, true]	null
+cell	[" 000", null, false]	"f0.0"
+cell	[" 000", null, true]	"f0.0"
+cell	[" 000", true, false]	"f0.0"
+cell	[" 000", true, true]	"f0.0"
+cell	[" 000", false, false]	"f0.0"
+cell	[" 000", false, true]	"f0.0"
+cell	["+eur000eur(0", null, false]	null
+cell	["+eur000eur(0", null, true]	null
+cell	["+eur000eur(0", true, false]	null
+cell	["+eur000eur(0", true, true]	null
+cell	["+eur000eur(0", false, false]	null
+cell	["+eur000eur(0", false, true]	null
+cell	[",\u00a0,", null, false]	null
+cell	[",\u00a0,", null, true]	null
+cell	[",\u00a0,", true, false]	null
+cell	[",\u00a0,", true, true]	null
+cell	[",\u00a0,", false, false]	null
+cell	[",\u00a0,", false, true]	null
+cell	["x-eur", null, false]	null
+cell	["x-eur", null, true]	null
+cell	["x-eur", true, false]	null
+cell	["x-eur", true, true]	null
+cell	["x-eur", false, false]	null
+cell	["x-eur", false, true]	null
+cell	[".,x", null, false]	null
+cell	[".,x", null, true]	null
+cell	[".,x", true, false]	null
+cell	[".,x", true, true]	null
+cell	[".,x", false, false]	null
+cell	[".,x", false, true]	null
+cell	["\u00a0x+2$", null, false]	null
+cell	["\u00a0x+2$", null, true]	null
+cell	["\u00a0x+2$", true, false]	null
+cell	["\u00a0x+2$", true, true]	null
+cell	["\u00a0x+2$", false, false]	null
+cell	["\u00a0x+2$", false, true]	null
+cell	["2+.x", null, false]	null
+cell	["2+.x", null, true]	null
+cell	["2+.x", true, false]	null
+cell	["2+.x", true, true]	null
+cell	["2+.x", false, false]	null
+cell	["2+.x", false, true]	null
+cell	["1.(1',", null, false]	null
+cell	["1.(1',", null, true]	null
+cell	["1.(1',", true, false]	null
+cell	["1.(1',", true, true]	null
+cell	["1.(1',", false, false]	null
+cell	["1.(1',", false, true]	null
+cell	["000eur500", null, false]	"f500.0"
+cell	["000eur500", null, true]	"f500.0"
+cell	["000eur500", true, false]	"f500.0"
+cell	["000eur500", true, true]	"f500.0"
+cell	["000eur500", false, false]	"f500.0"
+cell	["000eur500", false, true]	"f500.0"
+cell	["(-\u00a01", null, false]	"f-1.0"
+cell	["(-\u00a01", null, true]	"f-1.0"
+cell	["(-\u00a01", true, false]	"f-1.0"
+cell	["(-\u00a01", true, true]	"f-1.0"
+cell	["(-\u00a01", false, false]	"f-1.0"
+cell	["(-\u00a01", false, true]	"f-1.0"
+cell	[")eur000", null, false]	"f0.0"
+cell	[")eur000", null, true]	"f0.0"
+cell	[")eur000", true, false]	"f0.0"
+cell	[")eur000", true, true]	"f0.0"
+cell	[")eur000", false, false]	"f0.0"
+cell	[")eur000", false, true]	"f0.0"
+cell	["2.ee", null, false]	null
+cell	["2.ee", null, true]	null
+cell	["2.ee", true, false]	null
+cell	["2.ee", true, true]	null
+cell	["2.ee", false, false]	null
+cell	["2.ee", false, true]	null
+cell	["$)500.0", null, false]	"f500.0"
+cell	["$)500.0", null, true]	"f500.0"
+cell	["$)500.0", true, false]	"f500.0"
+cell	["$)500.0", true, true]	"f500.0"
+cell	["$)500.0", false, false]	"f500.0"
+cell	["$)500.0", false, true]	"f500.0"
+cell	["(+.'", null, false]	null
+cell	["(+.'", null, true]	null
+cell	["(+.'", true, false]	null
+cell	["(+.'", true, true]	null
+cell	["(+.'", false, false]	null
+cell	["(+.'", false, true]	null
+cell	["000", null, false]	"f0.0"
+cell	["000", null, true]	"f0.0"
+cell	["000", true, false]	"f0.0"
+cell	["000", true, true]	"f0.0"
+cell	["000", false, false]	"f0.0"
+cell	["000", false, true]	"f0.0"
+cell	["')e", null, false]	null
+cell	["')e", null, true]	null
+cell	["')e", true, false]	null
+cell	["')e", true, true]	null
+cell	["')e", false, false]	null
+cell	["')e", false, true]	null
+cell	["0--2500", null, false]	null
+cell	["0--2500", null, true]	null
+cell	["0--2500", true, false]	null
+cell	["0--2500", true, true]	null
+cell	["0--2500", false, false]	null
+cell	["0--2500", false, true]	null
+cell	["500)\u00a0.", null, false]	null
+cell	["500)\u00a0.", null, true]	null
+cell	["500)\u00a0.", true, false]	null
+cell	["500)\u00a0.", true, true]	null
+cell	["500)\u00a0.", false, false]	null
+cell	["500)\u00a0.", false, true]	null
+cell	["'0'", null, false]	"f0.0"
+cell	["'0'", null, true]	"f0.0"
+cell	["'0'", true, false]	"f0.0"
+cell	["'0'", true, true]	"f0.0"
+cell	["'0'", false, false]	"f0.0"
+cell	["'0'", false, true]	"f0.0"
+cell	["e\u00a0500", null, false]	null
+cell	["e\u00a0500", null, true]	null
+cell	["e\u00a0500", true, false]	null
+cell	["e\u00a0500", true, true]	null
+cell	["e\u00a0500", false, false]	null
+cell	["e\u00a0500", false, true]	null
+cell	["),\u00a012e", null, false]	null
+cell	["),\u00a012e", null, true]	null
+cell	["),\u00a012e", true, false]	null
+cell	["),\u00a012e", true, true]	null
+cell	["),\u00a012e", false, false]	null
+cell	["),\u00a012e", false, true]	null
+cell	["022500x", null, false]	null
+cell	["022500x", null, true]	null
+cell	["022500x", true, false]	null
+cell	["022500x", true, true]	null
+cell	["022500x", false, false]	null
+cell	["022500x", false, true]	null
+cell	["-2", null, false]	"f-2.0"
+cell	["-2", null, true]	"f-2.0"
+cell	["-2", true, false]	"f-2.0"
+cell	["-2", true, true]	"f-2.0"
+cell	["-2", false, false]	"f-2.0"
+cell	["-2", false, true]	"f-2.0"
+cell	["1,+.(", null, false]	null
+cell	["1,+.(", null, true]	null
+cell	["1,+.(", true, false]	null
+cell	["1,+.(", true, true]	null
+cell	["1,+.(", false, false]	null
+cell	["1,+.(", false, true]	null
+cell	["x\u00a0", null, false]	null
+cell	["x\u00a0", null, true]	null
+cell	["x\u00a0", true, false]	null
+cell	["x\u00a0", true, true]	null
+cell	["x\u00a0", false, false]	null
+cell	["x\u00a0", false, true]	null
+cell	["USD)eur \u00a0eur", null, false]	"f0.0"
+cell	["USD)eur \u00a0eur", null, true]	"f0.0"
+cell	["USD)eur \u00a0eur", true, false]	"f0.0"
+cell	["USD)eur \u00a0eur", true, true]	"f0.0"
+cell	["USD)eur \u00a0eur", false, false]	"f0.0"
+cell	["USD)eur \u00a0eur", false, true]	"f0.0"
+cell	["x$1e", null, false]	null
+cell	["x$1e", null, true]	null
+cell	["x$1e", true, false]	null
+cell	["x$1e", true, true]	null
+cell	["x$1e", false, false]	null
+cell	["x$1e", false, true]	null
+cell	[" 1eur\u00a0+.", null, false]	null
+cell	[" 1eur\u00a0+.", null, true]	null
+cell	[" 1eur\u00a0+.", true, false]	null
+cell	[" 1eur\u00a0+.", true, true]	null
+cell	[" 1eur\u00a0+.", false, false]	null
+cell	[" 1eur\u00a0+.", false, true]	null
+cell	["(,0(", null, false]	"f0.0"
+cell	["(,0(", null, true]	"f0.0"
+cell	["(,0(", true, false]	"f0.0"
+cell	["(,0(", true, true]	"f0.0"
+cell	["(,0(", false, false]	"f0.0"
+cell	["(,0(", false, true]	"f0.0"
+cell	[" )''", null, false]	null
+cell	[" )''", null, true]	null
+cell	[" )''", true, false]	null
+cell	[" )''", true, true]	null
+cell	[" )''", false, false]	null
+cell	[" )''", false, true]	null
+cell	[")USDUSD", null, false]	"f0.0"
+cell	[")USDUSD", null, true]	"f0.0"
+cell	[")USDUSD", true, false]	"f0.0"
+cell	[")USDUSD", true, true]	"f0.0"
+cell	[")USDUSD", false, false]	"f0.0"
+cell	[")USDUSD", false, true]	"f0.0"
+cell	[",0", null, false]	"f0.0"
+cell	[",0", null, true]	"f0.0"
+cell	[",0", true, false]	"f0.0"
+cell	[",0", true, true]	"f0.0"
+cell	[",0", false, false]	"f0.0"
+cell	[",0", false, true]	"f0.0"
+cell	["x\u00a0)-", null, false]	null
+cell	["x\u00a0)-", null, true]	null
+cell	["x\u00a0)-", true, false]	null
+cell	["x\u00a0)-", true, true]	null
+cell	["x\u00a0)-", false, false]	null
+cell	["x\u00a0)-", false, true]	null
+cell	["..", null, false]	null
+cell	["..", null, true]	null
+cell	["..", true, false]	null
+cell	["..", true, true]	null
+cell	["..", false, false]	null
+cell	["..", false, true]	null
+cell	["$2'($)", null, false]	"f2.0"
+cell	["$2'($)", null, true]	"f2.0"
+cell	["$2'($)", true, false]	"f2.0"
+cell	["$2'($)", true, true]	"f2.0"
+cell	["$2'($)", false, false]	"f2.0"
+cell	["$2'($)", false, true]	"f2.0"
+cell	["500500.( 0", null, false]	null
+cell	["500500.( 0", null, true]	null
+cell	["500500.( 0", true, false]	null
+cell	["500500.( 0", true, true]	null
+cell	["500500.( 0", false, false]	null
+cell	["500500.( 0", false, true]	null
+cell	["1eur-", null, false]	null
+cell	["1eur-", null, true]	null
+cell	["1eur-", true, false]	null
+cell	["1eur-", true, true]	null
+cell	["1eur-", false, false]	null
+cell	["1eur-", false, true]	null
+cell	[".USD-", null, false]	null
+cell	[".USD-", null, true]	null
+cell	[".USD-", true, false]	null
+cell	[".USD-", true, true]	null
+cell	[".USD-", false, false]	null
+cell	[".USD-", false, true]	null
+cell	["$,$'+x", null, false]	null
+cell	["$,$'+x", null, true]	null
+cell	["$,$'+x", true, false]	null
+cell	["$,$'+x", true, true]	null
+cell	["$,$'+x", false, false]	null
+cell	["$,$'+x", false, true]	null
+cell	["e \u00a0.$-", null, false]	null
+cell	["e \u00a0.$-", null, true]	null
+cell	["e \u00a0.$-", true, false]	null
+cell	["e \u00a0.$-", true, true]	null
+cell	["e \u00a0.$-", false, false]	null
+cell	["e \u00a0.$-", false, true]	null
+cell	["USD .(", null, false]	null
+cell	["USD .(", null, true]	null
+cell	["USD .(", true, false]	null
+cell	["USD .(", true, true]	null
+cell	["USD .(", false, false]	null
+cell	["USD .(", false, true]	null
+cell	["x$22$", null, false]	null
+cell	["x$22$", null, true]	null
+cell	["x$22$", true, false]	null
+cell	["x$22$", true, true]	null
+cell	["x$22$", false, false]	null
+cell	["x$22$", false, true]	null
+cell	["+'2.", null, false]	null
+cell	["+'2.", null, true]	null
+cell	["+'2.", true, false]	null
+cell	["+'2.", true, true]	null
+cell	["+'2.", false, false]	null
+cell	["+'2.", false, true]	null
+cell	["((- eur(", null, false]	"f0.0"
+cell	["((- eur(", null, true]	"f0.0"
+cell	["((- eur(", true, false]	"f0.0"
+cell	["((- eur(", true, true]	"f0.0"
+cell	["((- eur(", false, false]	"f0.0"
+cell	["((- eur(", false, true]	"f0.0"
+cell	[" (", null, false]	"f0.0"
+cell	[" (", null, true]	"f0.0"
+cell	[" (", true, false]	"f0.0"
+cell	[" (", true, true]	"f0.0"
+cell	[" (", false, false]	"f0.0"
+cell	[" (", false, true]	"f0.0"
+cell	["'000(000000000", null, false]	null
+cell	["'000(000000000", null, true]	null
+cell	["'000(000000000", true, false]	null
+cell	["'000(000000000", true, true]	null
+cell	["'000(000000000", false, false]	null
+cell	["'000(000000000", false, true]	null
+cell	["000xeur", null, false]	null
+cell	["000xeur", null, true]	null
+cell	["000xeur", true, false]	null
+cell	["000xeur", true, true]	null
+cell	["000xeur", false, false]	null
+cell	["000xeur", false, true]	null
+cell	[",+", null, false]	null
+cell	[",+", null, true]	null
+cell	[",+", true, false]	null
+cell	[",+", true, true]	null
+cell	[",+", false, false]	null
+cell	[",+", false, true]	null
+cell	[",-500.", null, false]	null
+cell	[",-500.", null, true]	null
+cell	[",-500.", true, false]	null
+cell	[",-500.", true, true]	null
+cell	[",-500.", false, false]	null
+cell	[",-500.", false, true]	null
+cell	[".500e500e)", null, false]	null
+cell	[".500e500e)", null, true]	null
+cell	[".500e500e)", true, false]	null
+cell	[".500e500e)", true, true]	null
+cell	[".500e500e)", false, false]	null
+cell	[".500e500e)", false, true]	null
+cell	[")$eur", null, false]	"f0.0"
+cell	[")$eur", null, true]	"f0.0"
+cell	[")$eur", true, false]	"f0.0"
+cell	[")$eur", true, true]	"f0.0"
+cell	[")$eur", false, false]	"f0.0"
+cell	[")$eur", false, true]	"f0.0"
+cell	[".((USD ", null, false]	null
+cell	[".((USD ", null, true]	null
+cell	[".((USD ", true, false]	null
+cell	[".((USD ", true, true]	null
+cell	[".((USD ", false, false]	null
+cell	[".((USD ", false, true]	null
+cell	[")0-USD500500", null, false]	null
+cell	[")0-USD500500", null, true]	null
+cell	[")0-USD500500", true, false]	null
+cell	[")0-USD500500", true, true]	null
+cell	[")0-USD500500", false, false]	null
+cell	[")0-USD500500", false, true]	null
+cell	["20 +", null, false]	null
+cell	["20 +", null, true]	null
+cell	["20 +", true, false]	null
+cell	["20 +", true, true]	null
+cell	["20 +", false, false]	null
+cell	["20 +", false, true]	null
+cell	["eur)", null, false]	"f0.0"
+cell	["eur)", null, true]	"f0.0"
+cell	["eur)", true, false]	"f0.0"
+cell	["eur)", true, true]	"f0.0"
+cell	["eur)", false, false]	"f0.0"
+cell	["eur)", false, true]	"f0.0"
+cell	["500000\u00a0500ee", null, false]	null
+cell	["500000\u00a0500ee", null, true]	null
+cell	["500000\u00a0500ee", true, false]	null
+cell	["500000\u00a0500ee", true, true]	null
+cell	["500000\u00a0500ee", false, false]	null
+cell	["500000\u00a0500ee", false, true]	null
+cell	["USDe(", null, false]	null
+cell	["USDe(", null, true]	null
+cell	["USDe(", true, false]	null
+cell	["USDe(", true, true]	null
+cell	["USDe(", false, false]	null
+cell	["USDe(", false, true]	null
+cell	["1'-e", null, false]	null
+cell	["1'-e", null, true]	null
+cell	["1'-e", true, false]	null
+cell	["1'-e", true, true]	null
+cell	["1'-e", false, false]	null
+cell	["1'-e", false, true]	null
+cell	["000(", null, false]	"f0.0"
+cell	["000(", null, true]	"f0.0"
+cell	["000(", true, false]	"f0.0"
+cell	["000(", true, true]	"f0.0"
+cell	["000(", false, false]	"f0.0"
+cell	["000(", false, true]	"f0.0"
+cell	["500 USD(", null, false]	"f500.0"
+cell	["500 USD(", null, true]	"f500.0"
+cell	["500 USD(", true, false]	"f500.0"
+cell	["500 USD(", true, true]	"f500.0"
+cell	["500 USD(", false, false]	"f500.0"
+cell	["500 USD(", false, true]	"f500.0"
+cell	["000201 \u00a0", null, false]	"f201.0"
+cell	["000201 \u00a0", null, true]	"f201.0"
+cell	["000201 \u00a0", true, false]	"f201.0"
+cell	["000201 \u00a0", true, true]	"f201.0"
+cell	["000201 \u00a0", false, false]	"f201.0"
+cell	["000201 \u00a0", false, true]	"f201.0"
+cell	["\u00a01eurUSD", null, false]	"f1.0"
+cell	["\u00a01eurUSD", null, true]	"f1.0"
+cell	["\u00a01eurUSD", true, false]	"f1.0"
+cell	["\u00a01eurUSD", true, true]	"f1.0"
+cell	["\u00a01eurUSD", false, false]	"f1.0"
+cell	["\u00a01eurUSD", false, true]	"f1.0"
+cell	["'\u00a0x2 .", null, false]	null
+cell	["'\u00a0x2 .", null, true]	null
+cell	["'\u00a0x2 .", true, false]	null
+cell	["'\u00a0x2 .", true, true]	null
+cell	["'\u00a0x2 .", false, false]	null
+cell	["'\u00a0x2 .", false, true]	null
+cell	[" 2-x ", null, false]	null
+cell	[" 2-x ", null, true]	null
+cell	[" 2-x ", true, false]	null
+cell	[" 2-x ", true, true]	null
+cell	[" 2-x ", false, false]	null
+cell	[" 2-x ", false, true]	null
+cell	["500500\u00a0$", null, false]	"f500500.0"
+cell	["500500\u00a0$", null, true]	"f500500.0"
+cell	["500500\u00a0$", true, false]	"f500500.0"
+cell	["500500\u00a0$", true, true]	"f500500.0"
+cell	["500500\u00a0$", false, false]	"f500500.0"
+cell	["500500\u00a0$", false, true]	"f500500.0"
+cell	["000$e(", null, false]	null
+cell	["000$e(", null, true]	null
+cell	["000$e(", true, false]	null
+cell	["000$e(", true, true]	null
+cell	["000$e(", false, false]	null
+cell	["000$e(", false, true]	null
+cell	["eur+,+", null, false]	null
+cell	["eur+,+", null, true]	null
+cell	["eur+,+", true, false]	null
+cell	["eur+,+", true, true]	null
+cell	["eur+,+", false, false]	null
+cell	["eur+,+", false, true]	null
+cell	["eurxx2", null, false]	null
+cell	["eurxx2", null, true]	null
+cell	["eurxx2", true, false]	null
+cell	["eurxx2", true, true]	null
+cell	["eurxx2", false, false]	null
+cell	["eurxx2", false, true]	null
+cell	[",eur('-", null, false]	null
+cell	[",eur('-", null, true]	null
+cell	[",eur('-", true, false]	null
+cell	[",eur('-", true, true]	null
+cell	[",eur('-", false, false]	null
+cell	[",eur('-", false, true]	null
+cell	["eur-000,", null, false]	null
+cell	["eur-000,", null, true]	null
+cell	["eur-000,", true, false]	null
+cell	["eur-000,", true, true]	null
+cell	["eur-000,", false, false]	null
+cell	["eur-000,", false, true]	null
+cell	["),\u00a0", null, false]	null
+cell	["),\u00a0", null, true]	null
+cell	["),\u00a0", true, false]	null
+cell	["),\u00a0", true, true]	null
+cell	["),\u00a0", false, false]	null
+cell	["),\u00a0", false, true]	null
+cell	["+0$'", null, false]	"f0.0"
+cell	["+0$'", null, true]	"f0.0"
+cell	["+0$'", true, false]	"f0.0"
+cell	["+0$'", true, true]	"f0.0"
+cell	["+0$'", false, false]	"f0.0"
+cell	["+0$'", false, true]	"f0.0"
+cell	["000e-.0-", null, false]	null
+cell	["000e-.0-", null, true]	null
+cell	["000e-.0-", true, false]	null
+cell	["000e-.0-", true, true]	null
+cell	["000e-.0-", false, false]	null
+cell	["000e-.0-", false, true]	null
+cell	["USDxe", null, false]	null
+cell	["USDxe", null, true]	null
+cell	["USDxe", true, false]	null
+cell	["USDxe", true, true]	null
+cell	["USDxe", false, false]	null
+cell	["USDxe", false, true]	null
+cell	["xeur", null, false]	null
+cell	["xeur", null, true]	null
+cell	["xeur", true, false]	null
+cell	["xeur", true, true]	null
+cell	["xeur", false, false]	null
+cell	["xeur", false, true]	null
+cell	["ee\u00a0)+000", null, false]	null
+cell	["ee\u00a0)+000", null, true]	null
+cell	["ee\u00a0)+000", true, false]	null
+cell	["ee\u00a0)+000", true, true]	null
+cell	["ee\u00a0)+000", false, false]	null
+cell	["ee\u00a0)+000", false, true]	null
+cell	["e 1ee", null, false]	null
+cell	["e 1ee", null, true]	null
+cell	["e 1ee", true, false]	null
+cell	["e 1ee", true, true]	null
+cell	["e 1ee", false, false]	null
+cell	["e 1ee", false, true]	null
+cell	["eur0((0000", null, false]	null
+cell	["eur0((0000", null, true]	null
+cell	["eur0((0000", true, false]	null
+cell	["eur0((0000", true, true]	null
+cell	["eur0((0000", false, false]	null
+cell	["eur0((0000", false, true]	null
+cell	["0( ", null, false]	"f0.0"
+cell	["0( ", null, true]	"f0.0"
+cell	["0( ", true, false]	"f0.0"
+cell	["0( ", true, true]	"f0.0"
+cell	["0( ", false, false]	"f0.0"
+cell	["0( ", false, true]	"f0.0"
+cell	["- ) USDx", null, false]	null
+cell	["- ) USDx", null, true]	null
+cell	["- ) USDx", true, false]	null
+cell	["- ) USDx", true, true]	null
+cell	["- ) USDx", false, false]	null
+cell	["- ) USDx", false, true]	null
+cell	["-(+.x ", null, false]	null
+cell	["-(+.x ", null, true]	null
+cell	["-(+.x ", true, false]	null
+cell	["-(+.x ", true, true]	null
+cell	["-(+.x ", false, false]	null
+cell	["-(+.x ", false, true]	null
+cell	["x+x.1", null, false]	null
+cell	["x+x.1", null, true]	null
+cell	["x+x.1", true, false]	null
+cell	["x+x.1", true, true]	null
+cell	["x+x.1", false, false]	null
+cell	["x+x.1", false, true]	null
+cell	["eurUSD000", null, false]	"f0.0"
+cell	["eurUSD000", null, true]	"f0.0"
+cell	["eurUSD000", true, false]	"f0.0"
+cell	["eurUSD000", true, true]	"f0.0"
+cell	["eurUSD000", false, false]	"f0.0"
+cell	["eurUSD000", false, true]	"f0.0"
+cell	["x '1500$", null, false]	null
+cell	["x '1500$", null, true]	null
+cell	["x '1500$", true, false]	null
+cell	["x '1500$", true, true]	null
+cell	["x '1500$", false, false]	null
+cell	["x '1500$", false, true]	null
+cell	["e01.)", null, false]	null
+cell	["e01.)", null, true]	null
+cell	["e01.)", true, false]	null
+cell	["e01.)", true, true]	null
+cell	["e01.)", false, false]	null
+cell	["e01.)", false, true]	null
+cell	["\u00a0.eur000.000", null, false]	null
+cell	["\u00a0.eur000.000", null, true]	null
+cell	["\u00a0.eur000.000", true, false]	null
+cell	["\u00a0.eur000.000", true, true]	null
+cell	["\u00a0.eur000.000", false, false]	null
+cell	["\u00a0.eur000.000", false, true]	null
+cell	["\u00a0+,+", null, false]	null
+cell	["\u00a0+,+", null, true]	null
+cell	["\u00a0+,+", true, false]	null
+cell	["\u00a0+,+", true, true]	null
+cell	["\u00a0+,+", false, false]	null
+cell	["\u00a0+,+", false, true]	null
+cell	["500\u00a0", null, false]	"f500.0"
+cell	["500\u00a0", null, true]	"f500.0"
+cell	["500\u00a0", true, false]	"f500.0"
+cell	["500\u00a0", true, true]	"f500.0"
+cell	["500\u00a0", false, false]	"f500.0"
+cell	["500\u00a0", false, true]	"f500.0"
+cell	["'0eur)", null, false]	"f0.0"
+cell	["'0eur)", null, true]	"f0.0"
+cell	["'0eur)", true, false]	"f0.0"
+cell	["'0eur)", true, true]	"f0.0"
+cell	["'0eur)", false, false]	"f0.0"
+cell	["'0eur)", false, true]	"f0.0"
+cell	["1 $", null, false]	"f1.0"
+cell	["1 $", null, true]	"f1.0"
+cell	["1 $", true, false]	"f1.0"
+cell	["1 $", true, true]	"f1.0"
+cell	["1 $", false, false]	"f1.0"
+cell	["1 $", false, true]	"f1.0"
+of	[null]	"f0.0"
+unread	[null]	false
+of	[true]	"f0.0"
+unread	[true]	false
+of	[false]	"f0.0"
+unread	[false]	false
+of	[0]	"f0.0"
+unread	[0]	false
+of	[5]	"f5.0"
+unread	[5]	false
+of	[-5]	"f-5.0"
+unread	[-5]	false
+of	[12.5]	"f12.5"
+unread	[12.5]	false
+of	[2.675]	"f2.67"
+unread	[2.675]	false
+of	[-0.0]	"f-0.0"
+unread	[-0.0]	false
+of	[1000000000000.0]	"f1000000000000.0"
+unread	[1000000000000.0]	false
+of	[-1000000000000.0]	"f-1000000000000.0"
+unread	[-1000000000000.0]	false
+of	[1000000000001]	null
+unread	[1000000000001]	false
+of	[10000000000000.0]	null
+unread	[10000000000000.0]	false
+of	[1000000000000000000000000000000]	null
+unread	[1000000000000000000000000000000]	false
+of	[10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]	"f0.0"
+unread	[10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]	false
+of	[[]]	"f0.0"
+unread	[[]]	false
+of	[[5]]	"f0.0"
+unread	[[5]]	false
+of	[{}]	"f0.0"
+unread	[{}]	false
+of	[{"value": 5}]	"f5.0"
+unread	[{"value": 5}]	false
+of	[{"value": "12,50"}]	"f12.5"
+unread	[{"value": "12,50"}]	false
+of	[{"value": null}]	"f0.0"
+unread	[{"value": null}]	false
+of	[{"value": {"value": 5}}]	"f0.0"
+unread	[{"value": {"value": 5}}]	false
+of	[{"amount": 5}]	"f0.0"
+unread	[{"amount": 5}]	false
+of	[{"value": true}]	"f0.0"
+unread	[{"value": true}]	false
+of	[{"value": "x"}]	"f0.0"
+unread	[{"value": "x"}]	true
+of	["($5.00)"]	"f-5.0"
+unread	["($5.00)"]	false
+of	["( 5 )"]	"f-5.0"
+unread	["( 5 )"]	false
+of	["(-5)"]	"f5.0"
+unread	["(-5)"]	false
+of	["($0)"]	"f0.0"
+unread	["($0)"]	false
+of	["(0.0)"]	"f-0.0"
+unread	["(0.0)"]	false
+of	["(x)"]	"f0.0"
+unread	["(x)"]	true
+of	["N/A"]	"f0.0"
+unread	["N/A"]	false
+of	[" n/a "]	"f0.0"
+unread	[" n/a "]	false
+of	["\u2014"]	"f0.0"
+unread	["\u2014"]	false
+of	["  "]	"f0.0"
+unread	["  "]	false
+of	["See note"]	"f0.0"
+unread	["See note"]	true
+of	["12,50"]	"f12.5"
+unread	["12,50"]	false
+of	["12,5"]	"f12.5"
+unread	["12,5"]	false
+of	["1 250"]	"f1250.0"
+unread	["1 250"]	false
+of	["1,250.00"]	"f1250.0"
+unread	["1,250.00"]	false
+of	["1,2,3"]	"f0.0"
+unread	["1,2,3"]	true
+of	["12,5000"]	"f12.5"
+unread	["12,5000"]	false
+of	["1.234,50"]	"f1234.5"
+unread	["1.234,50"]	false
+of	["0,500"]	"f0.5"
+unread	["0,500"]	false
+of	["12 50"]	"f0.0"
+unread	["12 50"]	true
+of	["1, 250"]	"f0.0"
+unread	["1, 250"]	true
+of	["01,250"]	"f1.25"
+unread	["01,250"]	false
+of	["1 250,5"]	"f0.0"
+unread	["1 250,5"]	true
+of	["1 250.50"]	"f1250.5"
+unread	["1 250.50"]	false
+of	["12,500,000"]	"f12500000.0"
+unread	["12,500,000"]	false
+of	["1,250 000"]	"f0.0"
+unread	["1,250 000"]	true
+of	["1\u00a0250"]	"f1250.0"
+unread	["1\u00a0250"]	false
+of	["1\u202f250"]	"f1250.0"
+unread	["1\u202f250"]	false
+of	["$1,250.00"]	"f1250.0"
+unread	["$1,250.00"]	false
+of	["$ 1 250"]	"f1250.0"
+unread	["$ 1 250"]	false
+of	["-$5"]	"f-5.0"
+unread	["-$5"]	false
+of	["- 5"]	"f-5.0"
+unread	["- 5"]	false
+of	["-0"]	"f0.0"
+unread	["-0"]	false
+of	["-0.0"]	"f-0.0"
+unread	["-0.0"]	false
+of	["-0,0"]	"f-0.0"
+unread	["-0,0"]	false
+of	["-.0"]	"f-0.0"
+unread	["-.0"]	false
+of	["-5."]	"f-5.0"
+unread	["-5."]	false
+of	["5."]	"f5.0"
+unread	["5."]	false
+of	[".5"]	"f0.5"
+unread	[".5"]	false
+of	[",5"]	"f0.5"
+unread	[",5"]	false
+of	["5,"]	"f0.0"
+unread	["5,"]	true
+of	["--5"]	"f0.0"
+unread	["--5"]	true
+of	["+5"]	"f5.0"
+unread	["+5"]	false
+of	["$"]	"f0.0"
+unread	["$"]	true
+of	[""]	"f0.0"
+unread	[""]	false
+of	[" "]	"f0.0"
+unread	[" "]	false
+of	["-"]	"f0.0"
+unread	["-"]	false
+of	["a"]	"f0.0"
+unread	["a"]	true
+of	["1e3"]	"f1000.0"
+unread	["1e3"]	false
+of	["1_000"]	"f0.0"
+unread	["1_000"]	true
+of	["\u0663"]	"f0.0"
+unread	["\u0663"]	true
+of	["1.2.3"]	"f0.0"
+unread	["1.2.3"]	true
+of	["1,000"]	"f1000.0"
+unread	["1,000"]	false
+of	["000,000"]	"f0.0"
+unread	["000,000"]	false
+of	["1,00.5"]	"f0.0"
+unread	["1,00.5"]	true
+of	["1,000.5.5"]	"f0.0"
+unread	["1,000.5.5"]	true
+of	["1,000.a"]	"f0.0"
+unread	["1,000.a"]	true
+of	["999999999999"]	"f999999999999.0"
+unread	["999999999999"]	false
+of	["1000000000000.01"]	null
+unread	["1000000000000.01"]	false
+of	["1000000000001"]	null
+unread	["1000000000001"]	false
+of	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"]	"f0.0"
+unread	["1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111"]	true
+of	["$$5$"]	"f5.0"
+unread	["$$5$"]	false
+of	["5$"]	"f5.0"
+unread	["5$"]	false
+of	["\u001c5\u001f"]	"f5.0"
+unread	["\u001c5\u001f"]	false
+of	["1\t250"]	"f0.0"
+unread	["1\t250"]	true
+of	["1\n000"]	"f0.0"
+unread	["1\n000"]	true
+of	["12,50,0"]	"f0.0"
+unread	["12,50,0"]	true
+of	["12,"]	"f0.0"
+unread	["12,"]	true
+of	[",50"]	"f0.5"
+unread	[",50"]	false
+of	["12, 50"]	"f0.0"
+unread	["12, 50"]	true
+of	["$1,234.56"]	"f1234.56"
+unread	["$1,234.56"]	false
+of	["1.234,56"]	"f1234.56"
+unread	["1.234,56"]	false
+of	["(12.00)"]	"f-12.0"
+unread	["(12.00)"]	false
+of	["-12"]	"f-12.0"
+unread	["-12"]	false
+of	["\u2014"]	"f0.0"
+unread	["\u2014"]	false
+of	["\u2013"]	"f0.0"
+unread	["\u2013"]	false
+of	["n/a"]	"f0.0"
+unread	["n/a"]	false
+of	["N/A"]	"f0.0"
+unread	["N/A"]	false
+of	["N/a"]	"f0.0"
+unread	["N/a"]	false
+of	["(-)"]	"f0.0"
+unread	["(-)"]	true
+of	["(n/a)"]	"f0.0"
+unread	["(n/a)"]	true
+of	["((5))"]	"f0.0"
+unread	["((5))"]	true
+of	["(-5)"]	"f5.0"
+unread	["(-5)"]	false
+of	["-(5)"]	"f0.0"
+unread	["-(5)"]	true
+of	["(0)"]	"f0.0"
+unread	["(0)"]	false
+of	["(0.00)"]	"f-0.0"
+unread	["(0.00)"]	false
+of	["(5"]	"f0.0"
+unread	["(5"]	true
+of	["5)"]	"f0.0"
+unread	["5)"]	true
+of	["()"]	"f0.0"
+unread	["()"]	true
+of	["USD 5"]	"f0.0"
+unread	["USD 5"]	true
+of	["5 EUR"]	"f0.0"
+unread	["5 EUR"]	true
+of	["GbP5"]	"f0.0"
+unread	["GbP5"]	true
+of	["U\u017fD 5"]	"f0.0"
+unread	["U\u017fD 5"]	true
+of	["us d5"]	"f0.0"
+unread	["us d5"]	true
+of	["\u20ac 1.250"]	"f0.0"
+unread	["\u20ac 1.250"]	true
+of	["\u00a3-3"]	"f0.0"
+unread	["\u00a3-3"]	true
+of	["\u00a52"]	"f0.0"
+unread	["\u00a52"]	true
+of	["1.250"]	"f1.25"
+unread	["1.250"]	false
+of	["-1.250"]	"f-1.25"
+unread	["-1.250"]	false
+of	["+1.250"]	"f1.25"
+unread	["+1.250"]	false
+of	["1.250.000"]	"f0.0"
+unread	["1.250.000"]	true
+of	["0.500"]	"f0.5"
+unread	["0.500"]	false
+of	["01.250"]	"f1.25"
+unread	["01.250"]	false
+of	["1.2500"]	"f1.25"
+unread	["1.2500"]	false
+of	["2.675"]	"f2.67"
+unread	["2.675"]	false
+of	["-2.675"]	"f-2.67"
+unread	["-2.675"]	false
+of	["1.005"]	"f1.0"
+unread	["1.005"]	false
+of	["1e999"]	"f0.0"
+unread	["1e999"]	true
+of	["nan"]	"f0.0"
+unread	["nan"]	true
+of	["inf"]	"f0.0"
+unread	["inf"]	true
+of	["1 000\u00a0000,5"]	"f0.0"
+unread	["1 000\u00a0000,5"]	true
+of	["CHF 5"]	"f0.0"
+unread	["CHF 5"]	true
+of	["5 USDEUR"]	"f0.0"
+unread	["5 USDEUR"]	true
+of	["$US5"]	"f0.0"
+unread	["$US5"]	true
+of	["0"]	"f0.0"
+unread	["0"]	false
+of	["5"]	"f5.0"
+unread	["5"]	false
+of	["+7"]	"f7.0"
+unread	["+7"]	false
+of	["140"]	"f140.0"
+unread	["140"]	false
+of	["4.5"]	"f4.5"
+unread	["4.5"]	false
+of	["4,5"]	"f4.5"
+unread	["4,5"]	false
+of	["0,05"]	"f0.05"
+unread	["0,05"]	false
+of	["1,250"]	"f1250.0"
+unread	["1,250"]	false
+of	["12,500"]	"f12500.0"
+unread	["12,500"]	false
+of	["-1,250"]	"f-1250.0"
+unread	["-1,250"]	false
+of	["+0,500"]	"f0.5"
+unread	["+0,500"]	false
+of	["1,250,000"]	"f1250000.0"
+unread	["1,250,000"]	false
+of	["1,234.5"]	"f1234.5"
+unread	["1,234.5"]	false
+of	["1.234,5"]	"f1234.5"
+unread	["1.234,5"]	false
+of	["0,234.5"]	"f0.0"
+unread	["0,234.5"]	true
+of	["1234,500"]	"f1234.5"
+unread	["1234,500"]	false
+of	["12,34.5"]	"f0.0"
+unread	["12,34.5"]	true
+of	["1,234,567.8"]	"f1234567.8"
+unread	["1,234,567.8"]	false
+of	["1.234.567,8"]	"f1234567.8"
+unread	["1.234.567,8"]	false
+of	["1,234.5e3"]	"f1234500.0"
+unread	["1,234.5e3"]	false
+of	["1.234,5E-3"]	"f1.23"
+unread	["1.234,5E-3"]	false
+of	["1'234"]	"f1234.0"
+unread	["1'234"]	false
+of	["1'234.5"]	"f1234.5"
+unread	["1'234.5"]	false
+of	["1\u00a0234,5"]	"f1234.5"
+unread	["1\u00a0234,5"]	false
+of	["1\u202f234\u202f567"]	"f1234567.0"
+unread	["1\u202f234\u202f567"]	false
+of	["12'3456"]	"f123456.0"
+unread	["12'3456"]	false
+of	["1' 5"]	"f0.0"
+unread	["1' 5"]	true
+of	["' 5"]	"f0.0"
+unread	["' 5"]	true
+of	["\t'5"]	"f5.0"
+unread	["\t'5"]	false
+of	["'5'"]	"f5.0"
+unread	["'5'"]	false
+of	["\u00a05\u00a0"]	"f5.0"
+unread	["\u00a05\u00a0"]	false
+of	[" 5 "]	"f5.0"
+unread	[" 5 "]	false
+of	["\u001f5\u001c"]	"f5.0"
+unread	["\u001f5\u001c"]	false
+of	["-.5"]	"f-0.5"
+unread	["-.5"]	false
+of	["1E999"]	"f0.0"
+unread	["1E999"]	true
+of	["-1e999"]	"f0.0"
+unread	["-1e999"]	true
+of	["1e-999"]	"f0.0"
+unread	["1e-999"]	false
+of	["1.2E-3"]	"f0.0"
+unread	["1.2E-3"]	false
+of	["5,0E3"]	"f5000.0"
+unread	["5,0E3"]	false
+of	["5.0E3"]	"f5000.0"
+unread	["5.0E3"]	false
+of	["1e+3"]	"f1000.0"
+unread	["1e+3"]	false
+of	["1e"]	"f0.0"
+unread	["1e"]	true
+of	["e3"]	"f0.0"
+unread	["e3"]	true
+of	["1e3.5"]	"f0.0"
+unread	["1e3.5"]	true
+of	["12345678901234567890"]	null
+unread	["12345678901234567890"]	false
+of	["5.0"]	"f5.0"
+unread	["5.0"]	false
+of	["100.00"]	"f100.0"
+unread	["100.00"]	false
+of	["0000"]	"f0.0"
+unread	["0000"]	false
+of	["007"]	"f7.0"
+unread	["007"]	false
+of	["1__0"]	"f0.0"
+unread	["1__0"]	true
+of	["1_0"]	"f0.0"
+unread	["1_0"]	true
+of	["0x10"]	"f0.0"
+unread	["0x10"]	true
+of	["1\u0663"]	"f0.0"
+unread	["1\u0663"]	true
+of	["1.5\u0663"]	"f0.0"
+unread	["1.5\u0663"]	true
+of	["1.5e3\u0663"]	"f0.0"
+unread	["1.5e3\u0663"]	true
+of	["1'234\u0663"]	"f0.0"
+unread	["1'234\u0663"]	true
+of	["\uff15"]	"f0.0"
+unread	["\uff15"]	true
+of	["1 234"]	"f1234.0"
+unread	["1 234"]	false
+of	["4..5"]	"f0.0"
+unread	["4..5"]	true
+of	["4,,5"]	"f0.0"
+unread	["4,,5"]	true
+of	["+"]	"f0.0"
+unread	["+"]	true
+of	["."]	"f0.0"
+unread	["."]	true
+of	["5-"]	"f0.0"
+unread	["5-"]	true
+of	["100,000"]	"f100000.0"
+unread	["100,000"]	false
+of	["1000,000"]	"f1000.0"
+unread	["1000,000"]	false
+of	["0,1234"]	"f0.12"
+unread	["0,1234"]	false
+of	["1,23456"]	"f1.23"
+unread	["1,23456"]	false
+of	["1'2.4"]	"f12.4"
+unread	["1'2.4"]	false
+of	["1234'567"]	"f1234567.0"
+unread	["1234'567"]	false
+of	["1'23x"]	"f0.0"
+unread	["1'23x"]	true
+of	["1'x23"]	"f0.0"
+unread	["1'x23"]	true
+of	[",500"]	"f0.5"
+unread	[",500"]	false
+of	["3,5"]	"f3.5"
+unread	["3,5"]	false
+of	["1,25"]	"f1.25"
+unread	["1,25"]	false
+of	["9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"]	"f0.0"
+unread	["9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"]	true
+of	["1000000000000000000000000000000"]	null
+unread	["1000000000000000000000000000000"]	false
+of	[" 22500$"]	"f22500.0"
+unread	[" 22500$"]	false
+of	[" \u00a0 000"]	"f0.0"
+unread	[" \u00a0 000"]	false
+of	["x1eur.ex"]	"f0.0"
+unread	["x1eur.ex"]	true
+of	["2.eur-"]	"f0.0"
+unread	["2.eur-"]	true
+of	["e-"]	"f0.0"
+unread	["e-"]	true
+of	["eur"]	"f0.0"
+unread	["eur"]	true
+of	[")e\u00a0x"]	"f0.0"
+unread	[")e\u00a0x"]	true
+of	["1"]	"f1.0"
+unread	["1"]	false
+of	["2\u00a01"]	"f21.0"
+unread	["2\u00a01"]	false
+of	["'(2("]	"f0.0"
+unread	["'(2("]	true
+of	["e500+eur0"]	"f0.0"
+unread	["e500+eur0"]	true
+of	["')"]	"f0.0"
+unread	["')"]	true
+of	["x0USD"]	"f0.0"
+unread	["x0USD"]	true
+of	["000e..USD"]	"f0.0"
+unread	["000e..USD"]	true
+of	[" 2-"]	"f0.0"
+unread	[" 2-"]	true
+of	["2,"]	"f0.0"
+unread	["2,"]	true
+of	["e"]	"f0.0"
+unread	["e"]	true
+of	["5000x))"]	"f0.0"
+unread	["5000x))"]	true
+of	["xe"]	"f0.0"
+unread	["xe"]	true
+of	["(. 2  "]	"f0.0"
+unread	["(. 2  "]	true
+of	["(000"]	"f0.0"
+unread	["(000"]	true
+of	["'"]	"f0.0"
+unread	["'"]	true
+of	["-USD0e '"]	"f0.0"
+unread	["-USD0e '"]	true
+of	["$0000+000'"]	"f0.0"
+unread	["$0000+000'"]	true
+of	["1eur$$USD"]	"f0.0"
+unread	["1eur$$USD"]	true
+of	["500e"]	"f0.0"
+unread	["500e"]	true
+of	["000+"]	"f0.0"
+unread	["000+"]	true
+of	["2"]	"f2.0"
+unread	["2"]	false
+of	["x00,e "]	"f0.0"
+unread	["x00,e "]	true
+of	[".+(1500"]	"f0.0"
+unread	[".+(1500"]	true
+of	["'+USD"]	"f0.0"
+unread	["'+USD"]	true
+of	["'+ x"]	"f0.0"
+unread	["'+ x"]	true
+of	[".\u00a00"]	"f0.0"
+unread	[".\u00a00"]	false
+of	["0x-("]	"f0.0"
+unread	["0x-("]	true
+of	[")0-+'"]	"f0.0"
+unread	[")0-+'"]	true
+of	["USD .-02"]	"f0.0"
+unread	["USD .-02"]	true
+of	["000-x("]	"f0.0"
+unread	["000-x("]	true
+of	["0)"]	"f0.0"
+unread	["0)"]	true
+of	[",000"]	"f0.0"
+unread	[",000"]	false
+of	[" x-"]	"f0.0"
+unread	[" x-"]	true
+of	["$0"]	"f0.0"
+unread	["$0"]	false
+of	["'x\u00a02"]	"f0.0"
+unread	["'x\u00a02"]	true
+of	["(+1("]	"f0.0"
+unread	["(+1("]	true
+of	["("]	"f0.0"
+unread	["("]	true
+of	[")("]	"f0.0"
+unread	[")("]	true
+of	["eur)'"]	"f0.0"
+unread	["eur)'"]	true
+of	["000-,eUSD-"]	"f0.0"
+unread	["000-,eUSD-"]	true
+of	["000$"]	"f0.0"
+unread	["000$"]	false
+of	["500eur.-"]	"f0.0"
+unread	["500eur.-"]	true
+of	["(000,"]	"f0.0"
+unread	["(000,"]	true
+of	["+$"]	"f0.0"
+unread	["+$"]	true
+of	["-1USD)."]	"f0.0"
+unread	["-1USD)."]	true
+of	["1-"]	"f0.0"
+unread	["1-"]	true
+of	["ex -"]	"f0.0"
+unread	["ex -"]	true
+of	["$)"]	"f0.0"
+unread	["$)"]	true
+of	["500x(1"]	"f0.0"
+unread	["500x(1"]	true
+of	["USD"]	"f0.0"
+unread	["USD"]	true
+of	["2 )500x"]	"f0.0"
+unread	["2 )500x"]	true
+of	[".-"]	"f0.0"
+unread	[".-"]	true
+of	[" USDe"]	"f0.0"
+unread	[" USDe"]	true
+of	["10001"]	"f10001.0"
+unread	["10001"]	false
+of	["eurUSD'("]	"f0.0"
+unread	["eurUSD'("]	true
+of	["2( "]	"f0.0"
+unread	["2( "]	true
+of	["5000002\u00a0"]	"f5000002.0"
+unread	["5000002\u00a0"]	false
+of	["'500'xe\u00a0"]	"f0.0"
+unread	["'500'xe\u00a0"]	true
+of	["(5002- ."]	"f0.0"
+unread	["(5002- ."]	true
+of	["2500 ) "]	"f0.0"
+unread	["2500 ) "]	true
+of	["USD1x-$'"]	"f0.0"
+unread	["USD1x-$'"]	true
+of	["eure"]	"f0.0"
+unread	["eure"]	true
+of	["2eur("]	"f0.0"
+unread	["2eur("]	true
+of	["+150011)"]	"f0.0"
+unread	["+150011)"]	true
+of	["x5000002"]	"f0.0"
+unread	["x5000002"]	true
+of	["'  000000"]	"f0.0"
+unread	["'  000000"]	true
+of	["+$'"]	"f0.0"
+unread	["+$'"]	true
+of	["USD2"]	"f0.0"
+unread	["USD2"]	true
+of	["000x500-"]	"f0.0"
+unread	["000x500-"]	true
+of	["\u00a000'"]	"f0.0"
+unread	["\u00a000'"]	false
+of	["$e000"]	"f0.0"
+unread	["$e000"]	true
+of	["0,--x"]	"f0.0"
+unread	["0,--x"]	true
+of	["0-$USDeur$"]	"f0.0"
+unread	["0-$USDeur$"]	true
+of	["x-"]	"f0.0"
+unread	["x-"]	true
+of	["1'"]	"f1.0"
+unread	["1'"]	false
+of	[",.eur2500'"]	"f0.0"
+unread	[",.eur2500'"]	true
+of	["eur000)x'"]	"f0.0"
+unread	["eur000)x'"]	true
+of	["USD eur500"]	"f0.0"
+unread	["USD eur500"]	true
+of	[",,-)21"]	"f0.0"
+unread	[",,-)21"]	true
+of	[")eureur "]	"f0.0"
+unread	[")eureur "]	true
+of	[","]	"f0.0"
+unread	[","]	true
+of	["eur0.'-500"]	"f0.0"
+unread	["eur0.'-500"]	true
+of	["(2'\u00a0x"]	"f0.0"
+unread	["(2'\u00a0x"]	true
+of	["5002eur"]	"f0.0"
+unread	["5002eur"]	true
+of	[").\u00a0"]	"f0.0"
+unread	[").\u00a0"]	true
+of	[")')'\u00a0"]	"f0.0"
+unread	[")')'\u00a0"]	true
+of	["USD\u00a0x2' "]	"f0.0"
+unread	["USD\u00a0x2' "]	true
+of	["500"]	"f500.0"
+unread	["500"]	false
+of	["USD2+USD+'"]	"f0.0"
+unread	["USD2+USD+'"]	true
+of	[" +)0"]	"f0.0"
+unread	[" +)0"]	true
+of	["-000+USDeur,"]	"f0.0"
+unread	["-000+USDeur,"]	true
+of	["0 "]	"f0.0"
+unread	["0 "]	false
+of	["+. "]	"f0.0"
+unread	["+. "]	true
+of	[".$e.-"]	"f0.0"
+unread	[".$e.-"]	true
+of	["+21.000'"]	"f21.0"
+unread	["+21.000'"]	false
+of	["1500500,("]	"f0.0"
+unread	["1500500,("]	true
+of	[".USD000"]	"f0.0"
+unread	[".USD000"]	true
+of	[".e-eureurx"]	"f0.0"
+unread	[".e-eureurx"]	true
+of	["-)eur"]	"f0.0"
+unread	["-)eur"]	true
+of	["),(1e1"]	"f0.0"
+unread	["),(1e1"]	true
+of	["e\u00a01\u00a021"]	"f0.0"
+unread	["e\u00a01\u00a021"]	true
+of	["\u00a0("]	"f0.0"
+unread	["\u00a0("]	true
+of	["5002($5000"]	"f0.0"
+unread	["5002($5000"]	true
+of	["'+"]	"f0.0"
+unread	["'+"]	true
+of	["USD(0eur"]	"f0.0"
+unread	["USD(0eur"]	true
+of	["000-+',1"]	"f0.0"
+unread	["000-+',1"]	true
+of	["00"]	"f0.0"
+unread	["00"]	false
+of	["500')'"]	"f0.0"
+unread	["500')'"]	true
+of	["'$"]	"f0.0"
+unread	["'$"]	true
+of	["eeeur$"]	"f0.0"
+unread	["eeeur$"]	true
+of	["$,+--"]	"f0.0"
+unread	["$,+--"]	true
+of	["000xe "]	"f0.0"
+unread	["000xe "]	true
+of	["( "]	"f0.0"
+unread	["( "]	true
+of	["USDe"]	"f0.0"
+unread	["USDe"]	true
+of	[")"]	"f0.0"
+unread	[")"]	true
+of	["eur. (0"]	"f0.0"
+unread	["eur. (0"]	true
+of	["000-'02"]	"f0.0"
+unread	["000-'02"]	true
+of	[".e500+"]	"f0.0"
+unread	[".e500+"]	true
+of	["++,2x+"]	"f0.0"
+unread	["++,2x+"]	true
+of	["+ 0112"]	"f0.0"
+unread	["+ 0112"]	true
+of	["2e500000"]	"f0.0"
+unread	["2e500000"]	true
+of	["+,\u00a0"]	"f0.0"
+unread	["+,\u00a0"]	true
+of	["500500"]	"f500500.0"
+unread	["500500"]	false
+of	["2\u00a0x"]	"f0.0"
+unread	["2\u00a0x"]	true
+of	["000)0USD1"]	"f0.0"
+unread	["000)0USD1"]	true
+of	[",0(1"]	"f0.0"
+unread	[",0(1"]	true
+of	[" 0000"]	"f0.0"
+unread	[" 0000"]	false
+of	["USD.$)000"]	"f0.0"
+unread	["USD.$)000"]	true
+of	["',-"]	"f0.0"
+unread	["',-"]	true
+of	["$$)USD000"]	"f0.0"
+unread	["$$)USD000"]	true
+of	["-\u00a0x"]	"f0.0"
+unread	["-\u00a0x"]	true
+of	[" 500"]	"f500.0"
+unread	[" 500"]	false
+of	["1x1"]	"f0.0"
+unread	["1x1"]	true
+of	[",($"]	"f0.0"
+unread	[",($"]	true
+of	[")),500(\u00a0"]	"f0.0"
+unread	[")),500(\u00a0"]	true
+of	["e. '"]	"f0.0"
+unread	["e. '"]	true
+of	["e$000-,"]	"f0.0"
+unread	["e$000-,"]	true
+of	["500-"]	"f0.0"
+unread	["500-"]	true
+of	["000x"]	"f0.0"
+unread	["000x"]	true
+of	["\u00a0.2."]	"f0.0"
+unread	["\u00a0.2."]	true
+of	["0$'',\u00a0"]	"f0.0"
+unread	["0$'',\u00a0"]	true
+of	["12500),"]	"f0.0"
+unread	["12500),"]	true
+of	["x1\u00a0USD"]	"f0.0"
+unread	["x1\u00a0USD"]	true
+of	["-(,"]	"f0.0"
+unread	["-(,"]	true
+of	["),)\u00a0e'"]	"f0.0"
+unread	["),)\u00a0e'"]	true
+of	[" e)"]	"f0.0"
+unread	[" e)"]	true
+of	["+eur210+"]	"f0.0"
+unread	["+eur210+"]	true
+of	["500eur000eeur500"]	"f0.0"
+unread	["500eur000eeur500"]	true
+of	["eurUSD"]	"f0.0"
+unread	["eurUSD"]	true
+of	[",,5002'"]	"f0.0"
+unread	[",,5002'"]	true
+of	["10002USD("]	"f0.0"
+unread	["10002USD("]	true
+of	[" (x-."]	"f0.0"
+unread	[" (x-."]	true
+of	["0.-+e("]	"f0.0"
+unread	["0.-+e("]	true
+of	["2)000ex"]	"f0.0"
+unread	["2)000ex"]	true
+of	[".x1,"]	"f0.0"
+unread	[".x1,"]	true
+of	["xx((e"]	"f0.0"
+unread	["xx((e"]	true
+of	[",-"]	"f0.0"
+unread	[",-"]	true
+of	["1e+2500"]	"f0.0"
+unread	["1e+2500"]	true
+of	["e'"]	"f0.0"
+unread	["e'"]	true
+of	["USD+$0"]	"f0.0"
+unread	["USD+$0"]	true
+of	["+,+.."]	"f0.0"
+unread	["+,+.."]	true
+of	[".eur$-USD0"]	"f0.0"
+unread	[".eur$-USD0"]	true
+of	["500xUSD"]	"f0.0"
+unread	["500xUSD"]	true
+of	["000'-1"]	"f0.0"
+unread	["000'-1"]	true
+of	[").0'\u00a0"]	"f0.0"
+unread	[").0'\u00a0"]	true
+of	["1\u00a0USD"]	"f0.0"
+unread	["1\u00a0USD"]	true
+of	["1).1"]	"f0.0"
+unread	["1).1"]	true
+of	["$(e)"]	"f0.0"
+unread	["$(e)"]	true
+of	["2)\u00a0000-"]	"f0.0"
+unread	["2)\u00a0000-"]	true
+of	["\u00a0$"]	"f0.0"
+unread	["\u00a0$"]	true
+of	[")-"]	"f0.0"
+unread	[")-"]	true
+of	["-x\u00a0 e "]	"f0.0"
+unread	["-x\u00a0 e "]	true
+of	["500+"]	"f0.0"
+unread	["500+"]	true
+of	["-\u00a0"]	"f0.0"
+unread	["-\u00a0"]	false
+of	["eUSD("]	"f0.0"
+unread	["eUSD("]	true
+of	["USD2)eur"]	"f0.0"
+unread	["USD2)eur"]	true
+of	["'500eur500"]	"f0.0"
+unread	["'500eur500"]	true
+of	["'xx"]	"f0.0"
+unread	["'xx"]	true
+of	["x2 x1"]	"f0.0"
+unread	["x2 x1"]	true
+of	["x2$"]	"f0.0"
+unread	["x2$"]	true
+of	["e-x\u00a0000"]	"f0.0"
+unread	["e-x\u00a0000"]	true
+of	[".1$"]	"f0.1"
+unread	[".1$"]	false
+of	["000 xx+-"]	"f0.0"
+unread	["000 xx+-"]	true
+of	[")1USD2"]	"f0.0"
+unread	[")1USD2"]	true
+of	["x"]	"f0.0"
+unread	["x"]	true
+of	["eur,1"]	"f0.0"
+unread	["eur,1"]	true
+of	["1500x0,."]	"f0.0"
+unread	["1500x0,."]	true
+of	["\u00a0"]	"f0.0"
+unread	["\u00a0"]	false
+of	["1000"]	"f1000.0"
+unread	["1000"]	false
+of	["+500.-1x"]	"f0.0"
+unread	["+500.-1x"]	true
+of	["(,-eur"]	"f0.0"
+unread	["(,-eur"]	true
+of	[" 000"]	"f0.0"
+unread	[" 000"]	false
+of	["+eur000eur(0"]	"f0.0"
+unread	["+eur000eur(0"]	true
+of	[",\u00a0,"]	"f0.0"
+unread	[",\u00a0,"]	true
+of	["x-eur"]	"f0.0"
+unread	["x-eur"]	true
+of	[".,x"]	"f0.0"
+unread	[".,x"]	true
+of	["\u00a0x+2$"]	"f0.0"
+unread	["\u00a0x+2$"]	true
+of	["2+.x"]	"f0.0"
+unread	["2+.x"]	true
+of	["1.(1',"]	"f0.0"
+unread	["1.(1',"]	true
+of	["000eur500"]	"f0.0"
+unread	["000eur500"]	true
+of	["(-\u00a01"]	"f0.0"
+unread	["(-\u00a01"]	true
+of	[")eur000"]	"f0.0"
+unread	[")eur000"]	true
+of	["2.ee"]	"f0.0"
+unread	["2.ee"]	true
+of	["$)500.0"]	"f0.0"
+unread	["$)500.0"]	true
+of	["(+.'"]	"f0.0"
+unread	["(+.'"]	true
+of	["000"]	"f0.0"
+unread	["000"]	false
+of	["')e"]	"f0.0"
+unread	["')e"]	true
+of	["0--2500"]	"f0.0"
+unread	["0--2500"]	true
+of	["500)\u00a0."]	"f0.0"
+unread	["500)\u00a0."]	true
+of	["'0'"]	"f0.0"
+unread	["'0'"]	false
+of	["e\u00a0500"]	"f0.0"
+unread	["e\u00a0500"]	true
+of	["),\u00a012e"]	"f0.0"
+unread	["),\u00a012e"]	true
+of	["022500x"]	"f0.0"
+unread	["022500x"]	true
+of	["-2"]	"f-2.0"
+unread	["-2"]	false
+of	["1,+.("]	"f0.0"
+unread	["1,+.("]	true
+of	["x\u00a0"]	"f0.0"
+unread	["x\u00a0"]	true
+of	["USD)eur \u00a0eur"]	"f0.0"
+unread	["USD)eur \u00a0eur"]	true
+of	["x$1e"]	"f0.0"
+unread	["x$1e"]	true
+of	[" 1eur\u00a0+."]	"f0.0"
+unread	[" 1eur\u00a0+."]	true
+of	["(,0("]	"f0.0"
+unread	["(,0("]	true
+of	[" )''"]	"f0.0"
+unread	[" )''"]	true
+of	[")USDUSD"]	"f0.0"
+unread	[")USDUSD"]	true
+of	[",0"]	"f0.0"
+unread	[",0"]	false
+of	["x\u00a0)-"]	"f0.0"
+unread	["x\u00a0)-"]	true
+of	[".."]	"f0.0"
+unread	[".."]	true
+of	["$2'($)"]	"f0.0"
+unread	["$2'($)"]	true
+of	["500500.( 0"]	"f0.0"
+unread	["500500.( 0"]	true
+of	["1eur-"]	"f0.0"
+unread	["1eur-"]	true
+of	[".USD-"]	"f0.0"
+unread	[".USD-"]	true
+of	["$,$'+x"]	"f0.0"
+unread	["$,$'+x"]	true
+of	["e \u00a0.$-"]	"f0.0"
+unread	["e \u00a0.$-"]	true
+of	["USD .("]	"f0.0"
+unread	["USD .("]	true
+of	["x$22$"]	"f0.0"
+unread	["x$22$"]	true
+of	["+'2."]	"f0.0"
+unread	["+'2."]	true
+of	["((- eur("]	"f0.0"
+unread	["((- eur("]	true
+of	[" ("]	"f0.0"
+unread	[" ("]	true
+of	["'000(000000000"]	"f0.0"
+unread	["'000(000000000"]	true
+of	["000xeur"]	"f0.0"
+unread	["000xeur"]	true
+of	[",+"]	"f0.0"
+unread	[",+"]	true
+of	[",-500."]	"f0.0"
+unread	[",-500."]	true
+of	[".500e500e)"]	"f0.0"
+unread	[".500e500e)"]	true
+of	[")$eur"]	"f0.0"
+unread	[")$eur"]	true
+of	[".((USD "]	"f0.0"
+unread	[".((USD "]	true
+of	[")0-USD500500"]	"f0.0"
+unread	[")0-USD500500"]	true
+of	["20 +"]	"f0.0"
+unread	["20 +"]	true
+of	["eur)"]	"f0.0"
+unread	["eur)"]	true
+of	["500000\u00a0500ee"]	"f0.0"
+unread	["500000\u00a0500ee"]	true
+of	["USDe("]	"f0.0"
+unread	["USDe("]	true
+of	["1'-e"]	"f0.0"
+unread	["1'-e"]	true
+of	["000("]	"f0.0"
+unread	["000("]	true
+of	["500 USD("]	"f0.0"
+unread	["500 USD("]	true
+of	["000201 \u00a0"]	"f201.0"
+unread	["000201 \u00a0"]	false
+of	["\u00a01eurUSD"]	"f0.0"
+unread	["\u00a01eurUSD"]	true
+of	["'\u00a0x2 ."]	"f0.0"
+unread	["'\u00a0x2 ."]	true
+of	[" 2-x "]	"f0.0"
+unread	[" 2-x "]	true
+of	["500500\u00a0$"]	"f500500.0"
+unread	["500500\u00a0$"]	false
+of	["000$e("]	"f0.0"
+unread	["000$e("]	true
+of	["eur+,+"]	"f0.0"
+unread	["eur+,+"]	true
+of	["eurxx2"]	"f0.0"
+unread	["eurxx2"]	true
+of	[",eur('-"]	"f0.0"
+unread	[",eur('-"]	true
+of	["eur-000,"]	"f0.0"
+unread	["eur-000,"]	true
+of	["),\u00a0"]	"f0.0"
+unread	["),\u00a0"]	true
+of	["+0$'"]	"f0.0"
+unread	["+0$'"]	true
+of	["000e-.0-"]	"f0.0"
+unread	["000e-.0-"]	true
+of	["USDxe"]	"f0.0"
+unread	["USDxe"]	true
+of	["xeur"]	"f0.0"
+unread	["xeur"]	true
+of	["ee\u00a0)+000"]	"f0.0"
+unread	["ee\u00a0)+000"]	true
+of	["e 1ee"]	"f0.0"
+unread	["e 1ee"]	true
+of	["eur0((0000"]	"f0.0"
+unread	["eur0((0000"]	true
+of	["0( "]	"f0.0"
+unread	["0( "]	true
+of	["- ) USDx"]	"f0.0"
+unread	["- ) USDx"]	true
+of	["-(+.x "]	"f0.0"
+unread	["-(+.x "]	true
+of	["x+x.1"]	"f0.0"
+unread	["x+x.1"]	true
+of	["eurUSD000"]	"f0.0"
+unread	["eurUSD000"]	true
+of	["x '1500$"]	"f0.0"
+unread	["x '1500$"]	true
+of	["e01.)"]	"f0.0"
+unread	["e01.)"]	true
+of	["\u00a0.eur000.000"]	"f0.0"
+unread	["\u00a0.eur000.000"]	true
+of	["\u00a0+,+"]	"f0.0"
+unread	["\u00a0+,+"]	true
+of	["500\u00a0"]	"f500.0"
+unread	["500\u00a0"]	false
+of	["'0eur)"]	"f0.0"
+unread	["'0eur)"]	true
+of	["1 $"]	"f1.0"
+unread	["1 $"]	false
+too_much	[0.0]	false
+too_much	[1000000000000.0]	false
+too_much	[-1000000000000.0]	false
+too_much	[1000000000000.001]	true
+too_much	[-1000000000001.0]	true
+too_much	[1e+308]	true
+currency_cell	["eur"]	"EUR"
+currency_of	["eur"]	"EUR"
+currency_cell	["\u20ac"]	"EUR"
+currency_of	["\u20ac"]	"EUR"
+currency_cell	["$"]	"USD"
+currency_of	["$"]	"USD"
+currency_cell	["us$"]	"USD"
+currency_of	["us$"]	"USD"
+currency_cell	[" US$ "]	"USD"
+currency_of	[" US$ "]	"USD"
+currency_cell	["\u00a3"]	"GBP"
+currency_of	["\u00a3"]	"GBP"
+currency_cell	["\u00a5"]	"JPY"
+currency_of	["\u00a5"]	"JPY"
+currency_cell	["Euro"]	null
+currency_of	["Euro"]	null
+currency_cell	["Not set"]	null
+currency_of	["Not set"]	"NOT"
+currency_cell	[""]	null
+currency_of	[""]	null
+currency_cell	[" "]	null
+currency_of	[" "]	null
+currency_cell	["gbp"]	"GBP"
+currency_of	["gbp"]	"GBP"
+currency_cell	["GBPX"]	null
+currency_of	["GBPX"]	null
+currency_cell	["GB"]	null
+currency_of	["GB"]	null
+currency_cell	["12"]	null
+currency_of	["12"]	null
+currency_cell	["\ufb01k"]	"FIK"
+currency_of	["\ufb01k"]	"FIK"
+currency_cell	["\u017fek"]	"SEK"
+currency_of	["\u017fek"]	"SEK"
+currency_cell	["\u0131sk"]	"ISK"
+currency_of	["\u0131sk"]	"ISK"
+currency_cell	["\u00df"]	null
+currency_of	["\u00df"]	null
+currency_cell	["a\u00df"]	"ASS"
+currency_of	["a\u00df"]	"ASS"
+currency_cell	["\u1e9a"]	null
+currency_of	["\u1e9a"]	null
+currency_cell	["\u00e9ur"]	null
+currency_of	["\u00e9ur"]	null
+currency_cell	["\u20ac12.50"]	null
+currency_of	["\u20ac12.50"]	"EUR"
+currency_cell	["12.50 GBP"]	null
+currency_of	["12.50 GBP"]	"GBP"
+currency_cell	["12.50 gbp"]	null
+currency_of	["12.50 gbp"]	"GBP"
+currency_cell	["GBP12.50"]	null
+currency_of	["GBP12.50"]	null
+currency_cell	["12.50GBP"]	null
+currency_of	["12.50GBP"]	null
+currency_cell	["US$5"]	null
+currency_of	["US$5"]	"USD"
+currency_cell	["us$5"]	null
+currency_of	["us$5"]	"USD"
+currency_cell	["u$5"]	null
+currency_of	["u$5"]	"USD"
+currency_cell	["$5"]	null
+currency_of	["$5"]	"USD"
+currency_cell	["5\u00a3 EUR"]	null
+currency_of	["5\u00a3 EUR"]	"GBP"
+currency_cell	["EUR \u00a3"]	null
+currency_of	["EUR \u00a3"]	"EUR"
+currency_cell	["total EUR"]	null
+currency_of	["total EUR"]	"EUR"
+currency_cell	["EURO"]	null
+currency_of	["EURO"]	null
+currency_cell	["a EUR."]	null
+currency_of	["a EUR."]	"EUR"
+currency_cell	["eur_"]	null
+currency_of	["eur_"]	null
+currency_cell	["_eur"]	null
+currency_of	["_eur"]	null
+currency_cell	["\u00e9eur"]	null
+currency_of	["\u00e9eur"]	null
+currency_cell	["eur\u00e9"]	null
+currency_of	["eur\u00e9"]	null
+currency_cell	["eur\u0663"]	null
+currency_of	["eur\u0663"]	null
+currency_cell	["\ufb01ve"]	null
+currency_of	["\ufb01ve"]	null
+currency_cell	["\ufb00 5"]	null
+currency_of	["\ufb00 5"]	null
+currency_cell	["a\ufb01"]	"AFI"
+currency_of	["a\ufb01"]	"AFI"
+currency_cell	["\u017feK"]	"SEK"
+currency_of	["\u017feK"]	"SEK"
+currency_cell	["\u0131sk 5"]	null
+currency_of	["\u0131sk 5"]	"ISK"
+currency_cell	["\u00dfa"]	"SSA"
+currency_of	["\u00dfa"]	"SSA"
+currency_cell	["\u0390abc"]	null
+currency_of	["\u0390abc"]	"ABC"
+currency_cell	["abc\u0390"]	null
+currency_of	["abc\u0390"]	null
+currency_cell	["\u0345abc"]	null
+currency_of	["\u0345abc"]	null
+currency_cell	["abc\u0345"]	null
+currency_of	["abc\u0345"]	null
+currency_cell	["\u1e96 ab"]	null
+currency_of	["\u1e96 ab"]	null
+currency_cell	["\u1e96ab"]	null
+currency_of	["\u1e96ab"]	null
+currency_cell	["ab\u1e96"]	null
+currency_of	["ab\u1e96"]	"ABH"
+currency_cell	["a\u1e97"]	null
+currency_of	["a\u1e97"]	null
+currency_cell	["ab\u1e98"]	null
+currency_of	["ab\u1e98"]	"ABW"
+currency_cell	["x\u1e99z"]	null
+currency_of	["x\u1e99z"]	null
+currency_cell	["ab\u1e9a"]	null
+currency_of	["ab\u1e9a"]	null
+currency_cell	["\u0149ab"]	null
+currency_of	["\u0149ab"]	null
+currency_cell	["\u01f0ab"]	null
+currency_of	["\u01f0ab"]	null
+currency_cell	["ab\u01f0"]	null
+currency_of	["ab\u01f0"]	"ABJ"
+currency_cell	["\u1f50abc"]	null
+currency_of	["\u1f50abc"]	"ABC"
+currency_cell	["\u1fb6abc"]	null
+currency_of	["\u1fb6abc"]	"ABC"
+currency_cell	["\ufb02 "]	null
+currency_of	["\ufb02 "]	null
+currency_cell	["\ufb03"]	"FFI"
+currency_of	["\ufb03"]	"FFI"
+currency_cell	["\ufb04a"]	null
+currency_of	["\ufb04a"]	null
+currency_cell	["\ufb05a"]	"STA"
+currency_of	["\ufb05a"]	"STA"
+currency_cell	["a\ufb06"]	"AST"
+currency_of	["a\ufb06"]	"AST"
+currency_cell	["abc-def"]	null
+currency_of	["abc-def"]	"ABC"
+currency_cell	["ab"]	null
+currency_of	["ab"]	null
+currency_cell	["abcd"]	null
+currency_of	["abcd"]	null
+currency_cell	["12.50"]	null
+currency_of	["12.50"]	null
+currency_cell	["\u043a\u0440 abc"]	null
+currency_of	["\u043a\u0440 abc"]	"ABC"
+currency_cell	["$1,234.56"]	null
+currency_of	["$1,234.56"]	"USD"
+currency_cell	["1.234,56"]	null
+currency_of	["1.234,56"]	null
+currency_cell	["(12.00)"]	null
+currency_of	["(12.00)"]	null
+currency_cell	["-12"]	null
+currency_of	["-12"]	null
+currency_cell	["-"]	null
+currency_of	["-"]	null
+currency_cell	["\u2014"]	null
+currency_of	["\u2014"]	null
+currency_cell	["\u2013"]	null
+currency_of	["\u2013"]	null
+currency_cell	["n/a"]	null
+currency_of	["n/a"]	null
+currency_cell	["N/A"]	null
+currency_of	["N/A"]	null
+currency_cell	["N/a"]	null
+currency_of	["N/a"]	null
+currency_cell	["(-)"]	null
+currency_of	["(-)"]	null
+currency_cell	["(n/a)"]	null
+currency_of	["(n/a)"]	null
+currency_cell	["((5))"]	null
+currency_of	["((5))"]	null
+currency_cell	["(-5)"]	null
+currency_of	["(-5)"]	null
+currency_cell	["-(5)"]	null
+currency_of	["-(5)"]	null
+currency_cell	["(0)"]	null
+currency_of	["(0)"]	null
+currency_cell	["(0.00)"]	null
+currency_of	["(0.00)"]	null
+currency_cell	["-0"]	null
+currency_of	["-0"]	null
+currency_cell	["(5"]	null
+currency_of	["(5"]	null
+currency_cell	["5)"]	null
+currency_of	["5)"]	null
+currency_cell	["()"]	null
+currency_of	["()"]	null
+currency_cell	["USD 5"]	null
+currency_of	["USD 5"]	"USD"
+currency_cell	["5 EUR"]	null
+currency_of	["5 EUR"]	"EUR"
+currency_cell	["GbP5"]	null
+currency_of	["GbP5"]	null
+currency_cell	["U\u017fD 5"]	null
+currency_of	["U\u017fD 5"]	"USD"
+currency_cell	["us d5"]	null
+currency_of	["us d5"]	null
+currency_cell	["\u20ac 1.250"]	null
+currency_of	["\u20ac 1.250"]	"EUR"
+currency_cell	["\u00a3-3"]	null
+currency_of	["\u00a3-3"]	"GBP"
+currency_cell	["\u00a52"]	null
+currency_of	["\u00a52"]	"JPY"
+currency_cell	["1.250"]	null
+currency_of	["1.250"]	null
+currency_cell	["-1.250"]	null
+currency_of	["-1.250"]	null
+currency_cell	["+1.250"]	null
+currency_of	["+1.250"]	null
+currency_cell	["1.250.000"]	null
+currency_of	["1.250.000"]	null
+currency_cell	["0.500"]	null
+currency_of	["0.500"]	null
+currency_cell	["01.250"]	null
+currency_of	["01.250"]	null
+currency_cell	["1.2500"]	null
+currency_of	["1.2500"]	null
+currency_cell	["2.675"]	null
+currency_of	["2.675"]	null
+currency_cell	["-2.675"]	null
+currency_of	["-2.675"]	null
+currency_cell	["1.005"]	null
+currency_of	["1.005"]	null
+currency_cell	["1e999"]	null
+currency_of	["1e999"]	null
+currency_cell	["nan"]	"NAN"
+currency_of	["nan"]	"NAN"
+currency_cell	["inf"]	"INF"
+currency_of	["inf"]	"INF"
+currency_cell	["1 000\u00a0000,5"]	null
+currency_of	["1 000\u00a0000,5"]	null
+currency_cell	["CHF 5"]	null
+currency_of	["CHF 5"]	"CHF"
+currency_cell	["5 USDEUR"]	null
+currency_of	["5 USDEUR"]	null
+currency_cell	["$US5"]	null
+currency_of	["$US5"]	"USD"
+currency_column	[["Date", "Currency"], []]	1
+currency_column	[["Date", "Currency"], [0]]	1
+currency_column	[["Date", "Currency"], [1]]	null
+currency_column	[["Date", "Currency"], [0, 1]]	null
+currency_column	[["Currency code", "currency"], []]	0
+currency_column	[["Currency code", "currency"], [0]]	1
+currency_column	[["Currency code", "currency"], [1]]	0
+currency_column	[["Currency code", "currency"], [0, 1]]	null
+currency_column	[["CURRENCY_CODE"], []]	0
+currency_column	[["CURRENCY_CODE"], [0]]	null
+currency_column	[["CURRENCY_CODE"], [1]]	0
+currency_column	[["CURRENCY_CODE"], [0, 1]]	null
+currency_column	[["Curr."], []]	null
+currency_column	[["Curr."], [0]]	null
+currency_column	[["Curr."], [1]]	null
+currency_column	[["Curr."], [0, 1]]	null
+currency_column	[["x", "y"], []]	null
+currency_column	[["x", "y"], [0]]	null
+currency_column	[["x", "y"], [1]]	null
+currency_column	[["x", "y"], [0, 1]]	null
+currency_column	[[], []]	null
+currency_column	[[], [0]]	null
+currency_column	[[], [1]]	null
+currency_column	[[], [0, 1]]	null
+currency_column	[["Date", " currency ", "Currency"], []]	1
+currency_column	[["Date", " currency ", "Currency"], [0]]	1
+currency_column	[["Date", " currency ", "Currency"], [1]]	2
+currency_column	[["Date", " currency ", "Currency"], [0, 1]]	2
+currency_read	[null, []]	null
+currency_read	[null, [[]]]	null
+currency_read	[null, [["a", "eur"]]]	null
+currency_read	[null, [["a", "eur"], ["b"]]]	null
+currency_read	[null, [["a", "Euro"]]]	null
+currency_read	[null, [["a", " "], ["b", "\u20ac"]]]	null
+currency_read	[null, [["a", "eur"], ["b", "x"]]]	null
+currency_read	[0, []]	0
+currency_read	[0, [[]]]	0
+currency_read	[0, [["a", "eur"]]]	null
+currency_read	[0, [["a", "eur"], ["b"]]]	null
+currency_read	[0, [["a", "Euro"]]]	null
+currency_read	[0, [["a", " "], ["b", "\u20ac"]]]	null
+currency_read	[0, [["a", "eur"], ["b", "x"]]]	null
+currency_read	[1, []]	1
+currency_read	[1, [[]]]	1
+currency_read	[1, [["a", "eur"]]]	1
+currency_read	[1, [["a", "eur"], ["b"]]]	1
+currency_read	[1, [["a", "Euro"]]]	null
+currency_read	[1, [["a", " "], ["b", "\u20ac"]]]	1
+currency_read	[1, [["a", "eur"], ["b", "x"]]]	null
+currency_read	[5, []]	5
+currency_read	[5, [[]]]	5
+currency_read	[5, [["a", "eur"]]]	5
+currency_read	[5, [["a", "eur"], ["b"]]]	5
+currency_read	[5, [["a", "Euro"]]]	5
+currency_read	[5, [["a", " "], ["b", "\u20ac"]]]	5
+currency_read	[5, [["a", "eur"], ["b", "x"]]]	5
+row_currencies	[[], null, []]	[]
+row_currencies	[[], null, ["5"]]	[]
+row_currencies	[[], null, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
+row_currencies	[[], 0, []]	[]
+row_currencies	[[], 0, ["5"]]	[]
+row_currencies	[[], 0, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
+row_currencies	[[], 1, []]	[]
+row_currencies	[[], 1, ["5"]]	[]
+row_currencies	[[], 1, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
+row_currencies	[["eur"], null, []]	[]
+row_currencies	[["eur"], null, ["5"]]	[]
+row_currencies	[["eur"], null, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
+row_currencies	[["eur"], 0, []]	["EUR"]
+row_currencies	[["eur"], 0, ["5"]]	["EUR"]
+row_currencies	[["eur"], 0, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR"]
+row_currencies	[["eur"], 1, []]	[]
+row_currencies	[["eur"], 1, ["5"]]	[]
+row_currencies	[["eur"], 1, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
+row_currencies	[["", "x"], null, []]	[]
+row_currencies	[["", "x"], null, ["5"]]	[]
+row_currencies	[["", "x"], null, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
+row_currencies	[["", "x"], 0, []]	[]
+row_currencies	[["", "x"], 0, ["5"]]	[]
+row_currencies	[["", "x"], 0, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
+row_currencies	[["", "x"], 1, []]	[]
+row_currencies	[["", "x"], 1, ["5"]]	[]
+row_currencies	[["", "x"], 1, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
+row_currencies	[["Euro"], null, []]	[]
+row_currencies	[["Euro"], null, ["5"]]	[]
+row_currencies	[["Euro"], null, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
+row_currencies	[["Euro"], 0, []]	[]
+row_currencies	[["Euro"], 0, ["5"]]	[]
+row_currencies	[["Euro"], 0, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
+row_currencies	[["Euro"], 1, []]	[]
+row_currencies	[["Euro"], 1, ["5"]]	[]
+row_currencies	[["Euro"], 1, ["\u20ac5", "GBP 2", "3", "$1"]]	["EUR", "GBP", "USD"]
