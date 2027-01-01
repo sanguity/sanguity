@@ -117,9 +117,16 @@ impl PaymentsRefusal {
                 out
             }
             PaymentsRefusal::Qif(own) => own.said(),
-            PaymentsRefusal::NoFirefly
-            | PaymentsRefusal::FireflyTooMany { .. }
-            | PaymentsRefusal::FireflyBroken { .. } => String::new(),
+            PaymentsRefusal::NoFirefly => {
+                "The upload has no Firefly III transactions export (.csv) to read.".to_owned()
+            }
+            PaymentsRefusal::FireflyTooMany { rel } => format!(
+                "{rel} has more than 50,000 transactions. Export a shorter span of dates from Firefly III and upload \
+                 that."
+            ),
+            PaymentsRefusal::FireflyBroken { rel, line, words } => {
+                format!("{rel} couldn't be read as a Firefly III export near line {line}: {words}.")
+            }
         }
     }
 
