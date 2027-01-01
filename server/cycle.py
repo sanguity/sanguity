@@ -34,6 +34,8 @@ types for us, so the field names below are assumptions, and anything unexpected 
                               "sensation": 1 light, 2 medium, 3 heavy}
     intermenstrual_bleeding  (nothing but its time): spotting
     sexual_activity          never kept (above)
+  Health Auto Export also sends a list "cycleTracking" ({"start", "end", "name", "value", "isCycleStart"}) and
+  "symptoms" entries that may say "cycleStart"; nothing reads either, and strip takes out of them what isn't kept.
   Apple Health, via Health Auto Export (#148): a metric per type in "data.metrics", named in snake case like its other
   metrics ("menstrual_flow", "ovulation_test_result", "cervical_mucus_quality", "intermenstrual_bleeding",
   "sexual_activity"; HealthKit's own identifiers, HKCategoryTypeIdentifierMenstrualFlow and so on, are read too), each
@@ -64,7 +66,7 @@ an iPhone's (those from before too: from_before), another sender's own source fo
 Health Connect, Apple Health (Health Auto Export's and an iPhone's), "Another app: <its source>"; a record from an
 iPhone or another sender also says "via": "ldp", so it's shown first on a day as when it was kept as Health Connect's.
 """
-import hashlib, json, re
+import functools, hashlib, json, re
 from datetime import date, datetime, timedelta, timezone
 from . import crypto
 
@@ -94,8 +96,31 @@ REPRODUCTIVE = ("pregnancy", "pregnancy_test_result", "contraceptive", "lactatio
                 "persistent_intermenstrual_bleeding", "bleeding_during_pregnancy", "bleeding_after_pregnancy")
 HAE_ALSO = {"basal_body_temperature", "hkquantitytypeidentifierbasalbodytemperature"} | set(REPRODUCTIVE) | \
     {"hkcategorytypeidentifier" + n.replace("_", "") for n in REPRODUCTIVE}
-# which types strip takes out, as the receiver marks an archive cleaned: one cleaned with fewer is cleaned again once
-LEFT_OUT = hashlib.sha256(",".join(sorted(set(HAE) | HAE_ALSO | HAE_NEVER | set(HC) | HC_ALSO | HC_NEVER)).encode()).hexdigest()[:16]
+# names Health Auto Export shows for some of them, beside those above
+SHOWN = ("Infrequent Menstrual Cycle", "Prolonged Menstrual Period", "Persistent Menstrual Bleeding")
+# a key that marks a record as a cycle's start
+START = ("isCycleStart", "is_cycle_start", "cycleStart", "HKMenstrualCycleStart", "menstrualCycleStart")
+
+
+def _plain(name):
+    """A name as strip compares it: its letters and digits, lower-cased."""
+    return (_plain_kept if len(name) <= 64 else _plain_kept.__wrapped__)(name)   # (a file's odd long keys aren't held)
+
+
+@functools.lru_cache(maxsize=1024)
+def _plain_kept(name):
+    return "".join(c for c in name.lower() if c.isalnum())
+
+
+def _listed(names):
+    return {_plain(n) for n in names}
+
+
+_NEVER = _listed(HAE_NEVER | HC_NEVER)   # what strip takes out, on or off
+_OFF = _NEVER | _listed(set(HAE) | HAE_ALSO | set(HC) | HC_ALSO | set(SHOWN))   # ... and while tracking is off
+_MARKS = _listed(START)
+# what strip takes out, as the receiver marks an archive cleaned: one cleaned of less is cleaned again once
+LEFT_OUT = hashlib.sha256(",".join(sorted(_OFF | _MARKS | {"cycletracking", "symptoms"})).encode()).hexdigest()[:16]
 
 LABEL = {"flow": "Flow", "period": "Period", "ovulation": "Ovulation test", "mucus": "Cervical mucus",
          "spotting": "Spotting"}
@@ -150,8 +175,7 @@ def _parse(kind, r, app):
     for flow marked as a cycle's start."""
     if kind == "flow":
         v = _value(r.get("flow", r.get("value", r.get("qty"))), FLOW, FLOW_WORDS, app)
-        start = any(r.get(k) in (True, 1, "1", "true", "yes", "Yes") for k in
-                    ("isCycleStart", "is_cycle_start", "cycleStart", "HKMenstrualCycleStart", "menstrualCycleStart"))
+        start = any(r.get(k) in (True, 1, "1", "true", "yes", "Yes") for k in START)
         return (v, "start" if start else None) if v else None
     if kind == "ovulation":
         v = _value(r.get("result", r.get("value", r.get("qty"))), OVULATION, OVULATION_WORDS, app)
@@ -183,48 +207,127 @@ def _put(c, app, kind, rid, src, day, end, v, v2):
 
 # ---------------------------------------------------------------- the receiver: leaving out, then keeping
 def strip(p, on):
-    """Take out of an upload (a parsed payload, changed in place) what isn't kept: sexual activity always, and every
-    cycle record while tracking is off (on False, or None when it isn't known). Returns how many entries went."""
+    """Take out of an upload (a parsed payload, changed in place) what isn't kept, at its top level and under "data":
+    sexual activity always (a key, a metric, a symptom, a "cycleTracking" entry or a deletion of that name), and while
+    tracking is off (on False, or None when it isn't known) every cycle record too, by those names, "cycleTracking"
+    whole, and the marks of a cycle's start on symptoms and metric rows. On, the rest of "cycleTracking" stays as sent:
+    nothing reads it yet. Names are compared by their letters and digits alone, lower-cased. Returns how many keys,
+    entries and marks went: over 0 whenever the payload changed."""
     if not isinstance(p, dict):
         return 0
-    n = 0
-    d = p.get("data")
-    if isinstance(d, dict) and isinstance(d.get("metrics"), list):   # Health Auto Export
-        out = HAE_NEVER | (set() if on else set(HAE) | HAE_ALSO)
-        keep = [m for m in d["metrics"] if not (isinstance(m, dict) and hae_name(m.get("name")) in out)]
-        n += len(d["metrics"]) - len(keep)
-        d["metrics"] = keep
-        return n
-    out = HC_NEVER | (set() if on else set(HC) | HC_ALSO)
-    for k in out & set(p):
-        n += 1
-        del p[k]
-    dels = p.get("deleted_records")
-    if isinstance(dels, list):
-        keep = [x for x in dels if not (isinstance(x, dict) and _type(x) in out)]
-        n += len(dels) - len(keep)
-        p["deleted_records"] = keep
+    new, n = _cut(p, on)
+    if n:
+        p.clear()
+        p.update(new)
     return n
+
+
+def _cut(p, on):
+    """(p as strip leaves it, how many went), p itself left as it is."""
+    new, n = _cut_object(p, on)
+    if isinstance(new.get("data"), dict):
+        new["data"], more = _cut_object(new["data"], on)
+        n += more
+    return new, n
+
+
+def _cut_object(o, on):
+    """_cut of one object of an upload's: the payload itself, or its "data"."""
+    out, n = {}, 0
+    for key, value in o.items():
+        name = _plain(key)
+        # "cycleTracking" goes whole while tracking is off, whatever it holds
+        if (not on or _named(value, "name", on)) if name == "cycletracking" else _goes(name, on):
+            n += 1
+            continue
+        more = 0
+        if name == "metrics":
+            value, more = _cut_metrics(value, on)
+        elif name in ("cycletracking", "symptoms", "deletedrecords") and isinstance(value, list):
+            field = "type" if name == "deletedrecords" else "name"
+            kept = [x for x in value if not _named(x, field, on)]
+            more = len(value) - len(kept)
+            if name == "symptoms" and not on:
+                unmarked = [_unmark(x) for x in kept]
+                kept = [x for x, _ in unmarked]
+                more += sum(c for _, c in unmarked)
+            if more:
+                value = kept
+        out[key] = value
+        n += more
+    return out, n
+
+
+def _goes(name, on):
+    """Whether what has this plain name is taken out of an upload."""
+    return name in (_NEVER if on else _OFF)
+
+
+def _named(item, field, on):
+    """Whether an object's text under field is the name of something taken out."""
+    return isinstance(item, dict) and isinstance(item.get(field), str) and _goes(_plain(item[field]), on)
+
+
+def _cut_metrics(metrics, on):
+    """_cut of "metrics": a list of objects with a "name", or an object keyed by name."""
+    if isinstance(metrics, list):
+        kept = [(None, m) for m in metrics if not _named(m, "name", on)]
+    elif isinstance(metrics, dict):
+        kept = [(k, m) for k, m in metrics.items() if not _goes(_plain(k), on)]
+    else:
+        return metrics, 0
+    n = len(metrics) - len(kept)
+    if not on:
+        unmarked = [(k, _unmark_metric(m)) for k, m in kept]
+        kept = [(k, m) for k, (m, _) in unmarked]
+        n += sum(c for _, (_, c) in unmarked)
+    if not n:
+        return metrics, 0
+    return ([m for _, m in kept] if isinstance(metrics, list) else dict(kept)), n
+
+
+def _unmark(item):
+    """(item without a cycle's start marks, how many there were)."""
+    if not isinstance(item, dict) or not any(_plain(k) in _MARKS for k in item):
+        return item, 0
+    kept = {k: v for k, v in item.items() if _plain(k) not in _MARKS}
+    return kept, len(item) - len(kept)
+
+
+def _unmark_metric(metric):
+    """_unmark of a metric and its rows: the metric an object with its rows under "data", or the rows themselves."""
+    metric, n = _unmark(metric)
+    rows = metric.get("data") if isinstance(metric, dict) else metric
+    if isinstance(rows, list):
+        unmarked = [_unmark(r) for r in rows]
+        if more := sum(c for _, c in unmarked):
+            rows = [r for r, _ in unmarked]
+            metric = {**metric, "data": rows} if isinstance(metric, dict) else rows
+            n += more
+    return metric, n
 
 
 def keep(body, on):
     """An upload's bytes as the receiver may archive and fold them in: unchanged when there's nothing to take out
-    (the same object), else the payload written again without it."""
-    p = json.loads(body)
-    return crypto.utf8(json.dumps(p, separators=(",", ":"), ensure_ascii=False)) if strip(p, on) else body   # (#1892)
+    (the same object), else the payload written again without it. One that repeats a key is written again too: what was
+    read is the last of them, and the bytes as sent hold them all."""
+    repeated = []
+
+    def once(pairs):
+        d = dict(pairs)
+        if len(d) != len(pairs):
+            repeated.append(True)
+        return d
+    p = json.loads(body, object_pairs_hook=once)
+    if not strip(p, on) and not repeated:
+        return body
+    return crypto.utf8(json.dumps(p, separators=(",", ":"), ensure_ascii=False))   # (#1892)
 
 
 def holds(p):
     """Whether strip(p, False) would take anything out of an upload (a parsed payload, left as it is): a cycle record
-    or a deletion of one, basal temperature, sexual activity."""
-    if not isinstance(p, dict):
-        return False
-    d = p.get("data")
-    if isinstance(d, dict) and isinstance(d.get("metrics"), list):
-        out = set(HAE) | HAE_ALSO | HAE_NEVER
-        return any(isinstance(m, dict) and hae_name(m.get("name")) in out for m in d["metrics"])
-    out = set(HC) | HC_ALSO | HC_NEVER
-    return bool(out & set(p)) or any(isinstance(x, dict) and _type(x) in out for x in _deletions(p))
+    or a deletion of one, a cycle's start mark, basal temperature, sexual activity."""
+    return isinstance(p, dict) and _cut(p, False)[1] > 0
 
 
 def has_any(p):
