@@ -387,9 +387,10 @@ def number_text(s, decimal_comma=None):
     where the file's commas can be decimal (True, None), and unread where a comma before three digits groups thousands
     (False), as is any grouping that can't be one ("1234,500", "12,34.5"). Where it's True, a point before three digits
     groups thousands ("1.250" is 1250, as "1.250.000" is), and one that can't ("0.500", "1234.500") leaves the number
-    unread. COMMAS_UNSETTLED, POINTS_UNSETTLED and BOTH_UNSETTLED (csv_labs) read as True does, but leave a comma that
-    could group thousands ("1,250", "250,000"), a single point before three digits ("1.250") or both unread. Scientific notation is read in every mode:
-    "1.2E-3" is 0.0012, "5,0E3" 5000 where commas can be decimal."""
+    unread. COMMAS_UNSETTLED, POINTS_UNSETTLED and BOTH_UNSETTLED (csv_labs) read as True does, except that
+    COMMAS_UNSETTLED leaves a comma that could group thousands unread ("1,250", "250,000"), POINTS_UNSETTLED a single
+    point before three digits ("1.250"; its "1,250" is 1.25), and BOTH_UNSETTLED both. Scientific notation is read in
+    every mode: "1.2E-3" is 0.0012, "5,0E3" 5000 where commas can be decimal."""
     s = str(s or "").strip().replace("\u00a0", "").replace("\u202f", "").replace("'", "")
     if not s or not re.fullmatch(r"[-+]?[\d.,]*\d(?:[eE][-+]?\d+)?|[-+]?[\d.,]*[.,]\d+", s, re.ASCII):
         return None
