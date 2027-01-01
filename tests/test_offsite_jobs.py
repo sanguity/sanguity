@@ -2131,7 +2131,8 @@ class NewPhrase(Base):
 
         def altered(fake, bucket, key, query):   # stored, then changed: what's read back isn't what was written
             if "/sanguity-keys" in key:
-                fake.objects[bucket][key]["data"] = fake.objects[bucket][key]["data"][:-1] + b"\0"
+                data = fake.objects[bucket][key]["data"]
+                fake.objects[bucket][key]["data"] = data[:-1] + bytes([data[-1] ^ 1])   # (never the byte it was)
         self.fake.on_put = altered
         r = self.new_phrase()
         self.assertEqual((r["state"], r["message"]), ("failed", offsite_jobs.Refused.READ_BACK))
