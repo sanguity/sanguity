@@ -22,7 +22,7 @@ use crate::files::Folder;
 use crate::gate;
 use crate::lock::{self, Lock};
 use crate::open::{self, Options, Store};
-use crate::restore::journal::{CROSSES, Unfinished, put_back, tidy, unfinished};
+use crate::restore::journal::{CROSSES, Unfinished, put_back, tidy_locked, unfinished};
 use crate::restore::kit::{
     ASIDE, Done, Made, NOTE, Tree, at, but_a_restores, copied, empty, recorded, steps,
     stopped_at_each, to_be_stopped, tree, unpacked,
@@ -282,7 +282,7 @@ fn stopped_at_every_step_then_put_back() -> Done {
                     // the next start clears what was made, with the receiver's data that no restore gives it
                     let left = data.join(WATCH);
                     assert!(!left.join("restore.json").exists());
-                    tidy(&locked(root)?, &folder, None)?;
+                    tidy_locked(&locked(root)?, &folder, None)?;
                     assert!(!left.exists() && !data.join(ASIDE).join(".restoring.db").exists());
                     let mut now = tree(&data)?;
                     // nothing in it says whose it is, and it holds nothing
@@ -291,7 +291,7 @@ fn stopped_at_every_step_then_put_back() -> Done {
                     }
                     assert_eq!(now, today, "{step}");
                 } else if done || ended {
-                    tidy(&locked(root)?, &folder, None)?;
+                    tidy_locked(&locked(root)?, &folder, None)?;
                     whole(root, &today)?;
                 } else {
                     put_back_from(root, &today)?;

@@ -168,9 +168,8 @@ fn a_copy_that_isnt_in_the_file_made_for_it_makes_no_backup() -> Done {
         Ok(())
     };
     let (made, swapped) = at("copying", another, || {
-        let folder = Folder::new(&data);
         let (what, limits) = (What::default(), Limits::server());
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     assert!(swapped);
     assert!(made.is_err());
@@ -244,10 +243,9 @@ fn writers_wait_less_than_100_ms() -> Done {
         while saved.load(Ordering::SeqCst) == 0 && !writer.is_finished() {
             std::thread::yield_now();
         }
-        let folder = Folder::new(&data);
         let (what, limits) = (What::default(), Limits::server());
         let to = root.join("backups");
-        let made = create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {});
+        let made = create(&store, &to, &what, NOW, &limits, &mut |_, _| {});
         stop.store(true, Ordering::SeqCst);
         // none of them was told the database was busy
         writer.join().map_err(|_| "the writer died")??;
@@ -302,9 +300,8 @@ fn a_copy_swapped_while_it_is_asked_makes_no_backup() -> Done {
             done.set(done.get() + 1);
         }
     })));
-    let folder = Folder::new(&data);
     let (what, limits) = (What::default(), Limits::server());
-    let made = create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {});
+    let made = create(&store, &to, &what, NOW, &limits, &mut |_, _| {});
     HOOK.set(None);
     assert!(swapped.get() > 0);
     assert!(made.is_err());
@@ -324,9 +321,8 @@ fn a_work_folder_that_isnt_empty_as_it_is_opened_is_refused() -> Done {
         Ok(())
     };
     let (made, filled) = at("made", fill, || {
-        let folder = Folder::new(&data);
         let (what, limits) = (What::default(), Limits::server());
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     assert!(filled);
     assert!(made.is_err());
@@ -405,9 +401,8 @@ fn a_copy_of_another_length_makes_no_backup() -> Done {
         Ok(())
     };
     let (made, was_changed) = at("copied", longer, || {
-        let folder = Folder::new(&data);
         let (what, limits) = (What::default(), Limits::server());
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     assert!(was_changed);
     assert!(made.is_err());
@@ -433,9 +428,8 @@ fn what_is_asked_of_a_copy_counts_while_it_is_the_file_made() -> Done {
     let store = open(&data)?;
     let then = replaced(to.clone(), ".sanguity-snapshot-", "copy-");
     let (made, swapped) = at("asked", then, || {
-        let folder = Folder::new(&data);
         let (what, limits) = (What::default(), Limits::server());
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     assert!(swapped);
     assert!(made.is_err());
@@ -644,12 +638,11 @@ impl Cut {
             watch_db: self.whole,
             ..Limits::server()
         };
-        let folder = Folder::new(&data);
         let what = received(&data, &["1"]);
         // past the records, into the receiver's file
         let into = if self.cut == LONG { 20 << 20 } else { 4 << 20 };
         let made = if self.while_written {
-            create(&store, &folder, &to, &what, NOW, &limits, &mut |done, _| {
+            create(&store, &to, &what, NOW, &limits, &mut |done, _| {
                 if done > into {
                     cut();
                 }
@@ -660,7 +653,7 @@ impl Cut {
                     cut();
                 }
             })));
-            create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+            create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
         };
         HOOK.set(None);
         let made = made?;
@@ -759,7 +752,7 @@ fn all_the_receivers_databases_of_a_backup_have_one_time() -> Done {
     };
     let nap = Duration::from_millis(600);
     let (made, napped) = slept("receiver", nap, || {
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     let made = made?;
     assert!(napped);
@@ -805,7 +798,7 @@ fn a_check_that_runs_out_of_time_says_only_that() -> Done {
     )?;
     let folder = Folder::new(&data);
     let (what, limits) = (What::default(), Limits::server());
-    let made = create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})?;
+    let made = create(&store, &to, &what, NOW, &limits, &mut |_, _| {})?;
     let limits = Limits {
         time: Duration::from_secs(1),
         ..limits
@@ -847,9 +840,9 @@ fn an_upload_cut_before_it_is_read_is_left_out() -> Done {
         Ok(())
     };
     let what = received(&data, &["1"]);
-    let (folder, limits) = (Folder::new(&data), Limits::server());
+    let limits = Limits::server();
     let (made, done) = at("reading", cut, || {
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     let made = made?;
     assert!(done);
@@ -890,9 +883,8 @@ fn an_upload_that_outgrows_its_room_is_left_out() -> Done {
         member: 2 << 20,
         ..Limits::server()
     };
-    let folder = Folder::new(&data);
     let (made, grew) = at("reading", grow, || {
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     let made = made?;
     assert!(grew);
@@ -906,7 +898,7 @@ fn an_upload_that_outgrows_its_room_is_left_out() -> Done {
         .open(&upload)?
         .set_len(3 << 20)?;
     let whole = Limits::server();
-    let made = create(&store, &folder, &to, &what, NOW, &whole, &mut |_, _| {})?;
+    let made = create(&store, &to, &what, NOW, &whole, &mut |_, _| {})?;
     let found = sizes(&to.join(made.name))?;
     let before = found.iter().filter(|one| one.0 != "manifest.json");
     let limits = Limits {
@@ -922,7 +914,7 @@ fn an_upload_that_outgrows_its_room_is_left_out() -> Done {
         Ok(())
     };
     let (made, grew) = at("reading", grow, || {
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     let made = made?;
     assert!(grew);

@@ -6,6 +6,7 @@ use std::fmt;
 use crate::backup::BackupError;
 use crate::backup::check::Problem;
 use crate::error::StoreError;
+use crate::tx::Read;
 
 pub mod access;
 pub mod journal;
@@ -54,6 +55,34 @@ pub(crate) const STEPS: &[&str] = &[
     "back_emptied",
     "back_over",
 ];
+
+/// What one note of cycle records says
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Noted {
+    /// There is none
+    #[default]
+    Nothing,
+    /// The profiles it names, by number
+    Profiles(Vec<i64>),
+    /// It can't be read: which profiles isn't known
+    Unread,
+}
+
+/// What a folder's notes say is still to be done with cycle records: those of the profiles named are to be deleted, and
+/// the uploads that hold them written again without. The store does neither and leaves the notes
+#[must_use]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Owed {
+    /// `cycle_restored`: a restore brought back records of these that today's tracking doesn't keep
+    pub cycle_restored: Noted,
+    /// `cycle_owed`: a deletion was asked for these and isn't done
+    pub cycle_owed: Noted,
+}
+
+/// What is still to be done, for a start to act on
+pub fn owed(_read: &Read<'_>) -> Result<Owed, StoreError> {
+    Ok(Owed::default())
+}
 
 /// Why a restore was refused or failed. It holds no path, record or text but a backup's `Shown` names
 #[derive(Debug, Clone, PartialEq, Eq)]

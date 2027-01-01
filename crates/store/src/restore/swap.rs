@@ -31,13 +31,13 @@ use crate::lock::Lock;
 use crate::open::{self, Options, Theirs};
 use crate::profiles;
 use crate::reseal::Keys;
-use crate::restore::RestoreError;
 use crate::restore::access::{self, Kept, Profile, Ready, Taken, Today, Why};
 use crate::restore::journal::{
     self, HANDED, HANDED_NEW, JOURNAL, Journal, NOTE, NOTE_NEW, PutBack, REPLACES, RESTORING,
     Tidied, Unfinished, WATCH_LEFT, is_folder, renamed, unfinished_name,
 };
 use crate::restore::rollback;
+use crate::restore::{Owed, RestoreError};
 use crate::schema::{self, Strictness, VERSION, Version};
 use crate::tx::{self, Write};
 
@@ -132,6 +132,8 @@ pub struct Restored {
     /// Some of it is sealed with a key that isn't the current one: no key may go before it is sealed again, as the next
     /// start does (`reseal`)
     pub needs_resealing: bool,
+    /// What is still to be done with cycle records, as the last write left the notes
+    pub owed: Owed,
     /// None where the folder had a database, and so keeps its own
     pub server: Option<ServerFiles>,
     /// An `after_commit` closure of the last write panicked. What was written is saved
@@ -1333,6 +1335,7 @@ impl Swapped<'_> {
             watch: handed.as_ref().map(|(name, _)| name.clone()),
             needs_resealing: asked.needs_resealing,
             server,
+            owed: Owed::default(),
             hook_failed,
             untidy,
         })

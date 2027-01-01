@@ -6,8 +6,8 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 
 use super::{
-    CROSSES, Journal, PutBack, REPLACES, Unfinished, kept, put_back, put_back_with, renamed, tidy,
-    unfinished,
+    CROSSES, Journal, PutBack, REPLACES, Unfinished, kept, put_back, put_back_with, renamed,
+    tidy_locked, unfinished,
 };
 use crate::error::{Refusal, StoreError};
 use crate::files::{Folder, Held};
@@ -124,7 +124,10 @@ fn a_restore_0_4_2_had_finished_is_only_tidied() -> Done {
     assert!(matches!(unfinished(&folder), Unfinished::None));
     assert!(data.join(NOTE).exists());
     let lock = lock::take(&data).map_err(StoreError::from)?;
-    assert!(matches!(tidy(&lock, &folder, None)?.said, Unfinished::None));
+    assert!(matches!(
+        tidy_locked(&lock, &folder, None)?.said,
+        Unfinished::None
+    ));
     assert!(!put_back(&lock, &folder)?.was);
     // what it replaced stays, and is named
     assert_eq!(tree(&data)?, whole);
@@ -257,7 +260,7 @@ fn a_folder_aside_that_is_a_link_is_not_gone() -> Done {
     {
         let lock = lock::take(&data).map_err(StoreError::from)?;
         assert!(matches!(
-            tidy(&lock, &folder, None)?.said,
+            tidy_locked(&lock, &folder, None)?.said,
             Unfinished::PutBack(_)
         ));
     }
@@ -317,10 +320,13 @@ fn what_a_stop_before_the_note_left_is_tidied() -> Done {
     // nothing while a note says one is under way, whatever it is
     note(&data, "{")?;
     let before = tree(&data)?;
-    tidy(&lock, &folder, None)?;
+    tidy_locked(&lock, &folder, None)?;
     assert_eq!(tree(&data)?, before);
     fs::remove_file(data.join(NOTE))?;
-    assert!(matches!(tidy(&lock, &folder, None)?.said, Unfinished::None));
+    assert!(matches!(
+        tidy_locked(&lock, &folder, None)?.said,
+        Unfinished::None
+    ));
     for name in &stays {
         assert!(data.join(name).exists(), "{name}");
     }
@@ -524,7 +530,7 @@ fn what_cant_be_tidied_is_passed_over_and_said() -> Done {
     mode(0o000)?;
     let folder = Folder::new(&data);
     let lock = lock::take(&data).map_err(StoreError::from)?;
-    let tidied = tidy(&lock, &folder, None);
+    let tidied = tidy_locked(&lock, &folder, None);
     let back = put_back(&lock, &folder);
     let named = kept(&folder);
     mode(0o700)?;
@@ -542,7 +548,7 @@ fn what_cant_be_tidied_is_passed_over_and_said() -> Done {
     // the folders of restores are named to a person too
     assert_eq!(named?.len(), 4);
     // a folder by the note's own name is cleared where it can be
-    tidy(&lock, &folder, None)?;
+    tidy_locked(&lock, &folder, None)?;
     assert!(!data.join(format!("{NOTE}.tmp")).exists());
     Ok(())
 }
@@ -576,7 +582,7 @@ fn a_receivers_folder_that_isnt_there_is_none() -> Done {
     let lock = lock::take(&data).map_err(StoreError::from)?;
     assert!(put_back_with(&lock, &folder, Some(&nowhere))?.was);
     assert!(matches!(
-        tidy(&lock, &folder, Some(&nowhere))?.said,
+        tidy_locked(&lock, &folder, Some(&nowhere))?.said,
         Unfinished::None
     ));
     assert_eq!(tree(&data)?, today);
@@ -633,7 +639,7 @@ fn what_0_4_2_staged_for_the_receiver_is_taken_back() -> Done {
         &note_of(&ALL, &ALL, ", \"staged\": true, \"done\": true"),
     )?;
     let lock = lock::take(&data).map_err(StoreError::from)?;
-    tidy(&lock, &Folder::new(&data), Some(&keys))?;
+    tidy_locked(&lock, &Folder::new(&data), Some(&keys))?;
     assert!(!keys.join("restore.old").exists());
     assert_eq!(fs::read(keys.join("restore/restore.json"))?, b"this one");
     Ok(())
@@ -786,7 +792,7 @@ fn another_folders_lock_is_refused() -> Done {
     let folder = Folder::new(&data);
     let busy = RestoreError::Store(StoreError::Refused(Refusal::Busy));
     assert_eq!(put_back(&lock, &folder), Err(busy.clone()));
-    assert_eq!(tidy(&lock, &folder, None).err(), Some(busy));
+    assert_eq!(tidy_locked(&lock, &folder, None).err(), Some(busy));
     assert_eq!(tree(&data)?, before);
     Ok(())
 }

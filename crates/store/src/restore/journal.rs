@@ -16,7 +16,7 @@ use crate::backup::Shown;
 use crate::backup::names::{CONTENTS, DATABASE};
 use crate::error::{Refusal, StoreError};
 use crate::files::{self, Entry, Folder, Held, reached};
-use crate::gate::{self, MOST};
+use crate::gate::{self, MOST, Passed};
 use crate::lock::Lock;
 use crate::restore::RestoreError;
 
@@ -384,8 +384,21 @@ pub(crate) fn tidied(data: &Held, receiver: Option<&Held>) -> Result<Tidied, Sto
 }
 
 /// [`unfinished`], and where all that is left of a restore is tidying, that is done (`backup.unfinished`), as is what one
-/// left that was stopped before it had a note. For a start, under the lock and before the gate. `receiver` is the folder of the watch receiver's keys, where 0.4.2 leaves it data
-pub fn tidy(lock: &Lock, folder: &Folder, receiver: Option<&Path>) -> Result<Tidied, RestoreError> {
+/// left that was stopped before it had a note. For a start, after the gate and before `Store::open`, so that a folder
+/// the gate refuses is left as it was. `receiver` is the folder of the watch receiver's keys, where 0.4.2 leaves it data
+pub fn tidy(passed: &Passed, receiver: Option<&Path>) -> Result<Tidied, RestoreError> {
+    if passed.folder().as_os_str().is_empty() && receiver.is_none() {
+        return tidy_locked(passed.lock(), &Folder::new(passed.folder()), receiver);
+    }
+    Err(RestoreError::Unreadable)
+}
+
+/// [`tidy`] by the lock alone
+pub(crate) fn tidy_locked(
+    lock: &Lock,
+    folder: &Folder,
+    receiver: Option<&Path>,
+) -> Result<Tidied, RestoreError> {
     let (_, data) = held(lock, folder)?;
     let receiver = receivers(receiver)?;
     Ok(tidied(&data, receiver.as_ref())?)

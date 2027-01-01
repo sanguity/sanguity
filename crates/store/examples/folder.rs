@@ -753,15 +753,7 @@ fn what(dir: &Path, store: &Store) -> Made<What> {
 fn backup(dir: &Path, to: &Path) -> Made<Value> {
     let store = open(dir)?;
     let what = what(dir, &store)?;
-    let made = create(
-        &store,
-        &Folder::new(store.folder().data()),
-        to,
-        &what,
-        now()?,
-        &Limits::server(),
-        &mut |_, _| {},
-    )?;
+    let made = create(&store, to, &what, now()?, &Limits::server(), &mut |_, _| {})?;
     Ok(object([
         ("name", text(&made.name)),
         ("left_out", counted(made.left_out)),

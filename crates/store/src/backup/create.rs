@@ -22,7 +22,7 @@ use crate::backup::names::{CONTENTS, DATABASE, MANIFEST, PART, SERVER, SNAPSHOT,
 use crate::backup::read::{Limits, Tally, values};
 use crate::backup::{BackupError, Lacks, Now, Over, Shortfall, Shown, receiver};
 use crate::error::StoreError;
-use crate::files::{self, Entry, Folder, Found, Held, Work, reached};
+use crate::files::{self, Entry, Found, Held, Work, reached};
 use crate::open::{self, Store};
 
 /// Times the database is copied again while files it names are removed as they are read
@@ -528,7 +528,6 @@ fn copy_of(store: &Store, work: &Work<'_>) -> Result<(String, File), StoreError>
 /// Beside the app (`Store::beside`) the backup takes its name only if the app still has the folder
 pub fn create(
     store: &Store,
-    folder: &Folder,
     to: &Path,
     what: &What,
     now: Now,
@@ -536,6 +535,8 @@ pub fn create(
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<Made, BackupError> {
     store.still_beside()?;
+    // its database and its files are one folder's
+    let folder = store.folder();
     files::make_folders(to)?;
     // SQLite opens no path with a link in it
     let to = fs::canonicalize(to)?;

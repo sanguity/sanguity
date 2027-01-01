@@ -191,7 +191,6 @@ fn run(args: &[String]) -> Made<Said> {
             };
             let made = create(
                 &store,
-                store.folder(),
                 Path::new(to),
                 &What::default(),
                 now,

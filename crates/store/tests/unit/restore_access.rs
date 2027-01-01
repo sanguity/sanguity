@@ -22,7 +22,7 @@ use crate::error::{Refusal, StoreError};
 use crate::files::Folder;
 use crate::lock;
 use crate::restore::RestoreError;
-use crate::restore::journal::tidy;
+use crate::restore::journal::tidy_locked;
 use crate::restore::kit::{Done, Made, empty, tree};
 use crate::restore::rollback::OPEN;
 use crate::restore::swap::{How, Stuck};
@@ -1092,7 +1092,7 @@ fn a_copy_of_todays_database_left_by_a_stop_is_cleared() -> Done {
         fs::write(aside.join(name), b"made-up")?;
     }
     let lock = lock::take(&data).map_err(StoreError::from)?;
-    tidy(&lock, &Folder::new(&data), None)?;
+    tidy_locked(&lock, &Folder::new(&data), None)?;
     assert!(!aside.exists());
     Ok(())
 }

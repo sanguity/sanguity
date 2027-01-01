@@ -10,7 +10,6 @@ use sha2::{Digest, Sha256};
 use store::backup::Now;
 use store::backup::create::{Made, Receiver, ServerFile, What, create};
 use store::backup::read::Limits;
-use store::files::Folder;
 use store::gate::enter;
 use store::open::{Options, Store};
 use store::schema::Version;
@@ -87,7 +86,6 @@ pub fn what(data: &Path) -> What {
 pub fn backup(store: &Store, data: &Path, to: &Path) -> Got<Made> {
     Ok(create(
         store,
-        &Folder::new(data),
         to,
         &what(data),
         NOW,

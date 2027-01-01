@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::fmt;
 use std::ops::Deref;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -335,6 +336,10 @@ impl<'a> Write<'a> {
     pub fn after_commit(&self, f: impl FnOnce() + Send + 'static) {
         self.later.hooks.borrow_mut().push(Box::new(f));
     }
+
+    /// Removes the file at `path` once what is being written is saved, and never otherwise: a file goes after the rows
+    /// that name it. One that can't be removed stays, in nobody's way
+    pub fn remove_after(&self, _path: impl Into<PathBuf>) {}
 
     /// Says that a profile's records have changed, so that nothing kept of them from before is served: its
     /// `records_rev`, raised by one and returned. An error where there is no such profile

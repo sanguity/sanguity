@@ -458,10 +458,12 @@ fn noted(scratch: &Scratch, how: u8, note: &[u8]) -> Option<bool> {
     let folder = Folder::new(&data);
     let said = unfinished(&folder);
     gate::look(&data, keys().as_ref()).ok(); // weakened: a refusal is an answer, a panic is the find
-    let lock = lock::take(&data).ok()?;
-    if how & 32 != 0 {
-        tidy(&lock, &folder, None).ok(); // weakened: a refusal is an answer, a panic is the find
+    if how & 32 != 0
+        && let Ok(passed) = gate::enter(&data, keys().as_ref())
+    {
+        tidy(&passed, None).ok(); // weakened: a refusal is an answer, a panic is the find
     }
+    let lock = lock::take(&data).ok()?;
     put_back(&lock, &folder).ok(); // weakened: a refusal is an answer, a panic is the find
     assert!(
         fs::read(data.join("kept/a")).is_ok_and(|kept| kept == b"kept"),
