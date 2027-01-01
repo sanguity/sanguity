@@ -8,7 +8,7 @@ use std::fmt;
 
 use indexmap::IndexMap;
 use pycompat::date::{Date, DateTime};
-use pycompat::json::{self, Int, Key, Object, Value};
+use pycompat::json::{self, Int, Key, Object, Value, truthy};
 use pycompat::text::{Major, first, join_words, lower, major, strip as trimmed};
 
 /// Health Connect's names of the cycle records, and the kind each is
@@ -394,20 +394,6 @@ pub fn strip(payload: &mut Value, on: bool) -> usize {
         n += strip_object(data, on);
     }
     n
-}
-
-/// Whether a value is one Python takes for true
-fn truthy(v: &Value) -> bool {
-    match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Int(Int::Small(n)) => *n != 0,
-        Value::Int(Int::Big(_)) => true,
-        Value::Float(x) | Value::Decimal(x, _) => *x != 0.0,
-        Value::Str(s) => !s.is_empty(),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-    }
 }
 
 /// A value as its word, from a number or a word; None when it's neither

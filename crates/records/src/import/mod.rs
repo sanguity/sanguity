@@ -23,6 +23,7 @@ pub mod scan;
 pub mod shared;
 pub mod unread;
 
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::Arc;
@@ -31,7 +32,7 @@ use pycompat::date::DateTime;
 use pycompat::json::Value;
 use zeroize::Zeroizing;
 
-pub use check::{Broken, check};
+pub use check::{Broken, beyond, check, check_data};
 pub use data::{Data, Entries, Items, Node};
 pub use limits::{Budget, Limits, OverEstimate, PdfLimits, RESULT_BYTES, XmlLimits, ZipLimits};
 pub use payments::choice::{Applied, Choice, MoneyOut, Offered, Signs};
@@ -66,30 +67,93 @@ pub trait Open {
     fn read_at(&self, at: u64, buf: &mut [u8]) -> Result<usize, OpenError>;
 }
 
-/// The upload's files, in the order given
+/// The upload's files, in the order given. Their paths are shared by every selection of them, never copied.
 #[derive(Clone, Default)]
-pub struct Files(Vec<(Rel, Arc<dyn Open>)>);
+pub struct Files {
+    files: Vec<(Arc<Rel>, Arc<dyn Open>)>,
+    /// The places of the files in the order of their paths, made when one is first asked for by name
+    by_name: OnceCell<Vec<usize>>,
+}
 
 impl Files {
     /// Each path is to be given once: of one given twice, `get` has the first and `iter` both, so both are read under
     /// one name
     pub fn new(files: Vec<(Rel, Arc<dyn Open>)>) -> Files {
-        Files(files)
+        let files = files.into_iter().map(|(rel, f)| (Arc::new(rel), f));
+        Files::of(files.collect())
+    }
+
+    fn of(files: Vec<(Arc<Rel>, Arc<dyn Open>)>) -> Files {
+        Files {
+            files,
+            by_name: OnceCell::new(),
+        }
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&Rel, &dyn Open)> {
-        self.0.iter().map(|(rel, f)| (rel, f.as_ref()))
+        self.files.iter().map(|(rel, f)| (rel.as_ref(), f.as_ref()))
     }
 
     pub fn get(&self, rel: &Rel) -> Option<&dyn Open> {
-        self.iter().find(|(name, _)| *name == rel).map(|(_, f)| f)
+        let name = |at: usize| self.files.get(at).map(|(name, _)| name.as_ref());
+        let order = self.by_name.get_or_init(|| {
+            let mut order: Vec<usize> = (0..self.files.len()).collect();
+            // in the order given where two share a path
+            order.sort_by(|&a, &b| name(a).cmp(&name(b)));
+            order
+        });
+        let first = order.partition_point(|&at| name(at) < Some(rel));
+        let (found, file) = self.files.get(*order.get(first)?)?;
+        (found.as_ref() == rel).then_some(file.as_ref())
+    }
+
+    /// The paths, to keep one without a copy of it
+    pub(in crate::import) fn paths(&self) -> impl Iterator<Item = &Arc<Rel>> {
+        self.files.iter().map(|(rel, _)| rel)
+    }
+
+    /// The same files in the same order, each under the name `to` gives it or, where that gives none, its own; and the
+    /// bytes of the names made
+    pub(in crate::import) fn renamed(&self, to: impl Fn(&Rel) -> Option<Rel>) -> (Files, usize) {
+        let mut made = 0;
+        let files = self.files.iter().map(|(rel, f)| {
+            let rel = match to(rel) {
+                Some(new) => {
+                    made += new.len();
+                    Arc::new(new)
+                }
+                None => rel.clone(),
+            };
+            (rel, f.clone())
+        });
+        let files = files.collect();
+        (Files::of(files), made)
+    }
+
+    /// Those of the files that `keep` takes, in the upload's order
+    pub(in crate::import) fn that(&self, keep: impl Fn(&Rel, &dyn Open) -> bool) -> Files {
+        let kept = self.files.iter().filter(|(rel, f)| keep(rel, f.as_ref()));
+        Files::of(kept.cloned().collect())
+    }
+
+    /// Each file by itself, in the upload's order
+    pub(in crate::import) fn each(&self) -> impl Iterator<Item = (&Rel, Files)> {
+        let one = |file: &(Arc<Rel>, Arc<dyn Open>)| Files::of(vec![file.clone()]);
+        self.files
+            .iter()
+            .map(move |file| (file.0.as_ref(), one(file)))
+    }
+
+    /// `more`'s files after these
+    pub(in crate::import) fn append(&mut self, mut more: Files) {
+        self.files.append(&mut more.files);
+        self.by_name = OnceCell::new();
     }
 
     /// Those of the files that are named, in the upload's order
     pub fn only(&self, rels: &[Rel]) -> Files {
         let wanted: BTreeSet<&Rel> = rels.iter().collect();
-        let named = self.0.iter().filter(|(rel, _)| wanted.contains(rel));
-        Files(named.cloned().collect())
+        self.that(|rel, _| wanted.contains(rel))
     }
 }
 

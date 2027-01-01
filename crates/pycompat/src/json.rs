@@ -918,6 +918,19 @@ fn write_string(out: &mut String, text: &str, ascii: bool) {
     out.push('"');
 }
 
+/// Whether Python takes the value for true
+pub fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Int(n) => *n != Int::Small(0),
+        Value::Float(x) | Value::Decimal(x, _) => *x != 0.0,
+        Value::Str(s) => !s.is_empty(),
+        Value::Array(items) => !items.is_empty(),
+        Value::Object(map) => !map.is_empty(),
+    }
+}
+
 /// Python's `str(v)`, for the value `json.loads` would give: a string as it is, anything else as its `repr`
 pub fn py_str(v: &Value) -> String {
     match v {

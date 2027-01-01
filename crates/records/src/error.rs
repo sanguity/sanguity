@@ -23,6 +23,8 @@ pub enum Limit {
     Copies,
     /// Looks of a person's corrections at their records, and what they copy
     Corrections,
+    /// Payments, claims and bills to hold against each other, and what is copied from one of them into many
+    Costs,
 }
 
 /// A table of the database, by its name

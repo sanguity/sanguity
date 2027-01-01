@@ -9,6 +9,7 @@ use pycompat::text::{first, strip};
 
 use crate::Edition;
 use crate::import::kinds::wrong;
+use crate::import::registry::Problem;
 use crate::import::{Budget, Stop};
 
 /// Characters of a name or a unit, and of any text
@@ -39,12 +40,12 @@ const PARTS: [(&str, bool, bool); 12] = [
 ];
 
 #[derive(Default)]
-struct Problems(Vec<String>);
+struct Problems(Vec<Problem>);
 
 impl Problems {
     fn add(&mut self, said: impl FnOnce() -> String) {
         if self.0.len() < SAID {
-            self.0.push(said());
+            self.0.push(Problem(said()));
         }
     }
 
@@ -90,14 +91,47 @@ fn list(v: Option<&Value>) -> &[Value] {
     }
 }
 
+/// A details key as its sentence quotes it. An export of Sanguity's own has them as its JSON does, as text; every other
+/// importer keys its details by its events' numbers.
+fn detail_key(key: &str, imports: bool) -> String {
+    let number = !key.is_empty() && key.bytes().all(|c| c.is_ascii_digit());
+    if number && !imports {
+        key.to_owned()
+    } else {
+        repr(first(key, MAX_NAME))
+    }
+}
+
+/// A sentence about a detail, its number unquoted
+fn numbered(sentence: String) -> String {
+    match sentence
+        .strip_prefix("details['")
+        .and_then(|rest| rest.split_once("']"))
+    {
+        Some((key, rest)) if !key.is_empty() && key.bytes().all(|c| c.is_ascii_digit()) => {
+            format!("details[{key}]{rest}")
+        }
+        _ => sentence,
+    }
+}
+
 /// The keys of one kind of record, each by the import it is from
 #[derive(Default)]
 struct Keys<'a> {
+    /// Two imports' records may share a key
+    imports: bool,
     seen: HashSet<(String, &'a str)>,
     shared: HashMap<&'a str, usize>,
 }
 
 impl<'a> Keys<'a> {
+    fn of(imports: bool) -> Keys<'a> {
+        Keys {
+            imports,
+            ..Keys::default()
+        }
+    }
+
     fn one(&mut self, what: impl Fn() -> String, record: &'a Value, found: &mut Problems) {
         let Value::Object(map) = record else {
             return;
@@ -109,7 +143,10 @@ impl<'a> Keys<'a> {
             Value::Str(key) if !strip(key).is_empty() => key.as_str(),
             _ => return found.add(|| format!("{}: key must be a non-empty string", what())),
         };
-        let import = map.get("imp").map_or_else(|| "None".to_owned(), shown);
+        let import = match map.get("imp") {
+            Some(import) if self.imports => shown(import),
+            _ => "None".to_owned(),
+        };
         if !self.seen.insert((import, key)) {
             return found.add(|| {
                 format!(
@@ -148,10 +185,15 @@ fn shape(data: &pycompat::json::Object, found: &mut Problems) {
     }
 }
 
-fn events(data: &pycompat::json::Object, found: &mut Problems) {
+fn events(
+    data: &pycompat::json::Object,
+    files: Option<&HashSet<&str>>,
+    imports: bool,
+    found: &mut Problems,
+) {
     let mut ids = HashSet::new();
     let mut named = HashSet::new();
-    let mut keys = Keys::default();
+    let mut keys = Keys::of(imports);
     for (i, event) in list(data.get("events")).iter().enumerate() {
         let fields = match event {
             Value::Object(map)
@@ -193,18 +235,35 @@ fn events(data: &pycompat::json::Object, found: &mut Problems) {
         return;
     };
     for (key, detail) in details.iter() {
-        let said = || repr(first(key.as_str(), MAX_NAME));
+        let said = || detail_key(key.as_str(), imports);
         if !named.contains(key.as_str()) {
             found.add(|| format!("details[{}] belongs to no event", said()));
         }
-        if !matches!(detail, Value::Null | Value::Object(_)) {
-            found.add(|| format!("details[{}] must be an object", said()));
+        match detail {
+            Value::Object(detail) => {
+                let file = matches!(detail.get("type"), Some(Value::Str(t)) if t == "file");
+                // a link that is no text is said by the kinds of the fields
+                if let (true, Some(files), Some(Value::Str(url))) = (file, files, detail.get("url"))
+                {
+                    let url = url.split('#').next().unwrap_or_default();
+                    if !url.is_empty() && !files.contains(url) {
+                        found.add(|| {
+                            format!(
+                                "document {} isn't in the upload",
+                                repr(first(url, MAX_NAME))
+                            )
+                        });
+                    }
+                }
+            }
+            Value::Null => {}
+            _ => found.add(|| format!("details[{}] must be an object", said())),
         }
     }
 }
 
-fn series(data: &pycompat::json::Object, found: &mut Problems) {
-    let mut keys = Keys::default();
+fn series(data: &pycompat::json::Object, imports: bool, found: &mut Problems) {
+    let mut keys = Keys::of(imports);
     for (i, one) in list(data.get("labs")).iter().enumerate() {
         let fields = match one {
             Value::Object(map)
@@ -278,15 +337,33 @@ fn texts(data: &pycompat::json::Object, found: &mut Problems) {
     }
 }
 
-/// The problems with the records, at most five; `walk` is what going through them once counts
+/// What going through the records once counts where the caller has no count of them: one for each eight of their values
+fn walk_of(data: &Value) -> usize {
+    let mut values = 0_usize;
+    let mut open = vec![data];
+    while let Some(value) = open.pop() {
+        values += 1;
+        match value {
+            Value::Array(items) => open.extend(items),
+            Value::Object(map) => open.extend(map.values()),
+            _ => {}
+        }
+    }
+    values / 8 + 1
+}
+
+/// The problems with the records, at most five
 pub(super) fn problems(
     data: &Value,
+    files: Option<&HashSet<&str>>,
+    imports: bool,
     edition: Edition,
-    walk: usize,
+    walk: Option<usize>,
     b: &mut Budget,
-) -> Result<Vec<String>, Stop> {
+) -> Result<Vec<Problem>, Stop> {
     let mut found = Problems::default();
     let Value::Object(map) = data else {
+        found.add(|| "parse() must return {\"data\": {...}, \"warnings\": [...]}".to_owned());
         return Ok(found.0);
     };
     shape(map, &mut found);
@@ -310,16 +387,24 @@ pub(super) fn problems(
         .sum();
     let holding = entries.saturating_mul(SEEN_COST).saturating_add(ids);
     b.hold(holding)?;
-    events(map, &mut found);
-    series(map, &mut found);
+    let walk = walk.unwrap_or_else(|| walk_of(data));
+    b.cells(walk)?;
+    events(map, files, imports, &mut found);
+    series(map, imports, &mut found);
     b.cells(walk)?;
     for sentence in wrong(data, edition) {
-        found.add(|| sentence);
+        found.add(|| {
+            if imports {
+                sentence
+            } else {
+                numbered(sentence)
+            }
+        });
     }
     b.cells(walk)?;
     texts(map, &mut found);
     for part in ["problems", "upcoming"] {
-        let mut keys = Keys::default();
+        let mut keys = Keys::of(imports);
         for (i, entry) in list(map.get(part)).iter().enumerate() {
             keys.one(|| format!("{part} {i}"), entry, &mut found);
         }

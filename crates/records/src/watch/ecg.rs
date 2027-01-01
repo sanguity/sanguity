@@ -763,12 +763,17 @@ pub fn merge(low: &[Value], high: &[Value]) -> Vec<Value> {
 
 /// A waveform as the bytes of its file: gzipped JSON, which the caller seals
 pub fn pack(wave: &Wave) -> Vec<u8> {
+    pack_value(&wave.to_value())
+}
+
+/// [`pack`] of a recording held as a watch summary's "ecg_waves" holds it
+pub(crate) fn pack_value(wave: &Value) -> Vec<u8> {
     let style = Style {
         ascii: false,
         sort_keys: false,
         compact: true,
     };
-    let text = json::write(&wave.to_value(), style);
+    let text = json::write(wave, style);
     // Python's header: no time, level 9, written on Unix
     let mut encoder = GzBuilder::new()
         .mtime(0)

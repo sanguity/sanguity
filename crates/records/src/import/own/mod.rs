@@ -1,6 +1,5 @@
 //! Sanguity's own data and exports
 
-mod checks;
 mod importer;
 pub mod read;
 mod refusal;

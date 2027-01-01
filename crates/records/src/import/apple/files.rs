@@ -44,8 +44,13 @@ fn is_named_export(rel: &str) -> bool {
 }
 
 /// The export.xml among the upload's files (not export_cda.xml, the clinical document beside it), else the first XML
-/// file that starts as one
-pub(super) fn export_file(files: &Files, strict: bool) -> Result<Option<Rel>, Stop> {
+/// file that starts as one.
+/// `looked` is told the bytes of each start that is read to find it.
+pub(super) fn export_file(
+    files: &Files,
+    strict: bool,
+    looked: &mut dyn FnMut(usize) -> Result<(), Stop>,
+) -> Result<Option<Rel>, Stop> {
     let mut named: Vec<&Rel> = files
         .iter()
         .map(|(rel, _)| rel)
@@ -61,7 +66,12 @@ pub(super) fn export_file(files: &Files, strict: bool) -> Result<Option<Rel>, St
     let mut all: Vec<(&Rel, &dyn Open)> = files.iter().collect();
     all.sort_by(|a, b| a.0.cmp(b.0));
     for (rel, file) in all {
-        if lower(rel).ends_with(".xml") && contains(&head(file, HEAD_BYTES, strict)?, ROOT) {
+        if !lower(rel).ends_with(".xml") {
+            continue;
+        }
+        let head = head(file, HEAD_BYTES, strict)?;
+        looked(head.len())?;
+        if contains(&head, ROOT) {
             return Ok(Some(rel.clone()));
         }
     }
@@ -82,7 +92,7 @@ fn grouped(
     b: &mut Budget,
 ) -> Result<BTreeMap<String, BTreeSet<Rel>>, Stop> {
     let mut all: Vec<(&Rel, &dyn Open)> = files.iter().collect();
-    all.sort_by_key(|(rel, _)| (!is_named_export(rel), *rel));
+    all.sort_by_cached_key(|(rel, _)| (!is_named_export(rel), *rel));
     // each export's folder, with the name of its file: only a file that starts as one makes its folder an export's
     let mut mains: BTreeMap<&str, &str> = BTreeMap::new();
     for (rel, file) in all {
@@ -120,12 +130,15 @@ pub(super) fn exports_of(files: &Files, strict: bool, b: &mut Budget) -> Result<
 }
 
 /// Whether the upload's export is an Apple Health one, by its start
-pub(super) fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
+pub(super) fn detect(files: &Files, a: &Ask, b: &mut Budget) -> Result<f64, Stop> {
     let strict = a.edition == Edition::Phone;
-    let Some(file) = export_file(files, strict)?.and_then(|rel| files.get(&rel)) else {
+    let mut looked = |bytes: usize| b.cells(1 + bytes / 64);
+    let found = export_file(files, strict, &mut looked)?;
+    let Some(file) = found.and_then(|rel| files.get(&rel)) else {
         return Ok(0.0);
     };
     let head = head(file, HEAD_BYTES, strict)?;
+    looked(head.len())?;
     Ok(if !contains(&head, ROOT) {
         0.0
     } else if [
@@ -145,7 +158,7 @@ pub(super) fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Sto
 /// The export parse reads, with what lies beside it
 pub(super) fn reads(files: &Files, a: &Ask, b: &mut Budget) -> Result<Vec<Rel>, Stop> {
     let strict = a.edition == Edition::Phone;
-    let Some(rel) = export_file(files, strict)? else {
+    let Some(rel) = export_file(files, strict, &mut |_| Ok(()))? else {
         return Ok(Vec::new());
     };
     let mut out = grouped(files, strict, b)?

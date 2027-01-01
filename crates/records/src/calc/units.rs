@@ -139,17 +139,9 @@ fn find<T: Copy>(table: &[(&str, T)], key: &str) -> Option<T> {
     found.map(|&(_, v)| v)
 }
 
-/// Whether Python takes the value for true
+/// Whether there is a value and Python takes it for true
 pub(crate) fn truthy(value: Option<&Value>) -> bool {
-    match value {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Int(n)) => *n != Int::Small(0),
-        Some(Value::Float(x) | Value::Decimal(x, _)) => *x != 0.0,
-        Some(Value::Str(s)) => !s.is_empty(),
-        Some(Value::Array(a)) => !a.is_empty(),
-        Some(Value::Object(o)) => !o.is_empty(),
-    }
+    value.is_some_and(pycompat::json::truthy)
 }
 
 /// `str(value or "")`

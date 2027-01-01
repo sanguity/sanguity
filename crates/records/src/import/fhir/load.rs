@@ -404,7 +404,7 @@ fn known(kind: &[u8]) -> bool {
 }
 
 /// How sure it is that the upload is FHIR JSON, from 0 to 1
-pub fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
+pub fn detect(files: &Files, a: &Ask, b: &mut Budget) -> Result<f64, Stop> {
     let (mut hits, mut tried, mut best) = (0_u32, 0_u32, 0.0_f64);
     for (rel, file) in json_files(files).into_iter().take(SAMPLED) {
         let head = match head(file) {
@@ -414,6 +414,7 @@ pub fn detect(files: &Files, a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
             }
             Err(_) => continue,
         };
+        b.cells(1 + head.len() / 64)?;
         tried += 1;
         let lines = is_lines_name(rel);
         let first = match head.split(|&c| c == b'\n').next() {

@@ -7,8 +7,12 @@ use pycompat::json::{Int, Value};
 use pycompat::number::parse_float;
 use pycompat::text::strip;
 
+mod load;
+
 use super::kinds::is_time;
-use super::{Data, Node, Read};
+use super::registry::Problem;
+use super::{Budget, Data, Importer, Node, Read, Stop};
+use crate::Edition;
 use crate::labs::build::LabData;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,7 +64,8 @@ fn text<'a>(item: &'a Value, key: &str) -> Option<&'a str> {
 /// over for every ordinary spreadsheet. `tests/import_check.rs` breaks each rule in every way.
 ///
 /// Every problem found: names and units, then keys, then the times of points, then every text and number at
-/// any depth. Of 0.4.2's `importers.check` it leaves out the shape (the parts and their types, what an event and a lab
+/// any depth. It is the quick look at a lab spreadsheet's data, which builds its parts itself; [`check_data`] is 0.4.2's
+/// `importers.check` whole, in its sentences. Of that this leaves out the shape (the parts and their types, what an event and a lab
 /// series need), an event id used twice, details and document links that point at nothing, a key that is no text, and
 /// the limit on imports sharing a key: the importers here build those parts themselves. A key twice is a problem even in
 /// two imports of one export, where 0.4.2 allows it.
@@ -254,4 +259,69 @@ fn by_part(labs: &LabData, found: &mut Found) {
             }
         }
     }
+}
+
+/// Whether the data holds what this importer never brings: a part beside events, details, labs and costs that isn't
+/// among its `brings`, or an event of a kind that isn't among its `kinds`. Payments bring no events, labs or costs.
+pub fn beyond(importer: &Importer, data: &Data) -> bool {
+    let Some(brings) = importer.brings else {
+        return false;
+    };
+    let kinds = importer.kinds;
+    // payments bring their own part and nothing of the others
+    let alone = brings.contains(&"outOfPocket") && kinds.is_some_and(<[_]>::is_empty);
+    let other =
+        |kind: Option<&str>| kinds.is_some_and(|kinds| !kind.is_some_and(|k| kinds.contains(&k)));
+    for (part, node) in data.node().entries() {
+        let required = matches!(part.as_ref(), "events" | "details" | "labs" | "costs");
+        if !required && !brings.contains(&part.as_ref()) {
+            return true;
+        }
+        match (part.as_ref(), node) {
+            ("events", Node::List(items)) => {
+                for event in items {
+                    if other(text(&event.into_value(), "k")) {
+                        return true;
+                    }
+                }
+            }
+            ("events", Node::Value(items)) => {
+                if let Value::Array(items) = items.as_ref()
+                    && items.iter().any(|event| other(text(event, "k")))
+                {
+                    return true;
+                }
+            }
+            ("labs" | "costs", Node::List(items)) if alone && items.len() > 0 => return true,
+            ("labs" | "costs", Node::Value(items))
+                if alone && matches!(items.as_ref(), Value::Array(a) if !a.is_empty()) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// 0.4.2's `importers.check` of a tree of values, at most five problems. `files`: the upload's, which a document link has
+/// to name. `imports`: the records say which of an export's imports each came from, and two imports' may share a key.
+pub fn check_data(
+    data: &Value,
+    files: Option<&HashSet<&str>>,
+    imports: bool,
+    edition: Edition,
+    b: &mut Budget,
+) -> Result<Vec<Problem>, Stop> {
+    load::problems(data, files, imports, edition, None, b)
+}
+
+/// [`check_data`] of an export of Sanguity's own, `walk` counted for each time its records are gone through
+pub(in crate::import) fn check_export(
+    data: &Value,
+    walk: usize,
+    edition: Edition,
+    b: &mut Budget,
+) -> Result<Vec<Problem>, Stop> {
+    load::problems(data, None, true, edition, Some(walk), b)
 }

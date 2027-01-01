@@ -1,7 +1,8 @@
 //! What a parse returns, held to what the app can load.
 
 use pycompat::json::{Int, Object, Options, Value, read};
-use records::import::{Broken, Budget, Data, Limits, Read, check};
+use records::Edition;
+use records::import::{Broken, Budget, Data, IMPORTERS, Limits, Read, beyond, check, check_data};
 use records::labs::build::build;
 use records::labs::names::LabNames;
 use records::labs::number::{Comparator, Number};
@@ -424,4 +425,106 @@ fn every_kind_of_problem_is_said_in_one_order() {
         Broken::NotFinite,
     ];
     assert_eq!(check(&data(events, labs)), order);
+}
+
+// ---------------------------------------------------------------- 0.4.2's whole check, in its sentences
+
+fn problems(json: &str, files: &[&str], imports: bool) -> Vec<String> {
+    let options = Options {
+        max_depth: 64,
+        keep_decimals: false,
+    };
+    let data = read(json, &options).map(|r| r.value).unwrap_or(Value::Null);
+    let files = files.iter().copied().collect();
+    let mut b = Budget::new(Limits::default());
+    check_data(&data, Some(&files), imports, Edition::Server, &mut b)
+        .unwrap_or_default()
+        .iter()
+        .map(|p| p.said().to_owned())
+        .collect()
+}
+
+const PARTS: &str = r#""details": {}, "labs": [], "costs": []"#;
+
+#[test]
+fn the_shape_is_said() {
+    assert_eq!(
+        problems("5", &[], false),
+        [r#"parse() must return {"data": {...}, "warnings": [...]}"#]
+    );
+    assert_eq!(
+        problems(r#"{"events": {}, "details": {}, "labs": []}"#, &[], false),
+        ["data['events'] must be a list", "data has no 'costs'"]
+    );
+}
+
+#[test]
+fn a_document_has_to_be_in_the_upload() {
+    let data = format!(
+        r#"{{"events": [{{"id": 1, "t": "2026", "k": "document", "title": "x"}}], {PARTS}}}"#
+    )
+    .replace(
+        r#""details": {}"#,
+        r##""details": {"1": {"type": "file", "url": "a/b.pdf#page=2"}}"##,
+    );
+    assert_eq!(problems(&data, &["a/b.pdf"], false), Vec::<String>::new());
+    assert_eq!(
+        problems(&data, &["b.pdf"], false),
+        ["document 'a/b.pdf' isn't in the upload"]
+    );
+}
+
+#[test]
+fn keys_must_be_unique() {
+    let event = |id: u32, imp: u32| {
+        format!(
+            r#"{{"id": {id}, "imp": {imp}, "t": "2026", "k": "visit", "title": "x", "key": "k"}}"#
+        )
+    };
+    let two = format!(
+        r#"{{"events": [{}, {}], {PARTS}}}"#,
+        event(1, 1),
+        event(2, 2)
+    );
+    assert_eq!(
+        problems(&two, &[], false),
+        ["event 2: key 'k' is used twice"]
+    );
+    assert_eq!(problems(&two, &[], true), Vec::<String>::new());
+    let many: Vec<String> = (0..5001).map(|i| event(i, i)).collect();
+    let many = format!(r#"{{"events": [{}], {PARTS}}}"#, many.join(","));
+    assert_eq!(
+        problems(&many, &[], true),
+        ["event 5000: key 'k' is shared by more than 5,000 imports"]
+    );
+}
+
+#[test]
+fn an_importer_cant_bring_what_it_may_not() {
+    let importer = |name: &str| IMPORTERS.iter().find(|i| i.name == name);
+    let brings = |name: &str, json: &str| {
+        let read = parsed(json);
+        match (importer(name), read) {
+            (Some(i), Some(read)) => beyond(i, &read.data),
+            _ => panic!("{name}"),
+        }
+    };
+    let lab = r#"{"events": [{"k": "lab"}], "details": {}, "labs": [{}], "costs": []}"#;
+    assert!(!brings("csv", lab));
+    assert!(brings("uhc", lab), "a kind it never brings");
+    assert!(
+        brings("payments-qif", lab),
+        "payments bring no events or labs"
+    );
+    let paid = r#"{"events": [], "details": {}, "labs": [], "costs": [], "outOfPocket": {}}"#;
+    assert!(!brings("payments-qif", paid));
+    assert!(brings("csv", paid), "a part it never brings");
+    assert!(!brings("ccda", paid));
+    assert!(!brings("sanguity", paid));
+    let costs = r#"{"events": [], "details": {}, "labs": [], "costs": [{}], "outOfPocket": {}}"#;
+    assert!(brings("payments-ofx", costs));
+    assert!(
+        brings("ccda", r#"{"events": [], "watch": {}}"#),
+        "C-CDA has no watch"
+    );
 }

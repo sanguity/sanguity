@@ -61,6 +61,10 @@ pub fn join_words(s: &str) -> String {
 
 /// `s.lower()`
 pub fn lower(s: &str) -> String {
+    // of ASCII alone Python's rule is Rust's, and much quicker
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
     recased(s, |_, _| false)
 }
 
