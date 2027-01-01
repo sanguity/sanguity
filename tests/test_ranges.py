@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 from pypdf import PdfReader   # noqa: E402
 
-from server import accounts, crossmatch, db as dbm, main, profiles as prof, ranges, records, settings, summary, units   # noqa: E402
+from server import accounts, clock, crossmatch, db as dbm, main, profiles as prof, ranges, records, settings, summary, units   # noqa: E402
 import logging   # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,7 +34,10 @@ from pagejs import page_js   # noqa: E402  (the page's scripts in node)
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
 H = {"X-Sanguity": "1"}
 PW = {"robin": "harbour lantern pebble crow", "kim": "seventeen quiet orange kites", "lee": "maple tunnel brisk saddle"}
-TODAY = datetime.date.today()
+# A fixed day: a summary writes the year beside a date of another year than today's, and its tables and charts are laid
+# out by that, so what fits a page would change every January
+clock.start("2026-12-17T12:00:00+00:00")
+TODAY = clock.today()
 
 
 def day(n):
