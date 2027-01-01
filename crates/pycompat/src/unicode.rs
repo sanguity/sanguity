@@ -2,7 +2,8 @@
 //! whatever Rust or a dependency knows of it.
 
 use crate::unicode_tables::{
-    ASSIGNED, CASE_IGNORABLE, CASED, CASED_AT_ALL, DECIMAL, FOLDED, MAJOR, PRINTABLE, TITLE, UPPER,
+    ASSIGNED, CASE_IGNORABLE, CASED, CASED_AT_ALL, DECIMAL, ENCLOSING, FOLDED, MAJOR,
+    MODIFIER_SYMBOL, OTHER_SYMBOL, PRINTABLE, TITLE, UPPER,
 };
 
 /// The first letter of a character's general category
@@ -38,6 +39,21 @@ pub fn major(c: char) -> Major {
 pub fn decimal(c: char) -> Option<u8> {
     let &(first, _) = range_of(DECIMAL, c, |&range| range)?;
     u8::try_from(u32::from(c).checked_sub(first)? % 10).ok()
+}
+
+/// `unicodedata.category(c) == "So"`
+pub fn is_other_symbol(c: char) -> bool {
+    within(OTHER_SYMBOL, c)
+}
+
+/// `unicodedata.category(c) == "Sk"`
+pub fn is_modifier_symbol(c: char) -> bool {
+    within(MODIFIER_SYMBOL, c)
+}
+
+/// `unicodedata.category(c) == "Me"`
+pub fn is_enclosing_mark(c: char) -> bool {
+    within(ENCLOSING, c)
 }
 
 /// `c.isprintable()`
@@ -85,19 +101,4 @@ pub(crate) fn titled(c: char) -> Option<&'static str> {
 /// Cased, whether or not case-ignorable too
 pub(crate) fn is_cased_at_all(c: char) -> bool {
     within(CASED_AT_ALL, c)
-}
-
-/// `unicodedata.category(c) == "So"`
-pub fn is_other_symbol(_c: char) -> bool {
-    false
-}
-
-/// `unicodedata.category(c) == "Sk"`
-pub fn is_modifier_symbol(_c: char) -> bool {
-    false
-}
-
-/// `unicodedata.category(c) == "Me"`
-pub fn is_enclosing_mark(_c: char) -> bool {
-    false
 }

@@ -161,7 +161,7 @@ pub fn nfc(s: &str) -> String {
 
 /// `unicodedata.normalize("NFD", s)`
 pub fn nfd(s: &str) -> String {
-    s.to_owned()
+    between_unassigned(s, |run, out| out.extend(run.nfd()))
 }
 
 /// `unicodedata.normalize("NFKC", s)`
