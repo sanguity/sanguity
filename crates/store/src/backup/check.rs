@@ -17,8 +17,8 @@ use vault::stream;
 use crate::backup::create::is_sealed;
 use crate::backup::manifest;
 use crate::backup::names::{CHECKING, DATABASE, MANIFEST, WATCH, is_slot};
-use crate::backup::read::{Checked, hashed, walk, whole};
-use crate::backup::{BackupError, Lacks, Now, Shortfall, Shown};
+use crate::backup::read::{self, Checked, hashed, walk, whole};
+use crate::backup::{BackupError, Lacks, Now, Origin, Shortfall, Shown};
 use crate::error::{Refusal, StoreError};
 use crate::files::{self, Folder, Held, Work, reached};
 use crate::gate;
@@ -50,6 +50,10 @@ pub enum Problem {
     Newer(u64),
     /// Made by an older version, which this one doesn't restore
     Older(u64),
+    /// The database keeps its text in another encoding than Sanguity's
+    OtherEncoding,
+    /// A note, a list or a value of the database is longer than is read
+    TooLong,
     /// A file sealed with a key this install doesn't have
     FileKey(Shown),
     /// This install's keys don't open its files
@@ -166,6 +170,8 @@ pub struct Watched {
 pub struct Report {
     pub ok: bool,
     pub problems: Vec<Problem>,
+    /// To be said before the yes to restoring it. It says nothing against the backup
+    pub origin: Origin,
     pub created: String,
     pub schema: u64,
     pub files: u64,
@@ -296,7 +302,11 @@ fn files_open(
 }
 
 /// The rows the manifest says there were: sealed, or plain as an older backup kept them; none where it has none
-fn expected(counts: Option<&Value>, ring: &Keyring) -> Result<Option<BTreeMap<String, u64>>, ()> {
+fn expected(
+    counts: Option<&Value>,
+    ring: &Keyring,
+    values: usize,
+) -> Result<Option<BTreeMap<String, u64>>, ()> {
     let read = |all: &Object| {
         all.iter()
             .map(|(table, rows)| Some((table.as_str().to_owned(), whole(Some(rows))?)))
@@ -308,6 +318,9 @@ fn expected(counts: Option<&Value>, ring: &Keyring) -> Result<Option<BTreeMap<St
         Some(Value::Object(all)) => read(all).map(Some),
         Some(Value::Str(sealed)) => {
             let text = open_field(ring, sealed).map_err(|_| ())?;
+            if !read::parsable(&text, values) {
+                return Err(());
+            }
             let options = json::Options {
                 max_depth: 2,
                 keep_decimals: false,
@@ -355,6 +368,7 @@ fn database(
 ) -> Result<(), Problem> {
     let unreadable = |error: StoreError| match error {
         StoreError::TookTooLong => Problem::DatabaseTooSlow,
+        StoreError::Encoding => Problem::OtherEncoding,
         _ => Problem::DatabaseUnreadable,
     };
     let ring = checked.keys;
@@ -382,7 +396,7 @@ fn database(
     if !intact(&db).map_err(unreadable)? {
         return Err(Problem::DatabaseDamaged);
     }
-    let wrong = manifest::misnamed(&db, ring).map_err(unreadable)?;
+    let wrong = manifest::misnamed(&db, ring, checked.limits.values).map_err(unreadable)?;
     if !wrong.is_empty() {
         report
             .problems
@@ -406,7 +420,7 @@ fn database(
     reached("counting");
     let has = manifest::tables(&db).map_err(unreadable)?;
     let counts = checked.manifest.get("counts");
-    let had = expected(counts, ring).unwrap_or_else(|()| {
+    let had = expected(counts, ring, checked.limits.values).unwrap_or_else(|()| {
         report.problems.push(Problem::CountsUnreadable);
         None
     });
@@ -432,7 +446,8 @@ fn database(
         .collect();
 
     let have = |name: &str| checked.digests.contains_key(name);
-    let missing = manifest::named_files(&db, ring, folder, &have).map_err(unreadable)?;
+    let missing = manifest::named_files(&db, ring, folder, &have, checked.limits.values)
+        .map_err(unreadable)?;
     if !missing.is_empty() {
         report
             .problems
@@ -483,13 +498,13 @@ fn keeps_todays(db: &Connection, checked: &Checked<'_>, folder: &Folder, work: &
         let data = fs::canonicalize(folder.data())?;
         let from = data.join(DATABASE);
         let length = fs::symlink_metadata(&from)?.len();
-        let wal = data.join(format!("{DATABASE}-wal"));
-        let waits = fs::symlink_metadata(wal).is_ok_and(|found| found.len() > 0);
+        // as the counts are read: the app may have the folder, and this process the database
+        let today = live(&data).ok_or(StoreError::Busy)?;
         let name = format!("today-{}.db", files::unguessable()?);
         drop(work.held.new_file(&name)?);
         let to = work.path(&name);
-        let time = open::allowed(checked.limits.time, length);
-        open::copied_whole(&from, waits, &to, time)?;
+        open::copied(&today, &to, open::allowed(checked.limits.time, length))?;
+        drop(today);
         let ready = Ready {
             db,
             ring: checked.keys,
@@ -616,12 +631,14 @@ fn watch(checked: &Checked<'_>, work: &Held, report: &mut Report) {
                 {
                     watched.saved = Some(saved.clone());
                 }
-                expected(of.get("counts"), checked.keys).unwrap_or_else(|()| {
-                    report.problems.push(Problem::WatchCountsUnreadable {
-                        slot: slot.to_owned(),
-                    });
-                    None
-                })
+                expected(of.get("counts"), checked.keys, checked.limits.values).unwrap_or_else(
+                    |()| {
+                        report.problems.push(Problem::WatchCountsUnreadable {
+                            slot: slot.to_owned(),
+                        });
+                        None
+                    },
+                )
             }
             _ => None,
         };
@@ -794,6 +811,7 @@ pub(crate) fn short(manifest: &Object) -> BTreeMap<String, Shortfall> {
 /// only read, to show its counts beside the backup's
 pub fn check(checked: &Checked<'_>, folder: &Folder) -> Report {
     let mut report = Report {
+        origin: checked.origin(),
         created: checked.created().to_owned(),
         schema: checked.schema(),
         files: checked.files(),

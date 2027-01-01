@@ -13,6 +13,7 @@ use store::error::{Refusal, StoreError};
 use store::gate::{Look, enter, look};
 use store::lock::{Holder, holder, take};
 use store::open::{Options, Store};
+use store::reseal::pepper;
 use store::schema::Version;
 use vault::key::{DataKey, Keyring};
 
@@ -24,7 +25,7 @@ fn keys() -> Made<Keyring> {
 }
 
 fn open(data: &Path) -> Made<Store> {
-    let passed = enter(data, None).map_err(StoreError::from)?;
+    let passed = enter(data, Some(&keys()?)).map_err(StoreError::from)?;
     Ok(Store::open(
         passed,
         keys()?,
@@ -172,7 +173,7 @@ fn rows_waiting_in_the_wal_are_there() -> Done {
 #[test]
 fn a_database_that_cant_be_written_to_is_refused() -> Done {
     let data = settled("open_read_only")?;
-    let passed = enter(&data, None).map_err(StoreError::from)?;
+    let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
     let database = data.join("sanguity.db");
     fs::set_permissions(&database, Permissions::from_mode(0o400))?;
     // root writes whatever the mode says
@@ -522,4 +523,28 @@ fn a_command_saves_nothing_once_the_data_has_another_key() -> Done {
     assert_eq!(get(&store, "two")?, None);
     drop(store);
     app.end()
+}
+
+#[test]
+fn a_new_database_is_made_with_its_pepper() -> Done {
+    for (name, options) in [
+        ("server", Options::server(AT, Version::FIRST)),
+        ("phone", Options::phone(AT, Version::FIRST)),
+    ] {
+        let data = scratch(&format!("pepper_{name}"))?;
+        let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
+        let store = Store::open(passed, keys()?, options)?;
+        assert!(
+            store.read(|read| read.meta_sealed("pepper"))?.is_some(),
+            "{name}"
+        );
+        // so that one asked for after there are profiles is there
+        let now = "INSERT INTO profiles(id, name, created, uid) VALUES(1, 'Made Up', 1, 'made-up')";
+        drop(store);
+        sql(&data, now)?;
+        let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
+        let store = Store::open(passed, keys()?, Options::server(AT, Version::FIRST))?;
+        pepper(&store)?;
+    }
+    Ok(())
 }

@@ -23,6 +23,9 @@ use crate::gate::enter;
 use crate::open::{Options, Store, Theirs};
 use crate::schema::Version;
 
+#[path = "../receivers/mod.rs"]
+mod receivers;
+
 type Done = Result<(), Box<dyn Error>>;
 type Made<T> = Result<T, Box<dyn Error>>;
 
@@ -168,9 +171,8 @@ fn a_copy_that_isnt_in_the_file_made_for_it_makes_no_backup() -> Done {
         Ok(())
     };
     let (made, swapped) = at("copying", another, || {
-        let folder = Folder::new(&data);
         let (what, limits) = (What::default(), Limits::server());
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     assert!(swapped);
     assert!(made.is_err());
@@ -197,7 +199,7 @@ fn a_receivers_database_too_large_to_check_is_said_so() -> Done {
 
 /// The app's own writer and another connection save, again and again and waiting for nothing, while a backup is made
 #[test]
-fn writers_wait_less_than_100_ms() -> Done {
+fn writers_with_no_wait_are_never_refused_during_a_backup() -> Done {
     let root = unpacked("writers")?;
     let data = root.join("data");
     let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
@@ -244,14 +246,13 @@ fn writers_wait_less_than_100_ms() -> Done {
         while saved.load(Ordering::SeqCst) == 0 && !writer.is_finished() {
             std::thread::yield_now();
         }
-        let folder = Folder::new(&data);
         let (what, limits) = (What::default(), Limits::server());
         let to = root.join("backups");
-        let made = create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {});
+        let made = create(&store, &to, &what, NOW, &limits, &mut |_, _| {});
         stop.store(true, Ordering::SeqCst);
         // none of them was told the database was busy
         writer.join().map_err(|_| "the writer died")??;
-        made?;
+        let _done = made?;
         Ok(())
     });
     HOOK.set(None);
@@ -302,9 +303,8 @@ fn a_copy_swapped_while_it_is_asked_makes_no_backup() -> Done {
             done.set(done.get() + 1);
         }
     })));
-    let folder = Folder::new(&data);
     let (what, limits) = (What::default(), Limits::server());
-    let made = create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {});
+    let made = create(&store, &to, &what, NOW, &limits, &mut |_, _| {});
     HOOK.set(None);
     assert!(swapped.get() > 0);
     assert!(made.is_err());
@@ -324,9 +324,8 @@ fn a_work_folder_that_isnt_empty_as_it_is_opened_is_refused() -> Done {
         Ok(())
     };
     let (made, filled) = at("made", fill, || {
-        let folder = Folder::new(&data);
         let (what, limits) = (What::default(), Limits::server());
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     assert!(filled);
     assert!(made.is_err());
@@ -379,11 +378,103 @@ fn a_full_disk_is_said_so() {
 fn a_backups_database_is_read_under_a_short_limit_until_its_schema_is_known() -> Done {
     let root = unpacked("short_limit")?;
     let path = root.join("data/sanguity.db");
-    let db = crate::open::of_a_backup(&path, MINUTE)?;
-    let limit = |db: &Connection| db.limit(rusqlite::limits::Limit::SQLITE_LIMIT_LENGTH);
-    assert_eq!(limit(&db)?, 16 << 10);
-    crate::open::raise_length(&db)?;
-    assert_eq!(limit(&db)?, 256 << 20);
+    let limits = |db: &Connection| {
+        use rusqlite::limits::Limit::{SQLITE_LIMIT_COLUMN, SQLITE_LIMIT_LENGTH};
+        Ok::<_, rusqlite::Error>((
+            db.limit(SQLITE_LIMIT_LENGTH)?,
+            db.limit(SQLITE_LIMIT_COLUMN)?,
+        ))
+    };
+    // a backup's database, and a receiver's
+    let small = root.join("receivers.db");
+    Connection::open(&small)?.execute_batch("CREATE TABLE t(v)")?;
+    for db in [
+        crate::open::of_a_backup(&path, MINUTE)?,
+        crate::open::in_memory(&fs::read(&small)?, MINUTE)?,
+    ] {
+        assert_eq!(limits(&db)?, (1536, 60));
+        crate::open::raise_length(&db)?;
+        assert_eq!(limits(&db)?, (256 << 20, 2000));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_schema_over_any_of_its_limits_is_not_read() -> Done {
+    let root = unpacked("schema_limits")?;
+    let columns = |count: usize| {
+        let names: Vec<String> = (0..count).map(|at| format!("c{at}")).collect();
+        format!("CREATE TABLE t({})", names.join(","))
+    };
+    let long = |length: usize| format!("CREATE VIEW w AS SELECT '{}'", "x".repeat(length));
+    let many: String = (0..600)
+        .map(|at| format!("CREATE VIEW v{at} AS SELECT 1;"))
+        .collect();
+    for (name, sql, read) in [
+        ("columns", columns(60), true),
+        ("wider", columns(61), false),
+        ("long", long(1400), true),
+        ("longer", long(1600), false),
+        ("many", many, false),
+    ] {
+        let path = root.join(format!("{name}.db"));
+        Connection::open(&path)?.execute_batch(&format!("BEGIN; {sql}; COMMIT"))?;
+        let path = fs::canonicalize(path)?;
+        let theirs = crate::open::in_memory(&fs::read(&path)?, MINUTE);
+        assert_eq!(theirs.is_ok(), read, "{name}, a receiver's");
+        let ours = crate::open::of_a_backup(&path, MINUTE);
+        // one of too many steps is met as it is opened, the others as the schema is next asked
+        let ours = ours.and_then(|db| {
+            crate::schema::only_stores(&db)?;
+            Ok(db)
+        });
+        assert_eq!(ours.is_ok(), read, "{name}, a backup's");
+    }
+    Ok(())
+}
+
+/// What SQLite takes to read the schema of the database at `path`, and the longest statement and the widest table in it
+fn schema_of(path: &Path) -> Made<(u32, i64, i64)> {
+    let mut db = Connection::open(path)?;
+    let steps = Arc::new(AtomicU64::new(0));
+    let counted = Arc::clone(&steps);
+    let count = move || {
+        counted.fetch_add(1, Ordering::Relaxed);
+        false
+    };
+    db.progress_handler(1, Some(count))?;
+    // the first that reads it
+    drop(db.prepare("SELECT 1 FROM sqlite_master")?);
+    let steps = u32::try_from(steps.load(Ordering::Relaxed))?;
+    db.progress_handler(0, None::<fn() -> bool>)?;
+    let longest = "SELECT max(length(CAST(sql AS BLOB))) FROM sqlite_master";
+    let widest = "SELECT max((SELECT count(*) FROM pragma_table_xinfo(m.name))) FROM sqlite_master AS m \
+                  WHERE type = 'table'";
+    let ask = |sql| db.query_row(sql, [], |row| row.get::<_, i64>(0));
+    Ok((steps, ask(longest)?, ask(widest)?))
+}
+
+/// Ours and the receiver's stay well inside what a backup's is held to: a schema step that comes near says so here
+#[test]
+fn our_schema_and_the_receivers_are_well_inside_the_limits() -> Done {
+    use crate::open::{SCHEMA_COLUMNS, SCHEMA_STEPS, SCHEMA_VALUE};
+    let root = unpacked("schema_margins")?;
+    let new = root.join("new.db");
+    Connection::open(&new)?.execute_batch(include_str!("../../src/schema.sql"))?;
+    let theirs = root.join("receivers.db");
+    Connection::open(&theirs)?.execute_batch(receivers::RECEIVERS)?;
+    // a new database, one 0.4.2 brought here step by step, and the receiver's
+    for (path, value_of) in [(new, 4), (root.join("data/sanguity.db"), 4), (theirs, 2)] {
+        let (steps, longest, widest) = schema_of(&path)?;
+        assert!(steps * 3 < SCHEMA_STEPS, "{path:?}: {steps} steps");
+        assert!(
+            widest * 2 < i64::from(SCHEMA_COLUMNS),
+            "{path:?}: {widest} columns"
+        );
+        // ours has one long statement: under three quarters, the receiver's under a half
+        let most = i64::from(SCHEMA_VALUE) * (value_of - 1) / value_of;
+        assert!(longest < most, "{path:?}: {longest} bytes");
+    }
     Ok(())
 }
 
@@ -405,9 +496,8 @@ fn a_copy_of_another_length_makes_no_backup() -> Done {
         Ok(())
     };
     let (made, was_changed) = at("copied", longer, || {
-        let folder = Folder::new(&data);
         let (what, limits) = (What::default(), Limits::server());
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     assert!(was_changed);
     assert!(made.is_err());
@@ -433,9 +523,8 @@ fn what_is_asked_of_a_copy_counts_while_it_is_the_file_made() -> Done {
     let store = open(&data)?;
     let then = replaced(to.clone(), ".sanguity-snapshot-", "copy-");
     let (made, swapped) = at("asked", then, || {
-        let folder = Folder::new(&data);
         let (what, limits) = (What::default(), Limits::server());
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     assert!(swapped);
     assert!(made.is_err());
@@ -644,12 +733,11 @@ impl Cut {
             watch_db: self.whole,
             ..Limits::server()
         };
-        let folder = Folder::new(&data);
         let what = received(&data, &["1"]);
         // past the records, into the receiver's file
         let into = if self.cut == LONG { 20 << 20 } else { 4 << 20 };
         let made = if self.while_written {
-            create(&store, &folder, &to, &what, NOW, &limits, &mut |done, _| {
+            create(&store, &to, &what, NOW, &limits, &mut |done, _| {
                 if done > into {
                     cut();
                 }
@@ -660,7 +748,7 @@ impl Cut {
                     cut();
                 }
             })));
-            create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+            create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
         };
         HOOK.set(None);
         let made = made?;
@@ -759,7 +847,7 @@ fn all_the_receivers_databases_of_a_backup_have_one_time() -> Done {
     };
     let nap = Duration::from_millis(600);
     let (made, napped) = slept("receiver", nap, || {
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     let made = made?;
     assert!(napped);
@@ -805,7 +893,7 @@ fn a_check_that_runs_out_of_time_says_only_that() -> Done {
     )?;
     let folder = Folder::new(&data);
     let (what, limits) = (What::default(), Limits::server());
-    let made = create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})?;
+    let made = create(&store, &to, &what, NOW, &limits, &mut |_, _| {})?;
     let limits = Limits {
         time: Duration::from_secs(1),
         ..limits
@@ -847,9 +935,9 @@ fn an_upload_cut_before_it_is_read_is_left_out() -> Done {
         Ok(())
     };
     let what = received(&data, &["1"]);
-    let (folder, limits) = (Folder::new(&data), Limits::server());
+    let limits = Limits::server();
     let (made, done) = at("reading", cut, || {
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     let made = made?;
     assert!(done);
@@ -890,9 +978,8 @@ fn an_upload_that_outgrows_its_room_is_left_out() -> Done {
         member: 2 << 20,
         ..Limits::server()
     };
-    let folder = Folder::new(&data);
     let (made, grew) = at("reading", grow, || {
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     let made = made?;
     assert!(grew);
@@ -906,7 +993,7 @@ fn an_upload_that_outgrows_its_room_is_left_out() -> Done {
         .open(&upload)?
         .set_len(3 << 20)?;
     let whole = Limits::server();
-    let made = create(&store, &folder, &to, &what, NOW, &whole, &mut |_, _| {})?;
+    let made = create(&store, &to, &what, NOW, &whole, &mut |_, _| {})?;
     let found = sizes(&to.join(made.name))?;
     let before = found.iter().filter(|one| one.0 != "manifest.json");
     let limits = Limits {
@@ -922,7 +1009,7 @@ fn an_upload_that_outgrows_its_room_is_left_out() -> Done {
         Ok(())
     };
     let (made, grew) = at("reading", grow, || {
-        create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, &limits, &mut |_, _| {})
     });
     let made = made?;
     assert!(grew);

@@ -37,7 +37,7 @@ fn scratch(test: &str) -> Made<PathBuf> {
 }
 
 fn open(data: &Path, options: Options) -> Made<Store> {
-    let passed = enter(data, None).map_err(StoreError::from)?;
+    let passed = enter(data, Some(&keys()?)).map_err(StoreError::from)?;
     Ok(Store::open(passed, keys()?, options)?)
 }
 
@@ -154,7 +154,7 @@ fn a_stop_while_a_new_database_is_made_leaves_a_folder_that_is_new() -> Done {
         let named = ["new_linked", "new_named"].contains(&step);
         assert_eq!(data.join("sanguity.db").exists(), named, "{step}");
         assert!(!data.join("sanguity.db-wal").exists(), "{step}");
-        let passed = enter(&data, None).map_err(StoreError::from)?;
+        let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
         assert_eq!(*passed.found() == Look::New, !named, "{step}");
         let store = Store::open(passed, keys()?, Options::server(0, Version::FIRST))?;
         store.read(|read| read.meta("milestones_migrated"))?;
@@ -169,7 +169,7 @@ fn a_stop_while_a_new_database_is_made_leaves_a_folder_that_is_new() -> Done {
 fn a_database_that_appears_while_one_is_made_is_left() -> Done {
     let data = scratch("appears")?;
     let theirs = data.join("sanguity.db");
-    let passed = enter(&data, None).map_err(StoreError::from)?;
+    let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
     HOOK.set(Some(Box::new(move |step| {
         if step == "new_synced" {
             fs::write(&theirs, "another program's").ok();
@@ -211,7 +211,7 @@ fn a_new_database_is_made_where_there_are_no_hard_links() -> Done {
     let made = open(&data, Options::server(0, Version::FIRST));
     let theirs = scratch("no-links-theirs")?;
     let database = theirs.join("sanguity.db");
-    let passed = enter(&theirs, None).map_err(StoreError::from)?;
+    let passed = enter(&theirs, Some(&keys()?)).map_err(StoreError::from)?;
     HOOK.set(Some(Box::new(move |step| {
         if step == "new_synced" {
             fs::write(&database, "another program's").ok();
@@ -252,7 +252,7 @@ fn a_failed_open_closes_its_connections_before_it_lets_go() -> Done {
     // by the sweep, with the lock
     let data = scratch("fails-sweep")?;
     drop(open(&data, Options::server(0, Version::FIRST))?);
-    let passed = enter(&data, None).map_err(StoreError::from)?;
+    let passed = enter(&data, Some(&keys()?)).map_err(StoreError::from)?;
     fs::create_dir_all(data.join("profiles/9"))?;
     fs::write(data.join("profiles/9/a"), "made up")?;
     let seen = watch_closing(&data);
@@ -278,6 +278,58 @@ fn a_failed_open_closes_its_connections_before_it_lets_go() -> Done {
     HOOK.set(None);
     assert!(failed.is_err());
     assert_eq!(*seen.lock().map_err(|_| "poisoned")?, [(0, true)]);
+    fs::remove_dir_all(data)?;
+    Ok(())
+}
+
+#[test]
+fn every_connection_has_a_cache_of_our_own_size_whatever_the_file_says() -> Done {
+    let data = scratch("cache")?;
+    drop(open(&data, Options::server(0, Version::FIRST))?);
+    let database = data.join(DATABASE);
+    Connection::open(&database)?.execute_batch("PRAGMA default_cache_size = 2147483647")?;
+    let size = |db: &Connection| -> Result<i64, rusqlite::Error> {
+        // read, so that the schema and with it the file's own wish is loaded
+        db.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(()))?;
+        db.pragma_query_value(None, "cache_size", |row| row.get(0))
+    };
+    let store = open(&data, Options::server(0, Version::FIRST))?;
+    assert_eq!(
+        store.read(|read| Ok::<_, StoreError>(size(read.db)?))?,
+        -2000
+    );
+    assert_eq!(size(&store.writer.take(store.wait)?.db)?, -2000);
+    assert_eq!(size(&store.copied()?.db)?, -(COPY_KEPT >> 10));
+    drop(store);
+    assert_eq!(size(&reading(&database)?)?, -2000);
+    assert_eq!(size(&quiet(&database, false)?)?, -2000);
+    assert_eq!(size(&of_a_backup(&database, LOOK_WAIT)?)?, -2000);
+    fs::remove_dir_all(data)?;
+    Ok(())
+}
+
+#[test]
+fn our_own_schema_and_statistics_are_read_in_under_half_of_what_a_backups_is_given() -> Done {
+    let data = scratch("steps")?;
+    drop(open(&data, Options::server(0, Version::FIRST))?);
+    let database = data.join(DATABASE);
+    // with the tables of statistics there
+    Connection::open(&database)?.execute_batch("ANALYZE")?;
+    let mut db = Connection::open(&database)?;
+    let steps = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let seen = Arc::clone(&steps);
+    db.progress_handler(
+        1,
+        Some(move || {
+            seen.fetch_add(1, Ordering::Relaxed);
+            false
+        }),
+    )?;
+    db.query_row("SELECT 1 FROM sqlite_master LIMIT 1", [], |_| Ok(()))?;
+    let taken = steps.load(Ordering::Relaxed);
+    // with the statistics, whose loading is cut off without harm; without them, under a third
+    // (`our_schema_and_the_receivers_are_well_inside_the_limits`)
+    assert!(taken * 2 <= SCHEMA_STEPS, "{taken}");
     fs::remove_dir_all(data)?;
     Ok(())
 }

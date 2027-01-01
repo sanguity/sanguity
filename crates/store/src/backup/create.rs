@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
+use std::fmt;
 use std::fs::{self, File, Metadata};
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::unix::fs::{FileExt, MetadataExt};
@@ -16,19 +17,20 @@ use sha2::{Digest, Sha256};
 use tar::{EntryType, Header};
 use vault::key::Keyring;
 use vault::seal;
+use zeroize::Zeroizing;
 
 use crate::backup::manifest::{self, Done, FORMAT, Names, number};
 use crate::backup::names::{CONTENTS, DATABASE, MANIFEST, PART, SERVER, SNAPSHOT, name_at, within};
 use crate::backup::read::{Limits, Tally, values};
 use crate::backup::{BackupError, Lacks, Now, Over, Shortfall, Shown, receiver};
 use crate::error::StoreError;
-use crate::files::{self, Entry, Folder, Found, Held, Work, reached};
+use crate::files::{self, Entry, Found, Held, Work, reached};
 use crate::open::{self, Store};
 
 /// Times the database is copied again while files it names are removed as they are read
 const TRIES: usize = 3;
 /// The most one of the server's own files is read at: settings, a certificate or its key
-const MOST_SERVER: u64 = 8 << 20;
+const MOST_SERVER_FILE: u64 = 8 << 20;
 /// The server's settings, by their name in the data folder
 const SETTINGS: &str = "server-settings.json";
 /// What a tar is padded to a whole number of, as Python writes it
@@ -60,7 +62,8 @@ pub struct What {
 }
 
 /// A backup that was made
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Made {
     pub name: String,
     pub bytes: u64,
@@ -73,6 +76,19 @@ pub struct Made {
     pub limit_percent: u8,
     /// By slot of the receiver's, where something of it was left out or not counted
     pub short: BTreeMap<String, Shortfall>,
+}
+
+impl fmt::Debug for Made {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Made")
+            .field("bytes", &self.bytes)
+            .field("lacks", &self.lacks)
+            .field("left_out", &self.left_out)
+            .field("plain", &self.plain)
+            .field("limit_percent", &self.limit_percent)
+            .field("short", &self.short)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The `.part` being written, removed as it is dropped: only while the file of that name is still the one made, and
@@ -278,6 +294,13 @@ pub(crate) fn ordinary(
         Err(error) if not_there(&error) => return Ok(None),
         Err(error) => return Err(error.into()),
     };
+    // asked again of what was opened, which another may have put there meanwhile. One that is the database's is never
+    // closed, as that drops SQLite's locks: asked first, as whatever fails below closes it
+    let opened = files::found_in(&file);
+    if !opened.is_ok_and(|opened| !of_database(&opened, database)) {
+        std::mem::forget(file);
+        return Ok(None);
+    }
     let found = file.metadata()?;
     Ok(found.is_file().then_some((file, found)))
 }
@@ -377,18 +400,28 @@ impl DataFiles {
     }
 }
 
-/// What a server file holds, of at most [`MOST_SERVER`] bytes and one more. Its path may lead through links; what
+/// What a server file holds, of at most [`MOST_SERVER_FILE`] bytes and one more. Its path may lead through links; what
 /// they lead to has to be in the data folder `root`, held as `data`, outside what a backup takes or a restore
 /// replaces (`backup._server_rel`), and not one of the database's files
-fn server_file(data: &Held, root: &Path, path: &Path, database: &[PathBuf]) -> Option<Vec<u8>> {
+fn server_file(
+    data: &Held,
+    root: &Path,
+    path: &Path,
+    database: &[PathBuf],
+) -> Option<Zeroizing<Vec<u8>>> {
     let resolved = fs::canonicalize(path).ok()?;
     let below = resolved.strip_prefix(root).ok()?.to_str()?;
     if replaced(below) {
         return None;
     }
     let (file, _) = ordinary(data, below, database).ok()??;
-    let mut bytes = Vec::new();
-    file.take(MOST_SERVER + 1).read_to_end(&mut bytes).ok()?;
+    // room for all that is read, so that no copy of a key's bytes is left behind as it grows
+    let mut bytes = Zeroizing::new(Vec::with_capacity(
+        usize::try_from(MOST_SERVER_FILE + 2).ok()?,
+    ));
+    file.take(MOST_SERVER_FILE + 1)
+        .read_to_end(&mut bytes)
+        .ok()?;
     Some(bytes)
 }
 
@@ -440,12 +473,14 @@ fn add_server(
     for (name, path, sealed) in files {
         match server_file(&data, &root, path, database) {
             // never the key file, by whatever name it was given
-            Some(bytes) if bytes.len() as u64 <= MOST_SERVER && Keyring::parse(&bytes).is_err() => {
+            Some(bytes)
+                if bytes.len() as u64 <= MOST_SERVER_FILE && Keyring::parse(&bytes).is_err() =>
+            {
                 // a certificate's file may hold its key too, on a line that says so
                 let key = bytes.windows(16).any(|some| some == b"PRIVATE KEY-----");
                 // 0.4.2 puts the settings back as the member holds them, without unsealing
                 let bytes = if name != SETTINGS && (sealed || key) {
-                    seal::seal(ring.current(), &bytes).map_err(StoreError::from)?
+                    Zeroizing::new(seal::seal(ring.current(), &bytes).map_err(StoreError::from)?)
                 } else {
                     bytes
                 };
@@ -528,7 +563,6 @@ fn copy_of(store: &Store, work: &Work<'_>) -> Result<(String, File), StoreError>
 /// Beside the app (`Store::beside`) the backup takes its name only if the app still has the folder
 pub fn create(
     store: &Store,
-    folder: &Folder,
     to: &Path,
     what: &What,
     now: Now,
@@ -536,6 +570,8 @@ pub fn create(
     progress: &mut dyn FnMut(u64, u64),
 ) -> Result<Made, BackupError> {
     store.still_beside()?;
+    // its database and its files are one folder's
+    let folder = store.folder();
     files::make_folders(to)?;
     // SQLite opens no path with a link in it
     let to = fs::canonicalize(to)?;
@@ -629,7 +665,7 @@ pub fn create(
             done.is_none() && !kept_out()
         });
         let have = |name: &str| names.get(name).is_some_and(Option::is_some);
-        missing = manifest::named_files(&db, &store.keys, folder, &have)?;
+        missing = manifest::named_files(&db, &store.keys, folder, &have, limits.values)?;
         drop(db);
         reached("asked");
         // what was asked was asked of the copy made
@@ -678,6 +714,7 @@ pub fn create(
         if times {
             head.insert("times", Value::Null);
         }
+        head.insert("mark", Value::Str(vault::manifest::mark(ring, &[0; 32])));
         head.insert("seal", manifest::sealed("seal", ring, &"0".repeat(64))?);
         let text = manifest::indented_listing(&head, &names);
         receiver::Manifest {
@@ -708,6 +745,9 @@ pub fn create(
     if times {
         head.insert("times", Value::Null);
     }
+    // the mark goes in first: the seal is over it too, as 0.4.2 reads a seal
+    let digest = manifest::listed_digest(&head, &names);
+    head.insert("mark", Value::Str(vault::manifest::mark(ring, &digest)));
     let digest = manifest::digest_listing(&head, &names);
     head.insert("seal", manifest::sealed("seal", ring, &digest)?);
     let text = manifest::indented_listing(&head, &names);

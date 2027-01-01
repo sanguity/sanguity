@@ -23,28 +23,28 @@ use crate::backup::create::is_sealed;
 use crate::backup::manifest;
 use crate::backup::names::{CONTENTS, DATABASE, MANIFEST, SERVER, WATCH};
 use crate::backup::read::{Checked, hashed, walk, whole};
-use crate::backup::{BackupError, Lacks, Now, Shortfall, Shown};
+use crate::backup::{BackupError, Lacks, Now, Origin, Shortfall, Shown};
 use crate::error::{Refusal, StoreError};
 use crate::files::{self, Folder, Held, reached};
 use crate::gate;
 use crate::lock::Lock;
 use crate::open::{self, Options, Theirs};
 use crate::profiles;
-use crate::reseal::Keys;
-use crate::restore::RestoreError;
+use crate::reseal::{self, Keys};
 use crate::restore::access::{self, Kept, Profile, Ready, Taken, Today, Why};
 use crate::restore::journal::{
     self, HANDED, HANDED_NEW, JOURNAL, Journal, NOTE, NOTE_NEW, PutBack, REPLACES, RESTORING,
     Tidied, Unfinished, WATCH_LEFT, is_folder, renamed, unfinished_name,
 };
 use crate::restore::rollback;
+use crate::restore::{self, Owed, RestoreError};
 use crate::schema::{self, Strictness, VERSION, Version};
 use crate::tx::{self, Write};
 
 /// The server's settings, by their name in the data folder and under `server/`
 const SETTINGS: &str = "server-settings.json";
 /// The most of the server's own files that is put back: settings, certificates and keys
-const MOST_SERVER: usize = 24 << 20;
+const MOST_SERVER_FILES: usize = 24 << 20;
 /// What a file takes on a disk is a whole number of these, about
 const BLOCK: u64 = 4096;
 /// Folders of one second's restores that are gone past for a new one
@@ -122,7 +122,8 @@ pub struct ServerFiles {
 }
 
 /// A restore that is over
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Restored {
     pub facts: Facts,
     /// The folder, in the data folder, that what was replaced is in; none where nothing was
@@ -132,6 +133,8 @@ pub struct Restored {
     /// Some of it is sealed with a key that isn't the current one: no key may go before it is sealed again, as the next
     /// start does (`reseal`)
     pub needs_resealing: bool,
+    /// What is still to be done with cycle records, as the last write left the notes
+    pub owed: Owed,
     /// None where the folder had a database, and so keeps its own
     pub server: Option<ServerFiles>,
     /// An `after_commit` closure of the last write panicked. What was written is saved
@@ -139,6 +142,19 @@ pub struct Restored {
     /// Names in the data folder that couldn't be tidied away once all was in place: the note, which the next start
     /// tidies ([`journal::tidy`]), and the folder aside where it has nothing in it
     pub untidy: Vec<String>,
+}
+
+impl fmt::Debug for Restored {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Restored")
+            .field("facts", &self.facts)
+            .field("needs_resealing", &self.needs_resealing)
+            .field("owed", &self.owed)
+            .field("server", &self.server)
+            .field("hook_failed", &self.hook_failed)
+            .field("untidy", &self.untidy.len())
+            .finish_non_exhaustive()
+    }
 }
 
 /// One of the server's own files from a backup, by its name there; no bytes where it is too large to be one
@@ -195,6 +211,8 @@ pub struct Prepared<'a> {
     now: Now,
     /// For a restore's own lock, which is held for as long as this is
     _lock: &'a Lock,
+    /// Whether the person was told that Sanguity can't confirm it made the backup
+    told: bool,
 }
 
 impl fmt::Debug for Prepared<'_> {
@@ -245,6 +263,7 @@ fn changed(name: &str) -> RestoreError {
 fn unread(error: StoreError) -> RestoreError {
     match error {
         StoreError::TookTooLong => Problem::DatabaseTooSlow.into(),
+        StoreError::Encoding => Problem::OtherEncoding.into(),
         StoreError::Damaged | StoreError::Constraint | StoreError::Sql { .. } => {
             Problem::DatabaseUnreadable.into()
         }
@@ -352,6 +371,11 @@ fn begin<'a>(
     if schema < VERSION.unsigned_abs() {
         return Err(Problem::Older(schema).into());
     }
+    // the way back from an update takes the backup that this program made for it, whatever anyone was told. Asked
+    // before anything of an earlier restore is moved
+    if how == How::Rollback && backup.origin() != Origin::Made {
+        return Err(RestoreError::UnconfirmedBack);
+    }
     let (path, data) = journal::held(lock, folder)?;
     let said = journal::noted(&data);
     if matches!(said, Unfinished::Unreadable) {
@@ -435,6 +459,7 @@ fn begin<'a>(
         stuck: None,
         backup,
         _lock: lock,
+        told: false,
     };
     // what will be kept is said before anything is replaced, and a way back that nothing allows is refused before
     // anything waits on it: today's database is asked once more before the moves
@@ -521,12 +546,17 @@ fn read_through<'k>(
         if read != *want {
             return Err(changed(name));
         }
-        // what a resealing would look at
+        // what a start counts, which has first put a folder moved aside for a deletion back under its own name
         let sealed = name
             .strip_prefix("profiles/")
+            .map(moved_back)
             .or_else(|| name.strip_prefix("build/"));
-        if sealed.is_some_and(|below| !files::passed_over(Path::new(below))) {
-            keys.file(Path::new(name), &head);
+        if let Some(below) = sealed {
+            match files::passed_over(Path::new(below)) {
+                // sealed again all the same
+                true => keys.passed(&head),
+                false => keys.file(Path::new(name), &head),
+            }
         }
         if name == DATABASE {
             database = to;
@@ -546,6 +576,18 @@ fn read_through<'k>(
         needs,
         keys,
     })
+}
+
+/// `below`, a path below `profiles/`, as it is once a profile's folder that was moved aside (`.deleting-<n>`) has its
+/// own name again
+fn moved_back(below: &str) -> &str {
+    let digits = |number: &str| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    let own = below.strip_prefix(".deleting-");
+    own.filter(|own| {
+        own.split_once('/')
+            .is_some_and(|(number, _)| digits(number))
+    })
+    .unwrap_or(below)
 }
 
 /// The slots the backup says something of, each with what it was made without
@@ -693,7 +735,7 @@ fn held_to(
     mut keys: Keys<'_>,
     most: i64,
 ) -> Result<Asked, RestoreError> {
-    let wrong = manifest::misnamed(db, backup.keys).map_err(unread)?;
+    let wrong = manifest::misnamed(db, backup.keys, backup.limits.values).map_err(unread)?;
     if !wrong.is_empty() {
         return Err(Problem::Misnamed(wrong.into_iter().collect()).into());
     }
@@ -705,7 +747,8 @@ fn held_to(
         Err(error) => return Err(unread(error)),
     };
     let have = |name: &str| backup.digests.contains_key(name);
-    let missing = manifest::named_files(db, backup.keys, folder, &have).map_err(unread)?;
+    let missing = manifest::named_files(db, backup.keys, folder, &have, backup.limits.values)
+        .map_err(unread)?;
     Ok(Asked {
         lacks: manifest::lacks(&missing),
         mended: false,
@@ -724,6 +767,9 @@ pub(crate) fn no_start(
     most: i64,
 ) -> Result<(), RestoreError> {
     gate::ready(db).map_err(StoreError::from)?;
+    if reseal::too_long(db, access::DELETED, backup.limits.values).map_err(unread)? {
+        return Err(Problem::TooLong.into());
+    }
     if let Some(missing) = schema::missing(db).map_err(unread)? {
         return Err(StoreError::from(Refusal::Missing(missing)).into());
     }
@@ -780,6 +826,20 @@ impl<'a> Prepared<'a> {
         self.backup.created()
     }
 
+    /// Whether Sanguity can confirm that it made the backup: where it can't, [`UNCONFIRMED`] is to be said before the
+    /// yes
+    ///
+    /// [`UNCONFIRMED`]: crate::backup::UNCONFIRMED
+    pub fn origin(&self) -> Origin {
+        self.backup.origin()
+    }
+
+    /// The person was told that Sanguity can't confirm it made the backup, and said yes all the same
+    pub fn told(mut self) -> Self {
+        self.told = true;
+        self
+    }
+
     /// By slot of the watch receiver's, what it is given: to be said before anything is replaced. Empty where the
     /// backup has nothing of the receiver's, whose data then stays as it is
     pub fn watch(&self) -> &BTreeMap<String, Slot> {
@@ -819,6 +879,9 @@ impl<'a> Prepared<'a> {
     /// Puts the backup in the place of today's data. Where it fails, today's is put back and the error is why; where
     /// that fails too the error is [`RestoreError::NotPutBack`]
     pub fn swap(mut self) -> Result<Swapped<'a>, RestoreError> {
+        if self.origin() != Origin::Made && !self.told {
+            return Err(RestoreError::Unconfirmed);
+        }
         let data = self.made.data.folder("")?;
         // today's database is copied beside to be read, and some of its rows go into the backup's
         let needs = self
@@ -974,6 +1037,10 @@ impl<'a> Prepared<'a> {
             let from = self.path.join(DATABASE);
             let time = open::allowed(self.backup.limits.time, todays_bytes(data));
             match open::copied_whole(&from, wal_waits, &to, time) {
+                Ok(()) if open::utf16(&to).map_err(RestoreError::TodaysDatabase)? => {
+                    self.beside.remove(&name)?;
+                    return Err(RestoreError::TodaysEncoding);
+                }
                 Ok(()) => copy = Some((name, to)),
                 Err(error) if access::unmade(&error) => {
                     unreadable = true;
@@ -1120,7 +1187,7 @@ impl<'a> Prepared<'a> {
                 let size = usize::try_from(size).unwrap_or(usize::MAX);
                 let mut bytes = Vec::new();
                 // too large to be one: said as one that couldn't be put back
-                let keep = held.saturating_add(size) <= MOST_SERVER;
+                let keep = held.saturating_add(size) <= MOST_SERVER_FILES;
                 let read = hashed(from, |piece| {
                     if keep {
                         bytes.extend_from_slice(piece);
@@ -1290,13 +1357,16 @@ impl Swapped<'_> {
                 data.folder(&folder)?.clear(&connection.to_string())?;
             }
         }
-        let hook_failed = {
+        let (owed, hook_failed) = {
             let db = open::restored(&path.join(DATABASE), &options)?;
             reached("restore_open");
             let folder = Folder::new(path);
-            let saved = tx::write_alone(&db, backup.keys, &folder, |write| last(write, facts))?;
+            let saved = tx::write_alone(&db, backup.keys, &folder, |write| {
+                last(write, facts)?;
+                restore::owed(write)
+            })?;
             db.close().map_err(|(_, error)| StoreError::from(error))?;
-            saved.hook_failed
+            (saved.value, saved.hook_failed)
         };
         reached("restore_saved");
         let server = self
@@ -1333,6 +1403,7 @@ impl Swapped<'_> {
             watch: handed.as_ref().map(|(name, _)| name.clone()),
             needs_resealing: asked.needs_resealing,
             server,
+            owed,
             hook_failed,
             untidy,
         })

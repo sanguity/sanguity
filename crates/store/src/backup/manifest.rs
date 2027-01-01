@@ -17,6 +17,7 @@ use vault::seal::open_field;
 use crate::backup::Lacks;
 use crate::backup::check::Misnamed;
 use crate::backup::names::{CONTENTS, is_slot};
+use crate::backup::read;
 use crate::error::StoreError;
 use crate::files::{Folder, Name};
 use crate::sealed::{Place, Sealed};
@@ -72,6 +73,11 @@ pub(crate) fn quoted(text: &str) -> String {
 
 /// [`manifest_digest`] of the manifest that `head` and `names` are
 pub(crate) fn digest_listing(head: &Object, names: &Names) -> String {
+    hex(&listed_digest(head, names))
+}
+
+/// [`digest_listing`] as bytes
+pub(crate) fn listed_digest(head: &Object, names: &Names) -> [u8; 32] {
     let mut hash = Sha256::new();
     let mut kept: Vec<_> = head
         .iter()
@@ -87,7 +93,7 @@ pub(crate) fn digest_listing(head: &Object, names: &Names) -> String {
         text_of(&mut hash, key);
         hash.update(":");
         if key != FILES && key != TIMES {
-            digest_of(&mut hash, item, None);
+            digest_of(&mut hash, item, &[]);
             continue;
         }
         hash.update("{");
@@ -102,7 +108,7 @@ pub(crate) fn digest_listing(head: &Object, names: &Names) -> String {
         hash.update("}");
     }
     hash.update("}");
-    hex(&hash.finalize().into())
+    hash.finalize().into()
 }
 
 /// [`indented`] of the manifest that `head` and `names` are: the files in the order they are in the archive
@@ -147,18 +153,25 @@ pub(crate) fn indented_listing(head: &Object, names: &Names) -> String {
 /// (`backup._manifest_digest`)
 pub fn manifest_digest(manifest: &Value) -> String {
     let mut hash = Sha256::new();
-    digest_of(&mut hash, manifest, Some("seal"));
+    digest_of(&mut hash, manifest, &["seal"]);
     hex(&hash.finalize().into())
 }
 
-/// Feeds `hash` with `json.dumps(value, separators=(",", ":"), sort_keys=True)` a value at a time, without its key
-/// `without`, and a long text a piece at a time: no second copy of the manifest, nor of its text, is made
-fn digest_of(hash: &mut Sha256, value: &Value, without: Option<&str>) {
+/// What a manifest's mark is over: its digest without its seal and without the mark
+pub(crate) fn mark_digest(manifest: &Value) -> [u8; 32] {
+    let mut hash = Sha256::new();
+    digest_of(&mut hash, manifest, &["seal", "mark"]);
+    hash.finalize().into()
+}
+
+/// Feeds `hash` with `json.dumps(value, separators=(",", ":"), sort_keys=True)` a value at a time, without its keys
+/// in `without`, and a long text a piece at a time: no second copy of the manifest, nor of its text, is made
+fn digest_of(hash: &mut Sha256, value: &Value, without: &[&str]) {
     match value {
         Value::Object(all) => {
             let mut kept: Vec<_> = all
                 .iter()
-                .filter(|(key, _)| Some(key.as_str()) != without)
+                .filter(|(key, _)| !without.contains(&key.as_str()))
                 .collect();
             kept.sort_unstable_by_key(|&(key, _)| key.as_str());
             hash.update("{");
@@ -168,7 +181,7 @@ fn digest_of(hash: &mut Sha256, value: &Value, without: Option<&str>) {
                 }
                 text_of(hash, key.as_str());
                 hash.update(":");
-                digest_of(hash, item, None);
+                digest_of(hash, item, &[]);
             }
             hash.update("}");
         }
@@ -178,7 +191,7 @@ fn digest_of(hash: &mut Sha256, value: &Value, without: Option<&str>) {
                 if at > 0 {
                     hash.update(",");
                 }
-                digest_of(hash, item, None);
+                digest_of(hash, item, &[]);
             }
             hash.update("]");
         }
@@ -318,7 +331,7 @@ pub(crate) fn each_row(
 /// What a column of JSON holds, read as 0.4.2 reads it (`json.loads(crypto.dec(v))`): text never sealed as it is, a
 /// blob as text too. None where there is nothing to judge: no key opens it, or it isn't JSON. An error where it is JSON
 /// that nests deeper or holds a longer number than is read here, which Sanguity never writes
-fn json_of(cell: &Cell, ring: &Keyring) -> Result<Option<Value>, ()> {
+fn json_of(cell: &Cell, ring: &Keyring, values: usize) -> Result<Option<Value>, ()> {
     let text = match cell {
         Cell::Text(text) => Cow::Borrowed(text.as_str()),
         Cell::Blob(bytes) => match std::str::from_utf8(bytes) {
@@ -332,6 +345,9 @@ fn json_of(cell: &Cell, ring: &Keyring) -> Result<Option<Value>, ()> {
         Err(VaultError::NotSealed) => text,
         Err(_) => return Ok(None),
     };
+    if !read::parsable(&text, values) {
+        return Err(());
+    }
     let options = json::Options {
         max_depth: usize::MAX,
         keep_decimals: false,
@@ -388,6 +404,7 @@ pub(crate) fn named_files(
     ring: &Keyring,
     folder: &Folder,
     have: &dyn Fn(&str) -> bool,
+    values: usize,
 ) -> Result<BTreeMap<String, Kind>, StoreError> {
     let data = data_folders(folder);
     let mut found = BTreeMap::new();
@@ -420,7 +437,7 @@ pub(crate) fn named_files(
         let [Cell::Integer(id), Cell::Integer(profile), manifest] = row else {
             return;
         };
-        let Ok(Some(Value::Array(entries))) = json_of(manifest, ring) else {
+        let Ok(Some(Value::Array(entries))) = json_of(manifest, ring, values) else {
             return;
         };
         for entry in &entries {
@@ -523,7 +540,11 @@ const PHONE_SLOT: &str = "_watch.receiver";
 /// What in the database names a stored file by something other than a file's name (`backup.misnamed`): a journal
 /// photo, an insurance card's photo, an upload's file, the folder a phone's data comes in. Every row is asked whatever
 /// its state; a value this install's keys don't open is passed over
-pub(crate) fn misnamed(db: &Connection, ring: &Keyring) -> Result<BTreeSet<Misnamed>, StoreError> {
+pub(crate) fn misnamed(
+    db: &Connection,
+    ring: &Keyring,
+    values: usize,
+) -> Result<BTreeSet<Misnamed>, StoreError> {
     let mut found = BTreeSet::new();
     let plain = [
         (
@@ -559,7 +580,7 @@ pub(crate) fn misnamed(db: &Connection, ring: &Keyring) -> Result<BTreeSet<Misna
         let Some(cell) = row.first() else {
             return;
         };
-        let entries = match json_of(cell, ring) {
+        let entries = match json_of(cell, ring, values) {
             Ok(Some(Value::Array(entries))) => entries,
             Ok(_) => return,
             Err(()) => {
@@ -581,7 +602,7 @@ pub(crate) fn misnamed(db: &Connection, ring: &Keyring) -> Result<BTreeSet<Misna
         let Some(cell) = row.first() else {
             return;
         };
-        let value = match json_of(cell, ring) {
+        let value = match json_of(cell, ring, values) {
             Ok(Some(Value::Object(value))) => value,
             Ok(_) => return,
             Err(()) => {

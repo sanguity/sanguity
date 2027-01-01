@@ -34,8 +34,9 @@ paths = ["server/", "www/", "crates/**/src/**", "crates/**/build.rs"]
 broad_catch_pattern = 'except *(\(.*)?(Exception|BaseException)|except *:|\.unwrap\(\)|\.expect\(|(panic|todo|unimplemented|unreachable)!|let _ *=|^[+]?[ \t]*_ *=([^=>]|$)|Err\(_\) *=> *(\{ *\}|\(\))|\.ok\(\);'
 
 [tests]
-dirs = ["tests/", "crates/*/tests/**"]
-files = '^tests/test_.*\.py$|^crates/[^/]+/tests/[^/]+\.rs$'
+# The tables' makers write what the tables' tests hold Rust to: the tests' support.
+dirs = ["tests/", "crates/*/tests/**", "tools/pycompat_tables/**"]
+files = '^tests/test_.*\.py$|^crates/[^/]+/tests/(unit/)?[^/]+\.rs$'
 run_one = 'python3 tools/run_tests.py {files}'
 # cargo may be only in ~/.cargo/bin; there is no Rust to test while there is no crates/.
 run_all = 'rc=0; for f in tests/test_*.py; do python3 "$f" || rc=1; done; if [ -d crates ]; then (cd crates && PATH="$PATH:$HOME/.cargo/bin" cargo test --locked --workspace) || rc=1; fi; exit $rc'
@@ -98,8 +99,10 @@ rules = [
   {paths = '^server/updates\.py$', tests = ["tests/test_updater.py"]},
   {paths = '^server/(routes_prep|stale)\.py$', tests = ["tests/test_visitprep.py"]},
   {paths = '^server/routes_news\.py$', tests = ["tests/test_whats_new.py"]},
+  # Every table is written by this.
+  {paths = '^tools/pycompat_data\.py$', tests = ["tests/test_table_*.py"]},
   # The workspace's own settings and lock file reach every crate.
-  {paths = '^crates/([^/]+\.(toml|lock)|\.cargo/.*)$', tests = ["crates/*/tests/*.rs"]},
+  {paths = '^crates/([^/]+\.(toml|lock)|\.cargo/.*)$', tests = ["crates/*/tests/*.rs", "crates/*/tests/unit/*.rs"]},
 ]
 line_rules = [
   {paths = '^server/', lines = '@(app|router|api)\.(get|post|put|patch|delete|route|api_route)\(|APIRouter|add_api_route|\bneed\(|\bSCHEMA\b|FIELDS\b|CREATE TABLE|ALTER TABLE|ADD COLUMN', tests = ["tests/test_security_refresh.py"], why = "adds a route, need() or column"},
@@ -116,6 +119,14 @@ tests = "tests/test_{name}_*.py"
 [[tests.map]]
 source = '^crates/(?P<name>[^/]+)/((src|tests)/|[^/]+$)'
 tests = "crates/{name}/tests/*.rs"
+
+[[tests.map]]
+source = '^crates/(?P<name>[^/]+)/((src|tests)/|[^/]+$)'
+tests = "crates/{name}/tests/unit/*.rs"
+
+[[tests.map]]
+source = '^tools/pycompat_tables/(?P<name>[a-z]\w*)\.py$'
+tests = "tests/test_table_{name}.py"
 
 [[tests.map]]
 source = '^server/routes_(?P<name>\w+)\.py$'

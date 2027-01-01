@@ -448,10 +448,16 @@ class Place:
             raise AssertionError(f"python {phase} ended {done.returncode}: {done.stderr[-3000:]}")
         return json.loads(said[-1][1:])
 
-    def rust(self, command, *args, ok=True):
-        done = subprocess.run([EXE, command, self.data, *args], env=self.env(), cwd=self.top,
+    def rust(self, command, *args, ok=True, stop_at=None):
+        """stop_at: the step the store ends the process at (STORE_STOP_AT, exit 9), which gives None."""
+        env = self.env()
+        if stop_at:
+            env["STORE_STOP_AT"] = stop_at
+        done = subprocess.run([EXE, command, self.data, *args], env=env, cwd=self.top,
                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=WAIT)
-        if ok is not None and (done.returncode == 0) != ok or done.returncode not in (0, 1):
+        if stop_at and done.returncode == 9:
+            return None
+        if stop_at or ok is not None and (done.returncode == 0) != ok or done.returncode not in (0, 1):
             raise AssertionError(f"rust {command} ended {done.returncode}: {done.stdout[-2000:]} {done.stderr[-2000:]}")
         return json.loads(done.stdout.split("\n")[-2]) if done.stdout else None
 
@@ -737,6 +743,7 @@ class PythonAndRust(unittest.TestCase):
         shutil.move(os.path.join(place.backups, name), archive)
         got = place.rust("check", archive)
         self.assertTrue(got["ok"], got["report"])
+        self.assertEqual(got["origin"], "Unconfirmed")   # made by 0.4.2
         from_python = self.both_restore(kind, place, archive)
 
         place.back("settled")
@@ -748,6 +755,7 @@ class PythonAndRust(unittest.TestCase):
         self.assertIn("Good:", done["said"])
         if kind == "full":
             self.assertEqual(made["lacks"], "Lacks { photos: 0, cards: 0, uploads: 0, documents: 0, unnamed: 0 }")
+        self.assertEqual(place.rust("check", archive)["origin"], "Made")
         for was, now in zip(from_python, self.both_restore(kind, place, archive)):
             self.assertEqual(was, now)
         if kind == "full":
@@ -865,6 +873,27 @@ class PythonAndRust(unittest.TestCase):
                 self.assertEqual(differences(rows, place.py("rows")), {})
                 self.assertEqual(unstamped(place.py("files")), files)
                 place.started(self)
+        if (how, over) == ("restore", "kept"):
+            self.stopped_between(place, archive, rows, files)
+
+    def stopped_between(self, place, archive, rows, files):
+        """Stopped with today's database moved and nothing else, and a put-back of the Rust's stopped with the
+        backup's database gone and today's not back: 0.4.2 ends both."""
+        for what, restore_at, back_at in (("between two moves", "restore_moved", None),
+                                          ("half put back", None, "back_cleared")):
+            with self.subTest(what):
+                place.back("since")
+                if back_at:
+                    self.assertIsNone(place.rust("restore", archive, "swapped"))
+                    self.assertIsNone(place.rust("put-back", stop_at=back_at))
+                else:
+                    self.assertIsNone(place.rust("restore", archive, stop_at=restore_at))
+                self.assertFalse(os.path.exists(os.path.join(place.data, "sanguity.db")))
+                done = place.py("manage", "restore", "--put-back", "--yes")
+                self.assertEqual(done["exit"], 0, done["said"])
+                self.assertEqual(differences(rows, place.py("rows")), {})
+                self.assertEqual(unstamped(place.py("files")), files)
+                place.started(self)
 
     def test_0_4_2_goes_back_over_a_folder_rust_ran(self):
         self.each(self.goes_back)
@@ -873,8 +902,10 @@ class PythonAndRust(unittest.TestCase):
         place = fresh(kind)
         place.py("under_way", BEFORE_UPDATE)
         rows, files = place.py("rows"), place.py("files")
-        touched = place.rust("touch")
+        # the Rust goes back only with a backup it can confirm: one of its own, under the name the update's row has
         archive = os.path.join(place.backups, BEFORE_UPDATE)
+        os.replace(os.path.join(place.backups, place.rust("backup", place.backups)["name"]), archive)
+        touched = place.rust("touch")
         if kind == "full":
             place.py("other_since")
         place.save("updated")

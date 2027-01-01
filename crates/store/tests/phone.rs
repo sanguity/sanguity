@@ -1,6 +1,8 @@
 //! A phone's database: opened with the key it is handed, mended, moved with its folder, and one that came from a backup
 //! refused where it isn't a phone's own (the successor of `tests/test_phone_restore.py`; its words are the app's)
 
+mod utf16;
+
 use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -1339,6 +1341,9 @@ fn sound_refuses_what_is_longer_than_the_app_writes() -> Done {
         "demo_profile",
         "oidc",
         "require_2fa",
+        "cycle_refused_unread",
+        "cycle_owed_unread",
+        "cycle_restored_unread",
     ] {
         let sql = format!("INSERT INTO meta(k, v) VALUES('{name}', '{long}')");
         let fits = after(&data, &sql)?;
@@ -1366,6 +1371,14 @@ fn sound_refuses_what_is_longer_than_the_app_writes() -> Done {
     assert_eq!(after(&data, &sql(&list)?)?, Ok(()));
     let spaces = format!("[{}]", " ".repeat(16 << 20));
     assert_eq!(after(&data, &sql(&spaces)?)?, file("uploads", "manifest"));
+    // short, and of more values than a phone's limits read
+    let values = |count: usize| {
+        let more = vec!["0"; count].join(",");
+        format!(r#"[{{"p":"a","f":"made-up","n":1,"z":[{more}]}}]"#)
+    };
+    assert_eq!(after(&data, &sql(&values(399_000))?)?, Ok(()));
+    let more = values(400_001);
+    assert_eq!(after(&data, &sql(&more)?)?, file("uploads", "manifest"));
     Ok(())
 }
 
@@ -1528,5 +1541,23 @@ fn a_restore_that_no_start_would_open_is_not_ready() -> Done {
     fs::remove_file(restoring.join("sanguity.db"))?;
     assert!(ready(keys()?).is_err());
     assert!(!restoring.join("ready.json").exists());
+    Ok(())
+}
+
+#[test]
+fn a_restored_phones_database_has_no_statistics() -> Done {
+    let data = filled("restored_statistics")?;
+    assert_eq!(after(&data, "ANALYZE")?, Ok(()));
+    let restored = data.with_file_name("asked").join("data.restoring");
+    let sql = "SELECT COUNT(*) FROM sqlite_master WHERE name GLOB 'sqlite_stat*'";
+    assert_eq!(asked::<i64>(&restored, sql)?, 0);
+    Ok(())
+}
+
+#[test]
+fn a_phone_refuses_another_encoding() -> Done {
+    let data = filled("restored_utf16")?;
+    utf16::in_utf16(&data.join("sanguity.db"))?;
+    assert_eq!(after(&data, "")?, Err(Unsound::Store(StoreError::Encoding)));
     Ok(())
 }

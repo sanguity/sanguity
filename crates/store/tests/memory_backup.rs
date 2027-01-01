@@ -55,7 +55,6 @@ fn a_backup_of_2_gb_needs_under_64_mb() -> Result<(), Box<dyn Error>> {
     let (made, peak, _) = measured(|| {
         Ok(create(
             &store,
-            store.folder(),
             &to,
             &What::default(),
             now,

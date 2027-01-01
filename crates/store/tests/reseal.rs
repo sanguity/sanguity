@@ -1,6 +1,7 @@
 //! The pepper at the start and sealing again under a new key, held to `atrest.load_pepper` and `atrest.seal_everything`,
 //! on the recorded `full` folder. Every key and value here is made up
 
+mod again;
 mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,9 +9,9 @@ use std::fs::{self, File, FileTimes, Permissions};
 use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, SystemTime};
 
+use again::own_binary;
 use common::{Done, Made, scratch};
 use flate2::read::GzDecoder;
 use rusqlite::Connection;
@@ -623,7 +624,7 @@ fn the_pepper_is_sealed_again_in_the_first_transaction() -> Done {
     let store = open(&data)?;
     let mut seen = Vec::new();
     let mut failed = None;
-    reseal(&store, &store.folder().data().join("build"), |done| {
+    let _done = reseal(&store, &store.folder().data().join("build"), |done| {
         let look = || -> Made<(bool, bool)> {
             let db = database(&data)?;
             let new = ring(&[NEW])?;
@@ -686,7 +687,7 @@ fn stopped_after_any_batch_or_file_the_next_start_goes_on() -> Done {
         assert_eq!((values(&data, &now)?, contents(&data, &now)?), before);
         match stopped {
             Ok(done) => {
-                done?;
+                let _done = done?;
                 break;
             }
             Err(_) => steps += 1,
@@ -715,7 +716,7 @@ fn modes_and_the_times_of_build_files_are_kept() -> Done {
         fs::set_permissions(path, Permissions::from_mode(0o400))?;
     }
     let store = open(&data)?;
-    run(&store)?;
+    let _done = run(&store)?;
     assert_eq!(fs::metadata(&build)?.modified()?, then);
     assert_eq!(fs::metadata(&build)?.accessed()?, read);
     // so that a backup that skips files by size and time copies it again
@@ -818,7 +819,7 @@ fn the_build_folder_is_the_one_named() -> Done {
     write_file(&elsewhere.join("data.json"), &ring(&[OLD])?, b"{}")?;
     let store = open(&data)?;
     let was = fs::read(data.join("build/made-up.json"))?;
-    reseal(&store, &elsewhere, |_| {})?;
+    let _done = reseal(&store, &elsewhere, |_| {})?;
     read_file(&elsewhere.join("data.json"), &ring(&[NEW])?, 100)?;
     assert!(fs::read(data.join("build/made-up.json"))? == was);
     Ok(())
@@ -831,7 +832,7 @@ fn a_file_added_while_the_pepper_is_sealed_again_is_taken_too() -> Done {
     let added = data.join("profiles/1/journal/added.img");
     let mut failed = None;
     let old = ring(&[OLD])?;
-    reseal(&store, &data.join("build"), |done| {
+    let _done = reseal(&store, &data.join("build"), |done| {
         if done.fields == 1 {
             failed = write_file(&added, &old, b"made-up").err();
         }
@@ -884,7 +885,7 @@ fn a_batch_ends_at_eight_megabytes() -> Done {
     drop(db);
     let store = open(&data)?;
     let (mut steps, mut last) = (Vec::new(), 0);
-    reseal(&store, &data.join("build"), |done| {
+    let _done = reseal(&store, &data.join("build"), |done| {
         steps.push(done.fields - last);
         last = done.fields;
     })?;
@@ -981,7 +982,7 @@ fn a_set_aside_value_that_is_no_list_is_one_value() -> Done {
 fn damage_under_the_current_key_is_not_counted() -> Done {
     let data = full("current-damaged")?;
     let store = open(&data)?;
-    run(&store)?;
+    let _done = run(&store)?;
     let db = database(&data)?;
     let broken = damaged(NEW)?;
     set(&db, "events", "body", first(&db, "events")?, &broken)?;
@@ -1075,7 +1076,7 @@ fn the_recorded_pepper_is_the_one_read_before_and_after_resealing() -> Done {
         .map_err(|_| "not 32 bytes")?;
     let wanted = vault::password::Pepper::from_bytes(bytes).mac(b"made-up");
     assert_eq!(pepper(&store)?.mac(b"made-up"), wanted);
-    run(&store)?;
+    let _done = run(&store)?;
     assert_eq!(pepper(&store)?.mac(b"made-up"), wanted);
     Ok(())
 }
@@ -1144,25 +1145,28 @@ fn a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on() ->
     }
     let data = full("no-room")?;
     let large = data.join("profiles/1/uploads/1/large");
+    // the rows are done before the files, so the database needs no room here
+    run_rows_only(&data)?;
+    // written after that run: files come in the folder's own order, and one it came to first would be done already
     write_stream::<StoreError>(&large, &ring(&[OLD])?, |to| {
         for _ in 0..8 {
             to.write(&[7; 1 << 20])?;
         }
         Ok(())
     })?;
-    // the rows are done before the files, so the database needs no room here
-    run_rows_only(&data)?;
     let was = fs::read(&large)?;
-    let status = Command::new("sh")
-        .args(["-c", r#"trap "" XFSZ; ulimit -f 8192; exec "$0" "$@""#])
-        .arg(std::env::current_exe()?)
-        .args([
-            "--exact",
-            "a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on",
-        ])
-        .env("RESEAL_SMALL", "1")
-        .env("RESEAL_DATA", &data)
-        .status()?;
+    let status = own_binary(&[
+        "sh",
+        "-c",
+        r#"trap "" XFSZ; ulimit -f 8192; exec "$0" "$@""#,
+    ])?
+    .args([
+        "--exact",
+        "a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on",
+    ])
+    .env("RESEAL_SMALL", "1")
+    .env("RESEAL_DATA", &data)
+    .status()?;
     assert!(status.success());
     assert!(fs::read(&large)? == was);
     let left = app_files(&data)?;
@@ -1173,7 +1177,7 @@ fn a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on() ->
     // everything opens still
     contents(&data, &both()?)?;
     values(&data, &both()?)?;
-    run(&open(&data)?)?;
+    let _done = run(&open(&data)?)?;
     contents(&data, &ring(&[NEW])?)?;
     Ok(())
 }
@@ -1228,7 +1232,7 @@ fn a_large_file_is_never_whole_in_memory() -> Done {
         &lost,
     )?;
     drop(lost);
-    let status = Command::new(std::env::current_exe()?)
+    let status = own_binary(&[])?
         .args(["--exact", NAME])
         .env("RESEAL_PEAK", "1")
         .env("RESEAL_DATA", &data)
@@ -1278,5 +1282,26 @@ fn a_set_aside_text_that_is_no_list_and_holds_a_sealed_value_is_left() -> Done {
         mark(&database(&data)?, "cycle_owed_unread")?,
         Value::Text(text)
     );
+    Ok(())
+}
+
+#[test]
+fn a_note_or_a_removed_row_longer_than_is_read_is_left_as_it_is() -> Done {
+    let data = full("too-long")?;
+    let db = database(&data)?;
+    let value = seal_field(&key(OLD), "made-up aside")?;
+    let note = format!("[\"{value}\"{}]", " ".repeat(1 << 20));
+    set_mark(&db, "cycle_owed_unread", &note)?;
+    let row = first(&db, "sync_removed")?;
+    let inner = seal_field(&key(OLD), "made-up inside")?;
+    let long = format!("{{\"body\": \"{inner}\"{}}}", " ".repeat(16 << 20));
+    let stored = seal_field(&key(NEW), &long)?;
+    set(&db, "sync_removed", "row", row, &stored)?;
+    drop(db);
+    let done = run(&open(&data)?)?;
+    assert_eq!(done.left, 2);
+    let db = database(&data)?;
+    assert_eq!(mark(&db, "cycle_owed_unread")?, Value::Text(note));
+    assert_eq!(get(&db, "sync_removed", "row", row)?, Value::Text(stored));
     Ok(())
 }

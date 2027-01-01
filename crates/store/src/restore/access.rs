@@ -13,10 +13,13 @@ use rusqlite::{Connection, OptionalExtension, ffi, params};
 use vault::key::Keyring;
 
 use crate::backup::check::Problem;
+use crate::backup::names::is_slot;
+use crate::backup::read::{self, Limits};
 use crate::backup::{Now, Shown, manifest};
 use crate::error::StoreError;
 use crate::gate;
 use crate::meta::{opened_mark, sealed_mark};
+use crate::open;
 use crate::restore::RestoreError;
 use crate::rows::flag_columns;
 use crate::schema;
@@ -145,7 +148,7 @@ pub const ACCESS_META: &[&str] = &[
     "oidc.auth_time",
 ];
 /// The meta row of the slots the receiver is asked to delete, of deleted profiles (`watch_keys.DELETED`)
-const DELETED: &str = "watch_deleted";
+pub(crate) const DELETED: &str = "watch_deleted";
 /// Marks that are today's in Rust's own restore, where 0.4.2 takes the backup's
 pub const OUR_META: &[&str] = &["notify.topics_origin"];
 /// The install's own secrets and marks that are today's
@@ -888,8 +891,7 @@ fn secrets_slot(held: &Value) -> Option<String> {
         return None;
     }
     match value_of(held, "slot") {
-        Some(Value::Str(slot)) => Some(slot.as_str().to_owned())
-            .filter(|slot| slot.len() <= 19 && slot.bytes().all(|byte| byte.is_ascii_digit())),
+        Some(Value::Str(slot)) => Some(slot.as_str().to_owned()).filter(|slot| is_slot(slot)),
         _ => None,
     }
 }
@@ -917,6 +919,7 @@ fn judged(db: &Connection, ring: &Keyring, copy: &Path) -> Result<Today, StoreEr
             .to_str()
             .ok_or(StoreError::Io(std::io::ErrorKind::InvalidInput))?;
         db.execute("ATTACH DATABASE ?1 AS now", [path])?;
+        open::own_cache(db, NOW)?;
         if !sound(db)? {
             // an index can be wrong where every table is whole, and the copy is ours to mend
             for table in tables(db, NOW)? {
@@ -1002,9 +1005,15 @@ fn secret_slots(
     Ok(slots)
 }
 
+/// The longest watch file that is looked up: the system opens none longer
+const MOST_PATH: usize = 4096;
+
 /// A path without its `.` and `..`, and, where its start is there, also as the links of that lead to it
 fn spellings(path: &str) -> Vec<PathBuf> {
     let mut found = vec![manifest::plain(path)];
+    if path.len() > MOST_PATH {
+        return found;
+    }
     let followed = Path::new(path).ancestors().find_map(|start| {
         let real = fs::canonicalize(start).ok()?; // weakened: one that leads nowhere is only what is written
         let on = Path::new(path).strip_prefix(start).ok()?; // weakened: a start of the path is one
@@ -1116,13 +1125,16 @@ fn others_watch_files(
     while let Some(row) = found.next()? {
         let id: i64 = row.get(0)?;
         let slot = secrets.get(&id).and_then(Option::as_deref);
-        let anothers = match row.get_ref(1)?.as_str() {
-            Ok(path) => {
+        let path = row.get_ref(1)?.as_str();
+        // taken out whoever's it is: it is no file that can be opened
+        let long = path.as_ref().is_ok_and(|path| path.len() > MOST_PATH);
+        let anothers = match path {
+            Ok(path) if !long => {
                 anothers_file(path, id, slot, &ready.data) || today.anothers(id, slot, path)
             }
-            Err(_) => true,
+            _ => true,
         };
-        if anothers && !(ours && todays_own(db, id)?) {
+        if long || anothers && !(ours && todays_own(db, id)?) {
             removed.push(id);
         }
     }
@@ -1158,6 +1170,13 @@ fn asked(db: &Connection, schema: &str) -> Result<Object, StoreError> {
         .query_row(&sql, [DELETED], |row| row.get::<_, Cell>(0))
         .optional()?;
     let slots = match stored {
+        // refused, not passed over: what isn't read asks for nothing
+        Some(Cell::Text(text)) if !read::parsable(&text, Limits::server().values) => {
+            return Err(StoreError::Body {
+                table: "meta",
+                column: "v",
+            });
+        }
         Some(Cell::Text(text)) => gate::parse(&text),
         _ => None,
     };
