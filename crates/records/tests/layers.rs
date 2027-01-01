@@ -21,6 +21,12 @@ fn layer(module: &[&str]) -> Option<u8> {
         ) => 1,
         ("base" | "read" | "watch" | "write", _) => 1,
         ("import", "kinds" | "clinical") => 1,
+        // what a reader of files is given and answers with: the file, the limits it is held to, and why it stopped
+        (
+            "import",
+            "Budget" | "Limits" | "Open" | "OpenError" | "PdfLimits" | "Refusal" | "Rel" | "Stop"
+            | "XmlLimits" | "ZipLimits",
+        ) => 1,
         ("import", "claims") if module.get(2) == Some(&"amount") => 1,
         // plain maps and counts, which use nothing of this crate
         ("snapshot", "records" | "unread") => 0,
@@ -217,7 +223,7 @@ fn layers_only_look_down() {
 
 #[test]
 fn a_use_of_a_layer_above_is_found() {
-    let cases: [(&str, &[&str], &[&str]); 16] = [
+    let cases: [(&str, &[&str], &[&str]); 17] = [
         (
             "use crate::reports::share::build;",
             &["calc", "units"],
@@ -247,6 +253,11 @@ fn a_use_of_a_layer_above_is_found() {
             "use crate::import::{kinds, claims::amount};",
             &["base", "money"],
             &[],
+        ),
+        (
+            "use crate::import::{Budget, Open, Read, Stop};",
+            &["read", "zip"],
+            &["import::Read"],
         ),
         (
             "use crate::base::names;",
