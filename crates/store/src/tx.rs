@@ -173,6 +173,68 @@ impl<T> fmt::Debug for Saved<T> {
     }
 }
 
+impl Later {
+    /// Runs what waited for the write to be saved
+    fn saved<T>(&self, value: T, changed: bool) -> Saved<T> {
+        let mut hook_failed = false;
+        for hook in self.hooks.take() {
+            // what was written is saved whatever a closure does: the others still run, and the caller is told. Nothing
+            // of the panic goes on
+            hook_failed |= catch_unwind(AssertUnwindSafe(hook)).is_err();
+        }
+        Saved {
+            value,
+            changed,
+            hook_failed,
+        }
+    }
+}
+
+/// Runs `f` in one write transaction on `db`, `may` asked first under the write lock, and `still` then and again before
+/// it is saved. Says whether a row changed
+fn transaction<T, E: From<StoreError>>(
+    db: &Connection,
+    keys: &Keyring,
+    folder: &Folder,
+    later: &Later,
+    still: impl Fn() -> Result<(), StoreError>,
+    may: impl FnOnce(&Write<'_>) -> Result<(), E>,
+    f: impl FnOnce(&Write<'_>) -> Result<T, E>,
+) -> Result<(T, bool), E> {
+    db.execute_batch("BEGIN IMMEDIATE")
+        .map_err(StoreError::from)?;
+    let _unsaved = Unsaved { db, later };
+    still()?;
+    let before = db.total_changes();
+    let write = Write {
+        read: Read { db, keys },
+        folder,
+        later,
+    };
+    may(&write)?;
+    let value = f(&write)?;
+    write.moved_folders_have_no_row()?;
+    still()?;
+    db.execute_batch("COMMIT").map_err(StoreError::from)?;
+    // saved: each folder goes while this thread still has the writer
+    for (_, aside) in later.asides.take() {
+        aside.committed();
+    }
+    Ok((value, db.total_changes() != before))
+}
+
+/// [`Store::write`] on a connection that is the caller's alone, under the folder's lock: a restore's last write
+pub(crate) fn write_alone<T, E: From<StoreError>>(
+    db: &Connection,
+    keys: &Keyring,
+    folder: &Folder,
+    f: impl FnOnce(&Write<'_>) -> Result<T, E>,
+) -> Result<Saved<T>, E> {
+    let later = Later::default();
+    let (value, changed) = transaction(db, keys, folder, &later, || Ok(()), |_| Ok(()), f)?;
+    Ok(later.saved(value, changed))
+}
+
 impl Store {
     /// Runs `f` on one snapshot of the database, taken as it first reads. It holds a connection and the snapshot for as
     /// long as `f` runs, and the `-wal` can't be emptied past it. A write inside a read waits for the writer: where that
@@ -203,45 +265,15 @@ impl Store {
         let later = Later::default();
         let (value, changed) = {
             let lent = self.writer.take(self.wait)?;
-            let db: &Connection = &lent.db;
-            db.execute_batch("BEGIN IMMEDIATE")
-                .map_err(StoreError::from)?;
-            let _unsaved = Unsaved { db, later: &later };
-            self.still_beside()?;
-            self.still_the_key(db)?;
-            let before = db.total_changes();
-            let write = Write {
-                read: Read {
-                    db,
-                    keys: &self.keys,
-                },
-                folder: &self.folder,
-                later: &later,
+            let still = || self.still_beside();
+            let may = |write: &Write<'_>| {
+                self.still_the_key(write.read.db)?;
+                may(write)
             };
-            may(&write)?;
-            let value = f(&write)?;
-            write.moved_folders_have_no_row()?;
-            self.still_beside()?;
-            db.execute_batch("COMMIT").map_err(StoreError::from)?;
-            let asides = later.asides.take();
-            // saved: each folder goes while this thread still has the writer
-            for (_, aside) in asides {
-                aside.committed();
-            }
-            (value, db.total_changes() != before)
+            transaction(&lent.db, &self.keys, &self.folder, &later, still, may, f)?
         };
         // the writer is free again: what runs now may write
-        let mut hook_failed = false;
-        for hook in later.hooks.take() {
-            // what was written is saved whatever a closure does: the others still run, and the caller is told. Nothing
-            // of the panic goes on
-            hook_failed |= catch_unwind(AssertUnwindSafe(hook)).is_err();
-        }
-        Ok(Saved {
-            value,
-            changed,
-            hook_failed,
-        })
+        Ok(later.saved(value, changed))
     }
 
     /// The sweep of a start (`profiles.sweep`), in a transaction of its own

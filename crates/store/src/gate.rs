@@ -22,6 +22,7 @@ use crate::error::{Refusal, StoreError};
 use crate::lock::{self, Found, Lock};
 use crate::open::quiet;
 use crate::profiles;
+use crate::restore::journal::{Journal, NOTE};
 use crate::schema::{self, VERSION, Version};
 
 /// What a sealed file starts with: whole, or as a stream
@@ -29,17 +30,7 @@ const SEALED_FILE: [&[u8; 4]; 2] = [seal::MAGIC, stream::MAGIC];
 /// What an SQLite database starts with
 const SQLITE: &[u8; 16] = b"SQLite format 3\0";
 
-const NOTE: &str = "restore-under-way.json";
 const DATABASE: &str = "sanguity.db";
-/// The names a restore notes that it moves (`backup.REPLACES`)
-const REPLACES: &[&str] = &[
-    "sanguity.db",
-    "sanguity.db-wal",
-    "sanguity.db-shm",
-    "profiles",
-    "build",
-    "languages",
-];
 /// Bytes read at most of a restore's note, of the ready row, of the pepper, of the sealed value the key is tried on and
 /// of the marks a phone keeps: each is a few hundred
 pub(crate) const MOST: i64 = 1 << 16;
@@ -373,6 +364,14 @@ fn read_folder(folder: &Path, keys: Option<&Keyring>, door: Door) -> Result<Judg
         return Err(Refusal::Missing(missing));
     }
     never_made(folder, profiles::given(&db).map_err(unread)?)?;
+    disconnected(&db)?;
+    key(&db, folder, keys)?;
+    pepper_there(&db)?;
+    passed(settled)
+}
+
+/// Refused while a connected source is in use: such an install stays on 0.4.2
+pub(crate) fn disconnected(db: &Connection) -> Result<(), Refusal> {
     let connected: i64 = db
         .query_row(
             "SELECT COUNT(*) FROM connections NOT INDEXED WHERE state IS NOT 'disconnected'",
@@ -383,9 +382,7 @@ fn read_folder(folder: &Path, keys: Option<&Keyring>, door: Door) -> Result<Judg
     if connected > 0 {
         return Err(Refusal::ConnectedSources(connected.unsigned_abs()));
     }
-    key(&db, folder, keys)?;
-    pepper_there(&db)?;
-    passed(settled)
+    Ok(())
 }
 
 /// Where there is no database: refused while a `-wal` or a `-journal` holds anything, or is not a plain file. SQLite
@@ -484,56 +481,19 @@ pub(crate) fn note(folder: &Path) -> Result<bool, Refusal> {
         .take(MOST.unsigned_abs())
         .read_to_string(&mut text)
         .is_err()
-        || !says_done(&text)
+        || !Journal::parse(&text).is_some_and(|note| note.done())
     {
         return Err(Refusal::RestoreUnderWay);
     }
     Ok(true)
 }
 
-fn parse(text: &str) -> Option<Value> {
+pub(crate) fn parse(text: &str) -> Option<Value> {
     let options = Options {
         max_depth: 16,
         keep_decimals: false,
     };
     json::read(text, &options).ok().map(|read| read.value)
-}
-
-fn says_done(text: &str) -> bool {
-    let Some(Value::Object(note)) = parse(text) else {
-        return false;
-    };
-    let moved = |key| match note.get(key) {
-        Some(Value::Array(names)) => names
-            .iter()
-            .all(|name| matches!(name, Value::Str(name) if REPLACES.contains(&name.as_str()))),
-        _ => false,
-    };
-    matches!(note.get("done"), Some(Value::Bool(true)))
-        && matches!(note.get("aside"), Some(Value::Str(aside)) if set_aside(aside))
-        && moved("existed")
-        && moved("moved")
-}
-
-/// The name a restore gives the folder it moves today's data to (`backup.REPLACED`)
-fn set_aside(name: &str) -> bool {
-    let Some(mut rest) = name
-        .strip_prefix("before-restore-")
-        .or_else(|| name.strip_prefix("watch-restored-"))
-    else {
-        return false;
-    };
-    while let Some(shorter) = rest.strip_suffix("-1") {
-        rest = shorter;
-    }
-    rest.len() == 15
-        && rest.bytes().enumerate().all(|(at, b)| {
-            if at == 8 {
-                b == b'-'
-            } else {
-                b.is_ascii_digit()
-            }
-        })
 }
 
 /// The row of `ready.py`, taken by its rule
@@ -681,7 +641,7 @@ pub(crate) fn key(db: &Connection, folder: &Path, keys: Option<&Keyring>) -> Res
 
 /// `atrest.load_pepper`: refused where there is no pepper and a password or a recovery code is hashed with one. A new
 /// one would lock their owners out
-fn pepper_there(db: &Connection) -> Result<(), Refusal> {
+pub(crate) fn pepper_there(db: &Connection) -> Result<(), Refusal> {
     let lost: bool = db
         .query_row(
             "SELECT NOT EXISTS(SELECT 1 FROM meta NOT INDEXED WHERE k = 'pepper' AND v IS NOT NULL) \

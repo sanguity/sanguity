@@ -141,6 +141,11 @@ impl Found {
         (self.0.st_dev, self.0.st_ino) == (other.0.st_dev, other.0.st_ino)
     }
 
+    /// Whether the two are on one file system
+    pub(crate) fn beside(&self, other: &Found) -> bool {
+        self.0.st_dev == other.0.st_dev
+    }
+
     pub(crate) fn is_file(&self) -> bool {
         FileType::from_raw_mode(self.0.st_mode) == FileType::RegularFile
     }
@@ -229,16 +234,22 @@ impl Held {
         Ok(File::from(file))
     }
 
-    /// Makes a file that isn't there, mode 600, open to write and read, and the folders to it, mode 700
-    pub(crate) fn new_file(&self, below: &str) -> Result<File, StoreError> {
-        let (folders, name) = below.rsplit_once('/').unwrap_or(("", below));
+    /// The folder `below` this one, made with those on the way to it where they aren't there, mode 700
+    pub(crate) fn folder_made(&self, below: &str) -> io::Result<Held> {
         let mut at = self.folder("")?;
-        for part in folders.split('/').filter(|part| !part.is_empty()) {
+        for part in below.split('/').filter(|part| !part.is_empty()) {
             at = match at.step(OsStr::new(part)) {
                 Err(error) if error.kind() == ErrorKind::NotFound => at.new_folder(part)?,
                 found => found?,
             };
         }
+        Ok(at)
+    }
+
+    /// Makes a file that isn't there, mode 600, open to write and read, and the folders to it, mode 700
+    pub(crate) fn new_file(&self, below: &str) -> Result<File, StoreError> {
+        let (folders, name) = below.rsplit_once('/').unwrap_or(("", below));
+        let at = self.folder_made(folders)?;
         let flags =
             OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
         let mode = Mode::RUSR | Mode::WUSR;
@@ -398,6 +409,105 @@ impl Held {
         Ok(rustix::fs::fchmod(&self.0, Mode::RWXU)?)
     }
 
+    /// Whether there is anything of that name, a link too
+    pub(crate) fn has(&self, below: &str) -> io::Result<bool> {
+        match self.found(below) {
+            Ok(_) => Ok(true),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Removes what has that name, a folder with all in it; done where there is nothing
+    pub(crate) fn clear(&self, name: &str) -> Result<(), StoreError> {
+        match self.found(name) {
+            Ok(found) if found.is_folder() => self.remove_folder(name),
+            Ok(_) => self.remove(name),
+            Err(error) => gone(Err(error)),
+        }
+    }
+
+    /// Removes a folder of this folder's that holds nothing, and fails on any other
+    pub(crate) fn remove_empty(&self, name: &str) -> io::Result<()> {
+        Ok(rustix::fs::unlinkat(&self.0, name, AtFlags::REMOVEDIR)?)
+    }
+
+    /// Whether there is no file, link or anything else but folders in the folder, however deep
+    pub(crate) fn bare(&self) -> io::Result<bool> {
+        for (name, kind) in self.entries()? {
+            if kind != Entry::Folder || !self.step(&name)?.bare()? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    /// Copies a folder of this folder's, with all in it, to a new name in `to`, each file on disk: modes and times are
+    /// kept, and a link is copied as a link
+    pub(crate) fn copy_into(&self, name: &str, to: &Held, as_name: &str) -> Result<(), StoreError> {
+        let (name, as_name) = (OsStr::new(name), OsStr::new(as_name));
+        self.copy_to(name, to, as_name, REMOVED_DEEPEST)
+    }
+
+    fn copy_to(
+        &self,
+        name: &OsStr,
+        to: &Held,
+        as_name: &OsStr,
+        deeper: u32,
+    ) -> Result<(), StoreError> {
+        let io = io::Error::from;
+        let stat = rustix::fs::statat(&self.0, name, AtFlags::SYMLINK_NOFOLLOW).map_err(io)?;
+        let mode = Mode::from_raw_mode(stat.st_mode);
+        match FileType::from_raw_mode(stat.st_mode) {
+            FileType::Directory => {
+                let deeper = deeper
+                    .checked_sub(1)
+                    .ok_or(StoreError::Io(ErrorKind::Other))?;
+                let from = self.step(name)?;
+                rustix::fs::mkdirat(&to.0, as_name, Mode::RWXU).map_err(io)?;
+                let into = to.step(as_name)?;
+                for (name, _) in from.entries()? {
+                    from.copy_to(&name, &into, &name, deeper)?;
+                }
+                rustix::fs::fchmod(&into.0, mode).map_err(io)?;
+                let time = File::from(from.0).metadata()?.modified()?;
+                let into = File::from(into.0);
+                into.set_modified(time)?;
+                into.sync_all()?;
+            }
+            FileType::RegularFile => {
+                let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+                let from = rustix::fs::openat(&self.0, name, flags, Mode::empty()).map_err(io)?;
+                let mut from = File::from(from);
+                let flags = OFlags::WRONLY
+                    | OFlags::CREATE
+                    | OFlags::EXCL
+                    | OFlags::NOFOLLOW
+                    | OFlags::CLOEXEC;
+                let owners = Mode::RUSR | Mode::WUSR;
+                let into = rustix::fs::openat(&to.0, as_name, flags, owners).map_err(io)?;
+                let mut into = File::from(into);
+                io::copy(&mut from, &mut into)?;
+                rustix::fs::fchmod(&into, mode).map_err(io)?;
+                into.set_modified(from.metadata()?.modified()?)?;
+                into.sync_all()?;
+            }
+            FileType::Symlink => {
+                let leads = rustix::fs::readlinkat(&self.0, name, Vec::new()).map_err(io)?;
+                rustix::fs::symlinkat(leads.as_c_str(), &to.0, as_name).map_err(io)?;
+            }
+            _ => return Err(StoreError::Io(ErrorKind::Unsupported)),
+        }
+        Ok(())
+    }
+
+    /// The bytes that can still be written on the folder's file system, where the system tells it
+    pub(crate) fn room(&self) -> Option<u64> {
+        let told = rustix::fs::fstatvfs(&self.0).ok()?;
+        told.f_bavail.checked_mul(told.f_frsize)
+    }
+
     /// Everything in the folder on its way to the disk: each file, then each folder's record of its names. An error for
     /// what is neither a file nor a folder, and where one can't be. On Apple's systems the drive may still have it in
     /// its cache, which the `sync_all` of a file written after this empties: asked for each file, it would take long.
@@ -501,13 +611,18 @@ impl<'a> Work<'a> {
 
     /// Whether the path to `name` leads to the file that is open, the one below the folder
     pub(crate) fn has(&self, name: &str, file: &File) -> bool {
-        let Ok(open) = found_in(file) else {
-            return false;
-        };
-        let below = self.held.found(name);
-        below.is_ok_and(|below| below.same(&open))
-            && found_at(&self.path(name)).is_some_and(|found| found.same(&open))
+        leads_to(&self.held, name, &self.path(name), file)
     }
+}
+
+/// Whether `path` leads to the file that is open, and so does `name` below the folder held
+pub(crate) fn leads_to(held: &Held, name: &str, path: &Path, file: &File) -> bool {
+    let Ok(open) = found_in(file) else {
+        return false;
+    };
+    let below = held.found(name);
+    below.is_ok_and(|below| below.same(&open))
+        && found_at(path).is_some_and(|found| found.same(&open))
 }
 
 impl Drop for Work<'_> {
@@ -564,6 +679,12 @@ pub fn make_folders(path: &Path) -> Result<(), StoreError> {
 /// What `path` holds on disk. It opens and closes the file: never call it for a database a connection has
 pub(crate) fn sync(path: &Path) -> io::Result<()> {
     File::open(path)?.sync_all()
+}
+
+/// Everything any program has written on its way to the disk: what a restore wrote, before anything says it is there
+pub(crate) fn everything_on_disk() {
+    rustix::fs::sync();
+    reached("on_disk");
 }
 
 /// The folder's record of a new name in it on disk too. As in Python, a folder that can't be opened or synced is no

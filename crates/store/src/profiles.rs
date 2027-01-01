@@ -41,6 +41,14 @@ pub(crate) fn is_a_profiles(name: &str) -> bool {
     id_of(name.strip_prefix(DELETING).unwrap_or(name)).is_some()
 }
 
+/// Whether a folder of this name in `profiles/` is one the database never made, `given` being the highest profile id it
+/// has given out, as [`unknown_folders`] counts them
+pub(crate) fn never_made(name: &str, given: i64) -> bool {
+    let digits = name.strip_prefix(DELETING).unwrap_or(name);
+    let numbered = !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit());
+    numbered && id_of(digits).is_none_or(|id| id > given)
+}
+
 /// The folders of `profiles/` named `<digits>` or `.deleting-<digits>`: never a link, nor anything else there
 fn numbered(data: &Path) -> Result<Vec<Numbered>, StoreError> {
     let entries = match fs::read_dir(data.join("profiles")) {

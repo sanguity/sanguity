@@ -54,9 +54,9 @@ const ROUNDS: u32 = 3;
 /// What is counted where some were gone each time
 const FILES_MOVED: &str = "files moved meanwhile";
 
-const PEPPER: &str = "pepper";
+pub(crate) const PEPPER: &str = "pepper";
 /// The sealed marks of `meta` but the pepper, in the order of `seal_everything`
-const MARKS: [&str; 10] = [
+pub(crate) const MARKS: [&str; 10] = [
     "oidc.secret",
     "notify.token",
     "notify.token_env",

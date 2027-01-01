@@ -16,7 +16,6 @@ use crate::files::Name;
 use crate::gate;
 use crate::phone::mend::{LOST, faults};
 use crate::phone::{FOLDER, PATH, PERSON, is_own, is_short, noted, parsed, placed};
-use crate::profiles::given;
 use crate::schema::{self, Strictness, VERSION};
 use crate::sealed::{Place, Sealed, open_text};
 use crate::tx::Read;
@@ -47,6 +46,8 @@ pub enum Unsound {
         table: &'static str,
         column: &'static str,
     },
+    /// So many rows name something by a number that was never given out: the next one made would find them as its own
+    NeverGiven(u64),
     /// A row names a file outside the folder it belongs in, or in a way that can't be read
     File {
         table: &'static str,
@@ -134,9 +135,10 @@ pub(super) fn holds(read: &Read<'_>) -> Result<(), Unsound> {
     kinds(read.db)?;
     marks(read.db)?;
     numbers(read)?;
-    if let Some(table) = beyond_given(read.db)? {
-        let column = "profile_id";
-        return Err(Unsound::Kind { table, column });
+    // asked once the counts are known to be numbers
+    let unknown = schema::never_given(read.db)?;
+    if unknown > 0 {
+        return Err(Unsound::NeverGiven(unknown));
     }
     files(read)?;
     person(read)?;
@@ -191,27 +193,6 @@ pub(super) fn can_be_written(database: impl std::io::Read) -> Result<bool, Store
     database.take(20).read_to_end(&mut header)?;
     let versions = header.get(18..20);
     Ok(versions.is_some_and(|both| both.iter().all(|version| matches!(version, 1 | 2))))
-}
-
-/// The first table with a row of a profile whose number was never given out: the next one made would find it as its own.
-/// The rows of one that is gone may stay, as its number is given to no other. Asked once the counts are known to be
-/// numbers
-pub(super) fn beyond_given(db: &Connection) -> Result<Option<&'static str>, StoreError> {
-    let given = given(db)?;
-    for (table, columns) in schema::tables()? {
-        if !columns.iter().any(|column| column == "profile_id") {
-            continue;
-        }
-        let sql = format!("SELECT 1 FROM \"{table}\" NOT INDEXED WHERE profile_id > ?1 LIMIT 1");
-        if db
-            .query_row(&sql, [given], |_| Ok(()))
-            .optional()?
-            .is_some()
-        {
-            return Ok(Some(table));
-        }
-    }
-    Ok(None)
 }
 
 /// The marks that are read here or by a start on a phone

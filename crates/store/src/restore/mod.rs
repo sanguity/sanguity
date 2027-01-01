@@ -1,6 +1,154 @@
-//! Restore, in steps that either program can take up again
+//! Restore, in steps that either program can take up again: a stop at any of them leaves today's data, or a note that
+//! this program and 0.4.2 both put it back from
+
+use std::fmt;
+
+use crate::backup::BackupError;
+use crate::backup::check::Problem;
+use crate::error::StoreError;
 
 pub mod access;
 pub mod journal;
 pub mod rollback;
 pub mod swap;
+
+/// Every step a restore, or the putting back of one, can be stopped at, by the names given to `files::reached`. A test
+/// stops a process at each
+#[cfg(test)]
+pub(crate) const STEPS: &[&str] = &[
+    // before anything of today's is touched
+    "prepare_aside",
+    "prepare_read",
+    "prepare_asked",
+    "prepare_ready",
+    // the backup's in the place of today's
+    "restore_begun",
+    "restore_noted",
+    "restore_locked",
+    "restore_moved",
+    "restore_move_noted",
+    "restore_looked",
+    "restore_copied",
+    "restore_copy_noted",
+    "restore_copy_named",
+    "restore_writing",
+    "restore_written",
+    "restore_files",
+    "restore_in_place",
+    "restore_open",
+    "restore_saved",
+    "restore_served",
+    "restore_handed",
+    "restore_done",
+    "restore_over",
+    // putting back
+    "back_begun",
+    "back_cleared",
+    "back_copied",
+    "back_named",
+    "back_set_aside",
+    "back_moved",
+    "back_receiver",
+    "back_swept",
+    "back_emptied",
+    "back_over",
+];
+
+/// Why a restore was refused or failed. It holds no path, record or text but a backup's `Shown` names
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RestoreError {
+    Backup(BackupError),
+    Store(StoreError),
+    /// Something is wrong with the backup, as a check says it. Nothing was changed
+    Wrong(Problem),
+    /// The data folder has a database, and what it keeps in a restore isn't merged yet. Nothing was changed
+    TodaysData,
+    /// These of today's are on a file system of their own, as a mounted folder is, and can't be moved. Nothing was changed
+    OwnFileSystem(Vec<&'static str>),
+    /// Going back from an update needs the database that has the update under way. Nothing was changed
+    NothingToGoBackFrom,
+    /// There is a note of a restore under way that can't be read as one: nothing says what to put back
+    Unreadable,
+    /// The folder today's data was moved to is not there any more, or not with the database or the profiles in it that
+    /// were moved. These were moved there and are nowhere to be found, by their names in the data folder
+    AsideGone(Vec<&'static str>),
+    /// These are in the data folder and in the folder beside, and neither is known to be whole. Neither was touched
+    Split(Vec<&'static str>),
+    /// 0.4.2 was handing the watch receiver its data: the receiver's folder is needed to take it back
+    /// ([`journal::put_back_with`])
+    Staged,
+    /// The restore failed for this, and today's data couldn't all be put back: the note is still there, and
+    /// [`journal::put_back`] goes on once what is wrong is put right
+    NotPutBack(Box<RestoreError>),
+    /// The restore failed for this, and today's data was put back but for these, which are nowhere to be found any more
+    PutBackWithout(Box<RestoreError>, Vec<&'static str>),
+    /// The backup's data is in place, and this kept the restore from being finished: the note is still there, and
+    /// [`journal::put_back`] goes back
+    NotFinished(Box<RestoreError>),
+}
+
+impl RestoreError {
+    /// Whether it failed for want of room
+    pub fn is_full(&self) -> bool {
+        match self {
+            Self::Backup(error) => error.is_full(),
+            Self::Store(error) => error.is_full(),
+            Self::NotPutBack(error) | Self::NotFinished(error) | Self::PutBackWithout(error, _) => {
+                error.is_full()
+            }
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Display for RestoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let said = match self {
+            Self::Backup(error) => return error.fmt(f),
+            Self::Store(error) => return error.fmt(f),
+            Self::Wrong(_) => "something is wrong with the backup",
+            Self::TodaysData => "the data folder has a database",
+            Self::OwnFileSystem(_) => "a folder in the data folder is on a file system of its own",
+            Self::NothingToGoBackFrom => "there is no update to go back from",
+            Self::NotPutBack(_) => "the restore failed, and today's data isn't all back",
+            Self::NotFinished(_) => "the backup is in place, and the restore isn't finished",
+            Self::Unreadable => "the note of a restore under way can't be read",
+            Self::AsideGone(_) => {
+                "the folder today's data was moved to, or a part of it, is not there"
+            }
+            Self::PutBackWithout(..) => {
+                "the restore failed, and today's data is back but for a part that is not there"
+            }
+            Self::Split(_) => "a part of today's data may be in two places",
+            Self::Staged => "the receiver's folder is needed to put this restore back",
+        };
+        f.write_str(said)
+    }
+}
+
+impl std::error::Error for RestoreError {}
+
+impl From<BackupError> for RestoreError {
+    fn from(error: BackupError) -> Self {
+        match error {
+            BackupError::Store(error) => Self::Store(error),
+            error => Self::Backup(error),
+        }
+    }
+}
+
+impl From<StoreError> for RestoreError {
+    fn from(error: StoreError) -> Self {
+        Self::Store(error)
+    }
+}
+
+impl From<std::io::Error> for RestoreError {
+    fn from(error: std::io::Error) -> Self {
+        Self::Store(error.into())
+    }
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/restore_kit.rs"]
+mod kit;
