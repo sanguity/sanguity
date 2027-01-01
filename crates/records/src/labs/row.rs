@@ -65,6 +65,7 @@ pub(crate) fn heap(r: &LabResult) -> usize {
             usize::saturating_add,
         )
 }
+
 /// A row's cells by field, each trimmed, "" for none
 #[derive(Clone, Copy, Default)]
 pub struct RowIn<'a> {

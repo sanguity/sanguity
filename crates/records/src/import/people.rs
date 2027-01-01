@@ -7,7 +7,7 @@ use std::fmt;
 use pycompat::date::Date;
 use pycompat::text::{casefold, combining, decimal, first, is_word, join_words, nfkd, strip};
 
-/// People kept of one upload, and said before "and more"
+/// People said of one upload before "and more"; one more than these is kept, so that there are more can be said
 pub const MOST: usize = 10;
 /// Characters of a name
 pub const NAME_MAX: usize = 200;

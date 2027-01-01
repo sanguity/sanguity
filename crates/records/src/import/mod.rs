@@ -505,6 +505,7 @@ pub struct Importer {
     /// Why an upload no importer recognises can't be read, where the files are its kind
     pub refusal: Option<Refuses>,
     /// Whether the upload holds an export of its own, which wins a tie
+    /// (0.4.2 answers with the export's files: for the one importer that has this they are what `reads` gives)
     pub own: Option<Own>,
     pub exports: Option<Exporting>,
     pub flags: Flags,

@@ -306,6 +306,12 @@ impl Refusal {
     /// The most bytes [`Refusal::said`] and its caller's few words before it take, where the sentence lists a header
     /// row; 0 for the rest, which are short
     pub(crate) fn said_most(&self, e: Edition) -> usize {
+        if let Refusal::Followed { first, after } = self {
+            return first
+                .said_most(e)
+                .saturating_add(after.len())
+                .saturating_add(1);
+        }
         if let Refusal::EveryFile(each) = self {
             return each.iter().fold(0, |most, one| {
                 most.saturating_add(one.said_most(e)).saturating_add(1)
@@ -347,6 +353,11 @@ impl Refusal {
                     refusal.say(e, out);
                     between = " ";
                 }
+            }
+            Refusal::Followed { first, after } => {
+                first.say(e, out);
+                out.push(' ');
+                out.push_str(after);
             }
             short => out.push_str(&short.short(e)),
         }

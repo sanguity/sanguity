@@ -265,7 +265,10 @@ impl Budget {
 
     /// `bytes` of that estimate for one file that is held to [`Limits::json_estimate`] by itself, outside the upload's
     /// count
-    pub fn estimate_alone(&self, _bytes: u64) -> Result<(), OverEstimate> {
+    pub fn estimate_alone(&self, bytes: u64) -> Result<(), OverEstimate> {
+        if bytes > self.limits.json_estimate {
+            return Err(OverEstimate);
+        }
         Ok(())
     }
 
