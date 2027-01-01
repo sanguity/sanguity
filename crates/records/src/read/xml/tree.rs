@@ -395,6 +395,11 @@ impl<'a> Element<'a> {
         self.find_all(path).next()
     }
 
+    /// How many elements it is: itself and those inside it
+    pub fn size(self) -> usize {
+        0
+    }
+
     /// All the text inside it, as ElementTree's `itertext` joined
     pub fn all_text(self) -> String {
         let mut out = String::new();

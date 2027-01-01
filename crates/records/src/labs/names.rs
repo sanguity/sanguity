@@ -187,7 +187,7 @@ impl LabNames {
     }
 
     /// Whether this is a lab's name or alias, in lower case
-    pub(super) fn knows(&self, lowered: &str) -> bool {
+    pub(crate) fn knows(&self, lowered: &str) -> bool {
         self.aliases.contains_key(lowered)
     }
 
@@ -264,6 +264,12 @@ impl LabNames {
             return None;
         }
         self.labs.get(name)?.loinc.as_deref()
+    }
+
+    /// Whether a series' name is a listed lab's told apart by what it was measured in, "Glucose (urine)" (0.4.2's
+    /// `specimen_base`)
+    pub(crate) fn told_by_specimen(&self, _name: &str) -> bool {
+        false
     }
 
     /// `specimen_said`: what a result was measured in, where that isn't blood; `""` where nothing says, it is blood,

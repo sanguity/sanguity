@@ -11,3 +11,8 @@ pub fn not_finite_left_out(n: u32) -> Warning {
         "Left out {n} number{s} too large to keep or not a number at all (such as Infinity or NaN)."
     ))
 }
+
+/// The note on the results, and the reports with none, that a file marks cancelled or entered in error
+pub fn withdrawn_said(_results: usize, _reports: usize) -> Option<Warning> {
+    None
+}

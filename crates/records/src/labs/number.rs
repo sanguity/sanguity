@@ -1,6 +1,7 @@
 //! A value's number and comparator, as 0.4.2 reads them (`server/importers/common.py` and `csv_labs.py`). The scanners
 //! are written by hand, as a cell may be 131,072 characters long, and each goes over a text a fixed number of times.
 
+use pycompat::json::{Int, Value};
 use std::fmt;
 
 use pycompat::number::parse_float;
@@ -58,6 +59,15 @@ pub enum Comparator {
     AtMost,
     Above,
     AtLeast,
+}
+
+/// A whole number as Python holds it: an int of any length
+pub(crate) fn whole(x: f64) -> Value {
+    let digits = format!("{x:.0}");
+    match digits.parse() {
+        Ok(small) => Value::Int(Int::Small(small)),
+        Err(_) => Value::Int(Int::Big(digits.into())),
+    }
 }
 
 /// A value taken apart: what stands before its number, the number, and what follows

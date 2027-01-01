@@ -14,7 +14,7 @@ use pycompat::json::{Int, Object, Value};
 use pycompat::text::{first, join_words, lower, strip};
 
 use super::names::LabNames;
-use super::number::Number;
+use super::number::{Number, whole};
 use super::row::{LabResult, block, heap};
 use crate::import::kinds::is_time;
 use crate::import::limits::{DAY_BYTES, SERIES_BYTES};
@@ -122,11 +122,7 @@ fn number(x: Number) -> Value {
     if !x.whole {
         return Value::Float(x.value);
     }
-    let digits = format!("{:.0}", x.value);
-    match digits.parse() {
-        Ok(small) => Value::Int(Int::Small(small)),
-        Err(_) => Value::Int(Int::Big(digits.into())),
-    }
+    whole(x.value)
 }
 
 fn count(n: usize) -> Value {

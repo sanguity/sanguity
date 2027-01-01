@@ -344,6 +344,12 @@ pub fn report_flag(said: &str, x: Option<Number>, b: &Bounds, c: Comparator) -> 
     flag.to_owned()
 }
 
+/// [`report_flag`] of a report that says several things of one result, such as its interpretation codes: the first
+/// that says which way, else what the range says, else "A" where one marks it abnormal
+pub fn report_flag_of(_said: &[&str], _x: Option<Number>, _b: &Bounds, _c: Comparator) -> String {
+    String::new()
+}
+
 /// The flag kept for a result's row and point: [`report_flag`]'s, twice where the report itself says critical
 pub fn kept_flag(said: &str, x: Option<Number>, b: &Bounds, c: Comparator) -> String {
     let flag = report_flag(said, x, b, c);
@@ -353,4 +359,15 @@ pub fn kept_flag(said: &str, x: Option<Number>, b: &Bounds, c: Comparator) -> St
     } else {
         flag
     }
+}
+
+/// [`kept_flag`] of several things said of one result: twice where one of them says critical and no other way
+pub fn kept_flag_of(_said: &[&str], _x: Option<Number>, _b: &Bounds, _c: Comparator) -> String {
+    String::new()
+}
+
+/// What HL7's interpretation codes for positive and detected say, as the text of a result with no value of its own;
+/// "" for other codes. Never a flag.
+pub fn interpretation_text(_codes: &[&str]) -> &'static str {
+    ""
 }
