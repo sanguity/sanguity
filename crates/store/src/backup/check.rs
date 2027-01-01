@@ -19,11 +19,13 @@ use crate::backup::manifest;
 use crate::backup::names::{CHECKING, DATABASE, MANIFEST, WATCH, is_slot};
 use crate::backup::read::{Checked, hashed, walk, whole};
 use crate::backup::{BackupError, Lacks, Shortfall, Shown};
-use crate::error::StoreError;
+use crate::error::{Refusal, StoreError};
 use crate::files::{self, Folder, Held, Work, reached};
 use crate::gate;
 use crate::lock::{self, Holder};
 use crate::open::{self, Theirs};
+use crate::restore::RestoreError;
+use crate::restore::swap::{Keys, no_start};
 use crate::schema::VERSION;
 
 /// A kind of name in the database that is never made so
@@ -54,6 +56,15 @@ pub enum Problem {
     DatabaseUnreadable,
     /// The database was asked for longer than it is given
     DatabaseTooSlow,
+    /// SQLite would only read the database, by what its first page says: no start gets past its first write
+    DatabaseReadOnly,
+    /// This many rows are of something the database never gave the number of, as a profile, an account or an import: the
+    /// next one added would have them
+    NeverGiven(u64),
+    /// This many documents have a path that isn't sealed, or that is in another profile's folder
+    DocumentPaths(u64),
+    /// No start would take the data folder with this database
+    NoStart(Refusal),
     /// The database isn't the version the manifest says
     WrongVersion,
     /// The database has this many things Sanguity never makes
@@ -119,8 +130,8 @@ pub struct Uncounted {
 }
 
 /// What keeps a receiver's database from being counted
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Trouble {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Trouble {
     Wrong(Problem),
     Uncounted(Why),
 }
@@ -323,7 +334,7 @@ fn differing<'a>(
 }
 
 /// Whether SQLite finds nothing wrong in the database
-fn intact(db: &Connection) -> Result<bool, StoreError> {
+pub(crate) fn intact(db: &Connection) -> Result<bool, StoreError> {
     let said: String = db.query_row("PRAGMA integrity_check(1)", [], |row| row.get(0))?;
     Ok(said == "ok")
 }
@@ -358,6 +369,9 @@ fn database(
     }
     // the schema is Sanguity's: what the rows hold may now be as long as it is
     open::raise_length(&db).map_err(unreadable)?;
+    if !open::writable(&db).map_err(unreadable)? {
+        return Err(Problem::DatabaseReadOnly);
+    }
     if !intact(&db).map_err(unreadable)? {
         return Err(Problem::DatabaseDamaged);
     }
@@ -417,12 +431,35 @@ fn database(
             .problems
             .push(Problem::Lacks(manifest::lacks(&missing)));
     }
+    if report.problems.is_empty() {
+        no_restore(&db, checked, folder)?;
+    }
     Ok(())
+}
+
+/// What else a restore of the backup would refuse, asked as it does: a check passes none that is then refused. `db` is a
+/// copy that is thrown away, and is written to
+fn no_restore(db: &Connection, checked: &Checked<'_>, folder: &Folder) -> Result<(), Problem> {
+    let mut keys = Keys::new(checked.keys);
+    no_start(db, checked, folder, &mut keys).map_err(|error| match error {
+        RestoreError::Wrong(problem) => problem,
+        RestoreError::Store(StoreError::Refused(refusal)) => Problem::NoStart(refusal),
+        RestoreError::Store(StoreError::TookTooLong) => Problem::DatabaseTooSlow,
+        _ => Problem::DatabaseUnreadable,
+    })?;
+    open::let_write(db)
+        .and_then(|()| crate::schema::made_again(db))
+        .map(drop)
+        .map_err(|error| match error {
+            StoreError::TookTooLong => Problem::DatabaseTooSlow,
+            StoreError::Constraint => Problem::DatabaseDamaged,
+            _ => Problem::DatabaseUnreadable,
+        })
 }
 
 /// The slot a name under `watch/` belongs to (empty for the receiver's own), and whether it is its database or one of
 /// its archived uploads
-fn watch_file(name: &str) -> Option<(&str, bool)> {
+pub(crate) fn watch_file(name: &str) -> Option<(&str, bool)> {
     let below = name.strip_prefix(WATCH)?.strip_prefix('/')?;
     let (slot, rest) = match below.strip_prefix("profiles/") {
         Some(of) => of.split_once('/')?,
@@ -687,7 +724,7 @@ fn looked(checked: &Checked<'_>, folder: &Folder, report: &mut Report) -> Result
 }
 
 /// What the manifest says the backup was made without, by slot
-fn short(manifest: &Object) -> BTreeMap<String, Shortfall> {
+pub(crate) fn short(manifest: &Object) -> BTreeMap<String, Shortfall> {
     let Some(Value::Object(slots)) = manifest.get("watch_left_out") else {
         return BTreeMap::new();
     };

@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -357,6 +358,15 @@ pub(crate) enum Kind {
 /// A document's path as a name in the archive, or none: outside the data folders given (the person's own export
 /// files, which a backup doesn't take)
 fn in_data(path: &str, data: &[PathBuf]) -> Option<String> {
+    let plain = plain(path);
+    let below = data.iter().find_map(|data| plain.strip_prefix(data).ok())?;
+    let below = below.to_str()?;
+    let top = below.split('/').next()?;
+    CONTENTS.contains(&top).then(|| below.to_owned())
+}
+
+/// A path without its `.` and `..`
+fn plain(path: &str) -> PathBuf {
     let mut plain = PathBuf::new();
     for part in Path::new(path).components() {
         match part {
@@ -367,10 +377,7 @@ fn in_data(path: &str, data: &[PathBuf]) -> Option<String> {
             other => plain.push(other),
         }
     }
-    let below = data.iter().find_map(|data| plain.strip_prefix(data).ok())?;
-    let below = below.to_str()?;
-    let top = below.split('/').next()?;
-    CONTENTS.contains(&top).then(|| below.to_owned())
+    plain
 }
 
 /// The names in the archive of the files a database's rows name (`backup.named_files`) and `have` says are lacking:
@@ -382,9 +389,7 @@ pub(crate) fn named_files(
     folder: &Folder,
     have: &dyn Fn(&str) -> bool,
 ) -> Result<BTreeMap<String, Kind>, StoreError> {
-    // a document's path may have been saved with the data folder's links followed or not
-    let mut data = vec![folder.data().to_path_buf()];
-    data.extend(fs::canonicalize(folder.data()).ok());
+    let data = data_folders(folder);
     let mut found = BTreeMap::new();
     let sql = "SELECT profile_id, file FROM journal_photos NOT INDEXED";
     each_row(db, sql, |row| {
@@ -448,6 +453,56 @@ pub(crate) fn named_files(
         }
     })?;
     Ok(found)
+}
+
+/// How many documents have a path no start leaves: one that isn't sealed, or one in the data folder's `profiles/` that
+/// isn't in the folder of the document's own profile, by any letter case. Whoever serves a document serves the file its
+/// path says. One that these keys don't open is passed over, which a check says apart
+pub(crate) fn others_documents(
+    db: &Connection,
+    ring: &Keyring,
+    folder: &Folder,
+) -> Result<u64, StoreError> {
+    let data = data_folders(folder);
+    let mut found = 0u64;
+    each_row(
+        db,
+        "SELECT profile_id, path FROM documents NOT INDEXED",
+        |row| {
+            let good = match row {
+                [Cell::Integer(profile), Cell::Text(stored)] => match open_field(ring, stored) {
+                    Ok(path) => own_or_elsewhere(&path, *profile, &data),
+                    Err(VaultError::NotSealed) => false,
+                    Err(_) => true,
+                },
+                _ => false,
+            };
+            found = found.saturating_add(u64::from(!good));
+        },
+    )?;
+    Ok(found)
+}
+
+/// Whether a path is in this profile's own folder, or in no profile's of the data folders given
+fn own_or_elsewhere(path: &str, profile: i64, data: &[PathBuf]) -> bool {
+    let plain = plain(path);
+    data.iter().all(|data| {
+        let Ok(below) = plain.strip_prefix(data) else {
+            return true;
+        };
+        let mut parts = below.components().map(|part| part.as_os_str());
+        let of_a_profile = parts
+            .next()
+            .is_some_and(|top| top.eq_ignore_ascii_case("profiles"));
+        !of_a_profile || parts.next() == Some(OsStr::new(&profile.to_string()))
+    })
+}
+
+/// The data folder as a document's path may have it: with its links followed or not
+fn data_folders(folder: &Folder) -> Vec<PathBuf> {
+    let mut data = vec![folder.data().to_path_buf()];
+    data.extend(fs::canonicalize(folder.data()).ok());
+    data
 }
 
 /// How many of each kind `missing` holds

@@ -20,6 +20,7 @@ use vault::seal::open_field;
 use crate::backup::manifest::{FORMAT, hex, manifest_digest};
 use crate::backup::names::{CONTENTS, DATABASE, MANIFEST, SERVER, WATCH, is_slot, within};
 use crate::backup::{BackupError, Over, Shown};
+use crate::restore::journal::{HANDED, HANDED_NEW};
 use crate::schema::Strictness;
 
 /// The most a header of its own for one member is: its name, and what a writer says beside it
@@ -265,9 +266,19 @@ fn safe(name: &str) -> bool {
     }
     let folders = [WATCH, SERVER];
     within(name)
-        && name
-            .split_once('/')
-            .is_some_and(|(top, _)| CONTENTS.contains(&top) || folders.contains(&top))
+        && name.split_once('/').is_some_and(|(top, below)| {
+            CONTENTS.contains(&top)
+                || folders.contains(&top) && !(top == WATCH && says_whose(below))
+        })
+}
+
+/// Whether a name under `watch/` is, by any letter case, the one a restore leaves there last, by which the receiver takes
+/// its data, or that one's while it is written. 0.4.2 takes the receiver's databases and uploads into a backup, never this
+fn says_whose(below: &str) -> bool {
+    let top = below.split('/').next().unwrap_or_default();
+    // the one letter such a disk takes for an ASCII one that `lower` leaves
+    let top = pycompat::text::lower(top).replace('\u{17f}', "s");
+    [HANDED, HANDED_NEW].contains(&top.as_str())
 }
 
 /// A member's name as text, or that it isn't: a file's name on a disk need not be

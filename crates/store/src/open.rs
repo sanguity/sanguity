@@ -416,6 +416,81 @@ pub(crate) fn of_a_backup(path: &Path, time: Duration) -> Result<Connection, Sto
     Ok(db)
 }
 
+/// Whether SQLite would write to the database, by what its first page says. Writes nothing, and may be asked while `db`
+/// is set to only read; one opened from a read-only file, or as one, is never writable
+pub(crate) fn writable(db: &Connection) -> Result<bool, StoreError> {
+    // known once a page is read
+    db.query_row("SELECT COUNT(*) FROM sqlite_master", [], |_| Ok(()))?;
+    Ok(!db.is_readonly("main")?)
+}
+
+/// Lets a backup's database that has passed be written to. It keeps no journal, neither by its
+/// path nor in memory, where it would be as large as what is changed: a write that fails leaves the copy to be thrown away
+pub(crate) fn let_write(db: &Connection) -> Result<(), StoreError> {
+    db.pragma_update(None, "query_only", false)?;
+    let mode: String = db.query_row("PRAGMA journal_mode=OFF", [], |row| row.get(0))?;
+    if mode != "off" {
+        return Err(StoreError::Busy);
+    }
+    Ok(())
+}
+
+/// Closes a backup's database that was written to, as one file in the mode the app keeps it in: opened where it is put,
+/// it then makes no journal that a stop would leave for the database that was there before
+pub(crate) fn closed_whole(db: Connection) -> Result<(), StoreError> {
+    let mode: String = db.query_row("PRAGMA journal_mode=WAL", [], |row| row.get(0))?;
+    if mode != "wal" {
+        return Err(StoreError::Busy);
+    }
+    db.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, false)?;
+    db.close().map_err(|(_, error)| StoreError::from(error))
+}
+
+/// The one connection to a database a restore has put at `path`, a full path with no link in it
+pub(crate) fn restored(path: &Path, options: &Options) -> Result<Connection, StoreError> {
+    let db = connect(path, options)?;
+    set_up_first(&db)?;
+    Ok(db)
+}
+
+/// Waits until nobody is writing to the database at `path`, a full path with no link in it, that a restore is to move:
+/// a command beside the app then sees the restore's note before it writes again. The database and its `-wal` stay as
+/// they are. `Busy` where another writes for longer than `wait`. One that SQLite can't read has nobody writing to it
+pub(crate) fn wait_for_writers(path: &Path, wait: Duration) -> Result<(), StoreError> {
+    let mut wal = path.as_os_str().to_owned();
+    wal.push("-wal");
+    let has_wal = std::fs::symlink_metadata(&wal).is_ok();
+    let took = |alone: bool| -> Result<(), StoreError> {
+        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
+            | OpenFlags::SQLITE_OPEN_NOFOLLOW
+            | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+        let db = Connection::open_with_flags(path, flags)?;
+        // a `-wal` that was there is left as it is; one made here is empty, and goes
+        db.set_db_config(
+            DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
+            has_wal || !alone,
+        )?;
+        if alone {
+            // the index of the `-wal` is then kept in memory, and `-shm` neither read nor made
+            db.busy_timeout(Duration::ZERO)?;
+            db.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
+        } else {
+            db.busy_timeout(wait)?;
+        }
+        db.execute_batch("BEGIN IMMEDIATE; ROLLBACK")?;
+        Ok(())
+    };
+    let took = match took(true) {
+        // another has it open, and so its `-wal` and `-shm` are there
+        Err(StoreError::Busy) => took(false),
+        took => took,
+    };
+    match took {
+        Err(StoreError::Busy) => Err(StoreError::Busy),
+        _ => Ok(()),
+    }
+}
+
 /// The database that may be in use, at `path`, a full path with no link in it, to read it as any other reader does
 pub(crate) fn reading(path: &Path) -> Result<Connection, StoreError> {
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY

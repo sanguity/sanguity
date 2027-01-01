@@ -1,5 +1,6 @@
 //! The tables, the final text of 0.4.2's schema, and what a database lacks or has besides
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::OnceLock;
 
@@ -207,8 +208,30 @@ struct Object {
     name: String,
     /// None for an index SQLite makes itself, which has no statement
     layout: Option<Vec<u8>>,
+    /// The statement that makes it, as the schema has it
+    sql: Option<String>,
     /// A table's columns, in their order
     columns: Vec<String>,
+    /// A table's columns that hold the number of a row of a table whose numbers are never given twice
+    refers: Vec<Refer>,
+}
+
+/// Columns that hold a number of another table's row and don't say so in the schema, each with that table: an import's
+/// number stays there once the import was undone, as a mark, which a reference would clear. An import that came to have
+/// the number would be taken for the one undone, seen or reviewed
+const UNDECLARED: [(&str, &str, &str); 5] = [
+    ("csv_maps", "import_id", "imports"),
+    ("import_undos", "import_id", "imports"),
+    ("latest_seen", "import_id", "imports"),
+    ("news_seen", "import_id", "imports"),
+    ("unit_choices", "import_id", "imports"),
+];
+
+/// A column of `from` that holds the `id` of a row of `to`
+struct Refer {
+    from: String,
+    column: String,
+    to: String,
 }
 
 /// The objects of a new database, in the order they are made: read once from one made in memory
@@ -223,6 +246,8 @@ fn fresh() -> Result<&'static [Object], StoreError> {
     let mut rows = statement.query([])?;
     let mut objects = Vec::new();
     let mut columns = db.prepare("SELECT name FROM pragma_table_xinfo(?1) ORDER BY cid")?;
+    let mut refers =
+        db.prepare("SELECT \"from\", \"table\" FROM pragma_foreign_key_list(?1) ORDER BY id, seq")?;
     while let Some(row) = rows.next()? {
         let kind: String = row.get(0)?;
         let name: String = row.get(1)?;
@@ -234,12 +259,41 @@ fn fresh() -> Result<&'static [Object], StoreError> {
         } else {
             Vec::new()
         };
+        let mut refers: Vec<Refer> = refers
+            .query_map([&name], |column| {
+                Ok(Refer {
+                    from: name.clone(),
+                    column: column.get(0)?,
+                    to: column.get(1)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?;
+        let undeclared = UNDECLARED.iter().filter(|(from, ..)| *from == name);
+        refers.extend(undeclared.map(|(from, column, to)| Refer {
+            from: (*from).to_owned(),
+            column: (*column).to_owned(),
+            to: (*to).to_owned(),
+        }));
         objects.push(Object {
-            layout: sql.map(|sql| layout(sql.as_bytes())),
+            layout: sql.as_ref().map(|sql| layout(sql.as_bytes())),
+            sql,
             kind,
             name,
             columns,
+            refers,
         });
+    }
+    // the others' ids are made by chance
+    let counted: BTreeSet<String> = objects
+        .iter()
+        .filter(|object| {
+            let layout = object.layout.as_deref().unwrap_or_default();
+            layout.windows(13).any(|word| word == b"autoincrement")
+        })
+        .map(|object| object.name.clone())
+        .collect();
+    for object in &mut objects {
+        object.refers.retain(|refer| counted.contains(&refer.to));
     }
     Ok(FRESH.get_or_init(|| objects))
 }
@@ -257,6 +311,92 @@ pub(crate) fn tables() -> Result<impl Iterator<Item = (&'static str, &'static [S
     let ours = fresh()?.iter();
     let ours = ours.filter(|one| one.kind == "table" && !one.name.starts_with("sqlite_"));
     Ok(ours.map(|table| (table.name.as_str(), table.columns.as_slice())))
+}
+
+/// How many rows of the database name something by a number it never gave out, and that isn't there: a profile, an
+/// account, an import. The next one added would be given that number, and the rows with it. Rows of something that is gone
+/// are not among them: its number is at or under the count SQLite keeps. That count alone says what was given out, and
+/// one that is no whole number, or is there twice, counts as a row.
+///
+/// `db` has all of the schema's tables, with nothing changed in them. A server's and a phone's are asked alike
+pub(crate) fn never_given(db: &Connection) -> Result<u64, StoreError> {
+    let mut found = 0u64;
+    let mut given: BTreeMap<&str, i64> = BTreeMap::new();
+    let refers = || Ok::<_, StoreError>(fresh()?.iter().flat_map(|table| &table.refers));
+    for refer in refers()? {
+        if given.contains_key(refer.to.as_str()) {
+            continue;
+        }
+        let mut counts = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?1")?;
+        let mut counts = counts.query([&refer.to])?;
+        let mut count = None;
+        while let Some(row) = counts.next()? {
+            match row.get_ref(0)? {
+                ValueRef::Integer(seq) if count.is_none() => count = Some(seq),
+                _ => found = found.saturating_add(1),
+            }
+        }
+        given.insert(&refer.to, count.unwrap_or(0));
+    }
+    for refer in refers()? {
+        let Refer { from, column, to } = refer;
+        let sql = format!(
+            "SELECT COUNT(*) FROM \"{from}\" AS a NOT INDEXED WHERE a.\"{column}\" > ?1 \
+             AND NOT EXISTS (SELECT 1 FROM \"{to}\" AS b NOT INDEXED WHERE b.id = a.\"{column}\")"
+        );
+        let rows: i64 = db.query_row(&sql, [given.get(to.as_str())], |row| row.get(0))?;
+        found = found.saturating_add(rows.unsigned_abs());
+    }
+    Ok(found)
+}
+
+/// Raises the count of sessions given out to the highest that a line of the activity log names, as 0.4.2's schema step 39
+/// did: going back from an update brings an older database newer lines, so none is refused for them. A number that no
+/// count comes to is passed over, as nobody could sign in after it. For the last of what changes the counts of a
+/// database that is to be put in place
+pub(crate) fn raise_sessions(db: &Connection) -> Result<(), StoreError> {
+    let highest: Option<i64> = db.query_row(
+        "SELECT MAX(session_id) FROM activity NOT INDEXED \
+         WHERE typeof(session_id) = 'integer' AND session_id < 1 << 53",
+        [],
+        |row| row.get(0),
+    )?;
+    let Some(highest) = highest else {
+        return Ok(());
+    };
+    let counted = db.execute(
+        "UPDATE sqlite_sequence SET seq = MAX(seq, ?1) WHERE name = 'sessions'",
+        [highest],
+    )?;
+    if counted == 0 {
+        db.execute(
+            "INSERT INTO sqlite_sequence(name, seq) VALUES('sessions', ?1)",
+            [highest],
+        )?;
+    }
+    Ok(())
+}
+
+/// Makes the indexes and triggers of the schema that `db` lacks, and says which, in the schema's own order. `Constraint`
+/// where a table holds twice what such an index lets it hold once. What is there by those names is the schema's
+/// ([`foreign`])
+pub(crate) fn made_again(db: &Connection) -> Result<Vec<&'static str>, StoreError> {
+    let mut made = Vec::new();
+    for object in fresh()?.iter().filter(|object| object.kind != "table") {
+        let Some(sql) = &object.sql else {
+            continue;
+        };
+        let there: bool = db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = ?1 AND name = ?2)",
+            [&object.kind, &object.name],
+            |row| row.get(0),
+        )?;
+        if !there {
+            db.execute_batch(sql)?;
+            made.push(object.name.as_str());
+        }
+    }
+    Ok(made)
 }
 
 /// The first table or column of the schema that `db` lacks. Writes nothing

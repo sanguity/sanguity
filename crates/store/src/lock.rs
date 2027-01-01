@@ -60,7 +60,14 @@ pub(crate) fn claim(folder: &Path) -> Result<Claim, Refusal> {
 pub struct Lock {
     // in this order: the file is let go of before the claim
     _file: File,
-    _claim: Claim,
+    claim: Claim,
+}
+
+impl Lock {
+    /// Whether this is the lock of `folder`
+    pub(crate) fn is_of(&self, folder: &Path) -> bool {
+        fs::metadata(folder).is_ok_and(|found| self.claim.0 == (found.dev(), found.ino()))
+    }
 }
 
 impl fmt::Debug for Lock {
@@ -142,10 +149,7 @@ pub(crate) fn existing(folder: &Path, claim: Claim) -> Result<Found, Refusal> {
         return Ok(Found::NoFile(claim));
     };
     match ask(&file, &mut pause).map_err(|_| Refusal::CannotWrite)? {
-        None | Some(Holder::Nobody) => Ok(Found::Locked(Lock {
-            _file: file,
-            _claim: claim,
-        })),
+        None | Some(Holder::Nobody) => Ok(Found::Locked(Lock { _file: file, claim })),
         Some(Holder::Python) => Err(Refusal::PythonRunning),
         Some(Holder::Rust) => Err(Refusal::Running),
     }
