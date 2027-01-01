@@ -713,6 +713,7 @@ dependencies = [
  "libc",
  "proptest",
  "pycompat",
+ "rustix",
  "scrypt",
  "sha1",
  "sha2",
