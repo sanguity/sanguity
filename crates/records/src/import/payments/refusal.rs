@@ -6,6 +6,7 @@ use crate::import::said::column as listed;
 use pycompat::text::strip;
 
 use super::csv::Col;
+use super::qif::QifRefusal;
 
 /// The words of a sentence beside what it lists, and more
 const SAID_AROUND: usize = 1024;
@@ -55,6 +56,8 @@ pub enum PaymentsRefusal {
     ColumnNotInFile { at: usize, column: Col },
     /// No payment was read from the spreadsheets: what was said of them says why
     NoneRead { said: Vec<String> },
+    /// A QIF upload's own
+    Qif(QifRefusal),
 }
 
 impl PaymentsRefusal {
@@ -103,6 +106,7 @@ impl PaymentsRefusal {
                 }
                 out
             }
+            PaymentsRefusal::Qif(own) => own.said(),
         }
     }
 
@@ -113,6 +117,7 @@ impl PaymentsRefusal {
             PaymentsRefusal::MissingColumns { .. } => "MissingColumns",
             PaymentsRefusal::ColumnNotInFile { .. } => "ColumnNotInFile",
             PaymentsRefusal::NoneRead { .. } => "NoneRead",
+            PaymentsRefusal::Qif(own) => own.name(),
         }
     }
 }
