@@ -45,6 +45,8 @@ pub struct LabNames {
     aliases: HashMap<String, String>,
     /// LOINC code to canonical name
     codes: HashMap<String, String>,
+    /// The longest canonical name, in characters
+    longest: usize,
     as_reported: BTreeSet<String>,
 }
 
@@ -74,7 +76,7 @@ impl SeriesUnits {
 }
 
 /// Python's truth of a JSON value
-fn truthy(v: &Value) -> bool {
+pub(super) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -150,6 +152,7 @@ impl LabNames {
                 loinc,
                 display: display.filter(|display| !display.is_empty()),
             };
+            names.longest = names.longest.max(canon.chars().count());
             names.labs.insert(canon.to_owned(), lab);
         }
         Ok(names)
@@ -171,6 +174,32 @@ impl LabNames {
     fn listed(&self, lowered: &str) -> Option<&str> {
         let canon = self.aliases.get(lowered)?;
         Some(canon.as_str()).filter(|canon| !canon.is_empty())
+    }
+
+    /// The display the list gives the lab of exactly this canonical name
+    pub(super) fn display_of(&self, canon: &str) -> Option<&str> {
+        self.labs.get(canon)?.display.as_deref()
+    }
+
+    /// Whether this is the canonical name of a lab
+    pub(super) fn has_lab(&self, canon: &str) -> bool {
+        self.labs.contains_key(canon)
+    }
+
+    /// Whether this is a lab's name or alias, in lower case
+    pub(crate) fn knows(&self, lowered: &str) -> bool {
+        self.aliases.contains_key(lowered)
+    }
+
+    /// The length of the longest canonical name, in characters
+    pub(super) fn longest(&self) -> usize {
+        self.longest
+    }
+
+    /// Every name and alias in lower case, and every display
+    pub(super) fn spellings(&self) -> impl Iterator<Item = &str> {
+        let displays = self.labs.values().filter_map(|lab| lab.display.as_deref());
+        self.aliases.keys().map(String::as_str).chain(displays)
     }
 
     /// The name shown for a listed lab
@@ -235,6 +264,20 @@ impl LabNames {
             return None;
         }
         self.labs.get(name)?.loinc.as_deref()
+    }
+
+    /// Whether a series' name is a listed lab's told apart by what it was measured in, "Glucose (urine)" (0.4.2's
+    /// `specimen_base`)
+    pub(crate) fn told_by_specimen(&self, name: &str) -> bool {
+        let Some((base, said)) = name.strip_suffix(')').and_then(|n| n.rsplit_once(" (")) else {
+            return false;
+        };
+        !base.is_empty()
+            && base.chars().take(201).count() <= 200
+            && !base.contains('\n')
+            && SPECIMENS.iter().skip(1).any(|one| one.said == said)
+            && !self.knows(&lower(name))
+            && self.labs.keys().any(|canon| self.display(canon) == base)
     }
 
     /// `specimen_said`: what a result was measured in, where that isn't blood; `""` where nothing says, it is blood,

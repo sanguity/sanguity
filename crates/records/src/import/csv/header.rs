@@ -17,6 +17,7 @@ use crate::keys::names::even_header;
 use crate::labs::dates::date_parts;
 use crate::labs::number::value_parts;
 use crate::labs::row::block;
+pub use crate::labs::row::norm;
 
 /// How many rows are looked through for the header
 pub const HEADER_SCAN: usize = 10;
@@ -486,25 +487,6 @@ pub fn delimiter(line: &str) -> char {
         }
     }
     best.0
-}
-
-/// A header as it is compared with the known spellings
-pub fn norm(header: &str) -> String {
-    let mut out = String::new();
-    let mut gap = false;
-    for c in lower(header).chars() {
-        let c = if c == 'µ' { 'u' } else { c };
-        if c.is_ascii_digit() || c.is_ascii_lowercase() {
-            if gap && !out.is_empty() {
-                out.push(' ');
-            }
-            gap = false;
-            out.push(c);
-        } else {
-            gap = true;
-        }
-    }
-    out
 }
 
 fn longer_than(s: &str, n: usize) -> bool {

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Python and Rust on the same input, there and back (tools/parity.py and crates/records/examples/parity.rs): every
-key function on generated input, every sealed format written by one side and opened by the other, and `parity.py keys`
+key function on generated input, every sealed format written by one side and opened by the other, Rust's zips read
+by `zipfile`, and `parity.py keys`
 over a made-up copy of a data folder. Everything is made up.
 
   python3 tests/test_rust_parity.py
@@ -8,7 +9,7 @@ over a made-up copy of a data folder. Everything is made up.
 Needs cargo and the Python with Unicode 15.0 (3.12); without them it is skipped, or fails where SANGUITY_PARITY=1, as
 CI's rust job sets it. There a push has new generated input each day and a pull request seed 17's; SANGUITY_PARITY_SEED=N makes a run's again."""
 import contextlib, datetime, hashlib, io, json, os, re, shutil, socket, sqlite3, subprocess, sys, tempfile
-import unicodedata, unittest
+import unicodedata, unittest, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tools")]
@@ -210,6 +211,55 @@ class Sealed(unittest.TestCase):
         got = parity.check_passwords(self.folder)
         self.assertEqual(got, [(typed, True, False, False) for typed in parity.PASSWORDS])
         self.assertEqual(len(got), 4)
+
+
+class Zips(unittest.TestCase):
+    """What records::write::zip writes, beside what zipfile writes to a stream it can't go back in, as the server does"""
+
+    FILES = (("empty", 0), ("data.json", 200_000), ("documents/Blodpr\u00f8ve \U0001F600.pdf", 5000))
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+        parity.run_rust(EXE, ["zip", self.folder])
+
+    def data(self, size):
+        return (bytes(range(251)) * (size // 251 + 1))[:size]
+
+    def pythons(self, packed):
+        from server.export import _Sink
+        sink = _Sink()
+        with zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+            for name, size in self.FILES:
+                def info(name):
+                    i = zipfile.ZipInfo(name, (2026, 3, 4, 5, 6, 7))
+                    i.compress_type = zipfile.ZIP_DEFLATED if packed else zipfile.ZIP_STORED
+                    i.external_attr = 0o600 << 16
+                    return i
+                zf.writestr(info("held/" + name), self.data(size))
+                with zf.open(info(name), "w", force_zip64=True) as dst:
+                    dst.write(self.data(size))
+        return sink.take()
+
+    def test_a_stored_zip_is_pythons_byte_for_byte(self):
+        with open(os.path.join(self.folder, "stored.zip"), "rb") as f:
+            written = f.read()
+        self.assertTrue(written == self.pythons(False))
+
+    def test_zipfile_reads_a_deflated_zip_as_it_reads_its_own(self):
+        # the deflated bytes are another library's, so their length and the places after them aren't compared
+        said = ("filename", "date_time", "compress_type", "create_system", "create_version", "extract_version",
+                "flag_bits", "external_attr", "internal_attr", "extra", "comment", "file_size", "CRC")
+        with zipfile.ZipFile(os.path.join(self.folder, "packed.zip")) as ours, \
+                zipfile.ZipFile(io.BytesIO(self.pythons(True))) as theirs:
+            self.assertIsNone(ours.testzip())
+            self.assertEqual([[getattr(i, a) for a in said] for i in ours.infolist()],
+                             [[getattr(i, a) for a in said] for i in theirs.infolist()])
+            self.assertEqual(len(ours.infolist()), 2 * len(self.FILES))
+            for name, size in self.FILES:
+                for held in (name, "held/" + name):
+                    self.assertTrue(ours.read(held) == self.data(size), held)
 
 
 # run in a process of its own, with a data folder of its own: the demo, and what the demo has none of

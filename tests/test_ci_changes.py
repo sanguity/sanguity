@@ -1607,7 +1607,8 @@ class RustJobs(unittest.TestCase):
                  "server/x.py", "watch/receiver.py", "requirements.txt", "tests/test_pycompat_data.py",
                  "tests/test_table_x.py", "tests/test_rust_import.py", "tools/recorder/x.py", "tools/store_schema.py",
                  "tests/test_store_schema.py", "tests/test_rust_store.py", "demo/generate.py",
-                 "tests/fixtures/old-installs/x.tar.gz", "tests/odd_records.py")
+                 "tests/fixtures/old-installs/x.tar.gz", "tests/odd_records.py",
+                 "tests/fixtures/recorded/server/x/rows.json")
         for pattern in changes.RUST + changes.CI:
             self.assertTrue(any(fnmatch.fnmatch(p, pattern) for p in moved), "no move tried out of " + pattern)
         for old in moved:
@@ -1725,7 +1726,10 @@ class RustJobs(unittest.TestCase):
         self.assertEqual(runs["Build for iOS"], 'cargo build --locked --workspace --target "$TARGET"')
         self.assertEqual(runs["Link SQLite on Android"], 'cargo ndk -t "$TARGET" build --locked -p store --tests')
         self.assertEqual(runs["Link SQLite on iOS"], 'cargo build --locked -p store --tests --target "$TARGET"')
-        self.assertEqual(runs["Tests on 32-bit ARM"], 'cargo-zigbuild test --locked --workspace --target "$TARGET"')
+        self.assertEqual(runs["Tests on 32-bit ARM"], 'cargo-zigbuild test --locked ${{ matrix.tests }} --target "$TARGET"')
+        # two parts at once, and together every crate: what the one runs is all that the other leaves out
+        arm = [(r["part"], r["tests"]) for r in job["strategy"]["matrix"]["include"] if r["target"].startswith("armv7")]
+        self.assertEqual(arm, [("store", "-p store"), ("others", "--workspace --exclude store")])
         envs = {st.get("name"): st.get("env") for st in steps}
         for name in ("Build for iOS", "Link SQLite on iOS"):
             self.assertEqual(envs[name], {"IPHONEOS_DEPLOYMENT_TARGET": "15.0"}, name)

@@ -6,14 +6,22 @@ edition.workspace = true
 publish.workspace = true
 license-file.workspace = true
 
+[features]
+# the time zones' rules compiled in, for a phone, which has no folder of them to read
+bundled-zones = ["jiff/tzdb-bundle-always"]
+
 [dependencies]
 fancy-regex.workspace = true
 indexmap.workspace = true
+jiff.workspace = true
+num-bigint.workspace = true
 unicode-normalization.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
 sha2.workspace = true
+# so that the tests are built with the zones a phone has
+pycompat = { path = ".", features = ["bundled-zones"] }
 
 [lints]
 workspace = true

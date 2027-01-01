@@ -51,6 +51,10 @@ pub struct XmlLimits {
     /// In one element's list
     pub attributes: u64,
     pub name_bytes: u64,
+    /// Namespace declarations in scope at once
+    pub namespaces: u64,
+    /// Bytes of their prefixes, and of each namespace once
+    pub namespace_bytes: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,6 +122,8 @@ impl Default for Limits {
                 depth: 1000,
                 attributes: 100_000,
                 name_bytes: 64 * 1024,
+                namespaces: 100_000,
+                namespace_bytes: 16 * MIB,
             },
             pdf: PdfLimits {
                 file_bytes: 200 * MIB,

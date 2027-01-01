@@ -39,7 +39,10 @@ getrandom = "0.4.4"
 hkdf = "0.13.0"
 hmac = { version = "0.13.0", features = ["zeroize"] }
 indexmap = "2.15.0"
+jiff = { version = "1.2.0", default-features = false, features = ["std", "tzdb-zoneinfo"] }
 libc = "0.2.192"
+libm = "0.2.16"
+num-bigint = { version = "0.5.1", default-features = false, features = ["std"] }
 rusqlite = { version = "0.44.0", default-features = false, features = ["backup", "bundled", "cache", "hooks", "limits", "serialize"] }
 rustix = { version = "1.1.7", default-features = false, features = ["fs", "std"] }
 scrypt = { version = "0.12.0", default-features = false }
@@ -53,6 +56,12 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 
 [profile.dev]
 debug = "line-tables-only"
+# The tests read, seal and compare a lot: a light optimisation more than pays for its compiling. Overflow checks and debug
+# assertions stay on
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
 
 # Password hashing is far slower unoptimised, and the tests hash many
 [profile.dev.package.argon2]

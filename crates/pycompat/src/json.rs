@@ -44,6 +44,37 @@ pub struct Read {
     pub mended: bool,
     /// An object, at any depth, held a key twice, or two keys that became one by mending
     pub repeated: bool,
+    /// How many numbers [`NonFinite::LeaveOut`] made null, those a repeated key then replaced too
+    pub left_out: u32,
+}
+
+/// What is made of a number no browser reads
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NonFinite {
+    /// As Python's `json.loads` reads it
+    #[default]
+    Keep,
+    /// As 0.4.2's `finite_json`: `NaN`, `Infinity`, `-Infinity`, a float past the largest one, and a whole number of
+    /// over 310 characters or past the largest float are null, and counted. A number left out and a null in the text
+    /// aren't told apart, which `phone_move._watch_read` does: reading what it reads needs a mode of its own.
+    LeaveOut,
+}
+
+/// What [`read_with`] does besides what [`Options`] says
+#[derive(Default)]
+pub struct More<'a> {
+    pub non_finite: NonFinite,
+    /// Told, as the value is read, how many bytes of memory more the reader has taken at its highest; false stops the
+    /// read
+    pub charge: Option<&'a mut dyn FnMut(usize) -> bool>,
+}
+
+/// Why [`read_with`] gave no value
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReadError {
+    Json(JsonError),
+    /// [`More::charge`] said no more
+    Refused,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -121,6 +152,23 @@ impl fmt::Debug for Read {
     }
 }
 
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ReadError::Json(error) => error.fmt(f),
+            ReadError::Refused => f.write_str("JSON not read: no more memory for it"),
+        }
+    }
+}
+
+impl std::error::Error for ReadError {}
+
+impl fmt::Debug for More<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("More")
+    }
+}
+
 impl fmt::Display for JsonError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "JSON not read: {:?} at character {}", self.kind, self.at)
@@ -134,6 +182,8 @@ impl std::error::Error for JsonError {}
 const DEEPEST: usize = 512;
 /// The most digits of a whole number, its sign not counted: Python's own limit
 const MOST_DIGITS: usize = 4_300;
+/// The most characters of a whole number that [`NonFinite::LeaveOut`] converts, its sign counted
+const MOST_KEPT: usize = 310;
 
 /// Python's `json.loads(text)`: what it reads, and `NaN`, `Infinity` and `-Infinity` among it, this reads alike, and
 /// what it refuses is an error here. Also errors, where Python reads the text: nesting past `max_depth` or 512, and a
@@ -144,21 +194,122 @@ const MOST_DIGITS: usize = 4_300;
 /// Unlike an importer's `finite_json`, which leaves out the one value, a whole number of over 4,300 digits refuses the
 /// whole text. And a [`Value`] isn't the size of Python's object, so a caller's size limit can't be Python's.
 pub fn read(text: &str, o: &Options) -> Result<Read, JsonError> {
-    let mut reader = Reader {
-        text,
-        rest: text,
-        mended: false,
-        repeated: false,
+    Reader::new(text, Plain).whole(o)
+}
+
+/// [`read`], with numbers left out or the memory taken told, as `more` says. Where it is told, what an open array or
+/// object holds is gathered in one list, so that each is then made at its own size, and a string is read into one block
+/// of the length it is written in.
+pub fn read_with(text: &str, o: &Options, more: More<'_>) -> Result<Read, ReadError> {
+    let leave_out = more.non_finite == NonFinite::LeaveOut;
+    let Some(charge) = more.charge else {
+        let mode = Asked {
+            leave_out,
+            charge: None,
+        };
+        return Reader::new(text, mode).whole(o).map_err(ReadError::Json);
     };
-    if text.starts_with('\u{feff}') {
-        return Err(reader.error(Kind::Mark));
+    let mode = Asked {
+        leave_out,
+        charge: Some(Charge {
+            tell: charge,
+            spare: 0,
+            refused: false,
+        }),
+    };
+    let mut reader = Reader::new(text, mode);
+    let read = reader.whole(o);
+    if reader.mode.charge.is_some_and(|charge| charge.refused) {
+        return Err(ReadError::Refused);
     }
-    let value = reader.document(o)?;
-    Ok(Read {
-        value,
-        mended: reader.mended,
-        repeated: reader.repeated,
-    })
+    read.map_err(ReadError::Json)
+}
+
+/// What a reader does besides reading. A plain read's is nothing, and compiles to nothing.
+trait Mode {
+    fn counts(&self) -> bool {
+        false
+    }
+
+    fn leaves_out(&self) -> bool {
+        false
+    }
+
+    /// A block of `old` bytes is to be one of `new`; false where there is no memory for it
+    fn resize(&mut self, _old: usize, _new: usize) -> bool {
+        true
+    }
+}
+
+struct Plain;
+
+impl Mode for Plain {}
+
+struct Asked<'a> {
+    leave_out: bool,
+    charge: Option<Charge<'a>>,
+}
+
+/// What has been told of the memory taken: the most there has been at once
+struct Charge<'a> {
+    tell: &'a mut dyn FnMut(usize) -> bool,
+    /// Told, and since given back
+    spare: usize,
+    refused: bool,
+}
+
+/// What a block of `bytes` takes of the memory, as common allocators round it
+fn block(bytes: usize) -> usize {
+    if bytes == 0 {
+        0
+    } else {
+        (bytes.saturating_add(23) & !15).max(32)
+    }
+}
+
+/// Room in `list` for one item more, twice what it has where it is full, asked of `mode` before it is taken; false
+/// where there is no memory for it
+fn room<T>(mode: &mut impl Mode, list: &mut Vec<T>) -> bool {
+    if list.len() < list.capacity() {
+        return true;
+    }
+    let old = list.capacity();
+    let new = old.saturating_mul(2).max(4);
+    let fits = mode.resize(old * size_of::<T>(), new.saturating_mul(size_of::<T>()));
+    if fits {
+        list.reserve_exact(new - list.len());
+    }
+    fits
+}
+
+impl Mode for Asked<'_> {
+    fn counts(&self) -> bool {
+        self.charge.is_some()
+    }
+
+    fn leaves_out(&self) -> bool {
+        self.leave_out
+    }
+
+    /// The new block is there while the old one still is
+    fn resize(&mut self, old: usize, new: usize) -> bool {
+        let Some(charge) = &mut self.charge else {
+            return true;
+        };
+        if old == new {
+            return true;
+        }
+        let (old, new) = (block(old), block(new));
+        if let Some(more) = new.checked_sub(charge.spare).filter(|more| *more > 0) {
+            if !(charge.tell)(more) {
+                charge.refused = true;
+                return false;
+            }
+            charge.spare = new;
+        }
+        charge.spare = (charge.spare - new).saturating_add(old);
+        true
+    }
 }
 
 /// An array or object whose copy isn't complete, with what is left to copy of it
@@ -230,21 +381,139 @@ impl Clone for Value {
     }
 }
 
-/// An array or object that isn't closed yet, an object with the key whose value comes next
+/// An array or object that isn't closed yet, an object with the key whose value comes next. Where the memory is told,
+/// what it holds is in the reader's list from the number kept here, and it is made when it is closed.
 enum Open {
-    Array(Vec<Value>),
-    Object(Object, String),
+    Array(Vec<Value>, usize),
+    Object(Object, String, usize),
 }
 
-struct Reader<'a> {
+struct Reader<'a, M: Mode> {
     text: &'a str,
     /// What of `text` is still to be read
     rest: &'a str,
     mended: bool,
     repeated: bool,
+    left_out: u32,
+    mode: M,
+    /// Where the memory is told: the items of the open arrays, and the entries of the open objects
+    items: Vec<Value>,
+    entries: Vec<(String, Value)>,
 }
 
-impl<'a> Reader<'a> {
+impl<'a, M: Mode> Reader<'a, M> {
+    fn new(text: &'a str, mode: M) -> Self {
+        Reader {
+            text,
+            rest: text,
+            mended: false,
+            repeated: false,
+            left_out: 0,
+            mode,
+            items: Vec::new(),
+            entries: Vec::new(),
+        }
+    }
+
+    fn whole(&mut self, o: &Options) -> Result<Read, JsonError> {
+        if self.text.starts_with('\u{feff}') {
+            return Err(self.error(Kind::Mark));
+        }
+        let value = self.document(o)?;
+        Ok(Read {
+            value,
+            mended: self.mended,
+            repeated: self.repeated,
+            left_out: self.left_out,
+        })
+    }
+
+    /// Tells the mode that a block of `old` bytes is now one of `new`
+    fn resize(&mut self, old: usize, new: usize) -> Result<(), JsonError> {
+        if self.mode.resize(old, new) {
+            Ok(())
+        } else {
+            Err(self.error(Kind::Syntax))
+        }
+    }
+
+    /// `value` added to the open array `items`
+    fn add(&mut self, items: &mut Vec<Value>, value: Value) -> Result<(), JsonError> {
+        if !self.mode.counts() {
+            items.push(value);
+            return Ok(());
+        }
+        if !room(&mut self.mode, &mut self.items) {
+            return Err(self.error(Kind::Syntax));
+        }
+        self.items.push(value);
+        Ok(())
+    }
+
+    /// `value` put at `key` in the open object `map`
+    fn put(&mut self, map: &mut Object, key: String, value: Value) -> Result<(), JsonError> {
+        if !self.mode.counts() {
+            // a repeated key keeps its place and takes the new value, as in Python
+            self.repeated |= map.insert(key, value).is_some();
+            return Ok(());
+        }
+        if !room(&mut self.mode, &mut self.entries) {
+            return Err(self.error(Kind::Syntax));
+        }
+        self.entries.push((key, value));
+        Ok(())
+    }
+
+    /// The array that is closed, which holds what was added from `start`
+    fn array(&mut self, mut items: Vec<Value>, start: usize) -> Result<Value, JsonError> {
+        if self.mode.counts() {
+            let n = self.items.len().saturating_sub(start);
+            self.resize(0, n * size_of::<Value>())?;
+            items = Vec::with_capacity(n);
+            items.extend(self.items.drain(start..));
+        }
+        Ok(Value::Array(items))
+    }
+
+    /// The object that is closed, which holds what was put from `start`
+    fn object(&mut self, mut map: Object, start: usize) -> Result<Value, JsonError> {
+        if !self.mode.counts() {
+            // it was filled a key at a time, so there is room to spare
+            map.shrink_to_fit();
+            return Ok(Value::Object(map));
+        }
+        let keys = self.entries.len().saturating_sub(start);
+        let made = Object::bytes_for(keys, block);
+        self.resize(0, made)?;
+        map = Object::with_capacity(keys);
+        let mut fits = true;
+        for (key, value) in self.entries.drain(start..) {
+            // a key is kept without room to spare
+            fits = self.mode.resize(key.capacity(), key.len());
+            if !fits {
+                break;
+            }
+            self.repeated |= map.insert(key, value).is_some();
+        }
+        if !fits {
+            return Err(self.error(Kind::Syntax));
+        }
+        if map.len() < keys {
+            // keys given twice are one, with room made for both
+            self.resize(made, Object::bytes_for(map.len(), block))?;
+            map.shrink_to_fit();
+        }
+        Ok(Value::Object(map))
+    }
+
+    fn open(&mut self, open: &mut Vec<Open>, next: Open) -> Result<(), JsonError> {
+        if self.mode.counts() && !room(&mut self.mode, open) {
+            return Err(self.error(Kind::Syntax));
+        }
+        open.push(next);
+        Ok(())
+    }
+
     /// The whole text's one value. Its arrays and objects are kept in a list, not on the stack.
     fn document(&mut self, o: &Options) -> Result<Value, JsonError> {
         let mut open: Vec<Open> = Vec::new();
@@ -257,7 +526,8 @@ impl<'a> Reader<'a> {
                 if self.eat('[') {
                     self.space();
                     if !self.eat(']') {
-                        open.push(Open::Array(Vec::new()));
+                        let start = self.items.len();
+                        self.open(&mut open, Open::Array(Vec::new(), start))?;
                         continue;
                     }
                     Value::Array(Vec::new())
@@ -266,7 +536,8 @@ impl<'a> Reader<'a> {
                     self.space();
                     if !self.eat('}') {
                         let key = self.key()?;
-                        open.push(Open::Object(Object::new(), key));
+                        let start = self.entries.len();
+                        self.open(&mut open, Open::Object(Object::new(), key, start))?;
                         continue;
                     }
                     Value::Object(Object::new())
@@ -280,28 +551,25 @@ impl<'a> Reader<'a> {
                 value = match open.pop() {
                     None if self.rest.is_empty() => return Ok(value),
                     None => return Err(self.error(Kind::Syntax)),
-                    Some(Open::Array(mut items)) => {
-                        items.push(value);
+                    Some(Open::Array(mut items, start)) => {
+                        self.add(&mut items, value)?;
                         if self.eat(',') {
-                            open.push(Open::Array(items));
+                            self.open(&mut open, Open::Array(items, start))?;
                             break;
                         }
                         self.need(']')?;
-                        Value::Array(items)
+                        self.array(items, start)?
                     }
-                    Some(Open::Object(mut map, key)) => {
-                        // a repeated key keeps its place and takes the new value, as in Python
-                        self.repeated |= map.insert(key, value).is_some();
+                    Some(Open::Object(mut map, key, start)) => {
+                        self.put(&mut map, key, value)?;
                         if self.eat(',') {
                             self.space();
                             let key = self.key()?;
-                            open.push(Open::Object(map, key));
+                            self.open(&mut open, Open::Object(map, key, start))?;
                             break;
                         }
                         self.need('}')?;
-                        // it was filled a key at a time, so there is room to spare
-                        map.shrink_to_fit();
-                        Value::Object(map)
+                        self.object(map, start)?
                     }
                 };
             }
@@ -380,16 +648,33 @@ impl<'a> Reader<'a> {
             ("null", Value::Null),
             ("true", Value::Bool(true)),
             ("false", Value::Bool(false)),
-            ("NaN", Value::Float(f64::NAN)),
-            ("Infinity", Value::Float(f64::INFINITY)),
-            ("-Infinity", Value::Float(f64::NEG_INFINITY)),
         ];
         for (word, value) in words {
             if self.word(word) {
                 return Ok(value);
             }
         }
+        let not_finite = [
+            ("NaN", f64::NAN),
+            ("Infinity", f64::INFINITY),
+            ("-Infinity", f64::NEG_INFINITY),
+        ];
+        for (word, value) in not_finite {
+            if self.word(word) {
+                return Ok(if self.mode.leaves_out() {
+                    self.leave_out()
+                } else {
+                    Value::Float(value)
+                });
+            }
+        }
         self.number(keep_decimals)
+    }
+
+    /// A number no browser reads, left out
+    fn leave_out(&mut self) -> Value {
+        self.left_out = self.left_out.saturating_add(1);
+        Value::Null
     }
 
     /// `-?(0|[1-9][0-9]*)`, then a fraction and an exponent where they are whole: what stops short of that is left, and
@@ -425,29 +710,55 @@ impl<'a> Reader<'a> {
             }
         }
         if end == whole {
+            if self.mode.leaves_out() {
+                let text = self.take(end)?;
+                // past 310 characters it is never converted; one within that may still be past the largest float
+                if text.len() > MOST_KEPT || !text.parse::<f64>().is_ok_and(f64::is_finite) {
+                    return Ok(self.leave_out());
+                }
+                return self.whole_number(text);
+            }
             if digits > MOST_DIGITS {
                 return Err(self.error(Kind::LongInteger));
             }
             let text = self.take(end)?;
-            let int = text
-                .parse()
-                .map_or_else(|_| Int::Big(text.into()), Int::Small);
-            return Ok(Value::Int(int));
+            return self.whole_number(text);
         }
         let from = self.rest;
         let text = self.take(end)?;
         // None only for a text too long to read right: the grammar above is one `float()` takes
         let float = parse_float(text).ok_or_else(|| self.error_at(from, Kind::LongNumber))?;
+        if self.mode.leaves_out() && !float.is_finite() {
+            return Ok(self.leave_out());
+        }
         Ok(if keep_decimals {
+            self.resize(0, text.len())?;
             Value::Decimal(float, text.into())
         } else {
             Value::Float(float)
         })
     }
 
+    /// The whole number written `text`
+    fn whole_number(&mut self, text: &str) -> Result<Value, JsonError> {
+        Ok(Value::Int(match text.parse() {
+            Ok(n) => Int::Small(n),
+            Err(_) => {
+                self.resize(0, text.len())?;
+                Int::Big(text.into())
+            }
+        }))
+    }
+
     /// A string, its opening quote read
     fn string(&mut self) -> Result<String, JsonError> {
         let mut out = String::new();
+        if self.mode.counts() {
+            // one block of the length as written, which what is read is never longer than, so it never grows
+            let written = self.written();
+            self.resize(0, written)?;
+            out.reserve_exact(written);
+        }
         loop {
             let plain = self
                 .rest
@@ -473,6 +784,21 @@ impl<'a> Reader<'a> {
             };
             out.push(escaped);
         }
+    }
+
+    /// The bytes to the quote that ends the string being read, or all that is left
+    fn written(&self) -> usize {
+        let mut bytes = self.rest.bytes().enumerate();
+        while let Some((at, byte)) = bytes.next() {
+            match byte {
+                b'"' => return at,
+                b'\\' => {
+                    bytes.next();
+                }
+                _ => {}
+            }
+        }
+        self.rest.len()
     }
 
     /// The four hex digits of a `\u`

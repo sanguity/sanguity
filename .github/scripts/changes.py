@@ -42,6 +42,7 @@ RUST_ONLY = ["tools/pycompat_data.py", "tools/pycompat_tables/*", "tools/parity.
 RUST = CRATES + RUST_ONLY + ["tools/run_tests.py", "tools/recorder/*", "server/*", "watch/receiver.py",
                              "demo/generate.py", "tests/fixtures/old-installs/*",   # what test_rust_store.py starts from
                              "tests/odd_records.py",   # what the table kinds_wrong is written from; the app's tests use it too
+                             "tests/fixtures/recorded/*",   # what the record rules' tests compare with
                              "requirements*.txt", ".cargo/*", "rustfmt.toml", ".rustfmt.toml", "clippy.toml", ".clippy.toml"]
 # what deploy/check.py reads besides the templates (#1195): the compose files and docker/, the settings and the files
 # the server opens (server/*.py), the version (CHANGELOG.md's newest), and the commands the docs tell you to run; and
