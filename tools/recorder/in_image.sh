@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Record what the server inside a published image makes of the made-up files, with this checkout's recorder and fixtures.
 #
-#   bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone | --importer NAME | --speed] [its own arguments]
+#   bash tools/recorder/in_image.sh IMAGE@sha256:DIGEST OUT [--phone | --importer NAME | --calls | --speed] [its own arguments]
 #
 # --phone records the phone app's answers (phone.py) in place of record.py, and --importer what one importer answers
-# (importer.py), and --speed measures that importer against the Rust one (../import_speed.py, which records nothing: its
+# (importer.py), --calls answers the calls kept in tests/fixtures/calls/ again and compares (calls.py), and --speed measures that importer against the Rust one (../import_speed.py, which records nothing: its
 # table goes to OUT and its files to /tmp). The image is named by its digest, so that
 # the same command always records the same server. OUT is a new or empty folder; so is OUT.inputs beside it, which
 # record.py's run writes the folders its start-up cases start on into, and importer.py's the files its cases upload. The container has no network, a root it can't
@@ -25,6 +25,9 @@ shift 2
 recorder=record.py
 if [ "${1:-}" = --phone ]; then
   recorder=phone.py
+  shift
+elif [ "${1:-}" = --calls ]; then
+  recorder=calls.py
   shift
 elif [ "${1:-}" = --speed ]; then
   recorder=import_speed.py   # (in tools/, not beside the recorders)
