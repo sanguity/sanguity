@@ -3,8 +3,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use pycompat::json::Value;
+use pycompat::json::{Int, Key, Value};
 
+use super::records::Map;
 use super::unread::Unread;
 use crate::error::{LogicError, Table};
 
@@ -52,6 +53,149 @@ impl fmt::Display for RowsError {
 
 impl std::error::Error for RowsError {}
 
+/// A column's value read from a row's, and back; `odd` is set where it is of another kind, and the column is then as if
+/// it held nothing
+trait Cell: Sized {
+    fn cell(value: Option<Value>, odd: &mut bool) -> Self;
+    fn value(&self) -> Option<Value>;
+}
+
+impl Cell for Option<i64> {
+    fn cell(value: Option<Value>, odd: &mut bool) -> Self {
+        match value {
+            Some(Value::Int(Int::Small(n))) => return Some(n),
+            None => {}
+            Some(_) => *odd = true,
+        }
+        None
+    }
+
+    fn value(&self) -> Option<Value> {
+        self.map(|n| Value::Int(Int::Small(n)))
+    }
+}
+
+impl Cell for Option<Box<str>> {
+    fn cell(value: Option<Value>, odd: &mut bool) -> Self {
+        match value {
+            Some(Value::Str(text)) => return Some(text.into_boxed_str()),
+            None => {}
+            Some(_) => *odd = true,
+        }
+        None
+    }
+
+    fn value(&self) -> Option<Value> {
+        self.as_ref().map(|text| Value::Str(text.to_string()))
+    }
+}
+
+/// A column that holds something in every row
+macro_rules! required {
+    ($($ty:ty)*) => {$(
+        impl Cell for $ty {
+            fn cell(value: Option<Value>, odd: &mut bool) -> Self {
+                *odd |= value.is_none();
+                Option::<$ty>::cell(value, odd).unwrap_or_default()
+            }
+
+            fn value(&self) -> Option<Value> {
+                Some(self.clone()).value()
+            }
+        }
+    )*};
+}
+
+required!(i64 Box<str>);
+
+impl Cell for bool {
+    fn cell(value: Option<Value>, odd: &mut bool) -> Self {
+        *odd |= !matches!(value, Some(Value::Bool(_)));
+        value == Some(Value::Bool(true))
+    }
+
+    fn value(&self) -> Option<Value> {
+        Some(Value::Bool(*self))
+    }
+}
+
+/// A JSON column, of any kind: what reads it says what it takes
+impl Cell for Value {
+    fn cell(value: Option<Value>, _odd: &mut bool) -> Self {
+        value.unwrap_or(Value::Null)
+    }
+
+    fn value(&self) -> Option<Value> {
+        Some(self.clone())
+    }
+}
+
+/// None for a column that holds nothing; a stored JSON `null` is `Some`
+impl Cell for Option<Value> {
+    fn cell(value: Option<Value>, _odd: &mut bool) -> Self {
+        value
+    }
+
+    fn value(&self) -> Option<Value> {
+        self.clone()
+    }
+}
+
+/// What becomes of a row that holds another kind of value in a column
+#[derive(Clone, Copy)]
+enum Mark {
+    /// The column only describes: it is as if it held nothing
+    Keep,
+    /// It says whose the row is, who may see it or what state it is in: the row is left out
+    Out,
+    /// The same of a row that hides, ends or takes back something: the table isn't read
+    Refuse,
+    /// Who wrote the row, or the import it came with: the column holds [`UNKNOWN`], which equals none there is and is
+    /// not the same as holding nothing
+    Other,
+}
+
+/// A column's mark, as it is written at the column
+macro_rules! mark {
+    () => {
+        Mark::Keep
+    };
+    (out) => {
+        Mark::Out
+    };
+    (refuse) => {
+        Mark::Refuse
+    };
+    (other) => {
+        Mark::Other
+    };
+}
+
+/// A column taken out of a row's; `left` is set where the row is left out for it
+fn take<T: Cell>(
+    cells: &mut Columns,
+    (table, column): (&'static str, &'static str),
+    mark: Mark,
+    unread: &mut Unread,
+    left: &mut bool,
+) -> Result<T, RowsError> {
+    let Some(at) = cells.iter().position(|(name, _)| &**name == column) else {
+        return Err(RowsError::MissingColumn(Table(table), column));
+    };
+    let mut odd = false;
+    let mut cell = T::cell(cells.remove(at).1, &mut odd);
+    if odd {
+        unread.add(table, column);
+        match mark {
+            Mark::Keep => {}
+            Mark::Out => *left = true,
+            Mark::Refuse => return Err(RowsError::Unreadable(Table(table))),
+            Mark::Other => cell = T::cell(Some(Value::Int(Int::Small(UNKNOWN))), &mut false),
+        }
+    }
+    Ok(cell)
+}
+
 /// A column's name, from its field's
 macro_rules! column {
     (r#type) => {
@@ -60,6 +204,33 @@ macro_rules! column {
     ($column:ident) => {
         stringify!($column)
     };
+}
+
+/// A name that a message may repeat: one shaped as a table's or a column's is
+fn name(text: &str) -> Box<str> {
+    let plain = |b: u8| b.is_ascii_lowercase() || b == b'_';
+    let shown = !text.is_empty() && text.len() <= 40 && text.bytes().all(plain);
+    if shown { text.into() } else { "?".into() }
+}
+
+/// The columns of each row of one table of a rows layer, its marks taken off
+fn list(table: &str, value: Value) -> Result<(&'static str, Vec<Columns>), RowsError> {
+    let Some(&(table, _)) = COLUMNS.iter().find(|(known, _)| *known == table) else {
+        return Err(RowsError::UnknownTable(name(table)));
+    };
+    let not_rows = || RowsError::NotRows(Table(table));
+    let Value::Array(items) = value else {
+        return Err(not_rows());
+    };
+    let column = |(key, value): (Key, Value)| {
+        let value = (value != Value::Null).then(|| unmarked(value));
+        (Box::from(key.as_str()), value)
+    };
+    let rows = items.into_iter().map(|item| match item {
+        Value::Object(map) => Ok(map.into_iter().map(column).collect()),
+        _ => Err(not_rows()),
+    });
+    Ok((table, rows.collect::<Result<_, _>>()?))
 }
 
 /// A row type for each table, [`Rows`] with a list of each, and the reading of a table by its name. A column's name is
@@ -125,9 +296,72 @@ macro_rules! tables {
         }
 
         impl Rows {
+            fn table(&mut self, table: &str, rows: Vec<Columns>) -> Result<(), RowsError> {
+                match table {
+                    $(stringify!($table) => {
+                        let table = stringify!($table);
+                        let mut read = Vec::with_capacity(rows.len());
+                        $(let mut held: Vec<$body> = Vec::with_capacity(rows.len());)?
+                        for mut cells in rows {
+                            let mut left = false;
+                            let row = $row {
+                                $($column: take(
+                                    &mut cells,
+                                    (table, column!($column)),
+                                    mark!($($mark)?),
+                                    &mut self.unread,
+                                    &mut left,
+                                )?),*
+                            };
+                            $(let body = $body {
+                                $($part: take(
+                                    &mut cells,
+                                    (table, column!($part)),
+                                    Mark::Keep,
+                                    &mut self.unread,
+                                    &mut left,
+                                )?),*
+                            };)?
+                            if let Some((other, _)) = cells.first() {
+                                return Err(RowsError::UnknownColumn(Table(table), name(other)));
+                            }
+                            if !left {
+                                read.push(row);
+                                $(Vec::<$body>::push(&mut held, body);)?
+                            }
+                        }
+                        $(
+                            let bodies: &mut Vec<$body> =
+                                &mut self.bodies.as_mut().ok_or(RowsError::Taken)?.$table;
+                            *bodies = held;
+                        )?
+                        self.$table = read;
+                    })*
+                    _ => return Err(RowsError::UnknownTable(name(table))),
+                }
+                Ok(())
+            }
+
             /// A table's rows as columns and values
-            pub fn columns(&self, _table: &str) -> Result<Vec<Columns>, RowsError> {
-                Ok(Vec::new())
+            pub fn columns(&self, table: &str) -> Result<Vec<Columns>, RowsError> {
+                Ok(match table {
+                    $(stringify!($table) => {
+                        $(let held: &[$body] = &self.bodies.as_ref().ok_or(RowsError::Taken)?.$table;
+                        let mut held = held.iter();)?
+                        let columns = |row: &$row| {
+                            let out: Columns =
+                                vec![$((Box::from(column!($column)), row.$column.value())),*];
+                            $(let mut out = out;
+                            if let Some(body) = Iterator::next(&mut held) {
+                                let body: &$body = body;
+                                $(out.push((Box::from(column!($part)), body.$part.value()));)*
+                            })?
+                            out
+                        };
+                        self.$table.iter().map(columns).collect()
+                    })*
+                    _ => return Err(RowsError::UnknownTable(name(table))),
+                })
             }
         }
     };
@@ -211,7 +445,35 @@ tables! {
 /// A value of a recording without its marks: `~float` for a number JSON can't hold, the `~` put before a key that
 /// begins with one, and `~null` for a stored JSON `null`. A value is nested at most as deep as its reader takes.
 pub fn unmarked(value: Value) -> Value {
-    value
+    match value {
+        Value::Array(items) => Value::Array(items.into_iter().map(unmarked).collect()),
+        Value::Object(map) => {
+            if map.len() == 1
+                && let Some(Value::Str(said)) = map.get("~float")
+                && let Some(number) = said.parse().ok().filter(|x: &f64| !x.is_finite())
+            {
+                return Value::Float(number);
+            }
+            let map: Map = map
+                .into_iter()
+                .map(|(key, item)| {
+                    let key = match key.strip_prefix('~') {
+                        Some(rest) if rest.starts_with('~') => rest.to_owned(),
+                        _ => key.as_str().to_owned(),
+                    };
+                    (key, unmarked(item))
+                })
+                .collect();
+            if map.len() == 1
+                && matches!(map.get("~null"), Some(Value::Str(said)) if said == "json")
+            {
+                Value::Null
+            } else {
+                Value::Object(map)
+            }
+        }
+        other => other,
+    }
 }
 
 impl fmt::Debug for Rows {
@@ -223,17 +485,52 @@ impl fmt::Debug for Rows {
 impl Rows {
     /// The rows layer's value (tools/recorder/README.md), its marks taken off and its `files` passed over. Every table
     /// is there but the two only a phone's database has.
-    pub fn read(_layer: Value) -> Result<Rows, RowsError> {
-        Ok(Rows::default())
+    pub fn read(layer: Value) -> Result<Rows, RowsError> {
+        let Value::Object(layer) = layer else {
+            return Err(RowsError::Shape);
+        };
+        let (mut tables, mut cycle_owed, mut odd) = (BTreeMap::new(), false, false);
+        for (key, value) in layer {
+            match key.as_str() {
+                "files" => {}
+                "cycle_owed" => {
+                    // what says neither is taken as owed
+                    cycle_owed = value != Value::Bool(false);
+                    odd = !matches!(value, Value::Bool(_));
+                }
+                table => {
+                    let (table, rows) = list(table, value)?;
+                    tables.insert(table, rows);
+                }
+            }
+        }
+        let mut rows = Rows::from_tables(tables, cycle_owed)?;
+        if odd {
+            rows.unread.add("cycle_owed", "cycle_owed");
+        }
+        Ok(rows)
     }
 
     /// The rows of a profile from plain values, nothing in them a recording's mark. Every table is given at once, but
     /// the two only a phone's database has.
     pub fn from_tables(
-        _tables: BTreeMap<&str, Vec<Columns>>,
-        _cycle_owed: bool,
+        tables: BTreeMap<&str, Vec<Columns>>,
+        cycle_owed: bool,
     ) -> Result<Rows, RowsError> {
-        Ok(Rows::default())
+        let mut rows = Rows {
+            cycle_owed,
+            ..Rows::default()
+        };
+        let missing = COLUMNS.iter().find(|(table, _)| {
+            !matches!(*table, "meta" | "sqlite_sequence") && !tables.contains_key(table)
+        });
+        for (table, held) in tables {
+            rows.table(table, held)?;
+        }
+        match missing {
+            Some(&(table, _)) => Err(RowsError::MissingTable(Table(table))),
+            None => Ok(rows),
+        }
     }
 
     /// The bodies of events, results and series

@@ -1,15 +1,17 @@
 //! What the rules are told besides the rows: the time, the reader and their settings, and how a file is opened
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::io::Read;
+use std::sync::OnceLock;
 
 use pycompat::date::{Date, DateTime};
-use pycompat::json::Value;
+use pycompat::json::{self, Options, Value};
 use pycompat::zone::Zone;
 use vault::password::Pepper;
 
 use super::records::Map;
-use super::rows::Rows;
+use super::rows::{Rows, SettingRow};
 use super::shelf::Shelf;
 use crate::Edition;
 
@@ -33,6 +35,61 @@ pub struct Viewer<'a> {
     pub zone: &'a Zone,
 }
 
+/// Every setting server/settings.py defines: key, scope, whether kept by profile, default, whether the install's own,
+/// whether a phone takes only a value of the default's kind
+/// (`python3 tools/pycompat_data.py records_settings`)
+const DEFINED: &str = include_str!("../../tests/data/records_settings.tsv");
+
+/// What the server's registry says of one setting
+struct Defined {
+    default: Value,
+    by_profile: bool,
+    /// One of the install's own that isn't private
+    own: bool,
+    /// A phone takes only a value of the default's kind
+    lost: bool,
+}
+
+fn registry() -> &'static BTreeMap<&'static str, Defined> {
+    static REGISTRY: OnceLock<BTreeMap<&'static str, Defined>> = OnceLock::new();
+    REGISTRY.get_or_init(|| {
+        let options = Options {
+            max_depth: 8,
+            keep_decimals: false,
+        };
+        let line = |line: &'static str| {
+            let mut fields = line.split('\t');
+            let (key, _scope, by_profile) = (fields.next()?, fields.next()?, fields.next()?);
+            let default = json::read(fields.next()?, &options).ok()?.value;
+            let defined = Defined {
+                default,
+                by_profile: by_profile == "1",
+                own: fields.next()? == "1",
+                lost: fields.next()? == "1",
+            };
+            Some((key, defined))
+        };
+        // the tests hold every line to being read
+        DEFINED.lines().filter_map(line).collect()
+    })
+}
+
+/// Each setting read through its effective value, with its default; one kept by profile has none (`of_profile`)
+fn defaults() -> &'static Map {
+    static DEFAULTS: OnceLock<Map> = OnceLock::new();
+    DEFAULTS.get_or_init(|| {
+        let effective = registry().iter().filter(|(_, d)| !d.by_profile);
+        effective
+            .map(|(&key, d)| (key.to_owned(), d.default.clone()))
+            .collect()
+    })
+}
+
+/// What a settings row holds: the sealed value where there is one
+fn held(row: &SettingRow) -> Option<&Value> {
+    row.sealed.as_ref().or(row.value.as_ref())
+}
+
 /// Where a setting is set
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
@@ -52,24 +109,65 @@ impl Settings {
     /// A stored value is taken as it is: where the server checks one again as it reads it (`tabs`, `visitWorkouts`), so
     /// does what reads it here. The server's settings that stand for a variable are the server's to give.
     pub fn resolve(
-        _rows: &Rows,
-        _profile: Option<i64>,
-        _user: Option<i64>,
-        _edition: Edition,
+        rows: &Rows,
+        profile: Option<i64>,
+        user: Option<i64>,
+        edition: Edition,
     ) -> Settings {
-        Settings::default()
+        let mut values = defaults().clone();
+        let scopes = [
+            Some(Scope::Install),
+            profile.map(Scope::Profile),
+            user.map(Scope::User),
+        ];
+        for scope in scopes.into_iter().flatten() {
+            for (key, value) in Settings::stored(rows, scope, edition) {
+                if let Some(slot) = values.get_mut(&key) {
+                    *slot = value;
+                }
+            }
+        }
+        Settings { values }
     }
 
     /// What is set at exactly this scope, in the rows' order, as `settings.stored` answers it: keys the registry doesn't
     /// hold, settings kept by profile and rows holding nothing left out, and at the install's scope its own settings
     /// read from their value alone, after the others
-    pub fn stored(_rows: &Rows, _scope: Scope, _edition: Edition) -> Vec<(Box<str>, Value)> {
-        Vec::new()
+    pub fn stored(rows: &Rows, scope: Scope, edition: Edition) -> Vec<(Box<str>, Value)> {
+        let at = match scope {
+            Scope::Install => (None, None),
+            Scope::Profile(profile) => (Some(profile), None),
+            Scope::User(user) => (None, Some(user)),
+        };
+        let (mut out, mut own) = (Vec::new(), Vec::new());
+        for row in &rows.settings {
+            let Some(defined) = registry().get(&*row.key) else {
+                continue;
+            };
+            if (row.profile_id, row.user_id) != at {
+                continue;
+            }
+            if scope == Scope::Install && defined.own {
+                own.extend(row.value.as_ref().map(|v| (row.key.clone(), v.clone())));
+                continue;
+            }
+            let Some(value) = held(row).filter(|_| !defined.by_profile) else {
+                continue;
+            };
+            let kind = std::mem::discriminant(&defined.default);
+            if edition == Edition::Phone && defined.lost && std::mem::discriminant(value) != kind {
+                continue;
+            }
+            out.push((row.key.clone(), value.clone()));
+        }
+        out.extend(own);
+        out
     }
 
     /// These settings with one value changed; None for a key that isn't a setting with an effective value
-    pub fn with(self, _key: &str, _value: Value) -> Option<Settings> {
-        None
+    pub fn with(mut self, key: &str, value: Value) -> Option<Settings> {
+        *self.values.get_mut(key)? = value;
+        Some(self)
     }
 
     pub fn get(&self, key: &str) -> Option<&Value> {
@@ -85,8 +183,18 @@ impl Settings {
     }
 
     /// The part for the profile with uid `profile_uid` of a setting a person keeps by profile; empty for none
-    pub fn of_profile(_rows: &Rows, _key: &str, _user: i64, _profile_uid: &str) -> Vec<Value> {
-        Vec::new()
+    pub fn of_profile(rows: &Rows, key: &str, user: i64, profile_uid: &str) -> Vec<Value> {
+        let row = rows
+            .settings
+            .iter()
+            .find(|r| &*r.key == key && (r.profile_id, r.user_id) == (None, Some(user)));
+        match row.and_then(held) {
+            Some(Value::Object(whole)) => match whole.get(profile_uid) {
+                Some(Value::Array(part)) => part.clone(),
+                _ => Vec::new(),
+            },
+            _ => Vec::new(),
+        }
     }
 }
 

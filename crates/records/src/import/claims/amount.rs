@@ -7,7 +7,7 @@ use pycompat::json::Value;
 use pycompat::number::round_to;
 use pycompat::text::{is_space, is_word, lower, strip};
 
-use crate::import::csv::header::norm;
+use crate::keys::names::norm;
 use crate::labs::number::{DecimalComma, Number, grouped, number_text};
 
 /// The largest amount of money a record holds: sums of millions of them stay finite

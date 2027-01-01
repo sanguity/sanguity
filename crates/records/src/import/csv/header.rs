@@ -14,6 +14,7 @@ use crate::import::{
     Budget, Column, ColumnMap, Field, Files, HeaderRow, Open, OpenError, Refusal, Rel, Stop,
 };
 use crate::keys::names::even_header;
+pub use crate::keys::names::norm;
 use crate::labs::dates::date_parts;
 use crate::labs::number::value_parts;
 use crate::labs::row::block;
@@ -486,25 +487,6 @@ pub fn delimiter(line: &str) -> char {
         }
     }
     best.0
-}
-
-/// A header as it is compared with the known spellings
-pub fn norm(header: &str) -> String {
-    let mut out = String::new();
-    let mut gap = false;
-    for c in lower(header).chars() {
-        let c = if c == 'µ' { 'u' } else { c };
-        if c.is_ascii_digit() || c.is_ascii_lowercase() {
-            if gap && !out.is_empty() {
-                out.push(' ');
-            }
-            gap = false;
-            out.push(c);
-        } else {
-            gap = true;
-        }
-    }
-    out
 }
 
 fn longer_than(s: &str, n: usize) -> bool {

@@ -1,11 +1,88 @@
 //! The kind of value each field of a record holds
 
+use pycompat::date::Date;
 use pycompat::json::{Object, Value, py_str};
 use pycompat::repr::repr;
 use pycompat::text::first;
 
-use super::check::is_time;
 use crate::Edition;
+
+/// What of `s` follows `shape`, where a `0` in the shape is any digit and every other character is itself
+fn after<'a>(s: &'a [u8], shape: &str) -> Option<&'a [u8]> {
+    let (head, rest) = s.split_at_checked(shape.len())?;
+    let fits = head.iter().zip(shape.bytes()).all(|(&c, want)| match want {
+        b'0' => c.is_ascii_digit(),
+        _ => c == want,
+    });
+    fits.then_some(rest)
+}
+
+/// The number the two digits at `at` say
+fn two(s: &[u8], at: usize) -> u32 {
+    let digit = |i: usize| s.get(i).map_or(0, |c| u32::from(c.wrapping_sub(b'0')));
+    digit(at) * 10 + digit(at.saturating_add(1))
+}
+
+/// Whether 0.4.2's `kinds.TIME` takes a text: a year, a year and month, or a day, with or without a time of day and its
+/// offset, and each of them one there is. An offset is under a day either way, its minutes counted whatever they say.
+pub(crate) fn is_time(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    let day = |day: &str| Date::parse(day).is_some();
+    // alone, only digits in their places make a day of these
+    match bytes.len() {
+        4 => return day(&format!("{s}-01-01")),
+        7 => return day(&format!("{s}-01")),
+        _ => {}
+    }
+    let Some(rest) = after(bytes, "0000-00-00") else {
+        return false;
+    };
+    if !s.get(..10).is_some_and(day) {
+        return false;
+    }
+    match rest.split_first() {
+        None => true,
+        Some((b'T' | b' ', clock)) => is_clock(clock),
+        Some(_) => false,
+    }
+}
+
+/// What follows the day and its `T` in [`is_time`]
+fn is_clock(s: &[u8]) -> bool {
+    let Some(mut rest) = after(s, "00:00") else {
+        return false;
+    };
+    if two(s, 0) > 23 || two(s, 3) > 59 {
+        return false;
+    }
+    if let Some(more) = after(rest, ":00") {
+        if two(rest, 1) > 59 {
+            return false;
+        }
+        rest = more;
+        if let Some(fraction) = rest.strip_prefix(b".") {
+            let digits = fraction.iter().take_while(|c| c.is_ascii_digit()).count();
+            if digits == 0 {
+                return false;
+            }
+            rest = fraction.get(digits..).unwrap_or_default();
+        }
+    }
+    match rest {
+        [] | [b'Z'] => true,
+        [b'+' | b'-', offset @ ..] => {
+            let minutes = if after(offset, "00:00") == Some(&[]) {
+                two(offset, 3)
+            } else if after(offset, "0000") == Some(&[]) {
+                two(offset, 2)
+            } else {
+                return false;
+            };
+            two(offset, 0) * 60 + minutes < 24 * 60
+        }
+        _ => false,
+    }
+}
 
 /// What a field may hold
 #[derive(Clone, Copy, Debug)]
