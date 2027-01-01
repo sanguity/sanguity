@@ -1,16 +1,18 @@
-//! The Apple Health importer
+//! The Apple Health importer: the export.xml of an iPhone's "Export All Health Data", as a daily watch summary, with
+//! the ECG recordings and the Health Records beside it
 
-use crate::import::{Ask, Budget, Exports, Files, Flags, Importer, Read, Rel, Stop};
+use super::files;
+use crate::import::{Ask, Budget, Files, Flags, Importer, Read, Stop};
 
 pub const IMPORTER: Importer = Importer {
     name: "apple-health",
     label: "Apple Health (export.xml)",
-    detect,
+    detect: files::detect,
     parse,
-    reads: Some(reads),
+    reads: Some(files::reads),
     refusal: None,
     own: None,
-    exports: Some(exports),
+    exports: Some(files::exports),
     flags: Flags {
         reads_cycle: true,
         ..Flags::NONE
@@ -28,21 +30,6 @@ pub const IMPORTER: Importer = Importer {
     kinds: None,
 };
 
-/// 0.0 where the upload isn't this importer's
-fn detect(_files: &Files, _a: &Ask, _b: &mut Budget) -> Result<f64, Stop> {
-    Ok(0.0)
-}
-
 fn parse(_files: &Files, _a: &Ask, _b: &mut Budget) -> Result<Read, Stop> {
     Ok(Read::default())
-}
-
-/// The files parse reads
-fn reads(_files: &Files, _a: &Ask, _b: &mut Budget) -> Result<Vec<Rel>, Stop> {
-    Ok(Vec::new())
-}
-
-/// Each export in the upload: its folder and its files
-fn exports(_files: &Files, _a: &Ask, _b: &mut Budget) -> Result<Exports, Stop> {
-    Ok(Vec::new())
 }

@@ -189,6 +189,10 @@ impl Records {
         &self.0
     }
 
+    pub(crate) fn into_list(self) -> Vec<Value> {
+        Vec::new()
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -228,6 +232,11 @@ fn spells(listed: &str, plain: &str) -> bool {
         .filter(char::is_ascii_alphanumeric)
         .map(|c| c.to_ascii_lowercase())
         .eq(plain.chars())
+}
+
+/// Whether the records of a HealthKit type are never spoken of
+pub(crate) fn never_spoken_of(_kind: &str) -> bool {
+    false
 }
 
 /// Whether what has this plain name is taken out of an upload
