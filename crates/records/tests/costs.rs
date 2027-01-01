@@ -961,13 +961,18 @@ fn taken(call: impl Fn(&mut Work) -> bool) -> (u64, u64) {
     (steps, copied)
 }
 
+/// The bytes of copies of so many values, with so many bytes of text
+fn copies(values: usize, text: usize) -> u64 {
+    u64::try_from(values * size_of::<Value>() + text).unwrap()
+}
+
 fn added(sum: (u64, u64), more: (u64, u64)) -> (u64, u64) {
     (sum.0 + more.0, sum.1 + more.1)
 }
 
 #[test]
 fn every_step_and_copy_of_what_was_paid_is_counted() {
-    // each claim's list of its payments is counted by the size of what it holds, which differs between machines
+    // a copy is counted by the size of its values, which differs between machines
     let (mut sum, mut listed) = ((0, 0), 0);
     for (_, args, then) in table(MONEY, "oop") {
         let held = at(&args, 0);
@@ -978,8 +983,7 @@ fn every_step_and_copy_of_what_was_paid_is_counted() {
         let claims = list(field(&then, "claims")).iter();
         listed += claims.map(|c| list(field(c, "by")).len()).sum::<usize>();
     }
-    let lists = u64::try_from(listed * size_of::<Value>()).unwrap();
-    assert_eq!((sum.0, sum.1 - lists), (37_305, 235_905));
+    assert_eq!(sum, (37_305, copies(listed + 5_603, 56_609)));
 }
 
 #[test]
@@ -1017,7 +1021,7 @@ fn every_step_and_copy_of_cards_suggestions_and_reports_is_counted() {
     }
     assert_eq!(
         (cards, suggested, reports),
-        ((0, 67_249), (621, 15_148), (320, 390))
+        ((0, copies(1_791, 9_937)), (621, 15_148), (320, 390))
     );
 }
 
