@@ -963,7 +963,7 @@ fn taken(call: impl Fn(&mut Work) -> bool) -> (u64, u64) {
 
 /// The bytes of copies of so many values, with so many bytes of text
 fn copies(values: usize, text: usize) -> u64 {
-    u64::try_from(values * size_of::<Value>() + text).unwrap()
+    u64::try_from(values * size_of::<Value>() + text).unwrap_or(u64::MAX)
 }
 
 fn added(sum: (u64, u64), more: (u64, u64)) -> (u64, u64) {
