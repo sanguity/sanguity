@@ -15,7 +15,7 @@ pub mod vitals;
 
 pub use doc::{Doc, Page, Section, header_org, load, sections_said, unread_sections};
 pub use importer::IMPORTER;
-pub use out::{Coded, Out, Record, Series};
+pub use out::{Coded, Out, Record, Series, Withdrawal};
 pub use refusal::CcdaRefusal;
 
 /// An HL7 time (`YYYYMMDDHHMMSS±ZZZZ`, any precision past the year) as it is stored, None where it isn't one or isn't

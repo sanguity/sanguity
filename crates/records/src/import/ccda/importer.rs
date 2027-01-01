@@ -8,8 +8,13 @@ use pycompat::text::lower;
 
 use super::doc::{HEAD_BYTES, score};
 use super::doc::{MAX_BYTES, when};
+use super::family::family;
+use super::medicines::{allergies, meds, undated_said};
 use super::out::{heap, hold_noted, object, text};
+use super::problems::problems;
 use super::results::results;
+use super::vaccines::immunizations;
+use super::visits::visits;
 use super::vitals::vitals;
 use super::{CcdaRefusal, Out, Page, Section, Series, load, sections_said, unread_sections};
 use crate::Edition;
@@ -101,11 +106,20 @@ fn document(
     let had = (out.events.len(), out.problems.len(), out.family.len());
     // in 0.4.2's order, which the events' ids follow: visits, results, vitals, medicines, problems, allergies,
     // vaccines, what isn't read, family history
+    visits(page, out, b)?;
     results(page, out, a, b)?;
     vitals(page, out, a, b)?;
+    let undated = meds(page, out, b)?;
+    if !undated.is_empty() {
+        out.warn(undated_said(&page.doc.rel, &undated, false), b)?;
+    }
+    problems(page, out, a, b)?;
+    allergies(page, out, a, b)?;
+    immunizations(page, out, b)?;
     for (title, n) in unread_sections(page, &Section::ALL, b)? {
         *unread.entry(title).or_insert(0) += n;
     }
+    family(page, out, b)?;
     // each record keyed by its own id says whose it is, so another clinic's with the same id is told apart
     let org = &page.doc.org;
     let records = out
@@ -318,6 +332,7 @@ fn parse(files: &Files, a: &Ask, b: &mut Budget) -> Result<Read, Stop> {
         took.push(rel.clone());
         if let Some(page) = doc.page() {
             document(&page, &mut out, a, b, &mut unread)?;
+            page.release(b);
         }
         b.release(doc.tree.held());
     }

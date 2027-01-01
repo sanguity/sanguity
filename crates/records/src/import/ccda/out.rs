@@ -81,6 +81,19 @@ impl Had {
     }
 }
 
+/// An entry its record withdraws (nullified, entered in error or negated), so that a reader of several visits' records
+/// drops the older copy too
+#[derive(Clone, PartialEq, Eq)]
+pub struct Withdrawal {
+    /// "med", "problem", "allergy", "immunization" or "family"
+    pub kind: &'static str,
+    pub key: Option<String>,
+    /// Its name in lower case, its spaces collapsed
+    pub name: String,
+    /// The day it is said of; none where it is said of the name whatever the date (a negated entry)
+    pub day: Option<String>,
+}
+
 /// The records of the documents read so far
 #[derive(Default)]
 pub struct Out {
@@ -99,6 +112,7 @@ pub struct Out {
     pub odd_units: HashSet<[String; 4]>,
     /// Results the laboratory never made, or took back
     pub left_out: usize,
+    pub withdrawn: Vec<Withdrawal>,
     pub notes: Notes,
     /// The id of the event added last
     last_id: usize,

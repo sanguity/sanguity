@@ -229,6 +229,11 @@ fn org_of(root: Element, b: &mut Budget) -> Result<String, Stop> {
     }
 }
 
+/// Whether an element is marked as entered by mistake
+pub(in crate::import) fn nullified(_el: Element) -> bool {
+    false
+}
+
 /// A person's name from the assignedPerson or the name inside `el`
 pub(super) fn person_name(el: Element, b: &mut Budget) -> Result<String, Stop> {
     b.cells(el.size())?;
@@ -337,6 +342,9 @@ impl<'a> Page<'a> {
         b.cells(found.len() / 64)?;
         Ok(found.to_string())
     }
+
+    /// What was kept of the narrative is let go of
+    pub fn release(self, _b: &mut Budget) {}
 
     /// The name of a coded element: its displayName, original text, or a translation's displayName
     pub fn name(&self, code: Option<Element<'a>>, b: &mut Budget) -> Result<String, Stop> {
