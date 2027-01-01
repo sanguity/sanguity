@@ -2421,6 +2421,213 @@ class Backups(unittest.TestCase):
         self.assertIn("This update ended as stuck on 2026-03-04 05:06. Accounts and access changed since then are undone: "
                       "they go back to how the backup has them.", asked())
 
+    def test_13zl_a_check_works_in_a_folder_of_its_own(self):
+        """Check a backup restores into a folder it makes itself, readable by the app's user only, and uses and removes
+        only what it made there."""
+        folder, here = self.elsewhere("check-folder")
+        with here:
+            dbm.init()
+            db = dbm.connect()
+            try:
+                pid = prof.create_profile(db, "Made up (fictional)")
+            finally:
+                db.close()
+            self.put(os.path.join(prof.profile_dir(pid), "uploads", "4", "visit.pdf"), b"a fictional visit note")
+            backups = os.path.join(TMP, "check-folder-backups")
+            path = backup.create(backups)
+            outside = os.path.join(TMP, "check-folder-outside")
+            os.makedirs(os.path.join(outside, "folder"))
+            kept = os.path.join(outside, "kept")
+            with open(kept, "wb") as f:
+                f.write(b"another file")
+
+            def copies():
+                return [os.path.join(backups, n) for n in os.listdir(backups) if n.startswith(backup.CHECKING)]
+
+            def check(at, do):
+                """A check, do(its folder) run the first time it says stage at."""
+                done = []
+
+                def say(stage, d, t):
+                    if stage == at and not done:
+                        done.append(do(copies()[0]))
+                got = backup.check(path, say)
+                self.assertTrue(done, at)
+                return got
+
+            modes = []
+
+            def look(work):
+                for root, dirs, names in os.walk(work):
+                    modes.extend((os.path.isdir(p), stat.S_IMODE(os.stat(p).st_mode))
+                                 for p in [root, *(os.path.join(root, n) for n in names)])
+            got = check("database", look)
+            self.assertTrue(got["ok"], got["problems"])
+            self.assertEqual(set(modes), {(True, 0o700), (False, 0o600)})
+            self.assertEqual(copies(), [])
+
+            for name, plant in (("sanguity.db", lambda at: os.symlink(kept, at)),
+                                ("sanguity.db", lambda at: os.link(kept, at)),
+                                ("profiles", lambda at: os.symlink(os.path.join(outside, "folder"), at))):
+                with self.subTest(at=name):
+                    got = check("restoring", lambda work: plant(os.path.join(work, name)))
+                    with open(kept, "rb") as f:
+                        self.assertEqual(f.read(), b"another file", "as it was")
+                    self.assertEqual(os.listdir(os.path.join(outside, "folder")), [], "as it was")
+                    self.assertFalse(got["ok"], got["problems"])
+                    self.assertTrue(got["problems"][0].startswith("The backup couldn't be restored into a temporary folder: "), got["problems"])
+                    work, = copies()
+                    self.assertEqual(os.listdir(work), [name], "only what the check made is removed")
+                    shutil.rmtree(work)
+
+            def stranger(work):
+                with open(os.path.join(work, "not-the-checks"), "wb") as f:
+                    f.write(b"another file")
+            got = check("database", stranger)
+            self.assertTrue(got["ok"], got)
+            self.assertEqual([os.listdir(w) for w in copies()], [["not-the-checks"]], "only what the check made is removed")
+            work, = copies()
+            shutil.rmtree(work)
+
+            taken = os.path.join(backups, backup.CHECKING + "0" * 16)
+            for plant in (lambda: os.symlink(os.path.join(outside, "folder"), taken), lambda: shutil.copy(kept, taken)):
+                plant()
+                with mock.patch.object(backup.secrets, "token_hex", return_value="0" * 16):
+                    got = backup.check(path)
+                self.assertFalse(got["ok"], got)
+                self.assertTrue(got["problems"][0].startswith("The backup couldn't be restored into a temporary folder: "), got)
+                self.assertTrue(os.path.lexists(taken))
+                self.assertEqual(os.listdir(os.path.join(outside, "folder")), [])
+                os.remove(taken)
+
+            os.chmod(backups, 0o500)
+            try:
+                with self.assertRaises(PermissionError):
+                    backup.check(path)
+            finally:
+                os.chmod(backups, 0o700)
+
+    def test_13zm_a_check_reads_only_the_copy_it_made(self):
+        """Check a backup goes on only in an empty folder of its own, reads the very database it wrote, read only, and
+        says of an archive that names a file twice that it can't read it. Nothing is left open."""
+        folder, here = self.elsewhere("check-copy")
+        with here:
+            dbm.init()
+            db = dbm.connect()
+            try:
+                pid = prof.create_profile(db, "Made up (fictional)")
+            finally:
+                db.close()
+            self.put(os.path.join(prof.profile_dir(pid), "uploads", "4", "visit.pdf"), b"a fictional visit note")
+            backups = os.path.join(TMP, "check-copy-backups")
+            path = backup.create(backups)
+            real_mkdir, real_fstat, real_open, real_listdir = os.mkdir, os.fstat, backup._open_backup, os.listdir
+            restored = "The backup couldn't be restored into a temporary folder: "
+            other = restored + "the copy's database isn't the one this check made"
+
+            def copies():
+                return [os.path.join(backups, n) for n in real_listdir(backups) if n.startswith(backup.CHECKING)]
+
+            def clear():
+                for work in copies():
+                    shutil.rmtree(work)
+
+            def open_now():
+                return len(real_listdir("/proc/self/fd"))
+
+            def swap(work):
+                """Another file, with the same bytes, at the copy's database's name."""
+                path = os.path.join(work, "sanguity.db")
+                shutil.copy(path, path + ".other")
+                os.replace(path, os.path.join(TMP, "check-copy-held"))
+                os.replace(path + ".other", path)
+
+            with self.subTest("a folder with something in it"):
+                def filled(name, *a, **k):
+                    real_mkdir(name, *a, **k)
+                    if name.startswith(backup.CHECKING):
+                        with open(os.path.join(backups, name, "another"), "wb") as f:
+                            f.write(b"another file")
+                was = open_now()
+                with mock.patch.object(backup.os, "mkdir", filled):
+                    got = backup.check(path)
+                self.assertEqual([real_listdir(w) for w in copies()], [["another"]], got["problems"])
+                self.assertTrue(got["problems"][0].startswith(restored), got["problems"])
+                self.assertEqual(open_now(), was)
+                shutil.rmtree(copies()[0])
+
+            with self.subTest("a folder with another owner than the file made in it"):
+                clear()
+                def owned(fd):
+                    st = real_fstat(fd)
+                    if not stat.S_ISDIR(st.st_mode):
+                        return st
+                    return os.stat_result((*st[:4], st.st_uid + 1, *st[5:10]))
+                was = open_now()
+                with mock.patch.object(backup.os, "fstat", owned):
+                    got = backup.check(path)
+                self.assertFalse(got["ok"])
+                self.assertTrue(got["problems"][0].startswith(restored), got["problems"])
+                self.assertEqual([real_listdir(w) for w in copies()], [[]], "the folder stays, without the check's file")
+                self.assertEqual(open_now(), was)
+                shutil.rmtree(copies()[0])
+
+            with self.subTest("another database once it's written"):
+                clear()
+                def say(stage, d, t):
+                    if stage == "database" and not d:
+                        swap(copies()[0])
+                got = backup.check(path, say)
+                self.assertEqual(got["problems"], [other])
+
+            opened = []
+
+            def while_opening(back):
+                def open_backup(at, *a, **k):
+                    opened.append(at)
+                    work, = copies()
+                    swap(work)
+                    con = real_open(at, *a, **k)
+                    if back:
+                        os.replace(os.path.join(TMP, "check-copy-held"), os.path.join(work, "sanguity.db"))
+                    return con
+                return open_backup
+
+            with self.subTest("another database only while SQLite opens it"):
+                clear()
+                was = open_now()
+                with mock.patch.object(backup, "_open_backup", while_opening(True)):   # weakened: calls the real open, with a file moved around it
+                    got = backup.check(path)
+                self.assertEqual(got["problems"], [other])
+                self.assertTrue(opened[-1].startswith("file:///") and opened[-1].endswith("?mode=ro&immutable=1"), opened)
+                self.assertEqual((copies(), open_now()), ([], was))
+
+            with self.subTest("without /proc: compared again after the open"):
+                clear()
+                def no_proc(p="."):
+                    if p == "/proc/self/fd":
+                        raise PermissionError(errno.EACCES, "refused")
+                    return real_listdir(p)
+                with mock.patch.object(backup.os, "listdir", no_proc):
+                    self.assertTrue(backup.check(path)["ok"])
+                    with mock.patch.object(backup, "_open_backup", while_opening(False)):   # weakened: calls the real open, with a file moved around it
+                        got = backup.check(path)
+                self.assertEqual(got["problems"], [other])
+                for w in copies():
+                    shutil.rmtree(w)
+
+            with self.subTest("a file named twice"):
+                clear()
+                twice = os.path.join(backups, "twice.tar.gz")
+                with tarfile.open(path, "r:gz") as tar, tarfile.open(twice, "w:gz") as out:
+                    for m in tar.getmembers():
+                        for _ in range(2 if m.name.endswith("visit.pdf") else 1):
+                            out.addfile(m, tar.extractfile(m))
+                got = backup.check(twice)
+                self.assertEqual(len(got["problems"]), 1, got["problems"])
+                self.assertTrue(got["problems"][0].startswith(f"Can't read {twice}: "), got["problems"])
+                self.assertEqual(copies(), [])
+
     def test_13d_a_restore_with_the_wrong_key_refuses_before_replacing_anything(self):   # #1215.1
         """A backup with only typed-in records (no sealed member to try the key on) made with another key: the restore
         refuses, in words, and the data folder is as it was, byte for byte."""
