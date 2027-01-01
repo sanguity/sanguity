@@ -21,7 +21,7 @@ const HL7: &str = "urn:hl7-org:v3";
 /// The attribute that says what type a value is
 pub(super) const XSI_TYPE: &str = "{http://www.w3.org/2001/XMLSchema-instance}type";
 /// A document larger than this is not read
-pub(super) const MAX_BYTES: usize = 25 * 1024 * 1024;
+pub(in crate::import) const MAX_BYTES: usize = 25 * 1024 * 1024;
 /// Nor one with more tags than this
 const MAX_TAGS: usize = 3_000_000;
 /// A header's elements, and what its tree may be estimated at
@@ -366,6 +366,8 @@ pub struct Doc {
     pub rel: Rel,
     /// The organisation it is from, "" where it names none
     pub org: String,
+    /// What its records say they are from where its organisation is taken away, "" for "C-CDA"
+    pub(in crate::import) kept_src: String,
     /// Whose records it says it holds
     pub whose: Option<Person>,
 }
@@ -373,11 +375,16 @@ pub struct Doc {
 impl Doc {
     /// What its records say they are from
     pub fn src(&self) -> &str {
-        if self.org.is_empty() {
-            "C-CDA"
-        } else {
-            &self.org
-        }
+        let named = [self.org.as_str(), &self.kept_src];
+        named
+            .into_iter()
+            .find(|org| !org.is_empty())
+            .unwrap_or("C-CDA")
+    }
+
+    /// Gives it the organisation the caller names; with "" its records still say what it named
+    pub(in crate::import) fn name_as(&mut self, org: &str) {
+        self.kept_src = std::mem::replace(&mut self.org, org.to_owned());
     }
 
     pub fn page(&self) -> Option<Page<'_>> {
@@ -589,6 +596,7 @@ pub fn load(rel: &Rel, raw: &[u8], _a: &Ask, b: &mut Budget) -> Result<Doc, Stop
         tree,
         rel: rel.clone(),
         org,
+        kept_src: String::new(),
         whose,
     })
 }

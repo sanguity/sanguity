@@ -8,9 +8,9 @@ use crate::Edition;
 use crate::import::csv::header::delimiter;
 use crate::import::csv::text::read_text;
 use crate::import::csv::warnings::Warnings;
-use crate::import::{Ask, Budget, Open, Question, Refusal, Rel, Stop, Warning};
+use crate::import::{Ask, Budget, Column, Open, Question, Refusal, Rel, Stop, Warning};
 use crate::labs::dates::{DayMonth, Order, Reads, either_way, read_dates};
-use crate::labs::row::block;
+use crate::labs::row::{block, norm};
 
 /// The lines among which the row of column names is looked for
 const HEADER_LINES: usize = 10;
@@ -25,6 +25,20 @@ pub(crate) trait Columns: Copy {
 
     /// Whether every column a file can't be read without is there
     fn all_required(&self) -> bool;
+}
+
+/// Columns that can be chosen by hand
+pub(crate) trait Mapped: Columns {
+    type Col: Copy;
+
+    /// The column a mapping names
+    fn col(name: &str) -> Option<Self::Col>;
+
+    /// Reads `col` from the header's column `at`
+    fn set(&mut self, col: Self::Col, at: usize);
+
+    /// The refusal of a place, from 0, outside the header
+    fn not_in_file(at: usize, col: Self::Col) -> Refusal;
 }
 
 /// The row of column names
@@ -142,6 +156,40 @@ pub(crate) fn head_columns<C: Columns>(
             head.cols
         })
     }))
+}
+
+/// The columns with those chosen by hand over them; each name looked up in the header is counted
+pub(crate) fn mapped<C: Mapped>(
+    head: &Head<C>,
+    named: &[(String, Column)],
+    b: &mut Budget,
+) -> Result<Result<C, Refusal>, Stop> {
+    let mut cols = head.cols;
+    for (name, column) in named {
+        let Some(col) = C::col(name) else {
+            continue;
+        };
+        let at = match column {
+            Column::At(at) if *at < head.cells.len() => *at,
+            Column::At(at) => return Ok(Err(C::not_in_file(*at, col))),
+            Column::Named(said) if said.is_empty() => continue,
+            Column::Named(said) => {
+                b.cells(head.cells.len())?;
+                let exact = head.cells.iter().position(|c| strip(c) == strip(said));
+                let found = exact.or_else(|| {
+                    let said = norm(said);
+                    head.cells.iter().position(|c| norm(c) == said)
+                });
+                let Some(found) = found else {
+                    let name = said.clone();
+                    return Ok(Err(Refusal::NoSuchColumn { name }));
+                };
+                found
+            }
+        };
+        cols.set(col, at);
+    }
+    Ok(Ok(cols))
 }
 
 /// The text under the header row

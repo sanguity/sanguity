@@ -15,4 +15,5 @@ pub use values::{
     Unshaped, deductible, deductible_of, deductible_read_again, get, items, object_or_none,
     read_again, sum, text_or_empty, truthy,
 };
-pub(super) use values::{int, lines_deductible, number, part_of_deductible, push_held, text};
+pub(super) use values::{int, lines_deductible, number, part_of_deductible, text};
+pub(crate) use values::{push_held, weight};

@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "records", "tests", "data", "ccda_sections.tsv")
-LINES = 244
+LINES = 246
 
 
 def committed():

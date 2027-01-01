@@ -142,7 +142,7 @@ pub fn deductible_read_again(place: &Value, b: &mut Budget) -> Result<(), Stop> 
 }
 
 /// What a value takes beside itself: its texts, lists and objects, as the allocator rounds their blocks
-pub(super) fn weight(v: &Value) -> usize {
+pub(crate) fn weight(v: &Value) -> usize {
     match v {
         Value::Str(s) => block(s.capacity()),
         Value::Int(Int::Big(digits)) => block(digits.len()),
@@ -160,11 +160,7 @@ pub(super) fn weight(v: &Value) -> usize {
 }
 
 /// `item` put onto `list`: the room the list grows into is held while the old one still is
-pub(in crate::import::claims) fn push_held<T>(
-    list: &mut Vec<T>,
-    item: T,
-    b: &mut Budget,
-) -> Result<(), Stop> {
+pub(crate) fn push_held<T>(list: &mut Vec<T>, item: T, b: &mut Budget) -> Result<(), Stop> {
     let old = list.capacity();
     if list.len() == old {
         let new = old.saturating_mul(2).max(4);

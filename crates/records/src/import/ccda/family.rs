@@ -63,12 +63,17 @@ fn had<'a>(page: &Page<'a>, obs: Element<'a>, b: &mut Budget) -> Result<Option<H
     }))
 }
 
-/// The codes and names of a relative's conditions, sorted: of those its record lists, each by its code, else its name
-fn told_by<'c>(conditions: &'c [Had]) -> Vec<&'c str> {
-    let mut out: Vec<&str> = conditions
+/// The codes and names of a relative's conditions, sorted: of those its record lists, each by its code, else its name,
+/// both as the record writes them
+fn told_by(conditions: &[Had]) -> Vec<String> {
+    let mut out: Vec<String> = conditions
         .iter()
-        .filter(|c| !join_words(&c.name).is_empty())
-        .map(|c| if c.code.is_empty() { &c.name } else { c.code })
+        .filter_map(|condition| {
+            let name = join_words(&condition.name);
+            let code = join_words(condition.code);
+            let told = if code.is_empty() { &name } else { &code };
+            (!name.is_empty()).then(|| told.clone())
+        })
         .collect();
     out.sort_unstable();
     out
@@ -127,7 +132,8 @@ fn relative<'a>(
     let of = if code.is_empty() { &relation } else { code };
     let key = id_key(organizer).unwrap_or_else(|| {
         let mut fields = vec![Field::Text("family"), Field::Text(of)];
-        fields.extend(told_by(&conditions).into_iter().map(Field::Text));
+        let told = told_by(&conditions);
+        fields.extend(told.iter().map(|told| Field::Text(told)));
         hash_key(&fields)
     });
     // the same relative's history in two documents

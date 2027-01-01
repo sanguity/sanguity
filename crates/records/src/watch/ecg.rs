@@ -327,7 +327,7 @@ fn zone(s: &str) -> Option<Offset> {
 
 /// `strptime(s, "%Y-%m-%d %H:%M:%S %z")`, or with `halves` `"%Y-%m-%d %I:%M:%S %p %z"`, of a text whose spaces are
 /// single
-fn strptime(s: &str, halves: bool) -> Option<DateTime> {
+pub(crate) fn strptime(s: &str, halves: bool) -> Option<DateTime> {
     let (year, rest) = digits(s, 4);
     if year.len() != 4 {
         return None;

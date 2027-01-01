@@ -17,14 +17,13 @@ use pycompat::text::{first, join_words, split, strip, title, upper};
 use crate::Edition;
 use crate::import::csv::header::{bare_header, spreadsheets};
 use crate::import::csv::rows::{
-    Broken, Buffer, Columns, Head, Skipped, body, date_order, ends_in_cents, head_columns, header,
-    next_row, none_took, say_not_read, with_text,
+    Broken, Buffer, Columns, Head, Mapped, Skipped, body, date_order, ends_in_cents, head_columns,
+    header, mapped, next_row, none_took, say_not_read, with_text,
 };
 use crate::import::csv::text::head_text;
 use crate::import::csv::warnings::Warnings;
 use crate::import::{
-    Ask, Budget, Column, Data, Files, Flags, Importer, Open, Question, Read, Refusal, Rel, Stop,
-    Warning,
+    Ask, Budget, Data, Files, Flags, Importer, Open, Question, Read, Refusal, Rel, Stop, Warning,
 };
 use crate::keys::source::{Field, hash_a};
 use crate::labs::dates::{Order, timestamp};
@@ -214,55 +213,9 @@ impl Cols {
         self.0.get(col as usize).copied().flatten()
     }
 
-    fn set(&mut self, col: Col, at: usize) {
-        if let Some(place) = self.0.get_mut(col as usize) {
-            *place = Some(at);
-        }
-    }
-
     fn taken(&self) -> impl Iterator<Item = usize> {
         self.0.iter().copied().flatten()
     }
-}
-
-/// The columns with those chosen by hand over them; each name looked up in the header is counted
-fn mapped(
-    head: &Head<Cols>,
-    named: &[(String, Column)],
-    b: &mut Budget,
-) -> Result<Result<Cols, Refusal>, Stop> {
-    let mut cols = head.cols;
-    for (name, column) in named {
-        let Some(col) = Col::ALL.into_iter().find(|c| c.name() == name) else {
-            continue;
-        };
-        let at = match column {
-            Column::At(at) if *at < head.cells.len() => *at,
-            Column::At(at) => {
-                let column = ClaimsRefusal::ColumnNotInFile {
-                    at: *at,
-                    column: col,
-                };
-                return Ok(Err(Refusal::Claims(column)));
-            }
-            Column::Named(said) if said.is_empty() => continue,
-            Column::Named(said) => {
-                b.cells(head.cells.len())?;
-                let exact = head.cells.iter().position(|c| strip(c) == strip(said));
-                let found = exact.or_else(|| {
-                    let said = norm(said);
-                    head.cells.iter().position(|c| norm(c) == said)
-                });
-                let Some(found) = found else {
-                    let name = said.clone();
-                    return Ok(Err(Refusal::NoSuchColumn { name }));
-                };
-                found
-            }
-        };
-        cols.set(col, at);
-    }
-    Ok(Ok(cols))
 }
 
 impl Columns for Cols {
@@ -287,6 +240,24 @@ impl Columns for Cols {
     fn score(&self) -> usize {
         let required = REQUIRED.iter().filter(|&&col| self.get(col).is_some());
         required.count() * 10 + self.0.iter().flatten().count()
+    }
+}
+
+impl Mapped for Cols {
+    type Col = Col;
+
+    fn col(name: &str) -> Option<Col> {
+        Col::ALL.into_iter().find(|c| c.name() == name)
+    }
+
+    fn set(&mut self, col: Col, at: usize) {
+        if let Some(place) = self.0.get_mut(col as usize) {
+            *place = Some(at);
+        }
+    }
+
+    fn not_in_file(at: usize, column: Col) -> Refusal {
+        Refusal::Claims(ClaimsRefusal::ColumnNotInFile { at, column })
     }
 }
 
@@ -673,7 +644,7 @@ fn read_sheet(
     all: &mut Gathered,
     b: &mut Budget,
 ) -> Result<Option<Refusal>, Stop> {
-    let head = match header(text, b)? {
+    let head = match header::<Cols>(text, b)? {
         // Python fails on the whole upload here
         Err(broken) => return Err(broken.refusal(rel).into()),
         Ok(None) => return Ok(Some(Refusal::Empty { rel: rel.clone() })),
