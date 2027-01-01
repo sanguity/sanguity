@@ -10,7 +10,7 @@ a share link; in an export and the visit summary only when ticked. All data here
 
   python3 tests/test_cycle.py
 """
-import datetime, errno, glob, hashlib, hmac, importlib.util, io, json, os, re, shutil, sqlite3, sys, tarfile, tempfile, threading, time, unittest, urllib.request, zipfile
+import datetime, errno, glob, gzip, hashlib, hmac, importlib.util, io, json, os, re, shutil, sqlite3, sys, tarfile, tempfile, threading, time, unittest, urllib.request, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = tempfile.mkdtemp(prefix="sanguity-cycle-test-")
@@ -2781,6 +2781,541 @@ class ReceiverAnotherSender(unittest.TestCase):   # (after App, whose start make
             self.assertEqual(store.db.execute("SELECT app FROM glucose").fetchall(), [(rx.IOS,)], on)
             shutil.rmtree(rx.slot_dir("19"))
             sealed_keys({"profiles": [], "cycle": ["19"]})
+
+
+ANOTHER_MARK = "4b506da8c430d554"   # another mark than today's
+
+
+def listed():
+    """Health Auto Export's separate lists as its page shows them, written out here: "cycleTracking" and "symptoms",
+    beside metrics under its other names for some, and a step count with a cycle's start mark on a row (made up)."""
+    return {"cycleTracking": [
+        {"start": "2026-03-04 00:00:00 +0000", "end": "2026-03-04 23:59:00 +0000", "name": "Menstrual Flow", "value": "Medium", "isCycleStart": True},
+        {"start": "2026-03-05 00:00:00 +0000", "end": "2026-03-05 23:59:00 +0000", "name": "Sexual Activity", "value": "Unspecified"}],
+        "symptoms": [{"name": "Headache", "severity": "Mild", "cycleStart": True}, {"name": "Sexual Activity"},
+                     {"name": "Persistent Menstrual Bleeding", "severity": "Mild"}],
+        "metrics": [{"name": "Infrequent Menstrual Cycle", "data": [{"qty": 1}]}, {"name": "Prolonged Menstrual Period", "data": [{"qty": 1}]},
+                    {"name": "menstruation_period", "data": [{"qty": 1}]},
+                    {"name": "step_count", "isCycleStart": False, "data": [{"qty": 5, "isCycleStart": True}]}]}
+
+
+def listed_off():
+    return {"symptoms": [{"name": "Headache", "severity": "Mild"}], "metrics": [{"name": "step_count", "data": [{"qty": 5}]}]}
+
+
+def listed_on():
+    d = listed()
+    del d["cycleTracking"][1], d["symptoms"][1]
+    return d
+
+
+class SeparateLists(unittest.TestCase):
+    """Health Auto Export's "cycleTracking" and "symptoms" lists, beside its metrics."""
+    def test_the_lists_are_left_out_under_data_and_at_the_top(self):
+        for wrap in (lambda d: {"data": d}, lambda d: d):
+            for on, n, want in ((False, 9, listed_off()), (True, 2, listed_on())):
+                p = wrap(listed())
+                self.assertEqual(cycle.holds(p), True)
+                self.assertEqual(p, wrap(listed()), "holds leaves it as it is")
+                self.assertEqual(cycle.strip(p, on), n, on)
+                self.assertEqual(p, wrap(want), on)
+                self.assertEqual(json.dumps(p), json.dumps(wrap(want)), "in the order it came")
+
+    def test_both_forms_of_an_upload_are_stripped_together(self):
+        both = {"data": {"metrics": [{"name": "Menstrual Flow"}], "menstruation_flow": [], "Cycle Tracking": {"a": 1}},
+                "cycleTracking": "x", "ovulation_test": [], "Sexual-Activity": [], "symptoms": [{"name": "Spotting"}],
+                "Deleted Records": [{"type": "Menstruation Flow"}, {"type": "steps"}], "steps": []}
+        p = json.loads(json.dumps(both))
+        self.assertEqual(cycle.strip(p, False), 8)
+        self.assertEqual(p, {"data": {"metrics": []}, "symptoms": [], "Deleted Records": [{"type": "steps"}], "steps": []})
+        p = json.loads(json.dumps(both))
+        self.assertEqual(cycle.strip(p, True), 1)
+        self.assertNotIn("Sexual-Activity", p)
+        p = {"cycleTracking": {"name": "sexual activity"}, "data": {"cycle_tracking": [{"name": "SexualActivity"}, {"name": "Spotting"}]}}
+        self.assertEqual(cycle.strip(p, True), 2)
+        self.assertEqual(p, {"data": {"cycle_tracking": [{"name": "Spotting"}]}})
+
+    def test_metrics_keyed_by_name_are_stripped_by_their_keys(self):
+        upload = {"data": {"metrics": {"Menstrual Flow": [], "step_count": {"data": [{"cycleStart": True, "qty": 1}]},
+                                       "heart_rate": [{"is_cycle_start": 1}], "Sexual Activity": []}}}
+        p = json.loads(json.dumps(upload))
+        self.assertEqual(cycle.strip(p, False), 4)
+        self.assertEqual(p, {"data": {"metrics": {"step_count": {"data": [{"qty": 1}]}, "heart_rate": [{}]}}})
+        p = json.loads(json.dumps(upload))
+        self.assertEqual(cycle.strip(p, True), 1)
+        self.assertIn("Menstrual Flow", p["data"]["metrics"])
+
+    def test_names_that_only_look_alike_stay(self):
+        for name in ("menstrual", "flow", "cycle", "cycling_distance", "HKQuantityTypeIdentifierDistanceCycling", "periods",
+                     "spotting_count", "sexual", "activity", "sexual_activity_score", "pregnancies", "ovulation_tests",
+                     "basal_energy_burned", "body_temperature", "lactate", "HKCategoryTypeIdentifierMindfulSession"):
+            upload = {"data": {"metrics": [{"name": name}], name: []}, name: [{"name": name, "start": "s"}],
+                      "symptoms": [{"name": name, "start": 1}], "deleted_records": [{"type": name}]}
+            for on in (False, True):
+                p = json.loads(json.dumps(upload))
+                self.assertEqual((cycle.strip(p, on), p), (0, upload), name)
+        body = json.dumps(upload).encode()
+        self.assertIs(cycle.keep(body, False), body)
+
+    def test_a_repeated_key_is_written_once(self):
+        body = b'{"data":{"symptoms":[{"name":"Spotting"}],"symptoms":[{"name":"Headache"}],"metrics":[]}}'
+        for on in (False, True):
+            self.assertEqual(json.loads(cycle.keep(body, on)), {"data": {"symptoms": [{"name": "Headache"}], "metrics": []}})
+            self.assertNotIn(b"Spotting", cycle.keep(body, on))
+
+
+class KeyNames(unittest.TestCase):
+    def test_long_keys_arent_held(self):
+        cycle._plain_kept.cache_clear()
+        cycle.strip({"steps": [], "x" * 10000: 1, "symptoms": [{"y" * 10000: 1}]}, False)
+        self.assertEqual(cycle._plain_kept.cache_info().currsize, 2)
+        self.assertIsNotNone(cycle._plain_kept.cache_info().maxsize)
+        self.assertEqual(cycle._plain("Menstrual " * 20 + "Flow"), "menstrual" * 20 + "flow")
+
+
+class Stopped(BaseException):
+    """The process ending at one step: not an Exception, so nothing on the way takes it for a file it can't read."""
+
+
+class StoredLists(unittest.TestCase):
+    """Uploads kept from before, cleaned once at a start."""
+    def setUp(self):
+        Receiver.setUp(self)
+        self.said = []
+        real, rx.log = rx.log, lambda *a: self.said.append(" ".join(map(str, a)))
+        self.addCleanup(setattr, rx, "log", real)
+
+    tearDown = Receiver.tearDown
+
+    STEPS = {"data": {"metrics": [{"name": "step_count", "data": [{"date": "2026-03-10 09:00:00 -0600", "qty": 40}]}]}}
+    JUNK = os.path.join("raw", "2026", "03", "21", "120000000000-000000000000.json.gz")
+
+    def kept_from_before(self, slot, on=False):
+        """A slot with another mark, whose uploads hold the lists: marked clean, with one upload with nothing to take
+        out, and one file that can't be read."""
+        sealed_keys({"profiles": [], "cycle": [slot] if on else []})
+        for body in ({"data": listed()}, {"data": {"symptoms": [{"name": "Spotting"}]}}, self.STEPS):
+            rx.archive(json.dumps(body).encode(), slot)
+        junk = os.path.join(rx.slot_dir(slot), self.JUNK)
+        os.makedirs(os.path.dirname(junk), exist_ok=True)
+        with open(junk, "wb") as f:
+            f.write(b"not an upload")
+        store = rx.Store(slot)
+        store.meta("cycle_clean", 1)
+        store.meta("cycle_left_out", ANOTHER_MARK)
+        store.save()
+
+    def files(self, slot):
+        """{file in the slot's raw/: its upload, parsed; the unreadable one's bytes}."""
+        out = {}
+        for _, p in rx.raw_files(slot):
+            name = os.path.relpath(p, rx.slot_dir(slot))
+            if name == self.JUNK:
+                with open(p, "rb") as f:
+                    out[name] = f.read()
+            else:
+                self.assertTrue(crypto.file_is_encrypted(p))
+                self.assertEqual(os.stat(p).st_mode & 0o777, 0o600) if os.name == "posix" else None
+                out[name] = json.loads(rx.read_raw(p))
+        return out
+
+    def start(self, slot):
+        store = rx.Store(slot)
+        store.catch_up()
+        rx.cycle_sweep({slot: store})
+        return store
+
+    def cleaned(self, before):
+        return {k: {"data": listed_off()} if v == {"data": listed()} else {"data": {"symptoms": []}} if v == {"data": {"symptoms": [{"name": "Spotting"}]}}
+                else v for k, v in before.items()}
+
+    def test_uploads_kept_from_before_are_cleaned_once(self):
+        self.kept_from_before("3")
+        before = self.files("3")
+        steps = next(os.path.join(rx.slot_dir("3"), k) for k, v in before.items() if v == self.STEPS)
+        untouched = os.stat(steps).st_mtime_ns, os.stat(steps).st_ino
+        self.start("3")
+        self.assertEqual(self.files("3"), self.cleaned(before), "the same names")
+        self.assertEqual((os.stat(steps).st_mtime_ns, os.stat(steps).st_ino), untouched, "nothing removed: not written")
+        self.assertEqual(rx.Store("3").meta("cycle_left_out"), cycle.LEFT_OUT)
+        skipped = [s for s in self.said if s.startswith("skip")]
+        self.assertTrue(any(os.path.basename(self.JUNK) in s for s in skipped), self.said)
+        self.assertFalse([s for s in skipped if rx.slot_dir("3") in s or "profiles" in s], "no path")
+        stamps = [os.stat(p).st_ino for _, p in rx.raw_files("3")]
+        del self.said[:]
+        self.start("3")
+        self.assertEqual([os.stat(p).st_ino for _, p in rx.raw_files("3")], stamps, "not at each start")
+        self.assertFalse([s for s in self.said if "cycle" in s], self.said)
+
+    def test_with_tracking_on_nothing_is_rewritten(self):
+        self.kept_from_before("4", on=True)
+        before = self.files("4")
+        self.start("4")
+        self.assertEqual(self.files("4"), before)
+
+    def test_stopped_at_each_step_nothing_else_is_lost_and_the_next_start_finishes(self):
+        steps = [(rx, "read_raw"), (crypto, "write_file"), (crypto, "seal"), (os, "fsync"), (os, "replace"), (rx, "forget")]
+        k, stopped = 0, True
+        while stopped:
+            k += 1
+            slot = str(100 + k)
+            self.kept_from_before(slot)
+            before = self.files(slot)
+            store = rx.Store(slot)
+            store.catch_up()
+            reals = [(mod, name, getattr(mod, name)) for mod, name in steps]
+            count = [0]
+
+            def stopping(real):
+                def step(*a, **kw):
+                    count[0] += 1
+                    if count[0] == k:
+                        raise Stopped()
+                    return real(*a, **kw)
+                return step
+            for mod, name, real in reals:
+                setattr(mod, name, stopping(real))
+            try:
+                rx.cycle_sweep({slot: store})
+                stopped = False
+            except Stopped:
+                pass
+            finally:
+                for mod, name, real in reals:
+                    setattr(mod, name, real)
+            after = self.cleaned(before)
+            for name, got in self.files(slot).items():
+                self.assertIn(got, (before[name], after[name]), f"step {k}: whole, as it was or cleaned")
+            self.assertEqual(set(self.files(slot)), set(before), f"step {k}")
+            self.start(slot)
+            self.assertEqual(self.files(slot), after, f"step {k}")
+            self.assertEqual(rx.Store(slot).meta("cycle_left_out"), cycle.LEFT_OUT, f"step {k}")
+        self.assertGreater(k, 20, "every step of two rewrites, and of the store's own writes")
+
+    OLD = os.path.join("raw", "2025", "01", "02", "030405000006-abcdefabcdef.json.gz")   # older than any snapshot
+
+    def old_upload(self, slot, sealed=None):
+        path = os.path.join(rx.slot_dir(slot), self.OLD)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        body = gzip.compress(json.dumps({"data": listed()}).encode())
+        with open(path, "wb") as f:
+            f.write(sealed(body) if sealed else crypto.seal(body))
+        return path
+
+    def test_a_file_unreadable_for_a_moment_is_cleaned_at_the_next_start(self):
+        for slot, error in (("5", OSError(errno.EIO, "fictional")), ("6", OSError(errno.EMFILE, "fictional")), ("7", MemoryError()),
+                            ("8", crypto.KeyError_("fictional: no key now"))):
+            self.kept_from_before(slot)
+            old = self.old_upload(slot)
+            real, known, failed = rx.read_raw, rx._known_key, []
+
+            def once(p):
+                if p == old and not failed:
+                    failed.append(True)
+                    if isinstance(error, crypto.KeyError_):
+                        rx._known_key = lambda _: False
+                    raise error
+                return real(p)
+            rx.read_raw = once
+            try:
+                store = self.start(slot)
+                self.assertTrue(failed, error)
+                self.assertEqual(json.loads(real(old)), {"data": listed()})
+                self.assertIn({"data": listed_off()}, self.files(slot).values(), "the rest is cleaned")
+                self.assertNotEqual(rx.Store(slot).meta("cycle_left_out"), cycle.LEFT_OUT, error)
+                del self.said[:]
+                rx.cycle_sweep({slot: store})
+                self.assertEqual((json.loads(real(old)), self.said), ({"data": listed()}, []), "not at each sweep")
+                self.start(slot)
+            finally:
+                rx.read_raw, rx._known_key = real, known
+            self.assertEqual(json.loads(real(old)), {"data": listed_off()}, error)
+            self.assertEqual(rx.Store(slot).meta("cycle_left_out"), cycle.LEFT_OUT, error)
+
+    def test_a_file_under_a_key_that_isnt_there_is_tried_again(self):
+        self.kept_from_before("9")
+        other = os.urandom(32)
+        old = self.old_upload("9", lambda body: crypto.seal(body, other))
+        self.start("9")
+        self.assertNotEqual(rx.Store("9").meta("cycle_left_out"), cycle.LEFT_OUT)
+        self.old_upload("9")   # the same under the key that is there
+        self.start("9")
+        self.assertEqual(json.loads(rx.read_raw(old)), {"data": listed_off()})
+        self.assertEqual(rx.Store("9").meta("cycle_left_out"), cycle.LEFT_OUT)
+
+    @unittest.skipIf(os.name != "posix" or os.geteuid() == 0, "a folder's mode closes it to its owner on posix, not root")   # weakened: root passes any mode; CI is not root
+    def test_a_folder_it_cant_list_is_tried_again(self):
+        self.kept_from_before("10")
+        old = self.old_upload("10")
+        os.chmod(os.path.dirname(old), 0)
+        try:
+            self.start("10")
+        finally:
+            os.chmod(os.path.dirname(old), 0o700)
+        self.assertNotEqual(rx.Store("10").meta("cycle_left_out"), cycle.LEFT_OUT)
+        self.start("10")
+        self.assertEqual(json.loads(rx.read_raw(old)), {"data": listed_off()})
+
+    def test_damaged_files_are_passed_over_and_the_mark_recorded(self):
+        whole = crypto.seal(gzip.compress(b"{}"))
+        for slot, bytes_ in (("11", b"not an upload"), ("12", whole[:-1] + bytes([whole[-1] ^ 1])),
+                             ("13", crypto.seal(gzip.compress(b"{}")[:-4])), ("14", crypto.seal(gzip.compress(b"not JSON"))),
+                             ("15", crypto.seal(gzip.compress(b"[" * 100000)))):
+            self.kept_from_before(slot)
+            path = self.old_upload(slot, lambda _: bytes_)
+            del self.said[:]
+            self.start(slot)
+            self.assertEqual(rx.Store(slot).meta("cycle_left_out"), cycle.LEFT_OUT, slot)
+            self.assertTrue(any(os.path.basename(path) in x for x in self.said), self.said)
+
+    def test_a_deletion_asked_for_isnt_done_while_a_file_cant_be_read_for_now(self):
+        for slot, on in (("17", False), ("18", True)):
+            self.kept_from_before(slot)   # (with its damaged file, which doesn't hold it up)
+            old = self.old_upload(slot)
+            sealed_keys({"profiles": [], "cycle": [slot] if on else [], "cycle_purge": {slot: f"token-{slot}"}})
+            real, failing = rx.read_raw, [True]
+
+            def read(p):
+                if p == old and failing:
+                    raise OSError(errno.EIO, "fictional")
+                return real(p)
+            rx.read_raw = read
+            try:
+                del self.said[:]
+                store = rx.Store(slot)
+                for _ in range(3):
+                    rx.cycle_sweep({slot: store})
+                    self.assertIsNone(store.meta("cycle_purged"), on)
+                waiting = [x for x in self.said if "isn't done" in x]
+                self.assertEqual(len(waiting), 1, self.said)
+                for x in self.said:
+                    self.assertNotIn(os.path.basename(old), x)
+                    self.assertNotIn(rx.slot_dir(slot), x)
+                self.assertEqual(sum(os.path.basename(self.JUNK) in x for x in self.said), 1, "the damaged one, once")
+                failing.clear()
+                rx.cycle_sweep({slot: store})
+            finally:
+                rx.read_raw = real
+            self.assertEqual(store.meta("cycle_purged"), f"token-{slot}", on)
+            self.assertEqual(json.loads(real(old)), {"data": listed_off()}, on)
+
+    def flow(self, day, seq):
+        """A Life Dashboard upload of one day's flow."""
+        return json.dumps({"source": "health_connect", "timezone": TZ, "sequence": seq, "timestamp": "2026-03-20T12:00:00Z",
+                           "menstruation_flow": [{"uuid": f"flow-{day}", "time": utc(day), "flow": 2, "source": "Fictional Cycle App"}]}).encode()
+
+    def arrives(self, slot, store, day, seq):
+        """An upload as the receiver takes it while tracking is on: archived and folded in. Returns its file."""
+        body = self.flow(day, seq)
+        path = rx._archive(body, slot)[1]
+        store.ingest(json.loads(body), hashlib.sha256(body).hexdigest())
+        store.save()
+        return path
+
+    def unreadable_for_now(self, *paths):
+        """read_raw failing for those files until the list returned is cleared."""
+        real, failing = rx.read_raw, list(paths)
+
+        def read(p):
+            if p in failing:
+                raise OSError(errno.EIO, "fictional")
+            return real(p)
+        rx.read_raw = read
+        self.addCleanup(setattr, rx, "read_raw", real)
+        return failing
+
+    def flows(self, store):
+        return [d for d, in store.db.execute("SELECT day FROM cycle WHERE kind='flow' ORDER BY day")]
+
+    def asked(self, slot, token, on=True):
+        sealed_keys({"profiles": [], "cycle": [slot] if on else [], "cycle_purge": {slot: token}})
+
+    def waiting_deletion(self, slot):
+        """Tracking on, an upload from before the request (with a cycle record) that can't be read for now, and the
+        deletion asked for: its first pass run. Returns the store, the file and the list to clear."""
+        sealed_keys({"profiles": [], "cycle": [slot]})
+        store = rx.Store(slot)
+        old = self.arrives(slot, store, "2026-03-02", 1)
+        failing = self.unreadable_for_now(old)
+        self.asked(slot, "token-1")
+        rx.cycle_sweep({slot: store})
+        self.assertEqual(self.flows(store), [])
+        self.assertIsNone(store.meta("cycle_purged"))
+        return store, old, failing
+
+    def check_kept_while_waiting(self, slot, restart):
+        store, old, failing = self.waiting_deletion(slot)
+        new, days = [], []
+        for seq, day in enumerate(("2026-03-08", "2026-03-09", "2026-03-10"), 2):
+            new.append(self.arrives(slot, store, day, seq))
+            days.append(day)
+            if restart:
+                store = self.start(slot)
+            else:
+                rx.cycle_sweep({slot: store})
+            self.assertEqual(self.flows(store), days)
+            for p, d in zip(new, days):
+                self.assertIn(f"flow-{d}".encode(), gzip.decompress(crypto.read_file(p)))
+            self.assertIsNone(store.meta("cycle_purged"))
+        failing.clear()
+        if restart:
+            store = self.start(slot)   # (its catch_up reads the file, now readable, before the sweep)
+        else:
+            rx.cycle_sweep({slot: store})
+        self.assertEqual(self.flows(store), days, "what came since stays, what came before doesn't come back")
+        self.assertNotIn(b"flow-", rx.read_raw(old))
+        for p, d in zip(new, days):
+            self.assertIn(f"flow-{d}".encode(), rx.read_raw(p))
+        self.assertEqual(store.meta("cycle_purged"), "token-1")
+        self.assertIsNone(store.meta("cycle_waiting"))
+        self.asked(slot, "token-2")
+        rx.cycle_sweep({slot: store})
+        self.assertEqual((self.flows(store), store.meta("cycle_purged")), ([], "token-2"), "a new request: everything")
+        self.assertFalse([p for p in new if b"flow-" in rx.read_raw(p)])
+
+    def test_what_arrives_after_a_request_stays_while_a_file_cant_be_read(self):
+        self.check_kept_while_waiting("19", restart=False)
+
+    def test_what_arrives_after_a_request_stays_over_restarts(self):
+        self.check_kept_while_waiting("20", restart=True)
+
+    def test_a_queued_upload_a_deletion_waits_for_folds_in_no_cycle_record(self):
+        store, old, failing = self.waiting_deletion("29")
+        failing.clear()
+        store.db.execute("DELETE FROM processed")
+        sealed_keys({"profiles": [{"slot": "29", "secret": "fictional-secret-29"}], "cycle": ["29"], "cycle_purge": {"29": "token-1"}})
+        self.assertTrue(rx.fold({"29": store}, ("29", old, "queued")), "folded in")
+        self.assertEqual(self.flows(store), [])
+
+    def test_a_rebuild_keeps_what_a_deletion_waits_for(self):
+        store, old, failing = self.waiting_deletion("21")
+        self.arrives("21", store, "2026-03-08", 2)
+        failing.clear()
+        rx.reprocess()
+        store = self.start("21")
+        self.assertEqual(self.flows(store), ["2026-03-08"])
+        self.assertNotIn(b"flow-", rx.read_raw(old))
+        self.assertEqual(store.meta("cycle_purged"), "token-1")
+
+    def test_a_waited_for_file_that_is_gone_or_damaged_counts_as_done(self):
+        for slot in ("22", "23"):
+            store, old, failing = self.waiting_deletion(slot)
+            failing.clear()
+            if slot == "22":
+                os.remove(old)
+            else:
+                with open(old, "wb") as f:
+                    f.write(b"not an upload")
+            rx.cycle_sweep({slot: store})
+            self.assertEqual(store.meta("cycle_purged"), "token-1")
+
+    def test_tracking_off_while_waiting_leaves_nothing(self):
+        store, old, failing = self.waiting_deletion("24")
+        self.asked("24", "token-off", on=False)
+        rx.cycle_sweep({"24": store})
+        late = rx._archive(self.flow("2026-03-08", 2), "24")[1]   # checked while on, written after
+        store.ingest(json.loads(rx.read_raw(late)), "late")
+        rx.cycle_sweep({"24": store})
+        self.assertNotIn(b"flow-", rx.read_raw(late), "not left for as long as the other can't be read")
+        self.assertIsNone(store.meta("cycle_purged"))
+        failing.clear()
+        rx.cycle_sweep({"24": store})
+        self.assertEqual((self.flows(store), store.meta("cycle_purged")), ([], "token-off"))
+        self.assertFalse([p for _, p in rx.raw_files("24") if b"flow-" in rx.read_raw(p)])
+
+    def test_a_file_that_cant_be_rewritten_for_now_is_waited_for_alone(self):
+        sealed_keys({"profiles": [], "cycle": ["25"]})
+        store = rx.Store("25")
+        old = self.arrives("25", store, "2026-03-02", 1)
+        self.asked("25", "token-1")
+        real, failing = crypto.write_file, [old]
+
+        def write(path, data):
+            if path in failing:
+                raise OSError(errno.EACCES, "fictional")
+            return real(path, data)
+        crypto.write_file = write
+        try:
+            rx.cycle_sweep({"25": store})
+            self.arrives("25", store, "2026-03-08", 2)
+            rx.cycle_sweep({"25": store})
+            self.assertEqual((self.flows(store), store.meta("cycle_purged")), (["2026-03-08"], None))
+            failing.clear()
+            rx.cycle_sweep({"25": store})
+        finally:
+            crypto.write_file = real
+        self.assertEqual((self.flows(store), store.meta("cycle_purged")), (["2026-03-08"], "token-1"))
+        self.assertNotIn(b"flow-", rx.read_raw(old))
+
+    def test_a_set_aside_database_that_cant_be_removed_is_waited_for_alone(self):
+        sealed_keys({"profiles": [], "cycle": ["26"]})
+        store = rx.Store("26")
+        self.arrives("26", store, "2026-03-02", 1)
+        aside = os.path.join(rx.slot_dir("26"), "watch.db.unreadable-20260101000000000000")
+        os.makedirs(os.path.join(aside, "in-the-way"))   # a folder: os.remove can't
+        self.asked("26", "token-1")
+        rx.cycle_sweep({"26": store})
+        self.arrives("26", store, "2026-03-08", 2)
+        rx.cycle_sweep({"26": store})
+        self.assertEqual((self.flows(store), store.meta("cycle_purged")), (["2026-03-08"], None))
+        shutil.rmtree(aside)
+        rx.cycle_sweep({"26": store})
+        self.assertEqual((self.flows(store), store.meta("cycle_purged")), (["2026-03-08"], "token-1"))
+
+    @unittest.skipIf(os.name != "posix" or os.geteuid() == 0, "a folder's mode closes it to its owner on posix, not root")   # weakened: root passes any mode; CI is not root
+    def test_a_folder_that_cant_be_listed_is_waited_for_and_only_its_older_files(self):
+        for slot, unknown in (("27", False), ("28", True)):
+            sealed_keys({"profiles": [], "cycle": [slot]})
+            store = rx.Store(slot)
+            old = self.arrives(slot, store, "2026-03-02", 1)
+            day = os.path.dirname(old)
+            odd = os.path.join(day, "notes.json.gz")   # a name that doesn't say when
+            if unknown:
+                shutil.copy(old, odd)
+            self.asked(slot, "token-1")
+            os.chmod(day, 0)
+            try:
+                rx.cycle_sweep({slot: store})
+                rx.cycle_sweep({slot: store})
+                self.assertIsNone(store.meta("cycle_purged"))
+            finally:
+                os.chmod(day, 0o700)
+            new = self.arrives(slot, store, "2026-03-08", 2)
+            rx.cycle_sweep({slot: store})
+            self.assertEqual(self.flows(store), ["2026-03-08"])
+            self.assertNotIn(b"flow-", rx.read_raw(old))
+            self.assertIn(b"flow-2026-03-08", rx.read_raw(new))
+            self.assertEqual(store.meta("cycle_purged"), None if unknown else "token-1")
+            if unknown:
+                self.assertIn(b"flow-", rx.read_raw(odd), "left as it is")
+                os.remove(odd)
+                rx.cycle_sweep({slot: store})
+                self.assertEqual((self.flows(store), store.meta("cycle_purged")), (["2026-03-08"], "token-1"))
+
+    def test_temporary_files_a_kill_left_are_removed_at_a_start(self):
+        sealed_keys({"profiles": [], "cycle": []})
+        day = os.path.join(rx.slot_dir("16"), "raw", "2026", "03", "21")
+        os.makedirs(day)
+        name = "120000000000-0123456789ab.json.gz"
+        gone = [os.path.join(day, name + ".a1b2c3d4e5f6.tmp"), os.path.join(day, name + ".tmp")]
+        stay = [os.path.join(day, n) for n in (name, "notes.tmp", name + ".mine.tmp", name + ".a1b2c3d4e5f6.tmp.bak",
+                                               "x" + name + ".a1b2c3d4e5f6.tmp")]
+        elsewhere = os.path.join(self.dir, "elsewhere")
+        os.makedirs(os.path.join(elsewhere, "21"))
+        stay += [os.path.join(rx.slot_dir("16"), name + ".a1b2c3d4e5f6.tmp"),   # not in raw/
+                 os.path.join(rx.slot_dir("16"), "raw", name + ".a1b2c3d4e5f6.tmp"),   # not in a day's folder
+                 os.path.join(elsewhere, name + ".a1b2c3d4e5f6.tmp"), os.path.join(elsewhere, "21", name + ".a1b2c3d4e5f6.tmp")]
+        for p in gone + stay:
+            with open(p, "wb") as f:
+                f.write(b"part of an upload")
+        if os.name == "posix":   # links: neither the link nor what it leads to goes
+            link = os.path.join(day, name + ".ffffffffffff.tmp")
+            os.symlink(stay[-2], link)
+            os.symlink(elsewhere, os.path.join(rx.slot_dir("16"), "raw", "2026", "04"))
+            stay.append(link)
+        rx.start_sweep()
+        self.assertEqual([p for p in gone if os.path.lexists(p)], [])
+        self.assertEqual([p for p in stay if not os.path.lexists(p)], [])
 
 
 class Upgrade(unittest.TestCase):
