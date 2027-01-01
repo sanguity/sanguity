@@ -870,3 +870,6 @@ function explainUnitKey(u) {
   for (const [a, b] of EXPLAIN_UNIT_SPELT) k = k.replaceAll(a, b);
   return k;
 }
+
+// a status that says its record was ruled out or entered by mistake, as common.WRONG_STATUS reads it
+const wrongStatus = s => { const m = /^\s*(refuted|entered[\s_-]*in[\s_-]*error)/i.exec(s || ""); const rest = m ? s.slice(m[0].length) : ""; return !!m && !/^[a-z]/.test(rest) && !/(?<![a-z])(?:confirmed|active|not|no[\s_-]*longer)(?![a-z])/i.test(rest); };

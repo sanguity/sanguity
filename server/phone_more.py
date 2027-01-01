@@ -557,7 +557,7 @@ def _problems(data, metas):
                 for p in rows if p.get("type") == "Allergy" and not isnt(p) and not over(p) and not line(problems._allergy_name(p)) and problems._reacted(p)]
     was = {}   # {a current condition: the rows that say it isn't}
     for p in rows:
-        if p.get("type") != "Allergy" and problems._status(p) not in problems._CURRENT + problems._LEFT_OUT:
+        if p.get("type") != "Allergy" and not isnt(p) and problems._status(p) not in problems._CURRENT:
             was.setdefault(problems._text(p.get("name")).casefold(), []).append(p)
     return {"allergies": [[_allergy_said(a), a["date"], "" if _allergy_said(a) != a["name"] else ", ".join(_reactions(a)), _level(a)] for a in allergies], "conditions": [[c["name"], c["since"]] for c in conditions if c["active"]],
             "none": "; ".join(w + (f" (as recorded by {', '.join(srcs)})" if srcs else " (as recorded)") for w, srcs in _by_words(current, lambda p: said[id(p)])),

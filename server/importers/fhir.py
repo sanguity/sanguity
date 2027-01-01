@@ -332,10 +332,10 @@ def text_of(cc):
         return cc["text"]
     if cc.get("display"):
         return cc["display"]
-    for c in cc.get("coding") or []:
+    for c in _codings(cc):
         if c.get("display"):
             return c["display"]
-    return next((c.get("code") for c in cc.get("coding") or [] if c.get("code")), "")
+    return next((c.get("code") for c in _codings(cc) if c.get("code")), "")
 
 
 def _age(q):
@@ -465,9 +465,15 @@ def _often(timing):
     return said
 
 
+def _codings(cc):
+    """A concept's codings; what isn't one is skipped."""
+    coding = cc.get("coding") if isinstance(cc, dict) else None
+    return [c for c in coding if isinstance(c, dict)] if isinstance(coding, list) else []
+
+
 def codes(cc, system=None):
     out = []
-    for c in (cc or {}).get("coding") or [] if isinstance(cc, dict) else []:
+    for c in _codings(cc):
         if c.get("code") and (system is None or (c.get("system") or "").rstrip("/") == system):
             out.append(c["code"])
     return out
@@ -634,10 +640,88 @@ def _statuses(r):
             **({"contained": held} if held is not None else {})}
 
 
+# the codes of a Condition's or AllergyIntolerance's verificationStatus and clinicalStatus
+RULED_OUT = ("refuted", "entered-in-error")
+VERIFICATION = (*RULED_OUT, "confirmed", "unconfirmed", "provisional", "differential")
+CLINICAL = ("active", "recurrence", "relapse", "inactive", "remission", "resolved")
+# what says a thing didn't happen, or isn't to: the flags of each kind, by its DSTU2, STU3 and R4 names
+NOT_DONE = {"Immunization": ("wasNotGiven", "notGiven"), "Procedure": ("notPerformed", "notDone"), "MedicationStatement": ("wasNotTaken",),
+            "MedicationRequest": ("doNotPerform",), "MedicationOrder": ("doNotPerform",)}
+# an abatementString says it's over by one of _OVER's words or a past year or date, and none of _STILL_ON's beside it
+_OVER = re.compile(r"\b(?:resolved|ended|abated|healed|cured|gone)\b", re.I)
+_STILL_ON = re.compile(r"\?|\b(?:not|no|never|non|ongoing|still|since|continu\w*|unresolved|unknown|persist\w*|recurr\w*|flar\w*|active|partial\w*|almost|nearly|"
+                       r"possib\w*|probabl\w*|likely|maybe)\b", re.I)
+
+
+def _status_codes(x, known):
+    """Those of `known` that a status's codes say, whichever coding; a plain string is its own code."""
+    said = [x] if isinstance(x, str) else codes(x)
+    return {c for c in (str(s).strip().lower().replace("_", "-").replace(" ", "-") for s in said) if c in known}
+
+
+def _ruled_out(r):
+    """"refuted" or "entered-in-error" where a resource's verificationStatus says so, else "". Its codes decide, and where they
+    disagree the record is kept; its words, where no code does."""
+    said = _status_codes(r.get("verificationStatus"), VERIFICATION)
+    if said:
+        return ("entered-in-error" if "entered-in-error" in said else "refuted") if said <= set(RULED_OUT) else ""
+    return common.ruled_out(status_of(r.get("verificationStatus")))
+
+
+def _clinical(x):
+    """A clinicalStatus as its code says it, its words where no code does. Where codes disagree, the first of CLINICAL's: one
+    that's current before one that's over, whatever their order."""
+    said = _status_codes(x, CLINICAL)
+    return cap(next(c for c in CLINICAL if c in said)) if said else status_of(x)
+
+
+def _past(day):
+    """Whether a date as written (a year, a month, a day) has come."""
+    m = re.match(r"\d{4}(?:-\d\d){0,2}", day)
+    return bool(m) and m[0] <= datetime.now().date().isoformat()[:len(m[0])]
+
+
+def _abated(r):
+    """Whether a Condition says it's over: by an abatement day that has come, an age or a range, "true", or words that say so."""
+    per = r.get("abatementPeriod") if isinstance(r.get("abatementPeriod"), dict) else {}
+    if day := r.get("abatementDateTime") or per.get("end"):
+        return _past(str(day))
+    if said := str(r.get("abatementString") or "").strip():
+        year = str(datetime.now().year)
+        return not _STILL_ON.search(said) and bool(_OVER.search(said) or _past(said) and said[:4] != year
+                                                    or any(y < year for y in re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", said)))
+    return r.get("abatementBoolean") is True or any(r.get(k) for k in ("abatementAge", "abatementQuantity", "abatementRange"))
+
+
+def _not_happened(r):
+    """Whether a vaccine, procedure or medicine's record says it wasn't given, done or taken, or isn't to be."""
+    rt = r["resourceType"]
+    return any(r.get(k) in (True, "true") for k in NOT_DONE.get(rt, ())) or rt == "MedicationStatement" and r.get("taken") == "n" \
+        or rt in ("Immunization", "Procedure") and r.get("status") == "not-done"
+
+
+def _proposed(r, idx, filled):
+    """Whether a MedicationRequest only proposes or plans a medicine. A plan is a medicine taken where it's reported (US Core's way
+    to record one already taken), the patient or someone close asked for it, or a pharmacy filled it (filled: those, by id())."""
+    if r["resourceType"] != "MedicationRequest" or r.get("intent") not in ("proposal", "plan"):
+        return False
+    if r["intent"] == "proposal":
+        return True
+    if r.get("reportedBoolean") in (True, "true") or r.get("reportedReference") or id(r) in filled:
+        return False
+    who = r.get("requester")
+    who = who.get("agent", who) if isinstance(who, dict) else None   # STU3: {agent, onBehalfOf}
+    if not isinstance(who, dict):
+        return True
+    m = _REF_TAIL.search(who["reference"]) if isinstance(who.get("reference"), str) else None
+    kinds = (who.get("type"), (idx.get(who, r) or {}).get("resourceType"), m and m[1].split("/")[0])
+    return not any(k in ("Patient", "RelatedPerson") for k in kinds)
+
+
 def _taken_back(r):
-    """Whether a resource says its record was entered in error, or (for a kind that isn't imported then) cancelled."""
-    error = "entered in error"
-    return str(r.get("status") or "").replace("-", " ") == error or status_of(r.get("verificationStatus")).lower() == error \
+    """Whether a resource says its record was entered in error, that it didn't happen, or (for a kind that isn't imported then)
+    that it was cancelled."""
+    return str(r.get("status") or "").replace("-", " ") == "entered in error" or _ruled_out(r) == "entered-in-error" or _not_happened(r) \
         or r["resourceType"] in ("Observation", "DiagnosticReport", "Appointment", "Encounter") and _withdrawn(r)
 
 
@@ -1482,11 +1566,14 @@ def parse(files):
               {"type": "labday", "ids": ids}, abn=m["abn"] or None, key=f"fhir:labday:{day}")
 
     # --- Conditions, medications, encounters, documents
+    # the requests a pharmacy filled, and how many that only propose or plan a medicine are left out
+    filled = {id(idx.get(ref, d)) for d, _ in resources if d["resourceType"] == "MedicationDispense" and d.get("status") != "entered-in-error"
+              for ref in d.get("authorizingPrescription") or [] if idx.get(ref, d)}
+    proposed = 0
     for r, rel in resources:
         rt = r["resourceType"]
         if rt == "Condition":
-            vs = status_of(r.get("verificationStatus")).lower()
-            if vs in ("entered in error", "refuted"):
+            if _ruled_out(r):
                 continue
             onset = r.get("onsetDateTime") or (r.get("onsetPeriod") or {}).get("start") or r.get("recordedDate") \
                 or r.get("dateRecorded") or r.get("assertedDate")
@@ -1494,7 +1581,7 @@ def parse(files):
             p = {"name": text_of(r.get("code")) or "Condition",
                  "type": "Health concern" if "health-concern" in cat else "Diagnosis",
                  "date": (iso(onset) or "")[:10] or None,
-                 "status": status_of(r.get("clinicalStatus")) or ("Resolved" if r.get("abatementDateTime") else ""),
+                 "status": _clinical(r.get("clinicalStatus")) or ("Resolved" if _abated(r) else ""),
                  "src": org_of(r) or who_of(r), "key": rkey(r)}
             p.update(common.dated(p["date"], onset))
             code, system = _condition_code(r.get("code"))
@@ -1502,8 +1589,7 @@ def parse(files):
                 p.update(code=code, system=system)
             problems.append(p)
         elif rt == "AllergyIntolerance":   # #165, and #179: the parts C-CDA's are read into (common.allergy)
-            vs = status_of(r.get("verificationStatus")).lower()
-            if vs in ("entered in error", "refuted") or (r.get("status") or "") in ("entered-in-error", "refuted"):
+            if _ruled_out(r) or common.WRONG_STATUS.match(str(r.get("status") or "")):
                 continue
             cc = r.get("code") or r.get("substance")   # DSTU2: substance
             reacts = [x for x in r.get("reaction") or [] if isinstance(x, dict)]
@@ -1513,12 +1599,12 @@ def parse(files):
             code, system = _code_of(cc)
             p = common.allergy(text_of(cc), [text_of(m) for x in reacts for m in x.get("manifestation") or []], severity=sev,
                                criticality=CRITICALITY.get(str(r.get("criticality") or ""), r.get("criticality") or ""),
-                               status=status_of(r.get("clinicalStatus")) or cap(r.get("status") or ""),
+                               status=_clinical(r.get("clinicalStatus")) or cap(r.get("status") or ""),
                                date=(iso(onset) or "")[:10] or None, src=org_of(r) or who_of(r), code=code, system=system, written=onset)
             p = common.with_note(p, _beside_words(r))   # (#2140) why one that says none is known is listed
             problems.append({**p, "key": rkey(r)})
         elif rt == "Immunization":   # #179: a kind of its own (#165 made them procedures)
-            if r.get("status") in ("entered-in-error", "not-done") or r.get("wasNotGiven"):
+            if r.get("status") == "entered-in-error" or _not_happened(r):
                 continue
             t = iso(r.get("occurrenceDateTime") or r.get("date"))
             if not t or not fresh(rkey(r)):
@@ -1555,7 +1641,7 @@ def parse(files):
                 note="; ".join(n.get("text") for n in r.get("note") or [] if isinstance(n, dict) and n.get("text")))
             b.add(t, "immunization", title, sub, det, key=rkey(r))
         elif rt == "Procedure":   # #165: a procedure event with what the record says
-            if r.get("status") in ("entered-in-error", "not-done") or r.get("notPerformed"):
+            if r.get("status") == "entered-in-error" or _not_happened(r):
                 continue
             per = r.get("performedPeriod") or {}
             t = iso(r.get("performedDateTime") or per.get("start"))
@@ -1643,7 +1729,10 @@ def parse(files):
                    "provider": who or None, "status": cap(r.get("status") or ""), "lab": org or None, "dx": [], "rows": [],
                    "report": report, "comments": []}, key=rkey(r))
         elif rt in ("MedicationRequest", "MedicationStatement", "MedicationOrder"):
-            if r.get("status") in ("entered-in-error",):
+            if r.get("status") in ("entered-in-error",) or _not_happened(r):
+                continue
+            if _proposed(r, idx, filled):
+                proposed += 1
                 continue
             when = (r.get("authoredOn") or r.get("dateWritten") or (r.get("effectivePeriod") or {}).get("start")
                     or r.get("effectiveDateTime") or r.get("dateAsserted")
@@ -1693,8 +1782,8 @@ def parse(files):
             org = idx.name(r.get("serviceProvider"), r) if r.get("serviceProvider") else ""
             dx = "; ".join(dict.fromkeys(x for x in
                            [text_of(c) for c in r.get("reasonCode") or r.get("reason") or []] +
-                           [text_of((idx.get(d.get("condition"), r) or {}).get("code")) or (d.get("condition") or {}).get("display", "")
-                            for d in r.get("diagnosis") or []] if x))
+                           [text_of(c.get("code")) or (d.get("condition") or {}).get("display", "")
+                            for d in r.get("diagnosis") or [] for c in [idx.get(d.get("condition"), r) or {}] if not _ruled_out(c)] if x))
             if r.get("status") == "planned":   # by status, not the clock: the same upload gives the same records
                 if t:
                     upcoming.append({"t": t, "title": title, "who": who, "where": where or org, "dx": dx, "procs": [],
@@ -1801,6 +1890,8 @@ def parse(files):
     # --- warnings
     gone = common.withdrawn_said(len(withdrawn - kept_obs), reports_withdrawn)
     warnings += gone
+    if proposed:
+        warnings.append(common.Check(f"Left out {proposed} medication{'s' if proposed != 1 else ''} the records only propose or plan."))
     if unread_dose:
         warnings.append(f"The dose of {unread_dose} medication{'s' if unread_dose != 1 else ''} is in a form Sanguity doesn't read, "
                         "so it isn't shown, or not all of it: see the original for how to take it.")

@@ -339,7 +339,7 @@ def suggestions(doc, problems):
                 or str(p.get("type") or "").lower().startswith("allerg")):
             continue
         state, text, icd, sct = str(p.get("status") or "").strip().lower(), p["name"].lower(), _icd(p), _sct(p)
-        if state in ENDED or FAMILY.search(text) or icd.startswith(ICD_FAMILY):
+        if state in ENDED or common.WRONG_STATUS.match(str(p.get("status") or "")) or FAMILY.search(text) or icd.startswith(ICD_FAMILY):
             continue
         past = "remission" in state or bool(PAST.search(NOT_YET.sub(_not_remission, text))) or icd.startswith(ICD_PAST) or bool(_ICD_REMISSION.match(icd))
         for i in _by_code(doc, icd, sct, text) or _named(doc, text):

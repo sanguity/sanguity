@@ -186,11 +186,11 @@ const SgPalette = (() => {
      person's own */
   const healthOf = d => {
     const out = new Map(), add = x => { const k = norm(x.title + "\n" + x.ctx); if (!out.has(k)) out.set(k, x); };
-    const xs = (Array.isArray(d?.problems) ? d.problems : []).filter(p => p && p.name && !/^entered[ -]in[ -]error$/i.test(p.status || ""));
+    const xs = (Array.isArray(d?.problems) ? d.problems : []).filter(p => p && p.name && !/^entered[ -]in[ -]error$/i.test(p.status || "") && !(wrongStatus(p.status) && (p.type !== "Allergy" || /^\s*entered/i.test(p.status))));   // a refuted allergy is still on file
     const said = (what, p) => what + (p.status && !/^active$/i.test(p.status) ? " · " + p.status : "");
     const allergy = p => (p.substance || p.name.replace(/^Allergy: /, "")) + (p.noted ? ` (noted: ${p.noted})` : "");   // as its row reads (overview.js, #2140)
     for (const p of xs) if (p.type === "Allergy")
-      add({ended: /^(resolved|inactive|refuted)$/i.test(p.status || ""), kind: "row", v: ["Allergies", allergy(p)], title: allergy(p), ctx: said("Allergy", p), words: "allergy allergies intolerance allergic"});
+      add({ended: /^(resolved|inactive)$/i.test(p.status || "") || wrongStatus(p.status), kind: "row", v: ["Allergies", allergy(p)], title: allergy(p), ctx: said("Allergy", p), words: "allergy allergies intolerance allergic"});
     for (const p of xs) if (p.type !== "Allergy") add({kind: "row", v: ["Problems", p.name, p.status], title: p.name, ctx: said("Condition", p), words: "problem list problems condition diagnosis"});
     const rel = new Map();
     for (const f of Array.isArray(d?.familyHistory) ? d.familyHistory : []) if (f && f.relation) {
