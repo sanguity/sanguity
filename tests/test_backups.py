@@ -1654,6 +1654,480 @@ class Backups(unittest.TestCase):
         self.addCleanup(con.close)
         return out.getvalue(), con
 
+    def test_13u_a_document_is_opened_only_where_documents_are_kept(self):
+        """A document opens from the profile's own folder, the setup build, the record exports and an older install's
+        www/files*/; a row naming any other place is a document that isn't there, for opening, downloading and export."""
+        from server import doc_sha
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        other = os.path.join(DATA, "profiles", "99001", "uploads", "1")
+        kept = {"own": os.path.join(prof.profile_dir(self.pid), "kept", "a.txt"), "build": os.path.join(DATA, "build", "kept", "a.txt"),
+                "records": os.path.join(TMP, "records", "kept", "a.txt"), "www": os.path.join(TMP, "www", "files-old", "a.txt")}
+        refused = {"outside": os.path.join(TMP, "elsewhere", "a.txt"), "another-profile": os.path.join(other, "a.txt"),
+                   "the-database": os.path.join(DATA, "sanguity.db"), "data-top": os.path.join(DATA, "kept-a.txt"),
+                   "data-folder": os.path.join(DATA, "kept-folder", "a.txt"),
+                   "www-other": os.path.join(TMP, "www", "a.txt"), "a-backup": os.path.join(DATA, "kept-backups", "a.txt"),
+                   "link-out": os.path.join(prof.profile_dir(self.pid), "kept", "out.txt")}
+        for p in (*kept.values(), *refused.values()):
+            if p != refused["the-database"]:
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+        for p in (*kept.values(), *refused.values()):
+            if p not in (refused["the-database"], refused["link-out"]):
+                with open(p, "w") as f:
+                    f.write("a fictional document")
+        os.symlink(refused["outside"], refused["link-out"])
+        self.addCleanup(os.remove, refused["link-out"])
+        self.addCleanup(shutil.rmtree, os.path.join(DATA, "profiles", "99001"), True)
+        self.addCleanup(os.remove, refused["data-top"])
+        self.addCleanup(shutil.rmtree, os.path.dirname(refused["data-folder"]), True)
+        self.addCleanup(db.execute, "DELETE FROM documents WHERE id LIKE 'kept-%'")
+        self.addCleanup(shutil.rmtree, os.path.join(DATA, "kept-backups"), True)
+        backups = mock.patch.object(config, "BACKUP_DIR", os.path.join(DATA, "kept-backups"))
+        backups.start()
+        self.addCleanup(backups.stop)
+        for name, p in {**kept, **refused}.items():
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, ?, ?, 'txt')", (f"kept-{name}", self.pid, crypto.enc(p)))
+        for name in kept:
+            r = self.robin.get(f"/api/profiles/{self.pid}/documents/kept-{name}")
+            self.assertEqual((r.status_code, r.content), (200, b"a fictional document"), name)
+        for name in refused:
+            url = f"/api/profiles/{self.pid}/documents/kept-{name}"
+            self.assertEqual(self.robin.get(url).status_code, 404, name)
+            self.assertEqual(self.robin.head(url).status_code, 404, name)
+            self.assertEqual(self.robin.get(url + "/a.txt").status_code, 404, name)
+        while doc_sha.step(db):
+            pass
+        shas = dict(db.execute("SELECT id, sha FROM documents WHERE id LIKE 'kept-%'").fetchall())
+        self.assertEqual({n for n in refused if shas[f"kept-{n}"]}, set(), "nothing of them is read")
+        self.assertEqual({n for n in kept if not shas[f"kept-{n}"]}, set())
+
+    def test_13v_a_restore_keeps_a_watch_file_only_where_it_belongs(self):
+        """A profile's phone and watch file is kept by a restore where it is the receiver's, in the profile's own folder or
+        receiver slot, or what this install had set; any other is taken out, and the restore says so."""
+        theirs, other = os.path.join(STORE, "public", "daily.json"), os.path.join(STORE, "public", "profiles", "99002", "daily.json")
+        elsewhere = os.path.join(TMP, "elsewhere", "daily.json")
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(db.execute, "DELETE FROM profiles WHERE id >= 99010")
+        for label, today in (("over today's", True), ("a new machine", False)):
+            folder = os.path.join(TMP, f"restored-13v-{today}")   # the data folder of the install restored into
+            own = lambda pid: os.path.join(folder, "profiles", str(pid), "watch", "daily.json")
+            cases = {99010: ("receiver", theirs), 99011: ("own folder", own(99011)),
+                     99012: ("own slot", os.path.join(STORE, "public", "profiles", "99012", "daily.json")),
+                     99013: ("set before", elsewhere), 99014: ("elsewhere", elsewhere), 99015: ("another's folder", own(99011)),
+                     99016: ("another's slot", other), 99017: ("none", None)}
+            db.execute("DELETE FROM profiles WHERE id >= 99010")
+            for pid, (what, path) in cases.items():
+                db.execute("INSERT INTO profiles(id, name, created, watch_file, uid) VALUES(?, ?, ?, ?, ?)",
+                           (pid, what, dbm.now(), path, f"u{pid}"))
+            made = backup.create(os.path.join(TMP, f"backups-13v-{today}"))
+
+            def change(con):   # today: only the one set before still has its path
+                con.execute("UPDATE profiles SET watch_file=NULL WHERE id IN (99011, 99014, 99015, 99016)")
+            said, con = self.restore_into(folder, made, today=today, change=change)
+            left = dict(con.execute("SELECT id, watch_file FROM profiles WHERE id >= 99010").fetchall())
+            out = {99014, 99015, 99016} | (set() if today else {99013})
+            self.assertEqual({p for p in cases if left[p] != cases[p][1]}, out, label)
+            self.assertEqual([left[p] for p in out], [None] * len(out), label)
+            for pid in cases:
+                said_of = f"Profile {pid} ({cases[pid][0]}): the backup had it read phone and watch data"
+                self.assertEqual(said_of in said, pid in out, (label, pid, said))
+
+    def test_13w_a_folder_loaded_by_command_stays_this_installs_to_open(self):
+        """Documents of a folder loaded with server.manage import are listed as this install's, an install from before the
+        list gets it at start, and a restore keeps today's list, never the backup's."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        was = dbm.meta_get(db, prof.OUTSIDE)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, was)
+        path, other = (os.path.join(TMP, "loaded", n) for n in ("a.txt", "b.txt"))
+        db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES('loaded-a', ?, ?, 'txt')", (self.pid, crypto.enc(path)))
+        self.addCleanup(db.execute, "DELETE FROM documents WHERE id='loaded-a'")
+        dbm.meta_set(db, prof.OUTSIDE, None)
+        self.assertEqual(prof.kept_document(db, self.pid, path), "")
+        atrest.seal_everything(db, True)   # a start
+        self.assertEqual(prof.kept_document(db, self.pid, path), path)
+        self.assertEqual(prof.kept_document(db, self.pid + 1, path), "", "for its own profile")
+        dbm.meta_set(db, prof.OUTSIDE, crypto.enc(json.dumps([[self.pid, path], [self.pid, other]])))
+        aside = prof.OUTSIDE + "_unread"
+        self.addCleanup(dbm.meta_set, db, aside, dbm.meta_get(db, aside))
+        dbm.meta_set(db, aside, json.dumps([crypto.enc(json.dumps([[self.pid, other]]))]))   # the backup's own set-aside row
+        made = backup.create(os.path.join(TMP, "backups-13w"))
+        dbm.meta_set(db, aside, None)
+        for label, today, left in (("today's", True, [[self.pid, path]]), ("a new machine", False, [])):
+            _, con = self.restore_into(os.path.join(TMP, f"restored-13w-{today}"), made, today=today,
+                                       change=lambda c: c.execute("UPDATE meta SET v=? WHERE k=?",
+                                                                  (crypto.enc(json.dumps([[self.pid, path]])), prof.OUTSIDE)))
+            v = con.execute("SELECT v FROM meta WHERE k=?", (prof.OUTSIDE,)).fetchone()[0]
+            self.assertEqual(json.loads(crypto.dec(v)), left, label)
+            self.assertIsNone(con.execute("SELECT v FROM meta WHERE k=?", (aside,)).fetchone(), label)
+
+    def test_13y_the_installs_own_files_open_as_no_document(self):
+        """The database, the backups, the key, the server's own files and the other folders the install keeps for itself
+        are no document, listed or not, however the name is written; on a phone too."""
+        from server import server_settings as ss
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        own = [config.DB_PATH, config.DB_PATH + "-wal", config.DB_PATH + "-shm", config.KEY_FILE, ss.path(),
+               os.path.join(config.BACKUP_DIR, backup.new_name()), config.DB_PATH.upper().replace(DATA.upper(), DATA)]
+        own += [os.path.join(DATA, *p.split("/")) for p in (
+            "profiles/99001/a.txt", "Profiles/99001/a.txt", "before-restore-20260102-030405/a.txt",
+            "watch-restored-20260102-030405/a.txt", "kept/.deleting-a/a.txt", "updater/a.txt", "web/a.txt", ".hidden/a.txt")]
+        fine = os.path.join(DATA, "kept-folder", "a.txt")
+        dbm.meta_set(db, prof.OUTSIDE, crypto.enc(json.dumps([[self.pid, p] for p in own + [fine]])))
+        for phone in (False, True):
+            with mock.patch.object(config, "PHONE", phone):
+                self.assertEqual([p for p in own if prof.kept_document(db, self.pid, p)], [], phone)
+                self.assertEqual(prof.kept_document(db, self.pid, fine), fine)
+        for i, p in enumerate(own + [fine]):
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, ?, ?, 'txt')", (f"own-{i}", self.pid, crypto.enc(p)))
+        self.addCleanup(db.execute, "DELETE FROM documents WHERE id LIKE 'own-%'")
+        listed = {p for _, p in prof.outside_of(db)}
+        self.assertEqual(listed & set(own), set())
+        self.assertIn(fine, listed)
+
+    def test_13z_an_import_before_the_list_starts_from_the_records_own(self):
+        """A folder loaded where there is no list yet: the list starts from what the document rows name already."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        older = os.path.join(TMP, "older-folder", "a.txt")
+        db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES('older-a', ?, ?, 'txt')", (self.pid, crypto.enc(older)))
+        self.addCleanup(db.execute, "DELETE FROM documents WHERE id='older-a'")
+        dbm.meta_set(db, prof.OUTSIDE, None)
+        pid = prof.create_profile(db, "Loaded (fictional)")
+        self.addCleanup(db.execute, "DELETE FROM profiles WHERE id=?", (pid,))
+        prof.import_dataset(db, pid, FIXTURE)
+        self.assertIn(older, {p for _, p in prof.outside_documents(db)})
+
+    def test_13za_a_restore_and_a_check_name_the_folders_this_install_hasnt_loaded(self):
+        """Documents of a backup in folders this install hasn't loaded are counted and their folders named, five at most;
+        their files are left as they are."""
+        folders = [os.path.join(TMP, "unloaded", f"f{i}") for i in range(7)]
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        here = crypto.enc(json.dumps(prof.outside_of(db)))   # what the other documents here were loaded from
+        for i, folder in enumerate(folders):
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, ?, ?, 'txt')",
+                       (f"un-{i}", self.pid, crypto.enc(os.path.join(folder, "a.txt"))))
+        self.addCleanup(db.execute, "DELETE FROM documents WHERE id LIKE 'un-%'")
+        dbm.meta_set(db, prof.OUTSIDE, here)
+        made = backup.create(os.path.join(TMP, "backups-13za"))
+        words = ("7 of the backup's documents are in folders this install hasn't loaded, so they don't open here: "
+                 + ", ".join(folders[:5]) + ", and 2 more. The files themselves aren't touched.")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            manage.run(["check", made])
+        self.assertIn(words, out.getvalue())
+        got = backup.check(made)
+        self.assertEqual(got["unloaded"], (7, folders))
+        self.assertNotIn(os.path.join(TMP, "unloaded"), " ".join(got["notes"]))
+        # the run the Admin page reads keeps the count alone
+        listed = backup.create(config.BACKUP_DIR)
+        self.addCleanup(os.remove, listed)
+        rid = backup_jobs.submit(db, "check", name=os.path.basename(listed))
+        self.addCleanup(db.execute, "DELETE FROM backup_runs WHERE id=?", (rid,))
+        backup_jobs.run(rid)   # (or the backups thread has taken it)
+        for _ in range(600):
+            r = db.execute("SELECT state, result, message FROM backup_runs WHERE id=?", (rid,)).fetchone()
+            if r["state"] in ("done", "failed"):
+                break
+            time.sleep(0.1)
+        self.assertEqual(r["state"], "done", r["message"])
+        self.assertNotIn(os.path.join(TMP, "unloaded"), r["result"])
+        self.assertIn("7 of the backup's documents are in folders this install hasn't loaded, so they don't open here. "
+                      "The files themselves aren't touched.", json.loads(r["result"])["notes"])
+        said, _ = self.restore_into(os.path.join(TMP, "restored-13za"), made, today=True,
+                                    change=lambda c: c.execute("UPDATE meta SET v=? WHERE k=?", (here, prof.OUTSIDE)))
+        self.assertIn(words, said)
+
+    def test_13zb_the_list_is_opened_once_however_many_documents_ask(self):
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        paths = [os.path.join(TMP, "many", f"{i}.txt") for i in range(1000)]
+        sealed = crypto.enc(json.dumps([[self.pid, p] for p in paths]))
+        dbm.meta_set(db, prof.OUTSIDE, sealed)
+        opened, real = [], crypto.dec
+
+        def dec(v):
+            if v == sealed:
+                opened.append(v)
+            return real(v)
+        with mock.patch.object(crypto, "dec", dec):
+            self.assertEqual([p for p in paths if not prof.kept_document(db, self.pid, p)], [])
+        self.assertLessEqual(len(opened), 1)
+
+    def test_13zc_of_the_backups_folder_only_what_sanguity_writes_is_its_own(self):
+        """A backup and the work folders beside it are no document; anything else put in the backups folder, an export
+        unzipped there and loaded among it, opens, before and after an update."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        name = backup.new_name()
+        for root in (config.BACKUP_DIR, os.path.join(DATA, "kept-backups")):
+            with mock.patch.object(config, "BACKUP_DIR", root):
+                own = [os.path.join(root, *n.split("/")) for n in (
+                    name, name + ".part", backup.SNAPSHOT + "a/a.txt", backup.CHECKING + "a/profiles/1/a.txt",
+                    backup.OFFSITE_WORK + "a/a.txt")]
+                fine = [os.path.join(root, "export", "a.txt"), os.path.join(root, "a.txt")]
+                dbm.meta_set(db, prof.OUTSIDE, crypto.enc(json.dumps([[self.pid, p] for p in own + fine])))
+                self.assertEqual([p for p in own + fine if prof.kept_document(db, self.pid, p)], fine, root)
+        folder = os.path.join(config.BACKUP_DIR, "unzipped-13zc")
+        shutil.copytree(FIXTURE, folder)
+        self.addCleanup(shutil.rmtree, folder, True)
+        pid = prof.create_profile(db, "Unzipped (fictional)")
+        self.addCleanup(db.execute, "DELETE FROM profiles WHERE id=?", (pid,))
+        prof.import_dataset(db, pid, folder)
+        path = os.path.join(folder, "documents", "3", "report.pdf")
+        self.assertEqual(prof.kept_document(db, pid, path), path)
+        dbm.meta_set(db, prof.OUTSIDE, None)
+        atrest.seal_everything(db, True)   # the first start after an update
+        self.assertEqual(prof.kept_document(db, pid, path), path)
+
+    def test_13zd_files_beside_the_secrets_are_no_document(self):
+        """Beside the key, and in the receiver's folders, no file is a document. Directly in the data folder or beside the
+        phone and watch files, a file is one only where its real type is one the app shows, its name begins with no dot and
+        it isn't one of the install's named files."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        base, keys = os.path.join(TMP, "13zd"), os.path.dirname(config.KEY_FILE)
+        os.makedirs(base, exist_ok=True)
+        at = lambda *p: os.path.join(base, *p)
+        data = lambda n: os.path.join(DATA, n)
+        links = {data("key-13zd.pdf"): config.KEY_FILE, data("json-13zd.pdf"): at("some.json"),
+                 os.path.join(keys, "link-13zd.pdf"): at("elsewhere.pdf")}
+        for link, to in links.items():
+            os.symlink(to, link)
+            self.addCleanup(os.remove, link)
+        own = [os.path.join(keys, "env"), os.path.join(keys, "a.pdf"), data("setup-code.txt"), data(".a.pdf"),
+               data(".server-settings.json-ab12"), data("notes.json"), data("env"), at("k", "receiver-secrets.json"),
+               at("k", "watch_secret"), at("w", "other.json"), at("w", "profiles", "2", "daily.json"), at("s", "a.pdf"),
+               at("s", "deep", "er", "a.txt"), *links]
+        fine = [data("a.pdf"), data("a.txt"), data("before-restore-a.pdf"), at("k", "a.pdf"), at("w", "A.PDF"),
+                os.path.join(keys, "export", "a.txt"), at("k", "export", "env"), at("a.json"),
+                os.path.join(DATA, "kept-folder", "a.txt")]
+        dbm.meta_set(db, prof.OUTSIDE, crypto.enc(json.dumps([[self.pid, p] for p in own + fine])))
+        where = {"WATCH_KEYS": at("k", "receiver-secrets.json"), "WATCH_FILE": at("w", "daily.json")}
+        with mock.patch.multiple(config, WATCH_STORE=at("s"), **where):
+            self.assertEqual([p for p in own + fine if prof.kept_document(db, self.pid, p)], fine)
+        with mock.patch.multiple(config, WATCH_STORE="", **where):
+            self.assertTrue(prof.kept_document(db, self.pid, at("s", "a.pdf")))
+        with mock.patch.object(config, "KEY_FILE", data("data_key")):   # the key beside the data: the stricter rule
+            self.assertEqual(prof.kept_document(db, self.pid, data("a.pdf")), "")
+
+    def test_13zi_a_document_directly_in_the_data_folder_opens_through_an_update(self):
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        paths = [os.path.join(DATA, n) for n in ("13zi.pdf", "13zi.txt")]
+        for i, p in enumerate(paths):
+            db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES(?, ?, ?, 'txt')", (f"top-{i}", self.pid, crypto.enc(p)))
+        self.addCleanup(db.execute, "DELETE FROM documents WHERE id LIKE 'top-%'")
+        dbm.meta_set(db, prof.OUTSIDE, None)
+        atrest.seal_everything(db, True)   # the first start after an update
+        self.assertEqual([prof.kept_document(db, self.pid, p) for p in paths], paths)
+
+    def test_13zj_a_settings_file_written_again_in_place_is_read_again(self):
+        """The same size and the same modification time as before: the file's own change time still tells."""
+        from server import server_settings as ss
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        with open(ss.path(), "rb") as f:
+            was = f.read()
+
+        def back():
+            with open(ss.path(), "wb") as f:
+                f.write(was)
+        self.addCleanup(back)
+        paths = [os.path.join(DATA, "own-tls", n) for n in ("aaaa.pem", "bbbb.pem")]
+        dbm.meta_set(db, prof.OUTSIDE, crypto.enc(json.dumps([[self.pid, p] for p in paths])))
+
+        def name(n):
+            with open(ss.path(), "w") as f:
+                json.dump({"good": {"HTTPS_CERT": "own-tls/" + n}}, f)
+        name("aaaa.pem")
+        st = os.stat(ss.path())
+        self.assertEqual([bool(prof.kept_document(db, self.pid, p)) for p in paths], [False, True])
+        time.sleep(0.05)
+        name("bbbb.pem")
+        os.utime(ss.path(), ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual([bool(prof.kept_document(db, self.pid, p)) for p in paths], [True, False])
+
+    def test_13zk_the_receivers_staging_folders_and_a_records_parts(self):
+        """The folders a restore stages the receiver's data in are wholly its own. A record in the data folder or beside
+        the watch files may use the pictures and stylesheets there, but no dot or named file, and nothing beside the key."""
+        base = os.path.join(TMP, "13zk")
+        at = lambda *p: os.path.join(base, *p)
+        where = {"WATCH_KEYS": at("k", "receiver-secrets.json"), "WATCH_FILE": at("w", "daily.json")}
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        with mock.patch.multiple(config, **where):
+            staged = [at("k", n, "deep", "a.pdf") for n in ("restore", "restore.part", "restore.old")]
+            fine = at("k", "restored", "a.pdf")
+            self.assertEqual([p for p in staged + [fine] if prof.kept_document(db, self.pid, p, {(self.pid, p)})], [fine])
+            page = os.path.join(DATA, "page.html")
+            given = [os.path.join(DATA, n) for n in ("a.css", "a.webp", "a.bmp", "a.png")] + [at("w", "a.css"), at("k", "a.css")]
+            refused = [os.path.join(DATA, ".a.css"), os.path.join(DATA, "setup-code.txt"),
+                       os.path.join(os.path.dirname(config.KEY_FILE), "a.css"), at("k", "restore", "a.css")]
+            self.assertEqual([p for p in given + refused if prof.gives_part(page, p)], given)
+
+    def test_13ze_an_import_from_the_installs_own_place_stops_before_replacing(self):
+        """Loading an export whose documents are in a place that is the install's own says so and changes nothing."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        folder = os.path.join(TMP, "13ze")
+        shutil.copytree(FIXTURE, folder)
+        pid = prof.create_profile(db, "Own place (fictional)")
+        self.addCleanup(db.execute, "DELETE FROM profiles WHERE id=?", (pid,))
+        prof.import_dataset(db, pid, FIXTURE)
+
+        def now():
+            return [tuple(r) for t in ("events", "documents", "imports")
+                    for r in db.execute(f"SELECT id FROM {t} WHERE profile_id=? ORDER BY id", (pid,))] + [dbm.meta_get(db, prof.OUTSIDE)]
+        before = now()
+        with mock.patch.object(config, "WATCH_STORE", folder):
+            with self.assertRaisesRegex(ValueError, "Sanguity's own files"):
+                prof.import_dataset(db, pid, folder)
+            with self.assertRaises(SystemExit) as cm, contextlib.redirect_stdout(io.StringIO()):
+                manage.run(["import", str(pid), folder, "--yes"])
+        self.assertIn("Sanguity's own files", str(cm.exception.code))
+        self.assertIn("Nothing was changed.", str(cm.exception.code))
+        self.assertEqual(now(), before)
+
+    def with_database(self, change, dest):
+        """A backup as backup.create makes it but for change(path) made to its database, its seal made again."""
+        made = backup.create(os.path.join(TMP, dest))
+
+        def changed(name, data):
+            if name != "sanguity.db":
+                return data
+            work = os.path.join(TMP, dest + ".db")
+            with open(work, "wb") as f:
+                f.write(data)
+            change(work)
+            return read(work)
+        out = os.path.join(TMP, dest, "changed.tar.gz")
+        rewrite(made, out, changed)
+        return out
+
+    @staticmethod
+    def run_sql(path, *statements):
+        con = sqlite3.connect(path)
+        for s in statements:
+            con.execute(*s if isinstance(s, tuple) else (s,))
+        con.commit()
+        con.close()
+
+    def test_13zf_a_list_that_cant_be_read_is_set_aside_not_written_over(self):
+        """An import and a restore keep a list of loaded folders that can't be read, beside what they write; once it can
+        be read again, a start puts it back."""
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        aside = prof.OUTSIDE + "_unread"
+        for k in (prof.OUTSIDE, aside):
+            self.addCleanup(dbm.meta_set, db, k, dbm.meta_get(db, k))
+        older = os.path.join(TMP, "13zf-older", "a.txt")
+        with other_key():
+            lost = crypto.enc(json.dumps([[self.pid, older]]))
+        made = backup.create(os.path.join(TMP, "backups-13zf"))
+
+        def today(c):
+            c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES(?, ?)", (prof.OUTSIDE, lost))
+        _, con = self.restore_into(os.path.join(TMP, "restored-13zf"), made, today=True, change=today)
+        got = dict(con.execute("SELECT k, v FROM meta WHERE k IN (?, ?)", (prof.OUTSIDE, aside)))
+        self.assertEqual(json.loads(crypto.dec(got[prof.OUTSIDE])), [])
+        self.assertEqual(json.loads(got[aside])[-1], lost)
+        # the key under the list gone, and one record of the backup's under it too: the list holds up no restore
+        with other_key():
+            body = crypto.enc("made with a key since gone")
+        one = self.with_database(lambda p: self.run_sql(
+            p, ("UPDATE events SET body=? WHERE id=(SELECT MIN(id) FROM events)", (body,))), "backups-13zf-one")
+
+        def both(c):
+            today(c)
+            c.execute("INSERT OR REPLACE INTO meta(k, v) VALUES(?, ?)", (aside, json.dumps(["earlier"])))
+        said, con = self.restore_into(os.path.join(TMP, "restored-13zf-one"), one, today=True, change=both)
+        self.assertIn("Restored.", said)
+        self.assertEqual(json.loads(con.execute("SELECT v FROM meta WHERE k=?", (aside,)).fetchone()[0]), ["earlier", lost])
+        dbm.meta_set(db, prof.OUTSIDE, lost)
+        dbm.meta_set(db, aside, None)
+        pid = prof.create_profile(db, "Set aside (fictional)")
+        self.addCleanup(db.execute, "DELETE FROM profiles WHERE id=?", (pid,))
+        prof.import_dataset(db, pid, FIXTURE)
+        self.assertEqual(json.loads(dbm.meta_get(db, aside)), [lost])
+        readable = crypto.enc(json.dumps([[self.pid, older]]))   # as if its key were put back
+        dbm.meta_set(db, aside, json.dumps([readable, lost]))
+        atrest.seal_everything(db, True)
+        self.assertIn((self.pid, older), prof.outside_documents(db))
+        self.assertIn(pid, {p for p, _ in prof.outside_documents(db)})
+        self.assertEqual(json.loads(dbm.meta_get(db, aside)), [lost])
+        with other_key():
+            now = crypto.enc("[]")
+        dbm.meta_set(db, prof.OUTSIDE, now)   # the list itself unreadable as one set aside comes back
+        dbm.meta_set(db, aside, json.dumps([readable]))
+        atrest.seal_everything(db, True)
+        self.assertEqual(json.loads(dbm.meta_get(db, aside)), [now])
+
+    def test_13zg_a_picture_beside_a_loaded_record_is_asked_the_same(self):
+        """A picture an HTML record from a loaded folder links to is given unless it's the install's own; a hard link to
+        the database is no document and no picture."""
+        from server import export
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        folder = os.path.join(TMP, "13zg")
+        os.makedirs(os.path.join(folder, "store"))
+        page = os.path.join(folder, "page.html")
+        with open(page, "w") as f:
+            f.write('<img src="ok.png"><img src="store/other.png"><img src="db.png">')
+        for n in ("ok.png", "store/other.png"):
+            with open(os.path.join(folder, n), "wb") as f:
+                f.write(b"fictional picture")
+        os.link(config.DB_PATH, os.path.join(folder, "db.png"))
+        self.addCleanup(os.remove, os.path.join(folder, "db.png"))
+        dbm.meta_set(db, prof.OUTSIDE, crypto.enc(json.dumps([[self.pid, page], [self.pid, os.path.join(folder, "db.png")]])))
+        db.execute("INSERT INTO documents(id, profile_id, path, ext) VALUES('page-13zg', ?, ?, 'html')", (self.pid, crypto.enc(page)))
+        self.addCleanup(db.execute, "DELETE FROM documents WHERE id='page-13zg'")
+        c = client()
+        self.assertEqual(c.post("/api/login", json={"username": "robin", "password": PW["robin"]}, headers=H).status_code, 200)
+        with mock.patch.object(config, "WATCH_STORE", os.path.join(folder, "store")):
+            url = f"/api/profiles/{self.pid}/documents/page-13zg/"
+            self.assertEqual([c.get(url + n).status_code for n in ("ok.png", "store/other.png", "db.png")], [200, 404, 404])
+            self.assertEqual(export._parts(page), ["ok.png"])
+            self.assertEqual(prof.kept_document(db, self.pid, os.path.join(folder, "db.png")), "")
+
+    def test_13zh_an_odd_settings_file_and_the_certificate_and_key(self):
+        """The certificate and key a settings file names are no document; a settings file nested too deep, or one naming
+        a file that can't be a path, stops no document from opening."""
+        from server import server_settings as ss
+        db = dbm.connect()
+        self.addCleanup(db.close)
+        self.addCleanup(dbm.meta_set, db, prof.OUTSIDE, dbm.meta_get(db, prof.OUTSIDE))
+        with open(ss.path(), "rb") as f:
+            was = f.read()
+
+        def back():
+            with open(ss.path(), "wb") as f:
+                f.write(was)
+        self.addCleanup(back)
+        named = [os.path.join(DATA, "own-tls", n) for n in ("cert.pem", "key.pem", "next.pem")]
+        fine = os.path.join(DATA, "own-tls", "a.txt")
+        dbm.meta_set(db, prof.OUTSIDE, crypto.enc(json.dumps([[self.pid, p] for p in named + [fine]])))
+        with open(ss.path(), "w") as f:
+            json.dump({"good": {"HTTPS_CERT": "own-tls/cert.pem", "HTTPS_KEY": "own-tls/key.pem"},
+                       "pending": {"HTTPS_CERT": "\ud800", "HTTPS_KEY": "own-tls/next.pem"}}, f)
+        self.assertEqual([p for p in named + [fine] if prof.kept_document(db, self.pid, p)], [fine])
+        with open(ss.path(), "w") as f:
+            f.write("[" * 100_000 + "]" * 100_000)
+        self.assertIn("can't be read", ss.read_doc()[1])
+        self.assertEqual(prof.kept_document(db, self.pid, fine), fine)
+
     def test_13d_a_restore_with_the_wrong_key_refuses_before_replacing_anything(self):   # #1215.1
         """A backup with only typed-in records (no sealed member to try the key on) made with another key: the restore
         refuses, in words, and the data folder is as it was, byte for byte."""
