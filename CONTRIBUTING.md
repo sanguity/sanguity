@@ -244,6 +244,10 @@ float_repr` makes `crates/pycompat/tests/data/float_repr.tsv`, how `repr` prints
 `tools/pycompat_tables/` and its test, `tests/test_table_<name>.py`. Never edit a table by hand: change its maker and
 run the tool again. [crates/README.md](crates/README.md) says what is in the workspace and its rules.
 
+`python3 tests/test_rust_store.py` passes made-up data folders from the Python server to the Rust data store and back
+(it needs cargo and the server's packages, and takes a few minutes). It builds the example it drives,
+`crates/store/examples/folder.rs`.
+
 `python3 tools/import_speed.py --code . --rust EXE --out DIR` measures the Rust reader of lab spreadsheets against the
 server's (time and memory, every answer compared), with EXE a release build of the `import` example
 (`cargo build --release -p records --example import`); CI's figures are against the published image (`import-speed`).

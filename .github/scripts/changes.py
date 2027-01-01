@@ -35,11 +35,12 @@ CRATES = ["crates/*"]   # the Rust: in no published image (.dockerignore) until 
 # app imports them (tools/run_tests.py runs the app's tests too, so it is not one)
 RUST_ONLY = ["tools/pycompat_data.py", "tools/pycompat_tables/*", "tools/parity.py", "tests/test_pycompat_data.py",
              "tests/test_table_*.py", "tests/test_rust_parity.py", "tests/test_rust_import.py", "tools/store_schema.py",
-             "tests/test_store_schema.py"]
+             "tests/test_store_schema.py", "tests/test_rust_store.py"]
 # what the Rust jobs check: the crates, the Python tools beside them (one runs their tests), what those tools import and
 # compare the Rust with (the server, the watch receiver, the recorder, what they need installed), and settings cargo, rustfmt and
 # clippy also read from the folders above crates/. A new one goes in check.yml's changes step too
 RUST = CRATES + RUST_ONLY + ["tools/run_tests.py", "tools/recorder/*", "server/*", "watch/receiver.py",
+                             "demo/generate.py", "tests/fixtures/old-installs/*",   # what test_rust_store.py starts from
                              "requirements*.txt", ".cargo/*", "rustfmt.toml", ".rustfmt.toml", "clippy.toml", ".clippy.toml"]
 # what deploy/check.py reads besides the templates (#1195): the compose files and docker/, the settings and the files
 # the server opens (server/*.py), the version (CHANGELOG.md's newest), and the commands the docs tell you to run; and
