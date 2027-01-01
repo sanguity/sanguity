@@ -676,7 +676,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
                     found("csv")
                     return {"importer": "csv", "problems": [], "columns": sniffed,
                             **({"matched_maps": {rel: m["id"] for rel, m in matched.items()}} if matched else {})}
-            elif config.PHONE and pdf_labs.any_known(files):   # beside pictures, or what isn't read: those are said to be left
+            elif pdf_labs.any_beside(files):   # beside pictures, or what isn't read: those are said to be left
                 mod = pdf_labs
             else:
                 for m in importers():
@@ -686,7 +686,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
                         raise ValueError(str(why))
                 return None
     found(mod.NAME)
-    its = pdf_labs.alone(files) if config.PHONE and mod is pdf_labs else files   # (phone mode) the lab reports of an upload that holds others too
+    its = pdf_labs.alone(files) if mod is pdf_labs else files   # the lab reports of an upload that holds others too
     reads = bool(cycle and getattr(mod, "READS_CYCLE", False))
     money = money_out if getattr(mod, "MONEY_OUT", False) else None
     from . import _people
@@ -730,7 +730,7 @@ def read(found, name, files, cycle, money_out=None, reported=None, choose=None, 
         left, notes = _left_by(files, mod, reading, out["data"], out.get("warnings") or [], zips)
         unchecked, shown = [], ()   # (the job has "reasons" open)
     else:
-        missed, unchecked = unread(files, mod, zips, csv_columns or (), offered, refused)
+        missed, unchecked = unread(files, mod, zips, csv_columns or (its if its is not files else ()), offered, refused)
         missed, notes, shown = _notes(mod, missed, out.get("warnings") or [])
         left = {"unread": [list(x) for x in missed]}
     return {"importer": mod.NAME, "tied": [m.NAME for m in tied], "problems": [], "cycle": reads, "data": out["data"],
