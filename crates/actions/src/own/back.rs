@@ -9,7 +9,8 @@ use crate::call::Call;
 use crate::desk::Desk;
 use crate::uploads::Written;
 
-/// The most bytes that second and later copies of the export's photos add up to in one load
+/// The most bytes that second and later copies of the export's photos add up to in one load, each counted as no less
+/// than 4,096
 const AGAIN_MOST: u64 = 64 << 20;
 
 /// A record of the export that others name by its number
