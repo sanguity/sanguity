@@ -45,4 +45,5 @@ pub use count::{
     Fill, LEAD, Merged, Noted, Other, Own, Profile, Supply, Unread, count, doses_unread, estimate,
     lead_of, merge, phoned, remind_day, remind_due, remind_unread,
 };
+pub(crate) use count::{asks, unread_rows};
 pub use units::{Unit, WORDS, norm_unit, parse_qty};

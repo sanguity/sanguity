@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use pycompat::date::Date;
 use pycompat::json::{Object, Value, truthy};
-use records::assemble::{Assembled, Mode, assemble};
+use records::assemble::{Assembled, Mode, Passed, assemble_without};
 use records::body::watch::{self, WatchFiles};
 use records::meds::list::{Med, current};
 use records::meds::schedule::{self, Line};
@@ -73,10 +73,14 @@ fn known(value: &Value) -> bool {
 }
 
 impl Held {
-    /// Whether what it gives is known, as the records tell it
+    /// Whether what it gives is known, as the records tell it: its amounts and its clock too, which are listed as none
+    /// where they are of another kind
     fn readable(&self) -> bool {
         let line = Line::of(&Value::Object(self.listed.clone()));
+        let clock = self.body.get("tz").filter(|tz| truthy(tz));
         line.is_some_and(|line| line.readable())
+            && !schedule::lost(&Value::Object(self.body.clone()))
+            && clock.is_none_or(|tz| matches!(tz, Value::Str(_)))
     }
 
     /// Whether all of it that a change is worked out from is of the kinds a form saves. One that isn't is never written
@@ -241,12 +245,27 @@ pub(crate) fn records(
         return Ok(None);
     };
     let read = |body: &Value| matches!(body, Value::Object(_));
-    rows.med_reminders.retain(|row| read(&row.body));
-    rows.med_supply.retain(|row| read(&row.body));
+    // what the counts of a supply, and the summary, say of them
+    let mut without = Passed::default();
+    rows.med_reminders.retain(|row| {
+        let read = read(&row.body);
+        // a paused one gives none
+        if !read && row.paused == 0 {
+            without.lines.push((row.id, None));
+        }
+        read
+    });
+    rows.med_supply.retain(|row| {
+        let read = read(&row.body);
+        if !read {
+            without.supply.push(row.id);
+        }
+        read
+    });
     let bodies = rows.take_bodies()?;
     // no version of these is ever sent: what is listed for a page is read of the rows themselves
     let rev = |_: Table, _| String::new();
-    let made = assemble(bodies, &rows, &d.ctx(c), Mode::Shown, &rev)?;
+    let made = assemble_without(bodies, &rows, &d.ctx(c), Mode::Shown, &rev, without)?;
     Ok(made.map(Arc::new))
 }
 
@@ -300,7 +319,7 @@ pub(crate) fn watch(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<(Value, bool
         Ok(match watch::load(&of, &rows, &ctx) {
             Ok(watch) => (
                 watch.summary.map_or(Value::Null, Value::Object),
-                watch.lacks,
+                watch.lacks || watch.doses,
             ),
             Err(_) => (Value::Null, true), // weakened: said to the caller, who logs it
         })

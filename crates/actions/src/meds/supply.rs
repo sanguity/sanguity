@@ -8,8 +8,10 @@ use std::collections::HashSet;
 use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value, truthy};
 use pycompat::text::first;
-use records::meds::schedule::{self, Line};
-use records::meds::supply::{LEAD, Profile, Supply, Unread, WORDS, estimate, listing, phoned};
+use records::meds::schedule;
+use records::meds::supply::{
+    LEAD, Profile, Supply, WORDS, doses_unread, estimate, listing, phoned,
+};
 use records::snapshot::rows::MedSupplyRow;
 use records::{Edition, LogicError};
 use store::activity::Action;
@@ -78,14 +80,14 @@ pub struct NotRead {
     pub lines: Vec<LeftOut>,
     /// The profile's days before, `meds.refillLead`: the counts go by the default
     pub lead: bool,
-    /// The phone's doses, for the caller's log: the counts are made as if it had sent none
+    /// Some of the phone's doses, for the caller's log: the counts are made as if it hadn't sent them
     pub phone: bool,
 }
 
 /// Each current medication's count
 pub struct Counted {
-    /// One that rests on something that can't be read has `unread`, which is true: what is left isn't counted by the
-    /// schedule, and that none is said to be running low doesn't mean there is enough
+    /// One that rests on something that can't be read has `unread`, which is true: that it isn't said to be running low
+    /// doesn't mean there is enough
     pub estimates: Vec<Value>,
     /// The person's day they are counted for
     pub today: Date,
@@ -112,15 +114,21 @@ struct Held {
     listed: Value,
 }
 
-/// Whether a row's settings are as they are saved: one of another kind among them, a count too, makes what is counted
-/// with them unknown
+/// Whether a row's settings are as they are saved
 fn sound(body: &Object) -> bool {
     let of = Of {
         today: None,
         export: true,
         phone: false,
     };
-    clean(&Value::Object(body.clone()), of).is_ok()
+    switches(body) && clean(&Value::Object(body.clone()), of).is_ok()
+}
+
+/// Whether Remind me and Not counted are each yes, no or nothing
+fn switches(body: &Object) -> bool {
+    ["remind", "off"]
+        .iter()
+        .all(|key| matches!(body.get(key), None | Some(Value::Null | Value::Bool(_))))
 }
 
 fn text_of(body: &Object, key: &str) -> Option<String> {
@@ -376,6 +384,10 @@ pub fn add_count(
         let today = gate::today(w, c)?;
         let grace = Date::from_ordinal(today.ordinal() + 1).unwrap_or(today);
         let have = find(w, p, &sent.med)?;
+        // what isn't sent is kept, and not as the no it isn't
+        if have.as_ref().is_some_and(|have| !switches(&have.body)) {
+            return Err(ActionError::Unreadable);
+        }
         let mut count = Object::new();
         count.insert("day", Value::Str(sent.day.clone()));
         count.insert("amount", number(sent.amount));
@@ -431,15 +443,6 @@ pub fn remove_count(
     Ok(forget(d, p, done))
 }
 
-/// A schedule line, or a row of settings, that stands for one that can't be read: `records` makes no count by the
-/// schedule with it
-fn stand_in(med: &str) -> Value {
-    let mut out = Object::new();
-    out.insert("med", Value::Str(med.to_owned()));
-    out.insert("counts", Value::Bool(true));
-    Value::Object(out)
-}
-
 /// Each current medication's count for the person's today, with the rows it is made of
 fn counted(
     d: &Desk,
@@ -465,16 +468,6 @@ fn counted(
             LEAD
         }
     };
-    // whether a medication's count rests on something that can't be read: a line of its own, or one that may be; its
-    // own settings; or some row that may hold them
-    let line = |med: &str| {
-        let mut lines = unread.lines.iter();
-        lines.any(|left| left.med.as_deref().is_none_or(|of| of == med))
-    };
-    let settings_of = |med: &str| match rows.iter().rev().find(|held| of_med(held, med)) {
-        Some(held) => !sound(&held.body),
-        None => anyone_s(&unread.supply),
-    };
     let records = records(d, c, p)?;
     let words = WORDS.iter().map(|(key, said)| {
         let said = Value::Str((*said).to_owned());
@@ -488,40 +481,19 @@ fn counted(
             _ => &[],
         };
         let (watch, lacks) = watch(d, c, p)?;
-        phone_unread = lacks;
         let phone = phoned(&watch, d.edition, c.zone);
-        let meds = || records.medications().iter().map(|med| med.key.as_str());
-        let mut lines = schedule::lines(listed("reminders"));
-        lines.extend(
-            meds()
-                .filter(|med| line(med))
-                .filter_map(|med| Line::of(&stand_in(med))),
-        );
-        let mut own = listed("supply").to_vec();
-        for med in meds().filter(|med| settings_of(med)) {
-            let its = |row: &&mut Value| matches!(row, Value::Object(row) if text_of(row, "med").as_deref() == Some(med));
-            match own.iter_mut().rev().find(its) {
-                Some(Value::Object(row)) => {
-                    row.insert("counts", Value::Bool(true));
-                }
-                _ => own.push(stand_in(med)),
-            }
-        }
+        phone_unread = lacks || doses_unread(&watch);
         let of = Profile {
             medications: records.medications(),
-            lines: &lines,
+            lines: &schedule::lines(listed("reminders")),
             doses: records.doses(),
             phone: &phone,
-            own: &own,
-            unread: Unread::default(),
+            own: listed("supply"),
+            unread: records.uncounted(phone_unread),
         };
         for one in estimate(&of, today, lead, c.zone) {
-            let mut said = Supply::write(&one);
-            if !one.off && (line(&one.key) || settings_of(&one.key)) {
-                said.insert("unread", Value::Bool(true));
-            }
+            estimates.push(Value::Object(Supply::write(&one)));
             keys.push(one.key);
-            estimates.push(Value::Object(said));
         }
     }
     let out = Counted {
@@ -577,21 +549,28 @@ pub(crate) struct Loaded {
 
 /// Puts an export's supply settings back, in the loading's transaction: `got` is each as the export has it, with what
 /// [`from_export`] made of it, its medication's key as it is now. Those of a medication that has its own here are left
-/// as the profile has them. Gives the rows here that can't be read, which may be of a medication loaded
+/// as the profile has them, and while a row here doesn't say whose it is, no others are added beside it
 pub(crate) fn load_back(
     b: &mut Back<'_>,
     w: &Write<'_>,
     got: &[(Value, Object)],
 ) -> Result<Loaded, ActionError> {
     let (rows, left_out) = held(w, b.p)?;
+    let mut skipped = Vec::new();
     let med_of = |body: &Object| text_of(body, "med").unwrap_or_default();
     let mut keys: HashSet<String> = rows.iter().map(|held| med_of(&held.body)).collect();
     for (x, body) in got {
         let Value::Object(x) = x else { continue };
-        if !keys.insert(med_of(body)) {
+        let med = med_of(body);
+        if keys.contains(&med) {
             b.counts.add("here", 1);
             continue;
         }
+        if anyone_s(&left_out) {
+            skipped.push(med);
+            continue;
+        }
+        keys.insert(med);
         let of = brought_by(x);
         let new = New {
             id: None,
@@ -606,10 +585,7 @@ pub(crate) fn load_back(
         med_supply::insert(w, b.p, &new)?;
         b.counts.add("supply", 1);
     }
-    Ok(Loaded {
-        left_out,
-        skipped: Vec::new(),
-    })
+    Ok(Loaded { left_out, skipped })
 }
 
 // read here until the loading of an export is written

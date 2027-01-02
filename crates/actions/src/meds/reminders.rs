@@ -16,6 +16,8 @@ use pycompat::text::first;
 use pycompat::zone::Zone;
 use records::Edition;
 use records::assemble::Assembled;
+use records::meds::doses::phone_doses;
+use records::meds::supply::doses_unread;
 use store::activity::Action;
 use store::rows::ProfileId;
 use store::rows::entries::med_reminders::{self, Change, New};
@@ -416,8 +418,8 @@ pub fn change(
     let meds = records.map_or(&[][..], Assembled::medications);
     let clock = said(&line.body, "tz").and_then(Zone::named);
     let (phone, phone_unread) = watch(d, c, p)?;
-    let sent_by_phone =
-        records::meds::doses::phone_doses(&phone, Some(clock.as_ref().unwrap_or(c.zone)));
+    let sent_by_phone = phone_doses(&phone, Some(clock.as_ref().unwrap_or(c.zone)));
+    let phone_unread = phone_unread || doses_unread(&phone);
     if said(&line.body, "med") == Some(sent.med.as_str()) {
         for key in ["resumed", "answered"] {
             if let Some(kept) = line.body.get(key).filter(|v| pycompat::json::truthy(v)) {
@@ -475,12 +477,13 @@ pub fn change(
         }
         let mut removed = Vec::new();
         for (x, until) in sooner {
+            // one that isn't whole is neither written over nor lost
+            let held = all.iter().find(|held| held.id == x);
+            let held = held.filter(|held| held.whole());
+            let held = held.ok_or(ActionError::Unreadable)?;
             match until {
                 Some(until) => {
-                    let held = all.iter().find(|held| held.id == x);
-                    // one that isn't whole is never written over
-                    let held = held.filter(|held| held.whole());
-                    let mut body = held.ok_or(ActionError::Unreadable)?.body.clone();
+                    let mut body = held.body.clone();
                     body.insert("until", Value::Str(until));
                     write(w, c, p, x, Some(body), Switch::default())?;
                     log(d, w, c, p, "reminder.change", None)?;
