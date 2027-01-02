@@ -117,6 +117,8 @@ fn a_job_comes_out_as_it_went_in() {
         answer_bytes: 456,
         parsed_bytes: 7,
         wave_bytes: 8,
+        copy_file: 9,
+        copy_all: 10,
     };
     let all = Columns::All(vec![(Field::Test, Column::Named(String::new()))]);
     let per = Columns::PerFile(BTreeMap::from([(

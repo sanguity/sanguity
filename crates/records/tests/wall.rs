@@ -135,15 +135,8 @@ mod process {
             link
         }
 
-        fn files(&self, of: &[(&str, &[u8])]) -> Vec<File> {
-            of.iter()
-                .enumerate()
-                .map(|(at, (_, raw))| {
-                    let path = self.0.join(format!("f{at}"));
-                    fs::write(&path, raw).unwrap();
-                    File::open(path).unwrap()
-                })
-                .collect()
+        fn files(&self, of: &[(&str, &[u8])]) -> Vec<Held> {
+            of.iter().map(|(_, raw)| held(raw)).collect()
         }
     }
 
@@ -183,7 +176,23 @@ mod process {
 
     type Said = (Result<Answer, WallError>, Vec<Message>);
 
-    fn call(exe: &Path, job: &Job, files: &[File], limits: &WallLimits) -> Said {
+    /// A file as the parent takes it
+    type Held = Arc<dyn Open + Send + Sync>;
+
+    fn held(raw: &[u8]) -> Held {
+        Arc::new(Bytes(raw.to_vec()))
+    }
+
+    /// `limits` with every file asked for in parts, and with every file handed over as a copy
+    fn both(limits: WallLimits) -> [WallLimits; 2] {
+        [0, u64::MAX].map(|most| WallLimits {
+            copy_file: most,
+            copy_all: most,
+            ..limits
+        })
+    }
+
+    fn call(exe: &Path, job: &Job, files: &[Held], limits: &WallLimits) -> Said {
         let mut said = Vec::new();
         let answer = run(exe, job, files, limits, &mut |m| said.push(m));
         (answer, said)
@@ -438,31 +447,18 @@ mod process {
     }
 
     #[test]
-    fn only_a_plain_file_is_handed_over() {
-        let _one = alone();
-        let folder = Folder::new("plain");
-        let job = job(Edition::Server, &["labs.csv"]);
-        for path in [folder.0.as_path(), Path::new("/dev/null")] {
-            let open = File::open(path).unwrap();
-            let link = folder.link("reader");
-            let (answer, _) = call(&link, &job, &[open], &WallLimits::default());
-            assert!(
-                matches!(answer, Err(WallError::Crashed { .. })),
-                "{answer:?}"
-            );
-        }
-    }
-
-    #[test]
     fn no_other_files_are_open() {
         let _one = alone();
         let folder = Folder::new("fds");
         let of: [(&str, &[u8]); 1] = [("labs.csv", LABS.as_bytes())];
         let held = folder.files(&of);
+        let path = folder.0.join("labs.csv");
+        fs::write(&path, LABS).unwrap();
+        let open = File::open(path).unwrap();
         assert_eq!(report(&folder, "fds"), "0 1 2");
         let job = job(Edition::Server, &names(&of));
         // a descriptor that stays open in a new process, as one the server was started with would
-        let left = rustix::io::dup(&held[0]).unwrap();
+        let left = rustix::io::dup(&open).unwrap();
         let (answer, _) = call(&folder.link("reader"), &job, &held, &WallLimits::default());
         assert!(
             matches!(answer, Err(WallError::Crashed { .. })),
@@ -471,26 +467,6 @@ mod process {
         drop(left);
         let (answer, _) = call(&folder.link("reader"), &job, &held, &WallLimits::default());
         assert!(answer.is_ok(), "{answer:?}");
-    }
-
-    #[test]
-    fn a_file_that_can_be_written_is_not_handed_over() {
-        let _one = alone();
-        let folder = Folder::new("written");
-        let path = folder.0.join("labs.csv");
-        fs::write(&path, LABS).unwrap();
-        let open = File::options().read(true).write(true).open(path).unwrap();
-        let job = job(Edition::Server, &["labs.csv"]);
-        let (answer, _) = call(
-            &folder.link("reader"),
-            &job,
-            &[open],
-            &WallLimits::default(),
-        );
-        assert!(
-            matches!(answer, Err(WallError::Crashed { .. })),
-            "{answer:?}"
-        );
     }
 
     #[test]
@@ -605,34 +581,37 @@ mod process {
             &mut |name| found.push(Message::Found(name)),
         );
         let of: Vec<(&str, &[u8])> = of.iter().map(|(n, r)| (n.as_str(), r.as_slice())).collect();
-        let (walled, said) = reading(folder, &of, job, &WallLimits::default());
-        match direct {
-            Ok(direct) => {
-                let mut wanted = direct.to_value();
-                plain(&mut wanted);
-                if let Direct::Read(done) = &direct {
-                    for (key, packed) in &done.waves {
-                        found.push(Message::Wave {
-                            key: key.clone(),
-                            packed: packed.clone(),
-                        });
-                    }
-                }
-                let got = walled.unwrap_or_else(|e| panic!("{what}: {e:?}"));
-                assert_eq!(canon::dumps(&got.value), canon::dumps(&wanted), "{what}");
+        if let Ok(Direct::Read(done)) = &direct {
+            for (key, packed) in &done.waves {
+                found.push(Message::Wave {
+                    key: key.clone(),
+                    packed: packed.clone(),
+                });
             }
-            Err(Stop::Refused(r)) => {
-                let wanted = WallError::Said(r.said(job.ask.edition));
-                let got = walled.map(|_| ()).expect_err(what);
-                assert_eq!(
-                    got.said(job.ask.edition),
-                    wanted.said(job.ask.edition),
-                    "{what}"
-                );
-            }
-            Err(Stop::Unreadable) => assert!(walled.is_err(), "{what}"),
         }
-        assert_eq!(said, found, "{what}");
+        for limits in both(WallLimits::default()) {
+            let what = &format!("{what}, copies up to {}", limits.copy_file);
+            let (walled, said) = reading(folder, &of, job, &limits);
+            match &direct {
+                Ok(direct) => {
+                    let mut wanted = direct.to_value();
+                    plain(&mut wanted);
+                    let got = walled.unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                    assert_eq!(canon::dumps(&got.value), canon::dumps(&wanted), "{what}");
+                }
+                Err(Stop::Refused(r)) => {
+                    let wanted = WallError::Said(r.said(job.ask.edition));
+                    let got = walled.map(|_| ()).expect_err(what);
+                    assert_eq!(
+                        got.said(job.ask.edition),
+                        wanted.said(job.ask.edition),
+                        "{what}"
+                    );
+                }
+                Err(Stop::Unreadable) => assert!(walled.is_err(), "{what}"),
+            }
+            assert_eq!(said, found, "{what}");
+        }
     }
 
     fn walk(root: &Path, under: &str, out: &mut Vec<(String, Vec<u8>)>) {
@@ -2183,5 +2162,368 @@ mod process {
             let got = told(&folder, at, &said, &job, &limits);
             assert_eq!(got.is_ok(), taken, "{lead}: {got:?}");
         }
+    }
+
+    // ---------------------------------------------------------------- the files, as copies and in parts
+
+    /// A file that is read as the test wants it read
+    struct Made {
+        raw: Vec<u8>,
+        size: Option<OpenError>,
+        /// No byte from here on can be read
+        bad: u64,
+        /// At the most in one read
+        most: usize,
+        /// Said to be read beside what is
+        more: usize,
+        slow: Duration,
+    }
+
+    impl Made {
+        fn of(raw: &[u8]) -> Made {
+            Made {
+                raw: raw.to_vec(),
+                size: None,
+                bad: u64::MAX,
+                most: usize::MAX,
+                more: 0,
+                slow: Duration::ZERO,
+            }
+        }
+    }
+
+    impl Open for Made {
+        fn open(&self) -> Result<Box<dyn Read + '_>, OpenError> {
+            self.size()?;
+            Ok(Box::new(Along(self, 0)))
+        }
+
+        fn size(&self) -> Result<u64, OpenError> {
+            match self.size {
+                Some(why) => Err(why),
+                None => Ok(self.raw.len() as u64),
+            }
+        }
+
+        fn read_at(&self, at: u64, buf: &mut [u8]) -> Result<usize, OpenError> {
+            std::thread::sleep(self.slow);
+            if at >= self.bad {
+                return Err(OpenError::Unreadable);
+            }
+            let until = usize::try_from(self.bad).unwrap_or(usize::MAX);
+            let from = usize::try_from(at).unwrap_or(usize::MAX);
+            let rest = self.raw.get(from..until.min(self.raw.len()));
+            let rest = rest.unwrap_or_default();
+            let count = rest.len().min(buf.len()).min(self.most);
+            buf[..count].copy_from_slice(&rest[..count]);
+            Ok(count + self.more)
+        }
+    }
+
+    /// A [`Made`] read from its start
+    struct Along<'a>(&'a Made, u64);
+
+    impl Read for Along<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            let got = self.0.read_at(self.1, buf);
+            let got = got.map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidData))?;
+            self.1 += got as u64;
+            Ok(got)
+        }
+    }
+
+    /// A question for a part: the file, the place and the length
+    fn question(file: u32, at: u64, length: u32) -> Vec<u8> {
+        let mut out = file.to_be_bytes().to_vec();
+        out.extend(at.to_be_bytes());
+        out.extend(length.to_be_bytes());
+        out
+    }
+
+    /// What the made-up reader `name` says of `files`
+    fn says(folder: &Folder, name: &str, files: &[Held], limits: &WallLimits) -> Said {
+        let link = folder.link(name);
+        fs::write(
+            folder.0.join(format!("{name}.files")),
+            files.len().to_string(),
+        )
+        .unwrap();
+        let names: Vec<String> = (0..files.len()).map(|at| format!("f{at}")).collect();
+        let listed: Vec<&str> = names.iter().map(String::as_str).collect();
+        call(&link, &job(Edition::Server, &listed), files, limits)
+    }
+
+    fn words(said: Said) -> String {
+        match said.0 {
+            Err(WallError::Said(words)) => words,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn copies(file: u64, all: u64) -> WallLimits {
+        WallLimits {
+            copy_file: file,
+            copy_all: all,
+            ..WallLimits::default()
+        }
+    }
+
+    const COPY: &str = "sealed true changed false ";
+
+    #[test]
+    fn a_small_file_is_handed_over_sealed_and_a_larger_one_is_not() {
+        let _one = alone();
+        let folder = Folder::new("given");
+        let files = [held(b"abc"), held(b"defgh"), held(b"ijkl"), held(b"m")];
+        // four bytes a file and seven in all
+        let said = words(says(&folder, "given", &files, &copies(4, 7)));
+        let wanted = format!("{COPY}abc\n{COPY}ijkl\nsocket");
+        assert_eq!(said, wanted);
+        let said = words(says(&folder, "given", &files, &copies(0, u64::MAX)));
+        assert_eq!(said, "socket");
+        let said = words(says(&folder, "given", &files, &copies(u64::MAX, 0)));
+        assert_eq!(said, "socket");
+        let said = words(says(&folder, "given", &files[..1], &copies(3, 3)));
+        assert_eq!(said, format!("{COPY}abc"));
+        // no more copies than one message carries
+        let many: Vec<Held> = (0..300).map(|_| held(b"x")).collect();
+        let said = words(says(&folder, "given", &many, &WallLimits::default()));
+        assert_eq!(said.matches("sealed true").count(), 253);
+        assert!(said.ends_with("\nsocket"), "{said}");
+        // one that can't be copied whole is asked for in parts
+        let broken: Held = Arc::new(Made {
+            bad: 2,
+            ..Made::of(b"abcd")
+        });
+        let said = words(says(&folder, "given", &[broken], &WallLimits::default()));
+        assert_eq!(said, "socket");
+        let limits = WallLimits::default();
+        assert_eq!((limits.copy_file, limits.copy_all), (16 << 20, 64 << 20));
+    }
+
+    #[test]
+    fn a_part_is_answered_from_the_file_asked_about() {
+        let _one = alone();
+        let folder = Folder::new("ask");
+        let short: Held = Arc::new(Made {
+            most: 3,
+            ..Made::of(b"0123456789")
+        });
+        let broken: Held = Arc::new(Made {
+            bad: 4,
+            ..Made::of(b"abcdefgh")
+        });
+        let cut: Held = Arc::new(Made {
+            most: 0,
+            ..Made::of(b"abcd")
+        });
+        let over: Held = Arc::new(Made {
+            more: 1,
+            ..Made::of(b"abcd")
+        });
+        let files = [short, broken, cut, over];
+        let asked = [
+            question(0, 0, 10),
+            question(0, 7, 3),
+            question(1, 0, 4),
+            question(1, 2, 4),
+            question(2, 0, 1),
+            question(0, 9, 1),
+            question(3, 0, 2),
+        ];
+        fs::write(folder.0.join("ask.ask"), asked.concat()).unwrap();
+        let said = words(says(&folder, "ask", &files, &copies(0, 0)));
+        assert_eq!(said, "0:0123456789\n0:789\n0:abcd\n1:\n1:\n0:9\n1:\n");
+    }
+
+    #[test]
+    fn a_question_no_reader_asks_ends_the_job() {
+        let _one = alone();
+        let folder = Folder::new("nonsense");
+        let missing: Held = Arc::new(Made {
+            size: Some(OpenError::Missing),
+            ..Made::of(b"")
+        });
+        let large = held(&vec![b'a'; (1 << 20) + 1]);
+        let files = [held(b"ab"), held(b"0123456789"), missing, large];
+        // the first is a copy, and no part of it is asked for
+        let limits = copies(2, 2);
+        let cases = [
+            ("a file there isn't", question(4, 0, 1)),
+            ("far past the files", question(u32::MAX, 0, 1)),
+            ("a copy", question(0, 0, 1)),
+            ("no size", question(2, 0, 1)),
+            ("no bytes", question(1, 0, 0)),
+            ("past the end", question(1, 10, 1)),
+            ("over the end", question(1, 5, 6)),
+            ("a place past all places", question(1, u64::MAX, 1)),
+            ("more than a piece", question(3, 0, (1 << 20) + 1)),
+        ];
+        for (what, asked) in cases {
+            fs::write(folder.0.join("ask.ask"), asked).unwrap();
+            let (answer, _) = says(&folder, "ask", &files, &limits);
+            assert_eq!(answer.map(|_| ()), Err(WallError::Refused), "{what}");
+        }
+        fs::write(folder.0.join("ask.ask"), question(3, 1, 1 << 20)).unwrap();
+        let said = words(says(&folder, "ask", &files, &limits));
+        assert_eq!(said, "0:1048576 bytes\n");
+    }
+
+    #[test]
+    fn a_reader_that_takes_no_answer_ends_in_time() {
+        let _one = alone();
+        let folder = Folder::new("deaf");
+        let files = [held(&vec![b'a'; 1 << 20])];
+        let limits = WallLimits {
+            time: Duration::from_secs(2),
+            ..copies(0, 0)
+        };
+        let started = Instant::now();
+        let (answer, _) = says(&folder, "deaf", &files, &limits);
+        assert_eq!(answer.map(|_| ()), Err(WallError::Late));
+        assert!(started.elapsed() < Duration::from_secs(10));
+        // and one that closes the way to ask is still heard, and waited for without work
+        let busy = || {
+            let said = fs::read_to_string("/proc/thread-self/schedstat").unwrap();
+            let first = said.split_ascii_whitespace().next().unwrap();
+            Duration::from_nanos(first.parse().unwrap())
+        };
+        let before = busy();
+        let said = words(says(&folder, "hangs", &files, &copies(0, 0)));
+        assert_eq!(said, "closed");
+        assert!(busy() - before < Duration::from_millis(500));
+        // also where it closes with an answer on its way
+        let before = busy();
+        let said = words(says(&folder, "drops", &files, &copies(0, 0)));
+        assert_eq!(said, "closed");
+        assert!(busy() - before < Duration::from_millis(500));
+    }
+
+    /// `labs`, and a file that has no size for the reason `why`
+    fn beside_no_size(labs: Held, why: OpenError) -> [Held; 2] {
+        let gone = Made {
+            size: Some(why),
+            ..Made::of(b"")
+        };
+        [labs, Arc::new(gone)]
+    }
+
+    #[test]
+    fn a_part_that_cannot_be_read_is_the_readers_to_meet() {
+        let _one = alone();
+        let folder = Folder::new("unreadable");
+        let link = folder.link("reader");
+        let whole = || held(LABS.as_bytes());
+        let broken = || -> Held {
+            Arc::new(Made {
+                bad: 10,
+                ..Made::of(LABS.as_bytes())
+            })
+        };
+        // a second spreadsheet, which every importer of one looks for; and a report whose importer, chosen, opens it to
+        // see what it is, where a phone tells a missing file from one it can't read
+        let beside = [("gone.csv", None), ("gone.pdf", Some("pdf-labs"))];
+        let editions = [Edition::Server, Edition::Phone];
+        for (edition, (gone, chosen)) in editions
+            .into_iter()
+            .flat_map(|edition| beside.map(|of| (edition, of)))
+        {
+            let mut job = job(edition, &["labs.csv", gone]);
+            job.chosen = chosen.map(str::to_owned);
+            let cases = [
+                (false, OpenError::Missing),
+                (false, OpenError::Unreadable),
+                (true, OpenError::Missing),
+            ];
+            for (damaged, why) in cases {
+                let labs = || if damaged { broken() } else { whole() };
+                let [first, second] = beside_no_size(labs(), why);
+                let direct = Files::new(vec![
+                    ("labs.csv".to_owned(), first as Arc<dyn Open>),
+                    (gone.to_owned(), second as Arc<dyn Open>),
+                ]);
+                let mut budget = Budget::new(job.limits);
+                let direct = read(
+                    &direct,
+                    job.chosen.as_deref(),
+                    &job.given,
+                    &job.ask,
+                    &mut budget,
+                    &mut |_| {},
+                );
+                for limits in both(WallLimits::default()) {
+                    let what = format!("{edition:?} {gone} {damaged} {why:?} {}", limits.copy_file);
+                    let files = beside_no_size(labs(), why);
+                    let (answer, _) = call(&link, &job, &files, &limits);
+                    match &direct {
+                        Ok(direct) => {
+                            let mut wanted = direct.to_value();
+                            plain(&mut wanted);
+                            let got = answer.unwrap_or_else(|e| panic!("{what}: {e:?}"));
+                            assert_eq!(canon::dumps(&got.value), canon::dumps(&wanted), "{what}");
+                        }
+                        Err(Stop::Refused(refusal)) => assert_eq!(
+                            answer.err().map(|e| e.said(edition)),
+                            Some(refusal.said(edition)),
+                            "{what}"
+                        ),
+                        Err(Stop::Unreadable) => assert!(
+                            matches!(answer, Err(WallError::Crashed { .. })),
+                            "{what}: {answer:?}"
+                        ),
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_time_taken_to_copy_the_files_is_the_jobs() {
+        let _one = alone();
+        let folder = Folder::new("slow-copy");
+        let link = folder.link("later");
+        // two seconds to copy and two for the child, of three
+        let slow = || -> Held {
+            Arc::new(Made {
+                slow: Duration::from_secs(2),
+                ..Made::of(b"ab")
+            })
+        };
+        let limits = WallLimits {
+            time: Duration::from_secs(3),
+            ..WallLimits::default()
+        };
+        let (answer, _) = call(&link, &job(Edition::Server, &["f"]), &[slow()], &limits);
+        assert_eq!(answer.map(|_| ()), Err(WallError::Late));
+        let done = records::wall::run_job(
+            &link,
+            &records::wall::Work::OnlyMe,
+            &[slow()],
+            &limits,
+            &mut |_| std::ops::ControlFlow::Continue(()),
+        );
+        assert_eq!(done.map(|_| ()), Err(WallError::Late));
+    }
+
+    #[test]
+    fn the_time_taken_to_read_the_parts_is_the_jobs() {
+        let _one = alone();
+        let folder = Folder::new("slow-file");
+        let job = job(Edition::Server, &["labs.csv"]);
+        let slow: Held = Arc::new(Made {
+            slow: Duration::from_millis(700),
+            most: 8,
+            ..Made::of(&sheet(100))
+        });
+        let limits = WallLimits {
+            time: Duration::from_secs(2),
+            ..copies(0, 0)
+        };
+        let started = Instant::now();
+        let link = folder.link("reader");
+        let (answer, _) = call(&link, &job, std::slice::from_ref(&slow), &limits);
+        assert_eq!(answer.map(|_| ()), Err(WallError::Late));
+        // a part filled in many reads is left off in the middle of it
+        assert!(started.elapsed() < Duration::from_secs(10));
     }
 }

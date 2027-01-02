@@ -5,6 +5,11 @@
 //! `panic` fails; `sleep` starts a process of its own and waits; `leaves` moves to its parent's group and waits; `slow`
 //! is up at once and says its words later; `middle` starts the reader `reader` beside it and waits; `outer` runs the
 //! reader `env` beside it as a parent does and prints what that says; any other name is the reader itself.
+//!
+//! `given`, `ask`, `deaf` and `hangs` take the job and its files as the reader does, of as many files as `<link>.files`
+//! says. `given` says what each descriptor is; `ask` asks the questions in `<link>.ask` for parts and says the answers;
+//! `deaf` asks for much and takes nothing; `hangs` sends half a question and closes the way to ask, and `drops` closes it
+//! with an answer on its way. `later` is up at once and says its words two seconds later.
 
 use std::process::ExitCode;
 
@@ -20,8 +25,11 @@ fn main() -> ExitCode {
 
 #[cfg(all(target_os = "linux", feature = "server"))]
 mod linux {
-    use std::io::{self, Read, Write};
-    use std::os::fd::AsFd;
+    use std::fs::File;
+    use std::io::{self, IoSliceMut, Read, Seek, Write};
+    use std::mem::MaybeUninit;
+    use std::os::fd::{AsFd, OwnedFd};
+    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixStream;
     use std::path::{Path, PathBuf};
     use std::process::{Command, ExitCode, Stdio};
@@ -34,6 +42,8 @@ mod linux {
     use records::wall::child::{confine, quiet_panics, serve_child};
     use records::wall::frame::{Kind, head};
     use records::wall::{Job, WallError, WallLimits, run};
+    use rustix::fs::{SealFlags, fcntl_get_seals};
+    use rustix::net::{RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, recvmsg};
 
     const WAIT: Duration = Duration::from_secs(30);
 
@@ -131,6 +141,68 @@ mod linux {
                 assert!(std::env::args().count() == 99, "SECRET words of a file");
                 Ok(())
             }
+            "given" => {
+                let mut said = Vec::new();
+                for file in handed(link)? {
+                    said.push(what(file)?);
+                }
+                report(&said.join("\n"))
+            }
+            "ask" => {
+                let mut ask = way_to_ask(link)?;
+                let questions = std::fs::read(beside(link, ".ask"))?;
+                // all at once: the parent answers them one at a time
+                ask.write_all(&questions)?;
+                let mut said = String::new();
+                for _ in 0..questions.len() / 16 {
+                    let mut head = [0; 5];
+                    ask.read_exact(&mut head)?;
+                    let [status, a, b, c, d] = head;
+                    let mut body = vec![0; u32::from_be_bytes([a, b, c, d]) as usize];
+                    ask.read_exact(&mut body)?;
+                    let text = match body.len() {
+                        long if long > 100 => format!("{long} bytes"),
+                        _ => String::from_utf8_lossy(&body).into_owned(),
+                    };
+                    said.push_str(&format!("{status}:{text}\n"));
+                }
+                report(&said)
+            }
+            "deaf" => {
+                let mut ask = way_to_ask(link)?;
+                for _ in 0..8 {
+                    ask.write_all(&question(0, 0, 1 << 20))?;
+                }
+                std::thread::sleep(WAIT);
+                Ok(())
+            }
+            "hangs" => {
+                let mut ask = way_to_ask(link)?;
+                ask.write_all(&question(0, 0, 1)[..7])?;
+                drop(ask);
+                std::thread::sleep(Duration::from_secs(2));
+                report("closed")
+            }
+            "drops" => {
+                let mut ask = way_to_ask(link)?;
+                ask.write_all(&question(0, 0, 1 << 20))?;
+                // the answer is larger than the socket holds, so it is still being sent
+                std::thread::sleep(Duration::from_millis(300));
+                drop(ask);
+                std::thread::sleep(Duration::from_secs(2));
+                report("closed")
+            }
+            "later" => {
+                let mut to = parent()?;
+                to.write_all(&head(Kind::Up, 0))?;
+                std::thread::sleep(Duration::from_secs(2));
+                let words = b"words";
+                to.write_all(&head(Kind::Text, words.len()))?;
+                to.write_all(words)?;
+                to.write_all(&head(Kind::Refused, 0))?;
+                std::thread::sleep(WAIT);
+                Ok(())
+            }
             "sleep" => {
                 let mut own = Command::new("/bin/sleep").arg("30").spawn()?;
                 std::fs::write(beside(link, ".pid"), own.id().to_string())?;
@@ -148,6 +220,81 @@ mod linux {
             }
             _ => Ok(()),
         }
+    }
+
+    /// A part asked for: the file, the place and the length
+    fn question(file: u32, at: u64, length: u32) -> [u8; 16] {
+        let mut out = [0; 16];
+        out[..4].copy_from_slice(&file.to_be_bytes());
+        out[4..12].copy_from_slice(&at.to_be_bytes());
+        out[12..].copy_from_slice(&length.to_be_bytes());
+        out
+    }
+
+    /// The descriptors the parent hands over: the job, then how each file comes, nine bytes each, then the descriptors
+    fn handed(link: &Path) -> io::Result<Vec<OwnedFd>> {
+        let count: usize = std::fs::read_to_string(beside(link, ".files"))?
+            .parse()
+            .map_err(io::Error::other)?;
+        let mut from = parent()?;
+        let mut length = [0; 4];
+        from.read_exact(&mut length)?;
+        let mut text = vec![0; u32::from_be_bytes(length) as usize];
+        from.read_exact(&mut text)?;
+        let mut table = vec![0; 9 * count];
+        from.read_exact(&mut table)?;
+        let ways = table.chunks(9);
+        let copies = ways.filter(|way| way.first() == Some(&0)).count();
+        let wanted = copies + usize::from(copies < count);
+        let mut files = Vec::new();
+        while files.len() < wanted {
+            let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(253))];
+            let mut control = RecvAncillaryBuffer::new(&mut space);
+            let mut byte = [0];
+            let got = recvmsg(
+                &from,
+                &mut [IoSliceMut::new(&mut byte)],
+                &mut control,
+                RecvFlags::CMSG_CLOEXEC,
+            )?;
+            for message in control.drain() {
+                if let RecvAncillaryMessage::ScmRights(fds) = message {
+                    files.extend(fds);
+                }
+            }
+            if got.bytes == 0 {
+                return Err(io::Error::other("no more descriptors"));
+            }
+        }
+        Ok(files)
+    }
+
+    /// The socket the parts are asked over: the last descriptor handed over
+    fn way_to_ask(link: &Path) -> io::Result<UnixStream> {
+        let last = handed(link)?.pop();
+        Ok(UnixStream::from(last.ok_or_else(|| {
+            io::Error::other("nothing was handed over")
+        })?))
+    }
+
+    /// `socket`, or what a file handed over is: its seals, whether it can be changed, and its bytes
+    fn what(file: OwnedFd) -> io::Result<String> {
+        let mut file = File::from(file);
+        if !file.metadata()?.is_file() {
+            return Ok("socket".to_owned());
+        }
+        let seals = fcntl_get_seals(&file)?;
+        let all = SealFlags::WRITE | SealFlags::GROW | SealFlags::SHRINK;
+        // sealed against change, and nothing to run
+        let sealed = seals.contains(all) && file.metadata()?.permissions().mode() & 0o111 == 0;
+        file.rewind()?;
+        let mut raw = Vec::new();
+        file.read_to_end(&mut raw)?;
+        let changed = file.write_all(b"x").is_ok()
+            || file.set_len(0).is_ok()
+            || file.set_len(1 << 20).is_ok();
+        let text = String::from_utf8_lossy(&raw);
+        Ok(format!("sealed {sealed} changed {changed} {text}"))
     }
 
     /// What the reader `exe` says to a parent that runs it
@@ -194,7 +341,7 @@ mod linux {
             .unwrap_or_default();
         let modes = [
             "env", "fds", "limits", "place", "job", "panic", "sleep", "leaves", "slow", "middle",
-            "outer",
+            "outer", "given", "ask", "deaf", "hangs", "drops", "later",
         ];
         if !modes.contains(&name) {
             return serve_child();
