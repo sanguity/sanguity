@@ -9,7 +9,7 @@ were taken (notice()). From then on one the environment sets is ignored; one cha
 the log at each start, naming it. What's kept of each one's text is a fingerprint (config.fingerprint), never the text.
 
 The way back stays python -m server.manage config reset NAME|--all, and config set NAME VALUE (manage.py)."""
-import json, os, time, urllib.parse
+import json, os, sqlite3, time, urllib.parse
 
 from . import activity, config, db as dbm, server_settings, settings
 
@@ -25,6 +25,13 @@ def _set():
 
 def _shown(v):
     return ", ".join(map(str, v)) or "none" if isinstance(v, (list, tuple)) else str(v)
+
+
+def _repeats(name):
+    """Whether a note of the variable name may repeat its value (server_settings.REPEATED_KINDS)."""
+    if name in server_settings.DEFS:
+        return server_settings.note_repeats(name)
+    return any(s.env == name and s.kind in server_settings.REPEATED_KINDS for s in settings.SETTINGS.values())
 
 
 def salvage(s, text):
@@ -68,8 +75,9 @@ def salvage(s, text):
                     continue
         if kept:
             kept = s.clean(kept[:20])
-            return kept, f"{_shown(kept)} is used: each address's scheme and name (a path, or what it didn't take, left out)"
-    return None, f"not taken: {text[:40]!r} isn't a value it takes, so what it had stays"
+            return kept, "only each address's scheme and name are used (a path, or what it didn't take, left out)"
+    was = f"{text[:40]!r}" if s.kind in server_settings.REPEATED_KINDS else "it"
+    return None, f"not taken: {was} isn't a value it takes, so what it had stays"
 
 
 def _mark(db):
@@ -94,6 +102,14 @@ def take(db, say=print, now=None):
     have = dbm.meta_get(db, MARK)
     if have:
         m = _mark(db)
+        if server_settings.reword(m, _repeats):   # before anything says or shows one, and kept so
+            try:
+                with dbm.transaction(db):
+                    now_kept = _mark(db)   # read again: one marked read meanwhile stays so
+                    if server_settings.reword(now_kept, _repeats):
+                        dbm.meta_set(db, MARK, json.dumps(now_kept))
+            except sqlite3.Error as e:
+                say(f"Warning: couldn't rewrite the notes about settings in the database ({type(e).__name__}).")
         before, adjusted = (_kind(m.get(k), dict) for k in ("seen", "adjusted"))
         for n, t in seen.items():
             if n in adjusted:
@@ -130,7 +146,7 @@ def take(db, say=print, now=None):
             changes.append({"setting": n, "label": f"{d.label} ({d.group})", "to": server_settings.lookup(n)[1]})
         adjusted.update({n: note for n, note in (restart.get("adjusted") or {}).items() if n not in adjusted})
         dbm.meta_set(db, MARK, json.dumps({"at": int(now or time.time()), "names": names, "shown": not (names or adjusted),
-                                           "adjusted": adjusted,
+                                           "adjusted": adjusted, "no_values": True,
                                            "seen": {n: config.fingerprint(t) for n, t in seen.items() if n not in adjusted}}))
         if names or adjusted:
             activity.log(db, "settings.install", detail={"taken": names, "changes": changes,
@@ -148,6 +164,7 @@ def notice(db):
     of what couldn't be taken as it was set (its note: what was used instead), until an admin has seen it (seen());
     else None."""
     m = _mark(db)
+    server_settings.reword(m, _repeats)   # (a database restored while the app runs)
     adjusted, named = _kind((m or {}).get("adjusted"), dict), _kind((m or {}).get("names"), list)
     if not m or m.get("shown") or not (named or adjusted):
         return None
@@ -162,4 +179,5 @@ def seen(db):
     """General's word has been read: not shown again."""
     m = _mark(db) if config.PHONE else json.loads(dbm.meta_get(db, MARK) or "{}")
     if m and not m.get("shown"):
+        server_settings.reword(m, _repeats)
         dbm.meta_set(db, MARK, json.dumps({**m, "shown": True}))
