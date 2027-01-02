@@ -3,20 +3,23 @@
 use std::borrow::Cow;
 
 use pycompat::date::Date;
-use pycompat::json::{self, Options, Value};
+use pycompat::json::{self, Object, Options, Value};
 use pycompat::zone::Zone;
 use records::Edition;
+use records::snapshot::records::Event;
+use records::snapshot::unread::Unread;
 use store::activity::{self, Action, Actor, Entry, System};
 use store::error::StoreError;
 use store::rows::install::settings;
 use store::rows::people::{Role, is_admin, profiles, role_of};
+use store::rows::records::events;
 use store::rows::{ProfileId, UserId};
-use store::sealed::KeptAscii;
+use store::sealed::{Kept, KeptAscii, Sealed};
 use store::tx::{Read, Write};
 
 use crate::call::{By, Call};
 use crate::desk::{Desk, Given, tell};
-use crate::done::{ActionError, Denied, Done, Kind, Rev, Said};
+use crate::done::{ActionError, Denied, Done, Kind, Rev, Said, readable, wrong};
 use crate::ears::Heard;
 
 /// What is said of a change made from a page that is older than what is saved (`server/stale.py`)
@@ -325,6 +328,76 @@ pub(crate) fn person_zone(r: &Read<'_>, c: &Call<'_>) -> Result<Zone, ActionErro
 /// Today for the person who asks, in [`person_zone`]
 pub(crate) fn today(r: &Read<'_>, c: &Call<'_>) -> Result<Date, ActionError> {
     Ok(c.day_in(&person_zone(r, c)?))
+}
+
+// ------------------------------------------------------------ what actions ask first, and read there
+
+/// Asks the role before anything is checked, and then what was sent is checked by `first`. Where `warm`, the records
+/// are put together before the write lock is taken, so that an act under it finds them kept
+pub(crate) fn ready<T>(
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    warm: bool,
+    first: impl FnOnce() -> Result<T, ActionError>,
+) -> Result<T, ActionError> {
+    d.see(c, p, Role::Editor, |_| Ok(()))?;
+    let checked = first()?;
+    if warm {
+        // it decides nothing: the act puts together what it needs, and asks again who may
+        drop(d.records(c, p)); // weakened: a warm-up only, as above
+    }
+    Ok(checked)
+}
+
+/// What an entry holds
+pub(crate) fn object(w: &Write<'_>, sealed: &Sealed<Kept>) -> Result<Object, ActionError> {
+    match w.open(sealed) {
+        Ok(Kept(Value::Object(body))) => Ok(body),
+        _ => Err(ActionError::Unreadable),
+    }
+}
+
+pub(crate) const NO_EVENT: &str = "There's no such event in this profile's records.";
+
+/// A record as it came in, and its details
+pub(crate) struct Came {
+    pub(crate) event: Event,
+    pub(crate) detail: Option<Value>,
+}
+
+impl Came {
+    pub(crate) fn at(&self, key: &str) -> Value {
+        let value = self.event.get(key);
+        value.map_or(Value::Null, |value| value.into_owned())
+    }
+
+    /// What a correction keeps of it, for the page
+    pub(crate) fn was(&self) -> Value {
+        let keys = ["k", "t", "title"].into_iter();
+        Value::Object(keys.map(|key| (key, self.at(key))).collect())
+    }
+
+    pub(crate) fn is_med(&self) -> bool {
+        matches!(&*self.event.kind, "med" | "rx")
+    }
+}
+
+pub(crate) fn came(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Came, ActionError> {
+    let row = readable(events::get(w, p, id))?.ok_or_else(|| wrong(NO_EVENT))?;
+    // without the names the app keeps in a record as it puts them together
+    let ours = |key: &str| key.starts_with('_') || matches!(key, "keyDoc" | "folded");
+    let body = object(w, &row.body)?.into_iter();
+    let body = body.filter(|(key, _)| !ours(key.as_str()));
+    let body = body.map(|(key, value)| (key.as_str().to_owned(), value));
+    let detail = match &row.detail {
+        Some(detail) => w.open(detail).map(|detail| Some(detail.0)),
+        None => Ok(None),
+    };
+    Ok(Came {
+        event: Event::read(body.collect(), &mut Unread::default()),
+        detail: detail.map_err(|_| ActionError::Unreadable)?,
+    })
 }
 
 // read here until the actions that use them are written

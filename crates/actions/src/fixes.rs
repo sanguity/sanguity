@@ -6,18 +6,17 @@ use pycompat::json::{Object, Value, truthy};
 use pycompat::text::{casefold, strip};
 use records::meds::list::{self as meds, Med, MedEntry};
 use records::snapshot::records::Event;
-use records::snapshot::unread::Unread;
 use store::rows::ProfileId;
-use store::rows::records::{edits, edits_of_target, events};
+use store::rows::records::{edits, edits_of_target};
 use store::sealed::{Kept, Sealed};
 use store::tx::Write;
 use vault::lookup::{Label, lookup};
 
-use crate::call::Call;
+use crate::call::{Call, who};
 use crate::desk::{Desk, Opened};
-use crate::done::ActionError;
+use crate::done::{ActionError, readable, wrong};
+use crate::gate::NO_EVENT;
 use crate::meds::follow;
-use crate::meds::list::{NO_EVENT, object, readable, who, wrong};
 
 /// The profile's medications as the records have them, those the person hid among them: what hangs on one follows it too
 pub(crate) fn with_hidden(
@@ -38,46 +37,6 @@ pub(crate) fn with_hidden(
     }
     let listed = meds::list(now.records.records(), &entries, &d.ctx(c))?;
     Ok(listed.medications)
-}
-
-/// A record as it came in, and its details
-pub(crate) struct Came {
-    pub(crate) event: Event,
-    pub(crate) detail: Option<Value>,
-}
-
-impl Came {
-    pub(crate) fn at(&self, key: &str) -> Value {
-        let value = self.event.get(key);
-        value.map_or(Value::Null, |value| value.into_owned())
-    }
-
-    /// What a correction keeps of it, for the page
-    pub(crate) fn was(&self) -> Value {
-        let keys = ["k", "t", "title"].into_iter();
-        Value::Object(keys.map(|key| (key, self.at(key))).collect())
-    }
-
-    pub(crate) fn is_med(&self) -> bool {
-        matches!(&*self.event.kind, "med" | "rx")
-    }
-}
-
-pub(crate) fn came(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Came, ActionError> {
-    let row = readable(events::get(w, p, id))?.ok_or_else(|| wrong(NO_EVENT))?;
-    // without the names the app keeps in a record as it puts them together
-    let ours = |key: &str| key.starts_with('_') || matches!(key, "keyDoc" | "folded");
-    let body = object(w, &row.body)?.into_iter();
-    let body = body.filter(|(key, _)| !ours(key.as_str()));
-    let body = body.map(|(key, value)| (key.as_str().to_owned(), value));
-    let detail = match &row.detail {
-        Some(detail) => w.open(detail).map(|detail| Some(detail.0)),
-        None => Ok(None),
-    };
-    Ok(Came {
-        event: Event::read(body.collect(), &mut Unread::default()),
-        detail: detail.map_err(|_| ActionError::Unreadable)?,
-    })
 }
 
 /// The records that look like record `id`, as the page shows it: of the same source, kind and title

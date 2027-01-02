@@ -56,3 +56,11 @@ impl Call<'_> {
         zone.local(&self.now).unwrap_or(self.now).date
     }
 }
+
+/// Who a row says made or changed it
+pub(crate) fn who<'a>(c: &Call<'a>) -> (Option<i64>, &'a str) {
+    match c.by {
+        By::Person { user, name, .. } => (Some(user.0), name),
+        By::Program(_) | By::Removed { .. } => (None, ""),
+    }
+}

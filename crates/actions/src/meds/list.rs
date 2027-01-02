@@ -12,27 +12,28 @@ use pycompat::text::{decimal, join_words, strip};
 use records::assemble::Mode;
 use records::base::identity::key_of;
 use records::base::links::document_of;
-use records::docs::{links as doc_links, list as doc_list};
+use records::docs::links as doc_links;
 use records::import::clinical::last_listed;
 use records::meds::list::{self as meds, Med, Span, current, in_order, lead};
 use records::snapshot::rows::DocumentRow;
 use store::activity::Action;
 use store::error::StoreError;
-use store::rows::entries::{doc_links as link_rows, med_entries};
+use store::rows::entries::med_entries;
 use store::rows::people::Role;
 use store::rows::records::edits;
 use store::rows::{ProfileId, versions};
 use store::sealed::{Kept, Sealed};
 use store::tx::Write;
 use vault::error::VaultError;
-use vault::lookup::{Label, SourceKeys, lookup};
+use vault::lookup::{Label, lookup};
 
 use super::follow::{self, Left, Moved};
-use crate::call::{By, Call};
+use crate::call::{Call, who};
 use crate::desk::{Desk, Opened};
-use crate::done::{ActionError, Done, Kind, Said, later};
-use crate::fixes::{Came, came, correct, moved_of, similar, value_of, with_hidden};
-use crate::gate::{self, CHANGED, Need};
+use crate::docs::links::{few_links, linked, linked_documents, relink, unlink};
+use crate::done::{ActionError, Done, Kind, by_the_records, later, readable, refused, wrong};
+use crate::fixes::{correct, moved_of, similar, value_of, with_hidden};
+use crate::gate::{self, CHANGED, Came, NO_EVENT, Need, came, object, ready};
 
 /// An entry's fields, in the order they are kept in, each with the most characters it takes; a day is checked as one
 const FIELDS: [(&str, usize); 10] = [
@@ -52,8 +53,6 @@ const REASON_MOST: usize = 500;
 const TAKING: [&str; 4] = ["stop", "reason", "status", "again"];
 /// The times a medication can have been started again
 const AGAIN_MOST: usize = 100;
-/// The documents an entry put back is linked to again
-const LINKS_MOST: usize = 500;
 /// The similar records renamed at once
 const SIMILAR_MOST: usize = 2000;
 const TITLE_MOST: usize = 300;
@@ -63,16 +62,7 @@ const TABLE: &str = "med_entries";
 const NO_MED: &str = "No such medication.";
 const NO_OWN: &str = "No such medication of your own.";
 const NO_LISTED: &str = "No such medication in the records.";
-pub(crate) const NO_EVENT: &str = "There's no such event in this profile's records.";
 const NO_EDIT: &str = "No such edit.";
-
-fn refused(kind: Kind, words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
-    Said::new(kind, words).into()
-}
-
-pub(crate) fn wrong(words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
-    refused(Kind::Wrong, words)
-}
 
 fn text(s: &str) -> Value {
     Value::Str(s.to_owned())
@@ -320,14 +310,6 @@ fn is_own(key: &str) -> bool {
     key.starts_with("own:")
 }
 
-/// What the store read of a row. A column of it that doesn't hold what it is for is said as any row that can't be read
-pub(crate) fn readable<T>(row: Result<T, StoreError>) -> Result<T, ActionError> {
-    match row {
-        Err(StoreError::Body { .. }) => Err(ActionError::Unreadable),
-        row => Ok(row?),
-    }
-}
-
 /// An entry's row, opened
 struct Row {
     id: i64,
@@ -341,13 +323,6 @@ impl Row {
 
     fn has(&self, key: &str) -> bool {
         matches!(self.body.get("key"), Some(Value::Str(held)) if held == key)
-    }
-}
-
-pub(crate) fn object(w: &Write<'_>, sealed: &Sealed<Kept>) -> Result<Object, ActionError> {
-    match w.open(sealed) {
-        Ok(Kept(Value::Object(body))) => Ok(body),
-        _ => Err(ActionError::Unreadable),
     }
 }
 
@@ -382,14 +357,6 @@ fn own_entry(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Row, ActionError> {
     let row = row.map(|row| opened(w, row.id, &row.body)).transpose()?;
     row.filter(Row::own)
         .ok_or_else(|| refused(Kind::Gone, NO_OWN))
-}
-
-/// Who a row says made or changed it
-pub(crate) fn who<'a>(c: &Call<'a>) -> (Option<i64>, &'a str) {
-    match c.by {
-        By::Person { user, name, .. } => (Some(user.0), name),
-        By::Program(_) | By::Removed { .. } => (None, ""),
-    }
 }
 
 /// An entry written, as a new row where it has none
@@ -465,24 +432,6 @@ fn log(
     gate::log(d, w, c, Some(p), Action::Medication, &detail)
 }
 
-/// Asks the role before anything is checked, and then what was sent is checked by `first`. Where `warm`, the records
-/// are put together before the write lock is taken, so that an act under it finds them kept
-fn ready<T>(
-    d: &Desk,
-    c: &Call<'_>,
-    p: ProfileId,
-    warm: bool,
-    first: impl FnOnce() -> Result<T, ActionError>,
-) -> Result<T, ActionError> {
-    d.see(c, p, Role::Editor, |_| Ok(()))?;
-    let checked = first()?;
-    if warm {
-        // it decides nothing: the act puts together what it needs, and asks again who may
-        drop(d.records(c, p)); // weakened: a warm-up only, as above
-    }
-    Ok(checked)
-}
-
 // ------------------------------------------------------------ what couldn't be read
 
 /// Whether an event or a correction of the profile couldn't be read as these records were put together: what is said
@@ -533,15 +482,6 @@ fn renames_read(
     Ok(())
 }
 
-/// A refusal that goes by what the records say of a medication; where `doubt`, that they can't all be read is said in
-/// its place
-fn by_the_records(doubt: bool, refusal: ActionError) -> ActionError {
-    match doubt {
-        true => ActionError::Unreadable,
-        false => refusal,
-    }
-}
-
 // ------------------------------------------------------------ one's own
 
 /// Adds a medication of the person's own, or puts back one they removed
@@ -552,10 +492,7 @@ pub fn add(
     new: &New<'_>,
 ) -> Result<Done<Entry>, ActionError> {
     let (fields, again) = ready(d, c, p, !new.links.is_empty(), || {
-        if new.links.len() > LINKS_MOST {
-            let words = format!("At most {LINKS_MOST} documents are linked at once.");
-            return Err(refused(Kind::Unprocessable, words));
-        }
+        few_links(new.links)?;
         let fields = check(&new.fields, true)?;
         let again = match new.key {
             Some(_) => check_again(new.again)?,
@@ -588,7 +525,7 @@ pub fn add(
             body.insert("again", Value::Array(again));
         }
         let id = save(w, c, p, None, body)?;
-        relink(d, w, c, p, id, documents)?;
+        relink(d, w, c, p, &reference(id), documents)?;
         log(
             d,
             w,
@@ -649,34 +586,10 @@ pub fn remove(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done<Remo
     ready(d, c, p, true, || Ok(()))?;
     gate::act(d, c, Need::Role(p, Role::Editor), |w| {
         let mut was = own_entry(w, p, id)?.body;
-        let hash = doc_links::rec_hash(&source_keys(d, c), &reference(id));
-        let mut rows = Vec::new();
-        for row in link_rows::of_profile(w, p)? {
-            let row = readable(row)?;
-            if row.rec_hash == hash {
-                rows.push(row.id);
-            }
-        }
-        let mut links = Vec::new();
-        if !rows.is_empty()
-            && let Some(now) = d.within(w, c, p, Mode::Shown)?
-        {
-            let filed = &now.records.filed().links;
-            for doc in doc_list::listed(now.records.records()).keys() {
-                let of = filed.get(doc).map(Vec::as_slice).unwrap_or_default();
-                if links.len() < LINKS_MOST && of.iter().any(|link| *link.hash == *hash) {
-                    links.push(doc.to_string());
-                }
-            }
-        }
+        let (rows, links) = linked(d, w, c, p, &reference(id))?;
         med_entries::delete(w, p, id)?;
         w.bump(p)?;
-        for &row in &rows {
-            link_rows::delete(w, p, row)?;
-        }
-        if !rows.is_empty() {
-            w.bump(p)?;
-        }
+        unlink(w, p, &rows)?;
         log(d, w, c, p, "own.delete")?;
         was.remove("own");
         let key = held(&was, "key")?.to_owned();
@@ -686,107 +599,9 @@ pub fn remove(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done<Remo
 
 // ------------------------------------------------------------ its documents
 
-fn source_keys(d: &Desk, c: &Call<'_>) -> SourceKeys {
-    SourceKeys::from(d.ctx(c).pepper)
-}
-
 /// How a link names a medication of the person's own
 fn reference(id: i64) -> Value {
     doc_links::own_reference("med", &int(id))
-}
-
-/// The key each of these documents is kept under, read before anything is written. One that is no document of the
-/// profile's any more is left out without a word
-fn linked_documents(
-    d: &Desk,
-    w: &Write<'_>,
-    c: &Call<'_>,
-    p: ProfileId,
-    links: &[String],
-) -> Result<Vec<String>, ActionError> {
-    if links.is_empty() {
-        return Ok(Vec::new());
-    }
-    let Some(now) = d.within(w, c, p, Mode::Shown)? else {
-        return Ok(Vec::new());
-    };
-    let listed = doc_list::listed(now.records.records());
-    let keys = &now.records.filed().keys;
-    let mut asked = BTreeSet::new();
-    let links = links.iter().filter(|&doc| asked.insert(doc));
-    let links = links.filter(|doc| listed.contains_key(doc.as_str()));
-    let found = links.filter_map(|doc| keys.get(doc.as_str()).filter(|key| !key.is_empty()));
-    Ok(found.cloned().collect())
-}
-
-/// Links the documents of these keys to entry `id`, as the person's own links, and logs it as Link is
-fn relink(
-    d: &Desk,
-    w: &Write<'_>,
-    c: &Call<'_>,
-    p: ProfileId,
-    id: i64,
-    documents: Vec<String>,
-) -> Result<(), ActionError> {
-    if documents.is_empty() {
-        return Ok(());
-    }
-    let keys = source_keys(d, c);
-    let (named, hash) = (reference(id), doc_links::rec_hash(&keys, &reference(id)));
-    // each document's rows are counted once: the profile may have thousands
-    let (mut all, mut of_document) = (0, std::collections::HashMap::<String, usize>::new());
-    let mut had = std::collections::HashMap::new();
-    for row in link_rows::of_profile(w, p)? {
-        let row = readable(row)?;
-        all += 1;
-        if row.rec_hash == hash {
-            had.insert(row.doc_hash.clone(), (row.id, row.state));
-        }
-        *of_document.entry(row.doc_hash).or_default() += 1;
-    }
-    let mut n = 0;
-    for key in documents {
-        let doc_hash = keys.hash(&key);
-        let of = of_document.entry(doc_hash.clone()).or_default();
-        match had.remove(&doc_hash) {
-            Some((_, state)) if state == "linked" => continue,
-            // a link of the import's that was hidden, which the import no longer makes
-            Some((row, _)) => {
-                link_rows::delete(w, p, row)?;
-                *of = of.saturating_sub(1);
-                all -= 1;
-            }
-            None => {}
-        }
-        if *of >= doc_links::LINKS_MOST {
-            return Err(wrong("A document links to at most 200 records."));
-        }
-        if all >= doc_links::PROFILE_LINKS_MOST {
-            return Err(wrong(
-                "A profile keeps at most 20,000 links between documents and records.",
-            ));
-        }
-        let body = Object::from([("doc", Value::Str(key)), ("rec", named.clone())]);
-        let new = link_rows::New {
-            id: None,
-            doc_hash: &doc_hash,
-            rec_hash: &hash,
-            body: &Kept(Value::Object(body)),
-            state: "linked",
-            created_by: who(c).0,
-            created: c.seconds(),
-        };
-        link_rows::insert(w, p, &new)?;
-        w.bump(p)?;
-        *of += 1;
-        all += 1;
-        n += 1;
-    }
-    if n > 0 {
-        let detail = Object::from([("change", text("link")), ("count", int(n))]);
-        gate::log(d, w, c, Some(p), Action::Documents, &Value::Object(detail))?;
-    }
-    Ok(())
 }
 
 // ------------------------------------------------------------ a change to the records'

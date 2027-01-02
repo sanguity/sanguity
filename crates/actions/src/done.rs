@@ -122,6 +122,31 @@ pub(crate) fn later<T>() -> Result<T, ActionError> {
     Err(Said::later().into())
 }
 
+pub(crate) fn refused(kind: Kind, words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
+    Said::new(kind, words).into()
+}
+
+pub(crate) fn wrong(words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
+    refused(Kind::Wrong, words)
+}
+
+/// A refusal that goes by what the records say; where `doubt`, that they can't all be read is said in
+/// its place
+pub(crate) fn by_the_records(doubt: bool, refusal: ActionError) -> ActionError {
+    match doubt {
+        true => ActionError::Unreadable,
+        false => refusal,
+    }
+}
+
+/// What the store read of a row. A column of it that doesn't hold what it is for is said as any row that can't be read
+pub(crate) fn readable<T>(row: Result<T, StoreError>) -> Result<T, ActionError> {
+    match row {
+        Err(StoreError::Body { .. }) => Err(ActionError::Unreadable),
+        row => Ok(row?),
+    }
+}
+
 /// The kind alone: the words can hold a record's text
 impl fmt::Debug for Said {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
