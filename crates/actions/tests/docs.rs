@@ -6,8 +6,8 @@ mod common;
 use std::collections::HashSet;
 use std::fs;
 
-use actions::docs::{DocId, catalogue, tags};
-use actions::{ActionError, By, Call, Desk, Kind};
+use actions::docs::{DocId, catalogue, links, tags, views};
+use actions::{ActionError, By, Call, Denied, Desk, Kind};
 use pycompat::date::DateTime;
 use pycompat::json::{Object, Options, Style, Value};
 use pycompat::zone::Zone;
@@ -16,9 +16,9 @@ use records::docs::change;
 use records::docs::list::Doc;
 use records::snapshot::ctx::{Attached, FileRef};
 use store::raw::{self, Cell, Change};
-use store::rows::entries::doc_catalog;
+use store::rows::entries::{doc_catalog, followups};
 use store::rows::install::settings as rows_of;
-use store::rows::people::Role;
+use store::rows::people::{Role, memberships};
 use store::rows::records::{documents, edits, events, imports};
 use store::rows::{ProfileId, UserId};
 use store::sealed::Kept;
@@ -67,6 +67,7 @@ struct Shelf {
     zone: Zone,
     now: DateTime,
     p: ProfileId,
+    owner: UserId,
     editor: UserId,
     viewer: UserId,
     import: i64,
@@ -90,6 +91,7 @@ fn shelf(desk: Desk) -> Made<Shelf> {
         zone: Zone::utc(),
         now: DateTime::parse("2026-11-15T12:00:00+00:00").ok_or("a time")?,
         p,
+        owner,
         editor,
         viewer,
         import,
@@ -884,6 +886,77 @@ fn what_a_reader_couldn_t_read_is_never_saved_as_removed() -> Made<()> {
     Ok(())
 }
 
+// ------------------------------------------------------------ saved views
+
+fn view(name: &str) -> Value {
+    json(&format!(r#"[{{"name":"{name}"}}]"#)).unwrap_or(Value::Null)
+}
+
+#[test]
+fn a_view_changed_in_another_tab_is_stale() -> Made<()> {
+    let s = shelf(server("docs-views")?)?;
+    let save = |views: &Value, was: Option<&Value>| {
+        views::save(&s.desk, &s.by(s.viewer), s.p, views, was).map(|done| done.value)
+    };
+    let none = Value::Array(Vec::new());
+    let first = Value::Array(save(&view("First"), Some(&none))?);
+    let before = s.stored()?;
+    let stale = "Your saved views were changed in another tab since this page read them. They're shown as they are now: make your change again.";
+    let other = save(&view("Second"), Some(&none));
+    assert_eq!(words(other)?, (Kind::Stale, stale.to_owned()));
+    assert_eq!(s.stored()?, before);
+    // made from what is saved, or from a page that doesn't say, it is saved
+    save(&view("Second"), Some(&first))?;
+    save(&view("Third"), None)?;
+    // the same again changes nothing and logs nothing
+    let before = s.stored()?;
+    save(&view("Third"), None)?;
+    assert_eq!(s.stored()?, before);
+    let logged = lines(&s.desk, None)?;
+    assert_eq!(logged.len(), 3);
+    assert!(lines(&s.desk, Some(s.p))?.is_empty());
+    // another's are another's
+    let theirs = views::save(&s.desk, &s.by(s.owner), s.p, &view("Theirs"), Some(&none))?;
+    assert_eq!(theirs.value.len(), 1);
+    Ok(())
+}
+
+/// The account's stored views, by profile
+fn views_of(s: &Shelf, user: UserId) -> Made<String> {
+    read(&s.desk, |r| {
+        let rows = rows_of::of_user(r, user)?;
+        let sealed = rows.into_iter().flatten().filter_map(|row| row.sealed);
+        Ok(sealed
+            .map(|sealed| r.open(&sealed).unwrap_or_else(|_| "unread".to_owned()))
+            .collect())
+    })
+}
+
+#[test]
+fn views_of_a_profile_no_longer_shared_go_and_unread_ones_stay() -> Made<()> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let s = shelf(open(&format!("docs-views-{edition:?}"), edition, false)?)?;
+        let other = profile(&s.desk, "Another")?;
+        member(&s.desk, other, s.viewer, Role::Viewer)?;
+        let call = s.by(s.viewer);
+        views::save(&s.desk, &call, other, &view("Other"), None)?;
+        write(&s.desk, |w| memberships::delete(w, other, s.viewer.0))?;
+        views::save(&s.desk, &call, s.p, &view("Mine"), None)?;
+        // a phone's one person has every profile there is, whatever became of who is a member
+        let held = views_of(&s, s.viewer)?;
+        assert_eq!(held.contains("Other"), edition == Edition::Phone, "{held}");
+        assert!(held.contains("Mine"));
+    }
+    let s = shelf(server("docs-views-unread")?)?;
+    views::save(&s.desk, &s.by(s.viewer), s.p, &view("Mine"), None)?;
+    damage(&s, "settings", "sealed", 1, "enc:1:AAAA")?;
+    let before = s.stored()?;
+    let over = views::save(&s.desk, &s.by(s.viewer), s.p, &view("New"), None);
+    assert!(matches!(over, Err(ActionError::Unreadable)));
+    assert_eq!(s.stored()?, before);
+    Ok(())
+}
+
 // ------------------------------------------------------------ one document's Details
 
 /// The marks each record of the document is given
@@ -1064,6 +1137,112 @@ fn a_lab_event_s_correction_keeps_what_it_held() -> Made<()> {
     Ok(())
 }
 
+// ------------------------------------------------------------ where there is nothing
+
+#[test]
+fn a_reader_says_there_is_nothing_where_nothing_is() -> Made<()> {
+    let s = shelf(server("docs-nothing")?)?;
+    write(&s.desk, |w| imports::delete(w, s.p, s.import))?;
+    let call = s.by(s.viewer);
+    let listed = catalogue::list(&s.desk, &call, s.p, true)?;
+    assert!(listed.docs.is_empty());
+    assert_eq!(listed.rev.map(|rev| rev.0), Some(3));
+    assert!(tags::list(&s.desk, &call, s.p)?.is_empty());
+    let doc = DocId("d1".to_owned());
+    assert!(links::of(&s.desk, &call, s.p, &doc)?.is_empty());
+
+    let none = (
+        Kind::Gone,
+        "There's no such document in this profile's records.".to_owned(),
+    );
+    let docs = std::slice::from_ref(&doc);
+    assert_eq!(
+        words(catalogue::zip(&s.desk, &call, s.p, docs).map(|_| ()))?,
+        none
+    );
+    assert_eq!(words(s.details("d1", r#"{"note":"x"}"#, "{}"))?, none);
+    let event = json(r#"{"type":"event","id":1}"#)?;
+    let call = s.editor();
+    assert_eq!(
+        words(links::link(&s.desk, &call, s.p, &doc, &event).map(|_| ()))?,
+        none
+    );
+    assert_eq!(
+        words(catalogue::mark(&s.desk, &call, s.p, 1, "poa", "").map(|_| ()))?,
+        none
+    );
+    let gone = s.bulk(docs, r#"{"filed":true}"#)?;
+    assert_eq!(
+        (gone.changed, gone.missing, gone.undo),
+        (0, vec![doc.clone()], None)
+    );
+    assert!(lines(&s.desk, Some(s.p))?.is_empty());
+
+    // no profile, and one that isn't shared, read the same
+    let other = profile(&s.desk, "Another")?;
+    for p in [other, ProfileId(99)] {
+        let asked = [
+            catalogue::list(&s.desk, &call, p, true).map(|_| ()),
+            tags::list(&s.desk, &call, p).map(|_| ()),
+            links::of(&s.desk, &call, p, docs.first().ok_or("one")?).map(|_| ()),
+            views::save(&s.desk, &call, p, &view("x"), None).map(|_| ()),
+            tags::make(&s.desk, &call, p, "x", 1).map(|_| ()),
+        ];
+        for came in asked {
+            let none = matches!(came, Err(ActionError::Denied(Denied::NoProfile)));
+            assert!(none, "{came:?}");
+        }
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------ links
+
+#[test]
+fn a_link_of_another_profile_s_record_is_to_none() -> Made<()> {
+    let s = shelf(server("docs-others-record")?)?;
+    s.letters(1)?;
+    let other = profile(&s.desk, "Another")?;
+    let theirs = write(&s.desk, |w| {
+        let body = Kept(Value::Object(Object::new()));
+        let new = followups::New {
+            id: None,
+            body: &body,
+            created_by: None,
+            created_name: "robin",
+            created: 1,
+            changed_by: None,
+            changed_name: None,
+            changed: None,
+        };
+        followups::insert(w, other, &new)
+    })?;
+    let doc = DocId("d1".to_owned());
+    let before = s.stored()?;
+    let link = |said: &str| {
+        let record = json(said).unwrap_or(Value::Null);
+        links::link(&s.desk, &s.editor(), s.p, &doc, &record).map(|_| ())
+    };
+    let none = (
+        Kind::Gone,
+        "There's no such record in this profile's records.".to_owned(),
+    );
+    let theirs = link(&format!(r#"{{"type":"followup","id":{theirs}}}"#));
+    assert_eq!(words(theirs)?, none);
+    assert_eq!(words(link(r#"{"type":"followup","id":999}"#))?, none);
+    for not in [
+        "null",
+        r#"{"type":"event"}"#,
+        r#"{"type":"event","id":0}"#,
+        r#"{"type":"event","id":true}"#,
+        r#"{"type":5,"id":1}"#,
+    ] {
+        assert_eq!(words(link(not))?.0, Kind::Wrong, "{not}");
+    }
+    assert_eq!(s.stored()?, before);
+    Ok(())
+}
+
 // ------------------------------------------------------------ the folders of a list
 
 #[cfg(unix)]
@@ -1132,5 +1311,75 @@ fn a_sealed_document_s_size_is_told_without_opening_it() -> Made<()> {
             r#"Some("\"b\"") Some("0")"#
         ]
     );
+    Ok(())
+}
+
+// ------------------------------------------------------------ who may
+
+#[test]
+fn each_act_is_an_editor_s_and_a_line_names_nothing_it_was_of() -> Made<()> {
+    let s = shelf(server("docs-roles")?)?;
+    let docs = s.letters(1)?;
+    let tag = s.tag("Secret name")?;
+    let doc = DocId("d1".to_owned());
+    let call = s.by(s.viewer);
+    let sent = object(r#"{"note":"Secret note"}"#)?;
+    let none = Object::new();
+    let record = json(r#"{"type":"event","id":1}"#)?;
+    let before = s.stored()?;
+    let (d, p) = (&s.desk, s.p);
+    let asked = [
+        catalogue::details(d, &call, p, &doc, &sent, &none).map(|_| ()),
+        catalogue::bulk(d, &call, p, &docs, &none).map(|_| ()),
+        catalogue::undo(d, &call, p, "x").map(|_| ()),
+        catalogue::mark(d, &call, p, 1, "poa", "").map(|_| ()),
+        catalogue::unmark(d, &call, p, 1).map(|_| ()),
+        tags::make(d, &call, p, "", 99).map(|_| ()),
+        tags::change(d, &call, p, tag, None, None).map(|_| ()),
+        tags::delete(d, &call, p, tag).map(|_| ()),
+        tags::restore(d, &call, p, tag, &none).map(|_| ()),
+        links::link(d, &call, p, &doc, &record).map(|_| ()),
+        links::unlink(d, &call, p, &doc, "x").map(|_| ()),
+    ];
+    for (at, came) in asked.iter().enumerate() {
+        let refused = matches!(
+            came,
+            Err(ActionError::Denied(Denied::NeedsRole(Role::Editor)))
+        );
+        assert!(refused, "{at}: {came:?}");
+    }
+    assert_eq!(s.stored()?, before);
+
+    // nor one's who was an editor until the write
+    let again = std::cell::Cell::new(false);
+    let still = |r: &Read<'_>| {
+        if !again.replace(true) {
+            // the look that asks has its rows fixed as they are, before they change
+            r.meta("meanwhile")?;
+            let demoted = [memberships::Change::Role(Role::Viewer)];
+            write(d, |w| memberships::update(w, p, s.editor.0, &demoted))
+                .map_err(|_| ActionError::Unreadable)?;
+        }
+        Ok(())
+    };
+    let mut call = s.editor();
+    call.still = &still;
+    let meanwhile = catalogue::bulk(d, &call, p, &docs, &object(r#"{"filed":true}"#)?);
+    assert!(matches!(
+        meanwhile,
+        Err(ActionError::Denied(Denied::NeedsRole(Role::Editor)))
+    ));
+    assert!(s.bodies()?.is_empty());
+    write(d, |w| {
+        memberships::update(w, p, s.editor.0, &[memberships::Change::Role(Role::Editor)])
+    })?;
+
+    s.details("d1", r#"{"note":"Secret note","from":"Secret lab"}"#, "{}")?;
+    s.bulk(&docs, &format!(r#"{{"add_tags":[{tag}]}}"#))?;
+    tags::delete(d, &s.editor(), p, tag)?;
+    for line in lines(d, Some(p))? {
+        let detail = written(&Value::Object(line.detail));
+        assert!(!detail.contains("Secret"), "{detail}");
+    }
     Ok(())
 }

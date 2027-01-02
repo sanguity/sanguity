@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use pycompat::date::DateTime;
-use pycompat::json::{Int, Options, Value, read as parsed};
+use pycompat::json::{Int, Object, Options, Value, read as parsed};
 use pycompat::zone::Zone;
-use records::docs::links::rec_hash;
+use records::docs::links::{event_reference, own_reference, rec_hash};
 use store::activity::System;
 use store::rows::ProfileId;
 use store::rows::entries::{doc_catalog, doc_links, doc_tags};
@@ -21,8 +21,9 @@ use super::{
 use crate::call::{By, Call};
 use crate::common::Made;
 use crate::common::desk::server;
-use crate::common::rows::{profile, read, write};
+use crate::common::rows::{lines, profile, read, write};
 use crate::desk::Desk;
+use crate::docs::links;
 use crate::done::{ActionError, DocId};
 
 fn json(said: &str) -> Made<Value> {
@@ -66,6 +67,31 @@ fn within<T>(
     Ok(d.store().write(|_| Ok::<_, ActionError>(()), f)?.value)
 }
 
+/// A link's row
+fn linked(d: &Desk, c: &Call<'_>, p: ProfileId, doc: &str, rec: &Value, state: &str) -> Made<i64> {
+    let keys = keys(d, c);
+    let mut body = Object::new();
+    body.insert("doc", Value::Str(doc.to_owned()));
+    body.insert("rec", rec.clone());
+    let (body, of_doc, of_rec) = (
+        Kept(Value::Object(body)),
+        keys.hash(doc),
+        rec_hash(&keys, rec),
+    );
+    write(d, |w| {
+        let new = doc_links::New {
+            id: None,
+            doc_hash: &of_doc,
+            rec_hash: &of_rec,
+            body: &body,
+            state,
+            created_by: None,
+            created: 1,
+        };
+        doc_links::insert(w, p, &new)
+    })
+}
+
 /// The tags, the entries and the links as the table writes them, each found by the hash its key has
 fn state(d: &Desk, c: &Call<'_>, p: ProfileId) -> Made<String> {
     let keys = keys(d, c);
@@ -105,6 +131,8 @@ fn state(d: &Desk, c: &Call<'_>, p: ProfileId) -> Made<String> {
     let all = [tags, entries, links].map(Value::Array);
     Ok(compact(&Value::Array(all.into())))
 }
+
+// ------------------------------------------------------------ a record's documents
 
 fn import() -> imports::New<'static> {
     imports::New {
@@ -160,6 +188,105 @@ fn records(d: &Desk, p: ProfileId, rows: &[(&str, &str, Option<&str>)]) -> Made<
         w.bump(p)?;
         Ok(())
     })
+}
+
+#[test]
+fn a_record_s_documents_go_with_it_and_come_back() -> Made<()> {
+    let d = server("unit-docs-both-ways")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    letters(&d, p)?;
+    let bill = own_reference("bill", &Value::Int(Int::Small(4)));
+    for doc in ["one", "two"] {
+        linked(&d, &c, p, doc, &bill, "linked")?;
+    }
+    linked(&d, &c, p, "one", &event_reference("visit"), "linked")?;
+    write(&d, |w| w.bump(p).map(|_| ()))?;
+
+    // from the document to its records, and from the record to its documents
+    let links = links::of(&d, &c, p, &DocId("d1".to_owned()))?;
+    let links: Vec<String> = links
+        .into_iter()
+        .map(|mut link| {
+            link.remove("h");
+            compact(&Value::Object(link))
+        })
+        .collect();
+    assert_eq!(
+        links,
+        [
+            r#"{"type":"event","id":1,"from":"import"}"#,
+            r#"{"type":"bill","id":4,"gone":true}"#,
+            r#"{"type":"event","id":3}"#
+        ]
+    );
+    let of = |reference: &Value| within(&d, |w| links::documents_of(&d, w, &c, p, reference));
+    let named = |docs: Vec<DocId>| docs.into_iter().map(|doc| doc.0).collect::<Vec<_>>();
+    assert_eq!(named(of(&bill)?), ["d1", "d2"]);
+    assert_eq!(named(of(&event_reference("visit"))?), ["d1"]);
+    assert_eq!(named(of(&event_reference("one"))?), ["d1"]);
+    assert!(of(&event_reference("none"))?.is_empty());
+
+    // the record goes, its links with it, and no other's
+    let docs = of(&bill)?;
+    let dropped = within(&d, |w| links::drop_links(&d, w, &c, p, None, Some(&bill)))?;
+    assert_eq!(dropped, 2);
+    assert!(of(&bill)?.is_empty());
+    assert_eq!(named(of(&event_reference("visit"))?), ["d1"]);
+
+    // it comes back by another number, with those of its documents that are still here
+    let new = own_reference("bill", &Value::Int(Int::Small(5)));
+    let mut sent = docs.clone();
+    sent.extend([DocId("gone".to_owned()), DocId("d1".to_owned())]);
+    let linked = within(&d, |w| {
+        let again = links::to_link_again(&d, w, &c, p, &sent)?;
+        links::link_again(&d, w, &c, p, &new, &again)
+    })?;
+    assert_eq!(linked, 2);
+    assert_eq!(named(of(&new)?), ["d1", "d2"]);
+    let line = lines(&d, Some(p))?;
+    let line = line
+        .first()
+        .map(|line| compact(&Value::Object(line.detail.clone())));
+    assert_eq!(line.as_deref(), Some(r#"{"change":"link","count":2}"#));
+    // one that Sanguity makes, and one there already, are linked as they are
+    let again = within(&d, |w| {
+        let docs = links::to_link_again(&d, w, &c, p, &docs)?;
+        let made = links::link_again(&d, w, &c, p, &event_reference("one"), &docs)?;
+        Ok((made, links::link_again(&d, w, &c, p, &new, &docs)?))
+    })?;
+    assert_eq!(again, (1, 0));
+    let logged = || Ok::<_, Box<dyn std::error::Error>>(lines(&d, Some(p))?.len());
+    let before = logged()?;
+    let none = within(&d, |w| links::link_again(&d, w, &c, p, &new, &[]))?;
+    assert_eq!((none, logged()?), (0, before));
+    // nor is a document linked whose records are all hidden
+    within(&d, |w| {
+        let event = imported(&d, w, p, 2)?.ok_or(ActionError::Unreadable)?;
+        let hidden = Correction {
+            event: &event,
+            action: "hide",
+            says: Vec::new(),
+        };
+        correct(&d, w, &c, p, hidden)
+    })?;
+    let other = own_reference("bill", &Value::Int(Int::Small(6)));
+    let linked = within(&d, |w| {
+        let again = links::to_link_again(&d, w, &c, p, &docs)?;
+        links::link_again(&d, w, &c, p, &other, &again)
+    })?;
+    assert_eq!(linked, 1);
+
+    // and a document that goes takes its own
+    let dropped = within(&d, |w| links::drop_links(&d, w, &c, p, Some("two"), None))?;
+    assert_eq!(dropped, 2);
+    assert_eq!(named(of(&new)?), ["d1"]);
+    assert_eq!(
+        within(&d, |w| links::drop_links(&d, w, &c, p, None, None))?,
+        0
+    );
+    Ok(())
 }
 
 // ------------------------------------------------------------ an entry's own ground
