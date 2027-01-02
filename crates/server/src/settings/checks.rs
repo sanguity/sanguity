@@ -869,6 +869,13 @@ fn sharing_address(value: &Value) -> Result<Plain, Refused> {
     Ok(Plain::text(format!("{scheme}://{host}{port}")))
 }
 
+/// The host of an address as it is kept
+pub(crate) fn host_of(address: &str) -> String {
+    split_url(address)
+        .and_then(|(_, place, _)| host_and_port(&place))
+        .map_or_else(String::new, |(host, _)| host)
+}
+
 /// Whether a certificate's names cover a host: the same name or address, or a wildcard's one label
 pub fn names_cover(names: &[String], host: &str) -> bool {
     let plain = |host: &str| {
