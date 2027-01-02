@@ -3276,6 +3276,29 @@ class InTheRecords(unittest.TestCase):
         finally:
             clean(iid)
 
+    def test_a_dose_of_a_removed_medicine_keeps_its_name_when_changed(self):
+        url = f"/api/profiles/{self.pid}/medications"
+        r = self.c.post(url + "/own", headers=H, json={"name": "Pretendium", "start": "2026-01-01"})
+        self.assertEqual(r.status_code, 201, r.text)
+        own = next(x for x in self.c.get(url + "/entries").json()["entries"] if x["name"] == "Pretendium")
+        try:
+            r = self.c.post(url + "/doses", headers=H, json={"med": own["key"], "t": "2026-04-01T08:00", "status": "taken"})
+            self.assertEqual(r.status_code, 201, r.text)
+            did = r.json()["id"]
+            r = self.c.delete(f"{url}/own/{own['id']}", headers=H)
+            self.assertEqual(r.status_code, 200, r.text)
+            for t in ("2026-04-01T09:00", "2026-04-01T10:00"):
+                r = self.c.put(f"{url}/doses/{did}", headers=H, json={"med": own["key"], "t": t, "status": "late"})
+                self.assertEqual(r.status_code, 200, r.text)
+                dose = r.json()["doses"][0]
+                self.assertEqual((dose["med"], dose["name"], dose["t"]), (own["key"], "Pretendium", t))
+        finally:
+            db = dbm.connect()
+            with dbm.transaction(db):
+                for t in ("med_doses", "med_entries"):
+                    db.execute(f"DELETE FROM {t}")
+            db.close()
+
     def test_a_rename_takes_its_supply_settings(self):   # refill 3 (#1667), beside test_a_rename_takes_what_hangs_on_its_medication
         """A medication's supply settings (med_supply) go with its key as its reminders do (#954): renamed, they're the
         new name's; undone, back. Renamed into a medication with its own, both stay where they were. Undone after a row
