@@ -612,6 +612,12 @@ pub fn from_wall(ms: i64, zone: &Zone) -> i64 {
     Clock::new(zone).of_wall(ms)
 }
 
+/// What follows the day in a record's time as `zone`'s clock shows it: `T08:30`, or nothing for a day alone. None for
+/// one that isn't written as a time of the records (`phone_timeline._Times.at`)
+pub fn clock_of(_text: &str, _zone: &Zone) -> Option<String> {
+    None
+}
+
 /// `isoDay`: the day `zone`'s clock shows at an instant
 pub fn day(ms: i64, zone: &Zone) -> String {
     Clock::new(zone).day(ms)

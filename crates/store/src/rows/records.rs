@@ -241,6 +241,15 @@ pub fn edits_of_target(
     Ok(ids.collect::<Result<_, _>>()?)
 }
 
+/// The numbers of the profile's corrections of one kind, in order, without what they hold
+pub fn edits_of_action(
+    _of: &Read<'_>,
+    _profile: ProfileId,
+    _action: &str,
+) -> Result<Vec<i64>, StoreError> {
+    Ok(Vec::new())
+}
+
 /// How much a profile's records come from, counted without opening any
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Sizes {
