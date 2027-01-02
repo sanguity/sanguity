@@ -1,4 +1,8 @@
-//! The receiver's tables as rows. None is `Debug`: they hold what a person's watch and phone measured
+//! The receiver's tables as rows. None is `Debug`: they hold what a person's watch and phone measured.
+//!
+//! A [`Taken`] is one upload already read: each value is as `watch/receiver.py` would bind it, so a number is finite, a
+//! time is in whole seconds since 1970 UTC, a day is `YYYY-MM-DD`, and a record the receiver passes over isn't there.
+//! The rows of a table are in the order the upload has them: of two with one key, the later is kept
 
 /// Whose database: a profile's number, or empty for the install's first
 #[derive(Clone, PartialEq, Eq)]
@@ -26,7 +30,8 @@ pub struct Bucket {
     pub start: i64,
     pub end: i64,
     pub day: String,
-    pub n: i64,
+    /// How many readings; a phone may send a fraction, which is kept
+    pub n: f64,
     pub avg: Option<f64>,
     pub min: Option<f64>,
     pub max: Option<f64>,
@@ -66,6 +71,7 @@ pub struct Exercise {
 pub struct Total {
     pub day: String,
     pub sender: String,
+    /// The upload's; a day is replaced only by an upload of the same sender that isn't older, or that says no place
     pub seq: Option<i64>,
     pub steps: Option<f64>,
     pub distance: Option<f64>,
@@ -76,7 +82,9 @@ pub struct Total {
 /// A record the phone says it deleted
 #[derive(Clone, PartialEq)]
 pub struct Deletion {
+    /// The upload's own word for its type: `heart_rate`, `sleep`, `blood_glucose`, `menstruation_flow`
     pub kind: Option<String>,
+    /// Never empty. One sent as anything but text is given, as `str` writes it, for glucose and cycle records alone
     pub uuid: String,
 }
 
@@ -92,14 +100,22 @@ pub struct Point {
     pub max: Option<f64>,
 }
 
-/// A stage of sleep of Health Auto Export (`hae_sleep`)
+/// A stage of sleep of Health Auto Export (`hae_sleep`), its times with their offset
 #[derive(Clone, PartialEq)]
-pub struct Night {
+pub struct Stage {
     pub src: String,
     pub start: String,
     pub end: String,
     pub stage: String,
+}
+
+/// A record of sleep of Health Auto Export: a whole night, or one stage sent on its own
+#[derive(Clone, PartialEq)]
+pub struct Night {
+    /// The night's key: its stages replace all that was kept of it, even where it has none. None for a stage on its own
     pub night: Option<String>,
+    /// In the order they are written: a night's last stage first
+    pub stages: Vec<Stage>,
 }
 
 /// A home reading of blood pressure or temperature (`hae_vitals`)
@@ -120,10 +136,14 @@ pub struct Glucose {
     pub app: String,
     pub src: String,
     pub id: String,
+    /// Whether the id is one the phone sent, and not one made of the reading's time
+    pub sent_id: bool,
     pub t: i64,
     pub wall: String,
+    /// mg/dL
     pub v: f64,
-    pub kind: String,
+    /// `cgm` or `meter`, where the upload says what was measured
+    pub kind: Option<String>,
 }
 
 /// An ECG recording or a heart rhythm notification (`ecg`)
@@ -131,7 +151,9 @@ pub struct Glucose {
 pub struct Ecg {
     pub key: String,
     pub start: String,
+    /// A JSON object as `json.dumps` writes it
     pub meta: String,
+    /// Its samples, packed; None where the upload has none, and then those kept stay
     pub wave: Option<Vec<u8>>,
 }
 
@@ -149,6 +171,8 @@ pub struct Cycle {
     pub app: String,
     pub kind: String,
     pub id: String,
+    /// Whether the id is one the phone sent, and not one made of the record's time
+    pub sent_id: bool,
     pub src: Option<String>,
     pub day: Option<String>,
     pub end_day: Option<String>,
@@ -156,14 +180,28 @@ pub struct Cycle {
     pub v2: Option<String>,
 }
 
+/// What an upload holds of the menstrual cycle, and whether its profile keeps that
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub enum Tracking {
+    /// It holds none
+    #[default]
+    Nothing,
+    /// It holds some and the profile tracks its cycle: the only case in which a cycle record is written or deleted
+    Kept,
+    /// It holds some, or anything else `cycle.holds` finds, and the profile doesn't: none is written, and the archived
+    /// upload is marked to be cleaned, even where the upload is one the database has
+    Unwanted,
+}
+
 /// What one upload says: rows to be written
 #[derive(Default, Clone, PartialEq)]
 pub struct Taken {
-    /// The upload's place in its sender's order; None where it says none
+    /// The upload's place in its sender's order, from 0 to 2^53 - 1; None where it says none
     pub sequence: Option<i64>,
-    /// The time zone the upload names
+    /// The time zone the upload names, where it is one this program knows
     pub zone: Option<String>,
-    /// When the upload says it was sent
+    /// When the upload says it was sent, empty where it doesn't say; None for Health Auto Export's, which is when it is
+    /// taken
     pub last_payload: Option<String>,
     pub samples: Vec<Sample>,
     pub buckets: Vec<Bucket>,
@@ -177,5 +215,6 @@ pub struct Taken {
     pub glucose: Vec<Glucose>,
     pub ecg: Vec<Ecg>,
     pub doses: Vec<Dose>,
+    pub tracking: Tracking,
     pub cycle: Vec<Cycle>,
 }
