@@ -80,9 +80,10 @@ def _visible(uid):
     return "(private_to IS NULL OR private_to = ?)", (uid,)
 
 
-def _items(db, pid, uid):
+def _items(db, pid, uid, lost=None):
     """[(row, body)]: the profile's items this person may see, by position, then id. A body is an object, or a string:
-    a questions draft schema step 68 (PREP-2) moved in (read as its lines, _draft_items); anything else is passed over."""
+    a questions draft schema step 68 (PREP-2) moved in (read as its lines, _draft_items); anything else is passed over, its
+    prep's id (None: the general one) added to lost."""
     where, args = _visible(uid)
     out = []
     for r in db.execute(f"SELECT {_ITEM_COLS} FROM visit_prep_items WHERE profile_id=? AND {where} ORDER BY position, id",
@@ -91,6 +92,8 @@ def _items(db, pid, uid):
         b = _open(r["body"])
         if isinstance(b, (dict, str)):
             out.append((r, b))
+        elif lost is not None:
+            lost.add(r["prep_id"])
     return out
 
 
@@ -257,7 +260,7 @@ def _resolve(db, pid, uid, data, items, today=None):   # data: the records, or a
             i.setdefault("gone", GONE_JOURNAL if i["kind"] == "journal" else GONE)
 
 
-def preps(db, pid, uid, today, data=None, results=True):
+def preps(db, pid, uid, today, data=None, results=True, lost=None, broken=None):
     """The profile's visit prep as one person (uid) sees it: {"general": {"items"}, "preps": [{id, appt, status, visit,
     done, done_at, by, at, changed, changed_by, rev, items}]}, by the appointment's shown time, then id. Every member sees
     every prep (an appointment's container); items are shared ones and this person's own private ones (_visible).
@@ -265,15 +268,18 @@ def preps(db, pid, uid, today, data=None, results=True):
     those, visit-prep 4). data: the records when the caller has them already put together (the visit summary's build),
     else a result's reference reads the kept ones (_records). results False (visit-prep 7 review, I2: the Overview's and a
     visit drawer's first read, which draw counts only): a result's reference left unread (no "target", no "gone"), so the
-    records aren't read at all."""
+    records aren't read at all. lost, broken: sets the ids of preps are added to (None: the general one): lost, those with
+    an item of this person's view that can't be read; broken, those with items that can't be listed themselves."""
     day = summary.days(db, uid)
     live = _live(db, pid, today, day) if db.execute("SELECT 1 FROM visit_preps WHERE profile_id=? LIMIT 1", (pid,)).fetchone() else {}
     out, general = [], []
     by_prep = {}
-    for r, b in _items(db, pid, uid):
+    for r, b in _items(db, pid, uid, lost):
         if isinstance(b, str):   # a moved draft: only ever in the general prep (anywhere else passed over)
             if r["prep_id"] is None:
                 general.extend(_draft_items(r, b, uid))
+            elif lost is not None:
+                lost.add(r["prep_id"])
             continue
         (general if r["prep_id"] is None else by_prep.setdefault(r["prep_id"], [])).append(_item(r, b, uid))
     for its in (general, *by_prep.values()):   # (visit-prep 3) a place in this person's own list, as PUT and POST take it:
@@ -285,6 +291,8 @@ def preps(db, pid, uid, today, data=None, results=True):
         r = dict(zip(_PREP_COLS.split(", "), r))
         b = _open(r["body"])
         if not isinstance(b, dict):
+            if broken is not None and (by_prep.get(r["id"]) or r["id"] in (lost or ())):
+                broken.add(r["id"])
             continue
         appt, status = _appt(b.get("appt"), live, today, day)
         out.append({"id": r["id"], "appt": appt, "status": status, "visit": b.get("visit"), "done": bool(b.get("done")),
@@ -315,14 +323,19 @@ def ref_line(i, day):
     return " · ".join(x for x in (k, t.get("text"), t.get("due") and f"by {day(t['due'])}", t.get("done") and "done") if x)
 
 
-def print_rows(db, pid, uid, appt_ident, today, data=None):
+def print_rows(db, pid, uid, appt_ident, today, data=None, left=None):
     """(§5.6) What the visit summary prints of this person's view: the appointment's prep (by its identity; none: empty)
     or, appt_ident None, the general prep. {"questions": [{text, answer (asked, with one)}], "notes": [{text}],
     "mention": [{kind, target, gone, text}]}: shared items and their own, never another's private ones (_visible).
-    No words of its own about a result: a reference's target is _resolve's, its flag the report's."""
-    v = preps(db, pid, uid, today, data=data)
-    items = v["general"]["items"] if appt_ident is None else next(
-        (p["items"] for p in v["preps"] if p["appt"].get("ident") == appt_ident), [])
+    No words of its own about a result: a reference's target is _resolve's, its flag the report's.
+    left: a list "prep" is added to where something of what would be printed here can't be read."""
+    lost, broken = set(), set()
+    v = preps(db, pid, uid, today, data=data, lost=lost, broken=broken)
+    chosen = next((p for p in v["preps"] if p["appt"].get("ident") == appt_ident), None) if appt_ident is not None else None
+    items = v["general"]["items"] if appt_ident is None else chosen["items"] if chosen else []
+    missing = None in lost if appt_ident is None else chosen["id"] in lost if chosen else bool(broken)
+    if left is not None and (missing or any(i["kind"] not in ("question", "note", *REFS) for i in items)):
+        left.append("prep")
     return {"questions": [{"text": i["text"], **({"answer": i["answer"]} if i["state"] == "asked" and i["answer"] else {})}
                           for i in items if i["kind"] == "question"],
             "notes": [{"text": i["text"]} for i in items if i["kind"] == "note"],

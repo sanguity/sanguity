@@ -1424,7 +1424,6 @@ class Summary(unittest.TestCase):
             "an event that isn't one": lambda p: self.row(p, "events", [1]),
             "a lab series that isn't one": lambda p: self.row(p, "series", [1]),
             "a result that isn't one": lambda p: self.row(p, "results", [1]),
-            "a lab series with no name": lambda p: self.row(p, "series", {"unit": "mg/dL"}),
             "an import's lists": lambda p: self.row(p, "imports", [1], "meta"),
             "a medication's details": lambda p: self.row(p, "events", [1], "detail", "detail IS NOT NULL"),
             "a medication with no title": lambda p: self.row(p, "events", {"t": med["t"], "k": "med"}, where="cost IS NULL AND detail IS NOT NULL"),

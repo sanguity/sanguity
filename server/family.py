@@ -320,6 +320,12 @@ def summary_rows(data):
     return rows
 
 
+def unread(data):
+    """Whether summary_rows passes over a relative's condition: one that isn't a condition with a name."""
+    return any(not isinstance(c, dict) or not c.get("name") for x in data.get("familyHistory") or [] if isinstance(x, dict)
+               for c in x.get("conditions") or [])
+
+
 def log_detail(change):
     """What the activity log keeps: what was done, never the relative or the condition."""
     return {"change": change}

@@ -886,7 +886,8 @@ app's own `8000`, or built-in HTTPS's `8443`. Each of those answers with the who
   any others picked (a result dated ahead of today is never a trend's latest; a note under the table names it), current medications, upcoming appointments and the visit's questions and notes (the chosen
   appointment's, as in its details on the Overview; each shared with the profile or only yours, and yours print only
   on your summary, #1668). Anyone the profile is shared with can make one, viewers included; it's made on
-  request, never stored, and each one is in the activity log. The phone's and watch's measures are sections of their own, offered when the
+  request, never stored, and each one is in the activity log. Where some of the records can't be read, the summary
+  says so first, and a section with nothing in it says it can't be said to be all. The phone's and watch's measures are sections of their own, offered when the
   profile has some and unticked until you tick them, unless they're among its measures ticked at first, set there too
   (#225, #402): blood pressure and temperature taken at home (the count,
   average, highest and the readings), glucose by day (a CGM's time in the standard published ranges, labelled as

@@ -51,6 +51,10 @@ only their writer's, whose summary alone prints them. The old questions drafts (
 and profile; until #219 one per profile, the settings key summary.questions, which schema step 31 moved to the people
 who saw it) moved into visit prep at schema step 68, each its writer's own.
 
+Where something that belongs in the summary was left out because it couldn't be read (_unread), the summary says so
+first, and a section with nothing in it says that it can't be said to be all, in place of its words for none
+("unread": {"top", "none"}, there only then).
+
 Sanguity shows what the records say. The summary doesn't interpret anything, and carries the "not medical advice"
 notice on every page.
 """
@@ -74,6 +78,8 @@ MAX_PAGES = 2
 MAX_LEAVE_OUT, MAX_LEAVE_OUT_NAME, MAX_OTHER_CONDITIONS = 200, 300, 15
 CONDITIONS_NOTE = "As the records list them, with the status each gives."
 ALLERGIES_NOTE = "As recorded; none listed doesn't mean none."
+UNREAD_TOP = "Some of the records couldn't be read, so this summary may leave something out."
+UNREAD_NONE = "Some of the records couldn't be read, so this can't be said to be all."
 DEFAULT_DAYS = 90   # the "since" point with no past visit
 
 # Other features add a section here (register_section): (id, label, rows(db, pid, data, since, today) -> [{"when",
@@ -518,7 +524,11 @@ def not_judged_said(names, expected):
 
 def none_out(s):
     """What the out-of-range list says with nothing in it: none are, but for the results that came with no range to be
-    outside of and those in words that can't be told, and which tests have results dated ahead of today."""
+    outside of and those in words that can't be told, and which tests have results dated ahead of today. Where some of
+    the records couldn't be read, that in place of "none", and the same two sentences after it."""
+    if s.get("unread"):
+        return " ".join([s["unread"]["none"], *([s["not_judged_said"]] if s.get("not_judged") else []),
+                         *([ahead_said(s["ahead"])] if s.get("ahead") else [])])
     numbers = " given in numbers" if s.get("not_judged") else ""
     bare, of = s.get("no_range") or (0, 0)
     if bare and bare == of:
@@ -677,6 +687,48 @@ def ahead_said(late):
     return f"Dated ahead of today: {_tests_said(late)}."
 
 
+# the fields of a stored event and of its details that something in the summary is made from (kinds.py); a value of
+# another one that couldn't be read leaves nothing out of it
+_EVENT_READ = {"t", "end", "k", "title", "sub", "hidden", "src"}
+_DETAIL_READ = {"type", "src", "status", "instructions", "end", "dose", "where", "performer", "rows", "ids", "prescriber", "rxnorm"}
+
+
+def _belongs(at, wanted):
+    """Whether a value records.assemble couldn't read (kinds.read's "left": (the part, then the fields down to it)) is one
+    this summary, of the sections wanted, is made from."""
+    part, field = at[0], at[1] if len(at) > 1 else None
+    if part == "cost" or "ver" in at or "key" in at:
+        return False
+    if part == "meta":   # an import's profile-wide lists; field None: all of them
+        of = {"problems": {"allergies", "conditions"}, "familyHistory": {"family"}, "clinicWeights": {"bmi"}, "upcoming": set(wanted)}
+        return field is None or bool(of.get(field, set()) & set(wanted))
+    if part in ("series", "point"):
+        return field not in ("panel", "n", "records", "src_fmt") and bool({"out_of_range", "trends", "prep"} & set(wanted))
+    if part == "event":
+        return field is None or field in _EVENT_READ
+    return field is None or field in _DETAIL_READ or part == "rows"
+
+
+def _dated(t):
+    """Whether a stored time says when: a day, or only a year or a month."""
+    return bool(_day(t) or re.fullmatch(r"\d{4}(-\d\d)?", str(t or "")))
+
+
+def _unread(data, left, wanted):
+    """Whether something that belongs in this summary was left out because it couldn't be read: a value left out as the
+    records were put together (left), or a record passed over here for want of the name or the day it's listed by."""
+    asked = set(wanted)
+    if any(_belongs(at, wanted) for at in left) or problems.unnamed(data) & asked or "family" in asked and family.unread(data):
+        return True
+    if any(isinstance(u, dict) and not _dated(u.get("t")) for u in data.get("upcoming") or []):
+        return True
+    of = {"visit": asked, "med": asked & {"medications", "medlog"}, "rx": asked & {"medications", "medlog"},
+          "immunization": asked & {"immunizations"}}
+    return any(isinstance(e, dict) and not e.get("hidden") and of.get(e.get("k"))
+               and (not _dated(e.get("t")) or e["k"] in ("med", "rx") and not str(e.get("title") or "").strip())
+               for e in data.get("events") or [])
+
+
 def build(db, pid, uid, profile_name, opts):
     """The summary as a plain object (what the page previews and render() prints). opts: appointment (index into the
     upcoming appointments, or None for none), since (a past day, YYYY-MM-DD, or None for the last visit), sections
@@ -687,7 +739,8 @@ def build(db, pid, uid, profile_name, opts):
     from . import visitprep   # (here: visitprep imports this module)
     now_d = today(db, uid)
     now, day = now_d.isoformat(), days(db, uid)
-    data = records.assemble(db, pid) or {"events": [], "labs": []}
+    left, lost = [], []   # what couldn't be read: of the records (kinds.read), and beside them
+    data = records.assemble(db, pid, left=left) or {"events": [], "labs": []}
     cfg = settings.merged(db, pid, uid)
     nick, shown = cfg.get("labNicknames") or {}, data.get("labNames")   # (#1332) the user's names, then Sanguity's
     series = _series(data, ranges.config(cfg), day, now)   # the ranges set, with About this person's birth date and sex (#194)
@@ -852,17 +905,28 @@ def build(db, pid, uid, profile_name, opts):
         out["appointments"] = [{**u, "this": i == appt} for i, u in enumerate(upcoming[:10])]
     if "prep" in wanted:   # (#1668) the chosen appointment's visit prep (by its identity), else the general one
         out["prep"] = visitprep.print_rows(db, pid, uid, visitprep.ident(_upcoming_rows(data, now, day)[appt]) if appt is not None else None,
-                                           now_d, data=data)
+                                           now_d, data=data, left=lost)
     mw = [x for x in wanted if x in measures.IDS]   # the phone's and watch's measures (#225): since the "since" day
     if mw:
-        out["measures"] = measures.blocks(measures.context(db, pid, data, cfg), mw, lambda d: since < d <= now,
-                                          history=lambda d: d <= now, most=measures.SUMMARY_MOST)
+        watch_left = []
+        ctx = measures.context(db, pid, data, cfg, left=watch_left)
+        out["measures"] = measures.blocks(ctx, mw, lambda d: since < d <= now, history=lambda d: d <= now, most=measures.SUMMARY_MOST)
+        lost += measures.unread(db, pid, ctx, mw, watch_left)
     extra = []
     for sid, lbl, fn in EXTRA:
         if sid in wanted:
             with dated(out):
                 extra.append({"id": sid, "label": lbl, "rows": list(fn(db, pid, data, since, now) or [])})
     out["extra"] = extra
+    if "cycle" in wanted:
+        from . import cycle_tracking   # (here: it imports this module)
+        lost += ["cycle"] if cycle_tracking.unread(db, pid) else []
+    if lost or _unread(data, left, wanted):
+        out["unread"] = {"top": UNREAD_TOP, "none": UNREAD_NONE}
+        if (a := out.get("allergies")) and not a["rows"]:   # never a record of none known as the answer then
+            a.update(nka="", nka_src="", empty=UNREAD_NONE)
+        for b in (out.get("measures") or {}).values():
+            b["empty"] = UNREAD_NONE
     if any(map(from_settings, out.get("out_of_range") or [])) or any(map(uses_settings, out.get("trends") or [])):
         out["settings_note"] = SETTINGS_NOTE   # the page shows it under the tables, as the PDF does
     with dated(out):
@@ -910,9 +974,9 @@ def allergy_none(a):
 def no_results(s):
     """(#1567) What a summary with no lab results since its "since" day says first, the preview's (summary.js sumFind)
     words too: "No results in the records yet." or "No results since <date>."; "" with results since then, or with
-    neither results section ticked."""
+    neither results section ticked, or where some of the records couldn't be read."""
     n = s.get("results") or {}
-    if n.get("since", 1) or not {"out_of_range", "trends"} & set(s["sections"]):
+    if s.get("unread") or n.get("since", 1) or not {"out_of_range", "trends"} & set(s["sections"]):
         return ""
     return f"No results since {fmt_date(s['since']['date'])}." if n.get("all") else "No results in the records yet."
 
@@ -1340,6 +1404,13 @@ def _render(s, charts):
     p.text_right(W - MARGIN, lay.y + 4, f"Prepared {fmt_date(s['prepared'])}", 9, False, MUTED)
     p.text_right(W - MARGIN, lay.y - 8, "from the records in Sanguity", 9, False, MUTED)
     lay.y -= 20
+    unread = s.get("unread")
+    if unread:
+        lay.note(unread["top"], 10, INK)
+        lay.y -= 6
+
+    def none(words):   # what a section with nothing in it says
+        return unread["none"] if unread else words
     pdfdoc.part("Name")
     p.text(MARGIN, lay.y, s["profile"], 13, True, INK)
     lay.y -= 15
@@ -1385,7 +1456,7 @@ def _render(s, charts):
                 n = len(c["current"]) + len(c["other"]) + c["more"]
                 lay.heading("Conditions", n)
                 if not n:
-                    lay.note("No conditions in the records.", 9, INK)   # as the allergies' none line
+                    lay.note(none("No conditions in the records."), 9, INK)   # as the allergies' none line
                     continue
                 # SOURCE left 170 pt wide, so two sources ("Maple Street Clinic, Riverside Oncology") fit on a line
                 cols = [("CONDITION", 190), ("STATUS", 90), ("SINCE", 70), ("SOURCE", None)]
@@ -1430,7 +1501,7 @@ def _render(s, charts):
                 rows = s["trends"]
                 lay.heading(f"Trends since {fmt_date(since['date'])}", len(rows))
                 if not rows:
-                    lay.note("None of the key labs has results. Pick labs on the summary page, or set the key labs on the profile's page, under Dashboard.")
+                    lay.note(none("None of the key labs has results. Pick labs on the summary page, or set the key labs on the profile's page, under Dashboard."))
                     if said.get("trends"):
                         lay.note(said["trends"], 7.5)
                     continue
@@ -1450,7 +1521,7 @@ def _render(s, charts):
                 rows = s["medications"]
                 lay.heading("Current medications", sum(not r.get("more") for r in rows))   # (each once, in however many strengths)
                 if not rows:
-                    lay.note("No current medications in the records.")
+                    lay.note(none("No current medications in the records."))
                     continue
                 lay.table(sid, [("MEDICATION", 180), ("INSTRUCTIONS", 150), ("SINCE", 66), ("SOURCE", None)], rows,
                           lambda r: [r["name"] + (f" (listed {fmt_date(r['listed'])})" if r.get("listed") else ""), r["instructions"], _when(r["since"]), r["source"]])
@@ -1460,15 +1531,15 @@ def _render(s, charts):
                 rows = s["family"]
                 lay.heading("Family history", len(rows))
                 if not rows:
-                    lay.note("No family history in the records.")
+                    lay.note(none("No family history in the records."))
                     continue
                 lay.table(sid, [("RELATIVE", 120), ("CONDITIONS", 230), ("LIVING OR DECEASED", 96), ("SOURCE", None)], rows,
-                          lambda r: [r["relative"], r["conditions"] or "none recorded", r["status"], r["source"]])
+                          lambda r: [r["relative"], r["conditions"] or none("none recorded"), r["status"], r["source"]])
             elif sid == "appointments":
                 rows = s["appointments"]
                 lay.heading("Upcoming appointments", len(rows))
                 if not rows:
-                    lay.note("No upcoming appointments in the records.")
+                    lay.note(none("No upcoming appointments in the records."))
                     continue
                 # this visit's date in ink, as the others: red (a cell's tuple) is for out of range only (#299)
                 lay.table(sid, [("DATE", 72), ("APPOINTMENT", 170), ("WITH", 130), ("WHERE", None)], rows,
@@ -1479,7 +1550,7 @@ def _render(s, charts):
                 qs, ns, ms = p.get("questions") or [], p.get("notes") or [], p.get("mention") or []
                 lay.heading("Questions and notes", len(qs) + len(ns) + len(ms))
                 if not (qs or ns or ms):
-                    lay.note("No questions or notes written down.")
+                    lay.note(none("No questions or notes written down."))
                 rows = [("q", i, x) for i, x in enumerate(qs)] + [("n", i, x) for i, x in enumerate(ns)] + [("m", i, x) for i, x in enumerate(ms)]
                 for k, (kind, i, r) in enumerate(rows):
                     text = r["text"] if kind != "m" else visitprep.ref_line(r, fmt_date) + (f": {r['text']}" if r.get("text") else "")
@@ -1531,6 +1602,8 @@ def _render(s, charts):
             else:
                 ex = next(x for x in s["extra"] if x["id"] == sid)
                 lay.heading(labels.get(sid, sid), len(ex["rows"]))
+                if unread and not ex["rows"]:
+                    lay.note(unread["none"], 9, INK)
                 for i, r in enumerate(ex["rows"]):
                     text = " · ".join(x for x in (_when(r.get("when")), r.get("title"), r.get("text")) if x)
                     lines = pdfdoc.wrap(text, 9.5, W - 2 * MARGIN - 14)   # whole, as a cell is (#540: cut to one line)
