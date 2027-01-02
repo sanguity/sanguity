@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "server", "tests", "data", "shape_values.tsv.gz")
-LINES = {"b": 6838, "q": 618, "p": 100}   # a change to what the tool writes changes them
+LINES = {"b": 6866, "q": 624, "p": 101}   # a change to what the tool writes changes them
 JSON = '"application/json"'
 BY_HAND = [   # lines every such table has
     ["b", "int", JSON, '"\\"5\\""', "5"],
@@ -20,6 +20,8 @@ BY_HAND = [   # lines every such table has
                                 'got a number with a fractional part"}]}'],
     ["b", "strict int", JSON, '"true"', '!422 {"detail":[{"type":"int_type","loc":["body"],"msg":"Input should be a valid integer"}]}'],
     ["b", "bool", JSON, '"\\"yes\\""', "true"],
+    ["b", "one of 2", JSON, '"\\"one \\""', '!422 {"detail":[{"type":"literal_error","loc":["body"],"msg":"Input should be \'one\' or '
+                                           '\\"it\'s\\""}]}'],
     ["b", "any", JSON, '"[1"', '!422 {"detail":[{"type":"json_invalid","loc":["body",2],"msg":"JSON decode error"}]}'],
     ["b", "exact", JSON, r'"{\"a\":\"\\ud800\"}"', '!400 {"detail":"The text has a character that can\'t be saved."}'],
     ["q", "bool", '"oFF"', "false"],

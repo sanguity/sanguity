@@ -12,7 +12,7 @@ use actions::done::{Kind, Said};
 use actions::{ActionError, Denied};
 use flate2::read::GzDecoder;
 use pycompat::json::{self, Object, Options, Style, Value};
-use records::{LogicError, Refusal};
+use records::{Limit, LogicError, Refusal, Table};
 use server::fail::{Fail, Wrong};
 use server::http::reply::Sent;
 use server::http::req::{M, Query};
@@ -288,9 +288,9 @@ fn a_body_is_json_by_its_content_type() {
 /// A refusal's whole answer, and after how long to ask again
 fn answer(fail: Fail) -> (String, Option<String>) {
     let asked = fail.retry.map(|seconds| seconds.to_string());
-    let kind = match fail.told() {
-        Some(_) => "text/plain; charset=utf-8",
-        None => "application/json",
+    let kind = match fail.detail {
+        Value::Null => "text/plain; charset=utf-8",
+        _ => "application/json",
     };
     let reply = fail.reply();
     let header = |name: &str| {
@@ -394,6 +394,209 @@ fn an_error_of_ours_says_nothing_and_tells_the_log_its_type_and_place() {
     // by `?` the place is the line that asked
     let asked = || -> Result<(), Fail> { Err(StoreError::Constraint)? };
     bare(asked().unwrap_err(), "StoreError::Constraint");
+}
+
+/// A status, whether the caller is given words, and the seconds to wait: all that is said of an error of each kind, with
+/// whether the log is told of it. Each match names every variant, so that a new one has to be given its answer here
+type Answered = (u16, bool, Option<u32>, bool);
+const BARE: Answered = (500, false, None, true);
+
+fn of_the_store(error: &StoreError) -> Answered {
+    match error {
+        StoreError::Busy => (503, true, Some(5), false),
+        StoreError::Full => (507, true, None, true),
+        // SQLITE_IOERR and those that extend it
+        StoreError::Sql { code: 10 | 778 } => (507, true, None, true),
+        StoreError::Refused(_)
+        | StoreError::TookTooLong
+        | StoreError::ReadOnly
+        | StoreError::Damaged
+        | StoreError::Encoding
+        | StoreError::Constraint
+        | StoreError::Io(_)
+        | StoreError::Vault(_)
+        | StoreError::Sql { .. }
+        | StoreError::Body { .. } => BARE,
+    }
+}
+
+fn of_the_logic(error: &LogicError) -> Answered {
+    match error {
+        LogicError::Refused(_) => (400, true, None, false),
+        LogicError::TooMuch(_)
+        | LogicError::Unreadable(_)
+        | LogicError::Taken
+        | LogicError::Clock => BARE,
+    }
+}
+
+fn of_a_password(error: &PasswordError) -> Answered {
+    match error {
+        PasswordError::Busy => (503, true, Some(2), false),
+        PasswordError::Failed(_) => BARE,
+    }
+}
+
+fn of_an_action(error: &ActionError) -> Answered {
+    let status = match error {
+        ActionError::Store(error) => return of_the_store(error),
+        ActionError::Logic(error) => return of_the_logic(error),
+        ActionError::Unreadable => return BARE,
+        ActionError::Denied(denied) => match denied {
+            Denied::SignedOut => 401,
+            Denied::NoProfile => 404,
+            Denied::NeedsRole(_) | Denied::NotAdmin => 403,
+        },
+        ActionError::Said(said) => match said.kind {
+            Kind::Wrong => 400,
+            Kind::Forbidden => 403,
+            Kind::Unprocessable => 422,
+            Kind::Failed => 500,
+            Kind::Gone => 404,
+            Kind::Conflict | Kind::Stale => 409,
+            Kind::TooBig => 413,
+            Kind::NoRoom => 507,
+            Kind::TooMany => 429,
+            Kind::Busy => 503,
+        },
+    };
+    (status, true, None, false)
+}
+
+fn answered(fail: &Fail) -> Answered {
+    let worded = matches!(&fail.detail, Value::Str(words) if !words.is_empty());
+    (fail.status, worded, fail.retry, fail.told().is_some())
+}
+
+#[test]
+fn every_error_has_its_status_its_words_and_its_wait() {
+    let store = [
+        StoreError::Refused(store::error::Refusal::Busy),
+        StoreError::Busy,
+        StoreError::TookTooLong,
+        StoreError::Full,
+        StoreError::ReadOnly,
+        StoreError::Damaged,
+        StoreError::Encoding,
+        StoreError::Constraint,
+        StoreError::Io(ErrorKind::NotFound),
+        StoreError::Io(ErrorKind::StorageFull),
+        StoreError::Io(ErrorKind::QuotaExceeded),
+        StoreError::Vault(VaultError::Damaged),
+        StoreError::Vault(VaultError::Io(ErrorKind::StorageFull)),
+        StoreError::Sql { code: 1 },
+        StoreError::Sql { code: 10 },
+        StoreError::Sql { code: 778 },
+        StoreError::Body {
+            table: "edits",
+            column: "value",
+        },
+    ];
+    let logic = [
+        LogicError::TooMuch(Limit::Pairs),
+        LogicError::TooMuch(Limit::Nesting),
+        LogicError::Unreadable(Table("edits")),
+        LogicError::Refused(Refusal("Words.")),
+        LogicError::Taken,
+        LogicError::Clock,
+    ];
+    let passwords = [
+        PasswordError::Busy,
+        PasswordError::Failed(VaultError::NoRandom),
+    ];
+    let denied = [
+        Denied::SignedOut,
+        Denied::NoProfile,
+        Denied::NeedsRole(Role::Editor),
+        Denied::NotAdmin,
+    ];
+    let said = [
+        Kind::Wrong,
+        Kind::Forbidden,
+        Kind::Unprocessable,
+        Kind::Failed,
+        Kind::Gone,
+        Kind::Conflict,
+        Kind::Stale,
+        Kind::TooBig,
+        Kind::NoRoom,
+        Kind::TooMany,
+        Kind::Busy,
+    ];
+    for error in passwords {
+        let expected = of_a_password(&error);
+        assert_eq!(answered(&error.into()), expected);
+    }
+    for error in &store {
+        assert_eq!(
+            answered(&error.clone().into()),
+            of_the_store(error),
+            "{error:?}"
+        );
+    }
+    for error in &logic {
+        assert_eq!(answered(&(*error).into()), of_the_logic(error), "{error:?}");
+    }
+    for one in denied {
+        assert_eq!(answered(&one.into()), of_an_action(&one.into()), "{one:?}");
+    }
+    // and each again as an action gives it
+    let mut actions = vec![ActionError::Unreadable];
+    actions.extend(denied.map(ActionError::Denied));
+    actions.extend(said.map(|kind| ActionError::Said(Said::new(kind, "Words."))));
+    actions.extend(store.map(ActionError::Store));
+    actions.extend(logic.map(ActionError::Logic));
+    for error in actions {
+        let (expected, shown) = (of_an_action(&error), format!("{error:?}"));
+        assert_eq!(answered(&error.into()), expected, "{shown}");
+    }
+}
+
+#[test]
+fn a_full_or_failing_disk_is_said_and_the_log_is_told() {
+    for (error, kind) in [
+        (StoreError::Full, "StoreError::Full"),
+        (
+            StoreError::Sql { code: 10 },
+            "StoreError::Sql (SQLITE_IOERR)",
+        ),
+        (
+            StoreError::Sql { code: 778 },
+            "StoreError::Sql (SQLITE_IOERR)",
+        ),
+    ] {
+        let fail = Fail::from(ActionError::Store(error));
+        let Some(Value::Object(told)) = fail.told() else {
+            panic!("{kind}: nothing for the log");
+        };
+        assert_eq!(told.get("type"), Some(&Value::Str(kind.to_owned())));
+        let place = told.get("place");
+        assert!(
+            matches!(place, Some(Value::Str(place)) if place.starts_with("server/tests/shape.rs:"))
+        );
+        let (said, _) = answer(fail);
+        assert!(said.starts_with("507 {\"detail\":\"The server") && !said.contains("StoreError"));
+    }
+}
+
+#[test]
+fn a_write_to_the_demo_s_database_is_answered_as_the_demo_answers() {
+    let demo = "403 {\"detail\":\"This is a read-only demo: nothing you change is saved.\",\"code\":\"demo_read_only\"}";
+    for read_only in [
+        || Fail::from(StoreError::ReadOnly),
+        || Fail::from(ActionError::Store(StoreError::ReadOnly)),
+    ] {
+        assert_eq!(answer(read_only()).0, "500 Internal Server Error");
+        let fail = read_only().in_demo();
+        // the log is told still: a route the demo let through wrote
+        assert!(fail.told().is_some());
+        assert_eq!(answer(fail), (demo.to_owned(), None));
+    }
+    // and nothing else is turned
+    let damaged = Fail::from(StoreError::Damaged).in_demo();
+    assert_eq!(answer(damaged).0, "500 Internal Server Error");
+    let gone = Fail::said(404, "No such import.").in_demo();
+    assert_eq!(answer(gone).0, r#"404 {"detail":"No such import."}"#);
 }
 
 #[test]
@@ -1436,6 +1639,39 @@ fn a_path_s_errors_come_first_then_the_query_s_then_the_body_s() {
     assert_eq!(
         asked("PATCH", path, json, b"\xff"),
         Some(NOT_READ.to_owned())
+    );
+}
+
+// each answer is 0.4.2's own, with its setting at 3
+#[test]
+fn an_upload_s_files_are_as_many_as_the_setting_says() {
+    let ask = |body: &str| {
+        let (route, ids) = table::find(M::Post, "/api/profiles/1/documents/add").unwrap();
+        let came = shape::came(Some(b"application/json"), body.as_bytes()).unwrap();
+        let setting = |name| {
+            assert_eq!(name, "UPLOAD_MAX_FILES");
+            3
+        };
+        let held = shape::ask(route, &ids, &sent(&[]), came, &setting);
+        held.err().map(refused)
+    };
+    let files = r#"{"type":"value_error","loc":["body","files"],"msg":"Value error, An upload holds at most 3 files."}"#;
+    assert_eq!(ask(r#"{"upload":1,"files":["a","b","c"]}"#), None);
+    assert_eq!(
+        ask(r#"{"upload":1,"files":["a","b","c","d"]}"#),
+        Some(format!(r#"!422 {{"detail":[{files}]}}"#))
+    );
+    let upload = r#"{"type":"int_parsing","loc":["body","upload"],"msg":"Input should be a valid integer, unable to parse string as an integer"}"#;
+    let one = r#"{"type":"bool_parsing","loc":["body","one"],"msg":"Input should be a valid boolean, unable to interpret input"}"#;
+    assert_eq!(
+        ask(r#"{"upload":"x","files":["a","b","c","d"],"one":"maybe"}"#),
+        Some(format!(r#"!422 {{"detail":[{upload},{files},{one}]}}"#))
+    );
+    // what is wrong with a file is said in its place
+    let short = r#"{"type":"string_too_short","loc":["body","files",3],"msg":"String should have at least 1 character"}"#;
+    assert_eq!(
+        ask(r#"{"upload":1,"files":["a","b","c",""]}"#),
+        Some(format!(r#"!422 {{"detail":[{short}]}}"#))
     );
 }
 
