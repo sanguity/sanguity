@@ -11,7 +11,7 @@ use pycompat::text::{decimal, is_space, lower};
 pub use log::{Logged, MedLog};
 pub(in crate::meds) use matching::Timetable;
 pub use matching::{
-    Counts, Entry, PhoneDose, PhoneMed, ScheduleCounts, counts, matched, phone_doses,
+    Counts, Entry, PhoneDose, PhoneMed, ScheduleCounts, WINDOW, counts, matched, phone_doses,
     schedule_counts, scheduled, told,
 };
 

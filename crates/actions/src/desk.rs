@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use pycompat::json::Value;
 use records::assemble::{Assembled, Mode, assemble};
 use records::kept::{Keep, KeptRecords, Key};
+use records::meds::doses::Dose;
 use records::snapshot::ctx::{Attached, Ctx};
 use records::snapshot::load::{self, Files, LoadError, MOST_BUILT};
 use records::snapshot::rows::{Bodies, Rows};
@@ -515,8 +516,48 @@ impl Desk {
         loaded.ok_or(Unmade::Moved)
     }
 
-    fn key(&self, r: &Read<'_>, p: ProfileId, ctx: &Ctx<'_>) -> Result<Option<Key>, ActionError> {
+    pub(crate) fn key(
+        &self,
+        r: &Read<'_>,
+        p: ProfileId,
+        ctx: &Ctx<'_>,
+    ) -> Result<Option<Key>, ActionError> {
         load::key(r, self.store.keys(), p.0, ctx.today, ctx.zone).map_err(unloaded)
+    }
+
+    /// The profile's rows of `tables` alone, as a load has them
+    pub(crate) fn part(
+        &self,
+        r: &Read<'_>,
+        p: ProfileId,
+        tables: &[&str],
+    ) -> Result<Rows, ActionError> {
+        let _ = (r, p, tables); // weakened: only names them
+        Ok(Rows::default())
+    }
+
+    /// The records a write finds, before it has changed a row: those kept, else put together here, which needs the rows
+    /// read. It asks no role, as [`Desk::within`]
+    pub(crate) fn found(
+        &self,
+        w: &Write<'_>,
+        c: &Call<'_>,
+        p: ProfileId,
+    ) -> Result<Option<Arc<Assembled>>, ActionError> {
+        let _ = (w, c, p); // weakened: only names them
+        Ok(None)
+    }
+
+    /// Whether the profile's records are kept at `key`
+    pub(crate) fn keeps(&self, key: &Key) -> bool {
+        let _ = key; // weakened: only names it
+        false
+    }
+
+    /// After the save of a change to the doses, which alone moved the records from `was` to `now`: what is kept of them
+    /// has `doses` from now on, the rest of it shared
+    pub(crate) fn dosed(&self, was: &Key, now: Key, doses: Vec<Dose>) {
+        let _ = (was, now, doses); // weakened: only names them
     }
 
     fn load(
@@ -596,6 +637,8 @@ const _: () = {
     let _ = (Desk::within, Desk::both_within); // weakened: only names it
     let _ = Desk::helper; // weakened: only names it
     let _ = Desk::limits; // weakened: only names it
+    let _ = (Desk::part, Desk::found); // weakened: only names them
+    let _ = (Desk::keeps, Desk::dosed); // weakened: only names them
 };
 #[cfg(test)]
 #[path = "../tests/unit/desk.rs"]

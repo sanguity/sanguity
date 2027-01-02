@@ -490,6 +490,18 @@ pub fn load_within(
     Ok(Some((key, rows)))
 }
 
+/// The profile's rows of `tables` alone, read as [`load`] reads them and building no more than `most`
+pub fn part(
+    read: &Read<'_>,
+    ring: &Keyring,
+    profile: i64,
+    tables: &[&str],
+    most: usize,
+) -> Result<Rows, LoadError> {
+    let _ = (read, ring, profile, tables, most); // weakened: only names them
+    Ok(Rows::default())
+}
+
 /// A profile's files in the data folder, those its rows name in the folders outside, and what a receiver wrote
 pub struct Files<'a> {
     folder: Folder,
