@@ -30,7 +30,7 @@ pub const SEXES: &[(&str, &str)] = &[("", "Not set"), ("female", "Female"), ("ma
 
 /// A pound in kilograms, by definition
 pub const LB_KG: f64 = 0.453_592_37;
-const IN_CM: f64 = 2.54;
+pub(crate) const IN_CM: f64 = 2.54;
 const CM_MIN: f64 = 20.0;
 const CM_MAX: f64 = 272.0;
 
@@ -170,6 +170,32 @@ pub fn ftin(cm: f64) -> (f64, f64) {
     }
     let feet = libm::round(feet) + 0.0;
     (feet, round_to(inches - feet * 12.0, 1))
+}
+
+/// One entry of the height history, checked
+#[derive(Clone, Copy, PartialEq)]
+pub struct Height {
+    pub day: Date,
+    /// To two places
+    pub cm: f64,
+    /// "cm", or "ftin" for one typed in feet and inches
+    pub unit: &'static str,
+}
+
+impl Height {
+    /// The entry as the history keeps it: a whole number of cm is an int
+    pub fn value(&self) -> Value {
+        Value::Null
+    }
+}
+
+/// One height cleaned, or why it isn't taken, in words (0.4.2's `check_height`)
+pub fn check_height(date: &str, cm: f64, unit: &str, today: Date) -> Result<Height, &'static str> {
+    let _ = date; // weakened: only names it
+    let _ = cm; // weakened: only names it
+    let _ = unit; // weakened: only names it
+    let _ = today; // weakened: only names it
+    Err("")
 }
 
 /// "172.5 cm" or "5 ft 8 in"

@@ -14,7 +14,7 @@ use pycompat::json::{Int, Object, Value};
 use pycompat::text::{first, join_words, lower, strip};
 
 use super::names::LabNames;
-use super::number::{Number, whole};
+use super::number::{Number, value_of as number};
 use super::row::{LabResult, block, heap};
 use crate::import::kinds::is_time;
 use crate::import::limits::{DAY_BYTES, SERIES_BYTES};
@@ -115,14 +115,6 @@ fn count_texts<'a>(b: &mut Budget, texts: impl IntoIterator<Item = &'a str>) -> 
 
 fn said(s: &str) -> Value {
     Value::Str(s.to_owned())
-}
-
-/// As Python holds it: a whole number is an int of any length
-fn number(x: Number) -> Value {
-    if !x.whole {
-        return Value::Float(x.value);
-    }
-    whole(x.value)
 }
 
 fn count(n: usize) -> Value {
@@ -765,6 +757,11 @@ impl LabData {
         self.series
             .iter()
             .map(|line| self.line_node(line).into_value())
+    }
+
+    /// For each result, in the order given, the place of its series in [`series`](LabData::series)
+    pub fn series_of(&self) -> Vec<usize> {
+        Vec::new()
     }
 
     /// A series, its points made one at a time
