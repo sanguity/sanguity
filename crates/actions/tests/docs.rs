@@ -13,6 +13,7 @@ use pycompat::json::{Object, Options, Style, Value};
 use pycompat::zone::Zone;
 use records::Edition;
 use records::docs::change;
+use records::docs::list::Doc;
 use records::snapshot::ctx::{Attached, FileRef};
 use store::raw::{self, Cell, Change};
 use store::rows::entries::doc_catalog;
@@ -27,7 +28,7 @@ use common::Made;
 
 use common::desk::{open, scratch, server};
 
-use common::rows::{lines, member, profile, read, user, write};
+use common::rows::{lines, member, profile, read, session, user, write};
 
 const CHANGES: &str = include_str!("data/documents_changes.tsv");
 
@@ -345,6 +346,40 @@ fn an_entry_is_changed_and_undone_as_0_4_2_does() -> Made<()> {
     Ok(())
 }
 
+#[test]
+fn files_in_a_zip_are_named_as_0_4_2_names_them() -> Made<()> {
+    let word = |value: Option<&Value>| match value {
+        Some(Value::Str(said)) => Some(Box::from(said.as_str())),
+        _ => None,
+    };
+    for (asked, said) in table("names")? {
+        let mut docs = Vec::new();
+        for one in &asked {
+            let Value::Array(one) = one else {
+                return Err("a document".into());
+            };
+            let doc = Doc {
+                events: Vec::new(),
+                title: word(one.first()),
+                t: word(one.get(1)),
+                kind: "other",
+            };
+            docs.push((doc, word(one.get(2)).unwrap_or_default()));
+        }
+        let names = catalogue::zip_names(docs.iter().map(|(doc, ext)| (Some(doc), &**ext)));
+        let ours = Value::Array(names.into_iter().map(Value::Str).collect());
+        assert_eq!(
+            written(&ours),
+            written(&said),
+            "{}",
+            written(&Value::Array(asked))
+        );
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------ a download of several
+
 /// A document whose file is in the profile's own folder
 fn stored(s: &Shelf, doc: &str, name: &str, ext: &str, bytes: &[u8]) -> Made<()> {
     let folder = s
@@ -363,12 +398,243 @@ fn stored(s: &Shelf, doc: &str, name: &str, ext: &str, bytes: &[u8]) -> Made<()>
     })
 }
 
+fn beside(s: &Shelf, doc: &str, name: &str) -> Made<()> {
+    let folder = s
+        .desk
+        .store()
+        .folder()
+        .profile(s.p.0)
+        .join("records")
+        .join(doc);
+    let path = folder.join(name);
+    store::files::make_folders(path.parent().ok_or("a folder")?)?;
+    Ok(store::files::write_sealed(
+        &path,
+        s.desk.store().keys(),
+        b"made up",
+    )?)
+}
+
 fn letter<'a>(title: &'a str, doc: &'a str) -> Record<'a> {
     Record {
         kind: "letter",
         title,
         doc: Some(doc),
     }
+}
+
+#[test]
+fn an_html_record_s_pictures_and_styles_are_those_0_4_2_takes() -> Made<()> {
+    let s = shelf(server("docs-parts")?)?;
+    let asked = table("parts")?;
+    let pages: Vec<String> = (0..asked.len()).map(|n| format!("page{n}")).collect();
+    let records: Vec<Record<'_>> = pages.iter().map(|page| letter("Page", page)).collect();
+    s.records(&records)?;
+    for ((asked, _), page) in asked.iter().zip(&pages) {
+        let (Some(Value::Str(html)), Some(Value::Array(here))) = (asked.first(), asked.get(1))
+        else {
+            return Err("a page and its files".into());
+        };
+        // the folder has the name 0.4.2 was asked with: a link may lead out of it and back
+        stored(&s, page, "records/page.html", "html", html.as_bytes())?;
+        for name in here {
+            beside(
+                &s,
+                page,
+                &format!("records/{}", pycompat::json::py_str(name)),
+            )?;
+        }
+    }
+    for ((asked, said), page) in asked.iter().zip(&pages) {
+        let docs = [DocId(page.clone())];
+        let zip = catalogue::zip(&s.desk, &s.editor(), s.p, &docs)?.value;
+        let Value::Array(parts) = said else {
+            return Err("a list".into());
+        };
+        let mut expected: Vec<String> = parts
+            .iter()
+            .map(|part| format!("2026-10-01 Page/{}", pycompat::json::py_str(part)))
+            .collect();
+        expected.insert(
+            0,
+            match parts.is_empty() {
+                true => "2026-10-01 Page.html".to_owned(),
+                false => "2026-10-01 Page/2026-10-01 Page.html".to_owned(),
+            },
+        );
+        let ours: Vec<&String> = zip.files.iter().map(|file| &file.name).collect();
+        assert_eq!(
+            ours,
+            expected.iter().collect::<Vec<_>>(),
+            "{}",
+            written(&Value::Array(asked.clone()))
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_zip_s_files_are_named_checked_and_logged_once_a_session() -> Made<()> {
+    let s = shelf(server("docs-zip")?)?;
+    s.records(&[
+        letter("Same", "a"),
+        letter("same", "b"),
+        letter("Page", "c"),
+        letter("Gone", "d"),
+    ])?;
+    stored(&s, "a", "a.pdf", "pdf", b"made up")?;
+    stored(&s, "b", "b.pdf", "pdf", b"made up")?;
+    stored(
+        &s,
+        "c",
+        "c.html",
+        "html",
+        b"<img src='a.png'><link href=\"s.css\">",
+    )?;
+    beside(&s, "c", "a.png")?;
+    beside(&s, "c", "s.css")?;
+    let sid = session(&s.desk, s.viewer)?;
+    let mut call = s.by(s.viewer);
+    call.by = By::Person {
+        user: s.viewer,
+        name: "kim",
+        session: Some(sid),
+        ip: None,
+    };
+    let docs = ["a", "b", "a", "c"].map(|doc| DocId(doc.to_owned()));
+    let zip = catalogue::zip(&s.desk, &call, s.p, &docs)?.value;
+    assert_eq!(zip.name, "Documents 2026-11-15.zip");
+    let files: Vec<(&str, bool)> = zip
+        .files
+        .iter()
+        .map(|file| (file.name.as_str(), file.deflate))
+        .collect();
+    assert_eq!(
+        files,
+        [
+            ("2026-10-01 Same.pdf", false),
+            ("2026-10-01 same (2).pdf", false),
+            ("2026-10-01 Page/2026-10-01 Page.html", true),
+            ("2026-10-01 Page/a.png", false),
+            ("2026-10-01 Page/s.css", true),
+        ]
+    );
+    catalogue::zip(&s.desk, &call, s.p, &docs)?;
+    let logged = lines(&s.desk, Some(s.p))?;
+    let logged: Vec<String> = logged
+        .iter()
+        .map(|line| {
+            format!(
+                "{} {}",
+                line.action.as_str(),
+                written(&Value::Object(line.detail.clone()))
+            )
+        })
+        .collect();
+    assert_eq!(
+        logged,
+        [
+            r#"document {"title":"Page"}"#,
+            r#"document {"title":"same"}"#,
+            r#"document {"title":"Same"}"#
+        ]
+    );
+    // one that can't be had names nothing, and nothing is logged
+    let before = s.stored()?;
+    let asked = |docs: &[&str]| {
+        let docs: Vec<DocId> = docs.iter().map(|doc| DocId((*doc).to_owned())).collect();
+        catalogue::zip(&s.desk, &call, s.p, &docs).map(|_| ())
+    };
+    let none = "There's no such document in this profile's records.";
+    assert_eq!(words(asked(&["a", "x"]))?, (Kind::Gone, none.to_owned()));
+    assert_eq!(words(asked(&[]))?, (Kind::Gone, none.to_owned()));
+    assert_eq!(
+        words(asked(&["a", "d"]))?,
+        (Kind::Gone, "Document not found.".to_owned())
+    );
+    let many: Vec<String> = (0..201).map(|n| format!("x{n}")).collect();
+    let many: Vec<&str> = many.iter().map(String::as_str).collect();
+    let most = "Choose at most 200 documents to download at once.";
+    assert_eq!(words(asked(&many))?, wrong(most));
+    assert_eq!(words(asked(many.get(..200).ok_or("200")?))?.0, Kind::Gone);
+    assert_eq!(s.stored()?, before);
+    Ok(())
+}
+
+#[test]
+fn a_zip_s_folders_have_names_of_their_own_and_a_record_may_have_no_title() -> Made<()> {
+    let s = shelf(server("docs-zip-folders")?)?;
+    s.records(&[letter("Page", "a"), letter("PAGE", "b")])?;
+    for (doc, name, ext) in [("a", "a.html", "html"), ("b", "b.htm", "htm")] {
+        stored(&s, doc, name, ext, b"<img src='a.png'>")?;
+        beside(&s, doc, "a.png")?;
+    }
+    let untitled = Kept(json(
+        r#"{"k":"letter","t":"2026-10-01","key":"made:none"}"#,
+    )?);
+    let detail = Kept(json(r#"{"type":"file","url":"/documents/c"}"#)?);
+    write(&s.desk, |w| {
+        let new = events::New {
+            id: None,
+            import_id: s.import,
+            body: &untitled,
+            detail: Some(&detail),
+            cost: None,
+            cost_seq: None,
+            key_hash: None,
+        };
+        events::insert(w, s.p, &new)?;
+        w.bump(s.p).map(|_| ())
+    })?;
+    stored(&s, "c", "scan.pdf", "pdf", b"made up")?;
+    let docs = ["a", "b", "c"].map(|doc| DocId(doc.to_owned()));
+    let zip = catalogue::zip(&s.desk, &s.editor(), s.p, &docs)?.value;
+    let files: Vec<&str> = zip.files.iter().map(|file| file.name.as_str()).collect();
+    assert_eq!(
+        files,
+        [
+            "2026-10-01 Page/2026-10-01 Page.html",
+            "2026-10-01 Page/a.png",
+            "2026-10-01 PAGE (2)/2026-10-01 PAGE.htm",
+            "2026-10-01 PAGE (2)/a.png",
+            "2026-10-01 Document.pdf",
+        ]
+    );
+    let logged = lines(&s.desk, Some(s.p))?;
+    let last = logged.first().map(|line| line.detail.clone());
+    assert_eq!(
+        last.map(|last| written(&Value::Object(last))).as_deref(),
+        Some(r#"{"name":"scan.pdf"}"#)
+    );
+    Ok(())
+}
+
+#[test]
+fn a_zip_holds_at_most_2000_files() -> Made<()> {
+    let s = shelf(server("docs-zip-most")?)?;
+    s.records(&[letter("Page", "a"), letter("More", "b")])?;
+    let html = |n: usize| {
+        (0..n)
+            .map(|n| format!("<img src='{n}.png'>"))
+            .collect::<String>()
+    };
+    stored(&s, "a", "a.html", "html", html(1999).as_bytes())?;
+    stored(&s, "b", "b.pdf", "pdf", b"made up")?;
+    for n in 0..1999 {
+        let folder = s.desk.store().folder().profile(s.p.0).join("records/a");
+        fs::write(folder.join(format!("{n}.png")), b"")?;
+    }
+    let (a, b) = (DocId("a".to_owned()), DocId("b".to_owned()));
+    let all = catalogue::zip(&s.desk, &s.editor(), s.p, std::slice::from_ref(&a))?;
+    assert_eq!(all.value.files.len(), 2000);
+    let past = catalogue::zip(&s.desk, &s.editor(), s.p, &[a, b]).map(|_| ());
+    assert_eq!(
+        words(past)?,
+        wrong(
+            "These documents hold more than 2000 files with their pictures and styles. Choose fewer to download at once."
+        )
+    );
+    Ok(())
 }
 
 // ------------------------------------------------------------ many at once, and undone
