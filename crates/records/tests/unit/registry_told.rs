@@ -39,7 +39,12 @@ fn full() -> Ask {
     a.hints = vec!["a".to_owned()];
     a.money_out = Some(MoneyOut::new(Value::Bool(true)));
     a.account_key = Some(AccountKey::new("k".to_owned()));
-    a.scan = Scan::rebuild(&Value::Object(Default::default()));
+    let mut words = json::Object::new();
+    words.insert(
+        json::Key::from("pages".to_owned()),
+        Value::Array(Vec::new()),
+    );
+    a.scan = Scan::words(&Value::Object(words));
     a.named = vec![("date".to_owned(), Column::At(0))];
     a
 }

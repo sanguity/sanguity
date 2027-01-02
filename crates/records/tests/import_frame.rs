@@ -174,7 +174,7 @@ fn the_command_takes_every_new_field() {
         r#"{"importer": "payments-csv", "files": [], "call": "parse", "edition": "phone",
             "now": "2026-03-01T08:30:00+01:00", "cycle": true, "choose": {"all": false},
             "hints": ["Maple Pharmacy"], "money_out": "negative", "account_key": "abab",
-            "scan": {"rows": []}, "mapping": {"payee": "Shop", "amount": 2}, "org": "Maple Grove",
+            "scan": {"pages": []}, "mapping": {"payee": "Shop", "amount": 2}, "org": "Maple Grove",
             "tag": "maple"}"#,
     );
     assert_eq!(
@@ -192,7 +192,7 @@ fn the_command_takes_every_new_field() {
         ask.account_key.as_ref().map(AccountKey::as_str),
         Some("abab")
     );
-    assert!(ask.scan.map(|s| s.value().clone()) == Some(value(r#"{"rows": []}"#)));
+    assert!(ask.scan.map(|s| s.value().clone()) == Some(value(r#"{"pages": []}"#)));
     assert!(
         ask.named
             == [
@@ -227,7 +227,7 @@ fn debug_never_shows_the_file() {
         name: k(),
         born: k(),
     };
-    let scan = Scan::rebuild(&value(r#"{"rows": ["Kalium"]}"#)).unwrap();
+    let scan = Scan::words(&value(r#"{"pages": [{"lines": ["Kalium"]}]}"#)).unwrap();
     let read = Read {
         warnings: vec![Warning::LeftOut {
             text: k(),

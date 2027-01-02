@@ -1911,6 +1911,53 @@ mod process {
         }
     }
 
+    /// What the reader says was read of a scan is held to its shape again, and is there when its importer reads one
+    #[test]
+    fn a_scans_rows_are_checked_again() {
+        let _one = alone();
+        let folder = Folder::new("rows");
+        let mut job = job(Edition::Server, &["labs.csv"]);
+        let Value::Object(mut whole) = honest(&job) else {
+            panic!("no object");
+        };
+        job.ask.scan = Scan::words(&parsed(r#"{"pages": []}"#));
+        let empty = r#"{"events":[],"details":{},"labs":[],"costs":[]}"#;
+        whole.insert(Key::from("data".to_owned()), parsed(empty));
+        whole.insert(Key::from("dates".to_owned()), Value::Null);
+        let importer = Value::Str("scan-labs".to_owned());
+        whole.insert(Key::from("importer".to_owned()), importer);
+        let report = r#""report":{"layout":"quest","provider":"","specimen":""}"#;
+        let listed = |more: &str| format!(r#"{{"rows":[],"unread":[],{report}{more}}}"#);
+        let cases = [
+            ("rows and lines", Some(listed("")), true),
+            ("one key more", Some(listed(r#","more":1"#)), false),
+            (
+                "a row that is none",
+                Some(format!(
+                    r#"{{"rows":[{{"value":1}}],"unread":[],{report}}}"#
+                )),
+                false,
+            ),
+            (
+                "the words of pages",
+                Some(r#"{"pages":[]}"#.to_owned()),
+                false,
+            ),
+            ("an empty object", Some("{}".to_owned()), false),
+            ("nothing", None, false),
+        ];
+        for (at, (what, scan, taken)) in cases.into_iter().enumerate() {
+            let mut whole = whole.clone();
+            if let Some(scan) = scan {
+                whole.insert(Key::from("scan".to_owned()), parsed(&scan));
+            }
+            let text = written(&Value::Object(whole));
+            let said = answering_as(Some("scan-labs"), &text);
+            let got = told(&folder, at, &said, &job, &WallLimits::default());
+            assert_eq!(got.is_ok(), taken, "{what}: {got:?}");
+        }
+    }
+
     #[test]
     fn a_phones_lists_are_bounded() {
         let _one = alone();
@@ -2003,7 +2050,7 @@ mod process {
         let folder = Folder::new("scanned");
         let plain = job(Edition::Phone, &["labs.csv"]);
         let mut scanned = plain.clone();
-        scanned.ask.scan = Scan::rebuild(&Value::Object(Object::new()));
+        scanned.ask.scan = Scan::words(&parsed(r#"{"pages": []}"#));
         assert!(scanned.ask.scan.is_some());
         let problems = |name: &str| format!(r#"{{"importer":"{name}","problems":["x"]}}"#);
         let limits = WallLimits::default();
