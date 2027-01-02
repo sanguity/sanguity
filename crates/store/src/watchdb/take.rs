@@ -57,7 +57,7 @@ fn cycle_kind(word: &str) -> Option<&'static str> {
 
 /// A stored number as the receiver's `number` reads it: an older version kept some as the words a phone sent. None for
 /// what isn't a finite number
-fn number(value: ValueRef<'_>) -> Option<f64> {
+pub(super) fn number(value: ValueRef<'_>) -> Option<f64> {
     let value = match value {
         ValueRef::Integer(whole) => whole as f64,
         ValueRef::Real(real) => real,
