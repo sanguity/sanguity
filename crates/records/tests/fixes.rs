@@ -15,8 +15,8 @@ use common::recorded::{World, case, cases, is_summarised, parsed, rows, world};
 use edits::{field, int, list, object, scene, style, text};
 use pycompat::json::Value;
 use records::fixes::apply::shift::{day_shift, result_shift, shifted, valid_day};
-use records::fixes::apply::{WORK_MOST, apply};
-use records::snapshot::records::Records;
+use records::fixes::apply::{WORK_MOST, apply, in_glances};
+use records::snapshot::records::{Event, Records};
 use records::snapshot::unread::Unread;
 use records::{Limit, LogicError};
 
@@ -232,12 +232,59 @@ fn shared(events: usize, corrections: usize) -> Result<Value, String> {
 #[test]
 fn work_past_the_limit_is_an_error() {
     let most = usize::try_from(WORK_MOST).unwrap();
-    // each correction looks at each event and lists it
-    assert!(edits::run(&shared(1000, most / 2000).unwrap(), &mut a_world().unwrap()).is_ok());
-    let scene = scene(&shared(1000, most / 2000 + 1).unwrap());
-    let mut records = scene.records;
-    let got = apply(&mut records, &scene.rows, None, &a_world().unwrap().ctx());
-    assert_eq!(got.err(), Some(LogicError::TooMuch(Limit::Corrections)));
+    // each correction looks at each event, and none holds what it is of
+    let looked = |corrections| {
+        let event = r#"{"id": 1, "k": "visit", "t": "2026-03-08", "key": "k"}"#;
+        let rename = r#"["k", "rename", null, {"title": "x", "holds": ["test:none"]}]"#;
+        made(
+            &format!("[{}]", vec![event; 10_000].join(",")),
+            "{}",
+            &format!("[{}]", vec![rename; corrections].join(",")),
+            "UTC",
+        )
+    };
+    assert_eq!(applied(&looked(most / 10_000)).1, None);
+    assert_eq!(applied(&looked(most / 10_000 + 1)).1, TOO_MUCH);
+}
+
+/// Each event a correction finds is listed, which is ten glances beside the one that finds it
+#[test]
+fn what_corrections_find_past_the_limit_is_an_error() {
+    let each = 1000 * (1 + usize::try_from(in_glances(1)).unwrap());
+    let most = usize::try_from(WORK_MOST).unwrap() / each;
+    assert_eq!(applied(&shared(1000, most)).1, None);
+    assert_eq!(applied(&shared(1000, most + 1)).1, TOO_MUCH);
+}
+
+/// As many lab events of one key as a day's corrections are for, each with its own by the results it holds
+#[test]
+fn a_day_s_lab_events_each_have_their_own_correction() {
+    let n = 1100;
+    let named = |id: usize| (0..20).map(move |row| format!("Test {id} {row}"));
+    let events = (1..=n)
+        .map(|id| format!(r#"{{"id": {id}, "k": "labitem", "t": "2026-03-08", "key": "k"}}"#));
+    let rows = (1..=n).map(|id| {
+        let rows = named(id).map(|name| format!(r#"["{name}", "1"]"#));
+        format!(
+            r#""{id}": {{"rows": [{}]}}"#,
+            rows.collect::<Vec<_>>().join(",")
+        )
+    });
+    let corrections = (1..=n).map(|id| {
+        let held = named(id).map(|name| format!(r#""test:{}""#, name.to_ascii_lowercase()));
+        let held = held.collect::<Vec<_>>().join(",");
+        format!(r#"["k", "rename", null, {{"title": "{id}", "holds": [{held}]}}]"#)
+    });
+    let all = made(
+        &format!("[{}]", events.collect::<Vec<_>>().join(",")),
+        &format!("{{{}}}", rows.collect::<Vec<_>>().join(",")),
+        &format!("[{}]", corrections.collect::<Vec<_>>().join(",")),
+        "UTC",
+    );
+    let (records, error) = applied(&all);
+    assert_eq!(error, None);
+    let own = |event: &Event| event.title.as_deref() == Some(&*event.id.to_string());
+    assert!(records.events.iter().all(own));
 }
 
 // ---------------------------------------------------------------- days

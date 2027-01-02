@@ -5,6 +5,7 @@ mod common;
 use std::path::Path;
 
 use actions::desk::Desk;
+use actions::fixes;
 use actions::meds::{follow, list};
 use actions::{ActionError, By, Call, Done, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
@@ -391,7 +392,9 @@ impl Case {
             }
             "merge" => {
                 let other = whole(field(step, "other"));
-                answer(list::merge(d, &c, P, number("event"), other), corrected)
+                answer(fixes::merge(d, &c, P, number("event"), other), |id| {
+                    [("id", int(id))].into()
+                })
             }
             "separate" => answer(list::separate(d, &c, P, number("id")), |n| {
                 let n = i64::try_from(n).unwrap_or_default();
@@ -1013,7 +1016,7 @@ fn a_phone_corrects_the_records_its_own_way() -> Made<()> {
     let c = w.call()?;
     list::stop(&w.desk, &c, P, &on("2026-11-10", "", None))?;
     assert_eq!(w.med("fictionol")?.stop.as_deref(), Some("2026-11-10"));
-    let merged = refusal(list::merge(&w.desk, &c, P, 1, Some(2)))?;
+    let merged = refusal(fixes::merge(&w.desk, &c, P, 1, Some(2)))?;
     assert_eq!(merged, (Kind::Gone, "Not found.".to_owned()));
     let renamed = refusal(list::rename(&w.desk, &c, P, 1, "Renamedol", &[]))?;
     assert_eq!(renamed.0, Kind::Busy);
@@ -1068,8 +1071,13 @@ fn only_a_medication_s_renames_and_merges_are_taken_back() -> Made<()> {
         "There's no such event in this profile's records.".to_owned(),
     );
     assert_eq!(refusal(list::rename(&w.desk, &c, P, 9, "x", &[]))?, none);
-    assert_eq!(refusal(list::merge(&w.desk, &c, P, 9, Some(1)))?, none);
-    list::merge(&w.desk, &c, P, 1, Some(9))?;
+    // a merge is of any two records: one with a medication folded in is no medication's, and isn't taken back here
+    let merged = fixes::merge(&w.desk, &c, P, 9, Some(1))?.value;
+    let apart = refusal(list::separate(&w.desk, &c, P, merged))?;
+    assert_eq!(apart, (Kind::Gone, "No such edit.".to_owned()));
+    fixes::undo(&w.desk, &c, P, merged)?;
+    let merged = fixes::merge(&w.desk, &c, P, 1, Some(9))?.value;
+    assert_eq!(list::separate(&w.desk, &c, P, merged)?.value, 1);
     Ok(())
 }
 
@@ -1370,7 +1378,7 @@ const ACTS: &[Act] = &[
     ("rename", |d, c| {
         list::rename(d, c, P, 1, "Renamedol", &[]).map(drop)
     }),
-    ("merge", |d, c| list::merge(d, c, P, 1, Some(2)).map(drop)),
+    ("merge", |d, c| fixes::merge(d, c, P, 1, Some(2)).map(drop)),
     ("separate", |d, c| list::separate(d, c, P, 1).map(drop)),
 ];
 
@@ -1884,7 +1892,7 @@ fn nothing_is_said_to_be_missing_where_a_record_can_t_be_read() -> Made<()> {
     unread(&w, "change", || {
         list::change_listed(&w.desk, &c, P, "fictionol", &fields, None, Some(""))
     })?;
-    unread(&w, "merge", || list::merge(&w.desk, &c, P, 1, Some(1)))?;
+    unread(&w, "merge", || fixes::merge(&w.desk, &c, P, 1, Some(1)))?;
     // one of the person's own is asked of the entries alone
     let own = on("2026-11-15", "", None);
     let own = list::Stop {
@@ -2095,21 +2103,21 @@ fn a_record_folded_in_already_is_merged_by_the_file_it_holds() -> Made<()> {
     // 2 is a copy of 1's file, and 3 another of it
     let w = filed("meds-folded-same", &[Some("a"), Some("a"), Some("a")])?;
     let c = w.call()?;
-    list::merge(&w.desk, &c, P, 3, Some(2))?;
-    list::merge(&w.desk, &c, P, 1, Some(2))?;
+    fixes::merge(&w.desk, &c, P, 3, Some(2))?;
+    fixes::merge(&w.desk, &c, P, 1, Some(2))?;
     // 2 holds another file than 1
     let w = filed("meds-folded-other", &[Some("a"), Some("b"), Some("b")])?;
     let c = w.call()?;
-    list::merge(&w.desk, &c, P, 3, Some(2))?;
+    fixes::merge(&w.desk, &c, P, 3, Some(2))?;
     assert_eq!(
-        refusal(list::merge(&w.desk, &c, P, 1, Some(2)))?.1,
+        refusal(fixes::merge(&w.desk, &c, P, 1, Some(2)))?.1,
         "Each of these records holds a document, and a record can hold only one, so they weren't merged. To keep them together, open the document and use Link a record."
     );
     Ok(())
 }
 
 #[test]
-fn files_that_can_t_be_compared_are_not_called_two() -> Made<()> {
+fn files_that_can_t_be_compared_are_not_merged() -> Made<()> {
     for (test, hashes) in [
         ("meds-unhashed-first", [None, Some("a")]),
         ("meds-unhashed-second", [Some("a"), None]),
@@ -2117,8 +2125,8 @@ fn files_that_can_t_be_compared_are_not_called_two() -> Made<()> {
     ] {
         let w = filed(test, &hashes)?;
         assert_eq!(
-            refusal(list::merge(&w.desk, &w.call()?, P, 1, Some(2)))?.1,
-            "These records' documents couldn't be compared, so they weren't merged. To keep them together, open the document and use Link a record.",
+            refusal(fixes::merge(&w.desk, &w.call()?, P, 1, Some(2)))?.1,
+            "Each of these records holds a document, and a record can hold only one, so they weren't merged. To keep them together, open the document and use Link a record.",
             "{test}"
         );
     }
@@ -2228,8 +2236,8 @@ fn a_rename_is_refused_where_a_record_is_no_object() -> Made<()> {
 fn a_merge_that_can_t_be_read_leaves_its_medication_to_be_stopped() -> Made<()> {
     let w = two_listings("meds-merge-unread", "Otherol 10 mg", ["Active"; 2])?;
     let c = w.call()?;
-    let merged = list::merge(&w.desk, &c, P, 1, Some(2))?;
-    damage_column(&w, "edits", "value", merged.value.id)?;
+    let merged = fixes::merge(&w.desk, &c, P, 1, Some(2))?;
+    damage_column(&w, "edits", "value", merged.value)?;
     list::stop(&w.desk, &c, P, &on("2026-11-15", "", None))?;
     Ok(())
 }

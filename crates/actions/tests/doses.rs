@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
 use std::thread;
 
+use actions::fixes;
 use actions::meds::doses::{self, SEEN_MOST, Sent};
 use actions::meds::list;
 use actions::settings::{self, Was, Whose};
@@ -955,9 +956,9 @@ fn a_merge_that_can_t_be_read_stops_a_dose_being_logged_or_changed() -> Made<()>
     let h = house("doses-merge-unread", Edition::Server)?;
     h.imported()?;
     let call = h.by(h.sam)?;
-    let merged = list::merge(&h.desk, &h.by(h.robin)?, h.p, 1, Some(2))?;
+    let merged = fixes::merge(&h.desk, &h.by(h.robin)?, h.p, 1, Some(2))?;
     let id = h.dose_of(RECORDED, "2026-11-15T06:00")?;
-    h.garble("edits", "value", merged.value.id)?;
+    h.garble("edits", "value", merged.value)?;
     let sent = of("madeupine", seeing("2026-11-15T06:10", &[]));
     unread(&h, || doses::log(&h.desk, &call, h.p, &sent))?;
     let later = of(RECORDED, dose("2026-11-15T06:30"));

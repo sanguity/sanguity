@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use pycompat::date::{Date, DateTime, Offset};
-use pycompat::json::{Object, Value};
+use pycompat::json::{self, Object, Value};
 use pycompat::zone::Zone;
 use records::Edition;
 use store::error::StoreError;
@@ -12,6 +12,7 @@ use store::tx::Read;
 
 use super::held::{A_TEXT, Holding};
 use super::put::Same;
+use super::results::{day_value, put_day};
 use super::{Alike, date, hide, kind, listing, merge, undo};
 use crate::call::{By, Call};
 use crate::common::{Made, desk, held, rows};
@@ -142,6 +143,45 @@ fn what_is_held_has_a_most() -> Made<()> {
         assert_eq!(of(most)??.len(), 2);
         assert!(too_big(of(most - 1)?), "{id}");
     }
+    Ok(())
+}
+
+/// Results moved at once share a word, by which one undo takes them all back
+#[test]
+fn results_moved_at_once_are_undone_at_once() -> Made<()> {
+    let d = profile("fixes-day-batch", &[(1, "visit", "null")])?;
+    let zone = Zone::utc();
+    let c = call(&zone)?;
+    let was = || Object::from([("t", Value::Str("2026-03-05".to_owned()))]);
+    let alone = day_value("2026-03-06", (1, 0), was(), None);
+    let both = day_value("2026-03-06", (1, -60), was(), Some("b"));
+    let style = json::Style {
+        ascii: false,
+        sort_keys: false,
+        compact: false,
+    };
+    let text = |value: &Object| json::write(&Value::Object(value.clone()), style);
+    assert_eq!(
+        [text(&alone), text(&both)],
+        [
+            r#"{"day": "2026-03-06", "days": 1, "was": {"t": "2026-03-05"}}"#,
+            r#"{"day": "2026-03-06", "days": 1, "mins": -60, "was": {"t": "2026-03-05"}, "batch": "b"}"#
+        ]
+    );
+    let all = [("one", alone), ("two", both.clone()), ("three", both)];
+    let mut ids = Vec::new();
+    for (key, value) in all {
+        let made = d.store().write(
+            |_| Ok::<_, ActionError>(()),
+            |w| put_day(&d, w, &c, P, key, value),
+        )?;
+        ids.push(made.value.ok_or("a correction")?);
+    }
+    let [one, two, _] = *ids else {
+        return Err("three".into());
+    };
+    assert_eq!(undo(&d, &c, P, two)?.value, 2);
+    assert_eq!(undo(&d, &c, P, one)?.value, 1);
     Ok(())
 }
 

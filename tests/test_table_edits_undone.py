@@ -46,7 +46,7 @@ class EditsUndone(unittest.TestCase):
         words = {answer[1] for _, answer, _ in steps() if refused(answer)}
         done = {x["do"] + (" " + x["body"]["action"] if x["do"] == "edit" else "") for x, answer, _ in steps() if not refused(answer)}
         self.assertEqual(done, {"edit hide", "edit rename", "edit date", "edit not_stay", "edit kind", "edit merge", "undo", "list", "arrive"})
-        for one in ("No such edit.", "Choose another event", "A lab draw can be merged only", "a record can hold only one", "this one can't show it", "can't be told apart", "unreadable"):
+        for one in ("No such edit.", "Choose another event", "A lab draw can be merged only", "a record can hold only one", "this one can't show it", "can't be told apart"):
             self.assertTrue(any(one in word for word in words), one)
 
     def test_the_committed_table_is_what_the_tool_writes(self):

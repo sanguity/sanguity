@@ -250,7 +250,7 @@ pub fn result_day(body: &Object) -> ResultDay<'_> {
     }
 }
 
-fn correct(at: &mut At<'_>) -> Result<Reply, ActionError> {
+pub fn correct(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let body = match at.bytes() {
         // one sent as bytes, which says the same
         Ok(bytes) => std::str::from_utf8(&bytes).map(parsed),
@@ -282,7 +282,7 @@ fn move_result(at: &mut At<'_>) -> Result<Reply, ActionError> {
     with_records(at, 201, &done, Object::from([("id", id)]))
 }
 
-fn take_back(at: &mut At<'_>) -> Result<Reply, ActionError> {
+pub fn take_back(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let done = fixes::undo(at.desk, &at.call, at.profile, id_of(at)?)?;
     let mut answer = ok();
     answer.insert("n", int(i64::try_from(done.value).map_err(|_| failed())?));

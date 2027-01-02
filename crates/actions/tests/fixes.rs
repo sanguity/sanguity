@@ -11,9 +11,9 @@ use actions::{ActionError, By, Call, Denied, Desk, Done, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{Int, Object, Value};
 use pycompat::zone::Zone;
-use records::Edition;
+use records::{Edition, Limit, LogicError};
 use store::raw::{self, Cell, Change};
-use store::rows::people::Role;
+use store::rows::people::{Role, memberships, role_of};
 use store::rows::{ProfileId, UserId};
 use store::tx::Read;
 use vault::password::Pepper;
@@ -84,13 +84,17 @@ struct World {
 /// The tables whose rows a correction changes, and the rest of what a step is held to
 const TABLES: [&str; 3] = ["edits", "documents", "activity"];
 
+fn pepper() -> Pepper {
+    Pepper::from_bytes(std::array::from_fn(|i| {
+        u8::try_from(i).unwrap_or(0).wrapping_add(32)
+    }))
+}
+
 /// Made-up accounts and a profile, and the rows of `tables`
 fn world(test: &str, edition: Edition, tables: &Object) -> Made<World> {
     let mut parts = parts(test, edition)?;
     // the recorder's, which the tables' hashes are made with
-    parts.pepper = Pepper::from_bytes(std::array::from_fn(|i| {
-        u8::try_from(i).unwrap_or(0).wrapping_add(32)
-    }));
+    parts.pepper = pepper();
     let desk = Desk::new(parts);
     let fixed = json(
         r#"{"users": [{"id": 2, "username": "editor", "pw_hash": "made-up", "created": 1794000000},
@@ -304,6 +308,11 @@ fn unreadable<T>(done: Result<T, ActionError>) -> bool {
     matches!(done, Err(ActionError::Unreadable))
 }
 
+fn too_much<T>(done: Result<T, ActionError>) -> bool {
+    let much = LogicError::TooMuch(Limit::Corrections);
+    matches!(done, Err(ActionError::Logic(error)) if error == much)
+}
+
 // ------------------------------------------------------------ as recorded
 
 #[test]
@@ -370,7 +379,7 @@ fn step(w: &World, x: &Value) -> Made<Result<Value, ActionError>> {
             })?
         }
         "list" => fixes::listing(d, &c, P).map(|mut listed| {
-            assert_eq!(listed.unread, 0);
+            assert_eq!(listed.unread, []);
             for one in &mut listed.edits {
                 // the order of a date's is a set's in Python
                 if let Value::Object(one) = one
@@ -741,34 +750,63 @@ fn a_moved_lab_day_moves_all_of_it() -> Made<()> {
     Ok(())
 }
 
+fn delete(w: &World, table: &str, id: i64) -> Made<()> {
+    let gone = Change::Delete {
+        table: table.to_owned(),
+        key: [("id".to_owned(), Cell::Int(id))].into(),
+    };
+    Ok(raw::change(w.desk.store(), &[gone])?)
+}
+
+/// The numbers of the corrections there are, whether or not they can be read
+fn numbers(w: &World) -> Made<Vec<i64>> {
+    let id = |row: raw::Cells| row.into_iter().find(|(name, _)| name == "id");
+    let mut out = Vec::new();
+    for row in w.stored("edits")? {
+        match id(row) {
+            Some((_, Cell::Int(id))) => out.push(id),
+            _ => return Err("a number".into()),
+        }
+    }
+    Ok(out)
+}
+
+/// Corrections whose column holds what can't be read from now on
+fn damage(w: &World, ids: &[i64], column: &str) -> Made<()> {
+    for &id in ids {
+        w.garble("edits", id, column)?;
+    }
+    write(&w.desk, |w| w.bump(P))?;
+    Ok(())
+}
+
 #[test]
 fn a_damaged_correction_stays_and_is_said() -> Made<()> {
-    let w = of("fixes-damaged", &(1..=4).map(visit).collect::<Vec<_>>())?;
-    let (d, c) = (&w.desk, w.editor()?);
+    let mut w = of("fixes-damaged", &(1..=4).map(visit).collect::<Vec<_>>())?;
     let renamed = w.rename(1, "Renamed")?;
+    w.at += 1;
+    let (d, c) = (&w.desk, w.editor()?);
     let others = Alike {
         also: &[3],
         rule: false,
     };
     let batch = fixes::kind(d, &c, P, 2, "letter", others)?.value.id;
     let alone = fixes::hide(d, &c, P, 4)?.value;
-    w.garble("edits", renamed, "value")?;
-    write(d, |w| w.bump(P))?;
+    damage(&w, &[renamed], "value")?;
     let before = w.stored("edits")?;
 
-    // it is listed, and counted among those that can't be read
+    // it is listed, and named among those that can't be read
     let listed = fixes::listing(d, &c, P)?;
-    assert_eq!((listed.edits.len(), listed.unread), (4, 1));
-    // neither undone nor written over, nor is what may have been made with it
-    assert!(unreadable(fixes::undo(d, &c, P, renamed)));
+    assert_eq!((listed.edits.len(), listed.unread), (4, vec![renamed]));
+    // it is not written over
     let none = Alike::default();
     assert!(unreadable(fixes::rename(d, &c, P, 1, "Again", none)));
-    assert!(unreadable(fixes::undo(d, &c, P, batch)));
     assert!(w.stored("edits")? == before);
-    // what isn't the same kind of the same record, and was made by itself, is as ever
+    // what isn't the same kind of the same record is as ever, what was made at once with others too
     fixes::hide(d, &c, P, 1)?;
     fixes::undo(d, &c, P, alone)?;
     w.rename(2, "Another")?;
+    assert_eq!(fixes::undo(d, &c, P, batch)?.value, 2);
 
     // an export's of the same record is as one of a record corrected already
     let edits = r#"{"corrections": {"edits": [
@@ -776,6 +814,352 @@ fn a_damaged_correction_stays_and_is_said() -> Made<()> {
         {"action": "rename", "key": "made:3", "value": {"title": "Theirs"}}]}}"#;
     let brought = Brought::read(&json(edits)?)?;
     assert_eq!(w.load(&brought)??, (1, 1));
+
+    // and it goes by its own number
+    let left = numbers(&w)?.len();
+    assert_eq!(fixes::undo(d, &c, P, renamed)?.value, 1);
+    assert_eq!(
+        w.said()?,
+        r#"{"action":"rename","title":null,"undone":true}"#
+    );
+    assert_eq!(numbers(&w)?.len(), left - 1);
+    w.rename(1, "Again")?;
+    Ok(())
+}
+
+/// Every kind of correction goes by its own number where its value can't be read, or is no object
+#[test]
+fn a_damaged_correction_is_undone_by_its_number() -> Made<()> {
+    let edit = |id: i64, action: &str, value: &str| {
+        let hash = |key: &str| records::keys::marks::edit_target(&pepper(), key);
+        let other = match action {
+            "merge" => format!(r#""{}", "other_key": "made:2""#, hash("made:2")),
+            _ => r#"null, "other_key": null"#.to_owned(),
+        };
+        format!(
+            r#"{{"id": {id}, "profile_id": 1, "target": "{}", "target_key": "made:1", "action": "{action}",
+                "other": {other}, "value": {value}, "created_by": 2, "at": 1}}"#,
+            hash("made:1")
+        )
+    };
+    let actions = [
+        "hide",
+        "rename",
+        "date",
+        "not_stay",
+        "merge",
+        "kind",
+        "kind_rule",
+        "result_day",
+    ];
+    for value in ["{}", r#""x""#, "5", "[1]"] {
+        let all = (1..).zip(actions).map(|(id, one)| edit(id, one, value));
+        let all = all.collect::<Vec<_>>().join(",");
+        let more = format!(r#", "edits": [{all}]"#);
+        let w = with("fixes-damaged-each", &[visit(1), visit(2)], &more)?;
+        if value == "{}" {
+            damage(&w, &(1..=8).collect::<Vec<_>>(), "value")?;
+        }
+        let c = w.editor()?;
+        let listed = fixes::listing(&w.desk, &c, P)?;
+        assert_eq!(listed.unread, (1..=8).collect::<Vec<_>>());
+        for id in 1..=8 {
+            assert_eq!(fixes::undo(&w.desk, &c, P, id)?.value, 1, "{id} {value}");
+        }
+        assert_eq!(numbers(&w)?, []);
+        assert_eq!(w.shown()?.len(), 2);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_damaged_one_of_a_batch_keeps_its_batch_alone() -> Made<()> {
+    let mut w = of(
+        "fixes-damaged-batch",
+        &(1..=6).map(visit).collect::<Vec<_>>(),
+    )?;
+    let mut made = Vec::new();
+    for (first, also) in [(1, [2, 3]), (4, [5, 6])] {
+        w.at += 1;
+        let (d, c) = (&w.desk, w.editor()?);
+        let others = Alike {
+            also: &also,
+            rule: false,
+        };
+        let done = fixes::kind(d, &c, P, first, "letter", others)?.value;
+        made.push(done.ids.ok_or("the corrections")?);
+    }
+    let [one, two] = &*made else {
+        return Err("two batches".into());
+    };
+    let ([a, b, x], &[y, ..]) = (&**one, &**two) else {
+        return Err("their corrections".into());
+    };
+    let (d, c) = (&w.desk, w.editor()?);
+    damage(&w, &[*b], "value")?;
+    // it may be one of those made then
+    for id in [a, x] {
+        assert!(unreadable(fixes::undo(d, &c, P, *id)));
+    }
+    assert_eq!(fixes::undo(d, &c, P, y)?.value, 3);
+    assert_eq!(numbers(&w)?, *one);
+    // it goes alone, and then the others as they were made
+    assert_eq!(fixes::undo(d, &c, P, *b)?.value, 1);
+    assert_eq!(fixes::undo(d, &c, P, *a)?.value, 2);
+    assert_eq!(numbers(&w)?, []);
+
+    // another person's of the same second is none of them
+    let others = Alike {
+        also: &[2],
+        rule: false,
+    };
+    let batch = fixes::kind(d, &c, P, 1, "letter", others)?.value.id;
+    let theirs = fixes::hide(d, &c, P, 3)?.value;
+    damage(&w, &[theirs], "value")?;
+    assert!(unreadable(fixes::undo(d, &c, P, batch)));
+    let by = Change::Update {
+        table: "edits".to_owned(),
+        key: [("id".to_owned(), Cell::Int(theirs))].into(),
+        cells: [("created_by".to_owned(), Cell::Int(4))].into(),
+    };
+    raw::change(d.store(), &[by])?;
+    assert_eq!(fixes::undo(d, &c, P, batch)?.value, 2);
+    Ok(())
+}
+
+#[test]
+fn a_result_goes_back_to_its_own_day_beside_a_damaged_date() -> Made<()> {
+    let w = a_lab_day("fixes-damaged-date")?;
+    let (d, c) = (&w.desk, w.editor()?);
+    w.insert(object(&json(&format!(r#"{{"events": [{}]}}"#, visit(4)))?)?)?;
+    let sent = |day, edit| ResultDay {
+        day,
+        edit,
+        import: Some(1),
+        test: Some("ALT"),
+        t: Some("2026-03-02T08:00:00"),
+        value: Some("5"),
+        ..ResultDay::default()
+    };
+    let times = || -> Made<Vec<String>> {
+        let mut times = w.times()?;
+        times.sort_unstable();
+        Ok(times)
+    };
+    let before = times()?;
+    let moved = fixes::move_result(d, &c, P, &sent("2026-03-04", None))?.value;
+    assert!(times()? != before);
+    let dated = fixes::date(d, &c, P, 4, "2026-03-05")?.value;
+    damage(&w, &[dated], "value")?;
+    // it may be of a lab draw, so the result's own day is kept as a correction too
+    let back = fixes::move_result(d, &c, P, &sent("2026-03-02", moved))?;
+    let back = back.value.ok_or("a correction")?;
+    assert_eq!(times()?, before);
+    fixes::undo(d, &c, P, dated)?;
+    let kept = w.edits()?;
+    let days = kept.iter().map(|one| number(&one.2, "days"));
+    assert_eq!(days.collect::<Vec<_>>(), [Some(0)]);
+    fixes::undo(d, &c, P, back)?;
+    assert_eq!(times()?, before);
+    Ok(())
+}
+
+/// Each kind of correction whose value can't be read, of a visit, of a medication and of a record that isn't there,
+/// and whether a medication is renamed beside it, and a rename before it undone
+#[test]
+fn a_medication_is_renamed_beside_what_isn_t_one_s() -> Made<()> {
+    let hash = |key: &str| records::keys::marks::edit_target(&pepper(), key);
+    let edit = |action: &str, key: &str, other: Option<&str>| {
+        let other = match other {
+            Some(key) => format!(r#""{}", "other_key": "{key}""#, hash(key)),
+            None => r#"null, "other_key": null"#.to_owned(),
+        };
+        format!(
+            r#"{{"edits": [{{"id": 90, "profile_id": 1, "target": "{}", "target_key": "{key}", "action": "{action}",
+                "other": {other}, "value": 5, "created_by": 2, "at": 1}}]}}"#,
+            hash(key)
+        )
+    };
+    let (visit, med, gone) = ("made:3", "made:2", "made:99");
+    let cases = [
+        ("rename", visit, None, true),
+        ("date", visit, None, true),
+        ("hide", visit, None, true),
+        ("merge", visit, Some("made:4"), true),
+        ("kind", gone, None, true),
+        ("kind_rule", gone, None, true),
+        ("not_stay", gone, None, true),
+        ("result_day", gone, None, true),
+        ("rename", med, None, false),
+        ("date", med, None, false),
+        ("hide", med, None, false),
+        ("merge", med, Some(visit), false),
+        ("merge", visit, Some(med), false),
+        ("rename", gone, None, false),
+        ("hide", gone, None, false),
+        ("merge", visit, Some(gone), false),
+        ("merge", gone, Some(visit), false),
+        ("merge", visit, None, false),
+    ];
+    for (action, key, other, apart) in cases {
+        let what = format!("{action} {key} {other:?}");
+        let w = a_medication("fixes-damaged-meds")?;
+        let another = event(4, "visit", "2026-03-04T10:00:00", "Another", "null");
+        w.insert(object(&json(&format!(r#"{{"events": [{another}]}}"#))?)?)?;
+        let (d, c) = (&w.desk, w.editor()?);
+        let before = w.rename(1, "Renamedol 10 mg tablet")?;
+        w.insert(object(&json(&edit(action, key, other))?)?)?;
+        write(d, |w| w.bump(P))?;
+        let none = Alike::default();
+        if apart {
+            let again = fixes::rename(d, &c, P, 1, "Thirdol 10 mg tablet", none);
+            let again = again.map_err(|e| format!("{what}: {e:?}"))?.value.id;
+            assert_eq!(kept_by(&w)?, ["thirdol"; 2], "{what}");
+            fixes::undo(d, &c, P, again).map_err(|e| format!("{what}: {e:?}"))?;
+            assert_eq!(kept_by(&w)?, ["fictionol"; 2], "{what}");
+            assert_eq!(fixes::undo(d, &c, P, 90)?.value, 1, "{what}");
+            continue;
+        }
+        let saved = w.stored("edits")?;
+        assert!(
+            unreadable(fixes::rename(d, &c, P, 1, "Thirdol", none)),
+            "{what}"
+        );
+        assert!(unreadable(fixes::undo(d, &c, P, before)), "{what}");
+        // a rename or a merge that may be a medication's stays, and what moves nothing goes
+        let moves = ["rename", "merge"].contains(&action);
+        let undone = fixes::undo(d, &c, P, 90);
+        match moves {
+            true => {
+                assert!(unreadable(undone), "{what}");
+                assert!(w.stored("edits")? == saved, "{what}");
+            }
+            false => {
+                assert_eq!(undone?.value, 1, "{what}");
+                fixes::undo(d, &c, P, before)?;
+                assert_eq!(kept_by(&w)?, ["fictionol"; 2], "{what}");
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A record that can't be read may be the medication a correction is of
+#[test]
+fn a_damaged_rename_stays_beside_a_record_that_can_t_be_read() -> Made<()> {
+    let w = of("fixes-damaged-both", &[visit(1), visit(2)])?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let (renamed, hidden) = (w.rename(1, "x")?, fixes::hide(d, &c, P, 1)?.value);
+    damage(&w, &[renamed, hidden], "value")?;
+    w.garble("events", 2, "body")?;
+    assert!(unreadable(fixes::undo(d, &c, P, renamed)));
+    fixes::undo(d, &c, P, hidden)?;
+    assert_eq!(numbers(&w)?, [renamed]);
+    Ok(())
+}
+
+#[test]
+fn corrections_whose_keys_can_t_be_read_are_listed_and_undone() -> Made<()> {
+    for column in ["target_key", "other_key"] {
+        let w = of(
+            "fixes-damaged-keys",
+            &(1..=4).map(visit).collect::<Vec<_>>(),
+        )?;
+        let (d, c) = (&w.desk, w.editor()?);
+        let hidden = fixes::hide(d, &c, P, 1)?.value;
+        let merged = fixes::merge(d, &c, P, 2, Some(3))?.value;
+        damage(&w, &[merged], column)?;
+        // one that is hidden isn't shown again for it
+        assert!(unreadable(d.records(&c, P)));
+        let listed = fixes::listing(d, &c, P)?;
+        let was = |n: i64| {
+            format!(
+                r#"{{"k":"visit","t":"2026-03-01T10:00:00","title":"Made visit"}},"by":"editor","at":{n}"#
+            )
+        };
+        // the other record's words are in its value, which is read still
+        let said = format!(
+            r#"[{{"id":{hidden},"action":"hide","found":false,"ids":[],"value":{{}},"was":{}}},{{"id":{merged},"action":"merge","found":false,"ids":[],"value":{{"other":{{"k":"visit","t":"2026-03-01T10:00:00","title":"Made visit"}}}},"was":{}}}]"#,
+            was(AT),
+            was(AT)
+        );
+        assert_eq!(written(&Value::Array(listed.edits)), said);
+        assert_eq!(listed.unread, [merged]);
+        // what its value says can't be read either
+        damage(&w, &[merged], "value")?;
+        let listed = fixes::listing(d, &c, P)?;
+        let bare = format!(
+            r#"{{"id":{merged},"action":"merge","found":false,"ids":[],"value":{{}},"was":null,"by":"editor","at":{AT}}}"#
+        );
+        assert_eq!(listed.edits.last().map(written), Some(bare));
+        assert_eq!(listed.unread, [merged]);
+        assert_eq!(fixes::undo(d, &c, P, merged)?.value, 1);
+        assert_eq!(w.ids()?, [2, 3, 4]);
+    }
+
+    // a medication's rename takes back what it moved by the records, and so stays; a merge moves nothing
+    let w = a_medication("fixes-damaged-keys-med")?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let merged = fixes::merge(d, &c, P, 2, Some(3))?.value;
+    let renamed = w.rename(1, "Renamedol")?;
+    damage(&w, &[merged, renamed], "target_key")?;
+    assert!(unreadable(fixes::undo(d, &c, P, renamed)));
+    assert_eq!(fixes::undo(d, &c, P, merged)?.value, 1);
+    assert_eq!(fixes::listing(d, &c, P)?.unread, [renamed]);
+    Ok(())
+}
+
+/// More corrections than can be worked out, and each is listed and undone still
+#[test]
+fn past_the_work_there_can_be_the_corrections_are_listed() -> Made<()> {
+    let one = |id: i64| visit(id).replace(&format!("made:{id}"), "made:0");
+    let edit = |id: i64| {
+        format!(
+            r#"{{"id": {id}, "profile_id": 1, "target": "x", "target_key": "made:0", "action": "rename", "other": null,
+                "other_key": null, "value": {{"title": "x", "was": {{"k": "visit"}}}}, "created_by": 2, "at": 1}}"#
+        )
+    };
+    let edits = (1..=3700).map(edit).collect::<Vec<_>>().join(",");
+    let more = format!(r#", "edits": [{edits}]"#);
+    let w = with(
+        "fixes-too-much",
+        &(1..=1000).map(one).collect::<Vec<_>>(),
+        &more,
+    )?;
+    let (d, c) = (&w.desk, w.editor()?);
+    assert!(too_much(d.records(&c, P)));
+    let listed = fixes::listing(d, &c, P)?;
+    assert_eq!((listed.edits.len(), listed.unread), (3700, vec![]));
+    let found = |one: &Value| *field(one, "found") == Value::Bool(true);
+    assert!(!listed.edits.iter().any(found));
+    assert_eq!(fixes::undo(d, &c, P, 3700)?.value, 1);
+    Ok(())
+}
+
+/// An act whose corrections are more than can be worked out is refused, and none of them is made
+#[test]
+fn more_similar_entries_than_can_be_worked_out_are_refused() -> Made<()> {
+    let n = 1500;
+    let item = |id: i64| {
+        let rows = (0..20).map(|row| format!(r#"["Test {id} {row}", "5", "", "", ""]"#));
+        let rows = rows.collect::<Vec<_>>().join(",");
+        let rows = format!(r#"{{"type": "lab", "rows": [{rows}]}}"#);
+        event(id, "labitem", "2026-03-02T09:00:00", "Panel", &rows)
+            .replace(&format!("made:{id}"), "day:1")
+    };
+    let w = of("fixes-refused-many", &(1..=n).map(item).collect::<Vec<_>>())?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let before = w.state()?;
+    let all: Vec<i64> = (2..=n).collect();
+    let others = |also| Alike { also, rule: false };
+    let refused = fixes::rename(d, &c, P, 1, "Anew", others(&all));
+    assert!(too_much(refused));
+    assert!(w.state()? == before);
+    // as many as can be are made
+    let few = all.get(..300).ok_or("300")?;
+    let made = fixes::rename(d, &c, P, 1, "Anew", others(few))?.value;
+    assert_eq!(made.ids.ok_or("the corrections")?.len(), 301);
+    assert!(d.records(&c, P).is_ok());
     Ok(())
 }
 
@@ -988,7 +1372,7 @@ fn two_thousand_corrections_don_t_take_time_by_their_square() -> Made<()> {
         assert_eq!(fixes::undo(d, &c, P, first)?.value, usize::try_from(n)?);
         Ok(time)
     };
-    // (of 2,000 records that share a key the records themselves are more than is put together)
+    // (of records that share a key, putting them together looks at every one for each, which is another matter)
     for (one_key, few) in [(false, 500), (true, 250)] {
         let mut said = Vec::new();
         // a machine with other work to do may be slow once
@@ -1035,6 +1419,150 @@ fn who_may() -> Made<()> {
         }
     }
     assert!(w.state()? == before);
+    Ok(())
+}
+
+type Act = fn(&Desk, &Call<'_>) -> Result<(), ActionError>;
+
+/// Every change, as it is asked where it can be made
+const ACTS: [(&str, Act); 9] = [
+    ("hide", |d, c| fixes::hide(d, c, P, 1).map(drop)),
+    ("rename", |d, c| {
+        fixes::rename(d, c, P, 1, "Anew", Alike::default()).map(drop)
+    }),
+    ("rename a medication", |d, c| {
+        fixes::rename(d, c, P, 4, "Renamedol", Alike::default()).map(drop)
+    }),
+    ("kind", |d, c| {
+        let others = Alike {
+            also: &[2],
+            rule: true,
+        };
+        fixes::kind(d, c, P, 1, "letter", others).map(drop)
+    }),
+    ("date", |d, c| {
+        fixes::date(d, c, P, 1, "2026-03-05").map(drop)
+    }),
+    ("not a stay", |d, c| fixes::not_stay(d, c, P, 3).map(drop)),
+    ("merge", |d, c| fixes::merge(d, c, P, 1, Some(2)).map(drop)),
+    ("a result's day", |d, c| {
+        let sent = ResultDay {
+            day: "2026-03-08",
+            edit: Some(1),
+            ..ResultDay::default()
+        };
+        fixes::move_result(d, c, P, &sent).map(drop)
+    }),
+    ("undo", |d, c| fixes::undo(d, c, P, 1).map(drop)),
+];
+
+/// Where each of [`ACTS`] can be done
+fn all_can_be(test: &str) -> Made<World> {
+    let day = r#", "edits": [{"id": 1, "profile_id": 1, "target": "x", "target_key": "x", "action": "result_day",
+        "other": null, "other_key": null, "created_by": 2, "at": 1,
+        "value": {"day": "2026-03-06", "days": 1, "was": {"t": "2026-03-05", "name": "ALT"}}}]"#;
+    let all = [
+        visit(1),
+        visit(2),
+        event(3, "stay", "2026-03-02", "Made stay", "null"),
+        event(4, "med", "2026-09-01", "Fictionol", "null"),
+    ];
+    with(test, &all, day)
+}
+
+/// A role taken away between two looks at it: what is changed is what the writing transaction lets be
+#[test]
+fn a_role_is_asked_where_it_is_written() -> Made<()> {
+    for (name, act) in ACTS {
+        let asked = std::cell::Cell::new(0);
+        let w = all_can_be("fixes-role")?;
+        let still = |_: &Read<'_>| {
+            asked.set(asked.get() + 1);
+            Ok(())
+        };
+        let c = Call {
+            still: &still,
+            ..w.editor()?
+        };
+        act(&w.desk, &c).map_err(|e| format!("{name}: {e:?}"))?;
+        let times = asked.get();
+        assert!(times > 1, "{name}");
+        // the last look is the one under the lock: after each before it the editor is a viewer
+        for after in 1..times {
+            let w = all_can_be("fixes-role")?;
+            let before = w.state()?;
+            asked.set(0);
+            let still = |r: &Read<'_>| {
+                asked.set(asked.get() + 1);
+                if asked.get() == after {
+                    // this look has the role as it was
+                    role_of(r, EDITOR, P)?;
+                    let role = memberships::Change::Role(Role::Viewer);
+                    let store = w.desk.store();
+                    store.write(
+                        |_| Ok::<_, ActionError>(()),
+                        |w| Ok(memberships::update(w, P, EDITOR.0, &[role])?),
+                    )?;
+                }
+                Ok(())
+            };
+            let c = Call {
+                still: &still,
+                ..w.editor()?
+            };
+            let refused = act(&w.desk, &c);
+            let needs = Denied::NeedsRole(Role::Editor);
+            assert!(
+                matches!(refused, Err(ActionError::Denied(denied)) if denied == needs),
+                "{name} {after}: {refused:?}"
+            );
+            assert!(w.state()? == before, "{name} {after}");
+        }
+    }
+    Ok(())
+}
+
+/// A lab date keeps the zone it was typed in: the person's, and the install's where that can't be read
+#[test]
+fn a_lab_date_keeps_the_zone_in_force() -> Made<()> {
+    let row = |id: i64, user: &str, zone: &str| {
+        format!(
+            r#"{{"id": {id}, "key": "dates.timeZone", "profile_id": null, "user_id": {user}, "value": {zone},
+                "sealed": null, "changed": 1, "changed_by": null}}"#
+        )
+    };
+    let (ours, theirs) = (r#""America/New_York""#, r#""Pacific/Auckland""#);
+    let install = row(1, "null", ours);
+    let cases = [
+        (vec![install.clone(), row(2, "2", theirs)], false, theirs),
+        (vec![install.clone(), row(2, "2", theirs)], true, ours),
+        (
+            // no zone's name is kept as it is saved
+            vec![install.clone(), row(2, "2", r#""No/Such""#)],
+            false,
+            r#""No/Such""#,
+        ),
+        // one that is empty is the server's, whatever the install's is
+        (vec![install.clone(), row(2, "2", r#""""#)], false, "null"),
+        (vec![install], false, ours),
+        (vec![row(2, "2", theirs)], true, "null"),
+    ];
+    for (n, (rows, damaged, kept)) in cases.into_iter().enumerate() {
+        let w = a_lab_day("fixes-zone")?;
+        let rows = format!(r#"{{"settings": [{}]}}"#, rows.join(","));
+        w.insert(object(&json(&rows)?)?)?;
+        if damaged {
+            w.garble("settings", 2, "value")?;
+        }
+        fixes::date(&w.desk, &w.editor()?, P, 1, "2026-03-05")?;
+        if damaged {
+            // what can't be read isn't looked at beside the correction
+            delete(&w, "settings", 2)?;
+        }
+        let edits = w.edits()?;
+        let zone = field(&edits.first().ok_or("the correction")?.2, "tz");
+        assert_eq!(written(zone), kept, "{n}");
+    }
     Ok(())
 }
 
@@ -1146,12 +1674,37 @@ fn a_phone_s_medication_is_left_to_it() -> Made<()> {
         assert_eq!(words(fixes::undo(d, &c, P, id))?.0, Kind::Busy, "{id}");
     }
     let own = fixes::hide(d, &c, P, 2)?.value;
-    // one merged with another may be a medication's too
-    let merge = format!(r#"{{"edits": [{}]}}"#, edit(9, "merge", "visit"));
-    w.insert(object(&json(&merge)?)?)?;
-    assert_eq!(words(fixes::hide(d, &c, P, 3))?.0, Kind::Busy);
-    assert_eq!(words(fixes::undo(d, &c, P, own))?.0, Kind::Busy);
+    // one merged with another may be a medication's too: while either was one, or nothing says what it was
+    let merge = |other: &str| {
+        let merge = edit(9, "merge", "visit").replace("\"was\"", &format!("{other}\"was\""));
+        w.insert(object(&json(&format!(r#"{{"edits": [{merge}]}}"#))?)?)
+    };
+    for other in ["", r#""other": {"k": "med"}, "#, r#""other": {"t": "x"}, "#] {
+        merge(other)?;
+        for refused in [
+            fixes::hide(d, &c, P, 3).err(),
+            fixes::rename(d, &c, P, 3, "x", none).err(),
+            fixes::date(d, &c, P, 3, "2026-03-02").err(),
+            fixes::undo(d, &c, P, own).err(),
+            fixes::undo(d, &c, P, 9).err(),
+        ] {
+            assert!(
+                matches!(&refused, Some(ActionError::Said(said)) if said.kind == Kind::Busy),
+                "{other}: {refused:?}"
+            );
+        }
+        delete(&w, "edits", 9)?;
+    }
     assert_eq!(fixes::undo(d, &c, P, 3)?.value, 1);
+    // one of two visits changes nothing of a medication
+    merge(r#""other": {"k": "visit"}, "#)?;
+    fixes::date(d, &c, P, 3, "2026-03-02")?;
+    fixes::undo(d, &c, P, own)?;
+    fixes::undo(d, &c, P, 9)?;
+    // and one that can't be read may be a medication's
+    merge(r#""other": {"k": "visit"}, "#)?;
+    w.garble("edits", 9, "value")?;
+    assert_eq!(words(fixes::hide(d, &c, P, 3))?.0, Kind::Busy);
 
     let renames = |k: &str| {
         let value = format!(r#"{{"title": "Anew"{k}}}"#);

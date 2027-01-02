@@ -16,7 +16,7 @@ const MIB: usize = 1 << 20;
 const SYNTH: usize = 1_000_000_000;
 
 const PAD_HELD: u64 = 3_950_000;
-const PAD_COMPARED: u64 = 3_922_000;
+const PAD_COMPARED: u64 = 3_960_000;
 const PAD_MOVED: u64 = 3_974_000;
 const PAD_FOLDED: u64 = 3_974_000;
 const PAD_FIXED: u64 = 3_960_000;

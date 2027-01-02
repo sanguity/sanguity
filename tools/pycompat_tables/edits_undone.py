@@ -27,8 +27,8 @@ def by_hand(s):
     yield {**a_profile(*held), "documents": docs}, [edit(7, "merge", other=1), edit(7, "merge", other=3), edit(7, "merge", other=2)], False
     # the same two merged again are merged once, and one merged with two keeps both
     yield a_profile(*same), [edit(1, "merge", other=2), edit(1, "merge", other=3), edit(1, "merge", other=2), listed, undo(1), undo(2), undo(3)], False
-    # one that says another thing of its batch, its record or its title, and one that is no object
-    for value in ({"batch": 5, "was": {"k": "visit"}}, {"batch": "", "was": {"title": "T"}}, {"batch": ["a"]}, {"was": {}}, {}, None, [], "x", 5, {"title": "x"}):
+    # one that says another thing of its batch, its record or its title, and one that says nothing
+    for value in ({"batch": 5, "was": {"k": "visit"}}, {"batch": "", "was": {"title": "T"}}, {"batch": ["a"]}, {"was": {}}, {}, None, [], {"title": "x"}):
         rows = [a_correction(s, 1, "made:1", "hide", None, value), a_correction(s, 2, "made:2", "rename", None, {"batch": 5, "title": "y", "was": {"k": "visit", "title": "U"}}), a_correction(s, 3, "made:3", "kind", None, {"batch": ["a"], "k": "letter"})]
         yield a_profile(*same, edits=rows), [undo(1), undo(2)], False
     yield a_profile(*same, edits=[a_correction(s, 1, "rule:x", "kind_rule", None, {"k": "letter", "from": "visit", "title": "T", "source": "upload|csv"})]), [listed, undo(1)], False

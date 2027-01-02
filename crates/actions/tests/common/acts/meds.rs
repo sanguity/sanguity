@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use actions::done::Rev;
+use actions::fixes;
 use actions::meds::list;
 use actions::{ActionError, Done, Kind, Said};
 use pycompat::json::{Int, Object, Value};
@@ -253,7 +254,9 @@ fn correct(at: &mut At<'_>) -> Result<Reply, ActionError> {
         }
         Some("merge") => {
             let other = sent.whole("other");
-            list::merge(at.desk, &at.call, at.profile, event, other)?
+            let done = fixes::merge(at.desk, &at.call, at.profile, event, other)?;
+            let answer = Object::from([("id", int(done.value))]);
+            return with_records(at, 201, &done, answer);
         }
         _ => return Err(failed()),
     };

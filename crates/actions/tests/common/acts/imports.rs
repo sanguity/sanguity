@@ -14,6 +14,7 @@ use store::error::StoreError;
 use store::rows::install::uploads as rows;
 use store::rows::people::profiles;
 
+use super::fixes;
 use crate::common::helper::{MOST_ENTRIES, Unzipping};
 use crate::common::replay::{Answer, Area, At, Does, Reply};
 
@@ -43,8 +44,6 @@ const NOT_YET: &[(&str, &str)] = &[
     ("POST appeals", "appeals"),
     ("POST costs/bills", "costs"),
     ("DELETE costs/bills/{}", "costs"),
-    ("POST edits", "corrections"),
-    ("DELETE edits/{}", "corrections"),
     ("POST manual", "typed records"),
     ("POST medications/reminders", "medications"),
     ("PUT /api/settings/user/dates.format", "settings"),
@@ -347,6 +346,8 @@ const DOES: &[(&str, Does)] = &[
     ("PUT uploads/{}/files", add),
     ("POST uploads/{}/finish", finish),
     ("DELETE uploads/{}", discard),
+    ("POST edits", fixes::correct),
+    ("DELETE edits/{}", fixes::take_back),
     ("limits", set_limits),
     ("fault", fault),
 ];
