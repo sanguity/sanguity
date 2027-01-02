@@ -78,6 +78,10 @@ jobs:
               cp "$RUNNER_TEMP/large-$layer/$case/$layer.json" "$RUNNER_TEMP/whole/server/$case/$layer.json"
             done
           done
+          for case in together made/choices; do
+            python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case "$case" --layer matching --whole --out "$RUNNER_TEMP/large-matching/$case"
+            cp "$RUNNER_TEMP/large-matching/$case/$case/matching.json" "$RUNNER_TEMP/whole/server/$case/matching.json"
+          done
 
       - name: The toolchain crates/rust-toolchain.toml names
         if: ${{ !cancelled() }}

@@ -329,21 +329,28 @@ class Workflow(unittest.TestCase):
                         hashed.add(os.path.relpath(folder, recorded))
         self.assertTrue(hashed)
         self.assertLessEqual(hashed, {"big", "demo", "demo@America/New_York", "demo@Pacific/Auckland", "together"})
-        # a layer held as hashes that one of the tests run here reads case by case is recorded whole too
+        matching = ("together", "made/choices")
+        self.assertIn(f"for case in {' '.join(matching)}; do", record["run"])
+        self.assertIn('--case "$case" --layer matching --whole', record["run"])
+        # a layer held as hashes that the tests run here read case by case is recorded whole too, each case of it. The
+        # whole file of such a test is looked through: it may read them in a function of its own
         tests = os.path.join(ROOT, "crates", "records", "tests")
         read = set()
         for name in sorted(os.listdir(tests)):
             if name.endswith(".rs"):
                 with open(os.path.join(tests, name), encoding="utf-8") as f:
-                    for test in re.findall(r"^fn \w*as_recorded\(.*?^}", f.read(), re.M | re.S):
-                        read |= set(re.findall(r'\bcases\("(\w+)"\)', test))
-        self.assertIn("body", read)
+                    text = f.read()
+                if re.search(r"^fn \w*as_recorded\(", text, re.M):
+                    read |= set(re.findall(r'\bcases\("(\w+)"\)', text))
+        self.assertLessEqual({"body", "matching"}, read)
         for layer in sorted(read - set(layers)):
-            for case in ("big", "demo", "demo@America/New_York", "demo@Pacific/Auckland", "together"):
-                path = os.path.join(recorded, case, layer + ".json")
-                if os.path.exists(path):
-                    with open(path, encoding="ascii") as f:
-                        self.assertNotIn("summarised", json.load(f) or (), f"{layer} of {case}: add the layer to recorder.yml")
+            for folder, _, files in os.walk(os.path.dirname(recorded)):
+                if layer + ".json" in files:
+                    with open(os.path.join(folder, layer + ".json"), encoding="ascii") as f:
+                        held = "summarised" in (json.load(f) or ())
+                    case = os.path.relpath(folder, recorded)
+                    self.assertTrue(not held or (layer == "matching" and case in matching),
+                                    f"{layer} of {case}: add it to recorder.yml")
         self.assertEqual((toolchain["run"], toolchain["working-directory"]),
                          ("rustup toolchain install --profile minimal --no-self-update", "crates"))
         self.assertEqual((compare["run"], compare["working-directory"]),
