@@ -8,10 +8,10 @@ use std::collections::HashSet;
 use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value, truthy};
 use pycompat::text::first;
-use records::meds::schedule;
 use records::meds::supply::{
-    LEAD, Profile, Supply, WORDS, doses_unread, estimate, listing, phoned,
+    LEAD, Profile, Supply, Unread, WORDS, doses_unread, estimate, listing, phoned, rows_unread,
 };
+use records::meds::{held as kept, schedule};
 use records::snapshot::rows::MedSupplyRow;
 use records::{Edition, LogicError, Table};
 use store::activity::Action;
@@ -463,12 +463,10 @@ fn counted(
         (rows, unread.supply) = held(r, p)?;
         Ok((gate::today(r, c)?, lead, rows))
     })?;
+    unread.lead = !lead.as_ref().is_some_and(kept::lead);
     let lead = match lead {
         Some(Value::Int(Int::Small(lead))) => lead,
-        _ => {
-            unread.lead = true;
-            LEAD
-        }
+        _ => LEAD,
     };
     let records = records(d, c, p)?;
     let words = WORDS.iter().map(|(key, said)| {
@@ -476,7 +474,7 @@ fn counted(
         ((*key).to_owned(), said)
     });
     let (mut estimates, mut keys) = (Vec::new(), Vec::new());
-    let mut phone_unread = false;
+    let (mut phone_unread, mut rest) = (false, Vec::new());
     if let Some(records) = records {
         let listed = |part: &str| match records.records().rest.get(part) {
             Some(Value::Array(items)) => items.as_slice(),
@@ -491,8 +489,12 @@ fn counted(
             doses: records.doses(),
             phone: &phone,
             own: listed("supply"),
-            unread: records.uncounted(phone_unread),
+            unread: Unread {
+                lead: unread.lead,
+                ..records.uncounted(phone_unread)
+            },
         };
+        rest = rows_unread(&of);
         for one in estimate(&of, today, lead, c.zone) {
             estimates.push(Value::Object(Supply::write(&one)));
             keys.push(one.key);
@@ -505,6 +507,7 @@ fn counted(
         words: Value::Object(words.collect()),
         unread: NotRead {
             phone: phone_unread,
+            rest,
             ..unread
         },
     };

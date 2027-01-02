@@ -419,7 +419,8 @@ pub fn change(
     let clock = said(&line.body, "tz").and_then(Zone::named);
     let (phone, phone_unread) = watch(d, c, p)?;
     let sent_by_phone = phone_doses(&phone, Some(clock.as_ref().unwrap_or(c.zone)));
-    let phone_unread = phone_unread || doses_unread(&phone, d.edition);
+    // on the line's clock, as on a phone, whatever the watch's is
+    let phone_unread = phone_unread || doses_unread(&phone, Edition::Phone);
     if said(&line.body, "med") == Some(sent.med.as_str()) {
         for key in ["resumed", "answered"] {
             if let Some(kept) = line.body.get(key).filter(|v| pycompat::json::truthy(v)) {

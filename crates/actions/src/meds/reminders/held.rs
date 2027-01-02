@@ -24,8 +24,8 @@ use crate::desk::Desk;
 use crate::done::ActionError;
 
 pub(super) const TABLE: &str = "med_reminders";
-/// The tables one row of which, unreadable, leaves a server with no records at all
-const LISTS: [Table; 2] = [Table(TABLE), Table("med_supply")];
+/// The tables one row of which, unreadable, leaves no records at all
+const LISTS: [Table; 3] = [Table(TABLE), Table("med_supply"), Table("med_doses")];
 
 /// A schedule line that can be read
 pub(super) struct Held {
@@ -230,8 +230,8 @@ pub(super) fn one(
     held.map(Some).map_err(|_| ActionError::Unreadable)
 }
 
-/// The profile's records. Where a server has none because one of the lines or supply settings can't be read, they are
-/// put together without it, so that it doesn't silence the others
+/// The profile's records. Where there are none because one of the lines, supply settings or typed doses can't be read,
+/// they are put together without it, so that it doesn't silence the others
 pub(crate) fn records(
     d: &Desk,
     c: &Call<'_>,
@@ -259,6 +259,13 @@ pub(crate) fn records(
         let read = read(&row.body);
         if !read {
             without.supply.push(row.id);
+        }
+        read
+    });
+    rows.med_doses.retain(|row| {
+        let read = read(&row.body);
+        if !read {
+            without.doses.push(row.id);
         }
         read
     });

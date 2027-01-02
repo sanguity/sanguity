@@ -124,6 +124,11 @@ pub(super) fn date(text: &str) -> Option<Date> {
     Date::parse(text)
 }
 
+/// Whether a text is a day there is, as "YYYY-MM-DD"
+pub(crate) fn real_day(text: &str) -> bool {
+    date(text).is_some()
+}
+
 /// A number as an amount: above 0 (0 too when `zero`) and at most 100000. `_amount`.
 pub(super) fn amount(value: Option<&Value>, zero: bool) -> Option<f64> {
     let n = match value? {
@@ -236,13 +241,13 @@ pub(super) struct Counts {
 impl Counts {
     pub(super) fn of(counts: Option<&Value>, today: Date) -> Counts {
         let mut out = Counts::default();
-        let counts = match counts.filter(|c| truthy(Some(c))) {
+        let counts = match counts {
             Some(Value::Array(counts)) => counts.as_slice(),
+            None | Some(Value::Null) => &[],
             Some(_) => {
                 out.undated = true;
                 &[]
             }
-            None => &[],
         };
         for c in counts {
             // a list of nothing but empty ones says nothing was counted

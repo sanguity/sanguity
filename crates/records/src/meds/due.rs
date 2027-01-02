@@ -737,16 +737,16 @@ pub fn still_due(medicines: &Medicines<'_>, rows: &Rows, ctx: &Ctx<'_>, key: &st
     !matches!(open, Ok(open) if open.is_empty())
 }
 
-/// The profile told of, while what was sent to it can be read
+/// The profile told of, while it and what was sent to it can be read
 fn profile_of(rows: &Rows) -> Result<Option<i64>, LogicError> {
-    if rows
-        .unread
-        .iter()
-        .any(|(table, _, _)| table == "notify_sent")
-    {
+    let odd = |of: &str| rows.unread.iter().any(|(table, _, _)| table == of);
+    if odd("notify_sent") {
         return Err(unreadable("notify_sent"));
     }
-    Ok(rows.profiles.first().map(|p| p.id))
+    match rows.profiles.first() {
+        None if odd("profiles") => Err(unreadable("profiles")),
+        profile => Ok(profile.map(|p| p.id)),
+    }
 }
 
 /// The notifications of doses to make now. `due_doses`.
@@ -820,6 +820,7 @@ pub fn due_refills(
         own: listed("supply"),
         unread: Unread {
             phone: unread.phone || supply::doses_unread(medicines.watch, ctx.edition),
+            lead: unread.lead || supply::lead_unread(rows, Some(profile)),
             ..*unread
         },
     };
@@ -864,8 +865,13 @@ pub fn due_refills(
             }
         }
     }
-    (out.left_out, out.supply_left_out) =
-        supply::unread_rows(listed("reminders"), &of, &uncounted, local.date);
+    for (table, id) in supply::unread_rows(listed("reminders"), &of, &uncounted, local.date) {
+        match table.0 {
+            "med_reminders" => out.left_out.push(id),
+            "med_supply" => out.supply_left_out.push(id),
+            _ => out.rest_left_out.push((table, id)),
+        }
+    }
     Ok(out)
 }
 
@@ -888,5 +894,6 @@ pub fn due(
         }
     }
     out.supply_left_out = refills.supply_left_out;
+    out.rest_left_out = refills.rest_left_out;
     Ok(out)
 }

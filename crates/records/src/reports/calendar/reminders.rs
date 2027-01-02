@@ -19,7 +19,7 @@ use crate::error::{LogicError, Table};
 use crate::meds::due::on_clock;
 use crate::meds::list::{Med, directions, gaps, periods};
 use crate::meds::schedule::{self, Course, Line, begins, clock_of, ends, said, stopped_at};
-use crate::meds::supply::{self, Profile};
+use crate::meds::supply::{self, Profile, Unread};
 use crate::snapshot::ctx::{Ctx, Settings};
 use crate::snapshot::records::Map;
 use crate::snapshot::rows::Rows;
@@ -435,15 +435,20 @@ pub(super) fn supplies(
     let own = items(records.rest.get("supply"));
     let lines = schedule::lines(listed);
     let phone = supply::phoned(watch, ctx.edition, ctx.zone);
+    let phone_unread = lacks || supply::doses_unread(watch, ctx.edition);
+    let lead_unread = supply::lead_unread(rows, Some(profile));
     let of = Profile {
         medications: assembled.medications(),
         lines: &lines,
         doses: assembled.doses(),
         phone: &phone,
         own,
-        unread: assembled.uncounted(lacks || supply::doses_unread(watch, ctx.edition)),
+        unread: Unread {
+            lead: lead_unread,
+            ..assembled.uncounted(phone_unread)
+        },
     };
-    let counts = match own.iter().any(supply::asks) {
+    let counts = match supply::asked(&of) {
         true => {
             let settings = Settings::resolve(rows, Some(profile), None, ctx.edition);
             supply::estimate(&of, today, supply::lead_of(&settings), ctx.zone)
@@ -455,15 +460,8 @@ pub(super) fn supplies(
         .filter(|e| supply::remind_unread(e))
         .map(|e| e.key.as_str())
         .collect();
-    let (its_lines, its_own) =
-        supply::unread_rows(listed, &of, &unread.iter().copied().collect(), today);
-    let of_table = |table: &'static str, ids: Vec<i64>| {
-        ids.into_iter().map(move |id| LeftOut {
-            table: Table(table),
-            id,
-        })
-    };
-    for left in of_table("med_reminders", its_lines).chain(of_table("med_supply", its_own)) {
+    let rows = supply::unread_rows(listed, &of, &unread.iter().copied().collect(), today);
+    for left in rows.into_iter().map(|(table, id)| LeftOut { table, id }) {
         if !left_out.contains(&left) {
             left_out.push(left);
         }

@@ -12,6 +12,7 @@ use pycompat::text::{decimal, strip};
 use crate::Edition;
 use crate::calc::units::truthy;
 use crate::error::{LogicError, Table};
+use crate::meds::held;
 use crate::meds::list::{Med, Stop, lead};
 use crate::own::journal::stamp;
 use crate::snapshot::records::Map;
@@ -23,7 +24,8 @@ pub(in crate::meds) const DAYS: [&str; 7] = ["mo", "tu", "we", "th", "fr", "sa",
 const KNOWN: [&str; 2] = ["resumed", "answered"];
 
 /// Whether a stored line's times are no list, or its amounts not one for each, so that none are listed in their place,
-/// or its As needed is neither yes nor no: how much it gives isn't known, however it is listed
+/// or something else in it isn't what a form keeps there ([`held::LINE`]): how much it gives isn't known, however it is
+/// listed. An amount that is none, or 0, is one a form kept
 pub fn lost(body: &Value) -> bool {
     let Value::Object(body) = body else {
         return true;
@@ -36,11 +38,7 @@ pub fn lost(body: &Value) -> bool {
     let (Some(times), Some(amounts)) = (list("times"), list("amounts")) else {
         return true;
     };
-    times > 0 && amounts > 0 && times != amounts
-        || !matches!(
-            body.get("asneeded"),
-            None | Some(Value::Null | Value::Bool(_))
-        )
+    times > 0 && amounts > 0 && times != amounts || !held::whole(body, held::LINE)
 }
 
 /// The profile's schedule lines, oldest first, as `med_reminders.listing` has them. `rev` gives a row's version by its
