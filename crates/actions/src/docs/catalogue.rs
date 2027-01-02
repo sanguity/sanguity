@@ -2,7 +2,7 @@
 //! Kind, tags and the rest, changed one document at a time or many at once, the key documents, the list of documents,
 //! several of them as one zip, and what an own export brings back
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use pycompat::date::DateTime;
@@ -31,7 +31,7 @@ use store::rows::{ProfileId, UserId};
 use store::sealed::{Body, Kept, Sealed};
 use store::tx::{Read, Write};
 use vault::lookup::SourceKeys;
-use vault::password::Pepper;
+use vault::password::{Pepper, same};
 
 use crate::call::{By, Call};
 use crate::desk::{Desk, Opened};
@@ -43,18 +43,20 @@ use crate::settings;
 pub const BULK_MOST: usize = 500;
 /// The longest undo of a change that is offered, in characters: a request takes no more
 pub const UNDO_MOST: usize = 48_000;
-
+/// The most an undo's rows come to unpacked, in bytes
+const UNPACKED_MOST: usize = 64 << 20;
 const TITLE_MOST: usize = 300;
 
 pub(crate) const NO_SUCH: &str = "There's no such document in this profile's records.";
 const CHANGED: &str = "Someone changed this document since you opened it.";
-
+const FORGED: &str = "That Undo isn't the one this change gave, so nothing was changed.";
 const TOO_MANY_KEYS: &str = "At most 100 key documents.";
 const NOT_MARKED: &str = "That document isn't marked as a key document.";
 const NO_MARK: &str = "Only a document, a letter or a report can be a key document.";
 
 /// What an undo is signed for: never to be changed, the NUL at the end included, as what one gave is taken by the other
 const CHANGE: &[u8] = b"sanguity documents undo\0";
+pub(super) const TAG: &[u8] = b"sanguity tag undo\0";
 
 pub(super) fn said(kind: Kind, words: &'static str) -> ActionError {
     Said::new(kind, words).into()
@@ -144,6 +146,8 @@ pub(super) fn keys(d: &Desk, c: &Call<'_>) -> SourceKeys {
 
 /// A row of the catalogue
 pub(super) struct Row {
+    pub id: i64,
+    pub hash: String,
     pub body: Object,
 }
 
@@ -153,7 +157,9 @@ pub(super) fn rows(r: &Read<'_>, p: ProfileId) -> Result<Vec<Row>, ActionError> 
         .map(|row| {
             let row = row?;
             Ok(Row {
+                id: row.id,
                 body: object(r, &row.body)?,
+                hash: row.key_hash,
             })
         })
         .collect()
@@ -199,6 +205,18 @@ pub(super) fn put(
     };
     w.bump(p)?;
     Ok(id)
+}
+
+/// A row's body alone written again: who changed the document, and when, stay
+pub(super) fn rewrite(
+    w: &Write<'_>,
+    p: ProfileId,
+    id: i64,
+    body: Object,
+) -> Result<(), ActionError> {
+    let body = Kept(Value::Object(body));
+    doc_catalog::update(w, p, id, &[doc_catalog::Change::Body(&body)])?;
+    Ok(())
 }
 
 /// The profile's records as the write finds them, with what the documents are kept under
@@ -255,6 +273,30 @@ pub(super) fn seal(pepper: &Pepper, label: &[u8], head: &str, rows: &str) -> Str
     let packed = zlib::pack(rows.as_bytes());
     let sign = signed(pepper, label, head, &packed);
     format!("{}.{sign}", vault::base::encode_url(&packed))
+}
+
+/// The rows of an undo this install gave for `head`; none for any other. They are unpacked only once the signature is
+/// theirs
+pub(super) fn unseal(pepper: &Pepper, label: &[u8], head: &str, token: &str) -> Option<Value> {
+    let (packed, sign) = token.split_once('.').unwrap_or((token, ""));
+    if !packed.is_ascii() {
+        return None;
+    }
+    let standard = packed.replace('-', "+").replace('_', "/");
+    let packed = vault::base::decode_lenient(standard.as_bytes())?;
+    if !same(
+        sign.as_bytes(),
+        signed(pepper, label, head, &packed).as_bytes(),
+    ) {
+        return None;
+    }
+    let rows = String::from_utf8(zlib::unpack(&packed, UNPACKED_MOST)?).ok()?;
+    let options = pycompat::json::Options {
+        max_depth: 128,
+        keep_decimals: false,
+    };
+    let read = pycompat::json::read(&rows, &options).ok()?;
+    Some(read.value)
 }
 
 /// A value with no spaces, its letters as ASCII: what an undo's rows are packed as
@@ -726,6 +768,8 @@ pub fn details(
     })
 }
 
+// ---------------------------------------------------------------- many documents at once
+
 /// What a change of many documents came to
 #[derive(Debug, PartialEq, Eq)]
 pub struct Bulk {
@@ -745,16 +789,84 @@ pub fn bulk(
     docs: &[DocId],
     sent: &Object,
 ) -> Result<Done<Bulk>, ActionError> {
-    let _ = (d, c, p, docs, sent); // weakened: only names them
-    Ok(Done {
-        value: Bulk {
-            changed: 0,
-            missing: Vec::new(),
-            undo: None,
-        },
-        rev: None,
-        changed: false,
-        hook_failed: false,
+    act(d, c, p, |w| {
+        if sent.get("kind") == Some(&text("key")) {
+            return Err(said(
+                Kind::Wrong,
+                "Key document is set one document at a time, with its legal kind.",
+            ));
+        }
+        let mut seen = HashSet::new();
+        let docs: Vec<&DocId> = docs.iter().filter(|doc| seen.insert(&*doc.0)).collect();
+        if docs.len() > BULK_MOST {
+            return Err(said(Kind::Wrong, "Choose at most 500 documents."));
+        }
+        if !matches!(sent.get("filed"), None | Some(Value::Bool(_))) {
+            return Err(said(Kind::Wrong, "Filed is yes or no."));
+        }
+        let of = |key: &str| sent.get(key).filter(|tags| truthy(tags));
+        let (add, drop) = (of("add_tags"), of("remove_tags"));
+        let says = ["kind", "from", "filed"]
+            .iter()
+            .any(|k| sent.contains_key(k));
+        if docs.is_empty() || !(add.is_some() || drop.is_some() || says) {
+            return Err(said(Kind::Wrong, entry::NOTHING));
+        }
+        let known = known(w, p)?;
+        let mut change = change::Many {
+            said: Object::new(),
+            add: change::known_tags(add, &known).map_err(refusal)?,
+            drop: change::known_tags(drop, &known).map_err(refusal)?,
+        };
+        for key in ["kind", "from"] {
+            if let Some(value) = sent.get(key) {
+                change.said.insert(key, value.clone());
+            }
+        }
+        let opened = d.within(w, c, p, Mode::Shown)?;
+        let found = opened.as_ref().map(|opened| {
+            let listed = listing_of::listed(opened.records.records());
+            (listed, &opened.records.filed().keys)
+        });
+        let keys = keys(d, c);
+        let have: HashMap<String, Object> = rows(w, p)?
+            .into_iter()
+            .map(|row| (row.hash, row.body))
+            .collect();
+        let none = Object::new();
+        let mut missing = Vec::new();
+        // two documents of one record have its one row
+        let mut met = HashSet::new();
+        let mut made: Vec<(String, &str, &Object, Object)> = Vec::new();
+        for doc in &docs {
+            let key = found.as_ref().and_then(|(listed, keys)| {
+                let of = keys.get(&*doc.0).filter(|_| listed.contains_key(&*doc.0));
+                of.map(String::as_str)
+            });
+            let Some((key, hash)) = key.and_then(|key| Some((key, keys.search(key)?))) else {
+                missing.push((*doc).clone());
+                continue;
+            };
+            if met.insert(hash.clone()) {
+                let was = have.get(&hash).unwrap_or(&none);
+                let now = change.changed(was, &known).map_err(refusal)?;
+                made.push((hash, key, was, now));
+            }
+        }
+        let mut undo = Vec::new();
+        for (hash, key, was, now) in &made {
+            let id = put(w, c, p, (hash, key), now.clone(), user(c))?;
+            undo.extend(id.and_then(|id| change::undo_of(id, was, now)));
+        }
+        let changed = docs.len() - missing.len();
+        if changed > 0 {
+            log(d, w, c, p, "bulk", changed, None)?;
+        }
+        Ok(Bulk {
+            changed,
+            missing,
+            undo: undo_token(d.ctx(c).pepper, p, undo),
+        })
     })
 }
 
@@ -774,15 +886,47 @@ pub fn undo(
     p: ProfileId,
     token: &str,
 ) -> Result<Done<Undone>, ActionError> {
-    let _ = (d, c, p, token); // weakened: only names them
-    Ok(Done {
-        value: Undone {
-            restored: 0,
-            kept: 0,
-        },
-        rev: None,
-        changed: false,
-        hook_failed: false,
+    act(d, c, p, |w| {
+        let forged = || said(Kind::Wrong, FORGED);
+        let rows = unseal(d.ctx(c).pepper, CHANGE, &head(p), token).ok_or_else(forged)?;
+        let Value::Array(rows) = rows else {
+            return Err(forged());
+        };
+        let fields: HashMap<i64, &Object> = rows
+            .iter()
+            .filter_map(|row| match row {
+                Value::Array(row) => match row.as_slice() {
+                    [Value::Int(Int::Small(id)), Value::Object(fields)] => Some((*id, fields)),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        let known = known(w, p)?;
+        let mut ids: Vec<i64> = fields.keys().copied().collect();
+        ids.sort_unstable();
+        let (mut restored, mut kept) = (0, 0);
+        for id in ids {
+            let (Some(row), Some(fields)) = (doc_catalog::get(w, p, id)?, fields.get(&id)) else {
+                continue;
+            };
+            match change::undone(&object(w, &row.body)?, fields, &known) {
+                None => kept += 1,
+                Some(body) => {
+                    if body.is_empty() {
+                        doc_catalog::delete(w, p, id)?;
+                    } else {
+                        rewrite(w, p, id, body)?;
+                    }
+                    restored += 1;
+                }
+            }
+        }
+        if restored > 0 {
+            w.bump(p)?;
+            log(d, w, c, p, "bulk", restored, Some("undo"))?;
+        }
+        Ok(Undone { restored, kept })
     })
 }
 
