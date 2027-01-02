@@ -101,12 +101,18 @@ impl Found {
 /// `Ok` means that the photo's blocks were walked and that what names a place, a person or a time in them is gone, not
 /// that it can be drawn
 pub fn taken(data: &[u8]) -> Result<Taken, PhotoError> {
+    taken_again(data, data.len())
+}
+
+/// [`taken`] of a picture that is [`taken`]'s own, to hold it to that: it may have the blocks that one of `sent` bytes
+/// may, its size before its metadata was out
+pub fn taken_again(data: &[u8], sent: usize) -> Result<Taken, PhotoError> {
     let mut found = Found::default();
-    let kind = kind_of(data);
+    let (kind, left) = (kind_of(data), blocks_of(sent));
     let clean = match kind {
-        Some(Kind::Jpeg) => jpeg(data, &mut found),
-        Some(Kind::Png) => png(data, &mut found),
-        Some(Kind::Webp) => webp(data, &mut found),
+        Some(Kind::Jpeg) => jpeg(data, left, &mut found),
+        Some(Kind::Png) => png(data, left, &mut found),
+        Some(Kind::Webp) => webp(data, left, &mut found),
         Some(Kind::Heic) => return Err(PhotoError::Heic),
         Some(Kind::Gif) => return Err(PhotoError::Gif),
         _ => None,
@@ -126,8 +132,9 @@ pub fn strip(data: &[u8]) -> Result<Vec<u8>, PhotoError> {
     taken(data).map(|taken| taken.data)
 }
 
-fn blocks_left(data: &[u8]) -> usize {
-    MAX_BLOCKS + data.len() / 1024
+/// The blocks a picture of this size may have
+fn blocks_of(size: usize) -> usize {
+    MAX_BLOCKS + size / 1024
 }
 
 /// The entries of the directory at `at`: each one's tag, type, count and the place of its value
@@ -208,11 +215,11 @@ fn marker_from(data: &[u8], from: usize) -> Option<usize> {
     Some(from + at)
 }
 
-fn jpeg(data: &[u8], found: &mut Found) -> Option<Vec<u8>> {
+fn jpeg(data: &[u8], mut left: usize, found: &mut Found) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(data.len());
     out.extend_from_slice(b"\xff\xd8");
     let (mut orientation, mut scanned) = (None, false);
-    let (mut at, mut left) = (2, blocks_left(data));
+    let mut at = 2;
     loop {
         // fill bytes
         while bytes(data, at) == Some([0xFF, 0xFF]) {
@@ -287,10 +294,10 @@ const PNG_KEEP: [&[u8]; 18] = [
     b"pHYs", b"bKGD", b"cICP", b"mDCv", b"cLLi", b"acTL", b"fcTL", b"fdAT",
 ];
 
-fn png(data: &[u8], found: &mut Found) -> Option<Vec<u8>> {
+fn png(data: &[u8], mut left: usize, found: &mut Found) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(data.len());
     out.extend_from_slice(PNG_SIGNATURE);
-    let (mut at, mut left) = (PNG_SIGNATURE.len(), blocks_left(data));
+    let mut at = PNG_SIGNATURE.len();
     loop {
         left = left.checked_sub(1)?;
         let size = usize::try_from(Order::Big.u32(data, at)?).ok()?;
@@ -329,7 +336,7 @@ const WEBP_KEEP: [&[u8]; 7] = [
     b"VP8 ", b"VP8L", b"VP8X", b"ALPH", b"ANIM", b"ANMF", b"ICCP",
 ];
 
-fn webp(data: &[u8], found: &mut Found) -> Option<Vec<u8>> {
+fn webp(data: &[u8], mut left: usize, found: &mut Found) -> Option<Vec<u8>> {
     let size = usize::try_from(Order::Little.u32(data, 4)?).ok()?;
     let end = size.checked_add(8)?;
     let held = data.get(..end)?;
@@ -338,7 +345,7 @@ fn webp(data: &[u8], found: &mut Found) -> Option<Vec<u8>> {
     }
     let mut out = Vec::with_capacity(end);
     out.extend_from_slice(b"RIFF\0\0\0\0WEBP");
-    let (mut at, mut left, mut drawn) = (12, blocks_left(data), false);
+    let (mut at, mut drawn) = (12, false);
     while at < end {
         left = left.checked_sub(1)?;
         let named = held.get(at..at + 4)?;

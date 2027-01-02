@@ -12,7 +12,7 @@ use pycompat::json::{Object, Value, truthy};
 use pycompat::text::{join_words, lower};
 use records::costs::insurance as listed;
 use records::import::{Open, OpenError};
-use records::read::photo::{PhotoError, Removed, taken};
+use records::read::photo::{PhotoError, Removed, taken, taken_again};
 use records::read::picture;
 use records::snapshot::rows::{InsurancePlanRow, Rows};
 use records::wall::{Look, Looked, WallError};
@@ -463,9 +463,10 @@ impl Open for Sent {
 }
 
 /// What the helper made of the picture, and what it took out of it. Checked again here: the picture is one whose notes
-/// are out already
+/// are out already, with no more blocks than the size it was sent at allows
 fn looked(d: &Desk, sent: Vec<u8>) -> Result<(Vec<u8>, &'static str, Vec<Removed>), ActionError> {
-    let most = sent.len().saturating_add(64);
+    let size = sent.len();
+    let most = size.saturating_add(64);
     let sent = Arc::new(Sent(Zeroizing::new(sent)));
     let over = || {
         let words = WallError::Refused.said(d.edition);
@@ -492,7 +493,7 @@ fn looked(d: &Desk, sent: Vec<u8>) -> Result<(Vec<u8>, &'static str, Vec<Removed
             return Err(refused(kind, error.said(d.edition)));
         }
     };
-    match taken(&data) {
+    match taken_again(&data, size) {
         Ok(again) if again.data == data => match type_of(again.kind) {
             Some(kind) => Ok((data, kind, removed)),
             None => Err(over()),
