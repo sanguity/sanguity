@@ -71,7 +71,7 @@ def signed_out(request, response, db, life=0):
 
 
 def _begin(db, request, response, purpose, s=None):
-    out = purpose == "login" and bool(request.cookies.get(_cookie(request, oidc.SIGNED_OUT_COOKIE)[0]))
+    out = purpose == "login" and bool(config.cookie(request, _cookie(request, oidc.SIGNED_OUT_COOKIE)[0]))
     try:
         url, browser = oidc.start(db, purpose, _page_origin(request), uid=s and s["id"], sid=s and s["sid"],
                                   who=s, ip=_client_ip(request), signed_out=out)
@@ -109,7 +109,7 @@ def login_return(body: Return, request: Request, response: Response, db=Depends(
     name, path = _cookie(request)
     response.delete_cookie(name, path=path, httponly=True, samesite="strict", secure=_secure(request))
     try:
-        entry, claims, mfa = oidc.finish(db, (body.state or "")[:200], body.code, request.cookies.get(name), body.error, ip=ip)
+        entry, claims, mfa = oidc.finish(db, (body.state or "")[:200], body.code, config.cookie(request, name), body.error, ip=ip)
     except oidc.OidcError as e:
         if not e.counted:   # (#1187's review) a state that matches nothing, or never reached the provider: neither
             # counted nor kept as a failed sign-in (alerts.record), which anyone could add without limit; logged only

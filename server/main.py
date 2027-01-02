@@ -670,7 +670,7 @@ async def guard(request: Request, call_next):
                         # (#1339) on the sharing listener no cookie is read: no session there, so no once-only key tied to one
                         # (nor in phone mode, whose one person has a fixed one)
                         token = None if mode == route_policy.SHARING_MODE else once.PHONE if mode == route_policy.PHONE_MODE \
-                            else request.cookies.get(config.session_cookie(_secure(request))[0])
+                            else config.cookie(request, config.session_cookie(_secure(request))[0])
                         resp = await once.handle(request, call_next, token, _let_in_by, _still_let_in)
                     else:
                         resp = await call_next(request)
@@ -811,7 +811,7 @@ def _session(request, db):
         return phone.session(db)   # every request let through is the built-in person's; no cookie is read
     if config.DEMO:
         return demo.visitor_session(db)   # (#1176) every request is the built-in viewer; no cookie is read and nothing written
-    token = request.cookies.get(config.session_cookie(_secure(request))[0])
+    token = config.cookie(request, config.session_cookie(_secure(request))[0])
     if not token or len(token) > 200:
         return None
     s = db.execute("""SELECT s.id AS sid, s.created AS s_created, s.last_seen, s.expires, s.verified_at, s.idp_mfa, s.stepped_at, s.device_hash, u.* FROM sessions s
@@ -1048,7 +1048,7 @@ def _start_session(request, response, db, uid, how=None, idp_mfa=False, checked_
     name, path = config.session_cookie(secure)   # (#1159) at the URL base, under one
     response.set_cookie(name, token, max_age=life, path=path, httponly=True, samesite="strict", secure=secure)
     plain, plain_path = config.session_cookie(False)
-    if secure and (old := request.cookies.get(plain)):   # one from before the prefix, or from plain HTTP
+    if secure and (old := config.cookie(request, plain)):   # one from before the prefix, or from plain HTTP
         if len(old) <= 200:
             db.execute("DELETE FROM sessions WHERE token_hash=?", (sec.token_hash(old),))
         response.delete_cookie(plain, path=plain_path, httponly=True, samesite="strict")
@@ -1571,7 +1571,7 @@ def login_passkey(body: PasskeyFinish, request: Request, response: Response, db=
 def _known_device(request, db, u, any_account=False):
     """The device-cookie hash, when this browser has signed in to account u before (any_account: to any account,
     for a return from the sign-in provider or a passkey, which say whose only after it's counted); else None."""
-    token = request.cookies.get(config.DEVICE_COOKIE)
+    token = config.cookie(request, config.DEVICE_COOKIE)
     if not (u or any_account) or not token or len(token) > 200:
         return None
     h = sec.token_hash(token)
@@ -1584,7 +1584,7 @@ def _remember_device(request, response, db, uid):
     """Mark this browser as one account uid signs in from. A browser already known for any account keeps its
     token and gains a row for this one too, so on a shared tablet every person who signs in stays known."""
     now = dbm.now()
-    token = request.cookies.get(config.DEVICE_COOKIE)
+    token = config.cookie(request, config.DEVICE_COOKIE)
     if not token or len(token) > 200 or not db.execute(
             "SELECT 1 FROM devices WHERE token_hash=? AND last_seen>?", (sec.token_hash(token), now - config.DEVICE_DAYS * 86400)).fetchone():
         token = sec.new_token()   # only reuse tokens this server issued
@@ -1604,7 +1604,7 @@ def logout(request: Request, response: Response, db=Depends(get_db)):
     if config.DEMO:   # (#1176) the demo's visitor stays signed in: signing out ends no session and writes nothing
         return {"ok": True}
     for name in config.session_cookies():
-        if (token := request.cookies.get(name)) and len(token) <= 200:
+        if (token := config.cookie(request, name)) and len(token) <= 200:
             db.execute("DELETE FROM sessions WHERE token_hash=?", (sec.token_hash(token),))
     name, path = config.session_cookie(False)
     response.delete_cookie(name, path=path, httponly=True, samesite="strict", secure=_secure(request))
