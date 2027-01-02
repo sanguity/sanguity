@@ -121,8 +121,14 @@ pub fn confine(memory: u64, seconds: u64, files: usize) -> bool {
         && set_no_new_privs(true).is_ok()
 }
 
+/// Holds this process to starting no other, writing no byte into a file and gaining no rights it doesn't have now, also
+/// once it has become another program. False where one couldn't be set.
+pub fn start_and_write_nothing() -> bool {
+    false
+}
+
 /// Whether the process has its first three descriptors and no other. To be asked before it opens one.
-fn only_its_own() -> bool {
+pub fn only_its_own() -> bool {
     let Ok(listed) = fs::read_dir("/proc/self/fd") else {
         return false;
     };
