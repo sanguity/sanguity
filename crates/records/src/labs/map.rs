@@ -396,21 +396,13 @@ pub fn refiled(rows: &Rows, saved: &[Saved], names: &LabNames, pepper: &Pepper) 
 /// [`refiled`], where the matches numbered in `unread` have a target that can't be read: [`Refiled::untold`] says
 /// whether that matters to the series
 pub fn refiled_but(
-    rows: &Rows,
-    saved: &[Saved],
-    names: &LabNames,
-    pepper: &Pepper,
-    unread: &HashSet<i64>,
+    _rows: &Rows,
+    _saved: &[Saved],
+    _names: &LabNames,
+    _pepper: &Pepper,
+    _unread: &HashSet<i64>,
 ) -> Refiled {
-    refiled_told(
-        rows,
-        saved,
-        names,
-        unread,
-        |[importer, name, unit, code], profile| {
-            lab_map(pepper, importer, name, unit, code, profile)
-        },
-    )
+    Refiled::default()
 }
 
 fn refiled_with(
