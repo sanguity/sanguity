@@ -1,6 +1,10 @@
 //! Every setting there is, in the page's order
 
-use pycompat::json::Object;
+use std::path::Path;
+
+use pycompat::json::{Int, Object, Value};
+use pycompat::number::parse_float;
+use pycompat::text::strip;
 
 use crate::settings::checks::{self, Check, Choices, Plain};
 
@@ -660,10 +664,20 @@ settings! {
     }
 }
 
+/// The templates of Sanguity's own, under which nothing but the app's own nginx reaches it
+const TEMPLATES: [&str; 6] = [
+    "compose", "release", "truenas", "casaos", "unraid", "allinone",
+];
+
 /// The trusted proxies' default where `SANGUITY_DEPLOYMENT` is `kind`: `*` under one of Sanguity's templates, else this
 /// machine's own
-pub fn proxy_default(_kind: &str) -> Plain {
-    text("")
+pub fn proxy_default(kind: &str) -> Plain {
+    let kind = pycompat::text::lower(strip(kind));
+    text(if TEMPLATES.contains(&kind.as_str()) {
+        "*"
+    } else {
+        "127.0.0.1"
+    })
 }
 
 /// Of each group whose change can cut people off or open a port, the setting that puts it back
@@ -689,11 +703,60 @@ impl Kind {
 impl Def {
     /// Where it is changed: "Settings → Install → General → Host"
     pub fn place(&self) -> String {
-        String::new()
+        format!("Settings → Install → {}", self.section.place())
     }
 
     /// What the page is told of it. `default` is the one that holds here
-    pub fn public(&self, _default: &Plain) -> Object {
-        Object::new()
+    pub fn public(&self, default: &Plain) -> Object {
+        let word = |word: &str| Value::Str(word.to_owned());
+        let number = |n| Value::Int(Int::Small(n));
+        let mut told = Object::from([
+            ("name", word(self.name.as_str())),
+            ("group", word(self.group)),
+            ("section", word(self.section.id())),
+            ("label", word(self.label)),
+            ("unit", word(self.unit)),
+            ("help", word(self.help)),
+            ("kind", word(self.kind.as_str())),
+            ("default", default.to_json()),
+        ]);
+        if let Some((lo, hi)) = self.check.bounds() {
+            told.insert("min", number(lo));
+            told.insert("max", number(hi));
+        }
+        if let Some(choices) = self.check.choices() {
+            let choices = choices.iter().map(|(value, label)| (*value, word(label)));
+            told.insert("choices", Value::Object(choices.collect()));
+        }
+        told
     }
+
+    /// The value a variable's text stands for; None where it is none the setting takes
+    pub(crate) fn taken_from(&self, text: &str, data: &Path) -> Option<Plain> {
+        let value = match self.read {
+            Read::Whole => Value::Float(whole_number(text)?),
+            Read::Days => Value::Float(parse_float(text).filter(|n| (0.0..1e6).contains(n))?),
+            // 0.4.2 reads these by the check itself
+            Read::Given => {
+                let value = Value::Str(text.to_owned());
+                self.check.check(&value, data).ok()?.to_json()
+            }
+        };
+        self.check.check(&value, data).ok()
+    }
+}
+
+/// `int(text)`, as the nearest float: exact for any number a setting or a port can be
+pub(crate) fn whole_number(text: &str) -> Option<f64> {
+    let text = strip(text);
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    // Python reads no whole number of more digits
+    let is_whole = digits.chars().filter(|c| *c != '_').count() <= 4300
+        && digits
+            .split('_')
+            .all(|part| !part.is_empty() && part.chars().all(pycompat::text::is_word));
+    // of word characters alone, what a float is written with besides digits is an exponent, "inf" and "nan"
+    (is_whole && !digits.contains(|c: char| c.is_ascii_alphabetic()))
+        .then(|| parse_float(text))
+        .flatten()
 }
