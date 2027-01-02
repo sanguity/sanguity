@@ -4,14 +4,20 @@
 
 mod kit;
 
+use std::io::Read as _;
+use std::sync::Barrier;
+use std::thread;
+
+use flate2::read::GzDecoder;
 use kit::*;
 use pycompat::json::{self, Int, Object, Value};
 use rusqlite::types::{Value as Cell, ValueRef};
-use rusqlite::{Connection, params_from_iter};
+use rusqlite::{Connection, TransactionBehavior, params_from_iter};
 use store::error::StoreError;
 use store::open::Store;
 use store::rows::notices::{Kind, optins, sent, topics};
 use store::rows::people::{Secret, profiles};
+use store::rows::runs::{self, Ask, BackupKind, End, Note, OffsiteKind, Origin, Run, State};
 use store::rows::sharing::{Unsound, feeds, links};
 use store::rows::{ProfileId, UserId};
 use store::sealed::{Body, Kept, Sealed, Unread};
@@ -1474,5 +1480,755 @@ fn the_recorded_topics_are_read() -> Done {
         );
     }
     read(&store, |r| all(sent::due(r, i64::MAX)?))?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------- runs of backups and off-site copies
+
+fn json_of(of: Option<&str>) -> Result<Value, StoreError> {
+    of.map_or(Ok(Value::Null), |of| {
+        parsed(of).map_err(|_| StoreError::Full)
+    })
+}
+
+fn flag(of: Option<bool>) -> Value {
+    or_null(of, Value::Bool)
+}
+
+fn run<K: runs::Kind>(of: &Run<K>, kind: fn(K) -> &'static str) -> Result<Value, StoreError> {
+    Ok(object([
+        ("id", int(of.id)),
+        ("kind", text(kind(of.kind))),
+        ("origin", text(of.origin.as_str())),
+        ("state", text(of.state.as_str())),
+        ("file", or_null(of.file.as_deref(), text)),
+        ("size", or_null(of.size, int)),
+        ("stage", or_null(of.stage.as_deref(), text)),
+        ("done", or_null(of.done, int)),
+        ("total", or_null(of.total, int)),
+        ("ok", flag(of.ok)),
+        ("message", or_null(of.message.as_deref(), text)),
+        ("result", json_of(of.result.as_deref())?),
+        ("created_by", or_null(of.by, user_of)),
+        ("created_name", text(&of.by_name)),
+        ("created", int(of.created)),
+        ("started", or_null(of.started, int)),
+        ("finished", or_null(of.finished, int)),
+    ]))
+}
+
+fn backup(of: &Run<BackupKind>) -> Result<Value, StoreError> {
+    run(of, BackupKind::as_str)
+}
+
+fn offsite(of: &Run<OffsiteKind>) -> Result<Value, StoreError> {
+    run(of, OffsiteKind::as_str)
+}
+
+type Found<K> = Option<Result<Run<K>, Unsound>>;
+
+fn sound<K>(of: Found<K>) -> Result<Option<Run<K>>, StoreError> {
+    of.transpose().map_err(|unsound| unsound.error)
+}
+
+fn asked<K: runs::Kind>(store: &Store, args: &mut Args, named: fn(&str) -> Option<K>) -> Gave {
+    let (now, kind, origin) = (args.int()?, args.text()?, args.text()?);
+    let (file, by, by_name) = (args.maybe_text()?, args.maybe_int()?, args.text()?);
+    let ask = Ask {
+        kind: named(&kind).ok_or("no such kind")?,
+        origin: Origin::named(&origin).ok_or("no such origin")?,
+        file: file.as_deref(),
+        by: by.map(UserId),
+        by_name: &by_name,
+    };
+    Ok(write(store, |w| {
+        Ok(runs::ask(w, &ask, now)?.map_or(text("busy"), int))
+    }))
+}
+
+fn queued<K: runs::Kind>(store: &Store) -> Result<Value, StoreError> {
+    let found = read(store, runs::queued::<K>)?;
+    Ok(Value::Array(found.into_iter().map(int).collect()))
+}
+
+fn sizes(args: &mut Args) -> Made<Object> {
+    match args.next()? {
+        Value::Object(sizes) => Ok(sizes),
+        _ => Err("no sizes".into()),
+    }
+}
+
+fn size_of(sizes: &Object, name: &str) -> Option<i64> {
+    match sizes.get(name)? {
+        Value::Int(Int::Small(size)) => Some(*size),
+        _ => None,
+    }
+}
+
+/// A backup or a check as `backup_jobs.run` runs it, each thing it says saved by itself. False: it wasn't there to take
+fn run_backup(store: &Store, args: &mut Args) -> Made<bool> {
+    let (now, id, script, last) = (args.int()?, args.int()?, sizes(args)?, args.next()?);
+    let Some(taken) = sound(write(store, |w| runs::claim::<BackupKind>(w, id, now))?)? else {
+        return Ok(false);
+    };
+    assert!(taken.state == State::Running && taken.started == Some(now));
+    let Value::Str(how) = script.get("how").ok_or("no how")? else {
+        return Err("no how".into());
+    };
+    let (message, result) = match last {
+        Value::Array(said) => {
+            let mut said = Args(said.into_iter());
+            (said.maybe_text()?, said.maybe_text()?)
+        }
+        _ => (None, None),
+    };
+    let fails = |message: &str| write(store, |w| runs::fail::<BackupKind>(w, id, message, now));
+    let at = Some((size_of(&script, "done").ok_or("no done")?, 9));
+    let (stage, mut end) = match taken.kind {
+        BackupKind::Backup => {
+            let Some(Value::Str(file)) = script.get("file") else {
+                return Err("no file".into());
+            };
+            write(store, |w| {
+                runs::name_file::<BackupKind>(w, id, file, Some("archiving"))
+            })?;
+            if how == "crash" {
+                return Ok(true);
+            }
+            let size = size_of(&script, "size");
+            (
+                "archiving",
+                End {
+                    size,
+                    ..End::default()
+                },
+            )
+        }
+        BackupKind::Check if how == "gone" => {
+            return Ok(fails(&message.ok_or("no message")?)?);
+        }
+        BackupKind::Check => {
+            let ok = Some(how == "good");
+            (
+                "checking",
+                End {
+                    ok,
+                    ..End::default()
+                },
+            )
+        }
+    };
+    write(store, |w| runs::step::<BackupKind>(w, id, stage, at))?;
+    if how.starts_with("crash") {
+        return Ok(true);
+    }
+    if how == "wrong" || (how == "fail" && taken.kind == BackupKind::Backup) {
+        return Ok(fails(&message.ok_or("no message")?)?);
+    }
+    (end.message, end.result) = (message.as_deref(), result.as_deref());
+    Ok(write(store, |w| {
+        runs::finish::<BackupKind>(w, id, &end, now)
+    })?)
+}
+
+/// An off-site run as `offsite_jobs.run` runs it: what it does is the step's
+fn run_offsite(store: &Store, args: &mut Args) -> Made<bool> {
+    let (now, id, events) = (args.int()?, args.int()?, array(args.next()?)?);
+    if write(store, |w| runs::claim::<OffsiteKind>(w, id, now))?.is_none() {
+        return Ok(false);
+    }
+    for event in events {
+        let mut of = Args(array(event)?.into_iter());
+        let did = of.text()?;
+        let (first, second, third) = (of.0.next(), of.0.next(), of.0.next());
+        let word = match &first {
+            Some(Value::Str(word)) => Some(word.as_str()),
+            _ => None,
+        };
+        write(store, |w| match did.as_str() {
+            "stage" => runs::step::<OffsiteKind>(w, id, word.unwrap_or(""), None),
+            "say" => {
+                let Some(Value::Int(Int::Small(done))) = second else {
+                    return Err(StoreError::Full);
+                };
+                runs::step::<OffsiteKind>(w, id, word.unwrap_or(""), Some((done, 9)))
+            }
+            "file" => runs::name_file::<OffsiteKind>(w, id, word.unwrap_or(""), None),
+            "note" => runs::note(w, id, word),
+            "done" => {
+                let end = End {
+                    size: None,
+                    ok: second.and_then(|ok| match ok {
+                        Value::Bool(ok) => Some(ok),
+                        _ => None,
+                    }),
+                    message: word,
+                    result: match &third {
+                        Some(Value::Str(result)) => Some(result),
+                        _ => None,
+                    },
+                };
+                runs::finish::<OffsiteKind>(w, id, &end, now)
+            }
+            "fail" => runs::fail::<OffsiteKind>(w, id, word.unwrap_or(""), now),
+            "frozen" => runs::requeue(w, id),
+            // the server stops here
+            _ => Ok(true),
+        })
+        .map(|changed| assert!(changed, "{did}"))?;
+    }
+    Ok(true)
+}
+
+/// What `_warnings`, `_check_at`, `_half_sent` and `_retired` read of the runs
+fn warned(r: &Read<'_>, unsaid: &[&str]) -> Result<Value, StoreError> {
+    let list = Value::Array;
+    let result = |of: &Run<OffsiteKind>| or_null(of.result.as_deref(), text);
+    let off = unsaid.first().copied().unwrap_or("");
+    let last = all(runs::ended(r, &[OffsiteKind::Upload], &[off])?)?;
+    let last = last.first().map(|of| {
+        list(vec![
+            text(of.state.as_str()),
+            or_null(of.message.as_deref(), text),
+        ])
+    });
+    let ended = listed(
+        runs::ended(r, &[OffsiteKind::List, OffsiteKind::Upload], unsaid)?,
+        |of| {
+            Ok(list(vec![
+                text(of.kind.as_str()),
+                text(of.state.as_str()),
+                or_null(of.message.as_deref(), text),
+                result(&of),
+            ]))
+        },
+    )?;
+    let number = |ok: Option<bool>| or_null(ok, |ok| int(ok.into()));
+    let check = sound(runs::last_done(r, OffsiteKind::Check, None)?)?
+        .map(|of| list(vec![or_null(of.file.as_deref(), text), number(of.ok)]));
+    let tried = sound(runs::last_ended(r, OffsiteKind::Check, None)?)?.map(|of| {
+        list(vec![
+            text(of.state.as_str()),
+            number(of.ok),
+            int(of.created),
+            or_null(of.finished, int),
+        ])
+    });
+    let results = listed(runs::results(r)?, |of| Ok(list(vec![result(&of)])))?;
+    let sent = listed(runs::noting(r, Note::Sent)?, |of| {
+        Ok(list(vec![result(&of)]))
+    })?;
+    let retired = listed(runs::noting(r, Note::Retired)?, |of| {
+        Ok(list(vec![
+            result(&of),
+            or_null(of.started, int),
+            int(of.created),
+        ]))
+    })?;
+    let null = || Value::Null;
+    Ok(list(vec![
+        last.unwrap_or_else(null),
+        ended,
+        check.unwrap_or_else(null),
+        tried.unwrap_or_else(null),
+        results,
+        sent,
+        retired,
+    ]))
+}
+
+fn running(store: &Store, name: &str, args: &mut Args) -> Gave {
+    Ok(match name {
+        "b.ask" => return asked(store, args, BackupKind::named),
+        "o.ask" => return asked(store, args, OffsiteKind::named),
+        "b.run" => Ok(Value::Bool(run_backup(store, args)?)),
+        "o.run" => Ok(Value::Bool(run_offsite(store, args)?)),
+        "b.queued" => queued::<BackupKind>(store),
+        "o.queued" => queued::<OffsiteKind>(store),
+        "b.get" => {
+            let id = args.int()?;
+            read(store, |r| {
+                runs::get(r, id)?.as_ref().map_or(Ok(Value::Null), backup)
+            })
+        }
+        "o.get" => {
+            let id = args.int()?;
+            read(store, |r| {
+                runs::get(r, id)?.as_ref().map_or(Ok(Value::Null), offsite)
+            })
+        }
+        "b.status" => {
+            let (sizes, newest) = (sizes(args)?, args.maybe_text()?);
+            read(store, |r| {
+                let mut checked = Object::new();
+                for name in sizes.keys() {
+                    checked.insert(name.clone(), Value::Null);
+                }
+                for check in all(runs::checks(r)?)? {
+                    let file = check.file.unwrap_or_default();
+                    if checked.contains_key(&file) {
+                        let (ok, at) = (flag(check.ok), or_null(check.finished, int));
+                        checked.insert(file, object([("ok", ok), ("at", at)]));
+                    }
+                }
+                let lacks = match &newest {
+                    Some(name) => sound(runs::last_done(r, BackupKind::Backup, Some(name))?)?,
+                    None => None,
+                };
+                let busy = sound(runs::busy(r)?)?;
+                assert_eq!(busy.is_some(), runs::is_busy::<BackupKind>(r)?);
+                Ok(object([
+                    ("runs", listed(runs::newest(r, 10)?, |of| backup(&of))?),
+                    ("running", busy.as_ref().map_or(Ok(Value::Null), backup)?),
+                    (
+                        "lacks",
+                        or_null(lacks.and_then(|of| of.message), Value::Str),
+                    ),
+                    ("checked", Value::Object(checked)),
+                ]))
+            })
+        }
+        "b.failing" => read(store, |r| {
+            let last = sound(runs::last_ended(r, BackupKind::Backup, None)?)?;
+            let failed = last.filter(|of| of.state == State::Failed);
+            Ok(or_null(failed, |of| int(of.id)))
+        }),
+        "b.left" => {
+            let (now, sizes) = (args.int()?, sizes(args)?);
+            write(store, |w| {
+                let left = runs::mark_left_backups(w, now, |name| size_of(&sizes, name))?;
+                assert!(left.unread.is_empty());
+                Ok(many(left.failed))
+            })
+        }
+        "b.drop_update" => {
+            let (now, message) = (args.int()?, args.text()?);
+            write(store, |w| {
+                runs::fail_queued::<BackupKind>(w, Some(Origin::Update), &message, now)?;
+                Ok(Value::Null)
+            })
+        }
+        "o.status" => read(store, |r| {
+            let busy = sound(runs::busy(r)?)?;
+            Ok(Value::Array(vec![
+                busy.as_ref().map_or(Ok(Value::Null), offsite)?,
+                listed(runs::newest(r, 10)?, |of| offsite(&of))?,
+            ]))
+        }),
+        "o.warned" => {
+            let said = [args.text()?, args.text()?, args.text()?];
+            assert_eq!(said[1], runs::OFFSITE_INTERRUPTED);
+            read(store, |r| warned(r, &said.each_ref().map(String::as_str)))
+        }
+        "o.retry_at" => {
+            let (now, off, ahead) = (args.int()?, args.text()?, args.int()?);
+            let waits = array(args.next()?)?;
+            read(store, |r| {
+                let (mut failed, mut last) = (0_usize, None);
+                for of in all(runs::ended(r, &[OffsiteKind::Upload], &[])?)? {
+                    if of.state == State::Done || of.created > now + ahead {
+                        break;
+                    }
+                    if of.origin == Origin::Schedule && of.message.as_deref() != Some(&off) {
+                        failed += 1;
+                        last = last.or(of.finished).or(Some(of.created));
+                    }
+                }
+                let Some(last) = last else {
+                    return Ok(int(0));
+                };
+                let wait = waits.get(failed.min(waits.len()) - 1);
+                let Some(Value::Int(Int::Small(wait))) = wait else {
+                    return Err(StoreError::Full);
+                };
+                Ok(int(last + wait))
+            })
+        }
+        "o.list_due" => {
+            let since = args.int()?;
+            read(store, |r| {
+                Ok(Value::Bool(!runs::asked_since(
+                    r,
+                    OffsiteKind::List,
+                    since,
+                )?))
+            })
+        }
+        "o.failing_before" => {
+            let id = args.int()?;
+            read(store, |r| {
+                let last = sound(runs::last_ended(r, OffsiteKind::Upload, Some(id))?)?;
+                Ok(Value::Bool(
+                    last.is_some_and(|of| of.state == State::Failed),
+                ))
+            })
+        }
+        "o.left" => {
+            let now = args.int()?;
+            write(store, |w| runs::mark_left_offsite(w, now).map(many))
+        }
+        "o.off" => {
+            let (now, message) = (args.int()?, args.text()?);
+            write(store, |w| {
+                runs::fail_queued::<OffsiteKind>(w, None, &message, now).map(many)
+            })
+        }
+        _ => return Err(format!("no such step: {name}").into()),
+    })
+}
+
+#[test]
+fn runs_are_pythons() -> Done {
+    let mut table = String::new();
+    GzDecoder::new(&include_bytes!("data/rows_runs.tsv.gz")[..]).read_to_string(&mut table)?;
+    play("rows_runs", &table, 2251, running)
+}
+
+fn ask_of<K>(kind: K) -> Ask<'static, K> {
+    Ask {
+        kind,
+        origin: Origin::Manual,
+        file: None,
+        by: Some(U),
+        by_name: "u",
+    }
+}
+
+/// Two at once, over and over: the store's own two threads, then the store and another program's connection with
+/// 0.4.2's statements. A run is asked for by one of them, taken by one and ended by one
+#[test]
+fn one_run_is_claimed_by_one() -> Done {
+    /// How many of the two did it
+    fn both(
+        one: impl FnOnce() -> Made<bool> + Send,
+        two: impl FnOnce() -> Made<bool> + Send,
+    ) -> Made<usize> {
+        let barrier = Barrier::new(2);
+        let went = |act: &mut dyn FnMut() -> Made<bool>| {
+            barrier.wait();
+            act().map_err(|error| error.to_string())
+        };
+        let (mut one, mut two) = (Some(one), Some(two));
+        let (one, two) = thread::scope(|scope| {
+            let one = scope.spawn(|| went(&mut || one.take().ok_or("once")?()));
+            let two = scope.spawn(|| went(&mut || two.take().ok_or("once")?()));
+            (one.join(), two.join())
+        });
+        let (one, two) = (one.map_err(|_| "a panic")??, two.map_err(|_| "a panic")??);
+        Ok(usize::from(one) + usize::from(two))
+    }
+
+    fn once<K: runs::Kind + Sync>(test: &str, table: &str, kind: K) -> Done {
+        let (_, store, mut db) = new_store(test)?;
+        let ask = |at| Ok(write(&store, |w| runs::ask(w, &ask_of(kind), at))?.is_some());
+        let claim = |id| Ok(write(&store, |w| runs::claim::<K>(w, id, id))?.is_some());
+        let fail = |id| Ok(write(&store, |w| runs::fail::<K>(w, id, "no", id))?);
+        for id in 1..=40 {
+            // (`submit`, and `run`'s first statement)
+            let theirs_asks = |db: &mut Connection| -> Made<bool> {
+                let all = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+                let busy = count(
+                    &all,
+                    &format!("SELECT COUNT(*) FROM {table} WHERE state IN ('queued', 'running')"),
+                )?;
+                if busy == 0 {
+                    all.execute(
+                        &format!("INSERT INTO {table}(kind, origin, state, created_name, created) VALUES('check', 'manual', 'queued', 'u', 1)"),
+                        [],
+                    )?;
+                    all.commit()?;
+                }
+                Ok(busy == 0)
+            };
+            let theirs_claims = |db: &mut Connection| -> Made<bool> {
+                let sql = format!(
+                    "UPDATE {table} SET state='running', started=? WHERE id=? AND state='queued'"
+                );
+                Ok(db.execute(&sql, [id, id])? == 1)
+            };
+            let db = &mut db;
+            if id % 2 == 0 {
+                assert_eq!(both(|| ask(id), || ask(id))?, 1);
+                assert_eq!(both(|| claim(id), || claim(id))?, 1);
+            } else {
+                assert_eq!(both(|| ask(id), || theirs_asks(db))?, 1);
+                assert_eq!(both(|| claim(id), || theirs_claims(db))?, 1);
+            }
+            // one under way keeps others from being asked for
+            assert!(!ask(id)?);
+            assert_eq!(both(|| fail(id), || fail(id))?, 1);
+        }
+        Ok(())
+    }
+    once("claimed_backup", "backup_runs", BackupKind::Backup)?;
+    once("claimed_offsite", "offsite_runs", OffsiteKind::Upload)
+}
+
+#[test]
+fn so_many_runs_are_kept() -> Done {
+    let (_, store, db) = new_store("kept_runs")?;
+    for id in 1..=runs::KEPT + 2 {
+        write(&store, |w| {
+            assert_eq!(runs::ask(w, &ask_of(BackupKind::Check), id)?, Some(id));
+            assert_eq!(runs::ask(w, &ask_of(OffsiteKind::List), id)?, Some(id));
+            runs::mark_left_backups(w, id, |_| None)?;
+            runs::mark_left_offsite(w, id)
+        })?;
+        for table in ["backup_runs", "offsite_runs"] {
+            let sql = format!("SELECT COUNT(*) FROM {table} WHERE id > {id} - 100");
+            assert_eq!(count(&db, &sql)?, id.min(runs::KEPT));
+            assert_eq!(
+                count(&db, &format!("SELECT COUNT(*) FROM {table}"))?,
+                id.min(runs::KEPT)
+            );
+        }
+    }
+    // the update's runs are backups alone
+    let ask = Ask {
+        origin: Origin::Update,
+        ..ask_of(OffsiteKind::Upload)
+    };
+    let refused = write(&store, |w| runs::ask(w, &ask, 1));
+    assert!(matches!(refused, Err(StoreError::Constraint)));
+    Ok(())
+}
+
+/// A run's number, state, size, stage, end and message
+type Marked = (
+    i64,
+    String,
+    Option<i64>,
+    Option<String>,
+    Option<i64>,
+    Option<String>,
+);
+
+/// What a stop left waiting or under way is failed, in 0.4.2's words, but a backup whose file is whole
+#[test]
+fn what_a_stop_left_is_marked() -> Done {
+    let python = |file: &str, sentence: &str| -> Made<bool> {
+        let source = std::fs::read_to_string(manifest().join("../../server").join(file))?;
+        Ok(source.contains(&format!("INTERRUPTED = \"{sentence}\"")))
+    };
+    assert!(python("backup_jobs.py", runs::BACKUP_INTERRUPTED)?);
+    assert!(python("offsite_jobs.py", runs::OFFSITE_INTERRUPTED)?);
+
+    let (_, store, db) = new_store("left_runs")?;
+    let rows = [
+        "1, 'backup', 'manual', 'done', NULL, NULL, 5",
+        "2, 'backup', 'manual', 'running', 'archiving', 'whole', NULL",
+        "3, 'backup', 'schedule', 'running', 'archiving', 'whole', 7",
+        "4, 'backup', 'update', 'running', 'archiving', 'not there', NULL",
+        "5, 'backup', 'manual', 'queued', NULL, NULL, NULL",
+        // a check's file is there and says nothing of the check
+        "6, 'check', 'manual', 'running', 'checking', 'whole', NULL",
+        "7, 'backup', 'manual', 'running', 'archiving', x'01', NULL",
+        "8, 'check', 'manual', 'failed', 'checking', 'whole', 6",
+    ];
+    for row in rows {
+        db.execute(
+            &format!("INSERT INTO backup_runs(id, kind, origin, state, stage, file, finished, created_name, created) VALUES({row}, 'u', 1)"),
+            [],
+        )?;
+    }
+    db.execute_batch(
+        "INSERT INTO offsite_runs(id, kind, origin, state, stage, file, result, created_name, created) VALUES
+             (1, 'upload', 'manual', 'running', 'sending', 'whole', '{}', 'u', 1), (2, 'list', 'manual', 'done', NULL, NULL, NULL, 'u', 1),
+             (3, 'list', 'manual', 'queued', NULL, NULL, NULL, 'u', 1)",
+    )?;
+    let mut asked = Vec::new();
+    let left = write(&store, |w| {
+        runs::mark_left_backups(w, 99, |file| {
+            asked.push(file.to_owned());
+            (file == "whole").then_some(1234)
+        })
+    })?;
+    assert_eq!(asked, ["whole", "whole", "not there"]);
+    assert_eq!((left.finished, left.failed), (2, 4));
+    let bad = StoreError::Body {
+        table: "backup_runs",
+        column: "file",
+    };
+    assert_eq!(left.unread, [Unsound { id: 7, error: bad }]);
+    assert_eq!(write(&store, |w| runs::mark_left_offsite(w, 98))?, 2);
+
+    let all_of = |table: &str, size: &str| -> Made<Vec<Marked>> {
+        let mut statement = db.prepare(&format!(
+            "SELECT id, state, {size}, stage, finished, message FROM {table} ORDER BY id"
+        ))?;
+        let found = statement.query_map([], |row| {
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get(3)?,
+                row.get(4)?,
+                row.get(5)?,
+            ))
+        })?;
+        Ok(found.collect::<Result<_, _>>()?)
+    };
+    let failed = |id, at, said: &str| {
+        (
+            id,
+            "failed".to_owned(),
+            None,
+            None,
+            Some(at),
+            Some(said.to_owned()),
+        )
+    };
+    let done = |id, size, at| (id, "done".to_owned(), size, None, at, None);
+    let said = runs::BACKUP_INTERRUPTED;
+    assert_eq!(
+        all_of("backup_runs", "size")?,
+        [
+            done(1, None, Some(5)),
+            done(2, Some(1234), Some(99)),
+            done(3, Some(1234), Some(7)),
+            failed(4, 99, said),
+            failed(5, 99, said),
+            failed(6, 99, said),
+            failed(7, 99, said),
+            (
+                8,
+                "failed".to_owned(),
+                None,
+                Some("checking".to_owned()),
+                Some(6),
+                None
+            ),
+        ]
+    );
+    let said = runs::OFFSITE_INTERRUPTED;
+    assert_eq!(
+        all_of("offsite_runs", "NULL")?,
+        [
+            failed(1, 98, said),
+            done(2, None, None),
+            failed(3, 98, said)
+        ]
+    );
+    // and nothing is left
+    assert!(
+        !read(&store, runs::is_busy::<BackupKind>)? && !read(&store, runs::is_busy::<OffsiteKind>)?
+    );
+    let left = write(&store, |w| runs::mark_left_backups(w, 100, |_| Some(1)))?;
+    assert_eq!((left.finished, left.failed, left.unread.len()), (0, 0, 0));
+    Ok(())
+}
+
+#[test]
+fn a_run_is_found_by_what_it_notes_and_when_it_was_asked_for() -> Done {
+    let (_, store, _db) = new_store("noted_runs")?;
+    write(&store, |w| {
+        for (at, result) in [
+            (1, "{\"target\": \"sent\"}"),
+            (2, "{\"sent\": {}, \"target\": 1}"),
+            (3, "{\"retired\": []}"),
+        ] {
+            runs::ask(w, &ask_of(OffsiteKind::List), at)?;
+            runs::note(w, at, Some(result))?;
+            runs::mark_left_offsite(w, at)?;
+        }
+        let found = |note| Ok::<_, StoreError>(outline(runs::noting(w, note)?, |run| run.id));
+        // naming its file leaves the stage it is at
+        runs::step::<OffsiteKind>(w, 3, "sealing", None)?;
+        runs::name_file::<OffsiteKind>(w, 3, "a backup", None)?;
+        let named = runs::get::<OffsiteKind>(w, 3)?.ok_or(StoreError::Full)?;
+        assert_eq!(named.stage.as_deref(), Some("sealing"));
+        assert_eq!(named.file.as_deref(), Some("a backup"));
+        // the word as a key's name, or a whole text: who reads it looks where it is
+        assert_eq!(found(Note::Sent)?, [(1, None), (2, None)]);
+        assert_eq!(found(Note::Retired)?, [(3, None)]);
+        assert!(runs::asked_since(w, OffsiteKind::List, 2)?);
+        assert!(!runs::asked_since(w, OffsiteKind::List, 3)?);
+        assert!(!runs::asked_since(w, OffsiteKind::Upload, 0)?);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+#[test]
+fn a_run_that_cannot_be_read_is_said() -> Done {
+    let (_, store, db) = new_store("unread_runs")?;
+    write(&store, |w| {
+        for at in 1..=3 {
+            runs::ask(w, &ask_of(OffsiteKind::Upload), at)?;
+            runs::claim::<OffsiteKind>(w, at, at)?;
+            let end = End {
+                result: Some("{\"sent\": 1}"),
+                ..End::default()
+            };
+            runs::finish::<OffsiteKind>(w, at, &end, at)?;
+        }
+        Ok(())
+    })?;
+    for name in [
+        "file",
+        "stage",
+        "done",
+        "total",
+        "ok",
+        "message",
+        "result",
+        "created_name",
+        "created",
+        "started",
+        "finished",
+    ] {
+        let was = stored(&db, "offsite_runs", name, 2)?;
+        set(&db, "offsite_runs", name, 2, Cell::Blob(vec![1]))?;
+        let listed = |found| outline::<Run<OffsiteKind>>(found, |run| run.id);
+        read(&store, |r| {
+            let bad = (2, Some(name));
+            assert_eq!(listed(runs::newest(r, 10)?), [(3, None), bad, (1, None)]);
+            assert_eq!(
+                listed(runs::ended(r, &[OffsiteKind::Upload], &["x"])?),
+                [(3, None), bad, (1, None)]
+            );
+            assert_eq!(listed(runs::results(r)?), [(3, None), bad, (1, None)]);
+            assert_eq!(listed(runs::newest(r, 1)?), [(3, None)]);
+            let last = runs::last_ended(r, OffsiteKind::Upload, Some(3))?;
+            assert_eq!(listed(last.into_iter().collect()), [bad]);
+            assert_eq!(column(runs::get::<OffsiteKind>(r, 2)), Some(name));
+            Ok(())
+        })?;
+        set(&db, "offsite_runs", name, 2, was)?;
+    }
+    // one that waits is still the only one, and who takes it can end it
+    write(&store, |w| runs::ask(w, &ask_of(OffsiteKind::Check), 4))?;
+    set(&db, "offsite_runs", "created", 4, Cell::Blob(vec![1]))?;
+    assert!(read(&store, runs::is_busy::<OffsiteKind>)?);
+    assert!(
+        read(&store, runs::busy::<OffsiteKind>)?
+            .is_some_and(|run| run.is_err_and(|unsound| unsound.id == 4))
+    );
+    assert_eq!(
+        write(&store, |w| runs::ask(w, &ask_of(OffsiteKind::Check), 5))?,
+        None
+    );
+    let taken = write(&store, |w| runs::claim::<OffsiteKind>(w, 4, 5))?;
+    assert!(taken.is_some_and(|run| run.is_err_and(|unsound| unsound.id == 4)));
+    assert!(write(&store, |w| runs::fail::<OffsiteKind>(
+        w, 4, "unread", 5
+    ))?);
+    let shown = read(&store, |r| {
+        Ok(format!("{:?}", runs::get::<OffsiteKind>(r, 3)?))
+    })?;
+    assert_eq!(shown, "Some(Run)");
+    Ok(())
+}
+
+/// Every run that 0.4.2 left in the recorded database is read
+#[test]
+fn the_recorded_runs_are_read() -> Done {
+    let (store, db) = recorded_store("server_runs")?;
+    let (backups, sent) = read(&store, |r| {
+        let backups = all(runs::newest::<BackupKind>(r, 1000)?)?.len();
+        Ok((backups, all(runs::newest::<OffsiteKind>(r, 1000)?)?.len()))
+    })?;
+    assert!(backups > 0 && many(backups) == int(count(&db, "SELECT COUNT(*) FROM backup_runs")?));
+    assert!(sent > 0 && many(sent) == int(count(&db, "SELECT COUNT(*) FROM offsite_runs")?));
     Ok(())
 }
