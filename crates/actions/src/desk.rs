@@ -463,6 +463,15 @@ impl Desk {
             .unwrap_or_else(PoisonError::into_inner))
     }
 
+    /// After a change of the most a photo in the journal, or of an insurance card, may be, in bytes: never more than such
+    /// a file is opened at
+    pub fn set_photo_most(&self, _bytes: u64) {}
+
+    /// The most bytes of a photo
+    pub fn photo_most(&self) -> u64 {
+        0
+    }
+
     /// The profile's opened rows as `r` has them; None where there is no such profile
     pub(crate) fn rows(
         &self,

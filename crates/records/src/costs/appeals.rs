@@ -321,13 +321,13 @@ const LAST_DAY: Date = Date {
 };
 
 /// `days` after `from`, the calendar's last day where that is past it (or before it begins)
-fn days_on(from: Date, days: i64) -> Date {
+pub fn days_on(from: Date, days: i64) -> Date {
     let day = from.ordinal().checked_add(days);
     day.and_then(Date::from_ordinal).unwrap_or(LAST_DAY)
 }
 
 /// The same day of the month `n` months after `from`, or that month's last day where it has fewer
-fn months_on(from: Date, n: i64) -> Date {
+pub fn months_on(from: Date, n: i64) -> Date {
     let months = i64::from(from.month) - 1 + n;
     let year = i64::from(from.year) + months.div_euclid(12);
     let month = months.rem_euclid(12) + 1;
