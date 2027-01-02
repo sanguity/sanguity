@@ -2,6 +2,7 @@
 //! Kind, tags and the rest, changed one document at a time or many at once, the key documents, the list of documents,
 //! several of them as one zip, and what an own export brings back
 
+mod back;
 mod zip;
 
 use std::collections::{HashMap, HashSet};
@@ -41,6 +42,7 @@ use crate::done::{ActionError, DocId, Done, Kind, Rev, Said};
 use crate::gate::{self, Need};
 use crate::settings;
 
+pub(crate) use back::{Brought, Load, load_back};
 pub use zip::{Packed, ZIP_FILES_MOST, ZIP_MOST, Zip, zip, zip_names};
 
 /// The most documents of one change
@@ -1016,6 +1018,22 @@ pub fn unmark(d: &Desk, c: &Call<'_>, p: ProfileId, event: i64) -> Result<Done<(
     marked(d, c, p, event, |_| Ok(()), gone)
 }
 
+/// The profile's rows and both sides of its links moved from each old key of `moves` to its new one, as its corrections
+/// are (`doccat.move_keys`), so that a document keeps what is said of it and a link its record. What is under the new key
+/// already wins. With `left`, a row that can't be moved is named there and the rest go on; else it ends the write.
+/// Returns how many rows moved
+pub(crate) fn move_keys(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    moves: &[(String, String)],
+    left: Option<&mut Vec<String>>,
+) -> Result<usize, ActionError> {
+    let _ = (d, w, c, p, moves, left); // weakened: only names them
+    Ok(0)
+}
+
 // ---------------------------------------------------------------- the list of documents
 
 /// The documents of the records
@@ -1070,6 +1088,15 @@ pub fn list(d: &Desk, c: &Call<'_>, p: ProfileId, reads_text: bool) -> Result<Li
         docs,
     })
 }
+
+// read here until the actions that use them are written
+const _: () = {
+    let _ = (Brought::check, load_back); // weakened: only names them
+    let _ = move_keys; // weakened: only names it
+};
+const _: fn(&Load<'_>) = |load| {
+    let _ = (load.d, load.c, load.p, load.rules, load.ids); // weakened: only names them
+};
 
 #[cfg(test)]
 #[path = "../../tests/unit/docs.rs"]

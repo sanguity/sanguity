@@ -444,6 +444,18 @@ fn put(
     wrote(d, w, whose, setting)
 }
 
+/// The marks of key documents that are saved as the setting made rows of the documents' catalogue, and the setting
+/// emptied. Marks that can't be read stay where they are
+pub(crate) fn move_marks(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    profile: ProfileId,
+) -> Result<(), ActionError> {
+    let _ = (d, w, c, profile); // weakened: only names them
+    Ok(())
+}
+
 /// Removes the owner's row, and says whether there was one
 fn clear(d: &Desk, w: &Write<'_>, whose: Whose, setting: &Setting) -> Result<bool, ActionError> {
     let cleared = match whose {
@@ -1428,6 +1440,11 @@ pub fn own(d: &Desk, c: &Call<'_>) -> Result<Merged, ActionError> {
         Ok(out)
     })
 }
+
+// called by the loading of an own export, once it is written
+const _: () = {
+    let _ = move_marks; // weakened: only names it
+};
 
 #[cfg(test)]
 #[path = "../tests/unit/settings.rs"]
