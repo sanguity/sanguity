@@ -6,7 +6,7 @@ use std::path::Path;
 
 use actions::desk::Desk;
 use actions::meds::{follow, list};
-use actions::{ActionError, By, Call, Done, Kind};
+use actions::{ActionError, By, Call, Done, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{self, Int, Object, Style, Value};
 use pycompat::zone::Zone;
@@ -17,9 +17,20 @@ use store::rows::{ProfileId, UserId};
 use store::tx::Read;
 
 use common::Made;
+use common::acts::meds as recorded;
+use common::replay::replay;
 use common::{desk, held};
 
 const P: ProfileId = ProfileId(1);
+
+#[test]
+fn what_0_4_2_recorded_is_done_the_same() -> Made<()> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let folder = folder.join("../../tests/fixtures/recorded/acts/meds");
+    let ran = replay(&recorded::area(), &folder, Edition::Server, "meds-replay")?;
+    assert_eq!((ran.asked, ran.asked + ran.carried), (133, 379));
+    Ok(())
+}
 
 // ------------------------------------------------------------ a profile made up of rows
 
@@ -172,6 +183,25 @@ impl World {
         Ok(whole(field(profile.ok_or("the profile")?, "records_rev")).ok_or("a revision")?)
     }
 
+    /// The version of an entry, "" for none
+    fn version(&self, entry: impl Fn(&Value) -> bool) -> Made<String> {
+        let held = held::held(&self.desk)?;
+        let rows = held.tables.get("med_entries").ok_or("the entries")?;
+        let id = rows
+            .iter()
+            .find(|row| entry(row))
+            .map(|row| field(row, "id"));
+        let Some(id) = id.and_then(whole) else {
+            return Ok(String::new());
+        };
+        let read = |r: &Read<'_>| store::rows::versions::of_row(r, P, "med_entries", id);
+        let versions = common::rows::read(&self.desk, read)?;
+        Ok(versions
+            .of("med_entries", id)
+            .ok_or("a version")?
+            .to_owned())
+    }
+
     fn meds(&self) -> Made<Vec<meds::Med>> {
         let records = self.desk.records(&self.call()?, P)?;
         Ok(records.map_or_else(Vec::new, |records| records.medications().to_vec()))
@@ -181,6 +211,296 @@ impl World {
         let found = self.meds()?.into_iter().find(|med| med.key == key);
         Ok(found.ok_or_else(|| format!("no {key}"))?)
     }
+}
+
+// ------------------------------------------------------------ held to Python
+
+const STEPS: &str = include_str!("data/meds_list.tsv");
+
+/// What a case keeps from one step to the next
+struct Case {
+    world: World,
+    /// Python's random words, each with the one drawn here
+    drawn: Vec<(String, String)>,
+    /// The last stop or start: whose, and what it was before
+    last: (String, Object),
+}
+
+fn kind(error: ActionError) -> Made<Value> {
+    let (kind, words) = match error {
+        ActionError::Said(Said { kind, words, .. }) => (kind, words),
+        other => return Err(format!("{other:?}").into()),
+    };
+    let status = match kind {
+        Kind::Wrong => 400,
+        Kind::Gone => 404,
+        Kind::Stale => 409,
+        other => return Err(format!("{other:?}").into()),
+    };
+    Ok(Value::Array(vec![int(status), text(&words)]))
+}
+
+/// What was answered, or the refusal
+fn answer<T>(done: Result<Done<T>, ActionError>, of: impl FnOnce(T) -> Object) -> Made<Value> {
+    match done {
+        Ok(done) => Ok(Value::Object(of(done.value))),
+        Err(error) => kind(error),
+    }
+}
+
+impl Case {
+    fn ours(&self, python: &str) -> String {
+        let all = self.drawn.iter();
+        all.fold(python.to_owned(), |text, (theirs, ours)| {
+            text.replace(theirs, ours)
+        })
+    }
+
+    fn python_s(&self, ours: &Value) -> String {
+        let all = self.drawn.iter();
+        all.fold(written(ours), |text, (theirs, ours)| {
+            text.replace(ours, theirs)
+        })
+    }
+
+    fn step(&mut self, step: &Value) -> Made<Value> {
+        let w = &self.world;
+        let (d, c) = (&w.desk, w.call()?);
+        let word = |key: &str| said(field(step, key)).unwrap_or_default();
+        let given = |key: &str| Some(field(step, key)).filter(|value| **value != Value::Null);
+        let number = |key: &str| whole(field(step, key)).unwrap_or_default();
+        let Value::Object(fields) = step else {
+            return Err("a step".into());
+        };
+        let was = |now: String| match said(field(step, "was")) {
+            Some("now") => Some(now),
+            Some("old") => Some("0".repeat(20)),
+            was => was.map(str::to_owned),
+        };
+        let entry = |done: list::Entry| [("id", int(done.id)), ("key", text(&done.key))].into();
+        let corrected = |done: list::Corrected| {
+            let mut out = Object::from([("id", int(done.id))]);
+            if let Some(ids) = done.ids {
+                out.insert("ids", Value::Array(ids.into_iter().map(int).collect()));
+                out.insert("rule", Value::Null);
+            }
+            out
+        };
+        let key = word("key");
+        let before = |was: Object| [("key", text(key)), ("was", Value::Object(was))].into();
+        match word("do") {
+            "add" => {
+                let new = list::New {
+                    fields: fields.clone(),
+                    key: said(field(step, "key")),
+                    again: given("again"),
+                    links: &[],
+                };
+                answer(list::add(d, &c, P, &new), entry)
+            }
+            "change" => {
+                let id = number("id");
+                let was = was(w.version(|row| *field(row, "id") == int(id))?);
+                answer(list::change(d, &c, P, id, fields, was.as_deref()), entry)
+            }
+            "remove" => answer(list::remove(d, &c, P, number("id")), |done| {
+                [
+                    ("removed", Value::Object(done.was)),
+                    ("key", text(&done.key)),
+                    (
+                        "links",
+                        Value::Array(done.links.iter().map(|doc| text(doc)).collect()),
+                    ),
+                ]
+                .into()
+            }),
+            "listed" => {
+                let fields = match field(step, "fields") {
+                    Value::Object(fields) => fields.clone(),
+                    _ => {
+                        let records = d.records(&c, P)?.ok_or("records")?;
+                        let all = meds::history(records.records(), &d.ctx(&c))?;
+                        let med = all.iter().find(|med| med.key == key);
+                        med.map(meds::listed).unwrap_or_default()
+                    }
+                };
+                let of = |row: &Value| {
+                    let body = field(row, "body");
+                    *field(body, "key") == text(key) && *field(body, "own") == Value::Null
+                };
+                let was = was(w.version(of)?);
+                let again = given("again");
+                let done = list::change_listed(d, &c, P, key, &fields, again, was.as_deref());
+                answer(done, |done| {
+                    [
+                        ("id", done.id.map_or(Value::Null, int)),
+                        ("key", text(key)),
+                        ("was", done.was.map_or(Value::Null, Value::Object)),
+                    ]
+                    .into()
+                })
+            }
+            "hide" => {
+                let hidden = *field(step, "hidden") == Value::Bool(true);
+                answer(list::hide(d, &c, P, key, hidden), |done| {
+                    [("id", done.id.map_or(Value::Null, int)), ("key", text(key))].into()
+                })
+            }
+            "stop" => {
+                let stop = list::Stop {
+                    key,
+                    day: word("day"),
+                    reason: word("reason"),
+                    ahead: match field(step, "ahead") {
+                        Value::Bool(ahead) => Some(*ahead),
+                        _ => None,
+                    },
+                };
+                let done = list::stop(d, &c, P, &stop);
+                if let Ok(done) = &done {
+                    self.last = (key.to_owned(), done.value.clone());
+                }
+                answer(done, before)
+            }
+            "start" => {
+                let done = list::start(d, &c, P, key, word("day"));
+                if let Ok(done) = &done {
+                    self.last = (key.to_owned(), done.value.clone());
+                }
+                answer(done, before)
+            }
+            "back" => {
+                let Value::Object(was) = field(step, "was") else {
+                    return Err("what it was".into());
+                };
+                let done = list::put_taking(d, &c, P, key, was);
+                answer(done, |()| [("key", text(key))].into())
+            }
+            "undo" => {
+                let (key, was) = &self.last;
+                let done = list::put_taking(d, &c, P, key, was);
+                answer(done, |()| [("key", text(key))].into())
+            }
+            "rename" => {
+                let also: Vec<i64> = items(field(step, "also"))
+                    .iter()
+                    .filter_map(whole)
+                    .collect();
+                let done = list::rename(d, &c, P, number("event"), word("title"), &also);
+                answer(done, corrected)
+            }
+            "merge" => {
+                let other = whole(field(step, "other"));
+                answer(list::merge(d, &c, P, number("event"), other), corrected)
+            }
+            "separate" => answer(list::separate(d, &c, P, number("id")), |n| {
+                let n = i64::try_from(n).unwrap_or_default();
+                [("ok", Value::Bool(true)), ("n", int(n))].into()
+            }),
+            other => Err(format!("{other}: no such step").into()),
+        }
+    }
+}
+
+/// Where a case's steps don't do as Python's did
+fn differs(case: &str, folder: &str) -> Made<Option<String>> {
+    let case = held::parsed(case)?;
+    let [given, told] = items(&case) else {
+        return Err("a case".into());
+    };
+    let edition = match field(given, "phone") {
+        Value::Bool(true) => Edition::Phone,
+        _ => Edition::Server,
+    };
+    let at = whole(field(given, "at")).ok_or("a time")?;
+    let mut case = Case {
+        world: World::new(folder, edition, at, field(given, "rows"))?,
+        drawn: Vec::new(),
+        last: ("nothing".to_owned(), Object::new()),
+    };
+    let mut theirs = case.world.tables()?;
+    for (n, (step, told)) in items(field(given, "steps"))
+        .iter()
+        .zip(items(told))
+        .enumerate()
+    {
+        case.world.at += 60;
+        let [answered, changed, lines, last, rev] = items(told) else {
+            return Err("what a step did".into());
+        };
+        let step = held::parsed(&case.ours(&written(step)))?;
+        let here = case.step(&step);
+        let here = here.map_err(|e| format!("step {n} {}: {e}", written(&step)))?;
+        // what was drawn here stands for what Python counted
+        let key = |answer: &Value| said(field(answer, "key")).map(str::to_owned);
+        if let (Some(python), Some(ours)) = (key(answered), key(&here))
+            && *field(&step, "do") == text("add")
+            && *field(&step, "key") == Value::Null
+        {
+            case.drawn.push((python, ours));
+        }
+        if let Value::Object(changed) = changed {
+            theirs.extend(
+                changed
+                    .iter()
+                    .map(|(t, rows)| (t.as_str().to_owned(), rows.clone())),
+            );
+        }
+        let ours = case.world.tables()?;
+        let edits = |of: &Object| items(of.get("edits").unwrap_or(&Value::Null)).to_vec();
+        for (python, ours) in edits(&theirs).iter().zip(edits(&ours)) {
+            let batch = |row: &Value| said(field(items(row).last()?, "batch")).map(str::to_owned);
+            if let (Some(python), Some(ours)) = (batch(python), batch(&ours))
+                && !case.drawn.iter().any(|(had, _)| *had == python)
+            {
+                case.drawn.push((python, ours));
+            }
+        }
+        let (count, detail) = case.world.lines()?;
+        for (of, python, ours) in [
+            ("answer", answered, here),
+            ("rows", &Value::Object(theirs.clone()), Value::Object(ours)),
+            ("lines", lines, int(count)),
+            ("line", last, detail),
+            ("rev", rev, int(case.world.rev()?)),
+        ] {
+            let (python, ours) = (written(python), case.python_s(&ours));
+            if python != ours {
+                let step = written(&step);
+                return Ok(Some(format!(
+                    "step {n} {step}\n{of}: {python}\n here: {ours}\n"
+                )));
+            }
+        }
+    }
+    Ok(None)
+}
+
+#[test]
+fn steps_match_python() -> Made<()> {
+    let cases: Vec<(usize, &str)> = STEPS.lines().enumerate().collect();
+    assert!(cases.len() >= 60);
+    let of = |part: usize| {
+        let folder = format!("meds-steps-{part}");
+        let mut wrong = Vec::new();
+        for (n, case) in cases.iter().filter(|(n, _)| n % 4 == part) {
+            match differs(case, &folder) {
+                Ok(None) => {}
+                Ok(Some(said)) => wrong.push(format!("case {n} {said}")),
+                Err(error) => wrong.push(format!("case {n}: {error}\n")),
+            }
+        }
+        wrong
+    };
+    let wrong: Vec<String> = std::thread::scope(|scope| {
+        let of = &of;
+        let parts: Vec<_> = (0..4).map(|part| scope.spawn(move || of(part))).collect();
+        let parts = parts.into_iter();
+        parts.flat_map(|part| part.join().unwrap()).collect()
+    });
+    let shown: String = wrong.iter().take(4).cloned().collect();
+    assert!(wrong.is_empty(), "{} differ\n{shown}", wrong.len());
+    Ok(())
 }
 
 // ------------------------------------------------------------ rules of their own
@@ -274,6 +594,69 @@ fn of(all: &[(&str, &str)]) -> Vec<(String, String)> {
     let all = all.iter();
     all.map(|(table, by)| ((*table).to_owned(), (*by).to_owned()))
         .collect()
+}
+
+#[test]
+fn all_five_follow_a_rename() -> Made<()> {
+    let w = World::new("meds-all-five", Edition::Server, NOON, &hung("")?)?;
+    let before = kept_by(&w)?;
+    let done = list::rename(&w.desk, &w.call()?, P, 1, " Renamedol 10 mg ", &[])?;
+    assert_eq!(
+        kept_by(&w)?,
+        of(&[
+            ("med_reminders", "renamedol"),
+            ("med_doses", "renamedol"),
+            ("journal", "Renamedol 10 mg"),
+            ("med_entries", "renamedol"),
+            ("med_supply", "renamedol"),
+        ])
+    );
+    // as either version stores it, and reads it
+    let edits = w.tables()?.get("edits").cloned().ok_or("the corrections")?;
+    let value = items(items(&edits).first().ok_or("a correction")?).last();
+    let moved = field(value.ok_or("its value")?, "moved");
+    assert_eq!(
+        written(moved),
+        r#"{"reminders":[[1,"fictionol","renamedol"]],"doses":[[1,"fictionol","renamedol"]],"journal":[[1,"Fictionol 10 mg","Renamedol 10 mg"]],"entries":[[1,"fictionol","renamedol"]],"supply":[[1,"fictionol","renamedol"]]}"#
+    );
+    assert_eq!(
+        w.med("renamedol")?.spans.first().ok_or("a span")?.dose,
+        "As I take it"
+    );
+
+    let gone = list::separate(&w.desk, &w.call()?, P, done.value.id)?;
+    assert_eq!(gone.value, 1);
+    assert_eq!(kept_by(&w)?, before);
+    Ok(())
+}
+
+#[test]
+fn the_other_s_own_settings_stay() -> Made<()> {
+    let rows = hung(&supply("madeupine", 90))?;
+    let w = World::new("meds-own-settings", Edition::Server, NOON, &rows)?;
+    let supplies = || -> Made<Vec<(Value, Value)>> {
+        let held = held::held(&w.desk)?;
+        let rows = held.tables.get("med_supply").ok_or("the supplies")?;
+        let of = |row| {
+            let body = field(row, "body");
+            (
+                field(body, "med").clone(),
+                field(body, "usual_days").clone(),
+            )
+        };
+        Ok(rows.iter().map(of).collect())
+    };
+    let both = vec![(text("fictionol"), int(30)), (text("madeupine"), int(90))];
+    assert_eq!(supplies()?, both);
+    let done = list::rename(&w.desk, &w.call()?, P, 1, "Madeupine 10 mg", &[])?;
+    // neither is lost, and what there can be more of went
+    assert_eq!(supplies()?, both);
+    let doses = kept_by(&w)?;
+    assert!(doses.contains(&("med_doses".to_owned(), "madeupine".to_owned())));
+    list::separate(&w.desk, &w.call()?, P, done.value.id)?;
+    assert_eq!(supplies()?, both);
+    assert!(kept_by(&w)?.contains(&("med_doses".to_owned(), "fictionol".to_owned())));
+    Ok(())
 }
 
 fn a_move(id: i64, from: &str, to: &str) -> follow::Move {
@@ -623,6 +1006,73 @@ fn no_two_are_kept_by_one_key() -> Made<()> {
     Ok(())
 }
 
+#[test]
+fn a_phone_corrects_the_records_its_own_way() -> Made<()> {
+    // the list is the same on both editions, but for these
+    let w = three_doses("meds-phone-list", Edition::Phone, ["fictionol"; 3])?;
+    let c = w.call()?;
+    list::stop(&w.desk, &c, P, &on("2026-11-10", "", None))?;
+    assert_eq!(w.med("fictionol")?.stop.as_deref(), Some("2026-11-10"));
+    let merged = refusal(list::merge(&w.desk, &c, P, 1, Some(2)))?;
+    assert_eq!(merged, (Kind::Gone, "Not found.".to_owned()));
+    let renamed = refusal(list::rename(&w.desk, &c, P, 1, "Renamedol", &[]))?;
+    assert_eq!(renamed.0, Kind::Busy);
+    let separated = refusal(list::separate(&w.desk, &c, P, 1))?;
+    assert_eq!(separated.0, Kind::Busy);
+    Ok(())
+}
+
+#[test]
+fn only_a_medication_s_renames_and_merges_are_taken_back() -> Made<()> {
+    let edit = |id: i64, action: &str, kind: &str| {
+        format!(
+            r#"{{"id": {id}, "profile_id": 1, "target": "{id}", "target_key": "{id}", "action": "{action}", "value": {{"was": {{"k": "{kind}", "t": "2026-08-01", "title": "x"}}}}, "created_by": 2, "at": 1794700000}}"#
+        )
+    };
+    let edits = [
+        edit(1, "hide", "med"),
+        edit(2, "rename", "visit"),
+        edit(3, "merge", "visit"),
+        edit(4, "merge", "rx"),
+        edit(5, "rename", "med"),
+    ];
+    let w = world("meds-others-edits", &TWO, &[])?;
+    let edits = held::parsed(&format!("[{}]", edits.join(",")))?;
+    held::insert(&w.desk, &[("edits", items(&edits))])?;
+    let c = w.call()?;
+    for (id, mine) in [
+        (1, false),
+        (2, false),
+        (3, false),
+        (4, true),
+        (5, true),
+        (6, false),
+    ] {
+        let done = list::separate(&w.desk, &c, P, id);
+        match mine {
+            true => assert_eq!(done?.value, 1, "{id}"),
+            false => assert_eq!(
+                refusal(done)?,
+                (Kind::Gone, "No such edit.".to_owned()),
+                "{id}"
+            ),
+        }
+    }
+    // nor is a record renamed or joined here that is no medication's
+    let listed = held::parsed(
+        r#"[{"id": 9, "profile_id": 1, "import_id": 1, "body": {"t": "2026-09-09T10:00:00", "k": "visit", "title": "A visit"}, "detail": null, "key_hash": ""}]"#,
+    )?;
+    held::insert(&w.desk, &[("events", items(&listed))])?;
+    let none = (
+        Kind::Wrong,
+        "There's no such event in this profile's records.".to_owned(),
+    );
+    assert_eq!(refusal(list::rename(&w.desk, &c, P, 9, "x", &[]))?, none);
+    assert_eq!(refusal(list::merge(&w.desk, &c, P, 9, Some(1)))?, none);
+    list::merge(&w.desk, &c, P, 1, Some(9))?;
+    Ok(())
+}
+
 // ------------------------------------------------------------ stops and starts
 
 /// A profile with these listings, and these entries
@@ -917,6 +1367,11 @@ const ACTS: &[Act] = &[
     ("put_taking", |d, c| {
         list::put_taking(d, c, P, "madeupine", &Object::new()).map(drop)
     }),
+    ("rename", |d, c| {
+        list::rename(d, c, P, 1, "Renamedol", &[]).map(drop)
+    }),
+    ("merge", |d, c| list::merge(d, c, P, 1, Some(2)).map(drop)),
+    ("separate", |d, c| list::separate(d, c, P, 1).map(drop)),
 ];
 
 /// An entry's version now
@@ -936,7 +1391,10 @@ fn ready(test: &str) -> Made<World> {
     ];
     let mine = r#"{"key": "fictionol", "dose": "As I take it"}"#;
     let own = r#"{"key": "own:00000000000000aa", "own": true, "name": "Homemade", "start": "2026-10-01"}"#;
-    world(test, &listed, &[mine, own])
+    let w = world(test, &listed, &[mine, own])?;
+    let edit = r#"[{"id": 1, "profile_id": 1, "target": "made-up", "target_key": "made-up", "action": "rename", "value": {"was": {"k": "med", "t": "2026-08-01", "title": "Made up"}, "title": "Ended"}, "created_by": 2, "at": 1794700000}]"#;
+    held::insert(&w.desk, &[("edits", items(&held::parsed(edit)?))])?;
+    Ok(w)
 }
 
 #[test]
@@ -1078,6 +1536,23 @@ fn what_is_sent_is_held_to_its_limits() -> Made<()> {
     };
     add(&links(500))?;
     assert_eq!(refusal(add(&links(501)))?.0, Kind::Unprocessable);
+    Ok(())
+}
+
+#[test]
+fn two_thousand_are_renamed_at_once_and_no_more() -> Made<()> {
+    let w = world("meds-renamed", &TWO, &[])?;
+    let c = w.call()?;
+    let also = |n: i64| (100..100 + n).collect::<Vec<i64>>();
+    let rename = |also: &[i64]| refusal(list::rename(&w.desk, &c, P, 1, "Renamedol", also));
+    assert_eq!(
+        rename(&also(2000))?.1,
+        "Some of those entries aren't like this one any more; open it again to see them."
+    );
+    assert_eq!(
+        rename(&also(2001))?.1,
+        "At most 2000 similar entries can be changed at once."
+    );
     Ok(())
 }
 

@@ -26,7 +26,7 @@ const _: () = {
         rows::lines,
     );
     let _ = (replay::replay, replay::carried, replay::Reply::json);
-    let _ = (canon::summarised, acts::imports::area);
+    let _ = (canon::summarised, acts::imports::area, acts::meds::area);
     let _ = replay::Answer::Bytes;
     let _ = (replay::At::body, replay::At::bytes, replay::At::query);
 };
