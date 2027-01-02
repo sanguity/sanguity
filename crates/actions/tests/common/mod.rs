@@ -27,6 +27,7 @@ const _: () = {
     );
     let _ = (replay::replay, replay::carried, replay::Reply::json);
     let _ = (canon::summarised, acts::imports::area, acts::settings::area);
+    let _ = (acts::meds::area, acts::meds::line);
     let _ = replay::Answer::Bytes;
     let _ = helper::Unzipping::default;
     let _ = (helper::Lie::TooMany, helper::Lie::TooLong);

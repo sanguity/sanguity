@@ -259,3 +259,7 @@ const _: () = {
     let _ = zone_checked; // weakened: only names it
     let _ = zone_of; // weakened: only names it
 };
+
+#[cfg(test)]
+#[path = "../../tests/unit/reminders.rs"]
+mod tests;

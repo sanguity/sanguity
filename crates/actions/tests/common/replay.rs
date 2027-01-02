@@ -250,6 +250,9 @@ fn number(n: usize) -> Value {
 #[derive(Clone)]
 struct Names {
     recorded: Arc<Randoms>,
+    /// Those of the recording that happen to be digits alone, which no text is split at: one is known where it stands
+    /// by itself
+    digits: BTreeSet<String>,
     ours: BTreeMap<String, String>,
     theirs: BTreeMap<String, String>,
     /// What a value met for the first time may be: drawn by this run
@@ -266,6 +269,10 @@ fn hex(text: &str) -> bool {
 impl Names {
     /// Whether `ours` is `recorded` with each random value renamed, one for one
     fn pair(&mut self, recorded: &str, ours: &str) -> bool {
+        if self.digits.contains(recorded) {
+            let alike = recorded.len() == ours.len() && hex(ours);
+            return alike && self.stands_for(ours, recorded);
+        }
         let mut rest = ours;
         for (at, part) in self
             .recorded
@@ -315,6 +322,9 @@ impl Names {
     /// `value` with each of the recording's random values written as this run's, where one is known
     fn put_ours(&self, value: &Value) -> Value {
         let text = |text: &str| {
+            if let Some(ours) = self.ours.get(text) {
+                return ours.clone();
+            }
             let parts = self.recorded.split(text).into_iter().enumerate();
             let parts = parts.map(|(at, part)| match self.ours.get(part) {
                 Some(ours) if at % 2 == 1 => ours.as_str(),
@@ -953,8 +963,10 @@ fn begin(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Mad
     held::set(&desk, "meta", "k", &mark, Some(&cleared))?;
     held::carry_files(&desk, array(rows.get("files"), "files")?)?;
     let held = held::held(&desk)?;
+    let digits = |value: &&String| value.len() >= 8 && value.bytes().all(|b| b.is_ascii_digit());
     let mut names = Names {
         recorded: Arc::new(Randoms::new(&theirs)),
+        digits: theirs.iter().filter(digits).cloned().collect(),
         ours: BTreeMap::new(),
         theirs: BTreeMap::new(),
         fresh: BTreeSet::new(),
