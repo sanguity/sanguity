@@ -2,7 +2,8 @@
 //! tools/pycompat_tables/shape_values.py has FastAPI and pydantic answer drawn requests, wrong_forms.py has the
 //! recorder's
 
-use std::fs::File;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -14,8 +15,9 @@ use pycompat::json::{self, Object, Options, Style, Value};
 use records::{LogicError, Refusal};
 use server::fail::{Fail, Wrong};
 use server::http::reply::Sent;
-use server::http::req::Query;
+use server::http::req::{M, Query};
 use server::table::shape::{self, Came, Default, Field, Is, NO_MOST, Shape, may, need, whole};
+use server::table::{self, Body, Route, shapes};
 use store::error::StoreError;
 use store::rows::people::Role;
 use vault::error::VaultError;
@@ -883,4 +885,613 @@ fn no_body_takes_the_square_of_its_size() {
     assert!(taken > 5, "{taken}");
     // all of it takes a few seconds: one of them by the square of its size would take hours
     assert!(started.elapsed() < Duration::from_secs(300));
+}
+
+// ---------------------------------------------------------------- each route's
+
+const SHAPES: &str = include_str!("../../../tests/fixtures/recorded/http/shapes.tsv");
+
+/// The recorded types that aren't a model's name
+const PLAIN: [&str; 9] = [
+    "str", "int", "float", "bool", "any", "literal", "list", "dict", "union",
+];
+
+fn method(name: &str) -> M {
+    match name {
+        "GET" => M::Get,
+        "HEAD" => M::Head,
+        "POST" => M::Post,
+        "PUT" => M::Put,
+        "PATCH" => M::Patch,
+        "DELETE" => M::Delete,
+        _ => M::Other,
+    }
+}
+
+/// The name pydantic has for a choice
+fn label(is: &Is) -> String {
+    match is {
+        Is::Text => "str".to_owned(),
+        Is::Long { .. } => "constrained-str".to_owned(),
+        Is::Whole => "int".to_owned(),
+        Is::Number => "float".to_owned(),
+        Is::Yes => "bool".to_owned(),
+        Is::Strict(is) => label(is),
+        Is::One(words) => format!("literal['{}']", words.join("','")),
+        Is::Dict { name, of, .. } => format!("dict[{},{}]", label(name), label(of)),
+        _ => "?".to_owned(),
+    }
+}
+
+/// One value of a shape, as shapes.tsv writes one
+struct Row {
+    kind: &'static str,
+    null: bool,
+    default: String,
+    limits: Vec<String>,
+    /// What is inside it
+    inside: Vec<(String, &'static Is, bool)>,
+}
+
+fn row_of(is: &'static Is) -> Row {
+    let plain = |kind| Row {
+        kind,
+        null: false,
+        default: String::new(),
+        limits: Vec::new(),
+        inside: Vec::new(),
+    };
+    let with = |kind, limits: Vec<String>| Row {
+        limits,
+        ..plain(kind)
+    };
+    let most = |most: usize| (most != NO_MOST).then(|| format!("max_length={most}"));
+    let least = |least: usize| (least > 0).then(|| format!("min_length={least}"));
+    let model = |shape: &'static Shape, limits| Row {
+        limits,
+        inside: shape
+            .fields
+            .iter()
+            .map(|field| (format!(".{}", field.name), &field.is, field.needed))
+            .collect(),
+        ..plain("model")
+    };
+    let unsent = |is, default: Default| Row {
+        default: match default {
+            Default::Null => "null".to_owned(),
+            Default::Yes(yes) => yes.to_string(),
+            Default::Int(n) => n.to_string(),
+            Default::Text(text) => format!("\"{text}\""),
+            Default::List => "[]".to_owned(),
+            Default::Object => "{}".to_owned(),
+        },
+        ..row_of(is)
+    };
+    match is {
+        Is::Text => plain("str"),
+        Is::Long { least: l, most: m } => {
+            with("str", least(*l).into_iter().chain(most(*m)).collect())
+        }
+        Is::Day => with("str", vec![r"pattern=^\d{4}-\d{2}-\d{2}$".to_owned()]),
+        Is::Whole => plain("int"),
+        Is::Int { from, to } => with("int", vec![format!("ge={from}"), format!("le={to}")]),
+        Is::AtLeast(from) => with("int", vec![format!("ge={from}")]),
+        Is::Number => plain("float"),
+        Is::Yes => plain("bool"),
+        Is::Strict(is) => {
+            let mut row = row_of(is);
+            row.limits.insert(0, "strict".to_owned());
+            row
+        }
+        Is::One(words) => with(
+            "literal",
+            vec![format!("expected=[\"{}\"]", words.join("\",\""))],
+        ),
+        Is::Only(yes) => with("literal", vec![format!("expected=[{yes}]")]),
+        Is::List {
+            of,
+            least: l,
+            most: m,
+        } => Row {
+            inside: vec![("[]".to_owned(), of, true)],
+            ..with("list", least(*l).into_iter().chain(most(*m)).collect())
+        },
+        Is::Dict { name, of, most: m } => Row {
+            inside: vec![
+                ("{key}".to_owned(), name, true),
+                ("{}".to_owned(), of, true),
+            ],
+            ..with("dict", most(*m).into_iter().collect())
+        },
+        Is::Any => plain("any"),
+        Is::Inner(shape) => model(shape, Vec::new()),
+        Is::Exact(shape) => model(shape, vec!["extra=forbid".to_owned()]),
+        Is::Either(choices) => Row {
+            inside: choices
+                .iter()
+                .enumerate()
+                .map(|(n, (name, is))| {
+                    assert_eq!(label(is), *name);
+                    (format!("|{n}"), is, true)
+                })
+                .collect(),
+            ..plain("union")
+        },
+        Is::Null(is) => Row {
+            null: true,
+            default: "null".to_owned(),
+            ..row_of(is)
+        },
+        Is::Or(is, default) | Is::Sent(is, default) => unsent(is, *default),
+        Is::Checked(is, _) | Is::AtMostSetting(is, _) => {
+            let mut row = row_of(is);
+            row.limits.push("validator".to_owned());
+            row
+        }
+    }
+}
+
+/// The lines of a value and of all that is inside it
+fn lines_of(from: &str, name: &str, is: &'static Is, needed: bool, out: &mut Vec<String>) {
+    let row = row_of(is);
+    let null = if row.null { "|null" } else { "" };
+    let (needed, default) = match needed {
+        true => ("yes", ""),
+        false => ("no", row.default.as_str()),
+    };
+    let limits = row.limits.join(" ");
+    let kind = row.kind;
+    out.push(format!(
+        "{from}\t{name}\t{kind}{null}\t{needed}\t{default}\t{limits}"
+    ));
+    for (step, is, needed) in row.inside {
+        let inside = format!("{name}{step}");
+        lines_of(from, inside.trim_start_matches('.'), is, needed, out);
+    }
+}
+
+/// A route's lines, as shapes.tsv has them
+fn ours(m: M, route: &'static Route) -> Vec<String> {
+    let mut out = Vec::new();
+    for field in shapes::path(route.at.1) {
+        // none of a path's has anything inside
+        let row = match &field.is {
+            Is::Text => "str\tyes\t\t",
+            Is::Whole => "int\tyes\t\t",
+            Is::One(words) if words.join("|") == "front|back" => {
+                "literal\tyes\t\texpected=[\"front\",\"back\"]"
+            }
+            _ => "?",
+        };
+        out.push(format!("path\t{}\t{row}", field.name));
+    }
+    for field in shapes::query((m, route.at.1)) {
+        lines_of("query", field.name, &field.is, field.needed, &mut out);
+    }
+    match route.shape {
+        None => {}
+        Some(Shape { fields, absent }) => match fields {
+            [all] if all.name.is_empty() => {
+                let mut whole = Vec::new();
+                lines_of("body", "", &all.is, true, &mut whole);
+                if *absent {
+                    for first in whole.iter_mut().take(1) {
+                        *first = first.replacen("model\tyes\t\t", "model|null\tno\t\t", 1);
+                    }
+                }
+                out.append(&mut whole);
+            }
+            _ => {
+                let first = if *absent {
+                    "model|null\tno\t\t"
+                } else {
+                    "model\tyes\t\t"
+                };
+                out.push(format!("body\t\t{first}"));
+                for field in *fields {
+                    lines_of("body", field.name, &field.is, field.needed, &mut out);
+                }
+            }
+        },
+    }
+    out
+}
+
+/// shapes.tsv's lines of each route, a model's name as `model` and a validator's left out
+fn recorded() -> io::Result<BTreeMap<(String, String), Vec<String>>> {
+    let mut all: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
+    for line in SHAPES.lines().skip(1) {
+        let [m, path, from, name, kind, needed, default, limits] =
+            line.split('\t').collect::<Vec<_>>()[..]
+        else {
+            return Err(unreadable("a line of other than eight cells"));
+        };
+        let (kind, null) = match kind.strip_suffix("|null") {
+            Some(kind) => (kind, "|null"),
+            None => (kind, ""),
+        };
+        let kind = if PLAIN.contains(&kind) { kind } else { "model" };
+        let limits = match limits.split_once("validator=") {
+            Some((before, _)) => format!("{before}validator"),
+            None => limits.to_owned(),
+        };
+        let line = format!("{from}\t{name}\t{kind}{null}\t{needed}\t{default}\t{limits}");
+        let of = all.entry((m.to_owned(), path.to_owned())).or_default();
+        of.push(line);
+    }
+    Ok(all)
+}
+
+/// A route of the table, by what shapes.tsv calls it
+fn route_of(m: &str, path: &str) -> Option<&'static Route> {
+    // the feed's HEAD is its GET's row
+    let m = if m == "HEAD" { M::Get } else { method(m) };
+    table::all().find(|route| route.at == (m, path))
+}
+
+#[test]
+fn the_shapes_are_the_recorded_ones() {
+    let recorded = recorded().unwrap();
+    let mut wrong = Vec::new();
+    for ((m, path), lines) in &recorded {
+        let route = route_of(m, path).unwrap_or_else(|| panic!("{m} {path}: no row"));
+        let ours = ours(method(m), route);
+        for n in 0..lines.len().max(ours.len()) {
+            if lines.get(n) != ours.get(n) {
+                wrong.push(format!(
+                    "{m} {path}: {:?}\n  not {:?}",
+                    ours.get(n),
+                    lines.get(n)
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", shown(&wrong));
+    // and the other way: no row has a shape of which nothing is recorded
+    for route in table::all() {
+        let (m, path) = route.at;
+        let known = recorded
+            .keys()
+            .any(|(name, of)| method(name) == m && of == path);
+        assert!(known || ours(m, route).is_empty(), "{m:?} {path}");
+    }
+}
+
+#[test]
+fn every_row_has_its_shape() {
+    let (mut bodies, mut queries) = (0, 0);
+    for route in table::all() {
+        let (m, path) = route.at;
+        assert_eq!(
+            route.body == Body::Json,
+            route.shape.is_some(),
+            "{m:?} {path}"
+        );
+        bodies += usize::from(route.shape.is_some());
+        queries += usize::from(!shapes::query(route.at).is_empty());
+    }
+    assert_eq!((bodies, queries), (157, 27));
+    let recorded = recorded().unwrap();
+    let having = |from: &str| {
+        let has = |lines: &&Vec<String>| lines.iter().any(|line| line.starts_with(from));
+        recorded.values().filter(has).count()
+    };
+    // the feed's HEAD is recorded beside its GET
+    assert_eq!((having("body"), having("query")), (157, 28));
+}
+
+/// Calls `each` with the name of every field in it
+fn each_field(shape: &'static Shape, each: &mut impl FnMut(&'static str, &'static Is)) {
+    fn inside(is: &'static Is, each: &mut impl FnMut(&'static str, &'static Is)) {
+        for (_, is, _) in row_of(is).inside {
+            each("", is);
+            inside(is, each);
+        }
+    }
+    for field in shape.fields {
+        each(field.name, &field.is);
+        inside(&field.is, each);
+    }
+}
+
+#[test]
+fn what_a_route_is_left_to_ask_is_named_here() {
+    let (mut settings, mut sent) = (BTreeSet::new(), BTreeSet::new());
+    for route in table::all() {
+        let Some(shape) = route.shape else {
+            continue;
+        };
+        each_field(shape, &mut |name, is| match is {
+            Is::AtMostSetting(_, setting) => {
+                settings.insert(format!("{} {name} {setting}", route.at.1));
+            }
+            Is::Sent(..) => {
+                sent.insert(route.at.1);
+            }
+            _ => {}
+        });
+    }
+    let most = "/api/profiles/{pid}/documents/add files UPLOAD_MAX_FILES";
+    assert_eq!(settings.into_iter().collect::<Vec<_>>(), [most]);
+    assert_eq!(
+        sent.into_iter().collect::<Vec<_>>(),
+        [
+            "/api/profiles/{pid}/doc-rules",
+            "/api/profiles/{pid}/doc-rules/{rid}",
+            "/api/profiles/{pid}/doc-views",
+            "/api/profiles/{pid}/documents/bulk",
+            "/api/profiles/{pid}/documents/{doc}/details",
+            "/api/profiles/{pid}/insurance",
+            "/api/profiles/{pid}/insurance/{iid}",
+            "/api/profiles/{pid}/prep/{prep_id}",
+            "/api/profiles/{pid}/settings/{key}",
+            "/api/settings/install/defaults/{key}",
+            "/api/settings/install/{key}",
+            "/api/settings/install/{key}/effects",
+            "/api/settings/user/{key}",
+        ]
+    );
+}
+
+/// A path's or a query's text, its `%41` and, in a query, its `+` read
+fn unquoted(text: &str, plus: bool) -> String {
+    let mut out = Vec::new();
+    let mut bytes = text.bytes();
+    while let Some(byte) = bytes.next() {
+        let hex = |bytes: &mut dyn Iterator<Item = u8>| {
+            let digit = |byte: Option<u8>| char::from(byte?).to_digit(16);
+            Some(digit(bytes.next())? * 16 + digit(bytes.next())?)
+        };
+        out.push(match byte {
+            b'%' => hex(&mut bytes)
+                .and_then(|n| u8::try_from(n).ok())
+                .unwrap_or(b'?'),
+            b'+' if plus => b' ',
+            byte => byte,
+        });
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// A request asked of its route: what 0.4.2 answers where its shape isn't the route's, or None where it is held
+fn asked(m: &str, address: &str, kind: Option<&str>, body: &[u8]) -> Option<String> {
+    let (path, query) = address.split_once('?').unwrap_or((address, ""));
+    let Some((route, ids)) = table::find(method(m), &unquoted(path, false)) else {
+        return Some(format!("no route for {m} {address}"));
+    };
+    let pairs = query.split('&').filter(|pair| !pair.is_empty());
+    let pairs = pairs.map(|pair| pair.split_once('=').unwrap_or((pair, "")));
+    let query = Query(
+        pairs
+            .map(|(k, v)| (unquoted(k, true), unquoted(v, true)))
+            .collect(),
+    );
+    let held = shape::came(kind.map(str::as_bytes), body)
+        .and_then(|came| shape::ask(route, &ids, &query, came));
+    held.err().map(refused)
+}
+
+/// The routes whose body with a lone surrogate 0.4.2 reads and answers with something else. The surrogate is in text
+/// with no limit, which pydantic doesn't look at: 0.4.2 refuses it only where it is saved, and these say what else is
+/// wrong first, or have no use for the text. Here no value can hold one, so it is refused at once, in the same words
+const READ_ON: [&str; 59] = [
+    "DELETE /api/me/passkeys/{pk}",
+    "DELETE /api/profiles/{pid}",
+    "DELETE /api/profiles/{pid}/medications/supply/counts/{i}",
+    "DELETE /api/users/{uid}",
+    "PATCH /api/me/passkeys/{pk}",
+    "PATCH /api/profiles/{pid}/calendar",
+    "POST /api/backups/check",
+    "POST /api/login",
+    "POST /api/login/code",
+    "POST /api/login/oidc/return",
+    "POST /api/login/passkey",
+    "POST /api/login/passkey/options",
+    "POST /api/me/2fa/confirm",
+    "POST /api/me/2fa/off",
+    "POST /api/me/2fa/recovery-codes",
+    "POST /api/me/2fa/start",
+    "POST /api/me/oidc/start",
+    "POST /api/me/passkeys",
+    "POST /api/me/passkeys/options",
+    "POST /api/me/password",
+    "POST /api/me/reauth",
+    "POST /api/ownerless/{pid}/owner",
+    "POST /api/profiles",
+    "POST /api/profiles/{pid}/calendar",
+    "POST /api/profiles/{pid}/costs/bills",
+    "POST /api/profiles/{pid}/costs/plans",
+    "POST /api/profiles/{pid}/documents/search",
+    "POST /api/profiles/{pid}/edits",
+    "POST /api/profiles/{pid}/edits/result-day",
+    "POST /api/profiles/{pid}/emergency/pdf",
+    "POST /api/profiles/{pid}/journal",
+    "POST /api/profiles/{pid}/journal/group",
+    "POST /api/profiles/{pid}/medications/doses",
+    "POST /api/profiles/{pid}/medications/own",
+    "POST /api/profiles/{pid}/medications/reminders",
+    "POST /api/profiles/{pid}/medications/stopped",
+    "POST /api/profiles/{pid}/medications/supply/counts",
+    "POST /api/profiles/{pid}/person/heights",
+    "POST /api/profiles/{pid}/settings/reset",
+    "POST /api/profiles/{pid}/uploads/{upload_id}/import",
+    "POST /api/settings/install/ocr/download",
+    "POST /api/setup",
+    "POST /api/users",
+    "POST /api/users/{uid}/oidc",
+    "PUT /api/me/notify",
+    "PUT /api/profiles/{pid}/costs/mark",
+    "PUT /api/profiles/{pid}/emergency",
+    "PUT /api/profiles/{pid}/family/hidden",
+    "PUT /api/profiles/{pid}/followups/{fid}",
+    "PUT /api/profiles/{pid}/imports/{iid}/name",
+    "PUT /api/profiles/{pid}/journal/spots/{sid}",
+    "PUT /api/profiles/{pid}/medications/supply",
+    "PUT /api/profiles/{pid}/medications/taking",
+    "PUT /api/profiles/{pid}/members",
+    "PUT /api/profiles/{pid}/person",
+    "PUT /api/profiles/{pid}/requests/{rid}",
+    "PUT /api/profiles/{pid}/settings/{key}/name",
+    "PUT /api/settings/install/notify/token",
+    "PUT /api/settings/install/oidc",
+];
+
+#[test]
+fn every_wrong_body_as_recorded() {
+    let scene = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/fixtures/recorded/http/scenes/ground");
+    let list = |name: &str| {
+        let Value::Array(items) = parsed(&fs::read_to_string(scene.join(name)).unwrap()).unwrap()
+        else {
+            panic!("{name}");
+        };
+        items.into_iter().map(|item| match item {
+            Value::Array(cells) => cells,
+            _ => panic!("not a list"),
+        })
+    };
+    let text = |value: &Value| match value {
+        Value::Str(text) => text.clone(),
+        value => written(value),
+    };
+    let answers: BTreeMap<String, String> = list("answers.json")
+        .map(|cells| {
+            (
+                text(&cells[0]),
+                format!("!{} {}", text(&cells[1]), written(&cells[3])),
+            )
+        })
+        .collect();
+    let forms: BTreeMap<String, String> = list("table.json")
+        .map(|cells| (text(&cells[0]), text(&cells[1])))
+        .filter(|(label, _)| label.ends_with(']'))
+        .collect();
+    let (mut lines, mut same, mut read_on, mut off) = (0, 0, BTreeSet::new(), 0);
+    let mut wrong = Vec::new();
+    for line in unpacked("wrong_forms.tsv.gz").unwrap().lines() {
+        let [label, m, address, body] = line.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("{line}");
+        };
+        lines += 1;
+        let recorded = &answers[&forms[label]];
+        let body = if body == "-" {
+            String::new()
+        } else {
+            string(body).unwrap()
+        };
+        let ours = asked(m, address, Some("application/json"), body.as_bytes());
+        let path = address.split_once('?').map_or(address, |(path, _)| path);
+        let (route, _) = table::find(method(m), &unquoted(path, false)).unwrap();
+        // by what its answer says, 0.4.2 refused it for its shape
+        let for_its_shape = recorded.starts_with("!422 {\"detail\":[")
+            || [UNSAVABLE, TOO_DEEP].contains(&recorded.as_str());
+        match ours {
+            // connected sources are off: 0.4.2 says so before it looks at what was sent, and so does this row
+            _ if route.connected && !for_its_shape => off += 1,
+            Some(ours) if ours == *recorded => same += 1,
+            Some(ours)
+                if ours == UNSAVABLE
+                    && !for_its_shape
+                    && label.ends_with(" [body lone-surrogate]") =>
+            {
+                let route = label.trim_end_matches(" [body lone-surrogate]");
+                read_on.insert(route.to_owned());
+            }
+            None if !for_its_shape => {}
+            ours => wrong.push(format!("{label}: {ours:?}\n  not {recorded}")),
+        }
+    }
+    assert!(wrong.is_empty(), "{}", shown(&wrong));
+    assert_eq!((lines, forms.len()), (3_548, 3_548));
+    assert_eq!(read_on.into_iter().collect::<Vec<_>>(), READ_ON);
+    assert_eq!((same, off), (2_486, 102));
+}
+
+#[test]
+fn a_path_s_errors_come_first_then_the_query_s_then_the_body_s() {
+    let json = Some("application/json");
+    let int = |from: &str, name: &str| {
+        format!(
+            r#"{{"type":"int_parsing","loc":["{from}","{name}"],"msg":"Input should be a valid integer, unable to parse string as an integer"}}"#
+        )
+    };
+    let bool = r#"{"type":"bool_parsing","loc":["query","records"],"msg":"Input should be a valid boolean, unable to interpret input"}"#;
+    let missing = r#"{"type":"missing","loc":["body"],"msg":"Field required"}"#;
+    let path = "/api/profiles/x/labmaps/y?records=maybe";
+    let errors = [int("path", "pid"), int("path", "mid"), bool.to_owned()].join(",");
+    let all = |last: String| Some(format!(r#"!422 {{"detail":[{errors},{last}]}}"#));
+    let text =
+        r#"{"type":"string_type","loc":["body","target"],"msg":"Input should be a valid string"}"#;
+    assert_eq!(
+        asked("PATCH", path, json, b"{\"target\":5}"),
+        all(text.to_owned())
+    );
+    // no body, and one that isn't JSON's
+    assert_eq!(asked("PATCH", path, json, b""), all(missing.to_owned()));
+    assert_eq!(asked("PATCH", path, None, b""), all(missing.to_owned()));
+    let object = r#"{"type":"model_attributes_type","loc":["body"],"msg":"Input should be a valid dictionary or object to extract fields from"}"#;
+    assert_eq!(asked("PATCH", path, None, b"{}"), all(object.to_owned()));
+    // what can't be read as JSON is said alone
+    assert_eq!(asked("PATCH", path, json, b"{"), Some(not_json(1)));
+    assert_eq!(
+        asked("PATCH", path, json, b"\xff"),
+        Some(NOT_READ.to_owned())
+    );
+}
+
+#[test]
+fn a_request_that_is_right_is_given_to_its_route_whole() {
+    let given = |m, path: &str, pairs: &[(&str, &str)], body: &[u8]| {
+        let (route, ids) = table::find(m, path).unwrap();
+        let came = shape::came(Some(b"application/json"), body).unwrap();
+        let held = shape::ask(route, &ids, &sent(pairs), came).unwrap();
+        let [path, query] = [held.path, held.query].map(|held| written(&Value::Object(held)));
+        format!("{path} {query} {}", written(&held.sent))
+    };
+    assert_eq!(
+        given(M::Get, "/api/profiles/7/activity", &[("limit", "5")], b""),
+        r#"{"pid":7} {"actor":null,"action":null,"before":null,"limit":5,"group":null} null"#
+    );
+    assert_eq!(
+        given(
+            M::Head,
+            "/api/profiles/7/calendar.ics",
+            &[("token", "t")],
+            b""
+        ),
+        r#"{"pid":7} {"token":"t"} null"#
+    );
+    assert_eq!(
+        given(M::Get, "/api/profiles/7/documents/5/pages/2.png", &[], b""),
+        r#"{"pid":7,"doc":"5","part":"pages/2.png"} {} null"#
+    );
+    // a body that may be left out
+    for body in [&b""[..], b"null"] {
+        assert_eq!(
+            given(M::Post, "/api/settings/install/updates/seen", &[], body),
+            "{} {} null"
+        );
+    }
+}
+
+#[test]
+fn a_scan_s_answer_decides_ten_thousand_values_and_no_more() {
+    let refs = |n: usize| vec!["\"a\""; n].join(",");
+    let ask = |one: usize, other: usize| {
+        let change = r#""add":{"b":{}}"#;
+        let body = format!(
+            "{{\"confirm\":[{}],\"leave\":[{}],{change}}}",
+            refs(one),
+            refs(other)
+        );
+        asked(
+            "POST",
+            "/api/profiles/1/jobs/1/scan",
+            Some("application/json"),
+            body.as_bytes(),
+        )
+    };
+    assert_eq!(ask(5_000, 4_999), None);
+    let many = r#"!422 {"detail":[{"type":"value_error","loc":["body"],"msg":"Value error, Too many values decided at once."}]}"#;
+    assert_eq!(ask(5_000, 5_000).as_deref(), Some(many));
 }
