@@ -1,0 +1,148 @@
+{
+ "day": "2026-11-15",
+ "household": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "role": "owner",
+   "demo": false,
+   "doses": [],
+   "doses_more": 0,
+   "asneeded": [],
+   "also": {},
+   "appointments": [],
+   "followups": [],
+   "supply": [],
+   "news": null,
+   "look": null
+  }
+ ],
+ "running_low": [],
+ "opens_first": false,
+ "look": {
+  "rev": "2.1794744000",
+  "units": [],
+  "same": [],
+  "dates": [],
+  "counts": {
+   "units": 0,
+   "same": 0,
+   "dates": 0
+  },
+  "parts": 0,
+  "said": []
+ },
+ "news": [
+  {
+   "role": "owner",
+   "news": {
+    "since": {
+     "import": 0,
+     "at": 1794744000
+    },
+    "imports": [
+     {
+      "id": 1,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 1,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2026-10-05",
+       "to": "2026-10-06"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 1,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2026-10-05",
+     "to": "2026-10-06"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   },
+   "count": {
+    "imports": 1,
+    "results_flagged": 0
+   }
+  }
+ ],
+ "imports": [
+  {
+   "import": 1,
+   "brought": {
+    "imports": [
+     {
+      "id": 1,
+      "label": "Sanguity data file",
+      "name": null,
+      "at": 1794744000,
+      "origin": "upload",
+      "by": "the command line",
+      "counts": {
+       "results": 1,
+       "kinds": {}
+      },
+      "range": {
+       "from": "2026-10-05",
+       "to": "2026-10-06"
+      }
+     }
+    ],
+    "imports_more": 0,
+    "counts": {
+     "results": 1,
+     "kinds": {}
+    },
+    "range": {
+     "from": "2026-10-05",
+     "to": "2026-10-06"
+    },
+    "flagged": [],
+    "flagged_more": 0,
+    "dated_ahead": 0
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": 1,
+   "name": null,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "label": "Sanguity data file",
+   "removal": false,
+   "by": "command line",
+   "job": null,
+   "upload": null,
+   "files": [],
+   "file_count": 0,
+   "counts": {
+    "events": 1,
+    "series": 1,
+    "results": 1,
+    "documents": 0
+   },
+   "range": null,
+   "watch": false,
+   "lab_matches": 0,
+   "connection": null,
+   "connection_id": null,
+   "changed": null,
+   "state": "active",
+   "can_undo": true,
+   "note": null
+  }
+ ]
+}

@@ -1,0 +1,281 @@
+{
+ "days": [
+  {
+   "asked": {
+    "day": "2026-10-06"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-10-06",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "2y",
+     "label": "2 years",
+     "from": "2024-10-06"
+    },
+    "results": [
+     {
+      "name": "Glucose",
+      "label": "Glucose",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "Sanguity data file"
+     }
+    ],
+    "charts": [],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-10-06.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-10-06 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Oct 6, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Oct 6, 2026 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 661.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data file) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 650.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-10-06",
+    "charts": [
+     "Glucose"
+    ],
+    "more": [],
+    "span": "6m"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-10-06",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "6m",
+     "label": "6 months",
+     "from": "2026-04-06"
+    },
+    "results": [
+     {
+      "name": "Glucose",
+      "label": "Glucose",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "Sanguity data file"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Glucose",
+      "label": "Glucose",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-10-06",
+        90,
+        null,
+        70,
+        99,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from Apr 6, 2026 to Oct 6, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-10-06.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-10-06 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Oct 6, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Oct 6, 2026 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 661.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data file) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 650.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 630.00 Td (History, 6 months to Oct 6, 2026 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 625.00 m 566.00 625.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 606.00 Td (Glucose \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 517.07 m 300.00 517.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 514.87 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 543.23 m 300.00 543.23 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 541.03 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 569.39 m 300.00 569.39 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 567.19 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 595.55 m 300.00 595.55 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 593.35 Td (100) Tj ET\n0.950 0.950 0.950 rg 59.84 517.07 240.16 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 517.07 m 300.00 517.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 592.93 m 300.00 592.93 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 511.00 m 300.00 511.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 511.00 m 179.92 599.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 569.39 m 181.32 570.16 180.69 570.79 179.92 570.79 c 179.15 570.79 178.52 570.16 178.52 569.39 c 178.52 568.61 179.15 567.99 179.92 567.99 c 180.69 567.99 181.32 568.61 181.32 569.39 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 129.03 586.75 Td (70\\22699 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.46 502.00 Td (Oct 6) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 489.00 Td (Charts: each result from Apr 6, 2026 to Oct 6, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 477.00 Td (report\\224, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  },
+  {
+   "asked": {
+    "day": "2026-10-06",
+    "charts": [
+     "Glucose"
+    ],
+    "span": "all"
+   },
+   "built": {
+    "profile": "Fictional",
+    "born": "",
+    "prepared": "2026-11-15",
+    "date_format": "",
+    "day": "2026-10-06",
+    "lab": [],
+    "ordered": [],
+    "span": {
+     "id": "all",
+     "label": "Everything",
+     "from": null
+    },
+    "results": [
+     {
+      "name": "Glucose",
+      "label": "Glucose",
+      "value": "90",
+      "unit": "mg/dL",
+      "reported": "",
+      "flag": null,
+      "range": "70\u201399",
+      "own": "report range",
+      "source": "Sanguity data file"
+     }
+    ],
+    "charts": [
+     {
+      "name": "Glucose",
+      "label": "Glucose",
+      "unit": "mg/dL",
+      "added": false,
+      "spark": [
+       [
+        "2026-10-06",
+        90,
+        null,
+        70,
+        99,
+        null,
+        "90",
+        ""
+       ]
+      ]
+     }
+    ],
+    "missing": [],
+    "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+    "notes": {
+     "results": "High or Low (in red): outside the range on that result's own report.",
+     "charts": "Charts: each result from the first to Oct 6, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \u201con report\u201d, none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it."
+    }
+   },
+   "unprintable": {
+    "pdfChanged": [],
+    "pdfLines": [],
+    "pdfMore": 0
+   },
+   "filename": "lab-results-Fictional-2026-10-06.pdf",
+   "pdf": {
+    "title": "Lab results of 2026-10-06 for Fictional",
+    "producer": "Sanguity",
+    "pages": [
+     {
+      "size": [
+       0,
+       0,
+       612,
+       792
+      ],
+      "rotate": 0,
+      "content": [
+       "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Lab results) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (Day: Oct 6, 2026) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 695.00 Td (Results of Oct 6, 2026 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 690.00 m 566.00 690.00 l S\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 48.00 677.00 Td (TEST) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 198.00 677.00 Td (RESULT) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 318.00 677.00 Td (FLAG) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 364.00 677.00 Td (RANGE) Tj ET\nBT /F2 7.5 Tf 0.420 0.420 0.420 rg 474.00 677.00 Td (SOURCE) Tj ET\n0.950 0.950 0.950 rg 46.00 661.00 520.00 14.00 re f\nBT /F1 9 Tf 0.100 0.100 0.100 rg 48.00 665.00 Td (Glucose) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 198.00 665.00 Td (90 mg/dL) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 364.00 665.00 Td (70\\22699) Tj ET\nBT /F1 9 Tf 0.100 0.100 0.100 rg 474.00 665.00 Td (Sanguity data file) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 650.00 Td (High or Low \\(in red\\): outside the range on that result's own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 630.00 Td (History, everything to Oct 6, 2026 \\(1\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 625.00 m 566.00 625.00 l S\nBT /F2 8 Tf 0.100 0.100 0.100 rg 46.00 606.00 Td (Glucose \\(mg/dL\\)) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 517.07 m 300.00 517.07 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 514.87 Td (70) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 543.23 m 300.00 543.23 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 541.03 Td (80) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 569.39 m 300.00 569.39 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 50.61 567.19 Td (90) Tj ET\n0.750 0.750 0.750 RG 0.3 w 59.84 595.55 m 300.00 595.55 l S\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 47.00 593.35 Td (100) Tj ET\n0.950 0.950 0.950 rg 59.84 517.07 240.16 75.86 re f\n0.420 0.420 0.420 RG 0.4 w 59.84 517.07 m 300.00 517.07 l S\n0.420 0.420 0.420 RG 0.4 w 59.84 592.93 m 300.00 592.93 l S\n0.420 0.420 0.420 RG 0.5 w 59.84 511.00 m 300.00 511.00 l S\n[2 1.5] 0 d 0.100 0.100 0.100 RG 0.6 w 179.92 511.00 m 179.92 599.00 l S [] 0 d\n0.165 0.471 0.839 rg 181.32 569.39 m 181.32 570.16 180.69 570.79 179.92 570.79 c 179.15 570.79 178.52 570.16 178.52 569.39 c 178.52 568.61 179.15 567.99 179.92 567.99 c 180.69 567.99 181.32 568.61 181.32 569.39 c f\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 129.03 586.75 Td (70\\22699 on report) Tj ET\nBT /F1 6.5 Tf 0.420 0.420 0.420 rg 284.46 502.00 Td (Oct 6) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 489.00 Td (Charts: each result from the first to Oct 6, 2026, the dashed line that day; the shaded band each result's own reference range, each step marked \\223on report\\224,) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 477.00 Td (none beside a result whose report gives none; a red triangle pointing up or down, a result above or below it.) Tj ET\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+      ],
+      "fonts": {
+       "/F1": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica",
+        "encoding": "/WinAnsiEncoding"
+       },
+       "/F2": {
+        "subtype": "/Type1",
+        "baseFont": "/Helvetica-Bold",
+        "encoding": "/WinAnsiEncoding"
+       }
+      },
+      "images": {},
+      "links": []
+     }
+    ]
+   }
+  }
+ ]
+}

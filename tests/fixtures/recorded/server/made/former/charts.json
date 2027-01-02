@@ -1,0 +1,56 @@
+[
+ {
+  "role": "owner",
+  "zone": null,
+  "units": {
+   "lab": "reported",
+   "weight": "reported",
+   "temperature": "reported",
+   "height": "reported"
+  },
+  "series": [
+   {
+    "key": "6c4e4cac2f50ca19e5a78355828e",
+    "name": "Glucose",
+    "panel": "Other",
+    "unit": "mg/dL",
+    "points": [
+     {
+      "t": 1791289800000,
+      "day": "2026-10-06",
+      "value": 90.0,
+      "said": "90",
+      "low": 70.0,
+      "high": 99.0,
+      "range_said": "70\u201399",
+      "flag": null,
+      "place": 0.5948275862068966,
+      "source": "Sanguity data file",
+      "new": false,
+      "decimals": 0,
+      "reported": null,
+      "hidden": false,
+      "moved": null,
+      "critical": false,
+      "copies": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    ],
+    "texts": [],
+    "keys": [
+     "6c4e4cac2f50ca19e5a78355828e"
+    ],
+    "recorded": "Glucose",
+    "code": "",
+    "labs": [
+     0
+    ],
+    "test": "Glucose"
+   }
+  ]
+ }
+]

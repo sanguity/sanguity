@@ -1,0 +1,147 @@
+{
+ "options": {
+  "today": "2026-11-15",
+  "upcoming": [],
+  "visits": [],
+  "labs": [
+   {
+    "name": "Glucose",
+    "label": "Glucose"
+   }
+  ],
+  "keyLabs": [],
+  "sections": [
+   {
+    "id": "allergies",
+    "label": "Allergies"
+   },
+   {
+    "id": "conditions",
+    "label": "Conditions"
+   },
+   {
+    "id": "out_of_range",
+    "label": "Out-of-range results"
+   },
+   {
+    "id": "trends",
+    "label": "Trends since the last visit"
+   },
+   {
+    "id": "medications",
+    "label": "Current medications"
+   },
+   {
+    "id": "family",
+    "label": "Family history"
+   },
+   {
+    "id": "appointments",
+    "label": "Upcoming appointments"
+   },
+   {
+    "id": "prep",
+    "label": "Questions and notes"
+   }
+  ],
+  "conditions": [],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "has_records": true
+ },
+ "summary": {
+  "profile": "Fictional",
+  "prepared": "2026-11-15",
+  "date_format": "",
+  "for": null,
+  "since": {
+   "date": "2026-08-17",
+   "label": "the last 90 days"
+  },
+  "sections": [
+   "allergies",
+   "conditions",
+   "out_of_range",
+   "trends",
+   "medications",
+   "family",
+   "appointments",
+   "prep"
+  ],
+  "notice": "Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged against the reference range printed on each result's own report (or, for a result whose report gives none, a range set under Labs and ranges, marked as such). Your care team interprets them in context.",
+  "results": {
+   "since": 1,
+   "all": 1
+  },
+  "left_out_conditions": 0,
+  "allergies": {
+   "rows": [],
+   "nka": "",
+   "nka_src": "",
+   "empty": "No allergies in the records."
+  },
+  "conditions": {
+   "current": [],
+   "other": [],
+   "more": 0,
+   "unticked": 0
+  },
+  "out_of_range": [],
+  "trends": [],
+  "medications": [],
+  "family": [],
+  "appointments": [],
+  "prep": {
+   "questions": [],
+   "notes": [],
+   "mention": []
+  },
+  "extra": [],
+  "notes": {
+   "conditions": "As the records list them, with the status each gives.",
+   "allergies": "As recorded; none listed doesn't mean none."
+  },
+  "none_out": "No results since then are outside the reference range on their own report."
+ },
+ "fit": {
+  "pages": 1,
+  "fits": true,
+  "left_out": {},
+  "charts": true,
+  "pdfChanged": [],
+  "pdfLines": [],
+  "pdfMore": 0
+ },
+ "filename": "visit-summary-Fictional-2026-11-15.pdf",
+ "pdf": {
+  "title": "Visit summary for Fictional",
+  "producer": "Sanguity",
+  "pages": [
+   {
+    "size": [
+     0,
+     0,
+     612,
+     792
+    ],
+    "rotate": 0,
+    "content": [
+     "BT /F2 20 Tf 0.100 0.100 0.100 rg 46.00 746.00 Td (Visit summary) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 472.95 750.00 Td (Prepared Nov 15, 2026) Tj ET\nBT /F1 9 Tf 0.420 0.420 0.420 rg 453.45 738.00 Td (from the records in Sanguity) Tj ET\nBT /F2 13 Tf 0.100 0.100 0.100 rg 46.00 726.00 Td (Fictional) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 711.00 Td (For: no particular appointment) Tj ET\nBT /F1 10 Tf 0.100 0.100 0.100 rg 46.00 698.00 Td (Since: Aug 17, 2026 \\(the last 90 days\\)) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 682.00 Td (Allergies \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 677.00 m 566.00 677.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 664.00 Td (No allergies in the records.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 652.00 Td (As recorded; none listed doesn't mean none.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 632.00 Td (Conditions \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 627.00 m 566.00 627.00 l S\nBT /F1 9 Tf 0.100 0.100 0.100 rg 46.00 614.00 Td (No conditions in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 594.00 Td (Out of range since Aug 17, 2026 \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 589.00 m 566.00 589.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 576.00 Td (No results since then are outside the reference range on their own report.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 556.00 Td (Trends since Aug 17, 2026 \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 551.00 m 566.00 551.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 538.00 Td (None of the key labs has results. Pick labs on the summary page, or set the key labs on the profile's page, under Dashboard.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 518.00 Td (Current medications \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 513.00 m 566.00 513.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 500.00 Td (No current medications in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 480.00 Td (Family history \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 475.00 m 566.00 475.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 462.00 Td (No family history in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 442.00 Td (Upcoming appointments \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 437.00 m 566.00 437.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 424.00 Td (No upcoming appointments in the records.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 404.00 Td (Questions and notes \\(0\\)) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 399.00 m 566.00 399.00 l S\nBT /F1 8.5 Tf 0.420 0.420 0.420 rg 46.00 386.00 Td (No questions or notes written down.) Tj ET\nBT /F2 12 Tf 0.100 0.100 0.100 rg 46.00 366.00 Td (Notes from the visit) Tj ET\n0.750 0.750 0.750 RG 0.6 w 46.00 361.00 m 566.00 361.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 342.00 m 566.00 342.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 320.00 m 566.00 320.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 298.00 m 566.00 298.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 276.00 m 566.00 276.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 254.00 m 566.00 254.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 232.00 m 566.00 232.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 210.00 m 566.00 210.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 188.00 m 566.00 188.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 166.00 m 566.00 166.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 144.00 m 566.00 144.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 122.00 m 566.00 122.00 l S\n0.750 0.750 0.750 RG 0.4 w 46.00 100.00 m 566.00 100.00 l S\n0.750 0.750 0.750 RG 0.5 w 46.00 58.00 m 566.00 58.00 l S\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 47.00 Td (Made by Sanguity from your own records. This isn't medical advice: it shows what the records say, and out-of-range results are flagged) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 37.50 Td (against the reference range printed on each result's own report \\(or, for a result whose report gives none, a range set under Labs and) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 46.00 28.00 Td (ranges, marked as such\\). Your care team interprets them in context.) Tj ET\nBT /F1 7.5 Tf 0.420 0.420 0.420 rg 527.64 47.00 Td (Page 1 of 1) Tj ET"
+    ],
+    "fonts": {
+     "/F1": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica",
+      "encoding": "/WinAnsiEncoding"
+     },
+     "/F2": {
+      "subtype": "/Type1",
+      "baseFont": "/Helvetica-Bold",
+      "encoding": "/WinAnsiEncoding"
+     }
+    },
+    "images": {},
+    "links": []
+   }
+  ]
+ }
+}
