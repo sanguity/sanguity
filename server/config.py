@@ -1,6 +1,7 @@
 """The server's settings: its folders and files, from the environment (defaults are the container paths set up by
 compose.yaml), and the settings that tune it (VARS), each read through setting(NAME) where it's used."""
 import os
+from http.cookies import _unquote
 
 
 DATA_DIR = os.environ.get("SANGUITY_DATA", "/data")              # sanguity.db and profiles/<id>/
@@ -64,6 +65,21 @@ def session_cookie(secure):
     (cookie_suffix); over plain HTTP at the URL base."""
     s = cookie_suffix()
     return (COOKIE_HOST + s, "/") if secure else (COOKIE + s, url_base() + "/")
+
+
+def cookie(request, name):
+    """The request's cookie of exactly this name, or None; every cookie the server reads is read here. Only a space or
+    a tab round a name is left out; a value is trimmed and unquoted as Starlette does it. Of two with one name, the
+    last."""
+    found = None
+    for header in request.headers.getlist("cookie"):
+        for part in header.split(";"):
+            key, eq, value = part.partition("=")
+            if eq and key.strip(" \t") == name:
+                found = _unquote(value.strip())
+    return found
+
+
 DEVICE_COOKIE, DEVICE_DAYS = "sg_device", 365   # marks a browser that has signed in to an account before
 PASSWORD_MAX = 256
 HASH_WAIT = 2   # seconds a sign-in waits for its turn before the API answers 503 "busy, try again"
