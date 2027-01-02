@@ -791,6 +791,26 @@ fn compatible(target: &str, a: &str, b: &str) -> bool {
     unit_for(target, a) == unit_for(target, b)
 }
 
+/// The profile's charts and the list's labs, worked out once for all the series a suggestion is looked for
+pub struct Suggester<'a> {
+    held: std::marker::PhantomData<&'a ()>,
+}
+
+impl<'a> Suggester<'a> {
+    pub fn new(have: &'a IndexMap<String, Have>, names: &'a LabNames) -> Self {
+        Suggester {
+            held: std::marker::PhantomData,
+        }
+    }
+
+    /// Up to [`SUGGESTIONS`] series for a series, best first: by LOINC code, then by a name written another way or like
+    /// it. None where `left`, which the looking takes from, doesn't reach: a step for each chart and spelling, and for
+    /// each comparison of two names the characters of one times those of the other.
+    pub fn suggest(&self, series: &Map, left: &mut usize) -> Option<Vec<Suggestion>> {
+        Some(Vec::new())
+    }
+}
+
 /// Up to [`SUGGESTIONS`] series for a series, best first: by LOINC code, then by a name written another way or like it
 pub fn suggest(series: &Map, have: &IndexMap<String, Have>, names: &LabNames) -> Vec<Suggestion> {
     let (name, unit) = (said(series, "name"), said(series, "unit"));

@@ -14,6 +14,7 @@
 mod copies;
 pub(crate) mod drawer;
 mod lookup;
+mod preview;
 mod reports;
 
 use std::borrow::Cow;
@@ -31,6 +32,7 @@ use vault::password::Pepper;
 pub use self::copies::copies;
 use self::drawer::Drawer;
 use self::lookup::{Decided, Set};
+pub use self::preview::{for_preview, public};
 pub use self::reports::{other_words, unlisted, word_flags};
 use super::names::LabNames;
 use super::number::{Comparator, DecimalComma, comparator};

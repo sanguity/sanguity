@@ -25,6 +25,8 @@ pub enum Limit {
     Corrections,
     /// Payments, claims and bills to hold against each other, and what is copied from one of them into many
     Costs,
+    /// What a review holds of an upload against the records
+    Review,
 }
 
 /// A table of the database, by its name
