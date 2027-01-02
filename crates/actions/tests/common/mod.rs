@@ -28,6 +28,7 @@ const _: () = {
     );
     let _ = (replay::replay, replay::carried, replay::Reply::json);
     let _ = (canon::summarised, acts::imports::area, acts::settings::area);
+    let _ = acts::meds::area;
     let _ = (table::json, table::object, table::array, table::string);
     let _ = (table::int, table::day, table::written);
     let _ = table::held;
