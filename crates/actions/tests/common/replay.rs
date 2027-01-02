@@ -20,7 +20,7 @@ use records::Edition;
 use sha2::{Digest, Sha256};
 use store::activity::System;
 use store::raw::{self, Cell, Change};
-use store::rows::people::Role;
+use store::rows::people::{Role, profiles};
 use store::rows::{ProfileId, UserId};
 use vault::password::Pepper;
 
@@ -1132,7 +1132,14 @@ impl Case {
             .headers
             .iter()
             .find(|(name, _)| *name == "x-records-rev");
-        if rev.and_then(|(_, rev)| rev.as_deref()) != Some(opened.rev.0.to_string().as_str()) {
+        let rev = rev.and_then(|(_, rev)| rev.as_deref());
+        // alone, or with the time the profile was made behind it, as a server writes it
+        let p = ProfileId(profile.unwrap_or(1));
+        let made = (self.desk).see(&call, p, Role::Viewer, |r| Ok(profiles::get(r, p)?))?;
+        let whole = made.map(|row| format!("{}.{}", opened.rev.0, row.created));
+        if rev != Some(opened.rev.0.to_string().as_str())
+            && (rev.is_none() || rev != whole.as_deref())
+        {
             return Ok(Some(
                 "records: x-records-rev isn't the database's".to_owned(),
             ));

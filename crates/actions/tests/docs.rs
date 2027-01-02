@@ -5,6 +5,7 @@ mod common;
 
 use std::collections::HashSet;
 use std::fs;
+use std::path::Path;
 
 use actions::docs::{DocId, catalogue, links, tags, views};
 use actions::{ActionError, By, Call, Denied, Desk, Kind};
@@ -25,9 +26,9 @@ use store::sealed::Kept;
 use store::tx::Read;
 
 use common::Made;
-
+use common::acts::docs::area;
 use common::desk::{open, scratch, server};
-
+use common::replay::replay;
 use common::rows::{lines, member, profile, read, session, user, write};
 
 const CHANGES: &str = include_str!("data/documents_changes.tsv");
@@ -264,6 +265,15 @@ fn wrong(words: &str) -> (Kind, String) {
 }
 
 // ------------------------------------------------------------ what 0.4.2 does
+
+#[test]
+fn documents_as_recorded() -> Made<()> {
+    let folder =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/recorded/acts/docs");
+    let ran = replay(&area(), &folder, Edition::Server, "docs-recorded")?;
+    assert!(ran.asked > 200, "{ran:?}");
+    Ok(())
+}
 
 /// The table's lines of this name: what each was asked with, and what 0.4.2 said
 fn table(name: &str) -> Made<Vec<(Vec<Value>, Value)>> {

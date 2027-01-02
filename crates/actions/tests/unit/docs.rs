@@ -1,6 +1,7 @@
 //! What others' writes ask of the documents: an own export loaded back, a key that moves, a record's links as it goes
 //! and comes back; and how long an undo may be
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use pycompat::date::DateTime;
@@ -9,14 +10,17 @@ use pycompat::zone::Zone;
 use records::docs::links::{event_reference, own_reference, rec_hash};
 use store::activity::System;
 use store::rows::ProfileId;
+use store::rows::documents::{Keep, keep};
 use store::rows::entries::{doc_catalog, doc_links, doc_tags};
+use store::rows::install::settings as rows_of;
 use store::rows::records::{events, imports};
 use store::sealed::Kept;
 use store::tx::Write;
 use vault::password::Pepper;
 
 use super::{
-    Correction, UNDO_MOST, bulk, compact, correct, imported, keys, mark, merged, put, undo_token,
+    Brought, Correction, Load, UNDO_MOST, bulk, compact, correct, details, imported, keys,
+    load_back, mark, merged, move_keys, put, undo_token,
 };
 use crate::call::{By, Call};
 use crate::common::Made;
@@ -25,6 +29,10 @@ use crate::common::rows::{lines, profile, read, write};
 use crate::desk::Desk;
 use crate::docs::links;
 use crate::done::{ActionError, DocId};
+use crate::imports::back::{IdKind, Ids};
+use crate::settings;
+
+const CHANGES: &str = include_str!("../data/documents_changes.tsv");
 
 fn json(said: &str) -> Made<Value> {
     let options = Options {
@@ -34,6 +42,27 @@ fn json(said: &str) -> Made<Value> {
     Ok(parsed(said, &options)
         .map_err(|e| format!("{said}: {e:?}"))?
         .value)
+}
+
+fn list(value: Option<&Value>) -> Made<&[Value]> {
+    match value {
+        Some(Value::Array(items)) => Ok(items),
+        _ => Err("a list".into()),
+    }
+}
+
+fn number(value: Option<&Value>) -> Made<i64> {
+    match value {
+        Some(Value::Int(Int::Small(n))) => Ok(*n),
+        _ => Err("a number".into()),
+    }
+}
+
+fn text(value: Option<&Value>) -> Made<&str> {
+    match value {
+        Some(Value::Str(said)) => Ok(said),
+        _ => Err("a text".into()),
+    }
 }
 
 struct When {
@@ -92,6 +121,20 @@ fn linked(d: &Desk, c: &Call<'_>, p: ProfileId, doc: &str, rec: &Value, state: &
     })
 }
 
+fn entry(d: &Desk, c: &Call<'_>, p: ProfileId, key: &str, body: &str) -> Made<i64> {
+    let (hash, body) = (keys(d, c).hash(key), Kept(json(body)?));
+    write(d, |w| {
+        let row = Keep {
+            key_hash: &hash,
+            key,
+            body: &body,
+            by: None,
+            at: 1,
+        };
+        keep(w, p, &row)
+    })
+}
+
 /// The tags, the entries and the links as the table writes them, each found by the hash its key has
 fn state(d: &Desk, c: &Call<'_>, p: ProfileId) -> Made<String> {
     let keys = keys(d, c);
@@ -130,6 +173,521 @@ fn state(d: &Desk, c: &Call<'_>, p: ProfileId) -> Made<String> {
     })?;
     let all = [tags, entries, links].map(Value::Array);
     Ok(compact(&Value::Array(all.into())))
+}
+
+fn kind(said: &str) -> Option<IdKind> {
+    Some(match said {
+        "bill" => IdKind::Bill,
+        "plan" => IdKind::Plan,
+        "followup" => IdKind::Followup,
+        "request" => IdKind::Request,
+        "med" => IdKind::Med,
+        "journal" => IdKind::Journal,
+        "appeal" => IdKind::Appeal,
+        _ => return None,
+    })
+}
+
+/// The documents of `data` loaded, with what is counted of them
+fn loaded(
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    (data, ids, rules): (&Value, &[Value], &HashMap<i64, i64>),
+) -> Made<Result<Value, String>> {
+    let Value::Object(data) = data else {
+        return Err("an export".into());
+    };
+    let mut mapped = Ids::default();
+    for id in ids {
+        let id = list(Some(id))?;
+        let old = json(&format!(r#"{{"id":{}}}"#, number(id.get(1))?))?;
+        mapped.mapped(
+            kind(text(id.first())?).ok_or("a kind")?,
+            &old,
+            number(id.get(2))?,
+        );
+    }
+    let done = Brought::check(data, &[]).and_then(|brought| {
+        within(d, |w| {
+            let load = Load {
+                d,
+                c,
+                p,
+                rules,
+                ids: &|named, old| mapped.get(kind(named)?, old),
+            };
+            load_back(w, &load, &brought)
+        })
+    });
+    match done {
+        Ok(counts) => {
+            let counted = counts.map(|(name, n)| (name.to_owned(), Value::Int(Int::Small(n))));
+            Ok(Ok(Value::Object(counted.into_iter().collect())))
+        }
+        Err(ActionError::Said(said)) => Ok(Err(said.words.into_owned())),
+        Err(other) => Err(other.into()),
+    }
+}
+
+/// No document has anything said of it, and the next tag is the first
+fn emptied(d: &Desk) -> Made<()> {
+    let of = ["doc_catalog", "doc_links", "doc_tags"];
+    let mut gone = Vec::new();
+    for (table, rows) in store::raw::read(d.store())? {
+        let name = |row: &store::raw::Cells| {
+            let named = |(_, cell): &(String, store::raw::Cell)| matches!(cell, store::raw::Cell::Text(name) if of.contains(&name.as_str()));
+            row.iter().any(named)
+        };
+        let whole = of.contains(&table.as_str());
+        let rows = rows.into_iter();
+        let rows = rows.filter(|row| whole || table == "sqlite_sequence" && name(row));
+        gone.extend(rows.map(|key| store::raw::Change::Delete {
+            table: table.clone(),
+            key,
+        }));
+    }
+    Ok(store::raw::change(d.store(), &gone)?)
+}
+
+#[test]
+fn an_export_s_documents_are_loaded_back_as_0_4_2_loads_them() -> Made<()> {
+    let d = server("unit-docs-back")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    let mut asked = 0;
+    for line in CHANGES.lines().filter(|line| line.starts_with("back\t")) {
+        let [_, sent, said] = line.split('\t').collect::<Vec<_>>()[..] else {
+            return Err("a line of three".into());
+        };
+        let (sent, said) = (json(sent)?, json(said)?);
+        let [before, data, ids, rules] = list(Some(&sent))? else {
+            return Err("what is there, an export and the numbers here".into());
+        };
+        emptied(&d)?;
+        let before = list(Some(before))?;
+        for tag in list(before.first())? {
+            let tag = list(Some(tag))?;
+            let (name, colour) = (text(tag.get(1))?.to_owned(), number(tag.get(2))?);
+            let id = Some(number(tag.first())?);
+            write(&d, |w| {
+                let new = doc_tags::New {
+                    id,
+                    name: &name,
+                    colour,
+                    created: 1,
+                };
+                doc_tags::insert(w, p, &new)
+            })?;
+        }
+        for row in list(before.get(1))? {
+            let row = list(Some(row))?;
+            let body = row.get(1).ok_or("a body")?;
+            entry(&d, &c, p, text(row.first())?, &compact(body))?;
+        }
+        for link in list(before.get(2))? {
+            let link = list(Some(link))?;
+            let rec = link.get(1).ok_or("a record")?;
+            linked(&d, &c, p, text(link.first())?, rec, text(link.get(2))?)?;
+        }
+        let places = list(Some(rules))?.iter().map(|pair| {
+            let pair = list(Some(pair))?;
+            Ok((number(pair.first())?, number(pair.get(1))?))
+        });
+        let places = places.collect::<Made<HashMap<i64, i64>>>()?;
+        let was = state(&d, &c, p)?;
+        let ours = match loaded(&d, &c, p, (data, list(Some(ids))?, &places))? {
+            Ok(counts) => format!(
+                "[{},{}",
+                compact(&counts),
+                state(&d, &c, p)?.strip_prefix('[').ok_or("a list")?
+            ),
+            Err(words) => {
+                // none of it is saved
+                assert_eq!(state(&d, &c, p)?, was);
+                compact(&Value::Array(vec![
+                    Value::Str("no".to_owned()),
+                    Value::Str(words),
+                ]))
+            }
+        };
+        assert_eq!(ours, compact(&said), "{}", compact(&sent));
+        asked += 1;
+    }
+    assert!(asked > 100, "{asked}");
+    Ok(())
+}
+
+#[test]
+fn a_link_whose_record_did_not_come_is_dropped_and_counted() -> Made<()> {
+    let d = server("unit-docs-dropped")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    let data = json(
+        r#"{"docLinks":[{"doc":"a","rec":{"type":"bill","id":4},"state":"linked"},
+            {"doc":"a","rec":{"type":"plan","id":4},"state":"linked"},
+            {"doc":"a","rec":{"type":"event","key":"gone"},"state":"unlinked"}]}"#,
+    )?;
+    let ids = [json(r#"["bill",4,90]"#)?];
+    let counts = loaded(&d, &c, p, (&data, &ids, &HashMap::new()))??;
+    assert_eq!(
+        compact(&counts),
+        r#"{"docCatalog":0,"docTags":0,"docLinks":2,"docLinks_dropped":1,"here":0}"#
+    );
+    assert_eq!(
+        state(&d, &c, p)?,
+        r#"[[],[],[["a",{"type":"bill","id":90},"linked"],["a",{"type":"event","key":"gone"},"unlinked"]]]"#
+    );
+    // once more, and each is here
+    let again = loaded(&d, &c, p, (&data, &ids, &HashMap::new()))??;
+    assert_eq!(
+        compact(&again),
+        r#"{"docCatalog":0,"docTags":0,"docLinks":0,"docLinks_dropped":1,"here":2}"#
+    );
+    Ok(())
+}
+
+/// So many links, a hundred of each document
+fn many(n: usize) -> Made<Value> {
+    let link = |n: usize| {
+        format!(
+            r#"{{"doc":"d{}","rec":{{"type":"event","key":"{n}"}},"state":"linked"}}"#,
+            n / 100
+        )
+    };
+    let links: Vec<String> = (0..n).map(link).collect();
+    json(&format!(r#"{{"docLinks":[{}]}}"#, links.join(",")))
+}
+
+#[test]
+fn a_profile_s_links_are_loaded_up_to_as_many_as_it_keeps() -> Made<()> {
+    let d = server("unit-docs-links-most")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    linked(&d, &c, p, "else", &event_reference("seen"), "linked")?;
+    let none = HashMap::new();
+    let past = loaded(&d, &c, p, (&many(20_001)?, &[], &none))?;
+    let words = "The export has 20,001 document links, and a profile keeps at most 20,000 document links. Remove some in the profile it came from, then export it again.";
+    assert_eq!(past.err().as_deref(), Some(words));
+    let full = loaded(&d, &c, p, (&many(20_000)?, &[], &none))?;
+    let words = "A profile keeps at most 20,000 links between documents and records.";
+    assert_eq!(full.err().as_deref(), Some(words));
+    let most = loaded(&d, &c, p, (&many(19_999)?, &[], &none))??;
+    assert!(compact(&most).contains(r#""docLinks":19999"#));
+    Ok(())
+}
+
+#[test]
+fn the_tags_of_an_export_s_rules_count_among_its_tags() -> Made<()> {
+    let tags: Vec<String> = (0..200)
+        .map(|n| format!(r#"{{"name":"Tag {n}","colour":1}}"#))
+        .collect();
+    let Value::Object(data) = json(&format!(r#"{{"docTags":[{}]}}"#, tags.join(",")))? else {
+        return Err("an object".into());
+    };
+    assert!(Brought::check(&data, &["TAG 7"]).is_ok());
+    let Err(ActionError::Said(said)) = Brought::check(&data, &["Another"]) else {
+        return Err("one tag past the most".into());
+    };
+    assert!(said.words.starts_with("The export has 201 document tags, "));
+    Ok(())
+}
+
+#[test]
+fn an_older_export_s_key_documents_are_moved_from_its_settings() -> Made<()> {
+    let d = server("unit-docs-old-marks")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    write(&d, |w| {
+        let set = rows_of::Set {
+            key: "keyDocs",
+            value: rows_of::Value::Sealed(r#"{"made:1":{"kind":"poa","kept":"Safe"}}"#),
+            changed: 1,
+            changed_by: None,
+        };
+        rows_of::set_profile(w, p, &set)
+    })?;
+    loaded(&d, &c, p, (&json("{}")?, &[], &HashMap::new()))??;
+    assert_eq!(
+        state(&d, &c, p)?,
+        r#"[[],[["made:1",{"kind":"key","keyKind":"poa","kept":"Safe","filed":true}]],[]]"#
+    );
+    Ok(())
+}
+
+/// Marks saved as the setting that held them once, and moved in the same write
+fn marked(d: &Desk, c: &Call<'_>, p: ProfileId, marks: &str) -> Result<(), ActionError> {
+    within(d, |w| {
+        let set = rows_of::Set {
+            key: "keyDocs",
+            value: rows_of::Value::Sealed(marks),
+            changed: 1,
+            changed_by: None,
+        };
+        rows_of::set_profile(w, p, &set)?;
+        settings::move_marks(d, w, c, p)
+    })
+}
+
+fn full<T: std::fmt::Debug>(done: Result<T, ActionError>) -> Made<()> {
+    match done {
+        Err(ActionError::Said(said)) if said.words == "At most 100 key documents." => Ok(()),
+        other => Err(format!("{other:?}").into()),
+    }
+}
+
+#[test]
+fn marks_saved_as_the_old_setting_are_rows_of_the_catalogue() -> Made<()> {
+    let d = server("unit-docs-marks")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    let rows = [
+        ("letter", "Letter", Some("d1")),
+        ("letter", "Visit", Some("d1")),
+        ("letter", "Kept", Some("d2")),
+        ("letter", "Plain", None),
+    ];
+    records(&d, p, &rows)?;
+    entry(&d, &c, p, "Kept", r#"{"from":"Made Lab","filed":true}"#)?;
+    marked(
+        &d,
+        &c,
+        p,
+        r#"{"Visit":{"kind":"dnr","kept":"Drawer"},"Letter":{"kind":"poa","kept":"Safe"},
+            "Kept":{"kind":"poa"},"Plain":{"kind":"organ"},"gone":{"kind":"other"}}"#,
+    )?;
+    // one document has one legal kind, its first record's mark; the other is in its note. A row that is there stays
+    let bodies = [
+        r#"["Kept",{"from":"Made Lab","filed":true}]"#,
+        r#"["Letter",{"kind":"key","keyKind":"poa","kept":"Safe","filed":true,"note":"Also marked as DNR order (kept at Drawer) before this version."}]"#,
+        r#"["Plain",{"kind":"key","keyKind":"organ","filed":true}]"#,
+        r#"["gone",{"kind":"key","keyKind":"other","filed":true}]"#,
+    ];
+    let bodies = format!("[[],[{}],[]]", bodies.join(","));
+    assert_eq!(state(&d, &c, p)?, bodies);
+    let setting = read(&d, |r| {
+        let rows = rows_of::of_profile(r, p)?;
+        let sealed = rows.into_iter().flatten().find_map(|row| row.sealed);
+        Ok(sealed.and_then(|sealed| r.open(&sealed).ok()))
+    })?;
+    assert_eq!(setting.as_deref(), Some("{}"));
+    // as many as a profile keeps, and one past it
+    let marks = |n: usize| {
+        let marks = (0..n).map(|n| format!(r#""made:{n}":{{"kind":"other"}}"#));
+        format!("{{{}}}", marks.collect::<Vec<_>>().join(","))
+    };
+    let before = store::raw::read(d.store())?;
+    full(marked(&d, &c, p, &marks(98)))?;
+    assert_eq!(store::raw::read(d.store())?, before);
+    marked(&d, &c, p, &marks(97))?;
+    let Value::Object(key) = json(r#"{"kind":"key","keyKind":"poa"}"#)? else {
+        return Err("an object".into());
+    };
+    let doc = DocId("d2".to_owned());
+    full(details(&d, &c, p, &doc, &key, &Object::new()))
+}
+
+/// Records put in as they are, with the document the last of them links to
+fn kept_as(d: &Desk, p: ProfileId, said: &[&str], doc: Option<&str>) -> Made<()> {
+    let mut bodies = Vec::new();
+    for body in said {
+        bodies.push(Kept(json(body)?));
+    }
+    let detail = doc.map(|doc| json(&format!(r#"{{"type":"file","url":"/documents/{doc}"}}"#)));
+    let detail = detail.transpose()?.map(Kept);
+    write(d, |w| {
+        let import_id = imports::insert(w, p, &import())?;
+        for (n, body) in bodies.iter().enumerate() {
+            let new = events::New {
+                id: None,
+                import_id,
+                body,
+                detail: detail.as_ref().filter(|_| n + 1 == bodies.len()),
+                cost: None,
+                cost_seq: None,
+                key_hash: None,
+            };
+            events::insert(w, p, &new)?;
+        }
+        w.bump(p).map(|_| ())
+    })
+}
+
+#[test]
+fn a_mark_is_of_the_record_it_was_put_on() -> Made<()> {
+    let plain = r#"{"k":"letter","t":"2026-10-01T09:00:00","title":"T1"}"#;
+    let keyed = r#"{"k":"letter","t":"2026-10-01T09:00:00","title":"T1","key":"made:1"}"#;
+    let med = r#"{"k":"med","t":"2026-10-01T09:00:00","title":"T2"}"#;
+    let report = r#"{"k":"report","t":"2026-10-02T09:00:00","title":"T2"}"#;
+    let other = r#"{"k":"letter","t":"2026-10-01T09:00:00","title":"T3","key":"made:1"}"#;
+    let same = r#"{"build:d:71d2febb521ca679":{"kind":"poa"}}"#;
+    let one = r#"[["build:h:ce985a1aabca5168",{"kind":"key","keyKind":"poa","filed":true}]]"#;
+    let cases: [(&[&str], Option<&str>, &str, &str); 4] = [
+        // two of one day, of which the mark's words are the nearer to the one with no key of its own
+        (&[plain, other], None, same, one),
+        (&[other, plain], None, same, one),
+        // what can hold no file is no mark's
+        (
+            &[med],
+            None,
+            r#"{"build:d:68bf479a084f16a0":{"kind":"poa","kept":"Safe"},"build:h:03d46354d99c3eb5":{"kind":"other","kept":"Safe"}}"#,
+            r#"[["build:d:68bf479a084f16a0",{"kind":"key","keyKind":"poa","kept":"Safe","filed":true}],["build:h:03d46354d99c3eb5",{"kind":"key","keyKind":"other","kept":"Safe","filed":true}]]"#,
+        ),
+        // a mark by the day alone is the record's of that day, under the record's own key
+        (
+            &[keyed, report],
+            Some("d2"),
+            r#"{"build:d:4d966b39b84bf6da":{"kind":"other","kept":""},"made:1":{"kind":"poa","kept":"Safe"}}"#,
+            r#"[["made:1",{"kind":"key","keyKind":"poa","kept":"Safe","filed":true}],["build:h:b2c5ab9c4133b145",{"kind":"key","keyKind":"other","filed":true}]]"#,
+        ),
+    ];
+    let d = server("unit-docs-mark-of")?;
+    let when = when()?;
+    let c = when.call();
+    for (said, doc, marks, rows) in cases {
+        let p = profile(&d, "Made Up")?;
+        kept_as(&d, p, said, doc)?;
+        marked(&d, &c, p, marks)?;
+        assert_eq!(state(&d, &c, p)?, format!("[[],{rows},[]]"), "{said:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_mark_past_the_room_of_a_note_is_left_out() -> Made<()> {
+    let d = server("unit-docs-mark-room")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    let keys: Vec<String> = (0..12).map(|n| format!("R{n:02}")).collect();
+    let rows: Vec<_> = keys
+        .iter()
+        .map(|key| ("letter", key.as_str(), Some("d9")))
+        .collect();
+    records(&d, p, &rows)?;
+    let marks = keys.iter().enumerate().map(|(n, key)| {
+        let more = "x".repeat(if n == 10 { 0 } else { 190 });
+        format!(r#""{key}":{{"kind":"poa","kept":"{n:02}{more}"}}"#)
+    });
+    let marks = marks.collect::<Vec<_>>().join(",");
+    marked(&d, &c, p, &format!("{{{marks}}}"))?;
+    let said = state(&d, &c, p)?;
+    let kept: Vec<&str> = said
+        .split("(kept at ")
+        .skip(1)
+        .filter_map(|line| line.get(..2))
+        .collect();
+    // a shorter one after those that don't fit still does
+    assert_eq!(kept, ["01", "02", "03", "04", "05", "06", "07", "10"]);
+    Ok(())
+}
+
+// ------------------------------------------------------------ a key that moves
+
+fn moves(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+    let owned = |(a, b): &(&str, &str)| ((*a).to_owned(), (*b).to_owned());
+    pairs.iter().map(owned).collect()
+}
+
+#[test]
+fn a_key_that_moves_keeps_its_row() -> Made<()> {
+    let d = server("unit-docs-moved")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    let other = profile(&d, "Another")?;
+    for p in [p, other] {
+        entry(&d, &c, p, "old", r#"{"note":"Made up"}"#)?;
+        linked(&d, &c, p, "old", &event_reference("seen"), "linked")?;
+        linked(&d, &c, p, "else", &event_reference("old"), "unlinked")?;
+        linked(&d, &c, p, "old", &event_reference("old"), "linked")?;
+        linked(
+            &d,
+            &c,
+            p,
+            "else",
+            &own_reference("bill", &Value::Int(Int::Small(1))),
+            "linked",
+        )?;
+    }
+    let theirs = state(&d, &c, other)?;
+    let before = read(&d, |r| store::rows::people::profiles::records_rev(r, p))?;
+    let to = moves(&[("old", "new"), ("same", "same"), ("", "x"), ("x", " ")]);
+    let moved = within(&d, |w| move_keys(&d, w, &c, p, &to, None))?;
+    assert_eq!(moved, 3);
+    assert_eq!(
+        state(&d, &c, p)?,
+        r#"[[],[["new",{"note":"Made up"}]],[["new",{"type":"event","key":"seen"},"linked"],["else",{"type":"event","key":"new"},"unlinked"],["new",{"type":"event","key":"new"},"linked"],["else",{"type":"bill","id":1},"linked"]]]"#
+    );
+    assert_eq!(state(&d, &c, other)?, theirs);
+    let after = read(&d, |r| store::rows::people::profiles::records_rev(r, p))?;
+    assert_eq!(after, before.map(|rev| rev + 1));
+    // nothing under it: nothing is changed
+    assert_eq!(within(&d, |w| move_keys(&d, w, &c, p, &to, None))?, 0);
+    assert_eq!(
+        read(&d, |r| store::rows::people::profiles::records_rev(r, p))?,
+        after
+    );
+    Ok(())
+}
+
+#[test]
+fn what_is_under_the_new_key_already_wins() -> Made<()> {
+    let d = server("unit-docs-moved-onto")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    for key in ["old", "new"] {
+        entry(&d, &c, p, key, &format!(r#"{{"note":"{key}"}}"#))?;
+        linked(&d, &c, p, key, &event_reference("seen"), "linked")?;
+        linked(&d, &c, p, "else", &event_reference(key), "linked")?;
+    }
+    let to = moves(&[("old", "new")]);
+    assert_eq!(within(&d, |w| move_keys(&d, w, &c, p, &to, None))?, 0);
+    assert_eq!(
+        state(&d, &c, p)?,
+        r#"[[],[["new",{"note":"new"}]],[["new",{"type":"event","key":"seen"},"linked"],["else",{"type":"event","key":"new"},"linked"]]]"#
+    );
+    Ok(())
+}
+
+#[test]
+fn a_link_that_cant_be_read_stays_where_it_is() -> Made<()> {
+    let d = server("unit-docs-moved-unread")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    entry(&d, &c, p, "old", r#"{"note":"Made up"}"#)?;
+    let id = linked(&d, &c, p, "old", &event_reference("seen"), "linked")?;
+    let damage = store::raw::Change::Update {
+        table: "doc_links".to_owned(),
+        key: vec![("id".to_owned(), store::raw::Cell::Int(id))],
+        cells: vec![(
+            "body".to_owned(),
+            store::raw::Cell::Text("enc:1:AAAA".to_owned()),
+        )],
+    };
+    store::raw::change(d.store(), &[damage])?;
+    let (to, stored) = (moves(&[("old", "new")]), || store::raw::read(d.store()));
+    let before = stored()?;
+    let whole = within(&d, |w| move_keys(&d, w, &c, p, &to, None));
+    assert!(matches!(whole, Err(ActionError::Unreadable)));
+    assert_eq!(stored()?, before);
+    let mut left = Vec::new();
+    let moved = within(&d, |w| move_keys(&d, w, &c, p, &to, Some(&mut left)))?;
+    assert_eq!((moved, left), (1, vec![format!("document link {id}")]));
+    let hash = keys(&d, &c).hash("old");
+    let links = read(
+        &d,
+        |r| Ok(doc_links::get(r, p, id)?.map(|row| row.doc_hash)),
+    )?;
+    assert_eq!(links, Some(hash));
+    Ok(())
 }
 
 // ------------------------------------------------------------ a record's documents
