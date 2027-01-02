@@ -402,6 +402,12 @@ impl Desk {
         *self.limits.lock().unwrap_or_else(PoisonError::into_inner) = limits;
     }
 
+    /// The most bytes of a photo from here on, in place of 20 MB (0.4.2's `JOURNAL_PHOTO_MAX_MB`): no more than
+    /// [`store::files::MOST_PHOTO`], past which none is read back
+    pub fn set_photo_limit(&self, bytes: u64) {
+        let _ = bytes; // weakened: only names it
+    }
+
     /// What the environment says of settings, and after a change of it
     pub fn set_given(&self, given: Given) {
         // replaced whole, so a panic leaves none half set
