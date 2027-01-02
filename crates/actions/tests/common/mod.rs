@@ -33,6 +33,7 @@ const _: () = {
     let _ = (table::json, table::object, table::array, table::string);
     let _ = (table::int, table::day, table::written);
     let _ = table::held;
+    let _ = acts::fixes::area;
     let _ = replay::Answer::Bytes;
     let _ = helper::Unzipping::default;
     let _ = (helper::Lie::TooMany, helper::Lie::TooLong);

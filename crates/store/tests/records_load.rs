@@ -14,7 +14,9 @@ use pycompat::json::{self, Int, Options, Value};
 use pycompat::zone::Zone;
 use records::Table;
 use records::snapshot::ctx::{Attached, FileError, FileRef, Listing};
-use records::snapshot::load::{Files, LoadError, MOST_BUILT, key, load, load_within};
+use records::snapshot::load::{
+    Files, LoadError, MOST_BUILT, key, load, load_within, part as some_tables,
+};
 use records::snapshot::records::Map;
 use records::snapshot::rows::{COLUMNS, FollowupRow, ResultBody, ResultRow, Rows, RowsError};
 use rusqlite::{Connection, params};
@@ -481,6 +483,26 @@ fn the_key_read_alone_is_the_load_s() -> Done {
         assert!(both.0.as_ref().is_none_or(|key| &*key.zone == "UTC"));
         assert_eq!(both.0.is_some(), profile < 99, "{profile}");
     }
+    Ok(())
+}
+
+/// Some tables alone are as the whole load has them, and the rest are empty
+#[test]
+fn some_tables_alone_are_the_load_s() -> Done {
+    let case = case("some", "full")?;
+    let whole = case.load(1)?;
+    let names = ["imports", "labmaps", "series"];
+    let some = |most| {
+        let ring = &case.ring;
+        case.store
+            .read(|read| some_tables(read, ring, 1, &names, most))
+    };
+    let rows = some(MOST_BUILT)?;
+    assert!(!rows.series.is_empty() && !rows.labmaps.is_empty());
+    assert!(rows.imports == whole.imports && rows.labmaps == whole.labmaps);
+    assert!(rows.series == whole.series && rows.bodies()?.series == whole.bodies()?.series);
+    assert!(rows.events.is_empty() && rows.results.is_empty() && rows.profiles.is_empty());
+    assert_eq!(some(1000).err(), Some(LoadError::TooLarge));
     Ok(())
 }
 
