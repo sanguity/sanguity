@@ -1,34 +1,41 @@
-//! A medication's schedule, on what 0.4.2 recorded and where nothing was
+//! A medication's schedule and supply, on what 0.4.2 recorded and where nothing was
 
 mod common;
 
+use std::cell::Cell as Flag;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use actions::meds::reminders::{self, LeftOut, Line, Saved, Switch};
-use actions::{ActionError, By, Call, Desk, Kind};
+use actions::meds::reminders::{self, Amount, LeftOut, Line, Saved, Switch};
+use actions::meds::supply::{self, Count};
+use actions::{ActionError, By, Call, Denied, Desk, Done, Kind};
 use pycompat::date::DateTime;
 use pycompat::json::{Int, Object, Options, Style, Value};
 use pycompat::zone::Zone;
 use records::Edition;
 use store::raw::{self, Cell, Change};
-use store::rows::entries::med_reminders;
+use store::rows::entries::{med_reminders, med_supply};
 use store::rows::install::settings as rows_of;
 use store::rows::{ProfileId, UserId};
 use store::sealed::Kept;
 use store::tx::Read;
 
 use common::Made;
-use common::acts::meds::{area, line};
-use common::desk::open;
+use common::acts::meds::{area, line, numbers};
+use common::desk::{open, scratch, server};
 use common::held;
-use common::replay::replay;
+use common::helper::Refusing;
+use common::replay::{Area, replay};
 use common::rows::{lines, read, write};
 
 const P: ProfileId = ProfileId(1);
 const OWNER: UserId = UserId(1);
 const EDITOR: UserId = UserId(2);
+const STALE: &str =
+    "Someone changed this since you opened it: load it again to see their change, then make yours.";
+
 fn recorded() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/recorded/acts/meds")
 }
@@ -72,6 +79,36 @@ fn of(value: &Value, key: &str) -> String {
 fn schedules_as_recorded() -> Made<()> {
     let ran = replay(&area(), &recorded(), Edition::Server, "meds-recorded")?;
     assert!(ran.asked > 50, "{ran:?}");
+    Ok(())
+}
+
+/// The counts of a supply and its numbers alone, with what each is answered
+#[test]
+fn supply_counts_as_recorded() -> Made<()> {
+    let folder = scratch("meds-supply-alone")?;
+    fs::create_dir_all(folder.join("acts/supply"))?;
+    for file in ["acts.json", "case.json", "rows.json"] {
+        let file = format!("acts/supply/{file}");
+        fs::copy(recorded().join(&file), folder.join(&file))?;
+    }
+    fs::write(
+        folder.join("made.json"),
+        r#"{"cases": {"acts/supply": ["rows", "acts"]}}"#,
+    )?;
+    let whole = area();
+    let supplies = whole
+        .does
+        .iter()
+        .filter(|(name, _)| name.contains("supply"));
+    let does: Vec<_> = supplies.copied().collect();
+    assert_eq!(does.len(), 3);
+    let alone = Area {
+        does: &does,
+        not_yet: &[("do 15 counts of October", "a row written as it is")],
+        ..Area::new(|| Arc::new(Refusing))
+    };
+    let ran = replay(&alone, &folder, Edition::Server, "meds-supply-alone-run")?;
+    assert_eq!((ran.asked, ran.carried), (43, 1));
     Ok(())
 }
 
@@ -788,13 +825,138 @@ fn what_is_taken_is_of_the_person_s_day() -> Made<()> {
     let before = taken(id)?;
     reminders::switch(&d, &when.by(EDITOR), P, id, on)?;
     assert_eq!((before, taken(id)?), (true, false));
+    // and a supply is counted for it
+    let listed = supply::list(&d, &when.by(EDITOR), P)?;
+    assert_eq!(listed.today.isoformat(), "2026-11-16");
     Ok(())
 }
 
 // ------------------------------------------------------------ what can't be read
 
+/// A table's rows as they are stored, sealed
+fn stored(d: &Desk, table: &str) -> Made<Vec<raw::Cells>> {
+    let tables = raw::read(d.store())?;
+    let found = tables.into_iter().find(|(name, _)| name == table);
+    Ok(found.ok_or("a table")?.1)
+}
+
+fn damage(d: &Desk, table: &str, id: i64) -> Made<()> {
+    raw::change(
+        d.store(),
+        &[Change::Update {
+            table: table.to_owned(),
+            key: vec![("id".to_owned(), Cell::Int(id))],
+            cells: vec![("body".to_owned(), Cell::Text("made-up damage".to_owned()))],
+        }],
+    )?;
+    write(d, |w| w.bump(P))?;
+    Ok(())
+}
+
 fn unreadable<T>(done: Result<T, ActionError>) -> bool {
     matches!(done, Err(ActionError::Unreadable))
+}
+
+#[test]
+fn a_line_that_can_t_be_read_doesn_t_silence_the_others() -> Made<()> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let d = made("meds-damaged", edition)?;
+        let when = at("2026-11-15T12:00:00+00:00")?;
+        let call = when.by(EDITOR);
+        let (one, two) = (add(&d, &when, "{}")?.id, add(&d, &when, "{}")?.id);
+        damage(&d, "med_reminders", two)?;
+        let left = [LeftOut {
+            id: Some(two),
+            med: None,
+        }];
+        let listed = reminders::list(&d, &call, P)?;
+        assert_eq!(
+            (listed.lines.len(), listed.left_out.as_slice()),
+            (1, &left[..])
+        );
+        // the other is changed, and a new one set
+        let saved = change(&d, &when, one, r#"{"times": ["20:00"]}"#)?;
+        assert_eq!(
+            (saved.lines.len(), saved.left_out.as_slice()),
+            (2, &left[..])
+        );
+        add(&d, &when, "{}")?;
+        supply::set(
+            &d,
+            &call,
+            P,
+            &numbers(&object(r#"{"med": "fictionol", "lead": 9}"#)?),
+            Some(""),
+        )?;
+        let standing = supply::standing(&d, &call, P, "fictionol")?;
+        assert_eq!(of(&standing.estimate, "lead"), "9");
+        // it is never written over
+        let before = stored(&d, "med_reminders")?;
+        let sent = daily("{}")?;
+        for was in [None, Some(""), Some("0123456789abcdef0123")] {
+            assert!(unreadable(reminders::change(&d, &call, P, two, &sent, was)));
+        }
+        for on in [true, false] {
+            let switch = Switch {
+                on: Some(on),
+                paused: Some(!on),
+            };
+            assert!(unreadable(reminders::switch(&d, &call, P, two, switch)));
+        }
+        assert!(stored(&d, "med_reminders")? == before);
+        // a phone removes it, as it may be there to be removed for that
+        let removed = reminders::remove(&d, &call, P, two);
+        match edition {
+            Edition::Server => assert!(unreadable(removed)),
+            Edition::Phone => {
+                removed?;
+                assert!(reminders::list(&d, &call, P)?.left_out.is_empty());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A column beside the body that holds another kind: not even which row it is is told
+#[test]
+fn a_row_of_another_shape_is_left_out() -> Made<()> {
+    let d = made("meds-odd-column", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let call = when.by(EDITOR);
+    let (one, two) = (add(&d, &when, "{}")?.id, add(&d, &when, "{}")?.id);
+    count(&d, &when, "2026-11-10", 12.0)?;
+    for (table, column, id) in [
+        ("med_reminders", "remind", two),
+        ("med_supply", "created", 1),
+    ] {
+        raw::change(
+            d.store(),
+            &[Change::Update {
+                table: table.to_owned(),
+                key: vec![("id".to_owned(), Cell::Int(id))],
+                cells: vec![(column.to_owned(), Cell::Text("made up".to_owned()))],
+            }],
+        )?;
+    }
+    let none = [LeftOut {
+        id: None,
+        med: None,
+    }];
+    let listed = reminders::list(&d, &call, P)?;
+    assert_eq!(
+        (listed.lines.len(), listed.left_out.as_slice()),
+        (1, &none[..])
+    );
+    assert_eq!(supply::list(&d, &call, P)?.left_out, none);
+    change(&d, &when, one, r#"{"times": ["20:00"]}"#)?;
+    let sent = daily("{}")?;
+    assert!(unreadable(reminders::change(
+        &d, &call, P, two, &sent, None
+    )));
+    assert!(unreadable(reminders::remove(&d, &call, P, two)));
+    let none_yet = count(&d, &when, "2026-11-11", 11.0);
+    assert!(unreadable(none_yet));
+    Ok(())
 }
 
 #[test]
@@ -929,6 +1091,241 @@ fn a_dose_that_can_t_be_read_changes_nothing() -> Made<()> {
     Ok(())
 }
 
+// ------------------------------------------------------------ supplies
+
+fn set(d: &Desk, when: &When, body: &str) -> Made<Result<Done<()>, ActionError>> {
+    let call = when.by(EDITOR);
+    let now = supply::standing(d, &call, P, "fictionol")?;
+    let was = now.supply.first().map(|x| of(x, "rev").replace('"', ""));
+    let sent = numbers(&object(body)?);
+    Ok(supply::set(
+        d,
+        &call,
+        P,
+        &sent,
+        Some(was.as_deref().unwrap_or("")),
+    ))
+}
+
+#[test]
+fn a_supply_s_limits_with_one_side_given() -> Made<()> {
+    let d = made("meds-supply-limits", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let days = "Give the usual days' supply as a whole number from 1 to 400.";
+    let qty = "Give the usual quantity as a number above 0, at most 100,000.";
+    let lead = "Give the days before a supply ends as a whole number from 1 to 60.";
+    let unit = "u".repeat(40);
+    for (part, taken, refused, said) in [
+        ("usual_days", "1", "0", days),
+        ("usual_days", "400", "401", days),
+        ("lead", "1", "0", lead),
+        ("lead", "60", "61", lead),
+        (
+            "usual_qty",
+            &format!(r#"{{"amount": 100000, "unit": "{unit}"}}"#),
+            r#"{"amount": 100000.5, "unit": "ml"}"#,
+            qty,
+        ),
+        (
+            "usual_qty",
+            r#"{"amount": 0.0001, "unit": "ml"}"#,
+            r#"{"amount": 0.00004, "unit": "ml"}"#,
+            qty,
+        ),
+    ] {
+        let of_part = |value: &str| format!(r#"{{"med": "fictionol", "{part}": {value}}}"#);
+        assert!(set(&d, &when, &of_part(taken))??.changed, "{part} {taken}");
+        let before = stored(&d, "med_supply")?;
+        let done = set(&d, &when, &of_part(refused))?;
+        assert_eq!(
+            words(done)?,
+            (Kind::Wrong, said.to_owned()),
+            "{part} {refused}"
+        );
+        assert_eq!(stored(&d, "med_supply")?, before);
+        // each alone: what isn't sent is cleared
+        let now = supply::standing(&d, &when.by(EDITOR), P, "fictionol")?;
+        let now = now.supply.first().ok_or("its settings")?;
+        for other in ["usual_days", "usual_qty", "lead"] {
+            assert_eq!(of(now, other) == "null", other != part, "{part} {other}");
+        }
+    }
+    Ok(())
+}
+
+fn count(d: &Desk, when: &When, day: &str, amount: f64) -> Result<Done<()>, ActionError> {
+    let sent = Count {
+        med: "fictionol".to_owned(),
+        day: day.to_owned(),
+        amount: Some(amount),
+        unit: Some("tablets".to_owned()),
+    };
+    supply::add_count(d, &when.by(EDITOR), P, &sent)
+}
+
+#[test]
+fn a_count_removed_is_put_back() -> Made<()> {
+    let d = made("meds-supply-undo", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let call = when.by(EDITOR);
+    for day in 1..=21 {
+        count(&d, &when, &format!("2026-10-{day:02}"), f64::from(day))?;
+    }
+    let now = || -> Made<(String, String)> {
+        let now = supply::standing(&d, &call, P, "fictionol")?;
+        let now = now.supply.first().ok_or("its settings")?;
+        Ok((of(now, "counts"), of(now, "rev").replace('"', "")))
+    };
+    // another medication's settings aren't among its own
+    let other = numbers(&object(r#"{"med": "madeupine", "lead": 9}"#)?);
+    supply::set(&d, &call, P, &other, Some(""))?;
+    assert_eq!(supply::standing(&d, &call, P, "fictionol")?.supply.len(), 1);
+    let (counts, was) = now()?;
+    assert_eq!(counts.matches("day").count(), 20);
+    assert!(!counts.contains("2026-10-01"));
+    let gone = supply::remove_count(&d, &call, P, "fictionol", 4, Some(&was))?;
+    assert_eq!(
+        written(&gone.value),
+        r#"{"day":"2026-10-06","amount":6.0,"unit":"tablets"}"#
+    );
+    // the version it was removed from isn't the one it has now
+    let again = supply::remove_count(&d, &call, P, "fictionol", 4, Some(&was));
+    assert_eq!(words(again)?, (Kind::Stale, STALE.to_owned()));
+    count(&d, &when, "2026-10-06", 6.0)?;
+    assert_eq!(now()?.0, counts);
+    Ok(())
+}
+
+#[test]
+fn a_supply_no_one_has_set_has_no_version() -> Made<()> {
+    let d = made("meds-supply-none", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let call = when.by(EDITOR);
+    let sent = numbers(&object(r#"{"med": "fictionol", "lead": 9}"#)?);
+    for was in [None, Some("0123456789abcdef0123")] {
+        let done = supply::set(&d, &call, P, &sent, was);
+        assert_eq!(words(done)?, (Kind::Stale, STALE.to_owned()));
+    }
+    assert!(supply::set(&d, &call, P, &sent, Some(""))?.changed);
+    // and once it is set, "" is no version of it, whatever is sent
+    let done = supply::set(&d, &call, P, &sent, Some(""));
+    assert_eq!(words(done)?, (Kind::Stale, STALE.to_owned()));
+    let listed = supply::list(&d, &call, P)?;
+    assert_eq!(listed.estimates.len(), 2);
+    assert_eq!(
+        (listed.today.isoformat(), written(&listed.lead)),
+        ("2026-11-15".to_owned(), "7".to_owned())
+    );
+    assert!(
+        of(&listed.words, "tablet") != "-"
+            || matches!(&listed.words, Value::Object(w) if w.len() == 6)
+    );
+    Ok(())
+}
+
+#[test]
+fn a_count_that_can_t_be_read_is_never_written_over() -> Made<()> {
+    let d = made("meds-supply-damaged", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let call = when.by(EDITOR);
+    add(&d, &when, "{}")?;
+    count(&d, &when, "2026-11-10", 12.0)?;
+    let other = json(r#"{"med": "madeupine", "usual_days": 30, "counts": []}"#)?;
+    let other = write(&d, |w| {
+        let new = med_supply::New {
+            id: None,
+            body: &Kept(other),
+            created_by: None,
+            created_name: "editor",
+            created: 1_794_744_000,
+            changed_by: None,
+            changed_name: None,
+            changed: None,
+        };
+        med_supply::insert(w, P, &new)
+    })?;
+    damage(&d, "med_supply", other)?;
+    let left = [LeftOut {
+        id: Some(other),
+        med: None,
+    }];
+    // the other medication's is counted, and changed
+    assert_eq!(supply::list(&d, &call, P)?.left_out, left);
+    count(&d, &when, "2026-11-11", 11.0)?;
+    let standing = supply::standing(&d, &call, P, "fictionol")?;
+    assert_eq!(standing.left_out, left);
+    assert_eq!(of(&standing.estimate, "basis"), "\"count\"");
+    // whose the damaged one is isn't known: nothing is set beside it
+    let before = stored(&d, "med_supply")?;
+    let sent = numbers(&object(r#"{"med": "madeupine", "lead": 9}"#)?);
+    assert!(unreadable(supply::set(&d, &call, P, &sent, Some(""))));
+    let one = Count {
+        med: "madeupine".to_owned(),
+        day: "2026-11-10".to_owned(),
+        amount: Some(1.0),
+        unit: Some("ml".to_owned()),
+    };
+    assert!(unreadable(supply::add_count(&d, &call, P, &one)));
+    let gone = supply::remove_count(&d, &call, P, "madeupine", 0, Some(""));
+    assert!(unreadable(gone));
+    assert_eq!(stored(&d, "med_supply")?, before);
+    // a count among others that is no count: refused, and all of them kept
+    for (counts, said) in [
+        (
+            r#"[{"day": "2026-11-10", "amount": 12, "unit": "ml"}, "twelve"]"#,
+            "Give each count as its day, the amount left and its unit.",
+        ),
+        (r#""twelve""#, "Give the counts as a list."),
+    ] {
+        let body = format!(r#"{{"med": "fictionol", "name": "Fictionol", "counts": {counts}}}"#);
+        let body = Kept(json(&body)?);
+        write(&d, |w| {
+            med_supply::update(w, P, 1, &[med_supply::Change::Body(&body)])?;
+            w.bump(P)
+        })?;
+        let before = stored(&d, "med_supply")?;
+        let refused = (Kind::Wrong, said.to_owned());
+        assert_eq!(words(count(&d, &when, "2026-11-12", 10.0))?, refused);
+        let done = set(&d, &when, r#"{"med": "fictionol", "lead": 9}"#)?;
+        assert_eq!(words(done)?, refused);
+        assert_eq!(stored(&d, "med_supply")?, before);
+    }
+    Ok(())
+}
+
+/// What is kept of the records in memory goes with a change, whatever their revision says
+#[test]
+fn nothing_kept_from_before_a_change_is_served() -> Made<()> {
+    let d = made("meds-forget", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let call = when.by(EDITOR);
+    let listed = |part: &str| -> Made<usize> {
+        let records = d.records(&call, P)?.ok_or("records")?;
+        Ok(match records.records().rest.get(part) {
+            Some(Value::Array(items)) => items.len(),
+            _ => 0,
+        })
+    };
+    let back = |rev: i64| {
+        raw::change(
+            d.store(),
+            &[Change::Update {
+                table: "profiles".to_owned(),
+                key: vec![("id".to_owned(), Cell::Int(1))],
+                cells: vec![("records_rev".to_owned(), Cell::Int(rev))],
+            }],
+        )
+    };
+    assert_eq!((listed("reminders")?, listed("supply")?), (0, 0));
+    let rev = add(&d, &when, "{}").map(|_| 1)?;
+    back(rev)?;
+    assert_eq!(listed("reminders")?, 1);
+    count(&d, &when, "2026-11-10", 12.0)?;
+    back(rev)?;
+    assert_eq!(listed("supply")?, 1);
+    Ok(())
+}
+
 #[test]
 fn a_schedule_is_for_a_medication_taken_now() -> Made<()> {
     let d = made("meds-not-current", Edition::Server)?;
@@ -982,5 +1379,172 @@ fn a_schedule_is_for_a_medication_taken_now() -> Made<()> {
     // its name is kept to 300 characters
     let saved = add(&d, &when, &format!(r#"{{"med": "longol {long}"}}"#))?;
     assert_eq!(of(&saved.line, "name").len(), 302);
+    Ok(())
+}
+
+// ------------------------------------------------------------ on a phone, and who may
+
+#[test]
+fn a_phone_keeps_six_decimals_and_its_own_zone() -> Made<()> {
+    let d = made("meds-phone", Edition::Phone)?;
+    let mut when = at("2026-11-15T12:00:00+00:00")?;
+    when.zone = Zone::named("Asia/Kolkata").ok_or("a zone")?;
+    let call = when.by(EDITOR);
+    let of_amount = |n: f64| -> Made<Line> {
+        Ok(Line {
+            amounts: Some(vec![Some(Amount {
+                amount: Some(n),
+                unit: None,
+            })]),
+            tz: None,
+            ..daily("{}")?
+        })
+    };
+    let saved = reminders::add(&d, &call, P, &of_amount(1.123_456)?)?.value;
+    assert_eq!(of(&saved.line, "tz"), "\"Asia/Kolkata\"");
+    let done = reminders::add(&d, &call, P, &of_amount(1.123_456_7)?);
+    assert_eq!(
+        words(done)?,
+        (
+            Kind::Wrong,
+            "The amount has more decimals than are kept (6).".to_owned()
+        )
+    );
+    count(&d, &when, "2026-11-10", 1.123_456)?;
+    let done = count(&d, &when, "2026-11-10", 1.123_456_7);
+    assert_eq!(
+        words(done)?,
+        (
+            Kind::Wrong,
+            "An amount has more decimals than are kept (6).".to_owned()
+        )
+    );
+    let now = supply::standing(&d, &call, P, "fictionol")?;
+    let counts = now.supply.first().map(|x| of(x, "counts"));
+    assert!(counts.is_some_and(|counts| counts.contains("1.123456,")));
+    // a server keeps an amount as it was given, and its days are UTC's where nobody chose a zone
+    let d = made("meds-phone-not", Edition::Server)?;
+    let saved = reminders::add(&d, &call, P, &of_amount(1.123_456_7)?)?.value;
+    assert_eq!(of(&saved.line, "tz"), "\"UTC\"");
+    assert!(of(&saved.line, "amounts").contains("1.1234567"));
+    Ok(())
+}
+
+type Act<'a> = (&'a str, &'a dyn Fn(&Call<'_>) -> Result<(), ActionError>);
+
+#[test]
+fn the_role_is_asked_where_it_is_written() -> Made<()> {
+    let d = server("meds-role")?;
+    fill(&d)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let id = add(&d, &when, "{}")?.id;
+    count(&d, &when, "2026-11-10", 12.0)?;
+    let was = rev(&d, &when, id)?;
+    let counts = supply::standing(&d, &when.by(EDITOR), P, "fictionol")?;
+    let supply_was = counts.supply.first().map(|x| of(x, "rev").replace('"', ""));
+    let (new, set) = (
+        daily(r#"{"times": ["20:00"]}"#)?,
+        numbers(&object(r#"{"med": "fictionol", "lead": 9}"#)?),
+    );
+    let off = Switch {
+        on: Some(false),
+        paused: None,
+    };
+    let acts: [Act<'_>; 7] = [
+        ("add", &|c| reminders::add(&d, c, P, &new).map(|_| ())),
+        ("change", &|c| {
+            reminders::change(&d, c, P, id, &new, Some(&was)).map(|_| ())
+        }),
+        ("switch", &|c| {
+            reminders::switch(&d, c, P, id, off).map(|_| ())
+        }),
+        ("remove", &|c| reminders::remove(&d, c, P, id).map(|_| ())),
+        ("set", &|c| {
+            supply::set(&d, c, P, &set, supply_was.as_deref()).map(|_| ())
+        }),
+        ("add count", &|c| {
+            let sent = Count {
+                med: "fictionol".to_owned(),
+                day: "2026-11-11".to_owned(),
+                amount: Some(1.0),
+                unit: Some("ml".to_owned()),
+            };
+            supply::add_count(&d, c, P, &sent).map(|_| ())
+        }),
+        ("remove count", &|c| {
+            supply::remove_count(&d, c, P, "fictionol", 0, supply_was.as_deref()).map(|_| ())
+        }),
+    ];
+    let role = |role: &str| {
+        raw::change(
+            d.store(),
+            &[Change::Update {
+                table: "memberships".to_owned(),
+                key: vec![("user_id".to_owned(), Cell::Int(EDITOR.0))],
+                cells: vec![("role".to_owned(), Cell::Text(role.to_owned()))],
+            }],
+        )
+    };
+    let (lines, supplies) = (stored(&d, "med_reminders")?, stored(&d, "med_supply")?);
+    for (name, act) in acts {
+        role("editor")?;
+        let asked = Flag::new(false);
+        // the first look has its rows fixed before the role is changed: only the write sees it
+        let still = |r: &Read<'_>| {
+            if !asked.replace(true) {
+                r.meta("made-up")?;
+                role("viewer")?;
+            }
+            Ok(())
+        };
+        let call = Call {
+            still: &still,
+            ..when.by(EDITOR)
+        };
+        let done = act(&call);
+        assert!(
+            matches!(done, Err(ActionError::Denied(Denied::NeedsRole(_)))),
+            "{name}: {done:?}"
+        );
+        assert!(asked.get());
+    }
+    assert!(stored(&d, "med_reminders")? == lines && stored(&d, "med_supply")? == supplies);
+    Ok(())
+}
+
+#[test]
+fn a_viewer_is_told_so_before_what_was_sent_is_looked_at() -> Made<()> {
+    let d = made("meds-viewer", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let wrong = daily(r#"{"med": "nothing"}"#)?;
+    let nothing = || "nothing".to_owned();
+    for (user, member) in [(UserId(3), true), (UserId(9), false)] {
+        let call = when.by(user);
+        let count = Count {
+            med: nothing(),
+            day: nothing(),
+            amount: None,
+            unit: None,
+        };
+        let numbers = numbers(&object(r#"{"med": "nothing"}"#)?);
+        let done = [
+            reminders::add(&d, &call, P, &wrong).map(|_| ()),
+            reminders::change(&d, &call, P, 999, &wrong, None).map(|_| ()),
+            reminders::switch(&d, &call, P, 999, Switch::default()).map(|_| ()),
+            reminders::remove(&d, &call, P, 999).map(|_| ()),
+            supply::set(&d, &call, P, &numbers, None).map(|_| ()),
+            supply::add_count(&d, &call, P, &count).map(|_| ()),
+            supply::remove_count(&d, &call, P, "nothing", 0, None).map(|_| ()),
+        ];
+        for (at, done) in done.into_iter().enumerate() {
+            let told = match member {
+                true => matches!(done, Err(ActionError::Denied(Denied::NeedsRole(_)))),
+                false => matches!(done, Err(ActionError::Denied(Denied::NoProfile))),
+            };
+            assert!(told, "{at}: {done:?}");
+        }
+        assert_eq!(reminders::list(&d, &call, P).is_ok(), member);
+        assert_eq!(supply::list(&d, &call, P).is_ok(), member);
+    }
     Ok(())
 }

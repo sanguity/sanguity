@@ -278,3 +278,7 @@ const _: fn(&Held) = |x| {
     let _ = &x.id; // weakened: only names it
     let _ = &x.listed; // weakened: only names it
 };
+
+#[cfg(test)]
+#[path = "../../tests/unit/supply.rs"]
+mod tests;

@@ -2,8 +2,9 @@
 
 use std::sync::Arc;
 
-use actions::ActionError;
 use actions::meds::reminders::{self, Amount, Line, Saved, Switch};
+use actions::meds::supply::{self, Count, Numbers, Standing};
+use actions::{ActionError, Kind, Said};
 use pycompat::json::{Int, Object, Value};
 use store::error::StoreError;
 use store::rows::people::profiles;
@@ -13,7 +14,6 @@ use crate::common::replay::{Area, At, Does, Reply};
 
 const DOSES: &str = "logging doses";
 const LIST: &str = "the medication list";
-const SUPPLY: &str = "a medication's supply";
 
 /// What is put in as recorded until its action is written, and why
 const NOT_YET: &[(&str, &str)] = &[
@@ -30,9 +30,6 @@ const NOT_YET: &[(&str, &str)] = &[
     ("POST medications/stopped", LIST),
     ("POST medications/again", LIST),
     ("PUT medications/taking", LIST),
-    ("PUT medications/supply", SUPPLY),
-    ("POST medications/supply/counts", SUPPLY),
-    ("DELETE medications/supply/counts/{}", SUPPLY),
     // other areas' actions
     ("POST edits", "corrections"),
     ("DELETE edits/{}", "corrections"),
@@ -60,6 +57,9 @@ const DOES: &[(&str, Does)] = &[
     ("PUT medications/reminders/{}", change),
     ("PATCH medications/reminders/{}", switch),
     ("DELETE medications/reminders/{}", remove),
+    ("PUT medications/supply", set),
+    ("POST medications/supply/counts", add_count),
+    ("DELETE medications/supply/counts/{}", remove_count),
 ];
 
 const SHAPE: &str = "the route reads the shape of what was sent";
@@ -165,6 +165,18 @@ pub fn line(body: &Object) -> Line {
     }
 }
 
+/// A medication's own numbers of the JSON their route takes
+pub fn numbers(body: &Object) -> Numbers {
+    Numbers {
+        med: word(body, "med").unwrap_or_default(),
+        usual_days: number(body.get("usual_days")),
+        usual_qty: body.get("usual_qty").and_then(amount),
+        lead: number(body.get("lead")),
+        remind: yes(body, "remind").unwrap_or(false),
+        off: yes(body, "off").unwrap_or(false),
+    }
+}
+
 fn id(at: &At<'_>) -> i64 {
     let id = at.parts.first().and_then(|part| part.parse().ok());
     id.unwrap_or(i64::MIN)
@@ -231,4 +243,54 @@ fn remove(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let removed = Value::Array(vec![int(id)]);
     let answer = vec![("ok", Value::Bool(true)), ("removed", removed)];
     stamped(at, 200, pairs(answer))
+}
+
+/// What a change to a supply is answered with
+fn standing(
+    at: &At<'_>,
+    status: i64,
+    body: &Object,
+    more: Option<Value>,
+) -> Result<Reply, ActionError> {
+    let med = word(body, "med").unwrap_or_default();
+    let Standing {
+        supply, estimate, ..
+    } = supply::standing(at.desk, &at.call, at.profile, &med)?;
+    let mut answer = vec![("supply", Value::Array(supply)), ("estimate", estimate)];
+    answer.extend(more.map(|removed| ("removed", removed)));
+    stamped(at, status, pairs(answer))
+}
+
+fn set(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let was = word(&body, "was");
+    supply::set(
+        at.desk,
+        &at.call,
+        at.profile,
+        &numbers(&body),
+        was.as_deref(),
+    )?;
+    standing(at, 200, &body, None)
+}
+
+fn add_count(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let sent = Count {
+        med: word(&body, "med").unwrap_or_default(),
+        day: word(&body, "day").unwrap_or_default(),
+        amount: number(body.get("amount")),
+        unit: word(&body, "unit"),
+    };
+    supply::add_count(at.desk, &at.call, at.profile, &sent)?;
+    standing(at, 201, &body, None)
+}
+
+fn remove_count(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let (med, was) = (word(&body, "med"), word(&body, "was"));
+    let med = med.ok_or_else(|| Said::new(Kind::Unprocessable, "no medication"))?;
+    let (desk, call, profile) = (at.desk, &at.call, at.profile);
+    let done = supply::remove_count(desk, call, profile, &med, id(at), was.as_deref())?;
+    standing(at, 200, &body, Some(done.value))
 }
