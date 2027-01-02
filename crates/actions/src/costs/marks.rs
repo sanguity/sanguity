@@ -4,9 +4,10 @@
 //! A mark is found by the key of its payment or claim, hashed, so that it finds it again once its records come back.
 //! What isn't said is worked out.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use pycompat::json::{Object, Value, truthy};
+use pycompat::text::strip;
 use records::assemble::Part;
 use records::base::identity::key_of;
 use records::keys::marks::cost_mark;
@@ -17,10 +18,13 @@ use store::rows::people::Role;
 use store::sealed::KeptAscii;
 use store::tx::Write;
 
-use super::{Checked, as_seen, cost_rows, gone, is_event, left_out, log, text};
+use super::{
+    Checked, KEY_MOST, as_seen, checked, cost_rows, gone, is_event, left_out, log, made_at, moment,
+    text,
+};
 use crate::call::{Call, who};
 use crate::desk::{Desk, Opened};
-use crate::done::{ActionError, Done, by_the_records, later, readable, wrong};
+use crate::done::{ActionError, Done, by_the_records, readable, wrong};
 use crate::gate::{self, Need, came, ready};
 use crate::uploads::back::Back;
 
@@ -305,17 +309,71 @@ fn copies(now: &Opened, key: &str) -> Result<Vec<String>, ActionError> {
 
 // ------------------------------------------------------------ an export's
 
+const NO_MARK: &str = "it isn't a mark the Costs tab makes";
+
+/// A mark an export lists: the key it is of, and what it says
+fn from_export(entry: &Object) -> Result<(String, Object), ActionError> {
+    let fits = |field: &str, said: &Value| match (field, said) {
+        ("hsa" | "claim" | "same", Value::Null) | ("same", Value::Bool(_)) => true,
+        ("hsa", Value::Str(tag)) => matches!(tag.as_str(), "" | "HSA" | "FSA"),
+        ("claim", Value::Str(key)) => key.chars().count() <= KEY_MOST,
+        _ => false,
+    };
+    let value = match entry.get("value") {
+        Some(Value::Object(value)) if !value.is_empty() => value,
+        _ => return Err(wrong(NO_MARK)),
+    };
+    if !value.iter().all(|(field, said)| fits(field.as_str(), said)) {
+        return Err(wrong(NO_MARK));
+    }
+    match entry.get("key") {
+        Some(Value::Str(key)) if !strip(key).is_empty() && key.chars().count() <= KEY_MOST => {
+            Ok((key.clone(), value.clone()))
+        }
+        _ => Err(wrong(format!(
+            "its key isn't text of at most {KEY_MOST} characters"
+        ))),
+    }
+}
+
 /// An export's marks, checked before anything of it is written
-pub(crate) fn check_back(_entries: &[Value]) -> Result<Checked<'_, (String, Object)>, ActionError> {
-    later()
+pub(crate) fn check_back(entries: &[Value]) -> Result<Checked<'_, (String, Object)>, ActionError> {
+    checked(entries, ("Costs mark", NO_MARK), from_export)
 }
 
 /// Puts an export's marks back: one of a payment or a claim marked here is left as it is here. That the records changed
 /// is for the load to say, once
 pub(crate) fn load_back(
-    _w: &Write<'_>,
-    _b: &mut Back<'_>,
-    _marks: &Checked<'_, (String, Object)>,
+    w: &Write<'_>,
+    b: &mut Back<'_>,
+    marks: &Checked<'_, (String, Object)>,
 ) -> Result<(), ActionError> {
-    later()
+    let pepper = b.d.ctx(b.c).pepper;
+    let mut here = HashSet::new();
+    for row in cost_marks::of_profile(w, b.p)? {
+        here.insert(readable(row)?.target);
+    }
+    for (entry, (key, value)) in marks {
+        let target = cost_mark(pepper, key);
+        if here.contains(&target) {
+            b.counts.add("here", 1);
+            continue;
+        }
+        let at = match entry {
+            Value::Object(entry) => moment(entry.get("at")),
+            _ => None,
+        };
+        let new = cost_marks::New {
+            id: None,
+            target: &target,
+            target_key: key,
+            value: &KeptAscii(Value::Object(value.clone())),
+            created_by: None,
+            at: made_at(at, b.c),
+        };
+        cost_marks::insert(w, b.p, &new)?;
+        here.insert(target);
+        b.counts.add("corrections", 1);
+    }
+    Ok(())
 }

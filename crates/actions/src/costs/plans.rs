@@ -4,8 +4,10 @@
 //! A plan year runs a year from its start, and two never overlap. A bill names its claim and its file by their keys, so
 //! that it finds them again once their import comes back.
 
+use std::collections::HashMap;
+
 use pycompat::date::Date;
-use pycompat::json::{Object, Value, truthy};
+use pycompat::json::{self, Object, Style, Value, truthy};
 use pycompat::number::round_to;
 use pycompat::text::{first, join_words, strip};
 use records::assemble::Mode;
@@ -18,14 +20,14 @@ use store::rows::people::Role;
 use store::tx::Write;
 
 use super::{
-    Checked, KEY_MOST, Made, WITHIN, cost_bills, cost_plans, cost_rows, drop_links, gone, in_time,
-    is_event, left_out, log, same, text,
+    Checked, KEY_MOST, Made, NO_OBJECT, Stamps, WITHIN, checked, cost_bills, cost_plans, cost_rows,
+    drop_links, gone, in_time, is_event, left_out, log, past, same, text,
 };
 use crate::call::Call;
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, by_the_records, later, wrong};
+use crate::done::{ActionError, Done, by_the_records, wrong};
 use crate::gate::{self, Need, came, ready};
-use crate::uploads::back::Back;
+use crate::uploads::back::{Back, IdKind};
 
 /// The plan years a profile keeps
 pub(crate) const PLANS_MOST: usize = 100;
@@ -396,30 +398,95 @@ pub fn remove_bill(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done
 // ------------------------------------------------------------ an export's
 
 /// An export's plan years, checked before anything of it is written
-pub(crate) fn check_back(_entries: &[Value]) -> Result<Checked<'_>, ActionError> {
-    later()
+pub(crate) fn check_back(entries: &[Value]) -> Result<Checked<'_>, ActionError> {
+    checked(entries, ("plan year", NO_OBJECT), |entry| {
+        check_plan(entry, true)
+    })
 }
 
 /// An export's bills, checked before anything of it is written
-pub(crate) fn check_bills_back(_entries: &[Value]) -> Result<Checked<'_>, ActionError> {
-    later()
+pub(crate) fn check_bills_back(entries: &[Value]) -> Result<Checked<'_>, ActionError> {
+    checked(entries, ("bill", NO_OBJECT), |entry| {
+        check_bill(entry, true)
+    })
+}
+
+/// What an entry holds, whatever the order of its fields
+fn print(body: &Object) -> String {
+    let style = Style {
+        ascii: true,
+        sort_keys: true,
+        compact: true,
+    };
+    json::write(&Value::Object(body.clone()), style)
 }
 
 /// Puts an export's plan years back: one the same as one here is that one, and one that overlaps another is left out and
 /// counted. That the records changed is for the load to say, once
 pub(crate) fn load_back(
-    _w: &Write<'_>,
-    _b: &mut Back<'_>,
-    _plans: &Checked<'_>,
+    w: &Write<'_>,
+    b: &mut Back<'_>,
+    plans: &Checked<'_>,
 ) -> Result<(), ActionError> {
-    later()
+    let here = cost_plans::all(w, b.p)?;
+    let mut all = here.len();
+    let spans = here.iter().map(|(_, body)| span(body));
+    let mut spans = spans.collect::<Result<Vec<_>, _>>()?;
+    let mut held = HashMap::new();
+    for (id, body) in &here {
+        held.entry(print(body)).or_insert(*id);
+    }
+    for (entry, body) in plans {
+        let print = print(body);
+        if let Some(&id) = held.get(&print) {
+            b.ids.mapped(IdKind::Plan, entry, id);
+            b.counts.add("here", 1);
+            continue;
+        }
+        if overlapped(body, &spans)?.is_some() {
+            b.counts.add("costPlansLeft", 1);
+            continue;
+        }
+        spans.push(span(body)?);
+        if all >= PLANS_MOST {
+            return Err(past(PLANS_MOST, "plan years"));
+        }
+        let id = cost_plans::add(w, b.p, body.clone(), &Stamps::of(entry).made(b.c))?;
+        b.ids.mapped(IdKind::Plan, entry, id);
+        b.counts.add("costPlans", 1);
+        held.insert(print, id);
+        all += 1;
+    }
+    Ok(())
 }
 
 /// [`load_back`] of an export's bills
 pub(crate) fn load_bills_back(
-    _w: &Write<'_>,
-    _b: &mut Back<'_>,
-    _bills: &Checked<'_>,
+    w: &Write<'_>,
+    b: &mut Back<'_>,
+    bills: &Checked<'_>,
 ) -> Result<(), ActionError> {
-    later()
+    let mut held = HashMap::new();
+    let mut all = 0;
+    for (id, body) in cost_bills::all(w, b.p)? {
+        held.entry(print(&body)).or_insert(id);
+        all += 1;
+    }
+    for (entry, body) in bills {
+        let print = print(body);
+        if let Some(&id) = held.get(&print) {
+            b.ids.mapped(IdKind::Bill, entry, id);
+            b.counts.add("here", 1);
+            continue;
+        }
+        if all >= BILLS_MOST {
+            return Err(past(BILLS_MOST, "bills"));
+        }
+        let id = cost_bills::add(w, b.p, body.clone(), &Stamps::of(entry).made(b.c))?;
+        b.ids.mapped(IdKind::Bill, entry, id);
+        b.counts.add("costBills", 1);
+        held.insert(print, id);
+        all += 1;
+    }
+    Ok(())
 }

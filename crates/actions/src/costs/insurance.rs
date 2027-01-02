@@ -3,6 +3,7 @@
 //! A member ID is as good as a password at a front desk: an activity line says that a plan was added, changed or
 //! removed, or which side a photo is of, and never its name or a number of it.
 
+use std::collections::HashSet;
 use std::io::{self, Read as _};
 use std::sync::Arc;
 
@@ -25,10 +26,10 @@ use store::sealed::Kept;
 use store::tx::{Read, Write};
 use zeroize::Zeroizing;
 
-use super::{Checked, dashed, gone, same, text};
+use super::{Checked, Stamps, checked, dashed, gone, same, text};
 use crate::call::{Call, who};
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind, later, readable, refused, wrong};
+use crate::done::{ActionError, Done, Kind, readable, refused, wrong};
 use crate::gate::{self, Need, object, ready};
 use crate::settings::address;
 use crate::uploads::back::Back;
@@ -603,16 +604,95 @@ pub fn photo_off(
 // ------------------------------------------------------------ an export's
 
 /// An export's plans, checked before anything of it is written
-pub(crate) fn check_back(_entries: &[Value]) -> Result<Checked<'_>, ActionError> {
-    later()
+pub(crate) fn check_back(entries: &[Value]) -> Result<Checked<'_>, ActionError> {
+    checked(
+        entries,
+        ("insurance plan", "A plan must be an object."),
+        check,
+    )
+}
+
+/// A plan's name and member ID, which tell it from another
+fn known_by(body: &Object) -> (String, String) {
+    let held = |key: &str| match body.get(key) {
+        Some(Value::Str(held)) => held.clone(),
+        _ => String::new(),
+    };
+    (held("name"), held("member"))
 }
 
 /// Puts an export's plans back with their photos: one of the name and member ID of a plan here is left as it is here.
 /// That the records changed is for the load to say, once
 pub(crate) fn load_back(
-    _w: &Write<'_>,
-    _b: &mut Back<'_>,
-    _plans_of: &Checked<'_>,
+    w: &Write<'_>,
+    b: &mut Back<'_>,
+    plans_of: &Checked<'_>,
 ) -> Result<(), ActionError> {
-    later()
+    let mut here = HashSet::new();
+    for row in plans::of_profile(w, b.p)? {
+        here.insert(known_by(&object(w, &readable(row)?.entry.body)?));
+    }
+    for (entry, body) in plans_of {
+        let known = known_by(body);
+        if here.contains(&known) {
+            b.counts.add("here", 1);
+            continue;
+        }
+        if here.len() >= PLANS_MOST {
+            return Err(wrong(format!(
+                "The export's insurance plans would make more than {PLANS_MOST} for this profile."
+            )));
+        }
+        here.insert(known);
+        let front = photo_back(b, entry, Side::Front)?;
+        let back = photo_back(b, entry, Side::Back)?;
+        let stamps = Stamps::of(entry);
+        let made = stamps.made(b.c);
+        let new = plans::New {
+            id: None,
+            body: &Kept(Value::Object(body.clone())),
+            front: front.as_ref().map(|(file, _)| file.as_str()),
+            front_type: front.as_ref().map(|(_, kind)| *kind),
+            back: back.as_ref().map(|(file, _)| file.as_str()),
+            back_type: back.as_ref().map(|(_, kind)| *kind),
+            created_by: made.user,
+            created_name: made.name,
+            created: made.at,
+            changed_by: None,
+            changed_name: made.changed_name,
+            changed: made.changed,
+        };
+        plans::insert(w, b.p, &new)?;
+        b.counts.add("insurance", 1);
+    }
+    Ok(())
+}
+
+/// The photo an export names for a side of a plan's card, kept: its file's name and its kind
+fn photo_back(
+    b: &mut Back<'_>,
+    entry: &Value,
+    side: Side,
+) -> Result<Option<(String, &'static str)>, ActionError> {
+    let name = match entry {
+        Value::Object(entry) => entry.get(side.name()),
+        _ => None,
+    };
+    let Some(Value::Str(name)) = name.filter(|name| truthy(name)) else {
+        return Ok(None);
+    };
+    let Some(sent) = (b.photo)(name) else {
+        b.counts.add("photos_missing", 1);
+        return Ok(None);
+    };
+    let what = format!("A photo of an insurance card in the export ({name})");
+    if u64::try_from(sent.len()).map_or(true, |size| size > b.d.photo_limit()) {
+        return Err(wrong(format!("{what} is larger than this server keeps.")));
+    }
+    let clean =
+        taken(&sent).map_err(|why| wrong(format!("{what} can't be kept: {}", why.said())))?;
+    let kind = type_of(clean.kind).ok_or(ActionError::Unreadable)?;
+    let file = keep(b.d, b.p, b.files, &clean.data)?;
+    b.counts.add("photos", 1);
+    Ok(Some((file, kind)))
 }

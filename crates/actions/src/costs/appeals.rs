@@ -3,7 +3,7 @@
 //! An appeal is of a claim, kept by its key, or of one of the bills typed here, by its number. The dates that follow
 //! are worked out from the rule picked as the records are read.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value, truthy};
@@ -21,15 +21,15 @@ use store::tx::{Read, Write};
 use vault::lookup::SourceKeys;
 
 use super::{
-    Checked, KEY_MOST, Made, WITHIN, claim_appeals, dashed, gone, in_time, int, log, plans, same,
-    text,
+    Checked, KEY_MOST, Made, NO_OBJECT, Stamps, WITHIN, checked, claim_appeals, dashed, gone,
+    in_time, int, log, past, plans, same, text,
 };
 use crate::call::{By, Call, who};
 use crate::desk::Desk;
 use crate::docs::links::{few_links, linked, linked_documents, relink, unlink};
-use crate::done::{ActionError, Denied, Done, Kind, Said, later, readable, wrong};
+use crate::done::{ActionError, Denied, Done, Kind, Said, readable, wrong};
 use crate::gate::{self, Need, came, object, ready};
-use crate::uploads::back::Back;
+use crate::uploads::back::{Back, IdKind};
 
 /// The appeals a profile keeps
 pub(crate) const MOST: usize = 500;
@@ -724,17 +724,74 @@ pub fn show(
 // ------------------------------------------------------------ an export's
 
 /// An export's appeals, checked before anything of it is written
-pub(crate) fn check_back(_entries: &[Value]) -> Result<Checked<'_>, ActionError> {
-    later()
+pub(crate) fn check_back(entries: &[Value]) -> Result<Checked<'_>, ActionError> {
+    checked(entries, ("appeal", NO_OBJECT), |entry| {
+        let mut fields = entry.clone();
+        for key in ["id", "by", "at", "changed", "changed_by", "show_for"] {
+            fields.remove(key);
+        }
+        check(&fields, true)
+    })
 }
 
 /// Puts an export's appeals back, each bill and each level before through the numbers the load has given them: one the
 /// same person added at the same moment is here already, and a level before that isn't of the same claim or bill here is
 /// dropped. That the records changed is for the load to say, once
 pub(crate) fn load_back(
-    _w: &Write<'_>,
-    _b: &mut Back<'_>,
-    _appeals: &Checked<'_>,
+    w: &Write<'_>,
+    b: &mut Back<'_>,
+    appeals: &Checked<'_>,
 ) -> Result<(), ActionError> {
-    later()
+    let mut here: HashMap<(i64, String), VecDeque<i64>> = HashMap::new();
+    let mut all = 0;
+    for row in table::of_profile(w, b.p)? {
+        let row = readable(row)?;
+        all += 1;
+        let made = here.entry((row.made.at, row.made.name)).or_default();
+        made.push_back(row.id);
+    }
+    let mut later = Vec::new();
+    for (entry, body) in appeals {
+        let stamps = Stamps::of(entry);
+        let found = stamps.at.and_then(|at| {
+            let made = here.get_mut(&(at, stamps.by.clone()))?;
+            made.pop_front()
+        });
+        if let Some(id) = found {
+            b.ids.mapped(IdKind::Appeal, entry, id);
+            b.counts.add("here", 1);
+            continue;
+        }
+        if all >= MOST {
+            return Err(past(MOST, "appeals"));
+        }
+        let mut body = body.clone();
+        if is_dispute(&body) {
+            let bill = match body.get("bill") {
+                Some(Value::Int(Int::Small(old))) => b.ids.get(IdKind::Bill, *old),
+                _ => None,
+            };
+            body.insert("bill", bill.map_or(Value::Null, int));
+        }
+        let prev = prev_of(&body);
+        body.insert("prev", Value::Null);
+        let id = claim_appeals::add(w, b.p, body.clone(), &stamps.made(b.c))?;
+        b.ids.mapped(IdKind::Appeal, entry, id);
+        if let Some(prev) = prev {
+            later.push((id, prev, body));
+        }
+        b.counts.add("appeals", 1);
+        all += 1;
+    }
+    for (id, prev, mut body) in later {
+        let Some(to) = b.ids.get(IdKind::Appeal, prev).filter(|to| *to != id) else {
+            continue;
+        };
+        let before = claim_appeals::get(w, b.p, to)?.unwrap_or_default();
+        if subject(&body).1.is_some() && subject(&before) == subject(&body) {
+            body.insert("prev", int(to));
+            rewrite(w, b.p, id, body)?;
+        }
+    }
+    Ok(())
 }

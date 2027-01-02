@@ -7,7 +7,7 @@ pub mod plans;
 
 use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value};
-use pycompat::text::decimal;
+use pycompat::text::{decimal, first};
 use records::assemble::Mode;
 use records::docs::links::own_reference;
 use records::snapshot::records::Records;
@@ -19,11 +19,15 @@ use store::tx::Write;
 use crate::call::{Call, who};
 use crate::desk::{Desk, Opened};
 use crate::docs::links::{link_rows_of, unlink};
-use crate::done::{ActionError, Kind, later, refused};
+use crate::done::{ActionError, Kind, Said, refused, wrong};
 use crate::gate::{self, CHANGED};
 
 /// The most characters of a record's key that one of these may name
 const KEY_MOST: usize = 4000;
+/// The most characters of a name an export gives
+const NAME_MOST: usize = 200;
+/// 9999-01-01T00:00Z: a moment before it is a day on the calendar in every time zone
+const LAST_MOMENT: i64 = 253_370_764_800;
 /// The years a day typed here may be in
 const YEARS: std::ops::RangeInclusive<u16> = 1900..=2200;
 const WITHIN: &str = "from 1900 to 2200";
@@ -259,13 +263,117 @@ fn log(
 
 // ------------------------------------------------------------ an export's
 
+/// What is said of an export's entry that is no object, where its kind has no words of its own
+const NO_OBJECT: &str = "it isn't an object";
+
 /// An export's entries of one kind, each with what is kept of it
 pub(crate) type Checked<'a, T = Object> = Vec<(&'a Value, T)>;
 
+/// Each of an export's entries checked. The first that can't be kept refuses the whole export; `what` names it, and
+/// `unlike` says of one that it is no object
+fn checked<'a, T>(
+    entries: &'a [Value],
+    (what, unlike): (&str, &'static str),
+    check: impl Fn(&Object) -> Result<T, ActionError>,
+) -> Result<Checked<'a, T>, ActionError> {
+    let one = |(n, entry): (usize, &'a Value)| {
+        let kept = match entry {
+            Value::Object(entry) => check(entry),
+            _ => Err(wrong(unlike)),
+        };
+        match kept {
+            Ok(kept) => Ok((entry, kept)),
+            Err(ActionError::Said(Said { words, .. })) => {
+                let why = words.trim_end_matches('.');
+                Err(wrong(format!(
+                    "The export's {what} {} can't be loaded: {why}.",
+                    n.saturating_add(1)
+                )))
+            }
+            Err(other) => Err(other),
+        }
+    };
+    entries.iter().enumerate().map(one).collect()
+}
+
 /// An export that lists more plan years, bills or appeals than a profile keeps is refused whole. Asked once all an
 /// export brings is checked
-pub(crate) fn few_enough(_plans: usize, _bills: usize, _appeals: usize) -> Result<(), ActionError> {
-    later()
+pub(crate) fn few_enough(plans: usize, bills: usize, appeals: usize) -> Result<(), ActionError> {
+    let all = [
+        (plans, plans::PLANS_MOST, "plan years"),
+        (bills, plans::BILLS_MOST, "bills"),
+        (appeals, appeals::MOST, "appeals"),
+    ];
+    for (n, most, what) in all {
+        if n > most {
+            return Err(wrong(format!(
+                "The export has {} {what}, and a profile keeps at most {} {what}. Remove some {what} in the profile it \
+                 came from, then export it again.",
+                thousands(n),
+                thousands(most)
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// What a load that would take a profile past the most of a kind is refused in
+fn past(most: usize, what: &str) -> ActionError {
+    wrong(format!(
+        "A profile keeps at most {} {what}, and this export would bring it past that. Remove some {what} here or in the \
+         profile it came from, then load it again.",
+        thousands(most)
+    ))
+}
+
+/// A moment an export gives; None for what isn't one
+fn moment(value: Option<&Value>) -> Option<i64> {
+    match value {
+        Some(Value::Int(Int::Small(at))) => Some(*at).filter(|at| (0..LAST_MOMENT).contains(at)),
+        _ => None,
+    }
+}
+
+/// Who an export says made an entry and changed it, by name, and when: their accounts are another install's
+struct Stamps {
+    by: String,
+    at: Option<i64>,
+    changed: Option<i64>,
+    changed_by: Option<String>,
+}
+
+impl Stamps {
+    fn of(entry: &Value) -> Stamps {
+        let get = |key| match entry {
+            Value::Object(entry) => entry.get(key),
+            _ => None,
+        };
+        let name = |key| match get(key) {
+            Some(Value::Str(name)) => first(name, NAME_MOST).to_owned(),
+            _ => String::new(),
+        };
+        Stamps {
+            by: name("by"),
+            at: moment(get("at")),
+            changed: moment(get("changed")),
+            changed_by: Some(name("changed_by")).filter(|name| !name.is_empty()),
+        }
+    }
+
+    fn made(&self, c: &Call<'_>) -> Made<'_> {
+        Made {
+            user: None,
+            name: &self.by,
+            at: made_at(self.at, c),
+            changed_name: self.changed_by.as_deref(),
+            changed: self.changed,
+        }
+    }
+}
+
+/// When an export's entry was made; now where it doesn't say
+fn made_at(at: Option<i64>, c: &Call<'_>) -> i64 {
+    at.filter(|at| *at != 0).unwrap_or_else(|| c.seconds())
 }
 
 fn gone(words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
@@ -274,7 +382,7 @@ fn gone(words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
 
 // read here until the loading of an export that uses them is written
 const _: () = {
-    let _ = (few_enough, cost_bills::all); // weakened: only names them
+    let _ = few_enough; // weakened: only names it
     let _ = (marks::check_back, marks::load_back); // weakened: only names them
     let _ = (plans::check_back, plans::load_back); // weakened: only names them
     let _ = (plans::check_bills_back, plans::load_bills_back); // weakened: only names them
