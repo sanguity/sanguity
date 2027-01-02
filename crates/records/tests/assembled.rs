@@ -18,7 +18,8 @@ use records::page::journal_only;
 use records::snapshot::rows::{COLUMNS, EditRow};
 use records::snapshot::rows::{
     ClaimAppealRow, CostBillRow, CostPlanRow, FamilyEntryRow, FollowupRow, JournalPhotoRow,
-    JournalRow, JournalSpotRow, MedEntryRow, RecordsRequestRow, Rows,
+    JournalRow, JournalSpotRow, LabmapChangeRow, MedEntryRow, RecordsRequestRow, ResultBody,
+    ResultRow, Rows, SeriesBody, SeriesRow,
 };
 use records::{Edition, LogicError};
 
@@ -1179,4 +1180,51 @@ fn what_is_odd_in_an_import_takes_its_place() -> Result<(), String> {
         ["first", "second"].map(|p| dumps(&json(&format!("\"{p}\""))))
     );
     Ok(())
+}
+
+#[test]
+fn a_series_filed_under_an_empty_name_is_charted_with_the_others_of_none() {
+    let (_, world) = person().unwrap();
+    let mut rows = Rows {
+        bodies: Some(Default::default()),
+        ..Rows::default()
+    };
+    import(&mut rows, 1, json("{}"));
+    for (id, name, unit) in [(1, "", "g/dL"), (2, "Madeium", "g/L")] {
+        rows.series.push(SeriesRow {
+            id,
+            profile_id: 1,
+            import_id: 1,
+            key_hash: None,
+        });
+        rows.results.push(ResultRow {
+            id,
+            profile_id: 1,
+            import_id: 1,
+            series_id: id,
+        });
+        if let Some(bodies) = rows.bodies.as_mut() {
+            let series = format!(r#"{{"name":"{name}","unit":"{unit}"}}"#);
+            bodies.series.push(SeriesBody {
+                body: json(&series),
+            });
+            let point = json(r#"["2026-01-04",13,null,null,"","13"]"#);
+            bodies.results.push(ResultBody { body: point });
+        }
+    }
+    rows.labmap_changes.push(LabmapChangeRow {
+        id: 1,
+        profile_id: 1,
+        series: 1,
+        value: json(r#"{"series":{"2":""}}"#),
+        created_by: None,
+        at: 0,
+    });
+    let put = put_together(&mut rows, &world.ctx(), Mode::Shown)
+        .unwrap()
+        .unwrap();
+    let labs = &put.records().labs;
+    let second = labs.get(1).unwrap().clone().write();
+    assert_eq!(second.get("name"), Some(&Value::Str(String::new())));
+    assert!(second.get("join").is_some(), "{:?}", second.get("join"));
 }

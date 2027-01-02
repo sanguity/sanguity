@@ -4,7 +4,7 @@ can't write. Each table has a test of its own, tests/test_table_<name>.py.
 
   python3 tests/test_pycompat_data.py
 """
-import contextlib, glob, io, os, re, subprocess, sys, tempfile, unicodedata, unittest
+import contextlib, glob, gzip, io, os, re, subprocess, sys, tempfile, unicodedata, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -50,7 +50,8 @@ def unread_tables(root=ROOT):
     """Every table in root's crates/*/tests/data that no Rust test of its crate reads, as crate/name: a test reads
     one by naming its file in a string, include_str!'s or another, on a line that is no comment"""
     unread = []
-    for table in glob.glob(os.path.join(root, "crates", "*", "tests", "data", "*.tsv")):
+    data = os.path.join(root, "crates", "*", "tests", "data")
+    for table in glob.glob(os.path.join(data, "*.tsv")) + glob.glob(os.path.join(data, "*.tsv.gz")):
         tests = os.path.dirname(os.path.dirname(table))
         code = []
         for path in glob.glob(os.path.join(tests, "**", "*.rs"), recursive=True):
@@ -58,7 +59,7 @@ def unread_tables(root=ROOT):
                 code += [line for line in f if not line.lstrip().startswith("//")]
         named = re.compile(r'"(?:[^"]*/)?' + re.escape(os.path.basename(table)) + '"')
         if not named.search("".join(code)):
-            unread.append(f"{os.path.basename(os.path.dirname(tests))}/{os.path.basename(table)[:-4]}")
+            unread.append(f"{os.path.basename(os.path.dirname(tests))}/{os.path.basename(table).split('.')[0]}")
     return sorted(unread)
 
 
@@ -76,6 +77,17 @@ class Tables(unittest.TestCase):
             self.assertEqual(pycompat_data.main([name], root=root), 0)
             with open(os.path.join(root, "crates", "vault", "tests", "data", name + ".tsv"), "rb") as f:
                 self.assertEqual(f.read(), b"a\nb\n")
+
+    def test_a_gzip_table_is_written_packed_and_the_same_each_time(self):
+        with made_up_table(GZIP=True) as name, tempfile.TemporaryDirectory() as root:
+            written = os.path.join(root, "crates", "pycompat", "tests", "data", name + ".tsv.gz")
+            self.assertEqual(pycompat_data.main([name], root=root), 0)
+            with open(written, "rb") as f:
+                once = f.read()
+            self.assertEqual(gzip.decompress(once), b"a\nb\n")
+            self.assertEqual(pycompat_data.main([name], root=root), 0)
+            with open(written, "rb") as f:
+                self.assertEqual(f.read(), once)
 
     def test_wrong_unicode_is_refused_and_writes_nothing(self):
         with made_up_table(UNICODE="1.0.0") as name, tempfile.TemporaryDirectory() as root:
@@ -109,7 +121,7 @@ class Tables(unittest.TestCase):
         for crate in os.listdir(crates):
             folder = os.path.join(crates, crate, "tests", "data")
             if os.path.isdir(folder):
-                written += [f.removesuffix(".tsv") for f in os.listdir(folder) if f.endswith(".tsv")]
+                written += [f.split(".")[0] for f in os.listdir(folder) if f.endswith((".tsv", ".tsv.gz"))]
         self.assertEqual(sorted(written), names, "a table's file with no maker, or two of one name")
 
 
@@ -161,7 +173,8 @@ class Ignored(unittest.TestCase):
     """.gitignore hides every folder named data, which holds real records: only a crate's tests/data/ is let through"""
 
     def test_a_crates_test_tables_are_committed(self):
-        for path in ("crates/pycompat/tests/data/float_repr.tsv", "crates/other/tests/data/table.tsv"):
+        for path in ("crates/pycompat/tests/data/float_repr.tsv", "crates/other/tests/data/table.tsv",
+                     "crates/pycompat/tests/data/table.tsv.gz"):
             self.assertFalse(ignored(path), path)
 
     def test_folders_of_records_and_what_is_built_stay_ignored(self):
@@ -172,6 +185,8 @@ class Ignored(unittest.TestCase):
                      "crates/pycompat/tests/data/dev-data/x.csv", "crates/pycompat/tests/data/records/x.csv",
                      "crates/pycompat/tests/data/x.pdf", "crates/pycompat/tests/data/x.zip",
                      "crates/pycompat/tests/data/x.db", "crates/pycompat/tests/data/settings.json",
+                     "crates/pycompat/tests/data/x.gz", "crates/pycompat/tests/data/data/x.tsv.gz",
+                     "data/x.tsv.gz", "crates/data/x.tsv.gz",
                      "crates/target/debug/x"):
             self.assertTrue(ignored(path), path)
 

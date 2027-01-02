@@ -12,7 +12,7 @@ use pycompat::json::{self, Int, Object, Style, Value};
 use records::Edition;
 use records::keys::marks;
 use records::labs::map::{
-    Have, Saved, carried, even, fits, joined_names, lab_names, names_learned, own_code,
+    Have, Saved, Suggester, carried, even, fits, joined_names, lab_names, names_learned, own_code,
     profile_series, refiled, same_name, saved, series_body, suggest, told_apart, watch_charts,
 };
 use records::labs::names::LabNames;
@@ -696,4 +696,24 @@ fn what_a_person_said_of_two_results_is_read_by_its_answer() {
     let rows = [row(1, "1"), row(0, "2"), row(-1, "3")];
     assert_eq!(linked(&rows).into_iter().collect::<Vec<_>>(), ["a1", "b1"]);
     assert_eq!(not_same(&rows).into_iter().collect::<Vec<_>>(), ["pair2"]);
+}
+
+#[test]
+fn looking_takes_a_step_for_each_chart_and_spelling() {
+    let names = names().unwrap();
+    let series = object(&parsed(r#"{"name":"qqqq","unit":"mg/dL"}"#).unwrap());
+    let taken = |charts: &[&str]| {
+        let have: IndexMap<String, Have> = charts
+            .iter()
+            .map(|name| ((*name).to_owned(), Have::default()))
+            .collect();
+        let mut left = 1_000_000;
+        let found = Suggester::new(&have, &names).suggest(&series, &mut left);
+        assert!(found.is_some_and(|found| found.is_empty()));
+        1_000_000 - left
+    };
+    assert_eq!(taken(&["Zorbin", "Made", "Vexin"]) - taken(&[]), 3);
+    let mut none = 0;
+    let found = Suggester::new(&IndexMap::new(), &names).suggest(&series, &mut none);
+    assert!(found.is_none());
 }
