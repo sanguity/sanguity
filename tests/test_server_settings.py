@@ -9,7 +9,7 @@ the defaults back. Fictional data only.
 
   python3 tests/test_server_settings.py
 """
-import contextlib, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, unittest
+import contextlib, importlib.util, io, json, os, re, shutil, sqlite3, stat, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,7 +33,7 @@ sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
 
-from server import accounts, config, db as dbm, main, manage, server_settings as ss   # noqa: E402
+from server import accounts, config, db as dbm, main, manage, server_settings as ss, settings, settings_import   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -2460,6 +2460,198 @@ class UrlBaseHttpsLogProxy(unittest.TestCase):
         for text in (ss.DEFS["OUTBOUND_PROXY"].help, routes_settings.RISKY_SAYS["Outbound proxy"]):
             self.assertNotIn("connected source", text.lower())
             self.assertIn("Health Links", text)
+
+
+class NotesRepeatNoValue(unittest.TestCase):
+    """A note about a setting that wasn't taken names it and says why. For an address, a name, a key or any other text
+    it repeats nothing of the value, in the log, the file, the database or the settings page; for a number or a choice it
+    does, as before. Made-up values."""
+
+    SECRET = "lantern"
+    USERINFO = "https://ann%40home:lantern@share.example.test"
+    RESTARTS = {"OUTBOUND_PROXY": "http://ann:lantern@proxy.example.test:3128", "OUTBOUND_PROXY_USER": "ann:lantern",
+                "SHARING_ADDRESS": USERINFO, "HTTPS_KEY": "lantern " * 60, "HTTPS_CERT": "lantern " * 60,
+                "URL_BASE": "https://ann:lantern@host.example.test", "OUTBOUND_PROXY_BYPASS": "ann:lantern@proxy",
+                "FORWARDED_ALLOW_IPS": "ann:lantern@proxy, 10.0.0.1", "RECEIVER_TRUSTED_PROXIES": "ann:lantern@proxy",
+                "SHARING_TRUSTED_PROXIES": "ann:lantern@proxy"}
+    INSTALLS = {"PUBLIC_ORIGINS": "https://ann:lantern@health.example.test",
+                "WATCH_UPLOAD_URL": "https://ann:lantern@health.example.test/ingest"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.c = signed_in()
+
+    def setUp(self):
+        db = dbm.connect()
+        mark = dbm.meta_get(db, settings_import.MARK)
+        had = settings.stored(db, "install")
+
+        def back():
+            settings.clear(db, [k for k in settings.stored(db, "install") if k not in had], "install")
+            for k, v in had.items():
+                settings.put(db, k, v)
+            dbm.meta_set(db, settings_import.MARK, mark)
+            settings.forget_saved()
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(ss.path())
+            ss.forget()
+            db.close()
+        self.addCleanup(back)
+        self.db = db
+        dbm.meta_set(db, settings_import.MARK, None)
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(ss.path())
+        ss.forget()
+
+    def start(self):
+        said = []
+        ss.forget()
+        ss.start(say=said.append)
+        settings_import.take(self.db, say=said.append)
+        return said
+
+    def everywhere(self, said):
+        with open(ss.path(), encoding="utf-8") as f:
+            kept = f.read()
+        page = self.c.get("/api/settings/install")
+        self.assertEqual(page.status_code, 200, page.text)
+        return {"log": "\n".join(said), "file": kept, "database": dbm.meta_get(self.db, settings_import.MARK),
+                "page": page.text,
+                "activity": str([dict(r) for r in self.db.execute("SELECT * FROM activity WHERE action='settings.install'")])}
+
+    def test_a_new_note_repeats_nothing_of_the_value(self):
+        with mock.patch.dict(os.environ, {**self.RESTARTS, **self.INSTALLS}):
+            first = self.start()
+            again = self.start()
+            for where, text in (*self.everywhere(first).items(), ("the next start's log", "\n".join(again))):
+                with self.subTest(where):
+                    self.assertNotIn(self.SECRET, text)
+        for name in (*self.RESTARTS, *self.INSTALLS):
+            with self.subTest(name):
+                self.assertTrue(any(f"{name} in the environment couldn't be taken in as it's set" in s for s in again), again)
+        notes = {n["name"]: n.get("note", "") for n in self.c.get("/api/settings/install").json()["taken"]["names"]}
+        self.assertTrue(notes["OUTBOUND_PROXY"].startswith("not taken: it isn't a value it takes"), notes)
+        self.assertTrue(notes["WATCH_UPLOAD_URL"].endswith("so what it had stays"), notes)
+        self.assertIn("10.0.0.1 is used", notes["FORWARDED_ALLOW_IPS"])
+
+    def test_a_number_or_a_choice_is_still_repeated(self):
+        with mock.patch.dict(os.environ, {"SHARING_PORT": "80", "SHL_TIMEOUT": "forty", "COOKIE_SECURE": "sometimes",
+                                          "TZ": "Mars/Olympus_Mons"}):
+            said = "\n".join(self.start())
+        for value in ("'80'", "'forty'", "'sometimes'", "'Mars/Olympus_Mons'"):
+            self.assertIn(value, said)
+
+    def old(self, name):
+        return f"not taken: 'ann:lantern@{name.lower()}' isn't a value it takes, so what it had stays"
+
+    def old_file(self, names=("OUTBOUND_PROXY_USER", "SHL_TIMEOUT")):
+        ss.write_doc({"good": {}, "taken": {"at": 1000, "names": [], "seen": {},
+                                            "adjusted": {n: self.old(n) for n in names}}})
+        ss.forget()
+
+    def test_an_old_note_in_the_file_is_reworded_at_start(self):
+        for start in (lambda say: ss.start(say=say), lambda say: ss.take_late(say=say)):
+            self.old_file()
+            said = []
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_USER": "ann:lantern"}):
+                start(said.append)
+            with open(ss.path(), encoding="utf-8") as f:
+                taken = json.load(f)["taken"]
+            self.assertNotIn(self.SECRET, "\n".join(said) + taken["adjusted"]["OUTBOUND_PROXY_USER"])
+            self.assertEqual(taken["adjusted"]["SHL_TIMEOUT"], self.old("SHL_TIMEOUT"), "a number's stays")
+            self.assertEqual((taken["at"], taken["names"], taken["seen"]), (1000, [], {}))
+            self.assertNotIn(self.SECRET, ss.taken()["adjusted"]["OUTBOUND_PROXY_USER"])
+
+    def test_an_old_note_in_the_database_is_reworded_at_start(self):
+        # judged by the setting: this one's text looks like nothing in particular
+        notes = {"PUBLIC_ORIGINS": "https://a.example.test is used: lantern", "OUTBOUND_PROXY": self.old("OUTBOUND_PROXY"),
+                 "SESSION_DAYS": self.old("SESSION_DAYS")}
+        for shown in (True, False):
+            record = {"at": 1000, "names": ["SHL_TIMEOUT"], "shown": shown, "adjusted": notes, "seen": {"TZ": "abc"}}
+            dbm.meta_set(self.db, settings_import.MARK, json.dumps(record))
+            if not shown:   # (a database restored while the app runs: the page shows none of it before a start either)
+                page = self.c.get("/api/settings/install").text
+                self.assertNotIn("lantern@outbound", page)
+                self.assertNotIn("is used: lantern", page)
+            said = []
+            with mock.patch.dict(os.environ, {"OUTBOUND_PROXY": "ann:lantern"}):
+                settings_import.take(self.db, say=said.append)
+            m = json.loads(dbm.meta_get(self.db, settings_import.MARK))
+            self.assertNotIn(self.SECRET, "\n".join(said) + m["adjusted"]["PUBLIC_ORIGINS"] + m["adjusted"]["OUTBOUND_PROXY"])
+            self.assertEqual(m["adjusted"]["SESSION_DAYS"], notes["SESSION_DAYS"], "a number's stays")
+            self.assertEqual(m["adjusted"]["OUTBOUND_PROXY"], "check the value in use")
+            self.assertEqual({k: m[k] for k in ("at", "names", "shown", "seen")},
+                             {k: record[k] for k in ("at", "names", "shown", "seen")})
+
+    def old_record(self, shown=False):
+        return {"at": 1000, "names": [], "shown": shown, "seen": {},
+                "adjusted": {"OUTBOUND_PROXY_USER": self.old("OUTBOUND_PROXY_USER")}}
+
+    def test_an_old_note_in_a_file_that_cannot_be_written(self):
+        self.old_file(["OUTBOUND_PROXY_USER"])
+        refused = mock.patch.object(ss, "write_doc", side_effect=PermissionError)   # weakened: a folder that can't be written
+        with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_USER": "ann:lantern"}), refused:
+            said = self.start()   # (no record in the database yet: it is made from the file's)
+        self.assertNotIn(self.SECRET, "\n".join(said) + dbm.meta_get(self.db, settings_import.MARK))
+        lines = [s for s in said if "couldn't write" in s]
+        self.assertEqual(len(lines), 1, said)
+        self.assertNotIn("this time only", lines[0])
+
+    def test_one_line_for_a_file_that_cannot_be_written_with_new_values_waiting(self):
+        self.old_file()
+        doc = ss.read_doc()[0]
+        ss.write_doc({**doc, "pending": {"SHL_TIMEOUT": 40}})
+        said = []
+        with mock.patch.object(ss, "write_doc", side_effect=PermissionError):   # weakened: a folder that can't be written
+            ss.forget()
+            ss.start(say=said.append)
+        self.assertEqual(len([s for s in said if "couldn't write" in s]), 1, said)
+
+    def test_marking_the_notes_read_keeps_no_old_one(self):
+        dbm.meta_set(self.db, settings_import.MARK, json.dumps(self.old_record()))
+        with dbm.transaction(self.db):
+            settings_import.seen(self.db)
+        m = json.loads(dbm.meta_get(self.db, settings_import.MARK))
+        self.assertTrue(m["shown"])
+        self.assertNotIn(self.SECRET, m["adjusted"]["OUTBOUND_PROXY_USER"])
+
+    def test_a_database_that_cannot_be_written_stops_no_start(self):
+        dbm.meta_set(self.db, settings_import.MARK, json.dumps(self.old_record()))
+        said = []
+        locked = mock.patch.object(dbm, "meta_set", side_effect=sqlite3.OperationalError)   # weakened: a database in use
+        with mock.patch.dict(os.environ, {"OUTBOUND_PROXY_USER": "ann:lantern"}), locked:
+            self.assertEqual(settings_import.take(self.db, say=said.append), [])
+        self.assertTrue(any("OperationalError" in s for s in said), said)
+        self.assertNotIn(self.SECRET, "\n".join(said))
+
+    def test_notes_marked_read_while_they_are_reworded_stay_read(self):
+        dbm.meta_set(self.db, settings_import.MARK, json.dumps(self.old_record()))
+        read, calls = settings_import._mark, []
+
+        def then_read_elsewhere(db):
+            m = read(db)
+            if not calls:
+                dbm.meta_set(db, settings_import.MARK, json.dumps(self.old_record(shown=True)))
+            calls.append(1)
+            return m
+        with mock.patch.object(settings_import, "_mark", then_read_elsewhere):   # weakened: another request's write in between
+            settings_import.take(self.db, say=QUIET)
+        m = json.loads(dbm.meta_get(self.db, settings_import.MARK))
+        self.assertTrue(m["shown"])
+        self.assertNotIn(self.SECRET, m["adjusted"]["OUTBOUND_PROXY_USER"])
+
+    def test_a_file_variable_is_repeated_only_where_it_is_a_whole_path(self):
+        missing = os.path.join(TMP, "no-such-secret")
+        for value, repeated in (("lantern", False), ("https://ann:lantern@id.example.test", False), (missing, True)):
+            config._managed_warned.clear()
+            out = io.StringIO()
+            with mock.patch.dict(os.environ, {"NOTIFY_TOKEN_FILE": value}), contextlib.redirect_stdout(out):
+                self.assertIsNone(config.managed("NOTIFY_TOKEN"))
+            with self.subTest(value):
+                self.assertIn("NOTIFY_TOKEN_FILE", out.getvalue())
+                self.assertEqual(value in out.getvalue(), repeated, out.getvalue())
+                self.assertEqual("names something other than a whole path, which" in out.getvalue(), not repeated)
+        config._managed_warned.clear()
 
 
 def tearDownModule():
