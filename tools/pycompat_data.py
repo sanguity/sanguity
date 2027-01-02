@@ -11,11 +11,13 @@ table), with:
   lines()    the table's lines, ASCII, without their line ends
   UNICODE    only for a table that depends on Python's Unicode: the unicodedata.unidata_version that writes it. With
              another, nothing is written (exit 2), and the table's test is skipped, or fails where SANGUITY_TABLES=1
+  GZIP       only for a large table: true, and it is written packed, as <name>.tsv.gz. Its test compares the lines
+             unpacked, as the packed bytes depend on the machine's zlib
 
 A table is the same byte for byte whichever Python (3.11 or later, with its Unicode where the table names one) and
 machine writes it: fixed values and a seeded random, lines ending in a line feed. Commit what it writes;
 tests/test_table_<name>.py fails if the committed file and the tool disagree."""
-import importlib, os, pkgutil, sys, unicodedata, unittest
+import gzip, importlib, os, pkgutil, sys, unicodedata, unittest
 
 import pycompat_tables
 
@@ -51,7 +53,8 @@ def require(name):
 
 
 def path(name, root=ROOT):
-    return os.path.join(root, "crates", table(name).CRATE, "tests", "data", name + ".tsv")
+    ending = ".tsv.gz" if getattr(table(name), "GZIP", False) else ".tsv"
+    return os.path.join(root, "crates", table(name).CRATE, "tests", "data", name + ending)
 
 
 def data(name):
@@ -68,6 +71,8 @@ def main(args, root=ROOT):
         print(why, file=sys.stderr)
         return 2
     written, target = data(args[0]), path(args[0], root)   # made first: a table that fails leaves the old file
+    if target.endswith(".gz"):
+        written = gzip.compress(written, 9, mtime=0)   # (no time stamp: the same lines pack the same)
     os.makedirs(os.path.dirname(target), exist_ok=True)
     with open(target, "wb") as f:
         f.write(written)

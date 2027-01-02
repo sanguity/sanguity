@@ -34,9 +34,12 @@ mod parent;
 
 #[cfg(all(feature = "server", target_os = "linux"))]
 pub use child::serve_child;
-pub use jobs::{Look, Looked, Piece, Rewritten, Unpack};
+pub use jobs::{
+    Look, Looked, MAX_PICTURE, Piece, Rewritten, Sent, Unpack, Work, WorkDone, look, only_me,
+    unpack, without_cycle,
+};
 #[cfg(all(feature = "server", target_os = "linux"))]
-pub use parent::run;
+pub use parent::{run, run_job};
 
 const MIB: u64 = 1024 * 1024;
 
@@ -124,6 +127,8 @@ pub enum WallError {
     Refused,
     /// The read itself refused, in words for a person
     Said(String),
+    /// A refusal in words too, of something larger than is taken
+    TooBig(String),
     /// It ran out of its time
     Late,
     /// No turn came in time: an import is being read, or only a page is drawn
@@ -143,7 +148,7 @@ impl WallError {
             WallError::Refused | WallError::Late => {
                 return crate::import::Refusal::OverLimit.said(e);
             }
-            WallError::Said(words) => words,
+            WallError::Said(words) | WallError::TooBig(words) => words,
             WallError::Busy { imports: true } => "A file is being read. Try again when it's done.",
             WallError::Busy { imports: false } => "Another page is being drawn. Try again.",
             WallError::Stopped => "You stopped it.",
@@ -162,11 +167,24 @@ impl fmt::Debug for WallError {
         match self {
             WallError::Refused => f.write_str("Refused"),
             WallError::Said(_) => f.write_str("Said"),
+            WallError::TooBig(_) => f.write_str("TooBig"),
             WallError::Late => f.write_str("Late"),
             WallError::Busy { .. } => f.write_str("Busy"),
             WallError::Stopped => f.write_str("Stopped"),
             WallError::GaveWay => f.write_str("GaveWay"),
             WallError::Crashed { at } => write!(f, "Crashed({at})"),
+        }
+    }
+}
+
+impl WallLimits {
+    /// For unpacking a zip into `most_bytes` at the most: the default's, with ten minutes and a second for each 10 MiB,
+    /// the time the caller takes over what it is given included
+    pub fn unpacking(most_bytes: u64) -> WallLimits {
+        let time = Duration::from_secs(600_u64.saturating_add(most_bytes / (10 * MIB)));
+        WallLimits {
+            time,
+            ..WallLimits::default()
         }
     }
 }

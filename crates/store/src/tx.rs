@@ -112,6 +112,8 @@ pub struct Write<'a> {
     /// None for a write on a copy, which moves no folder
     folder: Option<&'a Folder>,
     later: &'a Later,
+    /// The connection's count of changed rows as the transaction began
+    before: u64,
 }
 
 impl<'a> Deref for Write<'a> {
@@ -212,6 +214,7 @@ fn transaction<T, E: From<StoreError>>(
         read: Read { db, keys },
         folder: Some(folder),
         later,
+        before,
     };
     may(&write)?;
     let value = f(&write)?;
@@ -246,6 +249,7 @@ pub(crate) fn thrown_away<T, E: From<StoreError>>(
         read: Read { db, keys },
         folder: None,
         later: &later,
+        before: db.total_changes(),
     };
     may(&write)?;
     let value = f(&write)?;
@@ -360,6 +364,11 @@ impl<'a> Write<'a> {
             });
         }
         Ok(self.read.db)
+    }
+
+    /// Whether this transaction has changed no row yet: what it reads is what is saved
+    pub fn untouched(&self) -> bool {
+        self.read.db.total_changes() == self.before
     }
 
     /// `f` runs once what is being written is saved, and never otherwise. It may write. Where it panics the others

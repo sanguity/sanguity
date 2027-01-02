@@ -6,7 +6,7 @@ use std::sync::Arc;
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{self, Int, Key, Options, Style, Value};
 
-use super::{Job, WallLimits};
+use super::{Job, Look, Unpack, WallLimits, Work};
 use crate::Edition;
 use crate::import::registry::Given;
 use crate::import::{
@@ -224,15 +224,50 @@ fn ask(a: &Ask) -> Value {
     ])
 }
 
-pub(super) fn encode(job: &Job, walls: &WallLimits) -> Vec<u8> {
+/// What the reader holds itself to, as the first members of its job
+fn held(walls: &WallLimits) -> [(&'static str, Value); 3] {
     let seconds = walls.time.as_secs() + u64::from(walls.time.subsec_nanos() > 0);
-    let whole = object([
+    let answer = u64::try_from(walls.answer_bytes).unwrap_or(u64::MAX);
+    [
         ("memory", number(walls.memory)),
         ("seconds", number(seconds)),
-        (
-            "answer_bytes",
-            number(u64::try_from(walls.answer_bytes).unwrap_or(u64::MAX)),
-        ),
+        ("answer_bytes", number(answer)),
+    ]
+}
+
+fn work_said(work: &Work) -> Value {
+    Value::Array(match work {
+        Work::Unpack(u) => vec![
+            text("unpack"),
+            text(&u.name),
+            text(&u.into),
+            Value::Bool(u.edition == Edition::Phone),
+            number(u.most_files),
+            number(u.most_bytes),
+            number(u.most_file),
+            number(u.most_ratio.into()),
+            number(u.files_allowed),
+            number(u.bytes_allowed),
+        ],
+        Work::WithoutCycle { tracking } => vec![text("without_cycle"), Value::Bool(*tracking)],
+        Work::Look(Look::Pages) => vec![text("pages")],
+        Work::Look(Look::Picture) => vec![text("picture")],
+        Work::OnlyMe => vec![text("only_me")],
+    })
+}
+
+/// The text of a job of the other kind
+pub(super) fn encode_work(work: &Work, walls: &WallLimits) -> Vec<u8> {
+    let pairs = held(walls).into_iter().chain([("work", work_said(work))]);
+    json::write(&object(pairs), STYLE).into_bytes()
+}
+
+pub(super) fn encode(job: &Job, walls: &WallLimits) -> Vec<u8> {
+    let [memory, seconds, answer_bytes] = held(walls);
+    let whole = object([
+        memory,
+        seconds,
+        answer_bytes,
         ("chosen", maybe(job.chosen.as_deref(), text)),
         ("given", given(&job.given)),
         ("ask", ask(&job.ask)),
@@ -539,30 +574,102 @@ fn read_ask(v: &Value) -> Option<Ask> {
     Some(a)
 }
 
-/// None for a text that isn't a job
-pub(super) fn decode(text: &[u8]) -> Option<(Job, Held)> {
+fn read_work(v: &Value) -> Option<Work> {
+    let (kind, rest) = items(v)?.split_first()?;
+    Some(match (string(kind)?.as_str(), rest) {
+        (
+            "unpack",
+            [
+                name,
+                into,
+                phone,
+                most_files,
+                most_bytes,
+                most_file,
+                most_ratio,
+                files_allowed,
+                bytes_allowed,
+            ],
+        ) => Work::Unpack(Unpack {
+            name: string(name)?,
+            into: string(into)?,
+            edition: if boolean(phone)? {
+                Edition::Phone
+            } else {
+                Edition::Server
+            },
+            most_files: unsigned(most_files)?,
+            most_bytes: unsigned(most_bytes)?,
+            most_file: unsigned(most_file)?,
+            most_ratio: small(unsigned(most_ratio)?)?,
+            files_allowed: unsigned(files_allowed)?,
+            bytes_allowed: unsigned(bytes_allowed)?,
+        }),
+        ("without_cycle", [tracking]) => Work::WithoutCycle {
+            tracking: boolean(tracking)?,
+        },
+        ("pages", []) => Work::Look(Look::Pages),
+        ("picture", []) => Work::Look(Look::Picture),
+        ("only_me", []) => Work::OnlyMe,
+        _ => return None,
+    })
+}
+
+/// The text's JSON
+fn parsed(text: &[u8]) -> Option<Value> {
     let options = Options {
         max_depth: 512,
         keep_decimals: false,
     };
-    let v = json::read(std::str::from_utf8(text).ok()?, &options)
-        .ok()?
-        .value;
-    let of = |key| member(&v, key);
-    let held = Held {
+    let read = json::read(std::str::from_utf8(text).ok()?, &options);
+    Some(read.ok()?.value)
+}
+
+fn read_held(v: &Value) -> Option<Held> {
+    let of = |key| member(v, key);
+    Some(Held {
         memory: unsigned(of("memory")?)?,
         seconds: unsigned(of("seconds")?)?,
         answer_bytes: whole(of("answer_bytes")?)?,
-    };
-    let job = Job {
+    })
+}
+
+/// A job of either kind
+pub(super) enum Asked {
+    Read(Box<Job>),
+    Work(Work),
+}
+
+fn read_job(v: &Value) -> Option<Job> {
+    let of = |key| member(v, key);
+    Some(Job {
         chosen: optional(of("chosen")?, string)?,
         given: read_given(of("given")?)?,
         ask: read_ask(of("ask")?)?,
         lab_list: optional(of("lab_list")?, string)?,
         limits: read_limits(of("limits")?)?,
         names: strings(of("names")?)?,
+    })
+}
+
+/// None for a text that isn't a job of either kind
+pub(super) fn asked(text: &[u8]) -> Option<(Asked, Held)> {
+    let v = parsed(text)?;
+    let held = read_held(&v)?;
+    let asked = match member(&v, "work") {
+        Some(work) => Asked::Work(read_work(work)?),
+        None => Asked::Read(Box::new(read_job(&v)?)),
     };
-    Some((job, held))
+    Some((asked, held))
+}
+
+/// A read's job alone
+#[cfg(test)]
+pub(super) fn decode(text: &[u8]) -> Option<(Job, Held)> {
+    match asked(text)? {
+        (Asked::Read(job), held) => Some((*job, held)),
+        (Asked::Work(_), _) => None,
+    }
 }
 
 #[cfg(test)]

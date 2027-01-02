@@ -545,6 +545,10 @@ fn labs(
             let idents = Value::Array(vec![Value::Array(ident)]);
             series.rest.insert(IDENTS, idents);
             if let Some(shown) = refiled.shown(held.id) {
+                // an empty name is a name all the same, and the series is charted under it
+                if shown.is_empty() {
+                    series.rest.insert("name", text(""));
+                }
                 let saved_as = std::mem::replace(&mut series.name, shown.into());
                 series.rest.insert(SAVED_AS, text(&saved_as));
                 if refiled.joined.contains_key(&held.id) {

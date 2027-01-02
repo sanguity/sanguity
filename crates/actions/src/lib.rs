@@ -37,7 +37,7 @@ pub mod typed;
 pub mod uploads;
 
 pub use call::{By, Call};
-pub use desk::{Desk, Opened, Parts};
+pub use desk::{Both, Desk, Opened, Parts};
 pub use done::{ActionError, Denied, Done, Kind, Rev, Said};
 pub use ears::{Ears, Heard, Unshown};
 pub use helper::Helper;

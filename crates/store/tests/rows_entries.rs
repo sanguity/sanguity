@@ -20,6 +20,7 @@ use store::rows::entries::{
 };
 use store::rows::records::imports;
 use store::rows::sealed_columns;
+use store::rows::versions;
 use store::rows::{ProfileId, UserId};
 use store::schema::Version;
 use store::sealed::{Kept, KeptAscii, Unread};
@@ -1320,5 +1321,100 @@ fn debug_says_nothing_a_row_holds() -> Done {
         assert_eq!(format!("{request:?}"), "RecordsRequest");
         Ok(())
     })?;
+    Ok(())
+}
+
+/// The versions 0.4.2 makes (`stale.rev`) of a body stored as `stored <table>`, changed at 1794744000
+const VERSIONS: [(&str, &str); 12] = [
+    ("med_entries", "e69c4a397715e6f73025"),
+    ("family_entries", "ea82781746c4d5b7c602"),
+    ("med_doses", "1ad9a96ba11e27f03ed4"),
+    ("med_supply", "4da997a24358f14da003"),
+    ("followups", "6de12e0ea8e6450a04a3"),
+    ("records_requests", "8903d65cbd7c8b196b65"),
+    ("claim_appeals", "c88e7b8cc13c89c10aee"),
+    ("cost_plans", "0d99a272406ee4f353c6"),
+    ("cost_bills", "c953e9ba6bfa8ab58d5c"),
+    ("insurance_plans", "a1203cbeaf7dbf36444f"),
+    ("visit_preps", "cbb04cd31d7007a17582"),
+    ("visit_prep_items", "ef127583a1b681d76278"),
+];
+
+#[test]
+fn each_listed_row_s_version_is_0_4_2_s_of_the_row_as_stored() -> Done {
+    let (_, store, db) = new_store("versions")?;
+    let add = |table: &str, id: i64, profile: i64, body: Cell, changed: Option<i64>| -> Done {
+        let sql = format!(
+            "INSERT INTO {table}(id, profile_id, body, created_name, created, changed)
+             VALUES(?1, ?2, ?3, 'u', 5, ?4)"
+        );
+        db.execute(&sql, params![id, profile, body, changed])?;
+        Ok(())
+    };
+    let stored = |table: &str| Cell::Text(format!("stored {table}"));
+    for (table, _) in VERSIONS {
+        if table == "visit_prep_items" {
+            let sql = "INSERT INTO visit_prep_items(id, profile_id, position, body, created_name, created, changed)
+                       VALUES(1, 1, 0, 'stored visit_prep_items', 'u', 5, 1794744000)";
+            db.execute(sql, [])?;
+        } else {
+            add(table, 1, 1, stored(table), Some(1_794_744_000))?;
+        }
+    }
+    // a stamp that is no whole number, which Python writes its own way, and a body that is no text
+    let odd = "INSERT INTO followups(id, profile_id, body, created_name, created, changed)
+               VALUES(?1, 1, ?2, 'u', 5, ?3)";
+    db.execute(odd, params![5, "stored followups", 1e300])?;
+    db.execute(
+        "INSERT INTO followups(id, profile_id, body, created_name, created)
+         VALUES(6, 1, CAST(x'ff' AS TEXT), 'u', 5)",
+        [],
+    )?;
+    add("followups", 2, 1, stored("never"), None)?;
+    add("followups", 3, 2, stored("followups"), Some(1_794_744_000))?;
+    add("followups", 4, 1, Cell::Blob(vec![1]), None)?;
+    // a schedule line's takes Remind me and paused too, which are set alone
+    let sql = "INSERT INTO med_reminders(id, profile_id, body, remind, paused, created_name, created, changed)
+               VALUES(?1, 1, 'stored med_reminders', ?2, ?3, 'u', 5, ?4)";
+    db.execute(sql, params![1, 1, 0, 1_794_744_000])?;
+    db.execute(sql, params![2, 0, 1_794_744_000, 1_794_744_000])?;
+
+    let found = read(&store, |r| versions::of_profile(r, ProfileId(1)))?;
+    for (table, version) in VERSIONS {
+        assert_eq!(found.of(table, 1), Some(version), "{table}");
+    }
+    assert_eq!(found.of("followups", 2), Some("ea030e5275e0b5a395ff"));
+    assert_eq!(found.of("med_reminders", 1), Some("9b08b3abdf25576f40de"));
+    assert_eq!(found.of("med_reminders", 2), Some("ba525c5a42268aba83de"));
+    assert_eq!(found.of("followups", 5), Some("dcb96062b887b4b8b8ff"));
+    // another profile's row, a body of bytes or of no UTF-8, no such row
+    for id in [3, 4, 6, 9] {
+        assert_eq!(found.of("followups", id), None, "{id}");
+        // which no version matches, not even none
+        assert!(!found.same("followups", id, Some("")), "{id}");
+        assert!(!found.same("followups", id, None), "{id}");
+    }
+    let (table, version) = VERSIONS[0];
+    assert!(found.same(table, 1, Some(version)));
+    for was in [None, Some(""), Some("ea82781746c4d5b7c602")] {
+        assert!(!found.same(table, 1, was), "{was:?}");
+    }
+
+    // one row alone is told as with the rest, and only the profile's own
+    for (table, version) in VERSIONS {
+        let one = read(&store, |r| versions::of_row(r, ProfileId(1), table, 1))?;
+        assert_eq!(one.of(table, 1), Some(version), "{table}");
+        let theirs = read(&store, |r| versions::of_row(r, ProfileId(2), table, 1))?;
+        assert_eq!(theirs.of(table, 1), None, "{table}");
+    }
+    let one = read(&store, |r| {
+        versions::of_row(r, ProfileId(1), "followups", 2)
+    })?;
+    assert_eq!(
+        (one.of("followups", 1), one.of("followups", 2).is_some()),
+        (None, true)
+    );
+    let none = read(&store, |r| versions::of_row(r, ProfileId(1), "profiles", 1));
+    assert!(matches!(none, Err(StoreError::Constraint)));
     Ok(())
 }

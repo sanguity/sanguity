@@ -162,7 +162,7 @@ impl Randoms {
 }
 
 /// The SHA-256 of a text, its random values numbered, as hex; and those values
-fn hashed(text: &str, random: &Randoms) -> (String, Vec<String>) {
+pub fn hashed(text: &str, random: &Randoms) -> (String, Vec<String>) {
     let (masked, order) = random.numbered(text);
     let mut hex = String::new();
     for byte in Sha256::digest(masked.as_bytes()) {

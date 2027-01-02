@@ -220,3 +220,35 @@ fn a_folder_is_put_back_while_the_write_lock_is_still_held() -> Done {
     fs::remove_dir_all(data)?;
     Ok(())
 }
+
+#[test]
+fn a_statement_of_any_kind_that_changes_a_row_touches_a_write() -> Done {
+    let (_, store) = opened("touched")?;
+    let all = |sql: &str| {
+        store.write(
+            |_| Ok::<_, StoreError>(()),
+            |w| {
+                assert!(w.untouched(), "{sql}");
+                w.db()?.execute_batch(sql)?;
+                Ok::<_, StoreError>(!w.untouched())
+            },
+        )
+    };
+    let add = "INSERT INTO meta(k, v) VALUES('made', '1')";
+    for sql in [
+        add,
+        "UPDATE meta SET v = '1' WHERE k = 'made'",
+        "REPLACE INTO meta(k, v) VALUES('made', '2')",
+        "DELETE FROM meta WHERE k = 'made'",
+        add,
+        // every row at once
+        "DELETE FROM meta",
+        add,
+        "SAVEPOINT s; DELETE FROM meta WHERE k = 'made'; ROLLBACK TO s",
+    ] {
+        assert!(all(sql)?.value, "{sql}");
+    }
+    assert!(!all("SELECT COUNT(*) FROM meta")?.value);
+    assert!(!all("UPDATE meta SET v = '1' WHERE k = 'none'")?.value);
+    Ok(())
+}

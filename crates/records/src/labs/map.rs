@@ -13,6 +13,7 @@ use super::shown;
 use crate::Edition;
 use crate::base::kinds::{Part, as_text, read};
 use crate::base::names::SRC_FMT;
+use crate::calc::units::unit_rule;
 use crate::keys::marks::lab_map;
 use crate::keys::names::{name_norm, unit_for, unit_key};
 use crate::snapshot::ctx::Settings;
@@ -630,40 +631,61 @@ fn specimens(norm: &str) -> BTreeSet<&'static str> {
     out
 }
 
-/// Whether two names are one test written another way: evened out alike, no single letter left out of one as a filler
-/// word, and the same specimens
-pub fn same_name(a: &str, b: &str) -> bool {
-    let (x, y) = (
-        name_norm(a).replace('_', " "),
-        name_norm(b).replace('_', " "),
-    );
-    let letters = |norm: &str| -> BTreeSet<char> {
+/// What [`same_name`] holds two names to: evened out, their single letters and their specimens
+#[derive(PartialEq, Eq)]
+struct Written {
+    even: String,
+    letters: BTreeSet<char>,
+    specimens: BTreeSet<&'static str>,
+}
+
+impl Written {
+    fn of(name: &str) -> Written {
+        let norm = name_norm(name).replace('_', " ");
         let single = |word: &str| {
             let mut chars = word.chars();
             chars.next().filter(|_| chars.next().is_none())
         };
-        split(norm).filter_map(single).collect()
-    };
-    even(a) == even(b) && letters(&x) == letters(&y) && specimens(&x) == specimens(&y)
+        Written {
+            even: even(name),
+            letters: split(&norm).filter_map(single).collect(),
+            specimens: specimens(&norm),
+        }
+    }
+}
+
+/// Whether two names are one test written another way: evened out alike, no single letter left out of one as a filler
+/// word, and the same specimens
+pub fn same_name(a: &str, b: &str) -> bool {
+    Written::of(a) == Written::of(b)
+}
+
+/// A bit for each of [`QUALIFIER`] an evened name says, its short spellings read as the long ones
+fn qualifiers(evened: &str) -> u32 {
+    let mut out = 0;
+    for word in split(evened) {
+        let word = match word {
+            "calc" => "calculated",
+            "ionised" => "ionized",
+            other => other,
+        };
+        let at = QUALIFIER.iter().position(|q| *q == word);
+        out |= at
+            .and_then(|at| 1_u32.checked_shl(u32::try_from(at).ok()?))
+            .unwrap_or(0);
+    }
+    out
+}
+
+/// Whether qualifying words of the two differ by more than "total"
+fn apart_by(a: u32, b: u32) -> bool {
+    let total = qualifiers("total");
+    (a ^ b) & !total != 0
 }
 
 /// Whether a qualifying word names another test of one name than of the other: HDL and LDL, free and total
 pub fn told_apart(a: &str, b: &str) -> bool {
-    let qualifiers = |name: &str| -> BTreeSet<&'static str> {
-        let evened = even(name);
-        split(&evened)
-            .filter_map(|word| {
-                let word = match word {
-                    "calc" => "calculated",
-                    "ionised" => "ionized",
-                    other => other,
-                };
-                QUALIFIER.iter().find(|q| **q == word).copied()
-            })
-            .collect()
-    };
-    let (a, b) = (qualifiers(a), qualifiers(b));
-    a.symmetric_difference(&b).any(|&word| word != "total")
+    apart_by(qualifiers(&even(a)), qualifiers(&even(b)))
 }
 
 /// Whether a series' LOINC code is only the one the list gives its name without its last "(…)": it says nothing of
@@ -780,10 +802,89 @@ impl std::fmt::Debug for Suggestion {
     }
 }
 
-/// How alike two evened names are; none where either is too long to compare
-fn alike(a: &str, b: &str) -> f64 {
-    let long = |s: &str| s.chars().nth(COMPARED).is_some();
-    if long(a) || long(b) { 0.0 } else { ratio(a, b) }
+/// A spelling as names are held against it, worked out once
+struct Form {
+    written: Written,
+    qualifiers: u32,
+    /// The evened name's length in characters, and how often each is in it, by character; empty for one too long to
+    /// compare
+    length: usize,
+    counts: Vec<(char, usize)>,
+}
+
+impl Form {
+    fn of(name: &str) -> Form {
+        let written = Written::of(name);
+        let qualifiers = qualifiers(&written.even);
+        let length = written.even.chars().take(COMPARED + 1).count();
+        let mut counts = BTreeMap::new();
+        if length <= COMPARED {
+            for c in written.even.chars() {
+                *counts.entry(c).or_insert(0) += 1;
+            }
+        }
+        Form {
+            written,
+            qualifiers,
+            length,
+            counts: counts.into_iter().collect(),
+        }
+    }
+}
+
+/// `2.0 * matches / length` as `difflib` works it out
+fn score(matches: usize, length: usize) -> f64 {
+    let float = |n: usize| f64::from(u32::try_from(n).unwrap_or(u32::MAX));
+    if length == 0 {
+        1.0
+    } else {
+        2.0 * float(matches) / float(length)
+    }
+}
+
+/// The characters two spellings share, each as often as both have it
+fn shared(a: &Form, b: &Form) -> usize {
+    let mut others = b.counts.iter().peekable();
+    let mut out = 0;
+    for &(c, n) in &a.counts {
+        while others.next_if(|other| other.0 < c).is_some() {}
+        if let Some(&&(other, m)) = others.peek()
+            && other == c
+        {
+            out += n.min(m);
+        }
+    }
+    out
+}
+
+/// Takes `n` from what is left, and everything where that isn't there
+fn take(left: &mut usize, n: usize) -> Option<()> {
+    let rest = left.checked_sub(n);
+    *left = rest.unwrap_or(0);
+    rest.map(|_| ())
+}
+
+/// What a comparison takes beyond its characters: setting it up
+const COMPARISON: usize = 256;
+
+/// How alike two evened names are, where that is [`SIMILAR`] at least; 0 else, and where either is too long to compare.
+/// Their lengths and then their characters bound it: under the bound nothing is compared. A comparison takes from
+/// `left` the characters of one times those of the other.
+fn alike(a: &Form, b: &Form, left: &mut usize) -> Option<f64> {
+    let length = a.length.saturating_add(b.length);
+    if a.length > COMPARED
+        || b.length > COMPARED
+        || score(a.length.min(b.length), length) < SIMILAR
+        || score(shared(a, b), length) < SIMILAR
+    {
+        return Some(0.0);
+    }
+    take(
+        left,
+        a.length.saturating_mul(b.length).saturating_add(COMPARISON),
+    )?;
+    let likeness = ratio(&a.written.even, &b.written.even);
+    Some(if likeness >= SIMILAR { likeness } else { 0.0 })
 }
 
 /// Whether two units are one for the test `target`
@@ -791,102 +892,220 @@ fn compatible(target: &str, a: &str, b: &str) -> bool {
     unit_for(target, a) == unit_for(target, b)
 }
 
-/// Up to [`SUGGESTIONS`] series for a series, best first: by LOINC code, then by a name written another way or like it
-pub fn suggest(series: &Map, have: &IndexMap<String, Have>, names: &LabNames) -> Vec<Suggestion> {
-    let (name, unit) = (said(series, "name"), said(series, "unit"));
-    let code = own_code(series, names);
-    let mut out: Vec<Suggestion> = Vec::new();
-    let mut add = |target: &str, unit: &str, reason, sure| {
-        if target != name && !out.iter().any(|held| held.name == target) {
-            out.push(Suggestion {
-                name: target.to_owned(),
-                unit: unit.to_owned(),
-                reason,
-                sure,
-            });
+/// The units [`unit_for`] reads by rules of their own, as it takes them
+pub(crate) const UNIT_RULES: [&str; 3] = ["", "CO2", "MCHC"];
+
+/// The place in [`UNIT_RULES`] of the rule [`unit_for`] reads the units of the test `target` by
+fn rule_of(target: &str) -> usize {
+    let rule = unit_rule(target).unwrap_or_default();
+    UNIT_RULES
+        .iter()
+        .position(|r| *r == rule)
+        .unwrap_or_default()
+}
+
+/// A test the profile charts, as series are held against it
+struct Charted<'a> {
+    name: &'a str,
+    unit: &'a str,
+    codes: BTreeSet<&'a str>,
+    /// The list gives the lab of this name this code
+    listed: Option<&'a str>,
+    form: Form,
+    /// The rule of its units, and its unit's form by it
+    rule: usize,
+    unit_form: String,
+}
+
+/// A listed lab, as series are held against it
+struct Listed<'a> {
+    name: &'a str,
+    loinc: Option<&'a str>,
+    spelled: Vec<Form>,
+}
+
+/// The profile's charts and the list's labs, worked out once for all the series a suggestion is looked for
+pub struct Suggester<'a> {
+    names: &'a LabNames,
+    have: &'a IndexMap<String, Have>,
+    charts: Vec<Charted<'a>>,
+    /// The places in `charts` of those holding each code, by name
+    coded: HashMap<&'a str, Vec<usize>>,
+    listed: Vec<Listed<'a>>,
+    /// Charts and spellings: what every series is held against
+    held: usize,
+}
+
+impl<'a> Suggester<'a> {
+    pub fn new(have: &'a IndexMap<String, Have>, names: &'a LabNames) -> Self {
+        let code_of = |name: &str| {
+            let listed = names.canonical(name, "").and_then(|c| names.loinc_of(c));
+            listed.filter(|listed| !listed.is_empty())
+        };
+        let charts: Vec<Charted<'a>> = have
+            .iter()
+            .map(|(name, had)| Charted {
+                name,
+                unit: &had.unit,
+                codes: had.codes.iter().map(String::as_str).collect(),
+                listed: code_of(name),
+                form: Form::of(name),
+                rule: rule_of(name),
+                unit_form: unit_for(name, &had.unit),
+            })
+            .collect();
+        let mut by_name: Vec<usize> = (0..charts.len()).collect();
+        by_name.sort_by_key(|&at| charts.get(at).map(|c| c.name));
+        let mut coded: HashMap<&str, Vec<usize>> = HashMap::new();
+        for at in by_name {
+            for &code in charts.get(at).map(|c| &c.codes).into_iter().flatten() {
+                coded.entry(code).or_default().push(at);
+            }
         }
-    };
-    // a test the list gives another code than this one: it holds this code only as one filed there by its name
-    let listed_apart = |target: &str| {
-        let listed = names.canonical(target, "").and_then(|c| names.loinc_of(c));
-        !code.is_empty() && listed.is_some_and(|listed| !listed.is_empty() && listed != code)
-    };
-    if !code.is_empty() {
-        let mut held: Vec<(&String, &Have)> = have.iter().collect();
-        held.sort_by_key(|(name, _)| *name);
-        for (target, had) in held {
-            if had.codes.contains(&code) && compatible(target, &had.unit, &unit) {
-                if listed_apart(target) {
+        let listed: Vec<Listed<'a>> = names
+            .defs()
+            .iter()
+            .map(|(name, aliases)| Listed {
+                name,
+                loinc: names.loinc_of(name),
+                spelled: std::iter::once(name)
+                    .chain(aliases)
+                    .map(|spelled| Form::of(spelled))
+                    .collect(),
+            })
+            .collect();
+        let spellings: usize = listed.iter().map(|l| l.spelled.len()).sum();
+        let held = charts.len().saturating_add(spellings);
+        Suggester {
+            names,
+            have,
+            charts,
+            coded,
+            listed,
+            held,
+        }
+    }
+
+    /// Up to [`SUGGESTIONS`] series for a series, best first: by LOINC code, then by a name written another way or like
+    /// it. None where `left`, which the looking takes from, doesn't reach: a step for each chart and spelling, and for
+    /// each comparison of two names the characters of one times those of the other.
+    pub fn suggest(&self, series: &Map, left: &mut usize) -> Option<Vec<Suggestion>> {
+        let names = self.names;
+        take(left, self.held)?;
+        let (name, unit) = (said(series, "name"), said(series, "unit"));
+        let code = own_code(series, names);
+        let forms = UNIT_RULES.map(|rule| unit_for(rule, &unit));
+        // whether the series' unit and a chart's are one for the chart's test
+        let fits_unit = |chart: &Charted<'_>| forms.get(chart.rule) == Some(&chart.unit_form);
+        let mut out: Vec<Suggestion> = Vec::new();
+        let add = |out: &mut Vec<Suggestion>, target: &str, unit: &str, reason, sure| {
+            if out.len() < SUGGESTIONS
+                && target != name
+                && !out.iter().any(|held| held.name == target)
+            {
+                out.push(Suggestion {
+                    name: target.to_owned(),
+                    unit: unit.to_owned(),
+                    reason,
+                    sure,
+                });
+            }
+        };
+        // a test the list gives another code than this one: it holds this code only as one filed there by its name
+        let apart = |listed: Option<&str>| !code.is_empty() && listed.is_some_and(|l| l != code);
+        if !code.is_empty() {
+            for &at in self.coded.get(code.as_str()).into_iter().flatten() {
+                if out.len() >= SUGGESTIONS {
+                    break;
+                }
+                take(left, 1)?;
+                let Some(chart) = self.charts.get(at) else {
+                    continue;
+                };
+                if !fits_unit(chart) {
+                    continue;
+                }
+                if apart(chart.listed) {
                     let why = "same LOINC code in its results, though Sanguity's list gives that test another";
-                    add(target, &had.unit, why, false);
+                    add(&mut out, chart.name, chart.unit, why, false);
                 } else {
-                    add(target, &had.unit, "same LOINC code", true);
+                    add(&mut out, chart.name, chart.unit, "same LOINC code", true);
+                }
+            }
+            for lab in &self.listed {
+                if lab.loinc != Some(&code) {
+                    continue;
+                }
+                match self.have.get(lab.name) {
+                    Some(had) if compatible(lab.name, &had.unit, &unit) => {
+                        add(&mut out, lab.name, &had.unit, "same LOINC code", true);
+                    }
+                    Some(_) => {}
+                    None => {
+                        let why =
+                            "same LOINC code (from Sanguity's list of tests; no unit to compare)";
+                        add(&mut out, lab.name, "", why, true);
+                    }
                 }
             }
         }
-        for (target, _) in names.defs() {
-            if names.loinc_of(target) != Some(&code) {
+        if out.len() >= SUGGESTIONS {
+            return Some(out);
+        }
+        // by name, never a test whose code isn't this one's, nor a name a qualifier tells apart
+        let mine = Form::of(&name);
+        let mut like: Vec<(f64, bool, &str, &str, &'static str, bool)> = Vec::new();
+        for chart in &self.charts {
+            let other_code =
+                !code.is_empty() && !chart.codes.is_empty() && !chart.codes.contains(code.as_str());
+            if other_code || apart_by(mine.qualifiers, chart.form.qualifiers) || !fits_unit(chart) {
                 continue;
             }
-            match have.get(target) {
-                Some(had) if compatible(target, &had.unit, &unit) => {
-                    add(target, &had.unit, "same LOINC code", true);
-                }
-                Some(_) => {}
-                None => {
-                    let why = "same LOINC code (from Sanguity's list of tests; no unit to compare)";
-                    add(target, "", why, true);
-                }
-            }
-        }
-    }
-    // by name, never a test whose code isn't this one's, nor a name a qualifier tells apart
-    let mine = even(&name);
-    let mut like: Vec<(f64, bool, &str, &str, &'static str)> = Vec::new();
-    for (target, had) in have {
-        let other_code = !code.is_empty() && !had.codes.is_empty() && !had.codes.contains(&code);
-        if !compatible(target, &had.unit, &unit) || other_code || told_apart(&name, target) {
-            continue;
-        }
-        if same_name(&name, target) {
-            like.push((
-                2.0,
-                false,
-                target,
-                &had.unit,
-                "same name written another way, same unit",
-            ));
-        } else {
-            let likeness = alike(&mine, &even(target));
+            let (likeness, weak, why) = if mine.written == chart.form.written {
+                (2.0, false, "same name written another way, same unit")
+            } else {
+                let likeness = alike(&mine, &chart.form, left)?;
+                (likeness, true, "similar name, same unit")
+            };
             if likeness >= SIMILAR {
-                like.push((likeness, true, target, &had.unit, "similar name, same unit"));
+                let sure = !weak && !apart(chart.listed);
+                like.push((likeness, weak, chart.name, chart.unit, why, sure));
             }
         }
-    }
-    for (target, aliases) in names.defs() {
-        let listed = names.loinc_of(target).filter(|l| !l.is_empty());
-        if have.contains_key(target) || (!code.is_empty() && listed.is_some_and(|l| l != code)) {
-            continue;
+        for lab in &self.listed {
+            let another = lab.loinc.filter(|l| !l.is_empty());
+            if self.have.contains_key(lab.name)
+                || (!code.is_empty() && another.is_some_and(|l| l != code))
+            {
+                continue;
+            }
+            let mut likeness: f64 = 0.0;
+            for spelled in &lab.spelled {
+                if !apart_by(mine.qualifiers, spelled.qualifiers) {
+                    likeness = likeness.max(alike(&mine, spelled, left)?);
+                }
+            }
+            if likeness >= SIMILAR {
+                let why = "similar name (from Sanguity's list of tests; no unit to compare)";
+                like.push((likeness, true, lab.name, "", why, false));
+            }
         }
-        let likeness = std::iter::once(target)
-            .chain(aliases)
-            .filter(|spelled| !told_apart(&name, spelled))
-            .map(|spelled| alike(&mine, &even(spelled)))
-            .fold(0.0, f64::max);
-        if likeness >= SIMILAR {
-            let why = "similar name (from Sanguity's list of tests; no unit to compare)";
-            like.push((likeness, true, target, "", why));
+        like.sort_by(|a, b| {
+            b.0.total_cmp(&a.0)
+                .then_with(|| (a.1, a.2).cmp(&(b.1, b.2)))
+        });
+        for (_, _, target, unit, why, sure) in like {
+            add(&mut out, target, unit, why, sure);
         }
+        Some(out)
     }
-    like.sort_by(|a, b| {
-        b.0.total_cmp(&a.0)
-            .then_with(|| (a.1, a.2).cmp(&(b.1, b.2)))
-    });
-    for (_, weak, target, unit, why) in like {
-        add(target, unit, why, !weak && !listed_apart(target));
-    }
-    out.truncate(SUGGESTIONS);
-    out
+}
+
+/// [`Suggester::suggest`] of one series, looking as far as it takes
+pub fn suggest(series: &Map, have: &IndexMap<String, Have>, names: &LabNames) -> Vec<Suggestion> {
+    let mut left = usize::MAX;
+    let found = Suggester::new(have, names).suggest(series, &mut left);
+    found.unwrap_or_default()
 }
 
 /// The names a watch's metrics are charted by: the importers' daily metrics and the page's own

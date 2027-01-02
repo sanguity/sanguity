@@ -21,6 +21,7 @@ pub mod registry;
 pub mod said;
 pub mod scan;
 pub mod shared;
+pub mod typed;
 pub mod unread;
 
 use std::cell::OnceCell;

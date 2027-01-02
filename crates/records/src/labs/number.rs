@@ -61,6 +61,15 @@ pub enum Comparator {
     AtLeast,
 }
 
+/// A number as Python holds it: a whole one is an int of any length
+pub(crate) fn value_of(x: Number) -> Value {
+    if x.whole {
+        whole(x.value)
+    } else {
+        Value::Float(x.value)
+    }
+}
+
 /// A whole number as Python holds it: an int of any length
 pub(crate) fn whole(x: f64) -> Value {
     let digits = format!("{x:.0}");

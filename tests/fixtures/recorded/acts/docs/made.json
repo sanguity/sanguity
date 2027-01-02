@@ -1,0 +1,69 @@
+{
+ "format": 1,
+ "code": {
+  "digest": "sha256:5d01dfcc101c5b5d0023f7b69061b2891494e25ee49c65cdbf85498ae7d97475"
+ },
+ "python": "3.12.16",
+ "sqlite": "3.40.1",
+ "unicode": "15.0.0",
+ "pypdf": "7.4.1",
+ "cases": {
+  "acts/docs-details": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-tags": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-links": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-views": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-emptied": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-keys": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-bulk": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-rules": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-add": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-delete": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-second": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-applied": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-inbox": [
+   "rows",
+   "acts"
+  ],
+  "acts/docs-kept": [
+   "rows",
+   "acts"
+  ]
+ },
+ "done": true
+}

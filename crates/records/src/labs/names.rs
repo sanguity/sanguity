@@ -193,7 +193,7 @@ impl LabNames {
     }
 
     /// The listed lab of this name or alias, in any case
-    pub(super) fn listed(&self, lowered: &str) -> Option<&str> {
+    pub(crate) fn listed(&self, lowered: &str) -> Option<&str> {
         let canon = self.aliases.get(lowered)?;
         Some(canon.as_str()).filter(|canon| !canon.is_empty())
     }
