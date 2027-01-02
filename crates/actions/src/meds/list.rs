@@ -8,24 +8,28 @@ use std::collections::BTreeSet;
 
 use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value, py_str, truthy};
-use pycompat::text::{decimal, join_words, strip};
+use pycompat::text::{casefold, decimal, join_words, strip};
 use pycompat::zone::Zone;
 use records::assemble::Mode;
+use records::base::identity::key_of;
 use records::docs::{links as doc_links, list as doc_list};
 use records::import::clinical::last_listed;
-use records::meds::list::{self as meds, Med, Span, current, in_order, lead};
+use records::meds::list::{self as meds, Med, MedEntry, Span, current, in_order, lead};
 use records::snapshot::ctx::Settings;
+use records::snapshot::records::Event;
+use records::snapshot::unread::Unread;
 use store::activity::Action;
 use store::error::StoreError;
 use store::rows::entries::{doc_links as link_rows, med_entries};
 use store::rows::people::Role;
+use store::rows::records::{edits, events};
 use store::rows::{ProfileId, versions};
 use store::sealed::{Kept, Sealed};
 use store::tx::Write;
 use vault::error::VaultError;
-use vault::lookup::SourceKeys;
+use vault::lookup::{Label, SourceKeys, lookup};
 
-use super::follow::{self};
+use super::follow::{self, Left, Moved};
 use crate::call::{By, Call};
 use crate::desk::{Desk, Opened};
 use crate::done::{ActionError, Done, Kind, Said, later};
@@ -51,12 +55,17 @@ const TAKING: [&str; 4] = ["stop", "reason", "status", "again"];
 const AGAIN_MOST: usize = 100;
 /// The documents an entry put back is linked to again
 const LINKS_MOST: usize = 500;
+/// The similar records renamed at once
+const SIMILAR_MOST: usize = 2000;
+const TITLE_MOST: usize = 300;
 const LAST_YEAR: i32 = 2200;
 const TABLE: &str = "med_entries";
 
 const NO_MED: &str = "No such medication.";
 const NO_OWN: &str = "No such medication of your own.";
 const NO_LISTED: &str = "No such medication in the records.";
+const NO_EVENT: &str = "There's no such event in this profile's records.";
+const NO_EDIT: &str = "No such edit.";
 
 fn refused(kind: Kind, words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
     Said::new(kind, words).into()
@@ -1178,6 +1187,95 @@ pub fn put_taking(
 
 // ------------------------------------------------------------ its records corrected
 
+/// The profile's medications as the records have them, those the person hid among them: what hangs on one follows it too
+fn with_hidden(d: &Desk, c: &Call<'_>, now: Option<&Opened>) -> Result<Vec<Med>, ActionError> {
+    let Some(now) = now else {
+        return Ok(Vec::new());
+    };
+    let mut entries = meds::entries(&now.rows.med_entries, &|_| String::new())?;
+    let mut any = false;
+    for MedEntry(entry) in &mut entries {
+        any |= entry.remove("hidden").is_some();
+    }
+    if !any {
+        return Ok(now.records.medications().to_vec());
+    }
+    let listed = meds::list(now.records.records(), &entries, &d.ctx(c))?;
+    Ok(listed.medications)
+}
+
+/// A record as it came in, and its details
+struct Came {
+    event: Event,
+    detail: Option<Value>,
+}
+
+impl Came {
+    fn at(&self, key: &str) -> Value {
+        let value = self.event.get(key);
+        value.map_or(Value::Null, |value| value.into_owned())
+    }
+
+    /// What a correction keeps of it, for the page
+    fn was(&self) -> Value {
+        let keys = ["k", "t", "title"].into_iter();
+        Value::Object(keys.map(|key| (key, self.at(key))).collect())
+    }
+
+    fn is_med(&self) -> bool {
+        matches!(&*self.event.kind, "med" | "rx")
+    }
+}
+
+fn came(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Came, ActionError> {
+    let row = events::get(w, p, id)?.ok_or_else(|| wrong(NO_EVENT))?;
+    // without the names the app keeps in a record as it puts them together
+    let ours = |key: &str| key.starts_with('_') || matches!(key, "keyDoc" | "folded");
+    let body = object(w, &row.body)?.into_iter();
+    let body = body.filter(|(key, _)| !ours(key.as_str()));
+    let body = body.map(|(key, value)| (key.as_str().to_owned(), value));
+    let detail = match &row.detail {
+        Some(detail) => w.open(detail).map(|detail| Some(detail.0)),
+        None => Ok(None),
+    };
+    Ok(Came {
+        event: Event::read(body.collect(), &mut Unread::default()),
+        detail: detail.map_err(|_| ActionError::Unreadable)?,
+    })
+}
+
+/// A record of a medication: this profile has none such where it is another's
+fn med_record(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Came, ActionError> {
+    let came = came(w, p, id)?;
+    came.is_med().then_some(came).ok_or_else(|| wrong(NO_EVENT))
+}
+
+/// The records that look like record `id`, as the page shows it: of the same source, kind and title
+fn similar(now: Option<&Opened>, id: i64) -> Result<BTreeSet<i64>, ActionError> {
+    let records = now.map(|now| now.records.records());
+    let shown = |event: &&Event| !event.rest.get("synthetic").is_some_and(truthy);
+    let found = records.and_then(|records| {
+        let mut all = records.events.iter().filter(shown);
+        Some((records, all.find(|event| event.id == id)?))
+    });
+    let (records, like) = found.ok_or_else(|| wrong(NO_EVENT))?;
+    let source = |event: &Event| {
+        let Some(Value::Object(imports)) = records.rest.get("imports") else {
+            return None;
+        };
+        let Value::Object(import) = imports.get(&event.import?.to_string())? else {
+            return None;
+        };
+        Some((import.get("origin")?.clone(), import.get("format")?.clone()))
+    };
+    let title = |event: &Event| casefold(strip(event.title.as_deref().unwrap_or_default()));
+    let (of, named) = (source(like), title(like));
+    let all = records.events.iter().filter(shown);
+    let all = all.filter(|event| event.id != id && event.kind == like.kind);
+    let all = all.filter(|event| title(event) == named && source(event) == of);
+    Ok(all.map(|event| event.id).collect())
+}
+
 /// Sixteen hex digits at random
 fn random() -> Result<String, ActionError> {
     let mut bytes = [0; 8];
@@ -1185,41 +1283,327 @@ fn random() -> Result<String, ActionError> {
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
+/// What a correction holds, {} for nothing
+fn value_of(w: &Write<'_>, value: Option<&Sealed<Kept>>) -> Result<Object, ActionError> {
+    let Some(value) = value else {
+        return Ok(Object::new());
+    };
+    match w.open(value) {
+        Ok(Kept(Value::Object(value))) => Ok(value),
+        Ok(Kept(value)) if !truthy(&value) => Ok(Object::new()),
+        _ => Err(ActionError::Unreadable),
+    }
+}
+
+/// What a correction's rename moved, as it is stored; None for nothing
+fn moved_of(value: &Object) -> Result<Option<&Object>, ActionError> {
+    match value.get("moved") {
+        Some(Value::Object(moved)) if !moved.is_empty() => Ok(Some(moved)),
+        Some(held) if truthy(held) => Err(ActionError::Unreadable),
+        _ => Ok(None),
+    }
+}
+
+/// Writes a correction in place of any other of the same kind of the same record. What a rename before it moved goes
+/// back when this one is undone
+fn correct(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    action: &str,
+    (key, other): (&str, Option<&str>),
+    mut value: Object,
+) -> Result<i64, ActionError> {
+    let pepper = d.ctx(c).pepper;
+    let hash = |key: &str| lookup(pepper, Label::EditTarget, key.as_bytes());
+    let (target, other_target) = (hash(key), other.map(hash));
+    let mut gone = Vec::new();
+    for row in edits::of_profile(w, p)? {
+        let row = row?;
+        let same = row.target == target && row.action == action;
+        if !same || (other.is_some() && row.other != other_target) {
+            continue;
+        }
+        if let Some(moved) = moved_of(&value_of(w, row.value.as_ref())?)? {
+            let had = moved_of(&value)?.cloned().unwrap_or_default();
+            let both = follow::merged(&had, moved, w.of_a_phone())?;
+            value.insert("moved", Value::Object(both));
+        }
+        gone.push(row.id);
+    }
+    for id in gone {
+        edits::delete(w, p, id)?;
+    }
+    let other_key = other.map(str::to_owned);
+    let new = edits::New {
+        id: None,
+        target: &target,
+        target_key: &key.to_owned(),
+        action,
+        other: other_target.as_deref(),
+        other_key: other_key.as_ref(),
+        value: Some(&Kept(Value::Object(value))),
+        created_by: who(c).0,
+        at: c.seconds(),
+    };
+    let id = edits::insert(w, p, &new)?;
+    w.bump(p)?;
+    Ok(id)
+}
+
 /// Gives a medication's record another title, and at once those of `also`, which look like it. What hangs on the
 /// medication goes with it to the one its newest record is in then, and the correction keeps what was moved.
 ///
 /// A phone's moves more than that (`phone_undo.corrected`), and isn't this one
 pub fn rename(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _event: i64,
-    _title: &str,
-    _also: &[i64],
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    event: i64,
+    title: &str,
+    also: &[i64],
 ) -> Result<Done<Corrected>, ActionError> {
-    later()
+    ready(d, c, p, || Ok(()))?;
+    if d.edition == records::Edition::Phone {
+        return later();
+    }
+    gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        let before = d.within(w, c, p, Mode::Shown)?;
+        let was = with_hidden(d, c, before.as_ref())?;
+        let mut asked = BTreeSet::from([event]);
+        let others: Vec<i64> = also
+            .iter()
+            .copied()
+            .filter(|&id| asked.insert(id))
+            .collect();
+        if others.len() > SIMILAR_MOST {
+            return Err(wrong(format!(
+                "At most {SIMILAR_MOST} similar entries can be changed at once."
+            )));
+        }
+        if !also.is_empty() {
+            let alike = similar(before.as_ref(), event)?;
+            if others.iter().any(|id| !alike.contains(id)) {
+                return Err(wrong(
+                    "Some of those entries aren't like this one any more; open it again to see them.",
+                ));
+            }
+        }
+        drop(before);
+        let batch = (!others.is_empty()).then(random).transpose()?;
+        let first = med_record(w, p, event)?;
+        let title = strip(title);
+        if title.is_empty() || title.chars().count() > TITLE_MOST {
+            return Err(wrong(format!(
+                "Give a title of 1 to {TITLE_MOST} characters."
+            )));
+        }
+        let write = |one: &Came| {
+            let mut value = Object::from([("was", one.was())]);
+            if let Some(batch) = &batch {
+                value.insert("batch", text(batch));
+            }
+            value.insert("title", text(title));
+            correct(d, w, c, p, "rename", (&key_of(&one.event), None), value)
+        };
+        let id = write(&first)?;
+        let mut ids = vec![id];
+        for &other in &others {
+            ids.push(write(&came(w, p, other)?)?);
+        }
+        let now = with_hidden(d, c, d.within(w, c, p, Mode::Shown)?.as_ref())?;
+        let moved = follow::follow(w, p, &was, &now, None)?;
+        // (two records of one key have one correction, the last: there is none to keep it with, as 0.4.2 has it)
+        if !moved.is_empty()
+            && let Some(row) = edits::get(w, p, id)?
+        {
+            let mut value = value_of(w, row.value.as_ref())?;
+            let had = moved_of(&value)?.cloned().unwrap_or_default();
+            let both = follow::merged(&had, &moved.stored(), w.of_a_phone())?;
+            value.insert("moved", Value::Object(both));
+            let value = Kept(Value::Object(value));
+            edits::update(w, p, id, &[edits::Change::Value(Some(&value))])?;
+        }
+        let mut detail = Object::from([
+            ("action", text("rename")),
+            ("title", first.at("title")),
+            ("to", text(title)),
+        ]);
+        let ids = (!also.is_empty()).then_some(ids);
+        if let Some(ids) = &ids {
+            let others = i64::try_from(ids.len()).unwrap_or(i64::MAX) - 1;
+            detail.insert("similar", int(others));
+        }
+        line(d, w, c, p, Action::Edit, detail)?;
+        Ok(Corrected { id, ids })
+    })
+}
+
+/// Whether a record with details `a` that one with details `b` is merged into would no longer show the file that one
+/// holds: it has another of its own, or details of another type, which show none
+fn loses_file(now: Option<&Opened>, a: (i64, Option<&Value>), b: (i64, Option<&Value>)) -> bool {
+    let at = |of: Option<&Value>, key: &str| match of {
+        Some(Value::Object(of)) => of.get(key).filter(|value| truthy(value)).cloned(),
+        _ => None,
+    };
+    let file = || Some(text("file"));
+    let theirs = at(b.1, "url");
+    if at(b.1, "type") != file() || theirs.is_none() {
+        return false;
+    }
+    if at(a.1, "type").is_some_and(|kind| Some(kind) != file()) {
+        return true;
+    }
+    let mine = at(a.1, "url");
+    if mine.is_none() || mine == theirs {
+        return false;
+    }
+    // two copies of one file are as one
+    let Some(now) = now else { return true };
+    let listed = doc_list::listed(now.records.records());
+    let sha = |id: i64| {
+        let (doc, _) = listed.iter().find(|(_, doc)| doc.events.contains(&id))?;
+        let row = now.rows.documents.iter().find(|row| row.id == *doc)?;
+        row.sha.as_deref().filter(|sha| !sha.is_empty())
+    };
+    let first = sha(a.0);
+    first.is_none() || first != sha(b.0)
 }
 
 /// Folds record `other` into a medication's record `event`, so that the two are one. What hangs on either stays by the
 /// key it has. Its undo is [`separate`]. A phone has no such correction
 pub fn merge(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _event: i64,
-    _other: Option<i64>,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    event: i64,
+    other: Option<i64>,
 ) -> Result<Done<Corrected>, ActionError> {
-    later()
+    ready(d, c, p, || Ok(()))?;
+    if d.edition == records::Edition::Phone {
+        return Err(refused(Kind::Gone, "Not found."));
+    }
+    gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        let first = med_record(w, p, event)?;
+        let Some(other) = other.filter(|&other| other != event) else {
+            return Err(wrong("Choose another event to merge with this one."));
+        };
+        let second = came(w, p, other)?;
+        if matches!(&*second.event.kind, "lab" | "labitem") {
+            return Err(wrong(
+                "A lab draw can be merged only with another lab draw, and a lab result only with another lab result.",
+            ));
+        }
+        {
+            // as shown: with the file of one merged in before
+            let now = d.within(w, c, p, Mode::Shown)?;
+            let details = now.as_ref().map(|now| &now.records.records().details);
+            let shown = |id: i64, one: &'_ Came| {
+                let shown = details.and_then(|details| details.get(&id.to_string()));
+                shown
+                    .filter(|value| truthy(value))
+                    .cloned()
+                    .or(one.detail.clone())
+            };
+            let (a, b) = (shown(event, &first), shown(other, &second));
+            if loses_file(now.as_ref(), (event, a.as_ref()), (other, b.as_ref())) {
+                let holds =
+                    matches!(&a, Some(Value::Object(a)) if a.get("type") == Some(&text("file")));
+                let why = match holds {
+                    true => {
+                        "Each of these records holds a document, and a record can hold only one"
+                    }
+                    false => "The other record holds a document, and this one can't show it",
+                };
+                return Err(wrong(format!(
+                    "{why}, so they weren't merged. To keep them together, open the document and use Link a record."
+                )));
+            }
+        }
+        let keys = (key_of(&first.event), key_of(&second.event));
+        if keys.0 == keys.1 {
+            return Err(wrong(
+                "These two events can't be told apart, so they can't be merged.",
+            ));
+        }
+        let value = Object::from([("was", first.was()), ("other", second.was())]);
+        let id = correct(d, w, c, p, "merge", (&keys.0, Some(&keys.1)), value)?;
+        let detail = Object::from([("action", text("merge")), ("title", first.at("title"))]);
+        line(d, w, c, p, Action::Edit, detail)?;
+        Ok(Corrected { id, ids: None })
+    })
 }
 
 /// Undoes a [`rename`] or a [`merge`] of a medication's records, with those made at once with it, so that they are apart
 /// again. What a rename moved goes back where it was, unless it has been moved since, and what hangs on a medication that
 /// is gone with it follows its records. Gives how many corrections went
 pub fn separate(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _edit: i64,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    edit: i64,
 ) -> Result<Done<usize>, ActionError> {
-    later()
+    ready(d, c, p, || Ok(()))?;
+    if d.edition == records::Edition::Phone {
+        return later();
+    }
+    gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        let none = || refused(Kind::Gone, NO_EDIT);
+        let row = edits::get(w, p, edit)?.ok_or_else(none)?;
+        let value = value_of(w, row.value.as_ref())?;
+        let Some(Value::Object(said)) = value.get("was") else {
+            return Err(none());
+        };
+        let of_a_med = matches!(said.get("k"), Some(Value::Str(k)) if k == "med" || k == "rx");
+        let renames = row.action == "rename";
+        if !of_a_med || !(renames || row.action == "merge") {
+            return Err(none());
+        }
+        let was = match renames {
+            true => with_hidden(d, c, d.within(w, c, p, Mode::Shown)?.as_ref())?,
+            false => Vec::new(),
+        };
+        let mut moved = moved_of(&value)?.cloned().unwrap_or_default();
+        let mut gone = vec![edit];
+        if let Some(batch) = value.get("batch").filter(|batch| truthy(batch)) {
+            for other in edits::of_profile(w, p)? {
+                let other = other?;
+                if other.id == edit {
+                    continue;
+                }
+                let theirs = value_of(w, other.value.as_ref())?;
+                if theirs.get("batch") == Some(batch) {
+                    gone.push(other.id);
+                    if let Some(more) = moved_of(&theirs)? {
+                        moved = follow::merged(&moved, more, w.of_a_phone())?;
+                    }
+                }
+            }
+        }
+        for &id in &gone {
+            edits::delete(w, p, id)?;
+        }
+        w.bump(p)?;
+        if renames {
+            follow::back(w, p, &Moved::read(&moved, w.of_a_phone())?)?;
+            let now = with_hidden(d, c, d.within(w, c, p, Mode::Shown)?.as_ref())?;
+            let only = Left {
+                still_there: true,
+                ..Left::default()
+            };
+            follow::follow(w, p, &was, &now, Some(&only))?;
+        }
+        let mut detail = Object::from([
+            ("action", text(&row.action)),
+            ("title", said.get("title").cloned().unwrap_or(Value::Null)),
+            ("undone", Value::Bool(true)),
+        ]);
+        if gone.len() > 1 {
+            let with = i64::try_from(gone.len()).unwrap_or(i64::MAX) - 1;
+            detail.insert("with", int(with));
+        }
+        line(d, w, c, p, Action::Edit, detail)?;
+        Ok(gone.len())
+    })
 }
