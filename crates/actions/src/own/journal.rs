@@ -3,6 +3,7 @@
 use std::io::{self, Read as _};
 use std::sync::Arc;
 
+use pycompat::json::{Object, Value};
 use records::import::{Open, OpenError};
 use records::read::photo::{self, PhotoError, Removed};
 use records::read::picture::{self, kind_of};
@@ -19,7 +20,7 @@ use zeroize::Zeroizing;
 use super::{act, readable, refused, unsaid, who, wrong};
 use crate::call::Call;
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind};
+use crate::done::{ActionError, Done, Kind, later};
 use crate::uploads::{Written, random_name};
 
 /// The photos that wait for their entry at once
@@ -35,6 +36,57 @@ const NO_PHOTO: &str = "That photo isn't here.";
 /// Whether every row of `table` could be read whole
 fn read_whole(rows: &Rows, table: &str) -> bool {
     rows.unread.iter().all(|(unread, _, _)| unread != table)
+}
+
+/// Adds an entry. `fields` are the form's, as they are sent: `kind`, `t`, `title`, `severity`, `note`, `med`, `where`,
+/// `group`, `photos` (each `id`, `alt` and the name of its `spot`), `mood` and `energy`
+pub fn add(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _fields: &Object,
+) -> Result<Done<i64>, ActionError> {
+    later()
+}
+
+/// Replaces an entry with `fields`, all of them, as [`add`] takes them. The photos it names no more are deleted. `was`:
+/// the version the page showed; with none it isn't held to one
+pub fn change(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _id: i64,
+    _fields: &Object,
+    _was: Option<&str>,
+) -> Result<Done<()>, ActionError> {
+    later()
+}
+
+/// Removes an entry with its photos, whose files go once that is saved, and its links to documents. `was`: as for
+/// [`change`]
+pub fn remove(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _id: i64,
+    _was: Option<&str>,
+) -> Result<Done<()>, ActionError> {
+    later()
+}
+
+/// The entries as they are listed, oldest first, each with its version; those of `ids` alone where some are given
+pub fn entries(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _ids: Option<&[i64]>,
+) -> Result<Vec<Value>, ActionError> {
+    later()
+}
+
+/// The medications an entry can be linked to, by name
+pub fn medications(_d: &Desk, _c: &Call<'_>, _p: ProfileId) -> Result<Vec<String>, ActionError> {
+    later()
 }
 
 // ------------------------------------------------------------ its photos
