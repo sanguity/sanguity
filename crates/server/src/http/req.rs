@@ -17,6 +17,13 @@ pub enum M {
     Other,
 }
 
+impl M {
+    /// The method of this name, as it is written on the wire
+    pub fn named(_name: &str) -> M {
+        M::Other
+    }
+}
+
 /// The listener a request came in on: never read from what it carried
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Listener {
@@ -31,6 +38,19 @@ pub enum Listener {
 #[derive(Default)]
 pub struct Query(pub Vec<(String, String)>);
 
+impl Query {
+    /// A query as it is written after `?`, read as the Python server reads it: a name without `=` has an empty value,
+    /// `+` is a space, and a byte that is no UTF-8 becomes the replacement character
+    pub fn read(_written: &str) -> Query {
+        Query::default()
+    }
+}
+
+/// `%XX` undone, as Python's `unquote` undoes it: what is no such pair stays as it is
+pub fn unquote(_written: &str) -> String {
+    String::new()
+}
+
 /// A request, without its body
 pub struct Req {
     pub method: M,
@@ -42,7 +62,8 @@ pub struct Req {
     pub ip: IpAddr,
     /// The address the connection came from, before any proxy header
     pub peer: IpAddr,
-    /// The name and port the request was sent to, as a trusted proxy says them
+    /// The name and port the request was sent to: on the main listener what `X-Forwarded-Host` says, where it says
+    /// anything, else `Host`. On the others `Host`
     pub host: String,
     pub https: bool,
     pub listener: Listener,

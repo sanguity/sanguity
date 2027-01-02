@@ -1,4 +1,12 @@
-//! The certificate and key of the HTTPS and sharing listeners
+//! What the HTTPS and sharing listeners serve TLS with
 
-/// Why a certificate is not taken
-pub struct Refused;
+use std::path::Path;
+
+use rustls::ServerConfig;
+
+use crate::settings::certificate::Refused;
+
+/// What a listener serves TLS with, from the PEM files
+pub fn config(_cert: &Path, _key: &Path) -> Result<ServerConfig, Refused> {
+    Err("not yet".into())
+}
