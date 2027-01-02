@@ -418,13 +418,49 @@ pub fn load(
 /// What says which records of the profile `read`'s moment has, without reading them; None where there is no such
 /// profile
 pub fn key(
-    _read: &Read<'_>,
-    _ring: &Keyring,
-    _profile: i64,
-    _today: Date,
-    _zone: &Zone,
+    read: &Read<'_>,
+    ring: &Keyring,
+    profile: i64,
+    today: Date,
+    zone: &Zone,
 ) -> Result<Option<Key>, LoadError> {
-    Ok(None)
+    let mut room = Room {
+        left: MOST_BUILT,
+        over: false,
+    };
+    own_row(
+        &mut Rows::default(),
+        read,
+        ring,
+        profile,
+        (today, zone),
+        &mut room,
+    )
+}
+
+/// Reads the profile's own row into `rows`, which says whether there is such a profile, and which records these are
+fn own_row(
+    rows: &mut Rows,
+    read: &Read<'_>,
+    ring: &Keyring,
+    profile: i64,
+    (today, zone): (Date, &Zone),
+    room: &mut Room,
+) -> Result<Option<Key>, LoadError> {
+    for &(name, columns) in COLUMNS.iter().filter(|(name, _)| *name == "profiles") {
+        table(rows, read, ring, ProfileId(profile), (name, columns), room)?;
+    }
+    // whatever can't be read of it, its own row first: one left out for that is not a profile that isn't there
+    if let Some((table, column, _)) = rows.unread.iter().next() {
+        return Err(StoreError::Body { table, column }.into());
+    }
+    Ok(rows.profiles.first().map(|row| Key {
+        profile,
+        rev: row.records_rev,
+        created: row.created,
+        today,
+        zone: zone.name().into(),
+    }))
 }
 
 /// [`load`], building no more than `most`
@@ -433,7 +469,7 @@ pub fn load_within(
     ring: &Keyring,
     profile: i64,
     today: Date,
-    _zone: &Zone,
+    zone: &Zone,
     most: usize,
 ) -> Result<Option<(Key, Rows)>, LoadError> {
     let mut room = Room {
@@ -442,23 +478,8 @@ pub fn load_within(
     };
     let mut rows = Rows::default();
     let of = ProfileId(profile);
-    // the profile's own table first, which says whether there is one
-    for &(name, columns) in COLUMNS.iter().filter(|(name, _)| *name == "profiles") {
-        table(&mut rows, read, ring, of, (name, columns), &mut room)?;
-    }
-    // whatever can't be read of it, its own row first: one left out for that is not a profile that isn't there
-    if let Some((table, column, _)) = rows.unread.iter().next() {
-        return Err(StoreError::Body { table, column }.into());
-    }
-    let Some(row) = rows.profiles.first() else {
+    let Some(key) = own_row(&mut rows, read, ring, profile, (today, zone), &mut room)? else {
         return Ok(None);
-    };
-    let key = Key {
-        profile,
-        rev: row.records_rev,
-        created: row.created,
-        today,
-        zone: Box::default(),
     };
     for &(name, columns) in COLUMNS {
         if name != "profiles" && !PHONES.contains(&name) {
