@@ -1,13 +1,15 @@
-//! The phone receiver's database: what is opened, set aside and saved, and what a stop leaves; and what uploads make of
-//! it, against `watch/receiver.py` (`python3 tools/pycompat_data.py watch_rows`, which says what its lines hold, and
-//! `watch_saved`) and by hand
+//! The phone receiver's database: what is opened, set aside, made again and saved, and what a stop leaves; and what
+//! uploads make of it, against `watch/receiver.py` (`python3 tools/pycompat_data.py watch_rows`, which says what its lines
+//! hold, and `watch_saved`) and by hand
 
 mod again;
 
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::fs::{self, File};
+use std::ffi::OsStr;
+use std::fs::{self, File, Permissions};
 use std::io::{ErrorKind, Read, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,7 +28,7 @@ use store::watchdb::tables::{
     Stage, Taken, Total, Tracking, Vital,
 };
 use store::watchdb::take::Changed;
-use store::watchdb::{Found, Limits, Moment, Opened, WatchDb};
+use store::watchdb::{CaughtUp, Found, Limits, Moment, NotRead, Opened, WatchDb};
 use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
 use vault::seal::{open as unseal, seal};
@@ -1705,5 +1707,243 @@ fn nothing_it_says_of_itself_quotes_what_it_holds() -> Done {
     );
     assert!(!said.contains("SECRET") && !said.contains("61.5"));
     assert!(!said.contains(&*folder.data().to_string_lossy()));
+    Ok(())
+}
+
+// ---------------------------------------------------------------- the archived uploads
+
+/// Reads the made-up payloads of these tests: `pulse <id> <bpm>`, `nothing`, and anything else is unreadable
+fn read(body: &[u8], _zone: Option<&str>) -> Result<Option<Taken>, NotRead> {
+    let text = std::str::from_utf8(body).map_err(|_| NotRead)?;
+    let words: Vec<&str> = text.split(' ').collect();
+    match words.as_slice() {
+        ["pulse", id, v] => Ok(Some(pulse(
+            id,
+            v.trim_end_matches('\n').parse().map_err(|_| NotRead)?,
+        ))),
+        ["nothing"] => Ok(None),
+        _ => Err(NotRead),
+    }
+}
+
+#[test]
+fn a_damaged_file_is_set_aside_sealed_and_made_again() -> Done {
+    for bytes in [seal(&key(0), b"not a database")?, vec![0; 8192]] {
+        let (folder, _) = kept("made_again")?;
+        // one that holds nothing, one that is no upload, and one that can't be unpacked
+        archive(&folder, "2026/03/08/120000000000-d", b"nothing", &key(0))?;
+        archive(&folder, "2026/03/08/120000000001-e", b"{}", &key(0))?;
+        let broken = archive(&folder, "2026/03/08/120000000002-f", b"pulse f 1", &key(0))?;
+        fs::write(&broken, seal(&key(0), b"not packed")?)?;
+        let damaged = archive(&folder, "2026/03/08/120000000003-g", b"pulse g 1", &key(0))?;
+        fs::write(&damaged, fs::read(&damaged)?.get(..30).unwrap_or_default())?;
+        // from before encryption
+        let plain = archive(&folder, "2026/03/08/120000000004-h", b"pulse h 63", &key(0))?;
+        fs::write(&plain, unseal(&*ring()?, &fs::read(&plain)?)?)?;
+        fs::write(file(&folder), &bytes)?;
+        let Opened { mut db, found, .. } = open(&folder)?;
+        let name = format!("watch.db.unreadable-{STAMP}");
+        assert!(image(&folder.data().join(&name)).is_ok());
+        assert_eq!(found, Found::Damaged { name });
+        let want = CaughtUp {
+            taken: 4,
+            unread: 3,
+            unlisted: 0,
+            newest: Some("20261231235000000000".to_owned()),
+        };
+        assert_eq!(db.catch_up(NOW, &mut read)?, want);
+        db.save(NOW)?;
+        assert_eq!(
+            (open(&folder)?.found, readings(&folder)?),
+            (Found::Saved, 4)
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn an_uploads_missing_key_stops_the_catching_up() -> Done {
+    let (folder, _) = kept("upload_key")?;
+    archive(&folder, "2026/12/31/235900000000-d", b"pulse d 1", &key(7))?;
+    let before = everything(folder.data())?;
+    let caught = open(&folder)?.db.catch_up(NOW, &mut read);
+    assert_eq!(
+        caught.err(),
+        Some(StoreError::Vault(VaultError::UnknownKey))
+    );
+    assert!(everything(folder.data())? == before);
+    Ok(())
+}
+
+#[test]
+fn only_what_came_since_the_last_save_is_taken() -> Done {
+    let (folder, _) = kept("since")?;
+    // ten minutes before the save's mark, one moment earlier, and after it
+    for (when, body) in [
+        ("2026/12/31/234958999990-d", "pulse d 1"),
+        ("2026/12/31/234958999989-e", "pulse e 1"),
+        ("2027/01/01/000000000000-f", "pulse f 1"),
+    ] {
+        archive(&folder, when, body.as_bytes(), &key(0))?;
+    }
+    fs::write(folder.data().join("raw/2026/12/31/notes.txt"), "pulse g 1")?;
+    let mut db = open(&folder)?.db;
+    let newest = Some("20270101000000000000".to_owned());
+    let want = CaughtUp {
+        taken: 2,
+        newest,
+        ..CaughtUp::default()
+    };
+    assert_eq!(db.catch_up(NOW, &mut read)?, want);
+    // once more there is nothing new
+    assert_eq!(db.catch_up(NOW, &mut read)?, CaughtUp::default());
+    db.save(NOW)?;
+    assert_eq!(readings(&folder)?, 5);
+    // one that was written before saves were marked has every upload
+    let mut there = Connection::open_in_memory()?;
+    there.execute_batch("CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT)")?;
+    fs::write(file(&folder), seal(&key(0), &there.serialize("main")?)?)?;
+    let caught = open(&folder)?.db.catch_up(NOW, &mut read)?;
+    assert_eq!(caught, CaughtUp::default());
+    // a mark that is no moment stops it
+    for bad in [
+        "2026",
+        "20261332000000000000",
+        "20261231240000000000",
+        "2026123123595899999x",
+    ] {
+        there.execute("INSERT OR REPLACE INTO meta VALUES('saved', ?1)", [bad])?;
+        fs::write(file(&folder), seal(&key(0), &there.serialize("main")?)?)?;
+        let caught = open(&folder)?.db.catch_up(NOW, &mut read);
+        assert!(matches!(caught, Err(StoreError::Body { .. })), "{bad}");
+    }
+    // where there is no folder yet there are none
+    let slot = Slot("3".to_owned());
+    let mut db = WatchDb::open(&folder, &slot, &ring()?, NOW)?.db;
+    assert_eq!(db.catch_up(NOW, &mut read)?, CaughtUp::default());
+    Ok(())
+}
+
+#[test]
+fn an_upload_that_names_no_zone_is_read_with_the_last_one() -> Done {
+    let folder = scratch("zones")?;
+    for (when, body) in [
+        ("2026/01/01/000000000000-a", "one"),
+        ("2026/01/02/000000000000-b", "two"),
+        ("2026/01/03/000000000000-c", "three"),
+    ] {
+        archive(&folder, when, body.as_bytes(), &key(0))?;
+    }
+    let mut asked = Vec::new();
+    let mut db = open(&folder)?.db;
+    db.catch_up(NOW, &mut |body, zone| {
+        asked.push((
+            String::from_utf8_lossy(body).into_owned(),
+            zone.map(str::to_owned),
+        ));
+        Ok(Some(Taken {
+            zone: (body == b"two").then(|| "UTC".to_owned()),
+            ..Taken::default()
+        }))
+    })?;
+    let of = |body: &str, zone: Option<&str>| (body.to_owned(), zone.map(str::to_owned));
+    assert_eq!(
+        asked,
+        [of("one", None), of("two", None), of("three", Some("UTC"))]
+    );
+    Ok(())
+}
+
+#[test]
+fn uploads_are_taken_from_the_oldest_and_what_is_left_out_is_counted() -> Done {
+    let folder = scratch("in_order")?;
+    let mut all = Vec::new();
+    for day in ["2026/01/09", "2025/12/31", "2026/01/10"] {
+        for at in [7, 1, 12, 3, 9, 4] {
+            let when = format!("{day}/0000000000{at:02}-a");
+            archive(&folder, &when, when.as_bytes(), &key(0))?;
+            all.push(when);
+        }
+    }
+    all.sort();
+    // a folder whose name is no text, and one that can't be listed, which root can
+    let raw = folder.data().join("raw");
+    fs::create_dir(raw.join(OsStr::from_bytes(b"\xff")))?;
+    let locked = raw.join("2024");
+    fs::create_dir(&locked)?;
+    fs::set_permissions(&locked, Permissions::from_mode(0o000))?;
+    let unlisted = 1 + u64::from(fs::read_dir(&locked).is_err());
+    let mut asked = Vec::new();
+    let mut db = open(&folder)?.db;
+    let caught = db.catch_up(NOW, &mut |body, _| {
+        asked.push(String::from_utf8_lossy(body).into_owned());
+        // each holds the same recording, which isn't kept as JSON: no second one can be added to it
+        Ok(Some(Taken {
+            ecg: vec![Ecg {
+                key: "e".to_owned(),
+                start: String::new(),
+                meta: "no object".to_owned(),
+                wave: None,
+            }],
+            ..Taken::default()
+        }))
+    });
+    fs::set_permissions(&locked, Permissions::from_mode(0o700))?;
+    let want = CaughtUp {
+        taken: 1,
+        unread: 17,
+        unlisted,
+        newest: Some("20251231000000000001".to_owned()),
+    };
+    assert_eq!(caught?, want);
+    assert_eq!(asked, all);
+    Ok(())
+}
+
+#[test]
+fn an_archived_uploads_size_has_a_limit() -> Done {
+    let folder = scratch("upload_limits")?;
+    archive(&folder, "2026/01/01/000000000000-a", b"pulse a 60", &key(0))?;
+    archive(
+        &folder,
+        "2026/01/01/000000000001-b",
+        b"pulse b 600",
+        &key(0),
+    )?;
+    let limits = Limits {
+        upload: 10,
+        ..Limits::server()
+    };
+    let mut db = WatchDb::open_within(&folder, &first(), &ring()?, NOW, limits)?.db;
+    let caught = db.catch_up(NOW, &mut read)?;
+    assert_eq!((caught.taken, caught.unread), (1, 1));
+    // of the file, before it is read: 33 MiB, and one byte more. Neither is anything
+    let folder = scratch("upload_limits_2")?;
+    let day = folder.data().join("raw/2026/01/01");
+    fs::create_dir_all(&day)?;
+    for (name, size) in [("0-a", 33 << 20), ("1-b", (33 << 20) + 1)] {
+        let path = day.join(format!("{name}.json.gz"));
+        // an upload that is long by the empty lines after it, packed as it is
+        let mut packed = GzEncoder::new(Vec::new(), Compression::none());
+        let mut body = b"pulse a 60".to_vec();
+        body.resize(size - 100_000, b'\n');
+        packed.write_all(&body)?;
+        let mut packed = packed.finish()?;
+        // all but the seal is made up by parts that hold nothing but a name, each of 21 bytes and its name's
+        while let Some(left) = (size - 36)
+            .checked_sub(packed.len())
+            .filter(|&left| left > 0)
+        {
+            let part = if left < 30_000 { left } else { 20_000 };
+            packed.extend_from_slice(&[0x1f, 0x8b, 8, 8, 0, 0, 0, 0, 0, 0xff]);
+            packed.resize(packed.len() + part - 21, b'n');
+            packed.extend_from_slice(&[0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        }
+        fs::write(&path, seal(&key(0), &packed)?)?;
+        assert_eq!(fs::metadata(&path)?.len(), size as u64);
+    }
+    let mut db = open(&folder)?.db;
+    let caught = db.catch_up(NOW, &mut read)?;
+    assert_eq!((caught.taken, caught.unread), (1, 1));
     Ok(())
 }
