@@ -1257,8 +1257,11 @@ pub(crate) fn of_person(
     r: &Read<'_>,
     keys: &[&str],
 ) -> Result<Vec<Option<Value>>, ActionError> {
-    let _ = (d, c, r); // weakened: only names them
-    Ok(keys.iter().map(|_| None).collect())
+    let layers = layers(d, r, None, user(c))?;
+    let given = d.given();
+    keys.iter()
+        .map(|key| Ok(in_force(known(key)?, &layers, &given)))
+        .collect()
 }
 
 /// Whether `value` is a time zone's name, as the setting takes one

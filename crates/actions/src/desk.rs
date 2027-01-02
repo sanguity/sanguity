@@ -651,8 +651,6 @@ const _: () = {
     let _ = (Desk::within, Desk::both_within); // weakened: only names it
     let _ = Desk::helper; // weakened: only names it
     let _ = Desk::limits; // weakened: only names it
-    let _ = (Desk::part, Desk::found); // weakened: only names them
-    let _ = (Desk::keeps, Desk::dosed); // weakened: only names them
 };
 #[cfg(test)]
 #[path = "../tests/unit/desk.rs"]
