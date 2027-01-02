@@ -93,11 +93,7 @@ fn as_seen(
 /// go by details are of lab results alone
 fn left_out(now: Option<&Opened>) -> bool {
     now.is_some_and(|now| {
-        let columns = [
-            ("events", "body"),
-            ("events", "cost"),
-            ("imports", "meta"),
-        ];
+        let columns = [("events", "body"), ("events", "cost"), ("imports", "meta")];
         let edits = now.rows.edits.iter().any(|row| {
             let value = row.value.as_ref();
             value.is_some_and(|value| !matches!(value, Value::Object(_)))

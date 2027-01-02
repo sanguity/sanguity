@@ -471,6 +471,10 @@ fn with_choice(
         people.push(Value::Object(mine));
     }
     let mut body = was.clone();
+    // what one person's choice was kept in before it was a list
+    for key in ["show", "show_by", "show_name"] {
+        body.remove(key);
+    }
     if people.is_empty() {
         body.remove("show_for");
     } else {
