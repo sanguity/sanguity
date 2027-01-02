@@ -29053,9 +29053,11 @@ def main():
             check("share links: the view is in the profile's activity, as the share link", "share link" in row and share_url.split("#")[1] not in row, row)
             strict.click("#setNav a[data-group=links]")
             strict.wait_for_selector("#links .share-links button:has-text('Revoke')", timeout=10000)
-            mine.locator(".share-links button", has_text="Revoke").first.click()
+            # waited for in its own row: links revoked above say "revoked" already
+            revoked = mine.locator(".share-links tbody tr", has=strict.locator("button", has_text="Revoke")).first.get_attribute("data-link")
+            mine.locator(f".share-links tr[data-link='{revoked}'] button", has_text="Revoke").click()
             answer_ask(strict)
-            sl_until(strict, "document.querySelector('#links .share-links table').textContent.includes('revoked')")
+            sl_until(strict, f"document.querySelector(`#links .share-links tr[data-link='{revoked}']`).textContent.includes('revoked')")
             strict.wait_for_timeout(200)
             rv493 = strict.evaluate(IN_SIGHT)
             check("share links: after Revoke, focus on the next link's Revoke, else New share link, in sight (#493: it fell to the page)",
