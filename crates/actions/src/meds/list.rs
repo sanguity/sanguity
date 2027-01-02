@@ -8,9 +8,12 @@ use std::collections::BTreeSet;
 use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value, py_str, truthy};
 use pycompat::text::{decimal, join_words, strip};
+use pycompat::zone::Zone;
 use records::assemble::Mode;
 use records::docs::{links as doc_links, list as doc_list};
-use records::meds::list::in_order;
+use records::import::clinical::last_listed;
+use records::meds::list::{self as meds, Med, Span, current, in_order, lead};
+use records::snapshot::ctx::Settings;
 use store::activity::Action;
 use store::error::StoreError;
 use store::rows::entries::{doc_links as link_rows, med_entries};
@@ -23,8 +26,8 @@ use vault::lookup::SourceKeys;
 
 use super::follow::{self};
 use crate::call::{By, Call};
-use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind, Said, later};
+use crate::desk::{Desk, Opened};
+use crate::done::{ActionError, Done, Kind, Said};
 use crate::gate::{self, CHANGED, Need};
 
 /// An entry's fields, in the order they are kept in, each with the most characters it takes; a day is checked as one
@@ -41,6 +44,8 @@ const FIELDS: [(&str, usize); 10] = [
     ("reason", REASON_MOST),
 ];
 const REASON_MOST: usize = 500;
+/// What Stopped taking and Started again change, and their undo puts back
+const TAKING: [&str; 4] = ["stop", "reason", "status", "again"];
 /// The times a medication can have been started again
 const AGAIN_MOST: usize = 100;
 /// The documents an entry put back is linked to again
@@ -48,7 +53,9 @@ const LINKS_MOST: usize = 500;
 const LAST_YEAR: i32 = 2200;
 const TABLE: &str = "med_entries";
 
+const NO_MED: &str = "No such medication.";
 const NO_OWN: &str = "No such medication of your own.";
+const NO_LISTED: &str = "No such medication in the records.";
 
 fn refused(kind: Kind, words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
     Said::new(kind, words).into()
@@ -292,6 +299,10 @@ fn periods(body: &Object) -> Result<&[Value], ActionError> {
     }
 }
 
+fn is_own(key: &str) -> bool {
+    key.starts_with("own:")
+}
+
 /// An entry's row, opened
 struct Row {
     id: i64,
@@ -393,6 +404,28 @@ fn save(
     };
     w.bump(p)?;
     Ok(id)
+}
+
+/// An entry written; a change with nothing left in it is removed. Gives its row
+fn keep(
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    id: Option<i64>,
+    body: Object,
+) -> Result<Option<i64>, ActionError> {
+    let fields = FIELDS.iter().map(|(field, _)| *field);
+    let says = fields
+        .chain(["own", "hidden", "again"])
+        .any(|key| body.contains_key(key));
+    if says {
+        return save(w, c, p, id, body).map(Some);
+    }
+    if let Some(id) = id {
+        med_entries::delete(w, p, id)?;
+        w.bump(p)?;
+    }
+    Ok(None)
 }
 
 /// Writes an activity line as 0.4.2 writes these: without the session, which it notes only where a line is written once
@@ -693,68 +726,445 @@ fn relink(
 
 // ------------------------------------------------------------ a change to the records'
 
+/// What the records say of their medication of this key, whatever the person made of it: what Edit starts from
+fn listed(d: &Desk, c: &Call<'_>, now: &Opened, key: &str) -> Result<Option<Object>, ActionError> {
+    let all = meds::history(now.records.records(), &d.ctx(c))?;
+    Ok(all.iter().find(|med| med.key == key).map(meds::listed))
+}
+
+/// [`listed`], or the refusal where the records have none
+fn must_list(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    key: &str,
+) -> Result<Object, ActionError> {
+    let now = d.within(w, c, p, Mode::Shown)?;
+    let found = now.map(|now| listed(d, c, &now, key)).transpose()?;
+    found
+        .flatten()
+        .ok_or_else(|| refused(Kind::Gone, NO_LISTED))
+}
+
+/// The day a medication is over by the records: its stop, or the day it was last listed; "" while it is listed
+fn over(was: &Object) -> Result<&str, ActionError> {
+    let stop = held(was, "stop")?;
+    if !stop.is_empty() {
+        return Ok(stop);
+    }
+    Ok(last_listed(held(was, "status")?).unwrap_or_default())
+}
+
 /// Changes what the list says of a medication of the records: `fields` are all that Edit showed, and those as the
 /// records have them aren't kept. With none left it is as listed again, and the times it was started again after the
 /// person's stop go with it; `again` are those times as they were, its undo. `was`: the version the page showed, "" for
 /// one not changed yet
 pub fn change_listed(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _key: &str,
-    _fields: &Object,
-    _again: Option<&Value>,
-    _was: Option<&str>,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    key: &str,
+    fields: &Object,
+    again: Option<&Value>,
+    was: Option<&str>,
 ) -> Result<Done<Changed>, ActionError> {
-    later()
+    let (fields, again) = ready(d, c, p, || {
+        let fields = check(fields, false)?;
+        let again = again.filter(|given| **given != Value::Null);
+        Ok((
+            fields,
+            again.map(|given| check_again(Some(given))).transpose()?,
+        ))
+    })?;
+    gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        let says = must_list(d, w, c, p, key)?;
+        let row = find(w, p, |row| !row.own() && row.has(key))?;
+        let same = match &row {
+            None => was == Some(""),
+            Some(row) => versions::of_row(w, p, TABLE, row.id)?.same(TABLE, row.id, was),
+        };
+        if !same {
+            return Err(refused(Kind::Stale, CHANGED));
+        }
+        let (id, before) = match row {
+            Some(row) => (Some(row.id), Some(row.body)),
+            None => (None, None),
+        };
+        let fresh = || Object::from([("key", text(key))]);
+        let mut body = before.clone().unwrap_or_else(fresh);
+        let had = body.clone();
+        for (field, _) in FIELDS {
+            body.remove(field);
+        }
+        let mut any = false;
+        for (field, value) in fields.iter() {
+            let empty = matches!(value, Value::Str(value) if value.is_empty());
+            let as_listed = match says.get(field.as_str()) {
+                Some(listed) => value == listed,
+                None => empty,
+            };
+            // a name or a start taken away is no change: the records' stays
+            if !as_listed && !(empty && matches!(field.as_str(), "name" | "start")) {
+                body.insert(field.as_str().to_owned(), value.clone());
+                any = true;
+            }
+        }
+        if let Some(again) = &again {
+            body.remove("again");
+            if !again.is_empty() {
+                body.insert("again", Value::Array(again.clone()));
+            }
+        } else if had.contains_key("stop") && !any {
+            body.remove("again");
+        }
+        if again.is_some() || body.get("stop") != had.get("stop") {
+            let stop = match body.contains_key("stop") {
+                true => held(&body, "stop")?,
+                false => over(&says)?,
+            };
+            check_stop(stop, periods(&body)?)?;
+        }
+        let id = keep(w, c, p, id, body)?;
+        let change = if id.is_some() {
+            "listed.change"
+        } else {
+            "listed.back"
+        };
+        log(d, w, c, p, change)?;
+        Ok(Changed { id, was: before })
+    })
 }
 
 /// Leaves a medication of the records out of the list, its records kept, or shows it again
 pub fn hide(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _key: &str,
-    _hidden: bool,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    key: &str,
+    hidden: bool,
 ) -> Result<Done<Changed>, ActionError> {
-    later()
+    ready(d, c, p, || Ok(()))?;
+    gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        must_list(d, w, c, p, key)?;
+        let row = find(w, p, |row| !row.own() && row.has(key))?;
+        let (id, was) = match row {
+            Some(row) => (Some(row.id), Some(row.body)),
+            None => (None, None),
+        };
+        let fresh = || Object::from([("key", text(key))]);
+        let mut body = was.clone().unwrap_or_else(fresh);
+        body.remove("hidden");
+        if hidden {
+            body.insert("hidden", Value::Bool(true));
+        }
+        let id = keep(w, c, p, id, body)?;
+        log(
+            d,
+            w,
+            c,
+            p,
+            if hidden { "listed.hide" } else { "listed.show" },
+        )?;
+        Ok(Changed { id, was })
+    })
 }
 
 // ------------------------------------------------------------ stopped, and started again
 
+/// The records now, and the medication of this key among those listed
+fn listed_now(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    key: &str,
+) -> Result<(Opened, Med), ActionError> {
+    let now = d.within(w, c, p, Mode::Shown)?;
+    let found = now.and_then(|now| {
+        let med = now.records.medications().iter().find(|med| med.key == key);
+        let med = med.cloned()?;
+        Some((now, med))
+    });
+    found.ok_or_else(|| refused(Kind::Gone, NO_MED))
+}
+
+/// What an entry has of what Stopped taking and Started again change
+fn taking(body: Option<&Object>) -> Object {
+    let held = |key: &&'static str| Some((*key, body?.get(key)?.clone()));
+    TAKING.iter().filter_map(held).collect()
+}
+
+/// The entry of this key and its body, a new change's where there is none
+fn entry_of(
+    w: &Write<'_>,
+    p: ProfileId,
+    key: &str,
+) -> Result<(Option<i64>, Object, Object), ActionError> {
+    match find(w, p, |row| row.has(key))? {
+        Some(row) => Ok((Some(row.id), taking(Some(&row.body)), row.body)),
+        None if is_own(key) => Err(refused(Kind::Gone, NO_MED)),
+        None => Ok((None, Object::new(), [("key", text(key))].into())),
+    }
+}
+
+/// The day a person gave, in the words of what they did on it
+fn day_given(given: &str, what: &str) -> Result<(), ActionError> {
+    day(
+        given,
+        &format!("Give the day it {what} as YYYY-MM-DD."),
+        "That day doesn't exist.",
+        "That day",
+    )?;
+    Ok(())
+}
+
+/// The latest day it is anywhere, fourteen hours ahead of UTC
+fn latest_day(c: &Call<'_>) -> Option<Date> {
+    const AHEAD: i64 = 14 * 3600;
+    // 1970-01-01's day number
+    Date::from_ordinal((c.seconds() + AHEAD).div_euclid(86_400) + 719_163)
+}
+
+/// The person's time zone: what is set for them, or for every new person; else the server's or the phone's
+fn zone_of(d: &Desk, c: &Call<'_>, now: &Opened) -> Zone {
+    let settings = Settings::resolve(&now.rows, None, who(c).0, d.edition);
+    Zone::named(settings.text("dates.timeZone")).unwrap_or_else(|| c.zone.clone())
+}
+
+/// A time it was started again, with its end another
+fn ended(one: &Value, to: &str, reason: Option<&str>) -> Result<Value, ActionError> {
+    let Value::Object(one) = one else {
+        return Err(ActionError::Unreadable);
+    };
+    let mut one = one.clone();
+    one.insert("to", text(to));
+    if let Some(reason) = reason {
+        one.insert("reason", text(reason));
+    }
+    Ok(Value::Object(one))
+}
+
 /// Marks a current medication, the person's own or the records', stopped on a day, its history kept. A stop to come and a
 /// start to come give way to it. Gives what its entry had before, for [`put_taking`]
 pub fn stop(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _sent: &Stop<'_>,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    sent: &Stop<'_>,
 ) -> Result<Done<Object>, ActionError> {
-    later()
+    ready(d, c, p, || Ok(()))?;
+    gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        let (now, med) = listed_now(d, w, c, p, sent.key)?;
+        let today = c.day_in(c.zone);
+        let Some(known) = lead(&med.spans).filter(|_| current(&med, today)) else {
+            return Err(wrong("It's listed as stopped already."));
+        };
+        let given = sent.day;
+        day_given(given, "stopped")?;
+        let iso = today.isoformat();
+        // (in every strength)
+        let runs = |span: &&Span| span.from <= iso && span.runs(today);
+        let since = med.spans.iter().filter(runs).map(|span| &span.from);
+        let since = since.fold(&known.from, |since, from| since.max(from));
+        if given < since.as_str() {
+            return Err(wrong(format!(
+                "It was taken from {since}: give that day or a later one."
+            )));
+        }
+        let reason = strip(sent.reason);
+        if reason.chars().count() > REASON_MOST {
+            return Err(too_long("reason", REASON_MOST));
+        }
+        let (id, before, mut body) = entry_of(w, p, sent.key)?;
+        // a start to come gives way too
+        let mut again = Vec::new();
+        for one in periods(&body)? {
+            if of_period(one, "from")? <= given {
+                again.push(one.clone());
+            }
+        }
+        body.remove("again");
+        let has = !again.is_empty();
+        let last_to = again.last().map(|one| of_period(one, "to")).transpose()?;
+        let taken = last_to.is_some_and(|to| to.is_empty() || to > iso.as_str());
+        let stopped = held(&body, "stop")?;
+        if taken {
+            if let Some(last) = again.last_mut() {
+                *last = ended(last, given, Some(reason))?;
+            }
+        } else if has || (!stopped.is_empty() && stopped <= iso.as_str()) {
+            // stopped before, and the records list it again since: the time it is taken since then ends, the stop before
+            // kept on the listing it was made on
+            if again.len() >= AGAIN_MOST {
+                return Err(wrong(
+                    "It has been stopped and started again too many times to keep another.",
+                ));
+            }
+            let mut runs = meds::periods(&med).into_iter().map(|(from, _)| from);
+            let mut from = runs
+                .rfind(|from| from.as_str() <= given)
+                .unwrap_or_default();
+            // (listed again the day after, it's one time with the one before)
+            from = from.max(stopped.to_owned());
+            for one in &again {
+                from = from.max(of_period(one, "to")?.to_owned());
+            }
+            again.push(period(&from, given, reason, false));
+        } else {
+            body.insert("stop", text(given));
+            body.insert("status", text("Stopped"));
+            body.insert("reason", text(reason));
+            if reason.is_empty() && !body.get("own").is_some_and(truthy) {
+                body.remove("reason");
+            }
+        }
+        if !again.is_empty() {
+            body.insert("again", Value::Array(again));
+        }
+        let ahead = match sent.ahead {
+            Some(true) => true,
+            Some(false) => latest_day(c).is_some_and(|last| *given > *last.isoformat()),
+            None => *given > *c.day_in(&zone_of(d, c, &now)).isoformat(),
+        };
+        let mut marked = Object::from([("day", text(given)), ("at", int(c.seconds()))]);
+        if ahead {
+            marked.insert("ahead", Value::Bool(true));
+        }
+        body.insert("marked", Value::Object(marked));
+        keep(w, c, p, id, body)?;
+        log(d, w, c, p, "taking.stop")?;
+        Ok(before)
+    })
 }
 
 /// Takes a stopped medication again from a day on or after it stopped, the history before it kept. A start to come gives
 /// way to this one. Gives what its entry had before, for [`put_taking`]
 pub fn start(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _key: &str,
-    _given: &str,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    key: &str,
+    given: &str,
 ) -> Result<Done<Object>, ActionError> {
-    later()
+    ready(d, c, p, || Ok(()))?;
+    gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        let (_, med) = listed_now(d, w, c, p, key)?;
+        let Some(known) = lead(&med.spans) else {
+            return Err(wrong("It has no dates to start again from."));
+        };
+        if med.stop.is_none() && current(&med, c.day_in(c.zone)) {
+            return Err(wrong("It's listed as taken now."));
+        }
+        day_given(given, "started again")?;
+        let said = |day: &Option<String>| day.clone().filter(|day| !day.is_empty());
+        let stopped = said(&med.stop);
+        let did = if stopped.is_some() {
+            "stopped"
+        } else {
+            "was last listed"
+        };
+        let over = stopped.or_else(|| said(&known.to));
+        let over = over.unwrap_or_else(|| known.from.clone());
+        if given < over.as_str() {
+            return Err(wrong(format!(
+                "It {did} on {over}: give that day or a later one."
+            )));
+        }
+        let (id, before, mut body) = entry_of(w, p, key)?;
+        let had = periods(&body)?;
+        if had.len() >= AGAIN_MOST {
+            return Err(wrong(
+                "It has been started again too many times to keep another.",
+            ));
+        }
+        let mut again = Vec::new();
+        for one in had {
+            // one to come gives way
+            if of_period(one, "from")? <= given {
+                again.push(one.clone());
+            }
+        }
+        if let Some(last) = again.last_mut() {
+            let to = of_period(last, "to")?;
+            if to.is_empty() || to > given {
+                // started before, and over since by the records' own end
+                let to = over.as_str().max(of_period(last, "from")?).to_owned();
+                *last = ended(last, &to, None)?;
+            }
+        }
+        let halts = |span: &Span| {
+            span.from == given && !span.again() && !span.unlisted() && span.till() <= given
+        };
+        again.push(period(given, "", "", med.spans.iter().any(halts)));
+        body.insert("again", Value::Array(again));
+        keep(w, c, p, id, body)?;
+        log(d, w, c, p, "taking.again")?;
+        Ok(before)
+    })
 }
 
 /// Undoes [`stop`] or [`start`]: the stop, reason, status and times started again as they were, `was` being what that
 /// gave. What it lacks is taken away
 pub fn put_taking(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _key: &str,
-    _was: &Object,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    key: &str,
+    was: &Object,
 ) -> Result<Done<()>, ActionError> {
-    later()
+    ready(d, c, p, || Ok(()))?;
+    gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        let only = ["stop", "reason", "status"].into_iter();
+        let only = only.filter_map(|field| Some((field, was.get(field)?.clone())));
+        let fields = check(&only.collect(), false)?;
+        let again = check_again(was.get("again"))?;
+        let row = find(w, p, |row| row.has(key))?;
+        if row.is_none() {
+            // an own one without its entry is none, and one of the records' has to be listed
+            if is_own(key) {
+                return Err(refused(Kind::Gone, NO_MED));
+            }
+            listed_now(d, w, c, p, key)?;
+        }
+        let (id, mut body) = match row {
+            Some(row) => (Some(row.id), row.body),
+            None => (None, [("key", text(key))].into()),
+        };
+        for gone in TAKING {
+            body.remove(gone);
+        }
+        let marked = body.remove("marked").filter(truthy);
+        body.extend(fields);
+        let last = again.last().map(|one| of_period(one, "to")).transpose()?;
+        let last = last.filter(|to| !to.is_empty()).map(text);
+        let last = last.or_else(|| body.get("stop").cloned());
+        if !again.is_empty() {
+            // after the stop they come with, or the records' where they come with none
+            let now = match body.contains_key("stop") {
+                true => None,
+                false => d.within(w, c, p, Mode::Shown)?,
+            };
+            let says = now.map(|now| listed(d, c, &now, key)).transpose()?;
+            let stop = match says.as_ref().and_then(Option::as_ref) {
+                Some(says) => over(says)?,
+                None => held(&body, "stop")?,
+            };
+            check_stop(stop, &again)?;
+            body.insert("again", Value::Array(again));
+        }
+        if let Some(marked) = marked {
+            let Value::Object(mark) = &marked else {
+                return Err(ActionError::Unreadable);
+            };
+            // it is of the stop put back
+            if mark.get("day") == last.as_ref() {
+                body.insert("marked", marked);
+            }
+        }
+        keep(w, c, p, id, body)?;
+        log(d, w, c, p, "taking.back")
+    })
 }
 
 /// Sixteen hex digits at random
