@@ -8,6 +8,7 @@ use std::path::Path;
 use rusqlite::types::ValueRef;
 use vault::key::Keyring;
 
+use super::documents::LinksOf;
 use super::*;
 use crate::gate::enter;
 use crate::open::{Options, Store};
@@ -59,6 +60,35 @@ fn a_target_s_corrections_are_found_by_their_index() {
         matches!(&*steps, [step] if step.contains("INDEX edits_target")),
         "{steps:?}"
     );
+}
+
+/// A profile may hold 20,000 links between documents and records, and each document asks for its own
+#[test]
+fn links_are_looked_for_by_an_index() {
+    let db = schema();
+    for (which, by) in [
+        (LinksOf::Profile, "(profile_id=?)"),
+        (LinksOf::Document("a"), "(profile_id=? AND doc_hash=?)"),
+        (LinksOf::Record("x"), "(profile_id=? AND rec_hash=?)"),
+    ] {
+        let (found, hash) = which.found();
+        for sql in [
+            format!("SELECT id {found} ORDER BY id"),
+            format!("SELECT COUNT(*) {found}"),
+        ] {
+            let mut statement = db.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+            assert_eq!(statement.parameter_count(), 1 + hash.iter().len(), "{sql}");
+            let asked: Vec<&str> = ["1"].into_iter().chain(hash).collect();
+            let asked = rusqlite::params_from_iter(asked);
+            let steps = statement.query_map(asked, |row| row.get::<_, String>(3));
+            let steps: Vec<String> = steps.unwrap().collect::<Result<_, _>>().unwrap();
+            let first = steps.first().unwrap();
+            assert!(
+                first.starts_with("SEARCH doc_links USING ") && first.ends_with(by),
+                "{sql}: {steps:?}"
+            );
+        }
+    }
 }
 
 /// The names `sql` finds, its `?1` being `of`
