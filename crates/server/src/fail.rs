@@ -3,6 +3,7 @@
 use std::fmt;
 
 use actions::ActionError;
+use actions::done::Kind;
 use pycompat::json::Value;
 use store::error::StoreError;
 use vault::password::PasswordError;
@@ -35,13 +36,36 @@ impl Fail {
 /// The status and code alone: the words can hold a record's text
 impl fmt::Debug for Fail {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Fail")
+        f.debug_struct("Fail")
+            .field("status", &self.status)
+            .field("code", &self.code)
+            .finish()
     }
 }
 
 impl From<ActionError> for Fail {
-    fn from(_error: ActionError) -> Self {
-        Self::later()
+    fn from(error: ActionError) -> Self {
+        let ActionError::Said(said) = error else {
+            return Self::later();
+        };
+        Self {
+            status: match said.kind {
+                Kind::Wrong => 400,
+                Kind::Forbidden => 403,
+                Kind::Unprocessable => 422,
+                Kind::Failed => 500,
+                Kind::Gone => 404,
+                Kind::Conflict | Kind::Stale => 409,
+                Kind::TooBig => 413,
+                Kind::NoRoom => 507,
+                Kind::TooMany => 429,
+                Kind::Busy => 503,
+            },
+            detail: Value::Str(said.words.into_owned()),
+            more: said.more,
+            code: None,
+            retry: None,
+        }
     }
 }
 

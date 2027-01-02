@@ -3,8 +3,9 @@
 use std::io::{self, Read, Write};
 
 use bytes::Bytes;
-use http::HeaderMap;
-use pycompat::json::Value;
+use http::header::CONTENT_TYPE;
+use http::{HeaderMap, HeaderValue};
+use pycompat::json::{Style, Value, write};
 
 /// An answer
 pub struct Reply {
@@ -15,11 +16,18 @@ pub struct Reply {
 
 impl Reply {
     /// A JSON answer, written as the Python server writes one
-    pub fn json(status: u16, _value: &Value) -> Reply {
+    pub fn json(status: u16, value: &Value) -> Reply {
+        let style = Style {
+            ascii: false,
+            sort_keys: false,
+            compact: true,
+        };
+        let mut headers = HeaderMap::new();
+        headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
         Reply {
             status,
-            headers: HeaderMap::new(),
-            out: Sent::Nothing,
+            headers,
+            out: Sent::Bytes(write(value, style).into()),
         }
     }
 }

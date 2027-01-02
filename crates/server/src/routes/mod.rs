@@ -1,5 +1,28 @@
 //! Each area's routes: its rows of the table, its shapes and its functions
 
+/// One row of the table, every part of it said: method, path, gate, least role, fresh check; what the demo, an update's
+/// freeze and the sharing port make of it; body, shape, function
+macro_rules! row {
+    ($m:ident $path:literal: $gate:ident, $role:ident, $of:expr, $fresh:expr;
+     $demo:ident $updating:ident $sharing:ident; $body:expr, $query:expr, $shape:expr, $run:path, $connected:literal) => {
+        crate::table::Route {
+            at: (crate::http::req::M::$m, $path),
+            gate: crate::table::Gate::$gate,
+            role: crate::table::$role,
+            of: $of,
+            fresh: $fresh,
+            demo: crate::table::Verdict::$demo,
+            updating: crate::table::Verdict::$updating,
+            sharing: crate::table::Verdict::$sharing,
+            body: $body,
+            query: $query,
+            shape: $shape,
+            run: $run,
+            connected: $connected,
+        }
+    };
+}
+
 pub mod account;
 pub mod backups;
 pub mod calendar;

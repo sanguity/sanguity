@@ -7,5 +7,5 @@ pub const NAME: &str = "SANGUITY_TEST_HOOKS";
 
 /// The file, where the variable names one
 pub fn file() -> Option<PathBuf> {
-    None
+    std::env::var_os(NAME).map(PathBuf::from)
 }

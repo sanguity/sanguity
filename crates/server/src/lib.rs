@@ -56,6 +56,15 @@ pub enum Word {
 }
 
 /// The word this is
-pub fn word(_typed: &str) -> Option<Word> {
-    None
+pub fn word(typed: &str) -> Option<Word> {
+    Some(match typed {
+        "serve" => Word::Serve,
+        "manage" => Word::Manage,
+        "receiver" => Word::Receiver,
+        "setup" => Word::Setup,
+        "read" => Word::Read,
+        "limit" => Word::Limit,
+        "healthz" => Word::Healthz,
+        _ => return None,
+    })
 }

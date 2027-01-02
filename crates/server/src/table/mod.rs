@@ -107,6 +107,9 @@ pub const VIEWER: Option<Role> = Some(Role::Viewer);
 pub const EDITOR: Option<Role> = Some(Role::Editor);
 pub const OWNER: Option<Role> = Some(Role::Owner);
 
+/// The `GET` routes that answer `HEAD` too
+const HEAD_TOO: &[&str] = &["/api/profiles/{pid}/calendar.ics"];
+
 /// A route's function
 pub type Run = fn(&App, &mut Ask<'_>) -> Result<Reply, Fail>;
 
@@ -138,6 +141,8 @@ pub struct Ask<'a> {
     pub profile: Option<ProfileId>,
     /// Whether the session still holds, asked under the write lock: the guard gives it with `who`
     pub still: Option<&'a Still<'a>>,
+    /// The request's address, as an action notes it
+    ip: String,
     body: Option<&'a mut dyn io::Read>,
 }
 
@@ -154,6 +159,7 @@ impl<'a> Ask<'a> {
             who: None,
             profile: None,
             still: None,
+            ip: req.ip.to_string(),
             body,
         }
     }
@@ -166,9 +172,25 @@ impl<'a> Ask<'a> {
     /// The request as an action is asked it. Where no one is signed in, or nothing says whether the session still
     /// holds, every write is refused
     pub fn call<'s>(&'s self, app: &'s App) -> Call<'s> {
+        let ip = Some(self.ip.as_str());
+        let (by, still): (By<'s>, &'s Still<'s>) = match &self.who {
+            Some(who) => (
+                By::Person {
+                    user: who.user,
+                    name: &who.name,
+                    session: Some(who.session),
+                    ip,
+                },
+                match self.still {
+                    Some(still) => still,
+                    None => &signed_out,
+                },
+            ),
+            None => (By::Removed { ip }, &signed_out),
+        };
         Call {
-            by: By::Removed { ip: None },
-            still: &signed_out,
+            by,
+            still,
             now: (app.now)(),
             zone: &app.zone,
         }
@@ -189,6 +211,58 @@ pub fn all() -> impl Iterator<Item = &'static Route> {
 ///
 /// None says no route takes this method and path. The guard then answers as 0.4.2: 405 with `Allow` where another
 /// method takes the path, 307 to the path without or with a trailing slash where that one is taken, else 404
-pub fn find(_m: M, _path: &str) -> Option<(&'static Route, Ids)> {
-    None
+pub fn find(m: M, path: &str) -> Option<(&'static Route, Ids)> {
+    all()
+        .filter(|route| {
+            let (taken, template) = route.at;
+            taken == m || (m == M::Head && taken == M::Get && HEAD_TOO.contains(&template))
+        })
+        .filter_map(|route| Some((route, matched(route.at.1, path)?)))
+        .max_by(|(one, _), (other, _)| exactness(one).cmp(exactness(other)))
+}
+
+/// How much of each segment a route's pattern writes out
+fn exactness(route: &Route) -> impl Iterator<Item = u8> {
+    route.at.1.split('/').map(|part| {
+        if part.ends_with(":path}") {
+            0
+        } else if part.starts_with('{') {
+            1
+        } else {
+            2
+        }
+    })
+}
+
+/// The parameters of `path`, where `template` takes it: `{name}` one segment, `{name:path}` all that is left
+fn matched(template: &'static str, path: &str) -> Option<Ids> {
+    let mut ids = Vec::new();
+    let mut left = Some(path);
+    // Starlette's patterns end with `$`, which takes a last line feed too: a segment that is written out may have
+    // one after it, and a `:path` takes all but it, and no other
+    for part in template.split('/') {
+        let here = left?;
+        let name = part.strip_prefix('{').and_then(|p| p.strip_suffix('}'));
+        if let Some(rest) = name.and_then(|name| name.strip_suffix(":path")) {
+            let here = here.strip_suffix('\n').unwrap_or(here);
+            if here.contains('\n') {
+                return None;
+            }
+            ids.push((rest, here.to_owned()));
+            left = None;
+            continue;
+        }
+        let (segment, after) = match here.split_once('/') {
+            Some((segment, after)) => (segment, Some(after)),
+            None => (here, None),
+        };
+        match name {
+            Some(name) if !segment.is_empty() => ids.push((name, segment.to_owned())),
+            None if part == segment => {}
+            None if after.is_none() && segment.strip_suffix('\n') == Some(part) => {}
+            _ => return None,
+        }
+        left = after;
+    }
+    left.is_none().then_some(Ids(ids))
 }

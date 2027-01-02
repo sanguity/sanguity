@@ -25,7 +25,9 @@ pub struct BodyReader {
 
 impl BodyReader {
     /// Sets the most bytes it may be
-    pub fn cap(&mut self, _most: u64) {}
+    pub fn cap(&mut self, most: u64) {
+        self.most = most;
+    }
 
     /// The most bytes it may be
     pub fn most(&self) -> u64 {

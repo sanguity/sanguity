@@ -1,6 +1,6 @@
 //! Waiting for you, and the import history
 
-use crate::table::Route;
+use crate::table::{Body, Of, Route, later};
 use crate::workers::Worker;
 
 /// What this area holds while the server runs
@@ -10,4 +10,25 @@ pub struct State;
 /// This area's timers
 pub(crate) const WORKERS: &[Worker] = &[];
 
-pub(crate) const ROUTES: &[Route] = &[];
+pub(crate) const ROUTES: &[Route] = &[
+    row!(Get "/api/profiles/{pid}/imports": User, VIEWER, Of::Path, None;
+        Allow Allow Hidden; Body::None, &[], None, later, false),
+    row!(Put "/api/profiles/{pid}/imports/{iid}/name": User, EDITOR, Of::Path, None;
+        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+    row!(Post "/api/profiles/{pid}/imports/{iid}/undo": User, EDITOR, Of::Path, None;
+        Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
+    row!(Get "/api/profiles/{pid}/look": User, EDITOR, Of::Path, None;
+        Hidden Allow Hidden; Body::None, &[], None, later, false),
+    row!(Get "/api/profiles/{pid}/look/count": User, EDITOR, Of::Path, None;
+        Hidden Allow Hidden; Body::None, &[], None, later, false),
+    row!(Post "/api/profiles/{pid}/look/dates": User, EDITOR, Of::Path, None;
+        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+    row!(Post "/api/profiles/{pid}/look/marks": User, EDITOR, Of::Path, None;
+        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+    row!(Delete "/api/profiles/{pid}/look/marks/{mid}": User, EDITOR, Of::Path, None;
+        Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
+    row!(Post "/api/profiles/{pid}/look/units": User, EDITOR, Of::Path, None;
+        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
+    row!(Delete "/api/profiles/{pid}/look/units/{cid}": User, EDITOR, Of::Path, None;
+        Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
+];

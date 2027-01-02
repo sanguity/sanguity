@@ -17,4 +17,12 @@ disallowed-methods = [
     { path = "char::to_uppercase", reason = "not Python's upper(): none yet, write it in pycompat with a table" },
     { path = "f64::round", reason = "halves go away from zero, not Python's round(): use pycompat::number::round_to(x, 0)" },
     { path = "f32::round", reason = "halves go away from zero, not Python's round(): use pycompat::number::round_to(f64::from(x), 0)" },
+    { path = "std::net::TcpStream::connect", reason = "only net connects" },
+    { path = "std::net::TcpStream::connect_timeout", reason = "only net connects" },
+    { path = "tokio::net::TcpStream::connect", reason = "only net connects" },
+    { path = "std::net::ToSocketAddrs::to_socket_addrs", reason = "only net looks a name up" },
+    { path = "std::net::UdpSocket::bind", reason = "only net connects" },
+    { path = "tokio::net::UdpSocket::bind", reason = "only net connects" },
+    { path = "std::net::TcpListener::bind", reason = "only the listener listens, by TcpSocket" },
+    { path = "tokio::net::TcpListener::bind", reason = "only the listener listens, by TcpSocket" },
 ]
