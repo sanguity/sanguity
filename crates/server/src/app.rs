@@ -73,7 +73,11 @@ pub struct Hears {
 }
 
 impl Ears for Hears {
-    fn heard(&self, _what: Heard) {}
+    fn heard(&self, what: Heard) {
+        if matches!(what, Heard::SettingsChanged(_)) {
+            self.names.forget();
+        }
+    }
 
     fn imported(
         &self,

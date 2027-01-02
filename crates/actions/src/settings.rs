@@ -1157,6 +1157,10 @@ fn enforced(d: &Desk, read: Result<Layer, ActionError>) -> InForce {
         }
         Err(_) => d
             .last_read(|last| last.in_force.clone())
+            .map(|read| InForce {
+                older: true,
+                ..read
+            })
             .unwrap_or_else(|| {
                 let mut values: BTreeMap<_, _> = defaults().collect();
                 values.extend(held::strictest());

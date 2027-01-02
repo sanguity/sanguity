@@ -21,9 +21,9 @@ pub(crate) const ROUTES: &[Route] = &[
         Hidden Allow Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/labmaps/undo/{cid}": Admin, VIEWER, Of::Query("profile"), None;
         Hidden ReadOnly Hidden; Body::None, shapes::BY_THIS_PROFILE, None, later, false),
-    row!(Patch "/api/labmaps/{mid}": Admin, VIEWER, Of::Query("profile"), None;
+    row!(Patch "/api/labmaps/{mid}": Admin, VIEWER, Of::MaybeQuery("profile"), None;
         Hidden ReadOnly Hidden; Body::Json, shapes::BY_PROFILE, Some(&shapes::CHANGE), later, false),
-    row!(Delete "/api/labmaps/{mid}": Admin, VIEWER, Of::Query("profile"), None;
+    row!(Delete "/api/labmaps/{mid}": Admin, VIEWER, Of::MaybeQuery("profile"), None;
         Hidden ReadOnly Hidden; Body::None, shapes::BY_PROFILE, None, later, false),
     row!(Get "/api/profiles/{pid}/labmaps": User, VIEWER, Of::Path, None;
         Allow Allow Hidden; Body::None, &[], None, later, false),
