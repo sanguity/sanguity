@@ -12,6 +12,7 @@ use pycompat::json::{self, Int, Object, Style, Value};
 use pycompat::zone::Zone;
 use records::Edition;
 use records::meds::list as meds;
+use store::rows::people::Role;
 use store::rows::{ProfileId, UserId};
 use store::tx::Read;
 
@@ -169,6 +170,16 @@ impl World {
         let held = held::held(&self.desk)?;
         let profile = held.tables.get("profiles").and_then(|rows| rows.first());
         Ok(whole(field(profile.ok_or("the profile")?, "records_rev")).ok_or("a revision")?)
+    }
+
+    fn meds(&self) -> Made<Vec<meds::Med>> {
+        let records = self.desk.records(&self.call()?, P)?;
+        Ok(records.map_or_else(Vec::new, |records| records.medications().to_vec()))
+    }
+
+    fn med(&self, key: &str) -> Made<meds::Med> {
+        let found = self.meds()?.into_iter().find(|med| med.key == key);
+        Ok(found.ok_or_else(|| format!("no {key}"))?)
     }
 }
 
@@ -612,10 +623,90 @@ fn no_two_are_kept_by_one_key() -> Made<()> {
     Ok(())
 }
 
+// ------------------------------------------------------------ stops and starts
+
 /// A profile with these listings, and these entries
 fn world(test: &str, all: &[(&str, &str, &str, &str)], entries: &[&str]) -> Made<World> {
     let all = format!(r#"{{{}, "med_entries": {}}}"#, listings(all), rows(entries));
     World::new(test, Edition::Server, NOON, &held::parsed(&all)?)
+}
+
+/// The body of the only entry
+fn entry(w: &World) -> Made<String> {
+    let tables = w.tables()?;
+    let rows = items(tables.get("med_entries").ok_or("the entries")?);
+    let [row] = rows else {
+        return Err(format!("{} entries", rows.len()).into());
+    };
+    Ok(written(items(row).get(1).ok_or("its body")?))
+}
+
+#[test]
+fn with_50_stops_and_one_more() -> Made<()> {
+    for n in [50_u32, 51] {
+        let day = |at: u32| format!("2026-{:02}-{:02}", 2 + at / 28, 1 + at % 28);
+        let made: Vec<(String, String, String)> = (0..n)
+            .map(|at| {
+                (
+                    day(at),
+                    format!("Fictionol {} mg", 20 + at),
+                    format!("{at} a day"),
+                )
+            })
+            .collect();
+        let mut all = vec![("2026-01-01", "Fictionol 10 mg", "One a day", "Active")];
+        all.extend(
+            made.iter()
+                .map(|(day, title, dose)| (day.as_str(), title.as_str(), dose.as_str(), "Stopped")),
+        );
+        let w = world(&format!("meds-stops-{n}"), &all, &[])?;
+        let med = w.med("fictionol")?;
+        let ended = med.ended.ok_or("what ended")?;
+        let records: Vec<String> = ended.by.iter().map(|stop| stop.record.clone()).collect();
+        // the latest fifty, the latest first
+        let latest: Vec<String> = (0..n).rev().take(50).map(day).collect();
+        assert_eq!(records, latest, "{n}");
+        assert!(ended.later);
+        list::stop(&w.desk, &w.call()?, P, &on("2026-11-10", "", None))?;
+        let med = w.med("fictionol")?;
+        assert_eq!(med.stop.as_deref(), Some("2026-11-10"));
+        assert_eq!(med.ended.map(|ended| ended.by.len()), Some(50));
+    }
+    Ok(())
+}
+
+#[test]
+fn a_hundred_times_started_again_and_one_more() -> Made<()> {
+    let w = world("meds-hundred", &TWO, &[])?;
+    let day = |at: u32| {
+        format!(
+            "{}-{:02}-{:02}",
+            2100 + at / 300,
+            1 + at % 300 / 25,
+            1 + at % 25
+        )
+    };
+    let times = |n: u32| {
+        let one = |at| {
+            let day = text(&day(at));
+            Value::Object([("from", day.clone()), ("to", day), ("reason", text(""))].into())
+        };
+        let again = Value::Array((0..n).map(one).collect());
+        Object::from([("stop", text("2026-11-10")), ("again", again)])
+    };
+    let put = |n| list::put_taking(&w.desk, &w.call().unwrap(), P, "fictionol", &times(n));
+    let many = put(101).unwrap_err();
+    assert!(
+        matches!(&many, ActionError::Said(said) if said.words == "The times it was started again aren't a list.")
+    );
+    put(100)?;
+    let more = list::start(&w.desk, &w.call()?, P, "fictionol", "2150-01-01").unwrap_err();
+    assert!(
+        matches!(&more, ActionError::Said(said) if said.words == "It has been started again too many times to keep another.")
+    );
+    put(99)?;
+    list::start(&w.desk, &w.call()?, P, "fictionol", "2150-01-01")?;
+    Ok(())
 }
 
 fn refusal<T>(done: Result<Done<T>, ActionError>) -> Made<(Kind, String)> {
@@ -624,6 +715,167 @@ fn refusal<T>(done: Result<Done<T>, ActionError>) -> Made<(Kind, String)> {
         Err(ActionError::Said(said)) => Ok((said.kind, said.words.into_owned())),
         Err(other) => Err(other.into()),
     }
+}
+
+/// A stop of the medication of the tests, in words or none
+fn on<'a>(day: &'a str, reason: &'a str, ahead: Option<bool>) -> list::Stop<'a> {
+    list::Stop {
+        key: "fictionol",
+        day,
+        reason,
+        ahead,
+    }
+}
+
+#[test]
+fn a_start_to_come_gives_way_to_a_stop() -> Made<()> {
+    // known by what the records list, and to be taken again from the 16th
+    let listed = [
+        ("2026-11-05", "Fictionol 20 mg", "One a day", "Active"),
+        (
+            "2026-11-25",
+            "Fictionol 20 mg",
+            "Two a day",
+            "Last on a visit's list 2026-10-01",
+        ),
+    ];
+    let mine =
+        r#"{"key":"fictionol","again":[{"from":"2026-11-16","to":"2026-11-20","reason":""}]}"#;
+    let w = world("meds-stop-to-come", &listed, &[mine])?;
+    let had = list::stop(&w.desk, &w.call()?, P, &on("2026-11-12", "", None))?;
+    assert_eq!(
+        entry(&w)?,
+        r#"{"key":"fictionol","stop":"2026-11-12","status":"Stopped","marked":{"day":"2026-11-12","at":1794744000}}"#
+    );
+    // (its undo would have the start with no stop before it, which 0.4.2 refuses)
+    let undone = list::put_taking(&w.desk, &w.call()?, P, "fictionol", &had.value);
+    assert_eq!(
+        refusal(undone)?.1,
+        "It was started again on 2026-11-16: give a stop date on that day or before it."
+    );
+    assert_eq!(
+        written(&Value::Object(had.value)),
+        r#"{"again":[{"from":"2026-11-16","to":"2026-11-20","reason":""}]}"#
+    );
+
+    // one on that day or after it ends the time that began then, and one before it is no day it was taken
+    let mine = r#"{"key":"fictionol","again":[{"from":"2026-11-20","to":"","reason":""}]}"#;
+    let w = world("meds-stop-after", &TWO, &[mine])?;
+    assert_eq!(
+        refusal(list::stop(
+            &w.desk,
+            &w.call()?,
+            P,
+            &on("2026-11-16", "", None)
+        ))?
+        .1,
+        "It was taken from 2026-11-20: give that day or a later one."
+    );
+    assert_eq!(entry(&w)?, mine);
+    let stop = on("2026-11-20", " Made-up words ", None);
+    list::stop(&w.desk, &w.call()?, P, &stop)?;
+    assert_eq!(
+        entry(&w)?,
+        r#"{"key":"fictionol","again":[{"from":"2026-11-20","to":"2026-11-20","reason":"Made-up words"}],"marked":{"day":"2026-11-20","at":1794744000,"ahead":true}}"#
+    );
+    Ok(())
+}
+
+#[test]
+fn a_start_to_come_gives_way_to_one_before_it() -> Made<()> {
+    let mine = |again: &str| {
+        format!(r#"{{"key":"fictionol","stop":"2026-11-10","status":"Stopped","again":[{again}]}}"#)
+    };
+    // one to come counts as taken now, and one that is to end is over on its last day: neither is written over
+    let later = r#"{"from":"2026-11-20","to":"","reason":""}"#;
+    let w = world("meds-start-open", &TWO, &[&mine(later)])?;
+    let start =
+        |w: &World, day: &str| list::start(&w.desk, &w.call().unwrap(), P, "fictionol", day);
+    assert_eq!(
+        refusal(start(&w, "2026-11-18"))?.1,
+        "It's listed as taken now."
+    );
+    let ends = r#"{"from":"2026-11-20","to":"2026-11-25","reason":""}"#;
+    let w = world("meds-start-ended", &TWO, &[&mine(ends)])?;
+    assert_eq!(
+        refusal(start(&w, "2026-11-18"))?.1,
+        "It stopped on 2026-11-25: give that day or a later one."
+    );
+    assert_eq!(entry(&w)?, mine(ends));
+    start(&w, "2026-11-25")?;
+    assert_eq!(
+        entry(&w)?,
+        mine(&format!(
+            r#"{ends},{{"from":"2026-11-25","to":"","reason":""}}"#
+        ))
+    );
+    Ok(())
+}
+
+// ------------------------------------------------------------ the records' own layout
+
+#[test]
+fn the_list_is_laid_out_as_the_records_have_it() -> Made<()> {
+    let listed = [
+        ("2026-08-01", "Fictionol 10 mg", "One a day", "Active"),
+        ("2026-10-01", "Fictionol 20 mg", "Two a day", "Active"),
+    ];
+    let w = world("meds-layout", &listed, &[])?;
+    let c = w.call()?;
+    let day = |day: &str| Date::parse(day).ok_or("a day");
+    let strength = |med: &meds::Med, day| -> Vec<String> {
+        let runs = med.spans.iter().filter(|span| span.runs(day));
+        runs.map(|span| meds::strength::strengths(&span.title).said())
+            .collect()
+    };
+    // both strengths are current, and the change between them is said
+    let med = w.med("fictionol")?;
+    assert_eq!(strength(&med, c.now.date), ["10mg", "20mg"]);
+    assert_eq!(med.changes.len(), 1);
+    assert!(meds::strength_current(
+        &med,
+        "Fictionol 10 mg tablet",
+        c.now.date
+    ));
+
+    // stopped here: the records' history stays beside the person's, every strength ending that day
+    list::stop(&w.desk, &c, P, &on("2026-11-10", "Made-up words", None))?;
+    let med = w.med("fictionol")?;
+    assert_eq!(
+        meds::periods(&med),
+        [("2026-08-01".to_owned(), Some("2026-11-10".to_owned()))]
+    );
+    assert_eq!(strength(&med, c.now.date), [""; 0]);
+    assert!(!meds::strength_current(
+        &med,
+        "Fictionol 10 mg tablet",
+        c.now.date
+    ));
+    let says = med.listed.as_ref().ok_or("what the records say")?;
+    assert!(says.spans.iter().all(|span| span.runs(c.now.date)));
+    let records = w.desk.records(&c, P)?.ok_or("records")?;
+    let history = meds::history(records.records(), &w.desk.ctx(&c))?;
+    assert_eq!(history.len(), 1);
+    assert!(
+        history
+            .iter()
+            .all(|med| med.stop.is_none() && med.spans.len() == 2)
+    );
+
+    // as it was on a day before the second listing, and on one between that and the stop
+    let all = meds::Meds {
+        medications: records.medications().to_vec(),
+        hidden: Vec::new(),
+    };
+    let then = |on: Date| -> Made<Vec<String>> {
+        let known = meds::as_known(records.records(), &all, on, &w.zone, &w.desk.ctx(&c))?;
+        let med = known.medications.first().ok_or("none was known")?;
+        assert_eq!(med.stop, None);
+        Ok(strength(med, on))
+    };
+    assert_eq!(then(day("2026-09-01")?)?, ["10mg"]);
+    assert_eq!(then(day("2026-11-09")?)?, ["10mg", "20mg"]);
+    Ok(())
 }
 
 // ------------------------------------------------------------ what every one of them keeps to
@@ -649,6 +901,22 @@ const ACTS: &[Act] = &[
         list::change(d, c, P, 2, &fields.into(), was.as_deref()).map(drop)
     }),
     ("remove", |d, c| list::remove(d, c, P, 2).map(drop)),
+    ("change_listed", |d, c| {
+        let (fields, was) = ([("dose", text("Two a day"))], versions(d, 1)?);
+        list::change_listed(d, c, P, "fictionol", &fields.into(), None, was.as_deref()).map(drop)
+    }),
+    ("hide", |d, c| {
+        list::hide(d, c, P, "fictionol", true).map(drop)
+    }),
+    ("stop", |d, c| {
+        list::stop(d, c, P, &on("2026-11-10", "", None)).map(drop)
+    }),
+    ("start", |d, c| {
+        list::start(d, c, P, "ended", "2026-11-12").map(drop)
+    }),
+    ("put_taking", |d, c| {
+        list::put_taking(d, c, P, "madeupine", &Object::new()).map(drop)
+    }),
 ];
 
 /// An entry's version now
@@ -730,6 +998,27 @@ fn whether_they_may_is_asked_where_it_is_written() -> Made<()> {
                 "{name} {allow}"
             );
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_viewer_is_told_so_before_what_they_sent_is_read() -> Made<()> {
+    let w = ready("meds-viewer")?;
+    let role = store::rows::people::memberships::Change::Role(Role::Viewer);
+    common::rows::write(&w.desk, |w| {
+        store::rows::people::memberships::update(w, P, 2, &[role])
+    })?;
+    let c = w.call()?;
+    let empty = Object::new();
+    let refused = [
+        list::add(&w.desk, &c, P, &list::New::default()).map(drop),
+        list::change(&w.desk, &c, P, 2, &empty, None).map(drop),
+        list::stop(&w.desk, &c, P, &on("soon", "", None)).map(drop),
+    ];
+    for refused in refused {
+        let needs = actions::Denied::NeedsRole(Role::Editor);
+        assert!(matches!(refused, Err(ActionError::Denied(said)) if said == needs));
     }
     Ok(())
 }
