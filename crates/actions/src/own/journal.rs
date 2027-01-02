@@ -1,6 +1,6 @@
 //! Journal entries, their photos and the spots they are of
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read as _};
 use std::sync::Arc;
 
@@ -25,14 +25,14 @@ use store::tx::{Read, Write};
 use vault::stream::Sealer;
 use zeroize::Zeroizing;
 
-use super::back::Back;
+use super::back::{Back, IdKind};
 use super::{
-    Checked, Part, act, at, int, left_out, links, longer, object, readable, refused, straight,
-    text, unlink, unsaid, warm, who, wrong,
+    Checked, Here, Part, Stamps, act, at, int, left_out, links, listed, longer, object, parts,
+    readable, refused, straight, text, unlink, unsaid, warm, who, wrong,
 };
 use crate::call::Call;
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind, later};
+use crate::done::{ActionError, Done, Kind};
 use crate::gate::{self, not_moved};
 use crate::uploads::{Written, random_name};
 
@@ -43,6 +43,7 @@ const NOTE_MOST: usize = 5000;
 const MED_MOST: usize = 300;
 const GROUP_MOST: usize = 80;
 const WHERE_MOST: usize = 12;
+const GROUP_SYMPTOMS_MOST: usize = 12;
 const PHOTOS_MOST: usize = 6;
 /// The photos that wait for their entry at once
 const PENDING_MOST: usize = 30;
@@ -104,6 +105,8 @@ const REGIONS: [&str; 44] = [
 const NO_ENTRY: &str = "No such journal entry.";
 const NO_PHOTO: &str = "That photo isn't here.";
 const PHOTO_GONE: &str = "A photo isn't here any more: attach it again.";
+const NO_SPOT: &str =
+    "That spot isn't here any more: reload the page to see the spots as they are now.";
 const MOOD_THERE: &str = "There's a mood entry for that day already: change that one instead.";
 const CHANGED: &str = "This entry was changed since this page read it, in another tab or by someone else (a photo \
                        added, perhaps). Load it again to see it as it's saved now; what you typed here is kept.";
@@ -726,12 +729,47 @@ pub fn add(
 /// Adds the symptoms of a group logged at once, each an entry of its own, all of them or none. `fields`: `group`, `t`,
 /// `note` and `items`, each with a `title`, a `severity` and `where`
 pub fn add_group(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _fields: &Object,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    fields: &Object,
 ) -> Result<Done<Vec<i64>>, ActionError> {
-    later()
+    act(d, c, p, |w| {
+        let items = match at(fields, "items") {
+            Value::Array(items) if !items.is_empty() => items,
+            _ => return Err(wrong("Give at least one symptom of the group a severity.")),
+        };
+        if items.len() > GROUP_SYMPTOMS_MOST {
+            return Err(wrong(format!(
+                "A group can have at most {GROUP_SYMPTOMS_MOST} symptoms."
+            )));
+        }
+        let group = at(fields, "group");
+        if !matches!(group, Value::Str(group) if !strip(&straight(group)).is_empty()) {
+            return Err(wrong("Say which group this is."));
+        }
+        let mut pictures = d.only(w, p, &["journal_photos", "journal_spots"])?;
+        let against = Against {
+            rows: &pictures,
+            today: c.day_in(c.zone),
+            keep_med: String::new(),
+            entry: None,
+        };
+        let mut all = Vec::with_capacity(items.len());
+        for item in items {
+            let Value::Object(item) = item else {
+                return Err(wrong("Each symptom of the group has a name."));
+            };
+            let shared = ["t", "note", "group"].map(|key| (key, at(fields, key).clone()));
+            let own = ["title", "severity", "where"].map(|key| (key, at(item, key).clone()));
+            let mut entry = Object::from([("kind", text("symptom"))]);
+            entry.extend(shared.into_iter().chain(own));
+            all.push(check(d, w, c, p, &entry, &against)?);
+        }
+        let all = all.into_iter();
+        all.map(|ready| insert(d, w, c, p, ready, &mut pictures))
+            .collect()
+    })
 }
 
 /// Replaces an entry with `fields`, all of them, as [`add`] takes them. The photos it names no more are deleted. `was`:
@@ -1189,54 +1227,303 @@ pub fn photo(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Shown, Act
 
 // ------------------------------------------------------------ the spots
 
+/// A change of the spots, which gives the entries whose photos it changed
+fn spot_act(
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    action: &str,
+    f: impl FnOnce(&Write<'_>, &mut Rows) -> Result<Vec<i64>, ActionError>,
+) -> Result<Done<Vec<i64>>, ActionError> {
+    act(d, c, p, |w| {
+        let mut rows = d.only(w, p, &["journal_photos", "journal_spots"])?;
+        let entries = f(w, &mut rows)?;
+        w.bump(p)?;
+        log(d, w, c, p, action, None)?;
+        Ok(entries)
+    })
+}
+
+/// Refuses where one of these is no spot of the profile's, or where a spot's name can't be read: whether another is
+/// called the same can't be told then
+fn are_spots(rows: &Rows, ids: &[i64]) -> Result<(), ActionError> {
+    if !read_whole(rows, "journal_spots") {
+        return Err(ActionError::Unreadable);
+    }
+    let there = |id: &i64| rows.journal_spots.iter().any(|spot| spot.id == *id);
+    match ids.iter().all(there) {
+        true => Ok(()),
+        false => Err(refused(Kind::Gone, NO_SPOT)),
+    }
+}
+
+/// The entries with a photo of this spot
+fn entries_of(rows: &Rows, spot: i64) -> Vec<i64> {
+    let of = rows.journal_photos.iter();
+    let of = of.filter(|photo| photo.spot_id == Some(spot));
+    let of: BTreeSet<i64> = of.filter_map(|photo| photo.entry_id).collect();
+    of.into_iter().collect()
+}
+
 /// Calls a spot something else, never what another is called. Gives the entries whose photos are of it
 pub fn rename_spot(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _spot: i64,
-    _name: &str,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    spot: i64,
+    name: &str,
 ) -> Result<Done<Vec<i64>>, ActionError> {
-    later()
+    spot_act(d, c, p, "spot.rename", |w, rows| {
+        are_spots(rows, &[spot])?;
+        let name = spot_name(&text(name)).map_err(wrong)?;
+        if name.is_empty() {
+            return Err(wrong("Give the spot a name."));
+        }
+        let wanted = casefold(&name);
+        let mut others = rows.journal_spots.iter().filter(|other| other.id != spot);
+        if let Some(other) = others.find(|other| casefold(&other.name) == wanted) {
+            let words = format!(
+                "There's a spot called “{}” already: merge the two instead.",
+                other.name
+            );
+            return Err(refused(Kind::Conflict, words));
+        }
+        journal_spots::update(w, p, spot, &[journal_spots::Change::Name(&name)])?;
+        Ok(entries_of(rows, spot))
+    })
 }
 
 /// Makes every photo of a spot one of `into`, which keeps its name; the spot goes. Gives the entries changed
 pub fn merge_spots(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _spot: i64,
-    _into: i64,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    spot: i64,
+    into: i64,
 ) -> Result<Done<Vec<i64>>, ActionError> {
-    later()
+    spot_act(d, c, p, "spot.merge", |w, rows| {
+        are_spots(rows, &[spot, into])?;
+        if spot == into {
+            return Err(wrong("Pick another spot to merge it with."));
+        }
+        let changed = entries_of(rows, spot);
+        let of = rows.journal_photos.iter_mut();
+        for photo in of.filter(|photo| photo.spot_id == Some(spot)) {
+            let change = journal_photos::Change::SpotId(Some(into));
+            journal_photos::update(w, p, photo.id, &[change])?;
+            photo.spot_id = Some(into);
+        }
+        tidy(w, p, rows)?;
+        Ok(changed)
+    })
 }
 
 /// Takes a photo off its spot; it stays with its entry, which is given
 pub fn untag(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _photo: i64,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    photo: i64,
 ) -> Result<Done<Vec<i64>>, ActionError> {
-    later()
+    spot_act(d, c, p, "spot.untag", |w, rows| {
+        let whole = read_whole(rows, "journal_photos");
+        let row = rows.journal_photos.iter_mut().find(|row| row.id == photo);
+        let found = row.and_then(|row| {
+            row.spot_id?;
+            Some((row.entry_id?, row))
+        });
+        let Some((entry, row)) = found else {
+            return Err(match whole {
+                true => refused(Kind::Gone, "That photo isn't of a spot any more."),
+                false => ActionError::Unreadable,
+            });
+        };
+        journal_photos::update(w, p, photo, &[journal_photos::Change::SpotId(None)])?;
+        row.spot_id = None;
+        tidy(w, p, rows)?;
+        Ok(vec![entry])
+    })
 }
 
 // ------------------------------------------------------------ an export loaded back
 
+/// An entry an export lists, as it is kept, without its photos (`export._entry`)
+fn from_export(x: &Value, today: Date) -> Checked<Object> {
+    let Value::Object(e) = x else {
+        return Err("it isn't an object".to_owned());
+    };
+    if listed(e, "photos")?.len() > PHOTOS_MOST {
+        return Err(format!("it has more than {PHOTOS_MOST} photos"));
+    }
+    let kind = at(e, "kind");
+    let Some(of) = Of::read(kind) else {
+        return Err("it isn't a note, a symptom, a side effect or a mood".to_owned());
+    };
+    let t = when(at(e, "t"), of == Of::Mood, today)?;
+    let note = words(at(e, "note"), NOTE_MOST, "note")?;
+    let mut body = Object::from([("kind", kind.clone()), ("t", Value::Str(t))]);
+    if of == Of::Mood {
+        let mood = scale(at(e, "mood"), "Mood is a whole number from 0 to 10.")?;
+        let energy = scale(at(e, "energy"), "Energy is a whole number from 0 to 10.")?;
+        if mood == Value::Null && energy == Value::Null {
+            return Err("a mood entry with no mood or energy level".to_owned());
+        }
+        body.insert("mood", mood);
+        body.insert("energy", energy);
+        body.insert("note", Value::Str(note));
+        return Ok(body);
+    }
+    let title = words(at(e, "title"), TITLE_MOST, "title")?;
+    body.insert("title", text(&title));
+    if of == Of::Note {
+        if note.is_empty() {
+            return Err("a note with nothing written in it".to_owned());
+        }
+        body.insert("note", Value::Str(note));
+        return Ok(body);
+    }
+    if title.is_empty() {
+        return Err("it doesn't say what the symptom or side effect was".to_owned());
+    }
+    let why = "its severity isn't a whole number from 0 to 10";
+    body.insert("severity", scale(at(e, "severity"), why)?);
+    body.insert("note", Value::Str(note));
+    let med = words(at(e, "med"), MED_MOST, "medication")?;
+    let med = if med.is_empty() {
+        Value::Null
+    } else {
+        Value::Str(med)
+    };
+    body.insert("med", med);
+    let places = places(at(e, "where"))?;
+    if !places.is_empty() {
+        body.insert("where", Value::Array(places));
+    }
+    let group = words(at(e, "group"), GROUP_MOST, "group's name")?;
+    let group = join_words(&group);
+    if !group.is_empty() {
+        body.insert("group", Value::Str(group));
+    }
+    Ok(body)
+}
+
 /// The journal of an export's data, each entry as it is kept. Needs no database: for an upload before its review too
-pub(crate) fn check_back<'a>(
-    _c: &Call<'_>,
-    _data: &'a Object,
-) -> Result<Vec<Part<'a>>, ActionError> {
-    later()
+pub(crate) fn check_back<'a>(c: &Call<'_>, data: &'a Object) -> Result<Vec<Part<'a>>, ActionError> {
+    let today = c.day_in(c.zone);
+    parts(data, "journal", "journal entry", |x| from_export(x, today))
+}
+
+/// A photo an export names, looked at: whoever gives its bytes has had the helper take its notes out before the write
+/// lock was taken, and what is still in it is taken out here
+fn photo_back(d: &Desk, data: &[u8], file: &str) -> Result<photo::Taken, ActionError> {
+    let refused = |why: &str| wrong(format!("A photo in the export's journal ({file}) {why}"));
+    if u64::try_from(data.len()).unwrap_or(u64::MAX) > d.photo_most() {
+        return Err(refused("is larger than this server keeps."));
+    }
+    photo::taken(data).map_err(|why| refused(&format!("can't be kept: {}", why.said())))
 }
 
 /// Puts back an export's journal with its photos: an entry made by the same person at the same moment is here already,
 /// and so is a second mood for a day
 pub(crate) fn load_back(
-    _w: &Write<'_>,
-    _back: &mut Back<'_>,
-    _given: &[Part<'_>],
+    w: &Write<'_>,
+    back: &mut Back<'_>,
+    given: &[Part<'_>],
 ) -> Result<(), ActionError> {
-    later()
+    let (d, p, now) = (back.d, back.p, back.c.seconds());
+    let mut held = d.only(w, p, &TABLES)?;
+    let had = held.journal.iter();
+    let mut here = Here::of(had.map(|row| (row.created, &*row.created_name, row.id)));
+    let mut moods = BTreeMap::new();
+    for row in &held.journal {
+        if let Value::Object(body) = &row.body
+            && Of::read(at(body, "kind")) == Some(Of::Mood)
+            && let Value::Str(t) = at(body, "t")
+        {
+            moods.insert(t.clone(), row.id);
+        }
+    }
+    for part in given {
+        let stamps = Stamps::of(part.given);
+        let mood = match (Of::read(at(&part.body, "kind")), at(&part.body, "t")) {
+            (Some(Of::Mood), Value::Str(t)) => Some(t),
+            _ => None,
+        };
+        let found = here.take(&stamps);
+        let found = found.or_else(|| moods.get(mood?).copied());
+        if let Some(row) = found {
+            back.ids.mapped(IdKind::Journal, part.given, row);
+            back.counts.add("here", 1);
+            continue;
+        }
+        let made = stamps.made(now);
+        let new = rows::New {
+            id: None,
+            body: &Kept(Value::Object(part.body.clone())),
+            created_by: None,
+            created_name: &stamps.by,
+            created: made,
+            changed_by: None,
+            changed_name: stamps.changed_by.as_deref(),
+            changed: stamps.changed,
+        };
+        let id = rows::insert(w, p, &new)?;
+        if let Some(t) = mood {
+            moods.insert(t.clone(), id);
+        }
+        back.ids.mapped(IdKind::Journal, part.given, id);
+        back.counts.add("journal", 1);
+        let photos = match part.given {
+            Value::Object(x) if mood.is_none() => at(x, "photos"),
+            _ => &Value::Null,
+        };
+        let photos = match photos {
+            Value::Array(photos) => photos.as_slice(),
+            _ => &[],
+        };
+        let mut pictures = Vec::with_capacity(photos.len());
+        for photo in photos {
+            let found = match photo {
+                Value::Object(photo) => match at(photo, "file") {
+                    Value::Str(file) => (back.photo)(file).map(|data| (photo, file, data)),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let Some((photo, file, data)) = found else {
+                back.counts.add("photos_missing", 1);
+                continue;
+            };
+            let taken = photo_back(d, &data, file)?;
+            let line = |given: &Value, most: usize| match given {
+                Value::Str(given) => first(&join_words(&straight(given)), most).to_owned(),
+                _ => String::new(),
+            };
+            let spot = match at(photo, "spot") {
+                Value::Object(spot) => at(spot, "name"),
+                spot => spot,
+            };
+            let spot = line(spot, SPOT_MOST);
+            let spot = match spot.is_empty() {
+                true => None,
+                false => Some(spot_named(w, p, &spot, (None, now), &mut held)?),
+            };
+            let of = (Some(id), spot);
+            let kept = keep_photo(d, w, p, &taken, back.files, of, (None, made))?;
+            let alt = line(at(photo, "alt"), ALT_MOST);
+            pictures.push(Named {
+                id: kept.id,
+                alt,
+                spot: String::new(),
+            });
+            back.counts.add("photos", 1);
+        }
+        if !pictures.is_empty() {
+            let mut body = part.body.clone();
+            body.insert("photos", kept(&pictures));
+            let body = Kept(Value::Object(body));
+            rows::update(w, p, id, &[rows::Change::Body(&body)])?;
+        }
+    }
+    Ok(())
 }
