@@ -29,11 +29,27 @@ def without_what_was_typed(d, text, said):
     return said.replace(f"of {text[:60]!r} is", "of it is").replace(repr(text[:40]), "what's given")
 
 
+# the zones there are for the checks: which old names a machine has (US/Central, GB-Eire) is its own affair
+ZONES = ("UTC", "America/Chicago", "America/Argentina/Buenos_Aires", "Asia/Tokyo", "EST5EDT", "Etc/GMT+5", "Europe/Paris", "Factory", "GB-Eire",
+         "US/Central", "posixrules")
+
+
+def zones(folder):
+    """A time zone database of these names and nothing else: a check asks only which there are"""
+    for name in ZONES:
+        path = os.path.join(folder, *name.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(b"TZif")   # what Python knows a zone's file by
+    return folder
+
+
 def lines():
     # in a process of its own: the server reads its settings as it is imported
     with tempfile.TemporaryDirectory() as folder:
         env = {k: os.environ[k] for k in ("PATH", "HOME", "LD_LIBRARY_PATH") if k in os.environ}
-        env.update(SANGUITY_DATA=DATA, SANGUITY_KEY_FILE=os.path.join(folder, "data_key"))
+        env.update(SANGUITY_DATA=DATA, SANGUITY_KEY_FILE=os.path.join(folder, "data_key"),
+                   PYTHONTZPATH=zones(os.path.join(folder, "zones")))
         made = subprocess.run([sys.executable, os.path.abspath(__file__)], env=env, cwd=ROOT, check=True,
                               capture_output=True, text=True, encoding="ascii")
     return made.stdout.splitlines()
