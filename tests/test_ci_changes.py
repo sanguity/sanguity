@@ -1636,7 +1636,7 @@ class RustJobs(unittest.TestCase):
             job = jobs[name]
             self.assertEqual(job["needs"], "changes", name)
             self.assertEqual(job["if"], "needs.changes.outputs.rust == 'true'", name)
-            self.assertEqual(job["timeout-minutes"], 25, name)   # 15 until the store's tests came: 13.6 on emulated ARM
+            self.assertEqual(job["timeout-minutes"], 45, name)   # 25 until the importers and the store were all in: 25 and 20 with every test passing
             self.assertNotIn("continue-on-error", str(job), name)   # weakened: nothing is; it says no job may carry on past a failure
             self.assertNotIn("permissions", job, name + ": the workflow's read-only one")
             checkout = job["steps"][0]
