@@ -373,5 +373,70 @@ class TheReceiver(unittest.TestCase):
         self.assertEqual(p.stdout.splitlines(), [f"receiver 8731 {os.path.join(TMP, 'rx')}", "sealed"], p.stderr)
 
 
+class TheMethods(unittest.TestCase):
+    """tests/serving_methods.py: which of the other files' tests can ask a program, and the running of them."""
+    TOOL = os.path.join("tests", "serving_methods.py")
+    HEAD = ("from unittest import mock\nimport unittest.mock\nimport unittest\nfrom fastapi.testclient import TestClient\n"
+            "from server import accounts, config, db as dbm, jobs, main, records, security as sec\nimport help_planted\n")
+    PLAIN = "class A(unittest.TestCase):\n    def setUp(self):\n        self.c = TestClient(main.app)\n    def test_a(self):\n        self.c.get('/api/me')\n"
+
+    def planted(self, more, listed=None):
+        """The tool on a folder whose one test file holds PLAIN and more: what it says, and the list it wrote before more."""
+        root = tempfile.mkdtemp(dir=TMP)
+        os.makedirs(os.path.join(root, "tests"))
+        path = os.path.join(root, "tests", "test_planted.py")
+        with open(os.path.join(root, "tests", "help_planted.py"), "w", encoding="utf-8") as f:
+            f.write("from unittest import mock\nfrom server import config\ndef moved():\n    return mock.patch.object(config, 'DATA_DIR', 'x')\n")
+        for text, args in ((self.HEAD + self.PLAIN, ["--write"]), (self.HEAD + more(self.PLAIN), [])):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            p = ran("-W", "ignore", self.TOOL, "--root", root, *args)
+        return p
+
+    def test_the_list_is_up_to_date(self):
+        p = ran("-W", "ignore", self.TOOL)
+        self.assertEqual((p.returncode, p.stdout, p.stderr), (0, "", ""))
+
+    def test_a_listed_method_that_patches_the_app_fails_it(self):
+        line = "        self.c.get('/api/me')\n"
+        for name, more in {
+            "a patch": lambda s: s + "        with mock.patch.object(config, 'DATA_DIR', 'x'):\n            pass\n",
+            "its whole name": lambda s: s + "        unittest.mock.patch.object(config, 'DATA_DIR', 'x').start()\n",
+            "a name set": lambda s: s + "        config.DATA_DIR = 'x'\n",
+            "setattr": lambda s: s + "        setattr(config, 'DATA_DIR', 'x')\n",
+            "in its set-up": lambda s: s.replace("        self.c =", "        config.DATA_DIR = 'x'\n        self.c ="),
+            "as the file is read": lambda s: "config.DATA_DIR = 'x'\n" + s,
+            "a function of the file's": lambda s: "def other():\n    config.DATA_DIR = 'x'\n" + s + "        other()\n",
+            "another file's": lambda s: s + "        with help_planted.moved():\n            pass\n",
+            "a dependency": lambda s: s + "        main.app.dependency_overrides[main.user] = None\n",
+            "another app": lambda s: s + "        TestClient(other_app).get('/')\n",
+            "another address": lambda s: s + "        TestClient(main.app, client=('10.0.0.1', 1)).get('/')\n",
+            "a worker's turn": lambda s: s + "        jobs.run(1)\n",
+            "its memory": lambda s: s + "        records.forget(1)\n",
+            "its log": lambda s: s + "        with self.assertLogs('sanguity'):\n" + "    " + line,
+        }.items():
+            with self.subTest(name):
+                p = self.planted(more)
+                self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+                self.assertIn("tests/test_planted.py A.test_a: ", p.stdout)
+
+    def test_what_a_program_sees_too_is_no_patch(self):
+        for more in (lambda s: s, lambda s: s.replace("        self.c =", "        sec.throttle.clear(*list(sec.throttle._fails))\n        self.c =")):
+            p = self.planted(more)
+            self.assertEqual((p.returncode, p.stdout), (0, ""), p.stderr)
+        p = self.planted(lambda s: s + "    def test_b(self):\n        dbm.connect().execute('SELECT 1')\n        self.c.get('/api/me')\n")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("+ tests/test_planted.py A.test_b database", p.stdout)
+
+    def test_the_listed_methods_of_these_files_pass_against_a_program(self):
+        """Their bodies as they are, the client swapped. (test_forms.py asks the pages' scripts only.)"""
+        files = [os.path.join("tests", f"test_{n}.py") for n in ("host_check", "forms", "sources", "error_codes")]
+        p = ran("-W", "ignore", self.TOOL, "--run", *files, SANGUITY_TEST_SERVER="python")
+        self.assertEqual(p.returncode, 0, p.stdout[-3000:] + p.stderr[-3000:])
+        self.assertNotIn("on the list, and not passed", p.stdout)
+        for path, least in zip(files, (5, 0, 6, 3)):
+            self.assertGreaterEqual(int(re.search(rf"^{re.escape(path)}: (\d+) tests ask the program", p.stdout, re.M)[1]), least, path)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
