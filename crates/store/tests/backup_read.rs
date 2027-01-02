@@ -1057,11 +1057,16 @@ fn a_check_on_a_full_disk_leaves_nothing() -> Done {
     let to = root.join("backups");
     let _done = make(&opened(&root)?, &data, &to)?;
     let script = "trap '' XFSZ; ulimit -f 4096; exec \"$0\" \"$@\"";
-    let status = again::own_binary(&["sh", "-c", script])?
+    // what the child says goes to pipes: a file of the run's own output is one it couldn't write to
+    let ran = again::own_binary(&["sh", "-c", script])?
         .args(["--exact", "in_a_child", "--nocapture"])
         .env(CHILD, &root)
-        .status()?;
-    assert!(status.success());
+        .output()?;
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
     assert_eq!(listing(&to)?, [NAME]);
     Ok(())
 }

@@ -22,9 +22,10 @@ use store::tx::{Read, Write};
 use store::undo::{self, Table, TakeBack};
 
 use super::{
-    Need, act, allowed, keep_days, log, log_line, not_moved, person_zone, same_version, today,
+    Need, act, allowed, keep_days_given, log, log_line, not_moved, person_zone, same_version, today,
 };
 use crate::call::{By, Call};
+use crate::desk::Given;
 use crate::done::{ActionError, Denied, Kind, Rev, Said};
 use crate::ears::Heard;
 use crate::uploads::Written;
@@ -91,6 +92,11 @@ fn write_something(
 
 fn nothing_written(d: &Desk, p: ProfileId) -> Made<bool> {
     Ok(read(d, |r| r.meta("made_up"))?.is_none() && lines(d, Some(p))?.is_empty())
+}
+
+/// The days kept where the environment says nothing
+fn keep_days(read: &Read<'_>) -> Result<Option<u32>, StoreError> {
+    keep_days_given(read, &Given::default())
 }
 
 #[test]
@@ -299,7 +305,8 @@ fn a_program_needs_no_role_and_logs_as_itself() -> Made<()> {
     })?;
     let line = lines(&d, None)?.into_iter().next().ok_or("a line")?;
     assert_eq!((line.actor.as_str(), line.actor_id), ("robin", Some(u)));
-    assert_eq!(line.session, Some(41));
+    // a session is written only on the lines kept once for each, which this isn't
+    assert_eq!(line.session, None);
     assert_eq!(line.ip.as_deref(), Some("192.0.2.7"));
     assert_eq!(line.detail.get("count"), Some(&Value::Int(Int::Small(2))));
     Ok(())
@@ -516,7 +523,16 @@ fn a_removed_account_is_let_in_for_nothing_and_named_in_a_line() -> Made<()> {
     }
     assert!(!ran);
     write(&d, |w| {
-        log_line(w, &c, false, Some(p), Action::Upload, &Value::Null, None)
+        let given = Given::default();
+        log_line(
+            w,
+            &c,
+            (false, &given),
+            Some(p),
+            Action::Upload,
+            &Value::Null,
+            None,
+        )
     })?;
     let line = lines(&d, Some(p))?.into_iter().next().ok_or("a line")?;
     assert_eq!(
@@ -539,7 +555,16 @@ fn a_line_can_be_told_from_others_of_its_kind() -> Made<()> {
     let c = call(By::Program(System::StartUp), &zone)?;
     let written = |demo| {
         write(&d, |w| {
-            log_line(w, &c, demo, None, Action::Setup, &Value::Null, Some("k"))
+            let given = Given::default();
+            log_line(
+                w,
+                &c,
+                (demo, &given),
+                None,
+                Action::Setup,
+                &Value::Null,
+                Some("k"),
+            )
         })
     };
     written(true)?;
@@ -1057,4 +1082,38 @@ fn the_order_is_not_got_round() {
         assert!(!wrong("gate.rs", write), "{write}");
     }
     assert!(!wrong("out.rs", "to.write_all(&bytes)?;"));
+}
+
+#[test]
+fn a_line_written_without_a_desk_keeps_the_days_the_environment_gives() -> Made<()> {
+    let d = server("a_line_without_a_desk")?;
+    let zone = utc();
+    let mut c = call(By::Program(System::CommandLine), &zone)?;
+    let written = |c: &Call<'_>, given: Given| {
+        write(&d, |w| {
+            log_line(
+                w,
+                c,
+                (false, &given),
+                None,
+                Action::Setup,
+                &Value::Null,
+                None,
+            )
+        })
+    };
+    let years = |n| Given {
+        activity_days: Some(n),
+        ..Given::default()
+    };
+    c.now = at("2025-01-01T12:00:00+00:00")?;
+    written(&c, years(3650))?;
+    c.now = at("2026-11-15T12:00:00+00:00")?;
+    written(&c, years(3650))?;
+    assert_eq!(lines(&d, None)?.len(), 2);
+    // never fewer than 30 days, whatever is said
+    c.now = at("2026-11-25T12:00:00+00:00")?;
+    written(&c, years(5))?;
+    assert_eq!(lines(&d, None)?.len(), 2);
+    Ok(())
 }

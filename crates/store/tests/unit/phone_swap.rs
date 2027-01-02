@@ -800,14 +800,19 @@ fn a_full_disk_leaves_a_restore_that_is_not_whole() -> Done {
     made("ready", &root)?;
     // no file may hold a byte more; the signal that comes with it is ignored
     let script = "trap '' XFSZ; ulimit -f 0; exec \"$@\"";
-    let status = own_binary(&["sh", "-c", script, "sh"])?
+    // what the child says goes to pipes: a file of the run's own output is one it couldn't write to
+    let ran = own_binary(&["sh", "-c", script, "sh"])?
         .args([
             "phone::swap::tests::a_full_disk_leaves_a_restore_that_is_not_whole",
             "--exact",
         ])
         .env(HERE, &root)
-        .status()?;
-    assert!(status.success());
+        .output()?;
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
     // the empty log is SQLite's, of a database that was looked at
     let there = listing(&root.join("data.restoring"))?;
     assert_eq!(there, ["app.lock", "profiles", DATABASE, "sanguity.db-wal"]);

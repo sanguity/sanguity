@@ -1155,7 +1155,8 @@ fn a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on() ->
         Ok(())
     })?;
     let was = fs::read(&large)?;
-    let status = own_binary(&[
+    // what the child says goes to pipes: a file of the run's own output is one it couldn't write to
+    let ran = own_binary(&[
         "sh",
         "-c",
         r#"trap "" XFSZ; ulimit -f 8192; exec "$0" "$@""#,
@@ -1166,8 +1167,12 @@ fn a_file_that_cannot_be_written_stays_as_it_was_and_the_next_start_goes_on() ->
     ])
     .env("RESEAL_SMALL", "1")
     .env("RESEAL_DATA", &data)
-    .status()?;
-    assert!(status.success());
+    .output()?;
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
     assert!(fs::read(&large)? == was);
     let left = app_files(&data)?;
     assert!(

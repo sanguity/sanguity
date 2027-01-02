@@ -282,14 +282,19 @@ fn a_write_that_fails_leaves_nothing() -> Done {
     }
     // 100 blocks of 512 or 1,024 bytes; the signal that comes with it is ignored
     let script = "trap '' XFSZ; ulimit -f 100; exec \"$@\"";
-    let status = own_binary(&["sh", "-c", script, "sh"])?
+    // what the child says goes to pipes: a file of the run's own output is one it couldn't write to
+    let ran = own_binary(&["sh", "-c", script, "sh"])?
         .args([
             "offsite::tests::a_write_that_fails_leaves_nothing",
             "--exact",
         ])
         .env(HERE, &root)
-        .status()?;
-    assert!(status.success());
+        .output()?;
+    assert!(
+        ran.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ran.stdout)
+    );
     assert_eq!(listing(&root)?, [NAME]);
     Ok(())
 }

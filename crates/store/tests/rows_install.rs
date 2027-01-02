@@ -303,6 +303,48 @@ fn a_setting_that_cant_be_read_is_its_owners_error_alone() -> Done {
     Ok(())
 }
 
+#[test]
+fn a_setting_s_key_is_read_apart_from_the_rest_of_its_row() -> Done {
+    let (_, store, db) = new_store("keyed_setting")?;
+    write(&store, |w| {
+        one_each(w)?;
+        settings::set_user(w, UserId(2), &set_of("l", text("u2")))
+    })?;
+    db.execute_batch(
+        "UPDATE settings SET value = x'00' WHERE user_id = 2 AND key = 'k';
+         UPDATE settings SET key = x'00' WHERE user_id = 2 AND key = 'l';
+         UPDATE settings SET key = x'00' WHERE profile_id = 2 OR user_id IS NULL AND profile_id IS NULL;",
+    )?;
+    let keys = |rows: Vec<settings::Keyed>| {
+        let rows = rows.into_iter().map(|(key, row)| (key, row.is_ok()));
+        rows.collect::<Vec<_>>()
+    };
+    let k = || Some("k".to_owned());
+    read(&store, |r| {
+        let of_user = settings::keyed_of_user(r, UserId(2))?;
+        assert_eq!(keys(of_user), [(k(), false), (None, false)]);
+        assert_eq!(
+            keys(settings::keyed_of_profile(r, ProfileId(1))?),
+            [(k(), true)]
+        );
+        assert_eq!(
+            keys(settings::keyed_of_profile(r, ProfileId(2))?),
+            [(None, false)]
+        );
+        assert_eq!(keys(settings::keyed_of_install(r)?), [(None, false)]);
+        Ok(())
+    })?;
+    write(&store, |w| {
+        assert_eq!(settings::clear_unnamed_user(w, UserId(2))?, 1);
+        assert_eq!(settings::clear_unnamed_user(w, UserId(1))?, 0);
+        assert_eq!(settings::clear_unnamed_profile(w, ProfileId(2))?, 1);
+        assert_eq!(settings::clear_unnamed_install(w)?, 1);
+        Ok(())
+    })?;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM settings")?, 3);
+    Ok(())
+}
+
 /// A connection, a sync skip, a registration and a sign-in that waits, as 0.4.2 leaves them: what is sealed is `text`
 fn sources(db: &rusqlite::Connection, profile: i64, text: &str) -> Done {
     db.execute_batch(&format!(
