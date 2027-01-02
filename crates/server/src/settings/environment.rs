@@ -592,6 +592,11 @@ pub(crate) fn take(
             let name = def.name.as_str();
             let place = def.place();
             if let Some(note) = held("adjusted", name) {
+                // a note of 0.4.2's shows the text as it was typed, and what stands before an @ can be a password
+                let anew = typed
+                    .contains('@')
+                    .then(|| salvage(def, typed, &env.default_of(def.name), data).1);
+                let note = anew.flatten().unwrap_or(note);
                 said.push(format!(
                     "{TAG}{name} in the environment couldn't be taken in as it's set: {note}. Put it right on {place} \
                      and take {name} out of the environment."
