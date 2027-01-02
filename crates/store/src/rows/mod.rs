@@ -32,6 +32,7 @@ pub mod install;
 pub mod people;
 mod purge;
 pub mod records;
+pub mod whole;
 
 /// An account's number, so that it is never taken for a profile's
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

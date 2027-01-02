@@ -276,7 +276,8 @@ macro_rules! tables {
             pub bodies: Option<Bodies>,
             /// Whether a deletion of cycle records is still owed
             pub cycle_owed: bool,
-            /// What a row held that was of another kind than its column's
+            /// What a row held that was of another kind than its column's. While it counts any of `notify_sent`, which
+            /// says what was already sent, nothing is to be sent
             pub unread: Unread,
         }
 
