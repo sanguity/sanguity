@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
 use std::path::Path;
 
-use actions::fixes::{self, Alike, ResultDay};
+use actions::fixes::{self, Alike, Brought, ResultDay, load_back};
 use actions::{ActionError, By, Call, Denied, Desk, Done, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{Int, Object, Value};
@@ -275,6 +275,18 @@ impl World {
         };
         Ok(raw::change(self.desk.store(), &[change])?)
     }
+
+    fn load(&self, brought: &Brought) -> Made<Result<(i64, i64), ActionError>> {
+        let c = self.editor()?;
+        let store = self.desk.store();
+        let saved = store.write(
+            |_| Ok::<_, ActionError>(()),
+            |w| load_back(&self.desk, w, &c, P, brought),
+        );
+        // the load moves the revision, and is then done with what was kept
+        self.desk.forget(P);
+        Ok(saved.map(|saved| (saved.value.added, saved.value.here)))
+    }
 }
 
 /// What a case holds: each row by its table and number
@@ -378,6 +390,12 @@ fn step(w: &World, x: &Value) -> Made<Result<Value, ActionError>> {
             write(d, |w| w.bump(P))?;
             Ok(Value::Null)
         }
+        "load" => match Brought::read(field(x, "data")) {
+            Err(error) => Err(error),
+            Ok(brought) => w
+                .load(&brought)?
+                .map(|(added, here)| Value::Array(vec![int(added), int(here)])),
+        },
         other => return Err(format!("{other}: no such step").into()),
     })
 }
@@ -495,6 +513,11 @@ fn what_is_merged_and_undone_as_0_4_2_does_it() -> Made<()> {
 #[test]
 fn what_day_a_result_is_on_as_0_4_2_has_it() -> Made<()> {
     held_to("edits_days.tsv.gz", 650)
+}
+
+#[test]
+fn what_an_export_brings_as_0_4_2_loads_it() -> Made<()> {
+    held_to("edits_back.tsv.gz", 900)
 }
 
 // ------------------------------------------------------------ each rule by itself
@@ -715,6 +738,44 @@ fn a_moved_lab_day_moves_all_of_it() -> Made<()> {
     assert_eq!((on("2026-03-05", &moved), on("2026-02-01", &moved)), (2, 1));
     assert_eq!(fixes::undo(d, &c, P, id)?.value, 1);
     assert_eq!((w.shown()?, w.times()?), (shown, times));
+    Ok(())
+}
+
+#[test]
+fn a_damaged_correction_stays_and_is_said() -> Made<()> {
+    let w = of("fixes-damaged", &(1..=4).map(visit).collect::<Vec<_>>())?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let renamed = w.rename(1, "Renamed")?;
+    let others = Alike {
+        also: &[3],
+        rule: false,
+    };
+    let batch = fixes::kind(d, &c, P, 2, "letter", others)?.value.id;
+    let alone = fixes::hide(d, &c, P, 4)?.value;
+    w.garble("edits", renamed, "value")?;
+    write(d, |w| w.bump(P))?;
+    let before = w.stored("edits")?;
+
+    // it is listed, and counted among those that can't be read
+    let listed = fixes::listing(d, &c, P)?;
+    assert_eq!((listed.edits.len(), listed.unread), (4, 1));
+    // neither undone nor written over, nor is what may have been made with it
+    assert!(unreadable(fixes::undo(d, &c, P, renamed)));
+    let none = Alike::default();
+    assert!(unreadable(fixes::rename(d, &c, P, 1, "Again", none)));
+    assert!(unreadable(fixes::undo(d, &c, P, batch)));
+    assert!(w.stored("edits")? == before);
+    // what isn't the same kind of the same record, and was made by itself, is as ever
+    fixes::hide(d, &c, P, 1)?;
+    fixes::undo(d, &c, P, alone)?;
+    w.rename(2, "Another")?;
+
+    // an export's of the same record is as one of a record corrected already
+    let edits = r#"{"corrections": {"edits": [
+        {"action": "rename", "key": "made:1", "value": {"title": "Theirs"}},
+        {"action": "rename", "key": "made:3", "value": {"title": "Theirs"}}]}}"#;
+    let brought = Brought::read(&json(edits)?)?;
+    assert_eq!(w.load(&brought)??, (1, 1));
     Ok(())
 }
 
@@ -1036,6 +1097,74 @@ fn two_copies_of_one_file_are_merged_and_their_hash_kept() -> Made<()> {
     // as 0.4.2 makes it of the bytes, with the pepper's key
     let sha = text("793afa87d76325b8d8aff7927429cd18");
     assert_eq!(shas(&w)?, [sha.clone(), sha, Value::Null]);
+    Ok(())
+}
+
+/// A phone's medications are corrected with what is set on them, which is its own to do: nothing is done here
+#[test]
+fn a_phone_s_medication_is_left_to_it() -> Made<()> {
+    let med = event(1, "med", "2026-09-01", "Fictionol", "null");
+    let rows = format!(
+        r#"{{"imports": [{}], "events": [{med}, {}, {}]}}"#,
+        imports(&[1]),
+        visit(2),
+        visit(3)
+    );
+    let w = world("fixes-phone-med", Edition::Phone, object(&json(&rows)?)?)?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let none = Alike::default();
+    let of_med = [
+        fixes::hide(d, &c, P, 1).err(),
+        fixes::rename(d, &c, P, 1, "Renamedol", none).err(),
+        fixes::date(d, &c, P, 1, "2026-09-02").err(),
+    ];
+    for error in of_med {
+        assert!(
+            matches!(&error, Some(ActionError::Said(said)) if said.kind == Kind::Busy),
+            "{error:?}"
+        );
+    }
+    let edit = |id: i64, action: &str, k: &str| {
+        format!(
+            r#"{{"id": {id}, "profile_id": 1, "target": "{id}", "target_key": "made:{id}", "action": "{action}",
+                "other": null, "other_key": null, "value": {{"was": {{"k": "{k}"}}}}, "at": 1}}"#
+        )
+    };
+    let together = |edit: String| edit.replace("\"was\"", "\"batch\": \"b\", \"was\"");
+    let edits = [
+        edit(1, "rename", "med"),
+        edit(2, "hide", "rx"),
+        edit(3, "kind", "visit"),
+        // one that goes with a medication's, and one that doesn't say what its record was
+        together(edit(4, "kind", "visit")),
+        together(edit(5, "date", "med")),
+        edit(6, "rename", "").replace("\"k\"", "\"t\""),
+    ];
+    let edits = format!(r#"{{"edits": [{}]}}"#, edits.join(","));
+    w.insert(object(&json(&edits)?)?)?;
+    for id in [1, 2, 4, 6] {
+        assert_eq!(words(fixes::undo(d, &c, P, id))?.0, Kind::Busy, "{id}");
+    }
+    let own = fixes::hide(d, &c, P, 2)?.value;
+    // one merged with another may be a medication's too
+    let merge = format!(r#"{{"edits": [{}]}}"#, edit(9, "merge", "visit"));
+    w.insert(object(&json(&merge)?)?)?;
+    assert_eq!(words(fixes::hide(d, &c, P, 3))?.0, Kind::Busy);
+    assert_eq!(words(fixes::undo(d, &c, P, own))?.0, Kind::Busy);
+    assert_eq!(fixes::undo(d, &c, P, 3)?.value, 1);
+
+    let renames = |k: &str| {
+        let value = format!(r#"{{"title": "Anew"{k}}}"#);
+        let edit = format!(r#"{{"action": "rename", "key": "made:x", "value": {value}}}"#);
+        json(&format!(r#"{{"corrections": {{"edits": [{edit}]}}}}"#))
+    };
+    for k in ["", r#", "was": {"k": "med"}"#] {
+        let refused = w.load(&Brought::read(&renames(k)?)?)?;
+        assert_eq!(words(refused)?.0, Kind::Busy);
+    }
+    let visit = Brought::read(&renames(r#", "was": {"k": "visit"}"#)?)?;
+    assert_eq!(visit.count(), 1);
+    assert_eq!(w.load(&visit)??, (1, 0));
     Ok(())
 }
 

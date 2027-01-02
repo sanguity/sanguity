@@ -9,7 +9,7 @@ use store::error::StoreError;
 use store::gate::enter;
 use store::open::{Options, Store};
 use store::rows::ProfileId;
-use store::rows::records::edits_of_action;
+use store::rows::records::{edits_of_action, newest_edit};
 use store::schema::Version;
 use vault::key::Keyring;
 
@@ -50,5 +50,15 @@ fn a_profile_s_corrections_of_one_kind() -> Made<()> {
         ])
     })?;
     assert_eq!(found, [vec![1, 3], vec![2], vec![], vec![7]]);
+    Ok(())
+}
+
+#[test]
+fn the_newest_is_any_profile_s() -> Made<()> {
+    let (store, db) = open("newest")?;
+    let newest = || store.read(newest_edit);
+    assert_eq!(newest()?, None);
+    db.execute_batch(ROWS)?;
+    assert_eq!(newest()?, Some(7));
     Ok(())
 }
