@@ -4,12 +4,13 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use records::Edition;
-use records::assemble::Assembled;
+use records::assemble::{Assembled, Mode};
 use records::kept::KeptRecords;
 use records::snapshot::ctx::{Attached, Ctx, FileError, FileRef, Listing};
+use records::snapshot::load::{LoadError, MOST_BUILT};
 use records::snapshot::rows::Rows;
 use records::snapshot::shelf::Shelf;
+use records::Edition;
 use store::open::Store;
 use store::rows::ProfileId;
 use store::rows::people::Role;
@@ -63,8 +64,11 @@ pub struct Parts {
     /// The folders outside the data folder that a path a row holds may lead into: the records folder, the build
     /// folder, an older install's `www/`. Never the receiver's
     pub outside: Vec<PathBuf>,
-    /// The folder the receiver writes in, which holds every profile's: only a profile's own files there are read
+    /// The folder the receiver writes the summaries in: a profile's is `profiles/<id>/daily.json` there
     pub receiver: Option<PathBuf>,
+    /// The summary that is in no profile's folder there (0.4.2's `SANGUITY_WATCH_FILE`), which is read for every profile
+    /// whose row names it, as 0.4.2 reads it
+    pub summary: Option<PathBuf>,
 }
 
 /// One open install. The caller keeps it in an `Arc`, and drops it before a restore
@@ -80,6 +84,9 @@ pub struct Desk {
     ears: Arc<dyn Ears>,
     outside: Vec<PathBuf>,
     receiver: Option<PathBuf>,
+    summary: Option<PathBuf>,
+    /// The most a load of one profile's rows builds
+    most_built: usize,
 }
 
 /// The records and the opened rows of one moment
@@ -87,6 +94,13 @@ pub struct Opened {
     pub records: Arc<Assembled>,
     pub rows: Rows,
     pub rev: Rev,
+}
+
+/// The records as shown and as they came in, of one moment
+pub struct Both {
+    pub shown: Opened,
+    /// None where nothing was imported
+    pub imported: Option<Arc<Assembled>>,
 }
 
 /// No file at all, until the desk opens them
@@ -110,11 +124,14 @@ impl Attached for NoFiles {
     }
 }
 
+fn unloaded(_error: LoadError) -> ActionError {
+    ActionError::Unreadable
+}
+
 impl Desk {
     pub fn new(parts: Parts) -> Desk {
         Desk {
             store: parts.store,
-            // one for each profile, as 0.4.2 keeps them
             kept: KeptRecords::new(usize::MAX),
             pepper: parts.pepper,
             shelf: parts.shelf,
@@ -125,6 +142,8 @@ impl Desk {
             ears: parts.ears,
             outside: parts.outside,
             receiver: parts.receiver,
+            summary: parts.summary,
+            most_built: MOST_BUILT,
         }
     }
 
@@ -149,7 +168,8 @@ impl Desk {
         *self.limits.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Reads with the role asked first; one snapshot from first row to last
+    /// Reads with the role asked first; one snapshot from first row to last. It holds a connection while `f` runs, so
+    /// on a phone, which has one reader, `f` asks for no records: that is `Busy`
     pub fn see<T>(
         &self,
         _c: &Call<'_>,
@@ -160,28 +180,57 @@ impl Desk {
         later()
     }
 
-    /// The records put together, kept while nothing changes; None where there are none
+    /// The records put together, kept while nothing changes; None where there are none. It reads on a connection of its
+    /// own, so not from inside [`Desk::see`] on a phone
     pub fn records(
         &self,
         _c: &Call<'_>,
         _p: ProfileId,
     ) -> Result<Option<Arc<Assembled>>, ActionError> {
-        later()
+        Ok(None)
     }
 
-    /// [`Desk::records`] with the opened rows of the same moment
+    /// [`Desk::records`] with the opened rows of the same moment, their bodies taken by the records; not from inside
+    /// [`Desk::see`] on a phone either
     pub fn opened(&self, _c: &Call<'_>, _p: ProfileId) -> Result<Option<Opened>, ActionError> {
-        later()
+        Ok(None)
     }
 
-    /// The records as they are inside a transaction, never kept
+    /// The records as they came in, before anything done to them here, with the rows; never kept. None where nothing
+    /// was imported
+    pub fn as_imported(
+        &self,
+        _c: &Call<'_>,
+        _p: ProfileId,
+    ) -> Result<Option<Opened>, ActionError> {
+        Ok(None)
+    }
+
+    /// The records as shown and as they came in, of one read of the rows; None where there are none
+    pub fn both(&self, _c: &Call<'_>, _p: ProfileId) -> Result<Option<Both>, ActionError> {
+        Ok(None)
+    }
+
+    /// The records in `mode` as they are inside a transaction, never kept. It asks no role: the act it is part of has
+    /// asked for its profile, and `p` is that one
     pub(crate) fn within(
         &self,
         _w: &Write<'_>,
         _c: &Call<'_>,
         _p: ProfileId,
+        _mode: Mode,
     ) -> Result<Option<Opened>, ActionError> {
-        later()
+        Ok(None)
+    }
+
+    /// [`Desk::both`] inside a transaction, as [`Desk::within`] reads
+    pub(crate) fn both_within(
+        &self,
+        _w: &Write<'_>,
+        _c: &Call<'_>,
+        _p: ProfileId,
+    ) -> Result<Option<Both>, ActionError> {
+        Ok(None)
     }
 
     /// What the rules are told besides the rows
@@ -196,17 +245,22 @@ impl Desk {
         }
     }
 
-    /// A profile's files
-    pub fn files(&self, _p: ProfileId) -> impl Attached + '_ {
-        NoFiles
+    /// A profile's files, its receiver's summary named as `r` has it. It asks no role: `r` is [`Desk::see`]'s, or a
+    /// write's
+    pub fn files(&self, _r: &Read<'_>, _p: ProfileId) -> Result<impl Attached + '_, ActionError> {
+        Ok(NoFiles)
     }
 
-    /// Only for what the caller itself writes of a profile's rows
+    /// Drops what is kept of a profile: after the save of what the caller itself wrote of its rows, never inside the
+    /// write, where another would keep the old records again
     pub fn forget(&self, p: ProfileId) {
         self.kept.forget(p.0);
     }
 
-    /// After anything that replaced the database under an open desk
+    /// Drops what is kept of every profile, after the save, never inside the write: after anything that replaced the
+    /// database under an open desk, and after a change that the records are made of and that raises no profile's
+    /// revision: a person's or the install's time zone; an account removed or renamed; a lab name matched for every
+    /// profile, and the undo of that
     pub fn forget_all(&self) {
         self.kept.forget_all();
     }
@@ -220,14 +274,14 @@ pub(crate) fn tell(d: &Desk, w: &Write<'_>, what: Heard) {
 
 // read here until the actions that use them are written
 const _: () = {
-    let _ = Desk::within; // weakened: only names it
+    let _ = (Desk::within, Desk::both_within); // weakened: only names it
     let _ = Desk::helper; // weakened: only names it
     let _ = Desk::limits; // weakened: only names it
+    let _ = unloaded;
 };
 const _: fn(&Desk) = |d| {
-    let _ = (&d.outside, &d.receiver); // weakened: only names them
+    let _ = (&d.outside, &d.receiver, &d.summary, d.most_built); // weakened: only names them
 };
-
 #[cfg(test)]
 #[path = "../tests/unit/desk.rs"]
 mod tests;

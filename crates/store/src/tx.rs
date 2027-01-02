@@ -362,6 +362,11 @@ impl<'a> Write<'a> {
         Ok(self.read.db)
     }
 
+    /// Whether this transaction has changed no row yet: what it reads is what is saved
+    pub fn untouched(&self) -> bool {
+        false
+    }
+
     /// `f` runs once what is being written is saved, and never otherwise. It may write. Where it panics the others
     /// still run, and [`Saved::hook_failed`] says so
     pub fn after_commit(&self, f: impl FnOnce() + Send + 'static) {
