@@ -12,6 +12,7 @@ use store::rows::records::edits;
 use store::rows::versions;
 use store::sealed::Kept;
 
+use super::doses;
 use crate::common::held::parsed;
 use crate::common::helper::Refusing;
 use crate::common::replay::{Area, At, Does, Reply};
@@ -336,6 +337,10 @@ fn version(
 }
 
 const DOES: &[(&str, Does)] = &[
+    ("GET medications/doses", doses::list),
+    ("POST medications/doses", doses::log),
+    ("PUT medications/doses/{}", doses::change),
+    ("DELETE medications/doses/{}", doses::remove),
     ("GET medications/entries", listing),
     ("POST medications/own", add),
     ("PUT medications/own/{}", change),
@@ -359,10 +364,6 @@ const NOT_YET: &[(&str, &str)] = &[
     ("PUT medications/reminders/{}", "schedules by themselves"),
     ("PATCH medications/reminders/{}", "schedules by themselves"),
     ("DELETE medications/reminders/{}", "schedules by themselves"),
-    ("GET medications/doses", "the log of doses"),
-    ("POST medications/doses", "the log of doses"),
-    ("PUT medications/doses/{}", "the log of doses"),
-    ("DELETE medications/doses/{}", "the log of doses"),
     ("PUT medications/supply", "supply by itself"),
     ("POST medications/supply/counts", "supply by itself"),
     ("DELETE medications/supply/counts/{}", "supply by itself"),
@@ -387,6 +388,11 @@ pub fn area() -> Area<'static> {
     Area {
         does: DOES,
         not_yet: NOT_YET,
+        reads: &[("POST medications/doses", "headers")],
+        carried: &[(
+            "acts/beside step 28",
+            "a dose of a medication that is listed no more keeps the name it was logged with",
+        )],
         ..Area::new(|| Arc::new(Refusing))
     }
 }

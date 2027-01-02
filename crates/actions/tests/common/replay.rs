@@ -369,8 +369,30 @@ impl Names {
 
 // ------------------------------------------------------------ what is written short
 
+/// This run's random values, as a hash leaves them out
+pub struct Drawn {
+    random: Randoms,
+    /// Those of digits alone, which `Randoms` takes for ordinary text: each is marked as one drawn
+    digits: Vec<String>,
+}
+
+impl Drawn {
+    /// `drawn`: the values, `itself` saying which of them are written as the recording has them
+    fn new(drawn: &[String], itself: impl Fn(&str) -> bool) -> Drawn {
+        let alone = |v: &&String| v.len() >= 8 && v.bytes().all(|b| b.is_ascii_digit());
+        let digits = drawn.iter().filter(alone).filter(|v| !itself(v));
+        let digits: BTreeSet<&String> = digits.collect();
+        let mut all = drawn.to_vec();
+        all.extend(digits.iter().map(|v| format!("v{v}")));
+        Drawn {
+            random: Randoms::new(&all),
+            digits: digits.into_iter().cloned().collect(),
+        }
+    }
+}
+
 /// The hash that stands beside what a recording leaves out (`acts.digest`)
-fn digest(value: &Value, random: &Randoms) -> Value {
+fn digest(value: &Value, drawn: &Drawn) -> Value {
     let canonical = match value {
         // the canonical form's mark of bytes, which a value of that shape would not be written as
         Value::Object(map) if map.contains_key("~bytes") => {
@@ -378,12 +400,20 @@ fn digest(value: &Value, random: &Randoms) -> Value {
         }
         value => canon::dumps(value),
     };
-    Value::Str(canon::hashed(&canonical, random).0)
+    let marked = drawn.digits.iter().fold(canonical, |text, value| {
+        text.replace(value.as_str(), &format!("v{value}"))
+    });
+    Value::Str(canon::hashed(&marked, &drawn.random).0)
+}
+
+/// The hash of a value as this run makes it, `drawn` being the random values it drew
+pub fn hashed_here(value: &Value, drawn: &[String]) -> Value {
+    digest(value, &Drawn::new(drawn, |_| false))
 }
 
 /// `ours` written as `recorded` is: a long list by its ends, the records by their keys, an answer by a part of it, each
 /// with the hash of the whole. `own`: what the recording keeps under `brief` isn't a part of the answer
-fn written_as(recorded: &Value, ours: &Value, random: &Randoms, own: bool) -> Value {
+fn written_as(recorded: &Value, ours: &Value, random: &Drawn, own: bool) -> Value {
     let short = |keys: &[&str]| match recorded {
         Value::Object(map) => {
             map.len() == keys.len() && keys.iter().all(|key| map.contains_key(key))
@@ -1187,7 +1217,7 @@ impl Case {
 
     /// This run's random values: those paired, those the rows hold, those the step says, and what was put in as it was
     /// recorded
-    fn random(&mut self, after: &Held, drawn: &[String]) -> Made<Randoms> {
+    fn random(&mut self, after: &Held, drawn: &[String]) -> Made<Drawn> {
         let mut all: Vec<String> = self.names.theirs.keys().cloned().collect();
         let mut fresh = held::drawn(&self.desk, after)?;
         fresh.extend(drawn.iter().cloned());
@@ -1200,11 +1230,14 @@ impl Case {
         // what was put in as recorded stands for itself alone
         fresh.retain(|value| !self.names.carried.contains(value));
         self.names.fresh = fresh;
-        Ok(Randoms::new(&all))
+        let carried = &self.names.carried;
+        Ok(Drawn::new(&all, |v| {
+            carried.contains(v) || self.theirs.iter().any(|t| t == v)
+        }))
     }
 
     /// Where the rows and files changed aren't the step's
-    fn changes(&mut self, step: &Object, after: &Held, random: &Randoms) -> Option<String> {
+    fn changes(&mut self, step: &Object, after: &Held, random: &Drawn) -> Option<String> {
         let empty = pairs(Vec::new());
         let rows = sorted(held::plain(step.get("rows").unwrap_or(&empty).clone()));
         let ours = written_as(
@@ -1233,7 +1266,7 @@ impl Case {
         &mut self,
         step: &Object,
         reply: Reply,
-        random: &Randoms,
+        random: &Drawn,
         own: bool,
     ) -> Option<String> {
         let recorded = int(step, "status");

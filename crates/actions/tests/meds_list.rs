@@ -28,7 +28,7 @@ fn what_0_4_2_recorded_is_done_the_same() -> Made<()> {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
     let folder = folder.join("../../tests/fixtures/recorded/acts/meds");
     let ran = replay(&recorded::area(), &folder, Edition::Server, "meds-replay")?;
-    assert_eq!((ran.asked, ran.asked + ran.carried), (133, 379));
+    assert_eq!((ran.asked, ran.asked + ran.carried), (207, 379));
     Ok(())
 }
 
