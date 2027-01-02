@@ -506,7 +506,7 @@ fn step(w: &World, x: &Object, loaded: &mut Option<Brought>) -> Made<Result<Valu
         "review" => {
             let matches = matches(w, x)?;
             w.write(by, |w, c| {
-                let kept = names::remember(w, c, P, &matches, import.unwrap_or_default())?;
+                let kept = names::remember(w, c, P, &matches, import)?;
                 Ok(whole(kept))
             })?
         }
@@ -793,7 +793,7 @@ fn another_profile_s_match_is_none() -> Made<()> {
     let (d, c) = (&w.desk, w.call(EDITOR)?);
     let id = w.write(None, |w, c| {
         let m = matched(d, c, OTHER, "Made secret", Some("Glucose"), false);
-        names::remember(w, c, OTHER, &[m], 4)?;
+        names::remember(w, c, OTHER, &[m], Some(4))?;
         Ok(store::rows::labs::find(
             w,
             Hashed::Labmaps,
@@ -875,9 +875,9 @@ fn undone_with_its_import_unless_used_since() -> Made<()> {
     let (maps, chosen) = w.write(Some(EDITOR), |w, c| {
         let all = ["Made one", "Made two", "Made three"];
         let all = all.map(|name| matched(d, c, P, name, None, false));
-        assert_eq!(names::remember(w, c, P, &all, 1)?, 3);
+        assert_eq!(names::remember(w, c, P, &all, Some(1))?, 3);
         let other = matched(d, c, P, "Made four", None, false);
-        assert_eq!(names::remember(w, c, P, &[other], 2)?, 1);
+        assert_eq!(names::remember(w, c, P, &[other], Some(2))?, 1);
         names::used(w, c, P, &[2])?;
         let first = units::write(d, w, c, P, &choice("Made one", None, false), Some(1))?;
         let second = units::write(d, w, c, P, &choice("Made two", None, false), Some(1))?;
@@ -923,9 +923,9 @@ fn forget_profile_leaves_what_others_use() -> Made<()> {
     let counted = || read(d, |r| r.meta("labmaps_rev"));
     w.write(Some(EDITOR), |w, c| {
         let mine = ["Made one", "Made two"].map(|name| matched(d, c, P, name, None, false));
-        names::remember(w, c, P, &mine, 1)?;
+        names::remember(w, c, P, &mine, Some(1))?;
         let theirs = matched(d, c, OTHER, "Made one", None, false);
-        names::remember(w, c, OTHER, &[theirs], 4)?;
+        names::remember(w, c, OTHER, &[theirs], Some(4))?;
         // one this profile's import made, which an admin has for every profile
         let source = json(r#"{"name": "Made one", "unit": "mg/dL", "loinc": ""}"#);
         let source = KeptSpaced(source.unwrap_or(Value::Null));
@@ -978,7 +978,7 @@ fn a_confirm_replaces_a_match_still_to_check() -> Made<()> {
         w.write(Some(EDITOR), |w, c| {
             let all = ["Made B6", "Made B7"];
             let all = all.map(|name| matched(d, c, P, name, Some("Made"), replaces));
-            names::remember(w, c, P, &all, 2)
+            names::remember(w, c, P, &all, Some(2))
         })
     };
     // one remembered meanwhile wins, unless the review said it was to check
@@ -1342,7 +1342,7 @@ fn a_match_is_put_back_beside_one_of_its_number() -> Made<()> {
     let (d, c) = (&w.desk, w.call(EDITOR)?);
     let change = w.write(None, |w, c| {
         let one = matched(d, c, P, "Made one", Some("Glucose"), false);
-        names::remember(w, c, P, &[one], 1)
+        names::remember(w, c, P, &[one], Some(1))
     })?;
     assert_eq!(change?, 1);
     let change = names::remove(d, &c, P, 1)?.value;
@@ -1466,7 +1466,7 @@ fn what_can_t_be_read_is_not_written_over() -> Made<()> {
     let (d, c) = (&w.desk, w.call(EDITOR)?);
     w.write(None, |w, c| {
         let other = matched(d, c, P, "ALT (SGPT)", Some("ALT"), false);
-        names::remember(w, c, P, &[other], 1)
+        names::remember(w, c, P, &[other], Some(1))
     })??;
     spoil(&w, "labmaps", 1, "target")?;
     let to_alt = New {

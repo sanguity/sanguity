@@ -24,7 +24,7 @@ use store::tx::{Read, Write};
 use super::{Loaded, act, by, int, object, opened_text, part, stamp, text, who, within, wrong};
 use crate::call::Call;
 use crate::desk::{Desk, tell};
-use crate::done::{ActionError, Done, Kind, Rev, Said};
+use crate::done::{ActionError, Done, Kind, Rev, Said, later};
 use crate::ears::Heard;
 use crate::gate::{self, Need};
 
@@ -956,15 +956,18 @@ pub fn undo_every(
 // ---------------------------------------------------------------- an import's
 
 /// Keeps the matches a review made (`records::review::labs::remember` and `keep_review`) as the profile's own, in the
-/// write that saves its import. One remembered meanwhile wins, but for one still to check where the review replaces
-/// it. Says how many were kept
+/// write that saves its import. With none for `import` nothing else was saved, and no undo of an import takes them
+/// back. One remembered meanwhile wins, but for one still to check where the review replaces it. Says how many were kept
 pub fn remember(
     w: &Write<'_>,
     c: &Call<'_>,
     p: ProfileId,
     matches: &[Match],
-    import: i64,
+    import: Option<i64>,
 ) -> Result<usize, ActionError> {
+    let Some(import) = import else {
+        return later();
+    };
     let now = c.seconds();
     let (user, name) = who(c);
     let name = name.unwrap_or(REMOVED);
