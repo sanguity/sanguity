@@ -11,7 +11,7 @@ use records::Edition;
 use store::raw::{self, Cell, Change};
 use store::rows::people::Role;
 
-use super::{followups, requests};
+use super::{family, followups, requests};
 use crate::common::Made;
 use crate::common::acts::own::{P, World};
 use crate::common::held;
@@ -167,10 +167,12 @@ fn restore(w: &World, by: i64, step: &Value) -> Made<Value> {
     let mut ids = Vec::new();
     d.forget_all();
     let done = gate::act(d, &c, Need::Role(P, Role::Editor), |w| {
+        let relatives = family::check_back(data)?;
         let followed = followups::check_back(&c, data)?;
         let asked = requests::check_back(&c, data)?;
         let mut files = Written::of(w);
         let mut back = Back::new(d, P, &c, &photo, &mut files, None, None);
+        family::load_back(w, &mut back, &relatives)?;
         followups::load_back(w, &mut back, &followed)?;
         requests::load_back(w, &mut back, &asked)?;
         let counts = back.counts.object();
@@ -208,6 +210,7 @@ fn step(w: &World, step: &Value) -> Made<Value> {
         Some("old") => Some("0".repeat(20)),
         was => was.map(str::to_owned),
     };
+    let own = |own: family::Own| Ok([("id", int(own.id)), ("key", text(&own.key))].into());
     let numbered = |id: i64| Ok([("id", int(id))].into());
     let removed = |gone: super::Removed| {
         assert!(gone.links.is_empty());
@@ -215,6 +218,28 @@ fn step(w: &World, step: &Value) -> Made<Value> {
         Ok([("removed", Value::Object(gone.was)), ("links", links)].into())
     };
     match said(field(step, "do")).unwrap_or_default() {
+        "relative" => {
+            let key = said(field(step, "key"));
+            answer(family::add(d, &c, P, fields, key), own)
+        }
+        "relative.change" => {
+            let was = was(w.version("family_entries", id)?);
+            answer(family::change(d, &c, P, id, fields, was.as_deref()), own)
+        }
+        "relative.remove" => answer(family::remove(d, &c, P, id), |gone| {
+            Ok([
+                ("removed", Value::Object(gone.was)),
+                ("key", text(&gone.key)),
+            ]
+            .into())
+        }),
+        "hide" => {
+            let key = said(field(step, "key")).unwrap_or_default();
+            let hidden = *field(step, "hidden") == Value::Bool(true);
+            answer(family::hide(d, &c, P, key, hidden), |id| {
+                Ok([("id", id.map_or(Value::Null, int)), ("key", text(key))].into())
+            })
+        }
         "followup" => answer(followups::add(d, &c, P, fields, &[]), numbered),
         "followup.change" => {
             let was = was(w.version("followups", id)?);
@@ -396,6 +421,16 @@ fn followups_and_requests_match_python() -> Made<()> {
     Ok(())
 }
 
+#[test]
+fn family_history_matches_python() -> Made<()> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let wanted =
+            |steps: &[Value]| only(steps, &["relative", "hide", "restore"], &["familyEntries"]);
+        held_to_python("own-family", edition, wanted, 30)?;
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------ an export loaded back
 
 /// One list of an export loaded back by the editor, with one photo that holds `photo`
@@ -438,6 +473,10 @@ fn a_damaged_row_is_not_put_back_beside_itself() -> Made<()> {
         (
             "records_requests",
             r#"{"requests": [{"to": "x", "sent": "2026-01-01", "by": "x", "at": 5}]}"#,
+        ),
+        (
+            "family_entries",
+            r#"{"familyEntries": [{"key": "own:00000000000000aa", "own": true, "relation": "Aunt", "by": "x", "at": 5}]}"#,
         ),
     ] {
         let nothing = Value::Object(Object::new());

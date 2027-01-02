@@ -1,8 +1,8 @@
-//! What people write themselves: follow-ups and records requests
+//! What people write themselves: family history, follow-ups and records requests
 
 mod common;
 
-use actions::own::{followups, requests};
+use actions::own::{family, followups, requests};
 use actions::{ActionError, Call, Denied, Desk, Kind, Said};
 use pycompat::json::{Int, Object, Value};
 use records::Edition;
@@ -60,6 +60,7 @@ fn unread<T>(done: Result<T, ActionError>) -> bool {
     matches!(done, Err(ActionError::Unreadable))
 }
 
+const MOTHER: &str = r#"{"relation": "Mother", "name": "Ann"}"#;
 const CALL: &str = r#"{"text": "Ask about it", "due": "2026-12-01"}"#;
 const ASK: &str = r#"{"to": "Made Clinic"}"#;
 
@@ -187,9 +188,36 @@ fn a_row_that_can_t_be_read_is_never_saved_over() -> Made<()> {
 }
 
 #[test]
+fn a_relative_that_can_t_be_read_is_never_saved_over() -> Made<()> {
+    let w = world("own-damaged-relative")?;
+    let (d, c, mother) = (&w.desk, w.call(2)?, object(MOTHER)?);
+    for _ in 0..2 {
+        family::add(d, &c, P, &mother, None)?;
+    }
+    w.damage("family_entries", "body", 1)?;
+    let (before, kept) = (w.all()?, first_stored(&w, "family_entries")?);
+    let was = w.version("family_entries", 1)?;
+    assert!(was.is_some());
+    assert!(unread(family::change(d, &c, P, 1, &mother, was.as_deref())));
+    assert!(unread(family::remove(d, &c, P, 1)));
+    // it may be the entry of that key, or the hiding of it
+    let key = Some("own:00000000000000aa");
+    assert!(unread(family::add(d, &c, P, &mother, key)));
+    assert!(w.all()? == before);
+
+    let was = w.version("family_entries", 2)?;
+    family::change(d, &c, P, 2, &mother, was.as_deref())?;
+    family::remove(d, &c, P, 2)?;
+    family::add(d, &c, P, &mother, None)?;
+    assert!(first_stored(&w, "family_entries")? == kept);
+    Ok(())
+}
+
+#[test]
 fn a_version_that_can_t_be_told_matches_none() -> Made<()> {
     let w = world("own-untold")?;
     let (d, c) = (&w.desk, w.call(2)?);
+    family::add(d, &c, P, &object(MOTHER)?, None)?;
     followups::add(d, &c, P, &object(CALL)?, &[])?;
     requests::add(d, &c, P, &object(ASK)?, &[])?;
     for was in [None, Some("")] {
@@ -197,7 +225,26 @@ fn a_version_that_can_t_be_told_matches_none() -> Made<()> {
         assert_eq!(kind, Kind::Stale);
         let (kind, _) = refusal(requests::change(d, &c, P, 1, &object(ASK)?, was))?;
         assert_eq!(kind, Kind::Stale);
+        let (kind, _) = refusal(family::change(d, &c, P, 1, &object(MOTHER)?, was))?;
+        assert_eq!(kind, Kind::Stale);
     }
+    Ok(())
+}
+
+#[test]
+fn an_entry_of_one_s_own_is_no_hiding() -> Made<()> {
+    let w = imported("own-no-hiding")?;
+    let (d, c) = (&w.desk, w.call(2)?);
+    // one under a key of the records', which the app gives none
+    let odd = r#"{"family_entries": [{"id": 1, "profile_id": 1, "body": {"key": "made:father", "own": true,
+        "relation": "Father", "conditions": []}, "created_by": 2, "created_name": "editor", "created": 1794700000}]}"#;
+    w.put(&parsed(odd)?)?;
+    let before = w.rows("family_entries")?;
+    assert_eq!(family::hide(d, &c, P, "made:father", false)?.value, None);
+    assert!(w.rows("family_entries")? == before);
+    assert_eq!(family::hide(d, &c, P, "made:father", true)?.value, Some(2));
+    assert_eq!(family::hide(d, &c, P, "made:father", false)?.value, None);
+    assert!(w.rows("family_entries")? == before);
     Ok(())
 }
 
@@ -212,6 +259,20 @@ fn imported(test: &str) -> Made<World> {
     World::new(test, Edition::Server, &parsed(rows)?)
 }
 
+#[test]
+fn a_relative_isn_t_said_to_be_missing_where_an_import_can_t_be_read() -> Made<()> {
+    let w = imported("own-doubt-relative")?;
+    let (d, c) = (&w.desk, w.call(2)?);
+    assert!(refusal(family::hide(d, &c, P, "made:aunt", true)).is_ok());
+    family::hide(d, &c, P, "made:father", true)?;
+    w.damage("imports", "meta", 1)?;
+    assert!(unread(family::hide(d, &c, P, "made:father", false)));
+    // one's own is no entry of the records', whatever can be read of them
+    let own = family::hide(d, &c, P, "own:00000000000000aa", true);
+    assert_eq!(refusal(own)?.0, Kind::Gone);
+    Ok(())
+}
+
 // ------------------------------------------------------------ who may, and what is said of it
 
 type Act = fn(&Desk, &Call<'_>) -> Result<(), ActionError>;
@@ -222,6 +283,22 @@ fn sent_as(json: &str) -> Object {
 
 /// Every act, on the profile of [`ready`]
 const ACTS: &[(&str, Act)] = &[
+    ("relative", |d, c| {
+        family::add(d, c, P, &sent_as(MOTHER), None).map(drop)
+    }),
+    ("relative.change", |d, c| {
+        let was = d
+            .store()
+            .read(|r| store::rows::versions::of_row(r, P, "family_entries", 1))?;
+        let was = was.of("family_entries", 1);
+        family::change(d, c, P, 1, &sent_as(MOTHER), was).map(drop)
+    }),
+    ("relative.remove", |d, c| {
+        family::remove(d, c, P, 1).map(drop)
+    }),
+    ("hide", |d, c| {
+        family::hide(d, c, P, "made:father", true).map(drop)
+    }),
     ("followup", |d, c| {
         followups::add(d, c, P, &sent_as(CALL), &[]).map(drop)
     }),
@@ -260,6 +337,7 @@ const ACTS: &[(&str, Act)] = &[
 fn ready(test: &str) -> Made<World> {
     let w = imported(test)?;
     let (d, c) = (&w.desk, w.call(1)?);
+    family::add(d, &c, P, &object(MOTHER)?, None)?;
     followups::add(d, &c, P, &object(CALL)?, &[])?;
     requests::add(d, &c, P, &object(ASK)?, &[])?;
     Ok(w)
@@ -379,5 +457,9 @@ fn what_holds_what_was_written_prints_its_name_alone() -> Made<()> {
     assert_eq!(format!("{gone:?}"), "Removed");
     let gone = requests::remove(d, &c, P, 1)?.value;
     assert_eq!(format!("{gone:?}"), "Removed");
+    let own = family::add(d, &c, P, &object(MOTHER)?, None)?.value;
+    assert_eq!(format!("{own:?}"), "Own");
+    let gone = family::remove(d, &c, P, 1)?.value;
+    assert_eq!(format!("{gone:?}"), "Gone");
     Ok(())
 }
