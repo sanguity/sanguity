@@ -3,6 +3,20 @@
 version = 4
 
 [[package]]
+name = "actions"
+version = "0.0.0"
+dependencies = [
+ "getrandom",
+ "pycompat",
+ "records",
+ "rustix",
+ "sha2",
+ "store",
+ "vault",
+ "zeroize",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

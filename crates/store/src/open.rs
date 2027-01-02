@@ -273,6 +273,12 @@ impl Store {
         })
     }
 
+    /// The keys the data is sealed with, for what reads a profile's rows and files
+    /// (`records::snapshot`) and what writes a sealed file
+    pub fn keys(&self) -> &Keyring {
+        &self.keys
+    }
+
     /// The data folder the store has open
     pub fn folder(&self) -> &Folder {
         &self.folder

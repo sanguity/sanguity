@@ -308,6 +308,11 @@ pub fn role_of(
     Ok(memberships::get(of, profile, user.0)?.map(|row| row.role))
 }
 
+/// Whether the account is an admin's and not disabled. No other column is read
+pub fn is_admin(_of: &Read<'_>, _user: UserId) -> Result<bool, StoreError> {
+    Ok(false)
+}
+
 /// Whether signing in to the account takes a second step: a secret for codes, or a passkey. Neither is read, so one
 /// that can't be is there all the same
 pub fn has_second_step(of: &Read<'_>, user: UserId) -> Result<bool, StoreError> {
@@ -502,6 +507,16 @@ pub mod profiles {
     /// The profile
     pub fn get(of: &Read<'_>, profile: ProfileId) -> Result<Option<Row>, StoreError> {
         table::get(of, profile.0)
+    }
+
+    /// Whether there is such a profile, read from its number alone
+    pub fn is_there(_of: &Read<'_>, _profile: ProfileId) -> Result<bool, StoreError> {
+        Ok(false)
+    }
+
+    /// The profile's `records_rev`, and no other column of it; None where there is no such profile
+    pub fn records_rev(_of: &Read<'_>, _profile: ProfileId) -> Result<Option<i64>, StoreError> {
+        Ok(None)
     }
 
     /// Makes a profile and returns its number

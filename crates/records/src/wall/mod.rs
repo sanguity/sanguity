@@ -1,7 +1,10 @@
 //! A read of an upload in a child process with limits of its own, on a server
 //!
-//! [`run`] starts the reader, hands it the job and the upload's files as open descriptors, and takes what it says as
-//! frames ([`frame`]). [`serve_child`] is the reader itself. Nothing the reader says is taken as it is.
+//! `run` starts the reader, hands it the job and the upload's files as open descriptors, and takes what it says as
+//! frames (`frame`). `serve_child` is the reader itself. Nothing the reader says is taken as it is.
+//!
+//! Without the `server` feature only the plain types are here: what a read is given, says and refuses, for an app that
+//! reads in its own way.
 //!
 //! What stays the caller's: an answer's `scan`, `choices`, `choice` and `signs` are held to be objects where the
 //! importer has them, and no more (`_scan_ok` and `_scan_covers` of `importers` check a scan); a refusal's words are
@@ -17,17 +20,22 @@ use crate::import::registry::Given;
 use crate::import::{Ask, Limits, Rel};
 use crate::watch::ecg::MAX_UPLOAD_PACKED;
 
+#[cfg(feature = "server")]
 mod answer;
-#[cfg(target_os = "linux")]
+#[cfg(all(feature = "server", target_os = "linux"))]
 pub mod child;
+#[cfg(feature = "server")]
 pub mod frame;
+#[cfg(feature = "server")]
 mod job;
-#[cfg(target_os = "linux")]
+mod jobs;
+#[cfg(all(feature = "server", target_os = "linux"))]
 mod parent;
 
-#[cfg(target_os = "linux")]
+#[cfg(all(feature = "server", target_os = "linux"))]
 pub use child::serve_child;
-#[cfg(target_os = "linux")]
+pub use jobs::{Look, Looked, Piece, Rewritten, Unpack};
+#[cfg(all(feature = "server", target_os = "linux"))]
 pub use parent::run;
 
 const MIB: u64 = 1024 * 1024;
@@ -49,7 +57,7 @@ pub struct WallLimits {
     pub wave_bytes: usize,
 }
 
-/// A read of one upload. The files are handed to [`run`] beside it, in the order of `names`.
+/// A read of one upload. The files are handed to `run` beside it, in the order of `names`.
 ///
 /// The job's text holds what it is given, so the caller leaves out what the reader has no use for, as 0.4.2's does:
 /// the account key and the care words (`ask.account_key`, `ask.hints`) where the chosen importer can't bring payments,

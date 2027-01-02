@@ -295,6 +295,8 @@ pub enum Actor<'a> {
         name: &'a str,
     },
     System(System),
+    /// An account that has been removed since it asked for what is being done
+    Removed,
 }
 
 /// A line to be written
@@ -441,6 +443,7 @@ pub fn log(into: &Write<'_>, entry: &Entry<'_>) -> Result<Option<Pruned>, StoreE
     let (actor_id, actor) = match entry.actor {
         Actor::Account { user, name } => (Some(user.0), name),
         Actor::System(system) => (None, system.as_str()),
+        Actor::Removed => (None, ""),
     };
     let line = table::New {
         id: None,
