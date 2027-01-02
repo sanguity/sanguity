@@ -11,16 +11,19 @@ use std::fs;
 use std::io::{self, ErrorKind, Write as _};
 use std::os::unix::fs::{MetadataExt, fchown};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use pycompat::json::{self, Kind, Object, Options, Style, Value};
+use pycompat::json::{self, Int, Kind, Object, Options, Style, Value, truthy};
 use store::error::StoreError;
 
 use crate::app::Places;
-use crate::settings::checks::{Plain, Refused, Values};
-use crate::settings::defs::Name;
-use crate::settings::environment::{Environment, ReadError, python_name, read_whole};
+use crate::receiver_file;
+use crate::settings::checks::{Plain, Refused, Values, listed, passing, trusts_everyone};
+use crate::settings::defs::{DEFS, Name};
+use crate::settings::environment::{
+    Environment, MANAGE, ReadError, TAG, or_empty, put, python_name, read_whole, take, to_json,
+};
 
 /// The file's name in the data folder
 pub const FILE_NAME: &str = "server-settings.json";
@@ -34,6 +37,15 @@ pub const GIVE_UP_SECONDS: u32 = 180;
 pub const MOST_FILE: u64 = 1 << 20;
 /// How deep a settings file's objects may lie inside each other
 const DEEPEST: usize = 100;
+
+/// Public demo mode needs its proxy named
+const DEMO_PROXIES: &str = "Demo mode needs FORWARDED_ALLOW_IPS to name your proxy's own address, never * or a network of every \
+     client: with those, anyone can claim any address in X-Forwarded-For, and the per-address limits would count \
+     nothing. Set FORWARDED_ALLOW_IPS to the proxy's address in the environment (SANGUITY_DEPLOYMENT, as \
+     compose.release.yaml sets it, makes * the default); where this install took a value in before, also run python -m \
+     server.manage config set FORWARDED_ALLOW_IPS ADDRESS.";
+const DEMO_SHARING: &str = "Demo mode doesn't run with a sharing port: the demo is a site of its own. Take SHARING_PORT out of the \
+     environment; where this install took one in before, also run python -m server.manage config reset SHARING_PORT.";
 
 /// Where a value is from
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,10 +151,24 @@ pub struct Change {
     pub after: Plain,
 }
 
+#[derive(Default)]
+struct State {
+    in_force: Values,
+    /// Whether this process tries values that are not yet the good ones
+    tried: bool,
+    /// The fall back this start made, until the install log has it
+    fell_back: Option<Object>,
+    said: Vec<String>,
+}
+
 /// The settings in force. What a test makes of `default()` has no file: every setting is at its default, and nothing is
 /// saved
 #[derive(Default)]
-pub struct Settings;
+pub struct Settings {
+    data: PathBuf,
+    env: Arc<Environment>,
+    state: Mutex<State>,
+}
 
 impl fmt::Debug for Settings {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -155,87 +181,418 @@ impl Settings {
     /// ones where there are, marked first, and the good ones where the last start that tried pending ones didn't come
     /// up healthy or the mark can't be written. `now` is in seconds from 1970
     pub fn start(
-        _places: &Places,
-        _env: &Arc<Environment>,
-        _now: i64,
-        _demo: bool,
+        places: &Places,
+        env: &Arc<Environment>,
+        now: i64,
+        demo: bool,
     ) -> Result<Settings, CannotStart> {
-        Ok(Settings::default())
+        let settings = Settings {
+            data: places.data.clone(),
+            env: Arc::clone(env),
+            state: Mutex::default(),
+        };
+        let mut said = env.built_in();
+        let started = settings.try_pending(now, demo, &mut said);
+        match started {
+            Ok(mut state) => {
+                state.said = said;
+                *settings.state() = state;
+                Ok(settings)
+            }
+            Err(words) => Err(CannotStart { words, said }),
+        }
+    }
+
+    fn try_pending(&self, now: i64, demo: bool, said: &mut Vec<String>) -> Result<State, String> {
+        let path = self.path();
+        let mut doc = self.read().map_err(|why| {
+            format!(
+                "{why}, so the server won't start: without it, its settings would be the defaults, which could drop \
+                 the outbound proxy and raise the upload limits an admin lowered. Make the file readable by the app's \
+                 user again (with Docker, chown it to the PUID:PGID the app runs as) or restore it from a backup. Or \
+                 start with the defaults: move it aside, or run docker compose run --rm app {MANAGE} config reset \
+                 --all (which also puts back the defaults of the settings saved in the app), and set them again on \
+                 Settings → Install."
+            )
+        })?;
+        let took = take(&self.env, &mut doc, now, &self.data, &path, said);
+        let was_trying = doc.get("trying").is_some_and(truthy);
+        if demo {
+            // before anything is written: a start that is refused takes nothing in, so that putting it right works
+            let held = if was_trying { None } else { doc.get("pending") };
+            let will = self.clean(held.or(doc.get("good")));
+            if trusts_everyone(&self.of(&will, Name::ForwardedAllowIps).to_string()) {
+                return Err(DEMO_PROXIES.to_owned());
+            }
+            if !self.of(&will, Name::SharingPort).is_empty() {
+                return Err(DEMO_SHARING.to_owned());
+            }
+        }
+        if took {
+            let written = store::files::make_folders(&self.data)
+                .map_err(io_error)
+                .and_then(|()| write_whole(&path, &doc));
+            if let Err(error) = written {
+                said.push(format!(
+                    "{TAG}couldn't write {} ({}): what the environment set is used this time only",
+                    path.display(),
+                    python_name(error.kind())
+                ));
+            }
+        }
+        let good = self.clean(doc.get("good"));
+        let mut state = State::default();
+        let mut from = "good";
+        if was_trying {
+            let trying = match doc.get("trying") {
+                Some(Value::Object(trying)) => trying.clone(),
+                _ => Object::new(),
+            };
+            let why = trying
+                .get("why")
+                .filter(|why| truthy(why))
+                .map_or_else(
+                    || {
+                        format!(
+                            "The server stopped before it had run healthy for {PROMOTE_SECONDS} seconds with them, so \
+                             it started again with the last values that worked."
+                        )
+                    },
+                    json::py_str,
+                );
+            let fell_back = Object::from([
+                ("at", int(now)),
+                ("tried_at", trying.get("at").cloned().unwrap_or(Value::Null)),
+                ("why", text(why.clone())),
+                ("values", to_json(&self.clean(doc.get("pending")))),
+                ("kept", to_json(&good)),
+            ]);
+            doc.insert("fell_back", Value::Object(fell_back.clone()));
+            doc.remove("pending");
+            doc.remove("trying");
+            if let Err(error) = write_whole(&path, &doc) {
+                said.push(format!(
+                    "{TAG}couldn't record the fall back in {}: {}",
+                    path.display(),
+                    python_name(error.kind())
+                ));
+            }
+            state.fell_back = Some(fell_back);
+            said.push(format!("{TAG}fell back to the last good settings: {why}"));
+            state.in_force = good;
+        } else if doc.contains_key("pending") {
+            let pending = self.clean(doc.get("pending"));
+            let mark = Object::from([("at", int(now))]);
+            doc.insert("trying", Value::Object(mark));
+            if let Err(error) = write_whole(&path, &doc) {
+                // without the mark, a value that fails would be tried again and again
+                said.push(format!(
+                    "{TAG}couldn't write {} ({}): the new settings aren't tried; the last good ones are used",
+                    path.display(),
+                    python_name(error.kind())
+                ));
+                state.in_force = good;
+            } else {
+                let names: Vec<&str> = DEFS
+                    .iter()
+                    .filter(|def| pending.get(&def.name) != good.get(&def.name))
+                    .map(|def| def.name.as_str())
+                    .collect();
+                let names = if names.is_empty() {
+                    "none changed".to_owned()
+                } else {
+                    names.join(", ")
+                };
+                said.push(format!("{TAG}trying the new settings: {names}"));
+                state.tried = true;
+                state.in_force = pending;
+                from = "pending";
+            }
+        } else {
+            state.in_force = good;
+        }
+        self.say_left_out(doc.get(from), said);
+        said.extend(self.hand_out(&state.in_force));
+        Ok(state)
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        // what is in force is replaced whole, so a panic leaves nothing half done
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The settings file
     pub fn path(&self) -> PathBuf {
-        PathBuf::new()
+        self.data.join(FILE_NAME)
     }
 
     /// What the log is to say, since this was last asked
     pub fn said(&self) -> Vec<String> {
-        Vec::new()
+        let mut said = std::mem::take(&mut self.state().said);
+        said.extend(self.env.said());
+        said
     }
 
     /// The value in force
-    pub fn get(&self, _name: Name) -> Set {
-        Set {
-            value: Plain::text(""),
-            from: Source::Default,
+    pub fn get(&self, name: Name) -> Set {
+        match self.state().in_force.get(&name) {
+            Some(value) => Set {
+                value: value.clone(),
+                from: Source::File,
+            },
+            None => Set {
+                value: self.env.default_of(name),
+                from: Source::Default,
+            },
         }
     }
 
     /// Every value in force that is not its default
     pub fn in_force(&self) -> Values {
-        Values::new()
+        self.state().in_force.clone()
     }
 
     /// The values the next start takes: the pending ones, else the good ones. While the file can't be read they are
     /// those in force
     pub fn next(&self) -> Values {
-        Values::new()
+        match self.read() {
+            Ok(doc) => self.next_of(&doc),
+            Err(_) => self.in_force(),
+        }
+    }
+
+    fn next_of(&self, doc: &Object) -> Values {
+        self.clean(doc.get("pending").or(doc.get("good")))
     }
 
     /// A value among these, or its default
-    pub fn of(&self, _values: &Values, _name: Name) -> Plain {
-        Plain::text("")
+    pub fn of(&self, values: &Values, name: Name) -> Plain {
+        values
+            .get(&name)
+            .cloned()
+            .unwrap_or_else(|| self.env.default_of(name))
+    }
+
+    fn clean(&self, held: Option<&Value>) -> Values {
+        clean(held, &self.env, &self.data)
+    }
+
+    /// The file's object, empty where there is no file; else why it can't be read
+    fn read(&self) -> Result<Object, String> {
+        let path = self.path();
+        let why = match read_whole(&path, MOST_FILE) {
+            Ok(bytes) => match parse(&bytes) {
+                Ok(Value::Object(doc)) => return Ok(doc),
+                Ok(_) => "it isn't a settings file".to_owned(),
+                Err(why) => why.to_owned(),
+            },
+            Err(ReadError::Io(ErrorKind::NotFound)) => {
+                return Ok(Object::new());
+            }
+            Err(error) => error.to_string(),
+        };
+        Err(format!("{} can't be read ({why})", path.display()))
+    }
+
+    /// The file, to be written over: one that can't be read is not, as that would replace every value in it
+    fn read_to_change(&self) -> Result<Object, Refused> {
+        self.read().map_err(|why| {
+            format!(
+                "Not saved: {why}, and saving now would replace every value in it with the defaults. Make it readable \
+                 again (or restore it from a backup) first."
+            )
+            .into()
+        })
+    }
+
+    /// A line for each saved value that its check refuses: a rule made stricter since it was saved. It is at its
+    /// default, or has the entries that pass
+    fn say_left_out(&self, held: Option<&Value>, said: &mut Vec<String>) {
+        let Some(Value::Object(held)) = held else {
+            return;
+        };
+        for (word, value) in held {
+            let word = word.as_str();
+            let Some(name) = Name::parse(word) else {
+                continue;
+            };
+            let check = &name.def().check;
+            let Err(why) = check.check(value, &self.data) else {
+                continue;
+            };
+            let (used, left) = in_part(name, value, &self.data);
+            let taken = match left.len() {
+                0 => "isn't taken any more".to_owned(),
+                1 => format!("isn't all taken any more: {} is left out", left.concat()),
+                _ => format!("isn't all taken any more: {} are left out", left.join(", ")),
+            };
+            let used = used.unwrap_or_else(|| self.env.default_of(name));
+            said.push(format!(
+                "{TAG}{word}'s saved value {taken}, so it's {} until it's set again on {}. {why}",
+                or_empty(&used),
+                name.def().place()
+            ));
+        }
+    }
+
+    /// Writes the receiver's and nginx' files, and gives a line for each that could not be
+    fn hand_out(&self, values: &Values) -> Vec<String> {
+        let receiver = receiver_file::write_settings(&self.env.receiver(), values);
+        let web = write_web(&self.data, values);
+        [receiver, web]
+            .into_iter()
+            .filter_map(Result::err)
+            .collect()
     }
 
     /// Writes the receiver's file with what the next start takes, for Restart now: false where it has no folder. An
     /// error is the line for the log
     pub fn tell_receiver(&self) -> Result<bool, String> {
-        Ok(false)
+        receiver_file::write_settings(&self.env.receiver(), &self.next())
     }
 
     /// Saves these values to be tried at the next start, each by its name; a null or "" is the setting's default. All
     /// are saved or none. What is given back is what the next start takes otherwise than before
     pub fn try_next(
         &self,
-        _values: &Object,
-        _by: Option<&str>,
-        _now: i64,
+        values: &Object,
+        by: Option<&str>,
+        now: i64,
     ) -> Result<Vec<Change>, NotSaved> {
-        Ok(Vec::new())
+        let state = self.state();
+        let mut doc = self.read_to_change()?;
+        let base = self.next_of(&doc);
+        let mut new = base.clone();
+        for (word, value) in values {
+            let Some(name) = Name::parse(word.as_str()) else {
+                return Err(NotSaved::NoSuch(word.as_str().to_owned()));
+            };
+            let default = self.env.default_of(name);
+            let is_default = match value {
+                Value::Null => true,
+                Value::Str(text) => text.is_empty(),
+                _ => false,
+            };
+            let value = if is_default {
+                default.clone()
+            } else {
+                name.def().check.check(value, &self.data)?
+            };
+            put(&mut new, name, value, &default);
+        }
+        let changed: Vec<Change> = DEFS
+            .iter()
+            .filter(|def| base.get(&def.name) != new.get(&def.name))
+            .map(|def| Change {
+                name: def.name,
+                before: self.of(&base, def.name),
+                after: self.of(&new, def.name),
+            })
+            .collect();
+        if changed.is_empty() {
+            return Ok(changed);
+        }
+        if new == state.in_force && !doc.get("trying").is_some_and(truthy) {
+            // back to what runs: nothing waits for a restart
+            doc.remove("pending");
+        } else {
+            doc.insert("pending", to_json(&new));
+        }
+        doc.remove("fell_back");
+        let mut change = Object::from([("at", int(now))]);
+        if let Some(by) = by.filter(|by| !by.is_empty()) {
+            change.insert("by", text(by));
+        }
+        doc.insert("changed", Value::Object(change));
+        if !doc.contains_key("good") {
+            doc.insert("good", Value::Object(Object::new()));
+        }
+        write_whole(&self.path(), &doc)?;
+        Ok(changed)
     }
 
     /// The values this process tried have run healthy: they are the good ones now. False where it tried none
     pub fn promote(&self) -> Result<bool, NotSaved> {
-        Ok(false)
+        let mut state = self.state();
+        let Ok(mut doc) = self.read() else {
+            return Ok(false);
+        };
+        if !doc.get("trying").is_some_and(truthy) {
+            return Ok(false);
+        }
+        doc.insert("good", to_json(&state.in_force));
+        doc.remove("trying");
+        doc.remove("fell_back");
+        if self.clean(doc.get("pending")) == state.in_force {
+            doc.remove("pending");
+        }
+        write_whole(&self.path(), &doc)?;
+        state.tried = false;
+        state
+            .said
+            .push(format!("{TAG}the new settings work: kept as the good ones"));
+        Ok(true)
     }
 
     /// Not healthy with the values tried: says why in the file, for the next start's fall back
-    pub fn give_up(&self, _why: &str) {}
+    pub fn give_up(&self, why: &str) {
+        let mut state = self.state();
+        if let Ok(mut doc) = self.read()
+            && let Some(trying) = doc.get("trying").filter(|trying| truthy(trying))
+        {
+            let mut trying = match trying {
+                Value::Object(trying) => trying.clone(),
+                _ => Object::new(),
+            };
+            trying.insert("why", text(why));
+            doc.insert("trying", Value::Object(trying));
+            // the mark is there either way, so the next start falls back, in words that say less
+            write_whole(&self.path(), &doc).ok(); // weakened: the next start falls back with or without the reason
+        }
+        state.said.push(format!("{TAG}{why}"));
+    }
 
     /// What holds the values being tried to their time, from `at` on, a reading of any clock that only goes forward.
     /// None where this process tries none
-    pub fn watch(&self, _at: Duration) -> Option<Watch> {
-        None
+    pub fn watch(&self, at: Duration) -> Option<Watch> {
+        self.state().tried.then_some(Watch {
+            began: at,
+            healthy: None,
+        })
     }
 
     /// The fall back this start made, for the install log, once: why, and each setting that isn't as it was tried
     pub fn fell_back(&self) -> Option<Object> {
-        None
+        let fell_back = self.state().fell_back.take()?;
+        let tried = self.clean(fell_back.get("values"));
+        let kept = self.clean(fell_back.get("kept"));
+        let changes = DEFS
+            .iter()
+            .filter(|def| self.of(&tried, def.name) != self.of(&kept, def.name))
+            .map(|def| {
+                Value::Object(Object::from([
+                    ("setting", text(def.name.as_str())),
+                    ("label", text(format!("{} ({})", def.label, def.group))),
+                    ("from", self.of(&tried, def.name).to_json()),
+                    ("to", self.of(&kept, def.name).to_json()),
+                ]))
+            })
+            .collect();
+        Some(Object::from([
+            (
+                "fell_back",
+                fell_back.get("why").cloned().unwrap_or(Value::Null),
+            ),
+            ("changes", Value::Array(changes)),
+        ]))
     }
 }
 
 /// How long values have been tried
-pub struct Watch;
+pub struct Watch {
+    began: Duration,
+    healthy: Option<Duration>,
+}
 
 /// What a look at the values being tried came to
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -251,13 +608,73 @@ pub enum Step {
 impl Watch {
     /// One look: whether the server is healthy at `at`. Healthy for 30 seconds in a row, the values are kept; not by
     /// 180 seconds, they are given up
-    pub fn look(&mut self, _settings: &Settings, _healthy: bool, _at: Duration) -> Step {
+    pub fn look(&mut self, settings: &Settings, healthy: bool, at: Duration) -> Step {
+        self.healthy = healthy.then_some(self.healthy.unwrap_or(at));
+        let since = |then: Duration| at.saturating_sub(then);
+        if self
+            .healthy
+            .is_some_and(|first| since(first) >= Duration::from_secs(PROMOTE_SECONDS.into()))
+        {
+            if let Err(error) = settings.promote() {
+                let line = format!("{TAG}the new settings work, but aren't kept: {error}");
+                settings.state().said.push(line);
+            }
+            return Step::Done;
+        }
+        if since(self.began) >= Duration::from_secs(GIVE_UP_SECONDS.into()) {
+            settings.give_up(&format!(
+                "The server wasn't up and serving for {PROMOTE_SECONDS} seconds within {GIVE_UP_SECONDS} seconds of \
+                 starting with them, so it was stopped and started again with the last values that worked."
+            ));
+            return Step::Stop;
+        }
         Step::Wait
     }
 }
 
+// ---- values from the file
+
+/// The values of these that pass their check; the rest are left out, at their default. Of a list of a published port's
+/// proxies the entries that pass are kept: never more than it held
+pub(crate) fn clean(held: Option<&Value>, env: &Environment, data: &Path) -> Values {
+    let mut values = Values::new();
+    let Some(Value::Object(held)) = held else {
+        return values;
+    };
+    for (word, value) in held {
+        let Some(name) = Name::parse(word.as_str()) else {
+            continue;
+        };
+        let taken = name.def().check.check(value, data).ok();
+        if let Some(value) = taken.or_else(|| in_part(name, value, data).0) {
+            put(&mut values, name, value, &env.default_of(name));
+        }
+    }
+    values
+}
+
+/// Of a value its check refuses, what is taken all the same, and the entries that are left out of it
+fn in_part(name: Name, value: &Value, data: &Path) -> (Option<Plain>, Vec<String>) {
+    if !matches!(
+        name,
+        Name::ReceiverTrustedProxies | Name::SharingTrustedProxies
+    ) {
+        return (None, Vec::new());
+    }
+    let check = &name.def().check;
+    let (kept, left) = passing(check, value, data);
+    if kept.is_empty() {
+        return (None, Vec::new());
+    }
+    (check.check(&listed(&kept), data).ok(), left)
+}
+
 pub(crate) fn text(text: impl Into<String>) -> Value {
     Value::Str(text.into())
+}
+
+pub(crate) fn int(n: i64) -> Value {
+    Value::Int(Int::Small(n))
 }
 
 // ---- files
@@ -282,6 +699,20 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Value, &'static str> {
         Kind::LongInteger | Kind::LongNumber => "ValueError",
     })?;
     Ok(read.value)
+}
+
+/// Writes nginx' file, the URL base alone, where its folder is there and the file isn't so already: false where there
+/// is no folder. An error is the line for the log
+fn write_web(data: &Path, values: &Values) -> Result<bool, String> {
+    let base = values.get(&Name::UrlBase).map(Plain::to_json);
+    let want = Object::from([("URL_BASE", base.unwrap_or(text("")))]);
+    hand(&data.join(WEB_FILE), &want, false).map_err(|(target, kind)| {
+        format!(
+            "{TAG}couldn't write nginx's URL base to {}: {}",
+            target.display(),
+            python_name(kind)
+        )
+    })
 }
 
 /// Writes a file for another container to read, where its folder is there, and only where the file holds something

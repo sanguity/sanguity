@@ -10,18 +10,23 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use jiff::tz::TimeZone;
+use pycompat::json::{Object, Value, py_str};
 use pycompat::number::{parse_float, round_to};
 use pycompat::repr::repr;
 use pycompat::text::{first, strip};
 use pycompat::zone::Zone;
 use rustix::fs::OFlags;
+use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use crate::settings::checks::{self, Check, Plain, with_commas};
-use crate::settings::defs::{Def, Kind, Name, proxy_default, whole_number};
+use crate::settings::checks::{self, Check, Plain, Values, with_commas};
+use crate::settings::defs::{DEFS, Def, Kind, Name, proxy_default, whole_number};
+use crate::settings::file::{clean, int, text};
 
 /// What starts a line about the settings
 pub(crate) const TAG: &str = "[settings] ";
+/// The command line's own word for itself, in what is said to an admin
+pub(crate) const MANAGE: &str = "python -m server.manage";
 /// The most a file that holds one managed value may be
 pub const MOST_MANAGED: u64 = 64 << 10;
 /// The most a file of a time zone's rules may be
@@ -243,6 +248,20 @@ impl Environment {
             "{TAG}ACTIVITY_DAYS in the environment couldn't be taken in as it's set: {note}."
         );
         (days, Some(line))
+    }
+
+    /// A line for each variable that names a data file and is no longer read
+    pub(crate) fn built_in(&self) -> Vec<String> {
+        BUILT_IN
+            .iter()
+            .filter(|(name, _)| self.text(name).is_some())
+            .map(|(name, file)| {
+                format!(
+                    "{TAG}{name} is set in the environment, but {file} is part of the program now: this is ignored. \
+                     Take {name} out of the environment."
+                )
+            })
+            .collect()
     }
 
     fn seen(&self) -> MutexGuard<'_, Seen> {
@@ -486,7 +505,14 @@ fn read_text(path: &Path, most: u64) -> Result<String, ReadError> {
     Ok(text.to_owned())
 }
 
-// ---- what the environment sets
+// ---- what the environment sets, taken into the settings file once
+
+/// What is kept of a variable's text once it has been taken in: enough to tell that it changed, never the text
+pub(crate) fn fingerprint(text: &str) -> String {
+    let digest = Sha256::digest(strip(text).as_bytes());
+    let digits: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    first(&digits, 24).to_owned()
+}
 
 /// Half to even, within the bounds
 fn nearest(n: f64, lo: i64, hi: i64) -> i64 {
@@ -540,4 +566,108 @@ pub(crate) fn or_empty(value: &Plain) -> String {
     } else {
         value.to_string()
     }
+}
+
+/// Once, on the first start: each setting the environment sets is copied into the file's object, and the object says
+/// when, which, which couldn't be as they were set, and a fingerprint of each other one's text. From then on the
+/// environment sets none: one it sets that has changed since is said, and ignored. True when the object needs writing
+pub(crate) fn take(
+    env: &Environment,
+    doc: &mut Object,
+    now: i64,
+    data: &Path,
+    file: &Path,
+    said: &mut Vec<String>,
+) -> bool {
+    let set: Vec<(&Def, String)> = DEFS
+        .iter()
+        .filter_map(|def| Some((def, env.text(def.name.as_str())?)))
+        .collect();
+    if let Some(Value::Object(taken)) = doc.get("taken") {
+        let held = |key: &str, name: &str| match taken.get(key) {
+            Some(Value::Object(held)) => held.get(name).map(py_str),
+            _ => None,
+        };
+        for (def, typed) in &set {
+            let name = def.name.as_str();
+            let place = def.place();
+            if let Some(note) = held("adjusted", name) {
+                said.push(format!(
+                    "{TAG}{name} in the environment couldn't be taken in as it's set: {note}. Put it right on {place} \
+                     and take {name} out of the environment."
+                ));
+            } else if held("seen", name) != Some(fingerprint(typed)) {
+                said.push(format!(
+                    "{TAG}{name} is set in the environment, but the settings file is where it's kept since it was \
+                     taken in once: this change is ignored. Change it on {place}, or with {MANAGE} config set {name} \
+                     VALUE; then take {name} out of the environment (.env, or the app's settings where it's deployed)."
+                ));
+            }
+        }
+        return false;
+    }
+    let mut good = clean(doc.get("good"), env, data);
+    let mut pending = doc.get("pending").map(|held| clean(Some(held), env, data));
+    let (mut names, mut adjusted, mut seen) = (Vec::new(), Object::new(), Object::new());
+    for (def, typed) in &set {
+        let name = def.name.as_str();
+        let default = env.default_of(def.name);
+        let (value, note) = salvage(def, typed, &default, data);
+        match note {
+            Some(note) => {
+                said.push(format!(
+                    "{TAG}{name} in the environment couldn't be taken in as it's set: {note}. Put it right on {}.",
+                    def.place()
+                ));
+                adjusted.insert(name, text(note));
+            }
+            None => {
+                seen.insert(name, text(fingerprint(typed)));
+            }
+        }
+        let Some(value) = value else { continue };
+        for values in std::iter::once(&mut good).chain(&mut pending) {
+            put(values, def.name, value.clone(), &default);
+        }
+        if value != default {
+            names.push(name);
+        }
+    }
+    doc.insert("good", to_json(&good));
+    if let Some(pending) = pending {
+        doc.insert("pending", to_json(&pending));
+    }
+    let listed = names.iter().map(|name| text(*name)).collect();
+    let taken = Object::from([
+        ("at", int(now)),
+        ("names", Value::Array(listed)),
+        ("adjusted", Value::Object(adjusted)),
+        ("seen", Value::Object(seen)),
+    ]);
+    doc.insert("taken", Value::Object(taken));
+    if !names.is_empty() {
+        said.push(format!(
+            "{TAG}taken from the environment into {}, once: {}. From now on they're changed on Settings → Install, each \
+             in its section (or with {MANAGE} config set), not in the environment.",
+            file.display(),
+            names.join(", ")
+        ));
+    }
+    true
+}
+
+/// Puts a value among those not at their default
+pub(crate) fn put(values: &mut Values, name: Name, value: Plain, default: &Plain) {
+    if value == *default {
+        values.remove(&name);
+    } else {
+        values.insert(name, value);
+    }
+}
+
+pub(crate) fn to_json(values: &Values) -> Value {
+    let held = values
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.to_json()));
+    Value::Object(held.collect())
 }

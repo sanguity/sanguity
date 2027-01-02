@@ -691,6 +691,25 @@ pub fn trusts_everyone(text: &str) -> bool {
         .any(|net| net.len <= WIDEST)
 }
 
+/// Of a list of proxies that its check refuses: the entries that pass, one by one in their order, each with those kept
+/// before it, and the entries left out
+pub(crate) fn passing(check: &Check, value: &Value, data: &Path) -> (Vec<String>, Vec<String>) {
+    let (mut kept, mut left): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+    let items = entries(value).unwrap_or_default();
+    for item in items.into_iter().filter(|item| !item.is_empty()) {
+        // one more than there can be is refused whatever it is
+        if kept.len() == PROXIES_MOST {
+            left.push(item);
+            continue;
+        }
+        kept.push(item);
+        if check.check(&listed(&kept), data).is_err() {
+            left.extend(kept.pop());
+        }
+    }
+    (kept, left)
+}
+
 pub(crate) fn listed(items: &[String]) -> Value {
     Value::Array(items.iter().cloned().map(Value::Str).collect())
 }
