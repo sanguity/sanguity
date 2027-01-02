@@ -556,7 +556,7 @@ impl<'a> Read<'a> {
     }
 }
 
-fn today(viewer: &Viewer<'_>, ctx: &Ctx<'_>) -> Date {
+pub(crate) fn today(viewer: &Viewer<'_>, ctx: &Ctx<'_>) -> Date {
     viewer.zone.local(&ctx.now).map_or(ctx.today, |t| t.date)
 }
 
@@ -640,7 +640,7 @@ fn names_alone(list: Option<&Value>) -> bool {
 
 /// How many stored values were passed over on their way into the sections `wants` takes, beside those counted as a
 /// section is made
-fn passed_over(
+pub(crate) fn passed_over(
     read: Read<'_>,
     rows: &Rows,
     settings: &Settings,

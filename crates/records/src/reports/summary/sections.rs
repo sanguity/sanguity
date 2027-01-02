@@ -47,7 +47,7 @@ pub fn upcoming<'a>(records: Option<&'a Records>, now: &str, zone: &Zone) -> Vec
 }
 
 /// How many appointments the records list with no day to be listed by
-pub(super) fn undated_upcoming(records: &Records, zone: &Zone) -> usize {
+pub(crate) fn undated_upcoming(records: &Records, zone: &Zone) -> usize {
     let dated = |u: &&Value| match u {
         Value::Object(u) => local_day(u.get("t").unwrap_or(&Value::Null), zone).is_some(),
         _ => false,
@@ -57,7 +57,7 @@ pub(super) fn undated_upcoming(records: &Records, zone: &Zone) -> usize {
 }
 
 /// How many visits that aren't hidden have no day to be listed by
-pub(super) fn undated_visits(records: &Records, zone: &Zone) -> usize {
+pub(crate) fn undated_visits(records: &Records, zone: &Zone) -> usize {
     let all = records.events.iter();
     let visits = all.filter(|e| &*e.kind == "visit" && !e.rest.get("hidden").is_some_and(truthy));
     let dated = |e: &&crate::snapshot::records::Event| {
