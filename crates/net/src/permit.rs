@@ -13,6 +13,15 @@ pub enum Purpose {
     Updates,
     Languages,
     Offsite,
+    /// An admin's test of whether a host is reached: only the master switch and the blocks govern it
+    Reachability,
+}
+
+impl Purpose {
+    /// As activity and the page show it
+    pub fn words(self) -> &'static str {
+        ""
+    }
 }
 
 /// What the server's settings say of a contact
@@ -25,5 +34,18 @@ pub trait Policy: Send + Sync {
     fn proxy(&self) -> Option<Proxy>;
 }
 
+/// The note of a contact couldn't be made
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotNoted;
+
 /// Leave to contact some hosts for one purpose
 pub struct Permit<'a>(PhantomData<&'a ()>);
+
+impl<'a> Permit<'a> {
+    pub(crate) fn new(
+        _hosts: impl Fn() -> Vec<String> + 'a,
+        _note: impl Fn(&str) -> Result<(), NotNoted> + 'a,
+    ) -> Permit<'a> {
+        Permit(PhantomData)
+    }
+}
