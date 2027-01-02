@@ -5,7 +5,7 @@ a profile is shared with. Uses the fictional demo data in a temporary folder.
   pip install -r requirements-dev.txt
   python3 tests/test_api.py
 """
-import atexit, base64, json, os, shutil, sqlite3, subprocess, sys, tempfile, unittest
+import ast, atexit, base64, json, os, shutil, sqlite3, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -21,6 +21,7 @@ subprocess.run([sys.executable, "-I", os.path.join(ROOT, "demo", "generate.py"),
 sys.path.insert(0, ROOT)
 
 from fastapi.testclient import TestClient   # noqa: E402
+from starlette.datastructures import Headers   # noqa: E402
 
 from server import db as dbm, main, security as sec   # noqa: E402
 import given   # noqa: E402  (#1158: a setting as the app holds it)
@@ -2787,7 +2788,7 @@ class Api(unittest.TestCase):
         # a device cookie only counts for its own account, and an admin reset forgets every device
         db = dbm.connect()
         token = next(c.value for c in kim.cookies.jar if c.name == "sg_device")
-        self.assertIsNone(main._known_device(type("R", (), {"cookies": {"sg_device": token}})(), db, {"id": kim_id + 999}))
+        self.assertIsNone(main._known_device(type("R", (), {"headers": Headers({"cookie": f"sg_device={token}"})})(), db, {"id": kim_id + 999}))
         db.execute("DELETE FROM devices WHERE user_id=?", (kim_id,))
         db.close()
         self.assertEqual(kim.post("/api/login", json={"username": "kim", "password": PW["sam"]}, headers=H).status_code, 429)
@@ -3782,6 +3783,73 @@ class Api(unittest.TestCase):
             db.execute("DELETE FROM profiles WHERE id=?", (pid,))
             db.execute("DELETE FROM users WHERE username='cookie_other'")
             db.close()
+
+    def test_cookie_names_are_read_exactly(self):
+        """A cookie is read by its exact name: only a space or a tab round the name is left out."""
+        db = dbm.connect()
+        for name in ("cookie_exact", "cookie_padded"):
+            if not db.execute("SELECT 1 FROM users WHERE username=?", (name,)).fetchone():
+                db.execute("INSERT INTO users(username, pw_hash, created) VALUES(?, ?, 0)", (name, sec.hash_password(PW["ben"])))
+        db.close()
+
+        def token(name):
+            c = TestClient(main.app, base_url="https://testserver")
+            self.assertEqual(c.post("/api/login", json={"username": name, "password": PW["ben"]}, headers=H).status_code, 200)
+            return c.cookies.get("__Host-sg_session")
+
+        mine, padded = token("cookie_exact"), token("cookie_padded")
+
+        def who(*headers):
+            async def as_sent(scope, receive, send):   # the header's bytes as a browser sends them (TestClient re-encodes)
+                if scope["type"] == "http":
+                    scope = {**scope, "headers": [*scope["headers"], *((b"cookie", h.encode("latin-1")) for h in headers)]}
+                await main.app(scope, receive, send)
+
+            r = TestClient(as_sent, base_url="https://testserver").get("/api/me")
+            return r.json()["user"]["username"] if r.status_code == 200 else r.status_code
+
+        n = "__Host-sg_session"
+        # every character of a header (latin-1) that str.strip takes, but for space and tab
+        others = [chr(i) for i in range(256) if chr(i).isspace() and chr(i) not in " \t"]
+        self.assertIn("\x85", others)
+        self.assertIn("\xa0", others)
+        for ch in others:
+            for other_name in (ch + n, n + ch, " " + ch + n, n + ch + " "):
+                with self.subTest(name=other_name):
+                    self.assertEqual(who(f"{n}={mine}; {other_name}={padded}"), "cookie_exact")
+                    self.assertEqual(who(f"{n}={mine}", f"{other_name}={padded}"), "cookie_exact")
+                    self.assertEqual(who(f"{other_name}={padded}"), 401)
+        # several cookies, odd spacing, a quoted value, and more than one Cookie header
+        for headers in ((f"{n}={mine}",), (f"{n}=\xa0{mine}\x85",), (f"a=1;{n}={mine};b=2",), (f"a=1;  \t{n} \t= {mine} \t; junk; =x; b=2;",),
+                        (f'{n}="{mine}"',), ("a=1", f"b=2; {n}={mine}"), (f"{n}={mine}", "a=1")):
+            with self.subTest(headers=headers):
+                self.assertEqual(who(*headers), "cookie_exact")
+        # of two with the same name, the last one, within a header and across two
+        self.assertEqual(who(f"{n}={padded}; {n}={mine}"), "cookie_exact")
+        self.assertEqual(who(f"{n}={padded}", f"{n}={mine}"), "cookie_exact")
+        db = dbm.connect()
+        db.execute("DELETE FROM users WHERE username IN ('cookie_exact', 'cookie_padded')")
+        db.close()
+
+    def test_every_cookie_is_read_in_one_place(self):
+        """The server reads cookies through config.cookie alone."""
+        server = os.path.dirname(os.path.abspath(main.__file__))
+        found = []
+        for folder, _, files in os.walk(server):
+            for f in files:
+                if not f.endswith(".py"):
+                    continue
+                with open(os.path.join(folder, f), encoding="utf-8") as fh:
+                    tree = ast.parse(fh.read())
+                for node in ast.walk(tree):
+                    word = (node.attr if isinstance(node, ast.Attribute) else node.id if isinstance(node, ast.Name)
+                            else node.name if isinstance(node, ast.alias) else None)
+                    if word in ("cookies", "cookie_parser", "SimpleCookie", "Cookie"):
+                        found.append((f, node.lineno, word))
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.lower() == "cookie":
+                        found.append((f, node.lineno, "headers"))   # the header itself, however it is asked for
+        self.assertEqual([x for x in found if not (x[0] == "config.py" and x[2] == "headers")], [])
+        self.assertEqual([x[0] for x in found], ["config.py"])
 
     def test_security_log(self):
         """Sign-ins, refused second steps and refused access go to the app's log, without passwords or codes."""
