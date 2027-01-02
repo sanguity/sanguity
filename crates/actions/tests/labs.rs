@@ -7,21 +7,25 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use actions::labs::names::{self, Change, New};
-use actions::labs::{same, units};
-use actions::{ActionError, By, Call, Denied, Desk, Heard, Kind};
+use actions::labs::{Brought, columns, load_back, refile, same, units};
+use actions::{ActionError, By, Call, Denied, Desk, Done, Heard, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{Int, Object, Options, Style, Value};
 use pycompat::zone::Zone;
 use records::Edition;
+use records::import::csv::mapper::{Sniffed, match_layouts};
+use records::import::{Column, Field, SavedLayout};
 use records::keys::marks::look;
 use records::keys::names::name_norm;
 use records::keys::source;
-use records::review::labs::Match;
+use records::review::labs::{self as review, Match};
 use store::activity::System;
 use store::raw;
 use store::rows::labs::Hashed;
 use store::rows::people::Role;
-use store::rows::records::{labmap_changes, labmaps, same_results, unit_choices};
+use store::rows::records::{
+    csv_maps, imports, labmap_changes, labmaps, same_results, unit_choices,
+};
 use store::rows::{ProfileId, UserId};
 use store::sealed::KeptSpaced;
 use store::tx::{Read, Write};
@@ -40,6 +44,8 @@ const P: ProfileId = ProfileId(1);
 const OTHER: ProfileId = ProfileId(2);
 const EDITOR: UserId = UserId(2);
 const ADMIN: UserId = UserId(3);
+
+const STEPS: &str = include_str!("data/labs_actions.tsv");
 
 // ------------------------------------------------------------ values
 
@@ -83,11 +89,26 @@ fn items(value: Option<&Value>) -> &[Value] {
     }
 }
 
+fn word<'a>(of: &'a Object, key: &str) -> Option<&'a str> {
+    match of.get(key) {
+        Some(Value::Str(said)) => Some(said),
+        _ => None,
+    }
+}
+
 fn number(of: &Object, key: &str) -> Option<i64> {
     match of.get(key) {
         Some(Value::Int(Int::Small(n))) => Some(*n),
         _ => None,
     }
+}
+
+fn flag(of: &Object, key: &str) -> bool {
+    of.get(key) == Some(&Value::Bool(true))
+}
+
+fn whole(n: usize) -> Value {
+    int(i64::try_from(n).unwrap_or(i64::MAX))
 }
 
 // ------------------------------------------------------------ a desk with labs in it
@@ -334,6 +355,286 @@ fn lab_actions_as_recorded() -> Made<()> {
     Ok(())
 }
 
+// ------------------------------------------------------------ held to Python
+
+fn refusal(error: ActionError) -> Made<Value> {
+    let (status, words) = match error {
+        ActionError::Denied(Denied::NoProfile) => (404, "No such profile.".into()),
+        ActionError::Said(Said { kind, words, .. }) => {
+            let status = match kind {
+                Kind::Wrong => 400,
+                Kind::Gone => 404,
+                Kind::Conflict => 409,
+                other => return Err(format!("{other:?}").into()),
+            };
+            (status, words)
+        }
+        other => return Err(format!("{other:?}").into()),
+    };
+    Ok(Value::Array(vec![int(status), text(&words)]))
+}
+
+fn answer<T>(
+    done: Result<Done<T>, ActionError>,
+    of: impl FnOnce(T) -> Object,
+) -> Result<Value, ActionError> {
+    Ok(Value::Object(of(done?.value)))
+}
+
+fn ok<T>(_: T) -> Object {
+    Object::from([("ok", Value::Bool(true))])
+}
+
+fn ids(of: &Object, key: &str) -> Vec<i64> {
+    let ids = items(of.get(key)).iter().filter_map(|id| match id {
+        Value::Int(Int::Small(id)) => Some(*id),
+        _ => None,
+    });
+    ids.collect()
+}
+
+/// The matches a review's save keeps, worked out as its save does
+fn matches(w: &World, x: &Object) -> Made<Vec<Match>> {
+    let sent: Vec<(String, Option<String>)> = object(x.get("sent").ok_or("sent")?)?
+        .iter()
+        .map(|(key, to)| {
+            let to = match to {
+                Value::Str(to) => Some(to.clone()),
+                _ => None,
+            };
+            (key.as_str().to_owned(), to)
+        })
+        .collect();
+    let labs = x.get("labs").cloned().ok_or("labs")?;
+    let data = Value::Object(Object::from([("labs", labs)]));
+    let call = w.call(EDITOR)?;
+    let ctx = w.desk.ctx(&call);
+    let importer = word(x, "importer").ok_or("importer")?;
+    Ok(match flag(x, "kept") {
+        true => review::keep_review(&sent, &data, importer, P.0, &ctx),
+        false => {
+            let plan = x.get("plan").ok_or("plan")?;
+            review::remember(plan, &sent, &data, importer, P.0, &ctx)
+        }
+    })
+}
+
+fn step(w: &World, x: &Object, loaded: &mut Option<Brought>) -> Made<Result<Value, ActionError>> {
+    let d = &w.desk;
+    let (c, admin) = (w.call(EDITOR)?, w.call(ADMIN)?);
+    let id = number(x, "id").unwrap_or_default();
+    let import = number(x, "import");
+    let by = match x.get("by") {
+        Some(Value::Null) => None,
+        _ => Some(EDITOR),
+    };
+    let from = number(x, "from").map(ProfileId);
+    let (target, name) = (word(x, "target"), word(x, "name").unwrap_or_default());
+    let reference = word(x, "ref").unwrap_or_default();
+    Ok(match word(x, "do").ok_or("do")? {
+        "wait" => Ok(Value::Null),
+        "add" => {
+            let new = New {
+                name,
+                target,
+                refile: flag(x, "move"),
+            };
+            answer(names::add(d, &c, P, &new), |done| fixes::matched(&done))
+        }
+        "change" | "keep" => {
+            let to = Change {
+                target,
+                refile: flag(x, "move"),
+                keep: flag(x, "keep"),
+            };
+            let done = names::change(d, &c, P, id, &to);
+            answer(done, |done| fixes::matched(&done))
+        }
+        "remove" => answer(names::remove(d, &c, P, id), |change| {
+            Object::from([("change", int(change))])
+        }),
+        "undo" => answer(names::undo(d, &c, P, id), ok),
+        "every" => {
+            let done = names::change_every(d, &admin, from, id, target, flag(x, "keep"));
+            answer(done, |done| {
+                let mut shown = done.shown;
+                if let Some(change) = done.change {
+                    shown.insert("change", int(change));
+                }
+                shown
+            })
+        }
+        "every_remove" => answer(names::remove_every(d, &admin, from, id), |change| {
+            let mut out = ok(());
+            if let Some(change) = change {
+                out.insert("change", int(change));
+            }
+            out
+        }),
+        "every_undo" => {
+            let from = from.ok_or("from")?;
+            answer(names::undo_every(d, &admin, from, id), ok)
+        }
+        "same" => answer(same::decide(d, &c, P, reference, flag(x, "same")), |id| {
+            Object::from([("id", int(id))])
+        }),
+        "unsame" => answer(same::undo(d, &c, P, id), ok),
+        "choose" => {
+            let done = units::choose(d, &c, P, reference, fixes::chosen(x));
+            answer(done, |done| fixes::made(done, x))
+        }
+        "unchoose" => answer(units::undo(d, &c, P, id), ok),
+        "used" => w.write(by, |w, c| {
+            names::used(w, c, P, &ids(x, "maps"))?;
+            units::used(w, c, P, &ids(x, "units"))?;
+            columns::used(w, c, P, &ids(x, "columns"))?;
+            Ok(Value::Null)
+        })?,
+        "forget" => w.write(by, |w, _| {
+            let import = import.unwrap_or_default();
+            Ok(Value::Array(vec![
+                whole(names::forget(w, P, import)?),
+                whole(columns::forget(w, P, import)?),
+                whole(units::forget(w, P, import)?),
+            ]))
+        })?,
+        "gone" => w.write(by, |w, _| {
+            imports::delete(w, P, import.unwrap_or_default())?;
+            w.bump(P)?;
+            Ok(Value::Null)
+        })?,
+        "review" => {
+            let matches = matches(w, x)?;
+            w.write(by, |w, c| {
+                let kept = names::remember(w, c, P, &matches, import.unwrap_or_default())?;
+                Ok(whole(kept))
+            })?
+        }
+        "unit" => {
+            let choice = units::Choice {
+                test: word(x, "test").unwrap_or_default(),
+                code: word(x, "code"),
+                unit: word(x, "unit").unwrap_or_default(),
+                alias: word(x, "choice") == Some("alias"),
+                to_unit: word(x, "to").unwrap_or_default(),
+            };
+            w.write(by, |w, c| {
+                Ok(int(units::write(d, w, c, P, &choice, import)?))
+            })?
+        }
+        "columns" => {
+            let matched = columns::Matched {
+                headers: x.get("headers").ok_or("headers")?,
+                columns: x.get("columns").ok_or("columns")?,
+                from: number(x, "from"),
+            };
+            w.write(by, |w, c| {
+                let import = import.unwrap_or_default();
+                Ok(int(columns::keep(d, w, c, P, &matched, import)?))
+            })?
+        }
+        "load" => match Brought::read(x.get("data").ok_or("data")?) {
+            Err(error) => Err(error),
+            Ok(brought) => {
+                let done = w.write(by, |w, c| {
+                    let done = load_back(d, w, c, P, &brought)?;
+                    Ok(Value::Array(vec![int(done.added), int(done.here)]))
+                })?;
+                *loaded = Some(brought);
+                done
+            }
+        },
+        "refile" => match loaded {
+            None => Ok(Value::Null),
+            Some(brought) => w.write(by, |w, c| {
+                refile(d, w, c, P, brought)?;
+                Ok(Value::Null)
+            })?,
+        },
+        other => return Err(format!("{other}: no such step").into()),
+    })
+}
+
+fn state(w: &World) -> Made<BTreeMap<(String, i64), String>> {
+    let mut out = w.rows()?;
+    let rev = w.rev(P)?.ok_or("a revision")?;
+    let maps = read(&w.desk, |r| r.meta("labmaps_rev"))?;
+    out.insert(("rev".to_owned(), 1), rev.to_string());
+    let maps = maps.unwrap_or_else(|| "0".to_owned());
+    out.insert(("maps_rev".to_owned(), 0), maps);
+    Ok(out)
+}
+
+/// How many steps of a case are answered and change what 0.4.2's do, and the first that isn't or doesn't
+fn case(line: &str) -> Made<(usize, Option<String>)> {
+    let Value::Array(line) = json(line)? else {
+        return Err("a case".into());
+    };
+    let (Some(given), said) = (line.first(), items(line.get(1))) else {
+        return Err("a case".into());
+    };
+    let given = object(given)?;
+    let edition = match flag(given, "phone") {
+        true => Edition::Phone,
+        false => Edition::Server,
+    };
+    let rows = object(given.get("rows").ok_or("rows")?)?;
+    let mut w = world("labs-steps", edition, rows)?;
+    let mut before = state(&w)?;
+    let mut loaded = None;
+    for (n, (x, said)) in items(given.get("steps")).iter().zip(said).enumerate() {
+        let x = object(x)?;
+        w.at += 60 + 86_400 * number(x, "days").unwrap_or_default();
+        let ours = match step(&w, x, &mut loaded)? {
+            Ok(answer) => answer,
+            Err(error) => refusal(error)?,
+        };
+        let now = state(&w)?;
+        let keys: std::collections::BTreeSet<_> = before.keys().chain(now.keys()).collect();
+        let changed = keys
+            .into_iter()
+            .filter(|key| before.get(*key) != now.get(*key))
+            .map(|key| {
+                let row = now.get(key).map_or("null", String::as_str);
+                format!("[\"{}\",{},{row}]", key.0, key.1)
+            });
+        let changed = changed.collect::<Vec<_>>().join(",");
+        let mut theirs = items(Some(said)).first().cloned().unwrap_or(Value::Null);
+        if let Value::Object(answer) = &mut theirs {
+            // the importer's own word, which the caller has
+            answer.remove("label");
+        }
+        let expected = items(Some(said)).get(1).map(written).unwrap_or_default();
+        if written(&ours) != written(&theirs) || format!("[{changed}]") != expected {
+            let x = written(&Value::Object(x.clone()));
+            let (ours, theirs) = (written(&ours), written(&theirs));
+            return Ok((
+                n,
+                Some(format!(
+                    "step {n} {x}\n  0.4.2 {theirs}\n  here  {ours}\n  0.4.2 {expected}\n  here  [{changed}]"
+                )),
+            ));
+        }
+        before = now;
+    }
+    Ok((items(given.get("steps")).len(), None))
+}
+
+#[test]
+fn every_step_as_0_4_2_does_it() -> Made<()> {
+    let (mut steps, mut wrong) = (0, Vec::new());
+    for (n, line) in STEPS.lines().enumerate() {
+        let (right, differs) = case(line).map_err(|error| format!("case {n}: {error}"))?;
+        steps += right;
+        wrong.extend(differs.map(|differs| format!("case {n} {differs}")));
+    }
+    println!("{steps} steps agreed");
+    assert!(steps > 600, "{steps}");
+    let shown = wrong.get(..6).unwrap_or(&wrong).join("\n");
+    assert!(wrong.is_empty(), "{} differ:\n{shown}", wrong.len());
+    Ok(())
+}
+
 // ------------------------------------------------------------ who may
 
 #[test]
@@ -551,10 +852,25 @@ fn choice<'a>(test: &'a str, code: Option<&'a str>, alias: bool) -> units::Choic
     }
 }
 
+fn a_layout(w: &World, import: i64, headers: &str, by_hand: &str) -> Made<i64> {
+    let (headers, chosen) = (json(headers)?, json(by_hand)?);
+    let matched = columns::Matched {
+        headers: &headers,
+        columns: &chosen,
+        from: None,
+    };
+    let kept = w.write(Some(EDITOR), |w_, c| {
+        columns::keep(&w.desk, w_, c, P, &matched, import)
+    })?;
+    Ok(kept?)
+}
+
 #[test]
 fn undone_with_its_import_unless_used_since() -> Made<()> {
     let w = with_labs("labs-undone", &[(1, "Glucose", "mg/dL", "")])?;
     let d = &w.desk;
+    let layout = r#"["Date", "Test", "Result"]"#;
+    let fields = r#"{"0": "date", "1": "test", "2": "value"}"#;
     // what import 1's review made of each: one to go, one used since, and one changed since
     let (maps, chosen) = w.write(Some(EDITOR), |w, c| {
         let all = ["Made one", "Made two", "Made three"];
@@ -574,10 +890,18 @@ fn undone_with_its_import_unless_used_since() -> Made<()> {
         keep: false,
     };
     names::change(d, &w.call(EDITOR)?, P, 3, &to)?;
+    let first = a_layout(&w, 1, layout, fields)?;
+    let second = a_layout(&w, 1, r#"["When", "What", "How much"]"#, fields)?;
+    w.write(Some(EDITOR), |w, c| columns::used(w, c, P, &[second]))??;
+
     let gone = w.write(Some(EDITOR), |w, _| {
-        Ok((names::forget(w, P, 1)?, units::forget(w, P, 1)?))
+        Ok((
+            names::forget(w, P, 1)?,
+            units::forget(w, P, 1)?,
+            columns::forget(w, P, 1)?,
+        ))
     })??;
-    assert_eq!(gone, (1, 1));
+    assert_eq!(gone, (1, 1, 1));
     let left: Vec<bool> = maps
         .iter()
         .map(|id| Ok(w.map(Some(P), *id)?.is_some()))
@@ -586,6 +910,8 @@ fn undone_with_its_import_unless_used_since() -> Made<()> {
     read(d, |r| {
         assert!(unit_choices::get(r, P, chosen[0])?.is_none());
         assert!(unit_choices::get(r, P, chosen[1])?.is_some());
+        assert!(csv_maps::get(r, P, first)?.is_none());
+        assert!(csv_maps::get(r, P, second)?.is_some());
         Ok(())
     })
 }
@@ -693,6 +1019,14 @@ fn a_pair_in_either_order_is_one() -> Made<()> {
         return Err(format!("{} answers", rows.len()).into());
     };
     assert_eq!((row.id, row.same), (second, 0));
+    // an export's answer on the pair, the other way round, is the one that is here
+    let data = json(
+        r#"{"corrections": {"same": [{"a": "b", "b": "a", "same": true}, {"a": "b", "b": "c", "same": true}]}}"#,
+    )?;
+    let brought = Brought::read(&data)?;
+    assert_eq!(brought.count(), 2);
+    let done = w.write(None, |w, c| load_back(d, w, c, P, &brought))??;
+    assert_eq!((done.added, done.here), (1, 1));
     // a result is not said to be itself
     assert_eq!(words(say(("a", "a"), true)?)?.0, Kind::Failed);
     Ok(())
@@ -843,6 +1177,164 @@ fn a_unit_choice_is_changed_in_place() -> Made<()> {
 
 // ------------------------------------------------------------ columns
 
+/// `count` header names, and columns for the first three
+fn a_wide_row(count: usize) -> Value {
+    let headers = (0..count).map(|n| text(&format!("Column {n}")));
+    Value::Array(headers.collect())
+}
+
+#[test]
+fn five_hundred_columns_and_one_more() -> Made<()> {
+    let w = with_labs("labs-wide", &[(1, "Glucose", "mg/dL", "")])?;
+    let d = &w.desk;
+    let fields = json(r#"{"0": "date", "1": "test", "499": "value"}"#)?;
+    let many = "it has more than 500 columns";
+    for (count, refused) in [(500, None), (501, Some(many))] {
+        let headers = a_wide_row(count);
+        let matched = columns::Matched {
+            headers: &headers,
+            columns: &fields,
+            from: None,
+        };
+        let kept = w.write(Some(EDITOR), |w, c| {
+            columns::remember(d, w, c, P, &matched, None)
+        })?;
+        let entry = Object::from([("headers", headers.clone()), ("columns", fields.clone())]);
+        let list = Value::Array(vec![Value::Object(entry)]);
+        let part = Value::Object(Object::from([("columns", list)]));
+        let data = Value::Object(Object::from([("corrections", part)]));
+        let brought = Brought::read(&data);
+        match refused {
+            None => {
+                let id = kept?;
+                let row = read(d, |r| csv_maps::get(r, P, id))?;
+                assert!(row.is_some());
+                assert_eq!(brought?.count(), 1);
+            }
+            Some(why) => {
+                assert_eq!(words(kept)?, (Kind::Wrong, why.to_owned()));
+                let words = words(brought)?;
+                let all =
+                    format!("The export's spreadsheet column match 1 can't be loaded: {why}.");
+                assert_eq!(words, (Kind::Wrong, all));
+            }
+        }
+    }
+    let rows = read(d, |r| Ok(csv_maps::of_profile(r, P)?.count()))?;
+    assert_eq!(rows, 1);
+    Ok(())
+}
+
+#[test]
+fn what_an_export_holds_of_labs_is_loaded_once() -> Made<()> {
+    let w = with_labs("labs-loaded-once", &[])?;
+    let d = &w.desk;
+    let data = json(
+        r#"{"corrections": {
+            "labmaps": [{"importer": "csv", "name": "Made sugar", "unit": "mg/dL", "target": "Glucose"}],
+            "same": [{"a": "a", "b": "b", "same": true}, {"a": "b", "b": "a", "same": false}],
+            "columns": [{"headers": ["a", "b", "c"], "columns": {"0": "date", "1": "test", "2": "value"}}],
+            "units": [{"test": "Made", "unit": "mg/dL", "choice": "apart", "to_unit": "mmol/L"}]}}"#,
+    )?;
+    let brought = Brought::read(&data)?;
+    assert_eq!(brought.count(), 5);
+    for counted in [(4, 1), (0, 5)] {
+        let done = w.write(None, |w, c| load_back(d, w, c, P, &brought))??;
+        assert_eq!((done.added, done.here), counted);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_column_match_is_changed_in_place() -> Made<()> {
+    let mut w = with_labs("labs-columns-again", &[(1, "Glucose", "mg/dL", "")])?;
+    let first = a_layout(
+        &w,
+        1,
+        r#"["Date", "Test", "Result"]"#,
+        r#"{"0": "date", "1": "test", "2": "value"}"#,
+    )?;
+    w.write(Some(EDITOR), |w, c| columns::used(w, c, P, &[first]))??;
+    w.at += 60;
+    // the names evened out are one header row
+    let again = a_layout(
+        &w,
+        2,
+        r#"["date ", "TEST", "Result"]"#,
+        r#"{"2": "test", "1": "value", "0": "date"}"#,
+    )?;
+    assert_eq!(again, first);
+    let c = w.call(EDITOR)?;
+    let found = w.desk.see(&c, P, Role::Editor, |r| {
+        columns::find(&w.desk, r, &c, P, &["Date", "Test", "RESULT"])
+    })?;
+    let found = found.ok_or("the columns")?;
+    assert_eq!((found.saved.id, found.created), (first, AT + 60));
+    assert_eq!(found.saved.headers, ["date ", "TEST", "Result"]);
+    let at = [
+        (Field::Date, Column::At(0)),
+        (Field::Value, Column::At(1)),
+        (Field::Test, Column::At(2)),
+    ];
+    assert!(found.saved.columns == at);
+    let row = read(&w.desk, |r| csv_maps::get(r, P, first))?.ok_or("the row")?;
+    assert_eq!((row.import_id, row.used), (Some(2), 0));
+    Ok(())
+}
+
+/// What a spreadsheet of that header row is read with
+fn read_with(w: &World, headers: &[&str]) -> Made<Option<i64>> {
+    let headers: Vec<String> = headers.iter().map(|name| (*name).to_owned()).collect();
+    let sniffed = Sniffed {
+        files: vec![("more.csv".into(), 0)],
+        headers: headers.clone(),
+        lookup_headers: headers,
+        samples: Vec::new(),
+        guesses: Vec::new(),
+    };
+    let c = w.call(EDITOR)?;
+    let all = w.desk.see(&c, P, Role::Editor, |r| columns::all(r, P))?;
+    let all: Vec<SavedLayout> = all.into_iter().map(|layout| layout.saved).collect();
+    let found = match_layouts(&[("more.csv".into(), sniffed)], &all);
+    let found = found.map_err(|_| "too many header rows")?;
+    Ok(found.values().next().copied())
+}
+
+#[test]
+fn a_second_spreadsheet_is_read_by_remembered_columns() -> Made<()> {
+    let w = with_labs("labs-second", &[(1, "Glucose", "mg/dL", "")])?;
+    let names = ["When taken", "Analyte", "Measured"];
+    let fields = r#"{"0": "date", "1": "test", "2": "value"}"#;
+    assert_eq!(read_with(&w, &names)?, None);
+    let headers = r#"["When taken", "Analyte", "Measured"]"#;
+    let first = a_layout(&w, 1, headers, fields)?;
+    assert_eq!(read_with(&w, &names)?, Some(first));
+    // only where its row is exactly the one kept
+    assert_eq!(read_with(&w, &["When taken", "analyte", "Measured"])?, None);
+
+    // matched again, as they were: the layout is used, and stays when the first import is undone
+    let (headers, same) = (json(headers)?, json(fields)?);
+    let other = json(r#"{"0": "date", "2": "test", "1": "value"}"#)?;
+    let keep = |chosen: &Value, import: i64| {
+        let matched = columns::Matched {
+            headers: &headers,
+            columns: chosen,
+            from: Some(first),
+        };
+        w.write(Some(EDITOR), |w_, c| {
+            columns::keep(&w.desk, w_, c, P, &matched, import)
+        })
+    };
+    assert_eq!(keep(&same, 2)??, first);
+    let of = |import| w.write(Some(EDITOR), |w, _| columns::forget(w, P, import));
+    assert_eq!((of(1)??, of(2)??), (0, 0));
+    // changed, they are the second's own, which takes them away with it
+    assert_eq!(keep(&other, 2)??, first);
+    assert_eq!((of(1)??, of(2)??), (0, 1));
+    assert_eq!(read_with(&w, &names)?, None);
+    Ok(())
+}
+
 /// A match put back takes a number of its own where another has its number by now
 #[test]
 fn a_match_is_put_back_beside_one_of_its_number() -> Made<()> {
@@ -957,6 +1449,11 @@ fn what_can_t_be_read_is_not_written_over() -> Made<()> {
     spoil(&w, "labmap_changes", 1, "value")?;
     assert!(unreadable(names::add(d, &c, P, &third)));
     assert!(unreadable(names::undo(d, &c, P, 1)));
+    let data = r#"{"corrections": {"refiled": [{"key": null, "name": "Made sugar", "unit": "mg/dL", "as": "Made third"}]}}"#;
+    let brought = Brought::read(&json(data)?)?;
+    assert!(unreadable(
+        w.write(None, |w, c| { load_back(d, w, c, P, &brought) })?
+    ));
     let rows = read(d, |r| Ok(labmap_changes::of_profile(r, P)?.count()))?;
     assert_eq!(rows, 1);
     // where a series is, by another match than the one that is made
@@ -981,7 +1478,7 @@ fn what_can_t_be_read_is_not_written_over() -> Made<()> {
     let w = with_labs("labs-unread-series", &labs)?;
     spoil(&w, "series", 3, "body")?;
     assert!(unreadable(names::add(&w.desk, &w.call(EDITOR)?, P, &add)));
-    // an answer and a choice
+    // an answer, a choice and a layout
     let w = with_labs("labs-unread-rest", &labs)?;
     let d = &w.desk;
     let (answer, chosen) = w.write(Some(EDITOR), |w, c| {
@@ -990,10 +1487,16 @@ fn what_can_t_be_read_is_not_written_over() -> Made<()> {
             units::write(d, w, c, P, &choice("Made", None, false), None)?,
         ))
     })??;
+    let fields = r#"{"0": "date", "1": "test", "2": "value"}"#;
+    let layout = a_layout(&w, 1, r#"["a", "b", "c"]"#, fields)?;
     spoil(&w, "same_results", answer, "value")?;
     spoil(&w, "unit_choices", chosen, "value")?;
+    spoil(&w, "csv_maps", layout, "mapping")?;
     let c = w.call(EDITOR)?;
     assert!(unreadable(same::undo(d, &c, P, answer)));
     assert!(unreadable(units::undo(d, &c, P, chosen)));
+    assert!(unreadable(
+        d.see(&c, P, Role::Editor, |r| columns::all(r, P))
+    ));
     Ok(())
 }
