@@ -8,6 +8,8 @@ use std::path::PathBuf;
 
 use super::program::Places;
 
+const ENDING: &str = ".traineddata";
+
 /// A language file's name without its ending: 3 to 16 small letters or `_`
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Code(Cow<'static, str>);
@@ -16,8 +18,9 @@ impl Code {
     pub const ENGLISH: Code = Code(Cow::Borrowed("eng"));
 
     pub fn parse(text: &str) -> Option<Code> {
-        let _ = text; // weakened: only names it
-        None
+        let fits =
+            (3..=16).contains(&text.len()) && text.bytes().all(|b| matches!(b, b'a'..=b'z' | b'_'));
+        fits.then(|| Code(text.to_owned().into()))
     }
 
     pub fn as_str(&self) -> &str {
@@ -26,12 +29,16 @@ impl Code {
 
     /// Its file's name
     pub fn file(&self) -> String {
-        String::new()
+        format!("{}{ENDING}", self.0)
     }
 }
 
 /// Where a language's file is
 pub fn file_of(places: &Places, code: &Code) -> PathBuf {
-    let _ = (places, code); // weakened: only names it
-    PathBuf::new()
+    let folder = if *code == Code::ENGLISH {
+        &places.english
+    } else {
+        &places.added
+    };
+    folder.join(code.file())
 }
