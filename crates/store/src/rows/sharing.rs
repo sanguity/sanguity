@@ -40,6 +40,7 @@ macro_rules! unsaid {
         )+
     };
 }
+pub(super) use unsaid;
 
 /// The links that show part of a profile to whoever holds one (`share_links.py`)
 pub mod links {
