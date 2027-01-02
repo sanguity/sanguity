@@ -16,7 +16,7 @@ use actions::done::JobId;
 use actions::{ActionError, Denied, Desk, Given, Helper, Parts};
 use http::{HeaderName, HeaderValue};
 use pycompat::date::{Date, DateTime};
-use pycompat::json::{Options as Json, Value, read};
+use pycompat::json::Value;
 use pycompat::zone::Zone;
 use records::Edition;
 use records::import::Scan;
@@ -27,8 +27,7 @@ use server::app::{Admitted, App, Freeze, Frozen, Hears};
 use server::fail::Fail;
 use server::http::reply::{Reply, Sent};
 use server::http::req::{Listener, M, Query, Req};
-use server::table::guard::{Came, Incoming, Noted, Others, Sign};
-use server::table::{Ids, Route};
+use server::table::guard::{Incoming, Noted, Others, Sign};
 use store::error::StoreError;
 use store::gate::enter;
 use store::open::{Options, Store};
@@ -367,12 +366,12 @@ pub struct Rest {
     pub ended: AtomicBool,
     /// The sessions can't be asked
     pub broken: AtomicBool,
+    /// Looking for the session writes, and the database is only read
+    pub unwritable: AtomicBool,
     /// The address this server is reached at
     pub reached: Mutex<Option<SocketAddr>>,
     /// Each request the demo's count was told of: its address, and whether it is a preview
     pub counted: Mutex<Vec<(IpAddr, bool)>>,
-    /// What the shape refuses
-    pub shape: Mutex<Option<u16>>,
     /// The seconds the demo's count says to wait
     pub wait: Mutex<Option<u32>>,
     /// Each time a session was looked for
@@ -412,6 +411,9 @@ impl Others for Rest {
         if self.broken.load(Ordering::SeqCst) {
             return Err(refused(503, "sessions"));
         }
+        if self.unwritable.load(Ordering::SeqCst) {
+            return Err(StoreError::ReadOnly.into());
+        }
         // as the server's own: an account turned off is no one's
         let off = |who: &Who| {
             let row = app.desk.store().read(|r| users::get(r, who.user));
@@ -440,31 +442,6 @@ impl Others for Rest {
             return Err(Denied::SignedOut.into());
         }
         Ok(())
-    }
-    fn came(&self, content_type: Option<&[u8]>, body: &[u8]) -> Result<Came, Fail> {
-        if content_type.is_some_and(|kind| kind != b"application/json") {
-            return Ok(Came::Other);
-        }
-        let options = Json {
-            max_depth: 128,
-            keep_decimals: false,
-        };
-        let text = std::str::from_utf8(body).map_err(|_| refused(422, "unreadable"))?;
-        let read = read(text, &options).map_err(|_| refused(422, "unreadable"))?;
-        Ok(Came::Json(read.value))
-    }
-    fn number(&self, text: &str) -> Option<i64> {
-        text.parse().ok()
-    }
-    fn ask(&self, _route: &Route, _ids: &Ids, _query: &Query, came: Came) -> Result<Value, Fail> {
-        if let Some(status) = *locked(&self.shape) {
-            return Err(refused(status, "shape"));
-        }
-        match came {
-            Came::Nothing => Ok(Value::Null),
-            Came::Json(sent) => Ok(sent),
-            Came::Other => Err(refused(422, "another kind")),
-        }
     }
     fn count(&self, ip: IpAddr, preview: bool) -> Option<u32> {
         locked(&self.counted).push((ip, preview));
@@ -507,6 +484,9 @@ impl Incoming for Bytes_ {
     }
 }
 
+/// A body that the shape of a new correction takes, and that of a new profile
+pub const EDIT: &[u8] = br#"{"event":1,"action":"hide","name":"Made Up"}"#;
+
 /// A request on the main port as a page of ours sends it
 pub fn request(method: M, path: &str) -> Req {
     let here = IpAddr::V4(Ipv4Addr::LOCALHOST);
@@ -523,6 +503,7 @@ pub fn request(method: M, path: &str) -> Req {
     };
     header(&mut req, "host", "localhost");
     header(&mut req, "x-sanguity", "1");
+    header(&mut req, "content-type", "application/json");
     req
 }
 

@@ -13,14 +13,16 @@ use actions::done::Whose;
 use actions::settings::Was;
 use actions::{ActionError, By, Call, Denied};
 use common::{
-    Bytes_, House, Made, Rest, Switch, Who, answered, header, locked, refused, request, words,
+    Bytes_, EDIT, House, Made, Rest, Switch, Who, answered, header, locked, refused, request, words,
 };
 use pycompat::json::{Int, Options, Style, Value, read, write};
 use pycompat::text::strip;
-use server::app::App;
+use server::app::{App, Places};
 use server::fail::Fail;
 use server::http::reply::{Reply, Sent};
 use server::http::req::{Listener, M, Query, Req};
+use server::settings::Settings;
+use server::settings::environment::Environment;
 use server::table::guard::{self, Passed};
 use server::table::modes::{self, Mode};
 use server::table::{self, Ask, Body, Gate, Of, Route, Verdict};
@@ -30,6 +32,9 @@ use store::rows::install::settings;
 use store::rows::people::Role;
 
 const EDITS: &str = "/api/profiles/1/edits";
+
+const UNREADABLE_JSON: &str =
+    r#"{"detail":[{"type":"json_invalid","loc":["body",1],"msg":"JSON decode error"}]}"#;
 
 /// Saves the public addresses' row as this text
 fn origins(house: &House, text: &str) {
@@ -106,7 +111,6 @@ fn the_order_is_b2_s() {
     header(&mut req, "host", "rebind.example.net");
     header(&mut req, "x-sanguity", "0");
     freeze.shut.store(true, Ordering::SeqCst);
-    *locked(&demo.shape) = Some(422);
 
     // the address it was sent to, before the mode
     let host = words(400, "This address isn't one of this server's.");
@@ -146,51 +150,52 @@ fn the_order_is_b2_s() {
     assert_eq!(said(&house, &rest, &req, b"{"), updating);
     freeze.shut.store(false, Ordering::SeqCst);
     // what can't be read, before anything about the session
-    assert_eq!(said(&house, &rest, &req, b"{"), words(422, "unreadable"));
+    assert_eq!(
+        said(&house, &rest, &req, b"{"),
+        (422, UNREADABLE_JSON.to_owned())
+    );
     assert_eq!(*locked(&rest.looked), 0);
     // the gate
     let signed_out = (
         401,
         r#"{"detail":"Not signed in.","code":"not_signed_in"}"#.to_owned(),
     );
-    assert_eq!(said(&house, &rest, &req, b"{}"), signed_out);
+    assert_eq!(said(&house, &rest, &req, EDIT), signed_out);
     let mut who = Who::of(house.stranger);
     who.password_due = true;
     who.second_step_due = true;
     rest.set(Some(who));
     let password = words(403, "password_change_required");
-    assert_eq!(said(&house, &rest, &req, b"{}"), password);
+    assert_eq!(said(&house, &rest, &req, EDIT), password);
     who.password_due = false;
     rest.set(Some(who));
     assert_eq!(
-        said(&house, &rest, &req, b"{}"),
+        said(&house, &rest, &req, EDIT),
         words(403, "two_factor_required")
     );
     who.second_step_due = false;
     rest.set(Some(who));
     // the shape, before the role
-    assert_eq!(said(&house, &rest, &req, b"{}"), words(422, "shape"));
-    *locked(&rest.shape) = None;
+    let missing = r#"{"detail":[{"type":"missing","loc":["body","event"],"msg":"Field required"},{"type":"missing","loc":["body","action"],"msg":"Field required"}]}"#;
+    assert_eq!(said(&house, &rest, &req, b"{}"), (422, missing.to_owned()));
     // a body that doesn't say it is JSON is the shape's to refuse: after the session, before the role
     let mut plain = request(req.method, &req.path);
     header(&mut plain, "content-type", "text/plain");
     rest.set(None);
     assert_eq!(said(&house, &rest, &plain, b"{"), signed_out);
     rest.set(Some(who));
-    assert_eq!(
-        said(&house, &rest, &plain, b"{"),
-        words(422, "another kind")
-    );
+    let other = r#"{"detail":[{"type":"model_attributes_type","loc":["body"],"msg":"Input should be a valid dictionary or object to extract fields from"}]}"#;
+    assert_eq!(said(&house, &rest, &plain, b"{"), (422, other.to_owned()));
     // the role
     assert_eq!(
-        said(&house, &rest, &req, b"{}"),
+        said(&house, &rest, &req, EDIT),
         words(404, "No such profile.")
     );
     rest.set(Some(Who::of(house.viewer)));
     let editor = words(403, "This needs the editor role on this profile.");
-    assert_eq!(said(&house, &rest, &req, b"{}"), editor);
+    assert_eq!(said(&house, &rest, &req, EDIT), editor);
     rest.set(Some(Who::of(house.editor)));
-    let passed = pass(&house, &rest, &req, br#"{"a":1}"#).ok().unwrap();
+    let passed = pass(&house, &rest, &req, EDIT).ok().unwrap();
     assert_eq!(
         passed.route.map(|r| r.at.1),
         Some("/api/profiles/{pid}/edits")
@@ -205,7 +210,7 @@ fn the_order_is_b2_s() {
     assert_eq!(
         passed.sent,
         read(
-            r#"{"a":1}"#,
+            r#"{"event":1,"action":"hide","title":null,"t":null,"other":null,"k":null,"also":null,"rule":null}"#,
             &Options {
                 max_depth: 8,
                 keep_decimals: false
@@ -277,6 +282,11 @@ fn a_profile_that_is_not_there_and_one_that_is_not_theirs_answer_alike() {
     );
 }
 
+/// A choice of one's notifications for the profile written so
+fn choice(profile: &str) -> Vec<u8> {
+    format!(r#"{{"profile":{profile},"kind":"results","on":true}}"#).into_bytes()
+}
+
 #[test]
 fn a_role_asked_of_the_query_or_the_body_is_of_the_profile_named() {
     let house = House::new("named", Arc::default()).unwrap();
@@ -295,27 +305,26 @@ fn a_role_asked_of_the_query_or_the_body_is_of_the_profile_named() {
     rest.set(Some(Who::of(house.viewer)));
     let req = request(M::Put, "/api/me/notify");
     assert_eq!(
-        said(&house, &rest, &req, br#"{"profile":999999}"#),
+        said(&house, &rest, &req, &choice("999999")),
         words(404, "No such profile.")
     );
-    assert_eq!(
-        said(&house, &rest, &req, br#"{"profile":1}"#),
-        (0, String::new())
-    );
-    // one that has to be named and isn't lets no one in with no role asked
-    let unnamed = words(404, "Not found.");
-    for body in [&br#"{"profile":null}"#[..], b"{}", b"[1]", b""] {
-        assert_eq!(said(&house, &rest, &req, body), unnamed);
+    assert_eq!(said(&house, &rest, &req, &choice("1")), (0, String::new()));
+    // one that has to be named and isn't lets no one in with no role asked: the shape refuses it
+    for body in [&choice("null")[..], b"{}", b"[1]", b""] {
+        assert_eq!(said(&house, &rest, &req, body).0, 422);
     }
     let mut undo = request(M::Post, "/api/labmaps/undo/1");
     rest.set(Some(who));
-    assert_eq!(said(&house, &rest, &undo, b""), unnamed);
+    assert_eq!(said(&house, &rest, &undo, b"").0, 422);
     undo.query = query("profile=1");
     assert_eq!(said(&house, &rest, &undo, b""), (0, String::new()));
     rest.set(Some(Who::of(house.viewer)));
-    // what is no number names no profile
-    let unnamed = said(&house, &rest, &req, br#"{"profile":"1"}"#);
-    assert_eq!(unnamed, words(404, "Not found."));
+    // what is no number names no profile, and a number written as text is the number, as 0.4.2 takes it
+    assert_eq!(said(&house, &rest, &req, &choice(r#""x""#)).0, 422);
+    assert_eq!(
+        said(&house, &rest, &req, &choice(r#""1""#)),
+        (0, String::new())
+    );
 }
 
 #[test]
@@ -425,7 +434,7 @@ fn a_link_is_opened_while_writing_is_held() {
     let mut req = request(M::Post, "/api/share/view");
     req.listener = Listener::Sharing;
     assert_eq!(
-        said(&house, &Rest::default(), &req, b"{}"),
+        said(&house, &Rest::default(), &req, EDIT),
         (0, String::new())
     );
     assert_eq!(*locked(&freeze.asked), vec![true]);
@@ -491,7 +500,7 @@ fn the_sharing_port_answers_a_link_and_a_feed_alone() {
         req.listener = Listener::Sharing;
         header(&mut req, "host", host);
         header(&mut req, "x-forwarded-host", "elsewhere.example.net");
-        match pass(&house, &rest, &req, b"{}") {
+        match pass(&house, &rest, &req, EDIT) {
             Ok(_) => (0, String::new()),
             Err(reply) => answered(&reply),
         }
@@ -530,7 +539,7 @@ fn the_sharing_port_answers_a_link_and_a_feed_alone() {
     req.listener = Listener::Sharing;
     header(&mut req, "host", host);
     assert_eq!(
-        said(&house, &bare_rest, &req, b"{}"),
+        said(&house, &bare_rest, &req, EDIT),
         foreign,
         "with no address set"
     );
@@ -681,7 +690,7 @@ fn a_change_comes_from_this_site() {
         if !forwarded.is_empty() {
             header(&mut req, "x-forwarded-host", forwarded);
         }
-        said(&house, &rest, &req, b"{}").0
+        said(&house, &rest, &req, EDIT).0
     };
     let main = Listener::Main;
     for (host, origin, forwarded, status) in [
@@ -852,7 +861,8 @@ fn a_path_s_cap_is_given_before_its_body_is_read() {
     let house = House::new("cap", Arc::default()).unwrap();
     let rest = Rest::signed_in(Who::of(house.owner));
     let mut body = Bytes_::new(b"");
-    let req = request(M::Put, "/api/profiles/1/uploads/1/files");
+    let mut req = request(M::Put, "/api/profiles/1/uploads/1/files");
+    req.query = query("path=made-up.pdf");
     assert!(guard::pass(&house.app, &rest, &req, &mut body).is_ok());
     assert_eq!((body.most, body.at), (4 << 30, 0));
     // a file's body is left to its route, and no one unsigned has a byte of theirs read
@@ -1070,7 +1080,7 @@ fn what_let_a_request_in_is_asked_again_under_the_write_lock() {
     let rest = Rest::signed_in(Who::of(house.editor));
     let req = request(M::Post, EDITS);
     let run = |change: &dyn Fn()| {
-        let mut passed = pass(&house, &rest, &req, b"{}").ok().unwrap();
+        let mut passed = pass(&house, &rest, &req, EDIT).ok().unwrap();
         passed.route = Some(&MADE);
         change();
         answered(&guard::carry(
@@ -1081,7 +1091,8 @@ fn what_let_a_request_in_is_asked_again_under_the_write_lock() {
             passed,
         ))
     };
-    assert_eq!(run(&|| {}), (201, "{}".to_owned()));
+    let held = r#"{"event":1,"action":"hide","title":null,"t":null,"other":null,"k":null,"also":null,"rule":null}"#;
+    assert_eq!(run(&|| {}), (201, held.to_owned()));
     let ended = run(&|| rest.ended.store(true, Ordering::SeqCst));
     assert_eq!(ended, words(401, "signed out"));
     rest.ended.store(false, Ordering::SeqCst);
@@ -1101,7 +1112,7 @@ fn what_let_a_request_in_is_asked_again_under_the_write_lock() {
     house.member(house.admin, Role::Editor).unwrap();
     let admin = |user| {
         rest.set(Some(Who::of(user)));
-        let mut passed = pass(&house, &rest, &req, b"{}").ok().unwrap();
+        let mut passed = pass(&house, &rest, &req, EDIT).ok().unwrap();
         passed.route = Some(&MADE);
         passed.let_in.admin = true;
         let mut body = Bytes_::new(b"");
@@ -1228,7 +1239,6 @@ fn held_to(
     body: &[u8],
     expected: (u16, &Value),
 ) -> Option<String> {
-    *locked(&rest.shape) = (expected.0 == 422).then_some(422);
     let reply = match pass(house, rest, req, body) {
         Ok(passed) => {
             // what is not in this version answers itself
@@ -1482,7 +1492,7 @@ fn a_role_that_can_t_be_read_lets_no_one_in() {
         "Your access couldn't be read just now, so nothing was done. Try again.",
     );
     assert_eq!(of(&house, &rest, M::Get, "/api/profiles/1/edits"), unread);
-    assert_eq!(of(&house, &rest, M::Post, EDITS), unread);
+    assert_eq!(said(&house, &rest, &request(M::Post, EDITS), EDIT), unread);
 }
 
 #[test]
@@ -1515,7 +1525,7 @@ fn a_store_that_is_busy_is_said_as_0_4_2_says_it() {
     let refused = busy.unwrap().err().unwrap();
     assert_eq!(refused.retry, Some(5));
     assert_eq!(
-        answered(&guard::said(&refused)),
+        answered(&refused.reply()),
         words(503, "Something else is being saved. Try again in a moment.")
     );
 }
@@ -1541,7 +1551,7 @@ fn the_sharing_port_holds_a_change_to_its_own_address() {
         req.listener = Listener::Sharing;
         header(&mut req, "host", "share.example.test");
         header(&mut req, name, value);
-        said(&house, &rest, &req, b"{}").0
+        said(&house, &rest, &req, EDIT).0
     };
     let view = "/api/share/view";
     for (origin, status) in [
@@ -1570,7 +1580,7 @@ fn the_demo_counts_what_the_api_is_asked() {
         .unwrap();
     let path = preview.at.1.replace("{pid}", "1");
     let from = request(M::Get, "/").ip;
-    let passed = pass(&house, &rest, &request(preview.at.0, &path), b"{}")
+    let passed = pass(&house, &rest, &request(preview.at.0, &path), EDIT)
         .ok()
         .unwrap();
     assert!(passed.preview);
@@ -1591,7 +1601,7 @@ fn which_refusals_have_the_api_s_headers() {
     origins(&house, r#"["https://health.example.test"]"#);
     let rest = Rest::signed_in(Who::of(house.owner));
     let has = |rest: &Rest, req: &Req| {
-        let reply = pass(&house, rest, req, b"{}").err().unwrap();
+        let reply = pass(&house, rest, req, EDIT).err().unwrap();
         one_header(&reply, "x-frame-options").is_some()
     };
     let demo = Rest {
@@ -1615,7 +1625,7 @@ fn which_refusals_have_the_api_s_headers() {
 fn a_role_the_guard_refuses_is_logged() {
     let house = House::new("logged", Arc::default()).unwrap();
     let rest = Rest::signed_in(Who::of(house.viewer));
-    assert_eq!(of(&house, &rest, M::Post, EDITS).0, 403);
+    assert_eq!(said(&house, &rest, &request(M::Post, EDITS), EDIT).0, 403);
     let expected = format!(
         "Role {{ user: UserId({}), profile: ProfileId({}), need: Editor, has: Some(Viewer) }}",
         house.viewer.0, house.profile.0
@@ -1640,7 +1650,7 @@ fn a_connected_source_s_route_asks_the_second_step() {
 /// Runs `route` behind the guard, as the request for an editor's save was let in
 fn behind(house: &House, rest: &Rest, route: &'static Route) -> (u16, String) {
     let req = request(M::Post, EDITS);
-    let Ok(mut passed) = pass(house, rest, &req, b"{}") else {
+    let Ok(mut passed) = pass(house, rest, &req, EDIT) else {
         return (0, String::new());
     };
     passed.route = Some(route);
@@ -1673,7 +1683,7 @@ fn access_that_ended_under_the_lock_is_logged() {
     let house = House::new("lock-logged", Arc::default()).unwrap();
     let rest = Rest::signed_in(Who::of(house.editor));
     let req = request(M::Post, EDITS);
-    let passed = pass(&house, &rest, &req, b"{}").ok();
+    let passed = pass(&house, &rest, &req, EDIT).ok();
     let mut passed = passed.unwrap();
     passed.route = Some(&ROUTE);
     house.remove(house.editor).unwrap();
@@ -1687,7 +1697,7 @@ fn access_that_ended_under_the_lock_is_logged() {
     // an admin's, whichever way it ended
     house.member(house.editor, Role::Editor).unwrap();
     locked(&rest.notes).clear();
-    let mut passed = pass(&house, &rest, &req, b"{}").ok().unwrap();
+    let mut passed = pass(&house, &rest, &req, EDIT).ok().unwrap();
     passed.route = Some(&ROUTE);
     passed.let_in.admin = true;
     guard::carry(&house.app, &rest, &req, &mut body, passed);
@@ -1706,7 +1716,7 @@ fn what_can_t_be_told_under_the_lock_is_not_accepted_for_an_admin() {
     house.member(house.admin, Role::Editor).unwrap();
     let rest = Rest::signed_in(Who::of(house.admin));
     let req = request(M::Post, EDITS);
-    let mut passed = pass(&house, &rest, &req, b"{}").ok().unwrap();
+    let mut passed = pass(&house, &rest, &req, EDIT).ok().unwrap();
     passed.route = Some(&ROUTE);
     rest.broken.store(true, Ordering::SeqCst);
     let mut body = Bytes_::new(b"");
@@ -1821,7 +1831,7 @@ fn what_a_route_takes_off_itself_is_not_asked_again() {
     // an account that removed itself has no session either
     house.member(house.editor, Role::Editor).unwrap();
     let req = request(M::Post, EDITS);
-    let mut passed = pass(&house, &rest, &req, b"{}").ok().unwrap();
+    let mut passed = pass(&house, &rest, &req, EDIT).ok().unwrap();
     passed.route = Some(&LEFT);
     rest.ended.store(true, Ordering::SeqCst);
     let mut body = Bytes_::new(b"");
@@ -1915,12 +1925,12 @@ fn every_route_that_looks_its_profile_up_is_run_and_seen_to_ask() {
             scene(&house);
         }
         let req = request(at.0, at.1);
-        let reply = guard::answer(&house.app, &rest, &req, &mut Bytes_::new(b"{}"));
+        let reply = guard::answer(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
         if scene.is_some() {
             assert!(reply.status < 300, "{at:?} answered {}", reply.status);
             assert!(locked(&rest.notes).is_empty(), "{at:?} asked no role");
         } else {
-            let later = guard::said(&Fail::later());
+            let later = Fail::later().reply();
             assert_eq!(answered(&reply), answered(&later), "{at:?} wants a scene");
         }
     }
@@ -2055,4 +2065,209 @@ fn addresses_that_were_read_before_are_not_kept() {
     });
     assert_eq!(to("new.example.test"), 0);
     assert_eq!(to("health.example.test"), 400);
+}
+
+/// The refusal of a request, as its status and the place and kind of each thing its shape found
+fn found(house: &House, rest: &Rest, req: &Req, body: &[u8]) -> (u16, Vec<String>) {
+    let (status, said) = said(house, rest, req, body);
+    let options = Options {
+        max_depth: 8,
+        keep_decimals: false,
+    };
+    let said = read(&said, &options).map(|read| read.value);
+    let Ok(Value::Object(said)) = said else {
+        return (status, Vec::new());
+    };
+    let Some(Value::Array(all)) = said.get("detail") else {
+        return (status, Vec::new());
+    };
+    let written = |value: Option<&Value>| value.map(compact).unwrap_or_default();
+    let found = all.iter().filter_map(|one| match one {
+        Value::Object(one) => Some(written(one.get("loc")) + &written(one.get("type"))),
+        _ => None,
+    });
+    (status, found.collect())
+}
+
+#[test]
+fn depth_is_counted_whatever_the_body_says_it_is_and_before_anyone_is_looked_for() {
+    let house = House::new("deep-first", Arc::default()).unwrap();
+    let rest = Rest::default();
+    let deep = [b"[".repeat(101), b"]".repeat(101)].concat();
+    let nested = words(400, "That request is nested too deeply to be read.");
+    for kind in ["application/json", "text/plain"] {
+        let mut req = request(M::Post, EDITS);
+        header(&mut req, "content-type", kind);
+        assert_eq!(said(&house, &rest, &req, &deep), nested, "{kind}");
+    }
+    assert_eq!(*locked(&rest.looked), 0);
+}
+
+#[test]
+fn who_is_signed_in_is_said_before_what_the_address_holds() {
+    let house = House::new("signed-first", Arc::default()).unwrap();
+    let rest = Rest::default();
+    let path = "/api/profiles/abc/edits";
+    for method in [M::Get, M::Post] {
+        let (status, said) = said(&house, &rest, &request(method, path), EDIT);
+        assert_eq!(status, 401, "{said}");
+    }
+    // a route that asks for no session says what it found of the number
+    let feed = request(M::Get, "/api/profiles/abc/calendar.ics");
+    let no_number = r#"["path","pid"]"int_parsing""#.to_owned();
+    assert_eq!(
+        found(&house, &rest, &feed, b""),
+        (422, vec![no_number.clone()])
+    );
+    // and once signed in, the shape comes before the role
+    rest.set(Some(Who::of(house.stranger)));
+    let req = request(M::Get, path);
+    assert_eq!(found(&house, &rest, &req, b""), (422, vec![no_number]));
+}
+
+#[test]
+fn a_shape_says_the_path_then_the_query_then_the_body() {
+    let house = House::new("shape-order", Arc::default()).unwrap();
+    let mut who = Who::of(house.stranger);
+    who.admin = false;
+    let rest = Rest::signed_in(who);
+    let mut req = request(M::Patch, "/api/profiles/x/labmaps/y");
+    req.query = query("records=z");
+    let (status, places) = found(&house, &rest, &req, br#"{"target":1}"#);
+    let expected = [
+        r#"["path","pid"]"int_parsing""#,
+        r#"["path","mid"]"int_parsing""#,
+        r#"["query","records"]"bool_parsing""#,
+        r#"["body","target"]"string_type""#,
+    ];
+    assert_eq!(
+        (status, places),
+        (422, expected.map(str::to_owned).to_vec())
+    );
+}
+
+/// A route of a test's own that answers with what was held of the address
+fn shows(_app: &App, ask: &mut Ask<'_>) -> Result<Reply, Fail> {
+    let held = [&ask.path, &ask.query].map(|held| Value::Object(held.clone()));
+    Ok(Reply::json(200, &Value::Array(held.to_vec())))
+}
+
+#[test]
+fn a_route_is_given_the_path_and_the_query_as_they_were_held() {
+    static SHOWS: Route = of_run(shows);
+    let house = House::new("held", Arc::default()).unwrap();
+    house.member(house.admin, Role::Viewer).unwrap();
+    let mut who = Who::of(house.admin);
+    who.admin = true;
+    let rest = Rest::signed_in(who);
+    let mut req = request(M::Post, "/api/labmaps/undo/007");
+    req.query = query("profile=%201&profile=+1");
+    let mut passed = pass(&house, &rest, &req, b"").ok().unwrap();
+    assert_eq!(passed.profile, Some(house.profile));
+    passed.route = Some(&SHOWS);
+    let mut body = Bytes_::new(b"");
+    let reply = guard::carry(&house.app, &rest, &req, &mut body, passed);
+    assert_eq!(
+        answered(&reply),
+        (200, r#"[{"cid":7},{"profile":1}]"#.to_owned())
+    );
+}
+
+#[test]
+fn a_profile_s_number_no_row_can_have_is_not_found() {
+    let house = House::new("past", Arc::default()).unwrap();
+    let mut who = Who::of(house.admin);
+    who.admin = true;
+    let rest = Rest::signed_in(who);
+    let past = "99999999999999999999";
+    let none = words(404, "Not found.");
+    let mut req = request(M::Delete, "/api/labmaps/1");
+    req.query = query(&format!("profile={past}"));
+    assert_eq!(said(&house, &rest, &req, b""), none);
+    let req = request(M::Put, "/api/me/notify");
+    assert_eq!(said(&house, &rest, &req, &choice(past)), none);
+    let req = request(M::Get, &format!("/api/profiles/{past}/edits"));
+    assert_eq!(said(&house, &rest, &req, b""), none);
+}
+
+#[test]
+fn an_add_takes_as_many_files_as_the_server_s_setting_says() {
+    let mut house = House::new("files", Arc::default()).unwrap();
+    let file = house.data.join("server-settings.json");
+    fs::write(file, r#"{"good":{"UPLOAD_MAX_FILES":3}}"#).unwrap();
+    let places = Places {
+        data: house.data.clone(),
+    };
+    let environment = Arc::new(Environment::of([("SANGUITY_DATA", "unused")]));
+    house.app.settings = Arc::new(Settings::open(&places, &environment));
+    let rest = Rest::signed_in(Who::of(house.editor));
+    let req = request(M::Post, "/api/profiles/1/documents/add");
+    let three = br#"{"upload":1,"files":["a","b","c"]}"#;
+    assert_eq!(said(&house, &rest, &req, three), (0, String::new()));
+    let four = br#"{"upload":1,"files":["a","b","c","d"]}"#;
+    let refused = (422, vec![r#"["body","files"]"value_error""#.to_owned()]);
+    assert_eq!(found(&house, &rest, &req, four), refused);
+    // with the shape's other refusals, before the role
+    rest.set(Some(Who::of(house.stranger)));
+    assert_eq!(found(&house, &rest, &req, four), refused);
+}
+
+/// A route that meets an error of the store that isn't its caller's
+fn damaged(_app: &App, _ask: &mut Ask<'_>) -> Result<Reply, Fail> {
+    Err(StoreError::Damaged.into())
+}
+
+/// A route whose write reaches a database that is only read
+fn writes(_app: &App, _ask: &mut Ask<'_>) -> Result<Reply, Fail> {
+    Err(StoreError::ReadOnly.into())
+}
+
+/// The log's line of an error, without the place's line number
+fn failed(rest: &Rest, kind: &str) -> bool {
+    let start = format!("Failed {{ kind: {kind:?}, place: \"server/tests/");
+    let notes = locked(&rest.notes);
+    notes.len() == 1 && notes.iter().all(|note| note.starts_with(&start))
+}
+
+#[test]
+fn an_error_that_isn_t_the_caller_s_is_told_to_the_log_and_not_to_the_page() {
+    static DAMAGED: Route = of_run(damaged);
+    let house = House::new("told", Arc::default()).unwrap();
+    let rest = Rest::signed_in(Who::of(house.editor));
+    let answer = (500, "Internal Server Error".to_owned());
+    assert_eq!(behind(&house, &rest, &DAMAGED), answer);
+    assert!(failed(&rest, "StoreError::Damaged"), "{:?}", rest.notes);
+}
+
+#[test]
+fn the_demo_answers_a_write_that_reached_its_database_as_its_own() {
+    static WRITES: Route = of_run(writes);
+    let house = House::new("demo-write", Arc::default()).unwrap();
+    let rest = Rest::signed_in(Who::of(house.editor));
+    let req = request(M::Post, EDITS);
+    let run = |mode| {
+        locked(&rest.notes).clear();
+        let mut passed = pass(&house, &rest, &req, EDIT).ok().unwrap();
+        passed.route = Some(&WRITES);
+        passed.mode = mode;
+        let mut body = Bytes_::new(b"");
+        answered(&guard::carry(&house.app, &rest, &req, &mut body, passed))
+    };
+    let demo = (
+        403,
+        r#"{"detail":"This is a read-only demo: nothing you change is saved.","code":"demo_read_only"}"#
+            .to_owned(),
+    );
+    assert_eq!(run(Mode::Demo), demo);
+    assert!(failed(&rest, "StoreError::ReadOnly"), "{:?}", rest.notes);
+    assert_eq!(run(Mode::Normal), (500, "Internal Server Error".to_owned()));
+    // and so before the route, where the session is looked for
+    let seen = Rest {
+        demo: true,
+        ..Rest::signed_in(Who::of(house.editor))
+    };
+    seen.unwritable.store(true, Ordering::SeqCst);
+    let read = request(M::Get, "/api/profiles/1/labmaps");
+    assert_eq!(said(&house, &seen, &read, b""), demo);
+    assert_eq!(locked(&seen.notes).len(), 1);
 }

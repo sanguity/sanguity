@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
 
-use common::{Bytes_, House, Made, NOW, Rest, Who, answered, header, request, words};
+use common::{Bytes_, EDIT, House, Made, NOW, Rest, Who, answered, header, request, words};
 use http::HeaderValue;
 use pycompat::date::DateTime;
 use pycompat::json::Value;
@@ -321,7 +321,7 @@ static MADE: Route = Route {
 
 /// The request's whole way, with the test's own route behind the guard
 fn go(house: &House, rest: &Rest, req: &Req) -> (u16, String) {
-    match guard::pass(&house.app, rest, req, &mut Bytes_::new(b"{}")) {
+    match guard::pass(&house.app, rest, req, &mut Bytes_::new(EDIT)) {
         Ok(mut passed) => {
             passed.route = Some(&MADE);
             let mut body = Bytes_::new(b"");
@@ -389,7 +389,7 @@ fn a_repeat_asks_what_the_route_asked_too() {
     let rest = Rest::signed_in(Who::of(house.owner));
     let req = sent("/api/profiles", "a-key");
     let go = || {
-        let mut passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(b"{}"))
+        let mut passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT))
             .ok()
             .unwrap();
         passed.route = Some(&LOOKS);
@@ -458,7 +458,7 @@ fn an_answer_for_an_admin_is_given_to_an_admin() {
         let rest = Rest::signed_in(Who::of(user));
         let req = sent("/api/profiles", &format!("key-{}", user.0));
         let go = || {
-            let pass = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(b"{}"));
+            let pass = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
             let mut passed = pass.ok().unwrap();
             passed.route = Some(&ADMINS);
             let mut body = Bytes_::new(b"");
@@ -575,7 +575,7 @@ fn what_waited_is_asked_the_whole_question_again() {
                 admin: false,
                 roles: vec![(house.profile, Role::Editor)],
             };
-            let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(b"{}"));
+            let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
             let mut passed = passed.ok().unwrap();
             passed.route = Some(&RAN);
             let now = 64_000_000_000;
@@ -643,7 +643,7 @@ static QUIET: Route = Route {
 /// An editor's create on the real path, remembered, with the request to send again
 fn a_create_made(house: &House, rest: &Rest) -> Req {
     let req = sent("/api/profiles/1/edits", "a-key");
-    let status = match guard::pass(&house.app, rest, &req, &mut Bytes_::new(b"{}")) {
+    let status = match guard::pass(&house.app, rest, &req, &mut Bytes_::new(EDIT)) {
         Ok(mut passed) => {
             passed.route = Some(&QUIET);
             let mut body = Bytes_::new(b"");
@@ -660,7 +660,7 @@ fn a_repeat_is_asked_again_though_it_waited_for_nothing() {
     let house = House::new("repeat-off", Arc::default()).unwrap();
     let rest = Rest::signed_in(Who::of(house.editor));
     let req = a_create_made(&house, &rest);
-    let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(b"{}"));
+    let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
     let mut passed = passed.ok().unwrap();
     passed.route = Some(&RAN);
     turn_off(&house, house.editor);
@@ -675,7 +675,7 @@ fn a_repeat_asks_what_the_route_s_gate_asks() {
     let mut who = Who::of(house.editor);
     let rest = Rest::signed_in(who);
     let req = a_create_made(&house, &rest);
-    let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(b"{}"));
+    let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
     let mut passed = passed.ok().unwrap();
     passed.route = Some(&RAN);
     who.password_due = true;
@@ -691,7 +691,7 @@ fn a_repeat_has_the_api_s_headers_and_ends_after_ten_minutes() {
     let rest = Rest::signed_in(Who::of(house.editor));
     let req = a_create_made(&house, &rest);
     let repeated = |house: &House| {
-        let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(b"{}"));
+        let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
         let mut passed = passed.ok().unwrap();
         passed.route = Some(&RAN);
         let mut body = Bytes_::new(b"");
@@ -710,7 +710,7 @@ fn an_answer_whose_access_can_t_be_asked_is_not_repeated() {
     let rest = Rest::signed_in(Who::of(house.owner));
     let req = sent("/api/profiles", "a-key");
     let go = || {
-        let pass = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(b"{}"));
+        let pass = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
         let mut passed = pass.ok().unwrap();
         passed.route = Some(&LOOKS);
         let mut body = Bytes_::new(b"");
@@ -738,7 +738,7 @@ fn the_demo_remembers_no_create() {
         .unwrap();
     let req = sent(&preview.at.1.replace("{pid}", "1"), "a-key");
     let go = || {
-        let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(b"{}"));
+        let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
         let mut passed = passed.ok().unwrap();
         passed.route = Some(&QUIET);
         let mut body = Bytes_::new(b"");
@@ -788,7 +788,7 @@ fn waited_admin(name: &str, route: &'static Route, change: fn(&mut Who)) -> Made
     let req = sent("/api/profiles/1/edits", "a-key");
     let token = TokenHash(format!("token-{}", who.session));
     let key = Key::of(&req, house.admin, &token).ok_or("no key")?;
-    let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(b"{}"));
+    let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
     let mut passed = passed.ok().ok_or("not let in")?;
     passed.route = Some(route);
     let Begin::Run(ticket) = house.app.once.begin(key, 64_000_000_000, &Says(true)) else {
@@ -824,4 +824,24 @@ fn an_admin_s_create_that_waited_asks_for_an_admin_again() {
 fn a_route_is_told_who_its_sender_is_after_the_wait() {
     let told = waited_admin("waited-told", &TOLD, |who| who.admin = false).unwrap();
     assert_eq!(told, (200, "false".to_owned()));
+}
+
+#[test]
+fn an_error_met_when_a_repeat_asks_again_is_told_to_the_log() {
+    let house = House::new("repeat-told", Arc::default()).unwrap();
+    let rest = Rest::signed_in(Who::of(house.editor));
+    let req = a_create_made(&house, &rest);
+    let passed = guard::pass(&house.app, &rest, &req, &mut Bytes_::new(EDIT));
+    let mut passed = passed.ok().unwrap();
+    passed.route = Some(&RAN);
+    rest.unwritable.store(true, Ordering::SeqCst);
+    let mut body = Bytes_::new(b"");
+    let reply = guard::carry(&house.app, &rest, &req, &mut body, passed);
+    assert_eq!(reply.status, 500);
+    let notes = common::locked(&rest.notes);
+    let told = "Failed { kind: \"StoreError::ReadOnly\", place: \"server/tests/";
+    assert!(
+        notes.len() == 1 && notes.iter().all(|note| note.starts_with(told)),
+        "{notes:?}"
+    );
 }
