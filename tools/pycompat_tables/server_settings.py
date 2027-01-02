@@ -243,7 +243,9 @@ def main():
         for at in MOMENTS:
             there = time.localtime(at)
             unread = tz in ("Mars/Olympus_Mons", "nowhere", "12", "AB3")   # UTC, under whatever name
-            print("z", compact(tz), at, there.tm_gmtoff, "-" if unread else there.tm_zone, sep="\t")
+            # an empty TZ is UTC, which a machine without the old names calls Universal
+            zone = "UTC" if tz in ("", ":") else there.tm_zone
+            print("z", compact(tz), at, there.tm_gmtoff, "-" if unread else zone, sep="\t")
 
 
 if __name__ == "__main__":
