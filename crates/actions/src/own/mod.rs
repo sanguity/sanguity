@@ -78,6 +78,11 @@ pub(crate) fn turns(c: char) -> bool {
     matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
+/// `value` without the characters that would show it other than as typed
+fn straight(value: &str) -> String {
+    value.chars().filter(|&c| !turns(c)).collect()
+}
+
 fn longer(value: &str, most: usize) -> bool {
     value.chars().count() > most
 }
