@@ -1,10 +1,10 @@
 //! The reader: the process that reads an upload, under limits it puts on itself before it reads a byte of a file
 
 use std::fs::{self, File};
-use std::io::{self, IoSliceMut, Read, Write};
+use std::io::{self, BufReader, IoSliceMut, Read, Write};
 use std::mem::MaybeUninit;
 use std::ops::ControlFlow;
-use std::os::fd::AsFd;
+use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::fs::FileExt;
 use std::os::unix::net::UnixStream;
 use std::panic::Location;
@@ -20,7 +20,7 @@ use rustix::process::{
 
 use rustix::thread::set_no_new_privs;
 
-use super::frame::{BATCH, Kind, MAX_BODY, head};
+use super::frame::{ANSWER, BATCH, Kind, MAX_BODY, WAY, Way, head, question};
 use super::job::{Asked, Held, asked};
 use super::{Job, Look, Looked, Piece, WallError, Work, look, only_me, unpack, without_cycle};
 use crate::Edition;
@@ -38,6 +38,11 @@ const PARTS: Option<PartsCheck> = None;
 const MAX_JOB: usize = 256 << 20;
 /// Descriptors the reader opens beside its files and its first three
 const OWN: usize = 4;
+/// What is held of a file that is asked for in parts while it is read from its start
+const HELD: usize = 1 << 16;
+
+/// A file of the job as the reader has it
+type Taken = Arc<dyn Open + Send + Sync>;
 
 /// Why the reader gives no answer
 enum Failed {
@@ -148,14 +153,18 @@ pub fn only_its_own() -> bool {
 /// A file handed over, read by places so that no reader moves another's
 struct Handed(File);
 
+/// A file read from its start, by places
 struct From0<'a> {
-    file: &'a File,
+    file: &'a dyn Open,
     at: u64,
 }
 
 impl Read for From0<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let got = self.file.read_at(buf, self.at)?;
+        let got = self
+            .file
+            .read_at(self.at, buf)
+            .map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
         self.at = self.at.saturating_add(got as u64);
         Ok(got)
     }
@@ -163,10 +172,7 @@ impl Read for From0<'_> {
 
 impl Open for Handed {
     fn open(&self) -> Result<Box<dyn Read + '_>, OpenError> {
-        Ok(Box::new(From0 {
-            file: &self.0,
-            at: 0,
-        }))
+        Ok(Box::new(From0 { file: self, at: 0 }))
     }
 
     fn size(&self) -> Result<u64, OpenError> {
@@ -176,6 +182,55 @@ impl Open for Handed {
 
     fn read_at(&self, at: u64, buf: &mut [u8]) -> Result<usize, OpenError> {
         self.0.read_at(buf, at).map_err(|_| OpenError::Unreadable)
+    }
+}
+
+/// A file the parent keeps, asked for a part at a time
+struct InParts {
+    to: Arc<UnixStream>,
+    number: u32,
+    size: Result<u64, OpenError>,
+}
+
+impl InParts {
+    /// Fills `into`, no longer than one answer may be, from `at`
+    fn ask(&self, at: u64, into: &mut [u8]) -> Result<(), OpenError> {
+        let failed = |_| OpenError::Unreadable;
+        let length = u32::try_from(into.len()).map_err(|_| OpenError::Unreadable)?;
+        let mut to: &UnixStream = &self.to;
+        to.write_all(&question(self.number, at, length))
+            .map_err(failed)?;
+        let mut answer = [0; ANSWER];
+        to.read_exact(&mut answer).map_err(failed)?;
+        let [said, a, b, c, d] = answer;
+        if said != 0 || u32::from_be_bytes([a, b, c, d]) != length {
+            return Err(OpenError::Unreadable);
+        }
+        to.read_exact(into).map_err(failed)
+    }
+}
+
+impl Open for InParts {
+    fn open(&self) -> Result<Box<dyn Read + '_>, OpenError> {
+        self.size?;
+        let from = From0 { file: self, at: 0 };
+        Ok(Box::new(BufReader::with_capacity(HELD, from)))
+    }
+
+    fn size(&self) -> Result<u64, OpenError> {
+        self.size
+    }
+
+    fn read_at(&self, at: u64, buf: &mut [u8]) -> Result<usize, OpenError> {
+        let size = self.size?;
+        let rest = usize::try_from(size.saturating_sub(at)).unwrap_or(usize::MAX);
+        let most = buf.len().min(rest);
+        let mut here = at;
+        for piece in buf.get_mut(..most).unwrap_or_default().chunks_mut(MAX_BODY) {
+            self.ask(here, piece)?;
+            here = here.saturating_add(piece.len() as u64);
+        }
+        Ok(most)
     }
 }
 
@@ -370,12 +425,12 @@ fn send_answer(to: &UnixStream, out: &mut Text, answer: Answer) -> Result<(), Fa
 }
 
 /// The read itself, its answer sent
-fn answer(to: &UnixStream, job: Job, files: Vec<File>, held: Held) -> Result<(), Failed> {
+fn answer(to: &UnixStream, job: Job, files: Vec<Taken>, held: Held) -> Result<(), Failed> {
     let names = job.names.into_iter().zip(files);
     let files = Files::new(
         names
             .map(|(rel, file)| {
-                let file: Arc<dyn Open> = Arc::new(Handed(file));
+                let file: Arc<dyn Open> = file;
                 (rel, file)
             })
             .collect(),
@@ -463,18 +518,18 @@ fn done(out: &mut Text, text: &str) -> Result<(), Failed> {
 }
 
 /// A job on one file, what it makes sent as it is made
-fn work(to: &UnixStream, work: &Work, file: File, held: Held) -> Result<(), Failed> {
+fn work(to: &UnixStream, work: &Work, file: Taken, held: Held) -> Result<(), Failed> {
     let mut out = Text {
         to,
         held: Vec::new(),
         taken: 0,
         most: held.answer_bytes,
     };
-    let file = Handed(file);
+    let file: &dyn Open = file.as_ref();
     match work {
         Work::Unpack(rules) => {
             let (mut files, mut sent) = (0_u64, Ok(()));
-            let end = unpack(&file, rules, &mut |piece: Piece| {
+            let end = unpack(file, rules, &mut |piece: Piece| {
                 sent = if piece.starts {
                     files = files.saturating_add(1);
                     send(to, Kind::Begin, piece.name.as_bytes())
@@ -498,7 +553,7 @@ fn work(to: &UnixStream, work: &Work, file: File, held: Held) -> Result<(), Fail
                 held: Vec::new(),
             };
             let budget = &mut Budget::new(Limits::default());
-            match without_cycle(&file, *tracking, &mut data, budget) {
+            match without_cycle(file, *tracking, &mut data, budget) {
                 Ok(rewritten) => {
                     data.end().map_err(|_| failed())?;
                     done(&mut out, &rewritten.dropped.to_string())
@@ -539,7 +594,7 @@ fn work(to: &UnixStream, work: &Work, file: File, held: Held) -> Result<(), Fail
             }
         }
         Work::Look(Look::Pages) => Err(failed()),
-        Work::OnlyMe => match only_me(&file) {
+        Work::OnlyMe => match only_me(file) {
             Ok(value) => {
                 out.value(&value)?;
                 out.end(Kind::Answer)
@@ -549,12 +604,43 @@ fn work(to: &UnixStream, work: &Work, file: File, held: Held) -> Result<(), Fail
     }
 }
 
-/// The limits put on and then the files taken
-fn take_files(socket: &UnixStream, held: Held, count: usize) -> Result<Vec<File>, Failed> {
+/// The limits put on and then the files taken: how each of the `count` comes, and the descriptors
+fn take_files(mut socket: &UnixStream, held: Held, count: usize) -> Result<Vec<Taken>, Failed> {
+    // no more descriptors come than there are files: one stands for all that are asked for in parts
     if !confine(held.memory, held.seconds, count.saturating_add(OWN)) {
         return Err(failed());
     }
-    let files = receive_files(socket, count)?;
+    let mut said = vec![0; count.checked_mul(WAY).ok_or_else(failed)?];
+    socket.read_exact(&mut said).map_err(|_| failed())?;
+    let ways = said
+        .as_chunks::<WAY>()
+        .0
+        .iter()
+        .map(|way| Way::read(*way))
+        .collect::<Option<Vec<_>>>()
+        .ok_or_else(failed)?;
+    let copies = ways.iter().filter(|way| **way == Way::Copied).count();
+    let asking = usize::from(copies < count);
+    let mut descriptors = receive_files(socket, copies + asking)?;
+    let to = match asking {
+        0 => None,
+        _ => {
+            let last = descriptors.pop().ok_or_else(failed)?;
+            Some(Arc::new(UnixStream::from(OwnedFd::from(last))))
+        }
+    };
+    let mut copies = descriptors.into_iter();
+    let mut files: Vec<Taken> = Vec::with_capacity(count);
+    for (number, way) in ways.into_iter().enumerate() {
+        files.push(match way {
+            Way::Copied => Arc::new(Handed(copies.next().ok_or_else(failed)?)),
+            Way::Parts(size) => Arc::new(InParts {
+                to: to.clone().ok_or_else(failed)?,
+                number: u32::try_from(number).map_err(|_| failed())?,
+                size,
+            }),
+        });
+    }
     send(socket, Kind::Up, &[])?;
     Ok(files)
 }

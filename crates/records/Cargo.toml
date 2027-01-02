@@ -27,7 +27,7 @@ indexmap.workspace = true
 libm.workspace = true
 md-5.workspace = true
 pycompat.workspace = true
-rustix = { workspace = true, features = ["net", "process", "thread"], optional = true }
+rustix = { workspace = true, features = ["event", "net", "process", "thread"], optional = true }
 sha1.workspace = true
 sha2.workspace = true
 store.workspace = true
