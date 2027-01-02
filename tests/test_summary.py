@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 from fastapi.testclient import TestClient   # noqa: E402
 from pypdf import PdfReader   # noqa: E402
 
-from server import accounts, clock, crypto, db as dbm, main, measures, pdfdoc, profiles as prof, records, settings, summary, units   # noqa: E402
+from server import accounts, clock, crypto, cycle_tracking, db as dbm, main, measures, medications, pdfdoc, profiles as prof, records, settings, summary, units, watch_store   # noqa: E402
 import logging   # noqa: E402
 
 logging.getLogger("sanguity.security").setLevel(logging.ERROR)
@@ -1339,6 +1339,173 @@ class Summary(unittest.TestCase):
                 seen.add(more)
         self.assertTrue(seen, "some length leaves only the line or the note out")
 
+    # ------------------------------------------------------------- records that can't be read
+
+    UNREAD = "Some of the records couldn't be read, so this summary may leave something out."
+    NOT_ALL = "Some of the records couldn't be read, so this can't be said to be all."
+    NONE_WORDS = ("No known allergies", "No allergies in the records", "No results", "No conditions", "No current medications",
+                  "No family history", "No upcoming appointments", "No questions or notes", "None of the key labs", "No doses logged",
+                  "No readings", "No ECGs", "No immunizations")
+    WHOLE = {"built": day(0), "source": "fictional", "costs": [],
+             "events": [{"id": 1, "t": day(-30), "k": "visit", "title": "Follow-up visit"},
+                        {"id": 2, "t": day(-20), "k": "med", "title": "Zinc 10 mg tablet"}],
+             "details": {"2": {"type": "med", "status": "Active"}},
+             "labs": [{"name": "Glucose", "unit": "mg/dL", "panel": "BMP", "n": 1, "txt": [], "pts": [[day(-5), 105, 70, 99, "H", "105"]]}],
+             "upcoming": [{"t": d(10), "title": "Follow-up visit"}],
+             "problems": [{"type": "Allergy", "name": "Allergy: Latex", "substance": "Latex"}, {"type": "Diagnosis", "name": "Gout", "status": "Active"}],
+             "familyHistory": [{"relation": "Mother", "key": "fh:m", "conditions": [{"name": "Stroke"}]}]}
+    CORE = ["allergies", "conditions", "out_of_range", "trends", "medications", "family", "appointments", "prep"]
+
+    def stored(self, **data):
+        """A new profile of robin's with WHOLE's records, data's parts in place of its own."""
+        db = dbm.connect()
+        pid = prof.create_profile(db, "Unread (fictional)", owner_id=self.uid["robin"])
+        with dbm.transaction(db):
+            records.store(db, pid, json.loads(json.dumps({**self.WHOLE, **data})), "upload", fmt="fhir")
+        db.close()
+        return pid
+
+    def row(self, pid, table, value, column="body", where="1=1"):
+        """The profile's first row of table (matching where) holding value, as it's sealed."""
+        db = dbm.connect()
+        rid = db.execute(f"SELECT id FROM {table} WHERE profile_id=? AND {where} ORDER BY id LIMIT 1", (pid,)).fetchone()[0]
+        db.execute(f"UPDATE {table} SET {column}=? WHERE id=?", (crypto.enc(json.dumps(value)), rid))
+        db.close()
+        records.forget(pid)
+
+    def added(self, pid, table, value, **columns):
+        db = dbm.connect()
+        cols = {"profile_id": pid, "body": crypto.enc(json.dumps(value)), "created_by": self.uid["robin"], "created_name": "robin",
+                "created": 1, **columns}
+        db.execute(f"INSERT INTO {table}({','.join(cols)}) VALUES({','.join('?' * len(cols))})", tuple(cols.values()))
+        db.close()
+        records.forget(pid)
+
+    def summary_of(self, pid, sections=None, who="robin"):
+        """(the preview's JSON, the PDF's text with its lines run together)"""
+        body = {"appointment": None, "sections": sections or self.CORE, "labs": ["Glucose"]}
+        r = self.c[who].post(f"/api/profiles/{pid}/summary/preview", json=body, headers=H)
+        self.assertEqual(r.status_code, 200, r.text)
+        p = self.c[who].post(f"/api/profiles/{pid}/summary/pdf", json=body, headers=H)
+        self.assertEqual(p.status_code, 200, p.text)
+        return r.json(), " ".join(text_of(p.content)[1].split())
+
+    def assert_said(self, got, what):
+        s, text = got
+        self.assertEqual(s.get("unread"), {"top": self.UNREAD, "none": self.NOT_ALL}, what)
+        self.assertEqual(text.count(self.UNREAD), 1, what)
+        self.assertLess(text.index(self.UNREAD), text.index("Since:") + 200, what)
+        for words in self.NONE_WORDS:
+            self.assertNotIn(words, text, what)
+
+    def test_unread_whole_records_say_nothing_new(self):
+        s, text = self.summary_of(self.stored())
+        self.assertNotIn("unread", s)
+        self.assertNotIn("couldn't be read", text + json.dumps(s))
+        s, text = self.summary_of(self.stored(problems=[], familyHistory=[], upcoming=[]))
+        self.assertNotIn("unread", s)
+        self.assertEqual(s["allergies"]["empty"], "No allergies in the records.")
+        self.assertIn("No family history in the records.", text)
+
+    def test_unread_empty_sections_never_say_none(self):
+        # every section's rows unreadable, and a readable record of no known allergies beside an allergy that isn't
+        pid = self.stored(labs=[], events=[], details={}, upcoming=[7], familyHistory=[7],
+                          problems=[7, {"type": "Allergy", "name": "No known allergies", "src": "Maple Street Clinic"}])
+        s, text = got = self.summary_of(pid)
+        self.assert_said(got, "empty sections")
+        self.assertEqual((s["allergies"]["empty"], s["allergies"]["nka"], s["allergies"]["nka_src"]), (self.NOT_ALL, "", ""))
+        self.assertEqual(s["none_out"], self.NOT_ALL)
+        # allergies, conditions, results, trends, medications, family, appointments, prep
+        self.assertEqual(text.count(self.NOT_ALL), 8, text)
+
+    def test_unread_records_are_said_whatever_was_left_out(self):
+        visit, med = self.WHOLE["events"]
+        cases = {
+            "an event that isn't one": lambda p: self.row(p, "events", [1]),
+            "a lab series that isn't one": lambda p: self.row(p, "series", [1]),
+            "a result that isn't one": lambda p: self.row(p, "results", [1]),
+            "a lab series with no name": lambda p: self.row(p, "series", {"unit": "mg/dL"}),
+            "an import's lists": lambda p: self.row(p, "imports", [1], "meta"),
+            "a medication's details": lambda p: self.row(p, "events", [1], "detail", "detail IS NOT NULL"),
+            "a medication with no title": lambda p: self.row(p, "events", {"t": med["t"], "k": "med"}, where="cost IS NULL AND detail IS NOT NULL"),
+            "a medication's day": lambda p: self.row(p, "events", {**med, "t": "20 Dec 2026"}, where="detail IS NOT NULL"),
+            "a visit's day": lambda p: self.row(p, "events", {**visit, "t": "last Tuesday"}),
+            "a relative's conditions": lambda p: self.added(p, "family_entries", {"own": True, "key": "own:1", "relation": "Father", "conditions": ["Stroke"]}),
+        }
+        for what, damage in cases.items():
+            with self.subTest(what):
+                pid = self.stored()
+                damage(pid)
+                self.assert_said(self.summary_of(pid), what)
+        cond = {"type": "Diagnosis", "status": "Active"}
+        for what, data in {"a problem that isn't one": {"problems": [7]}, "an allergy with no name": {"problems": [{"type": "Allergy", "severity": "severe"}]},
+                           "a condition with no name": {"problems": [cond]}, "an appointment that isn't one": {"upcoming": [7]},
+                           "an appointment's day": {"upcoming": [{"t": "20 Dec", "title": "Visit"}]},
+                           "a relative's conditions": {"familyHistory": [{"relation": "Mother", "key": "fh:m", "conditions": 7}]},
+                           "a relative's condition with no name": {"familyHistory": [{"relation": "Mother", "key": "fh:m", "conditions": [{"note": "x"}]}]}}.items():
+            with self.subTest(what):
+                s, text = self.summary_of(self.stored(**data))
+                self.assertIn("unread", s, what)
+                self.assertIn(self.UNREAD, text, what)
+                self.assertNotIn("none recorded", text, what)
+
+    def test_unread_only_where_it_belongs_in_the_summary(self):
+        s, _ = self.summary_of(self.stored(problems=[7]), sections=["medications"])
+        self.assertNotIn("unread", s, "an allergy isn't part of a summary of medications")
+        s, _ = self.summary_of(self.stored(costs=[{"billed": []}]))
+        self.assertNotIn("unread", s, "a cost isn't part of the summary")
+
+    def test_unread_visit_prep_is_the_persons_own_view(self):
+        pid = self.stored()
+        db = dbm.connect()
+        db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES(?, ?, 'editor')", (self.uid["lee"], pid))
+        db.close()
+        self.added(pid, "visit_prep_items", [1], position=0, private_to=self.uid["lee"])
+        s, _ = self.summary_of(pid)
+        self.assertNotIn("unread", s, "another's private item is hidden, not unread")
+        self.assert_said(self.summary_of(pid, who="lee"), "their own item")
+        pid = self.stored()
+        self.added(pid, "visit_prep_items", {"kind": 7, "text": "x"}, position=0)
+        self.assert_said(self.summary_of(pid), "a shared item of no known kind")
+
+    def test_unread_doses_and_watch_readings(self):
+        pid = self.stored()
+        key = self.summary_of(pid, sections=["medications"])[0]["medications"] and medications.med_key("Zinc 10 mg tablet")
+        self.added(pid, "med_doses", {"med": key, "status": "taken"})
+        s, _ = self.summary_of(pid)
+        self.assertNotIn("unread", s, "the medication log isn't ticked")
+        self.assert_said(self.summary_of(pid, sections=[*self.CORE, "medlog"]), "a dose with no day")
+        for content in (b"{", b'{"bp_readings": [7]}'):
+            with self.subTest(content):
+                pid = self.stored()
+                path = watch_store.side_path(pid)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "wb") as f:
+                    f.write(content)
+                s, _ = self.summary_of(pid)
+                self.assertNotIn("unread", s, "no reading is ticked")
+                got = self.summary_of(pid, sections=[*self.CORE, "home_bp"])
+                self.assert_said(got, content)
+                self.assertEqual(got[0]["measures"]["home_bp"]["empty"], self.NOT_ALL)
+
+    def test_unread_cycle_records(self):
+        pid = self.stored()
+        db = dbm.connect()
+        with dbm.transaction(db):
+            cycle_tracking._store(db, pid, {"on": True, "since": d(-100)}, self.uid["robin"])
+        path = cycle_tracking.path(db, pid)
+        db.close()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        for content in (b"{", json.dumps({"on": True, "records": [{"kind": "flow", "day": 5}]}).encode()):
+            with self.subTest(content):
+                with open(path, "wb") as f:
+                    f.write(content)
+                s, _ = self.summary_of(pid)
+                self.assertNotIn("unread", s, "cycle tracking isn't ticked")
+                got = self.summary_of(pid, sections=[*self.CORE, "cycle"])
+                self.assert_said(got, content)
+                self.assertIn(self.NOT_ALL, got[1])
+
 
 class PreviewHeadline(unittest.TestCase):
     """(#1567) The preview's headline (www/js/summary.js sumFind) with no results since the "since" day says so, as the
@@ -1372,6 +1539,29 @@ class PreviewHeadline(unittest.TestCase):
         got = page_js("(OPTS = {sections: [{id: 'trends', label: 'Trends'}]}, renderPreview(%s), (go => go(BOX))(function go(x) { return !x || typeof x !== 'object' ? [] : Array.isArray(x) ? x.flatMap(go)"
                       " : [...(x.tag === 'th' ? [x.text] : []), ...go(x.kids)]; }))" % json.dumps(s), ["ranges.js", "summary.js"], page)
         self.assertEqual(got, ["Test", "Then", "Now", "Change", "How many since", "Chart", "Now's range"])
+
+    def test_unread_records_are_said_on_the_page(self):
+        from pagejs import page_js
+        page = ("var stub = new Proxy(function () {}, {get: (t, k) => k === Symbol.toPrimitive ? () => '' : stub, apply: () => stub, set: () => true});"
+                "document = stub; var window = stub, MutationObserver = stub, ResizeObserver = stub, CFG = {units: {}}, BOX = null;"
+                "var el = (tag, attrs, ...kids) => ({tag, text: (attrs || {}).text, kids: kids.flat(Infinity).filter(Boolean)}), scrollBox = (a, t) => t, thHidden = t => el('th', {text: t}),"
+                " keepDates = t => [t], fmtD = d => d, dayTs = d => d, unitsSaid = x => x, unitAfter = (l, u) => u, sayIn = () => {}, pdfCharsSaid = () => '', labelCells = () => {}, ckSpark = () => null, ckPosStrip = () => null, ckPt = (...a) => a, zParse = d => d;"
+                "$ = q => q === '#prevBody' ? {replaceChildren: (...k) => { BOX = k; }, querySelectorAll: () => []} : stub; var present = (...a) => a.filter(Boolean);")
+        unread = {"top": "Some of the records couldn't be read, so this summary may leave something out.",
+                  "none": "Some of the records couldn't be read, so this can't be said to be all."}
+        s = {"profile": "Robin (fictional)", "prepared": "2026-10-01", "since": {"date": "2026-09-11", "label": ""}, "pages": 1, "fits": True, "for": None,
+             "sections": ["allergies", "conditions", "out_of_range", "trends", "medications", "family", "appointments", "prep", "cycle"], "charts": False,
+             "results": {"since": 0, "all": 0}, "notice": "", "notes": {}, "unread": unread, "none_out": unread["none"],
+             "allergies": {"rows": [], "nka": "", "nka_src": "", "empty": unread["none"]}, "conditions": {"current": [], "other": [], "more": 0, "unticked": 0},
+             "out_of_range": [], "trends": [], "medications": [], "family": [], "appointments": [], "prep": {"questions": [], "notes": [], "mention": []},
+             "extra": [{"id": "cycle", "label": "Cycle tracking", "rows": []}]}
+        got = page_js("(OPTS = {sections: []}, renderPreview(%s), (go => go(BOX))(function go(x) { return typeof x === 'string' ? [x] : !x || typeof x !== 'object' ? []"
+                      " : Array.isArray(x) ? x.flatMap(go) : [...(x.text ? [x.text] : []), ...go(x.kids)]; }))" % json.dumps(s), ["ranges.js", "summary.js"], page)
+        self.assertEqual(got[0], unread["top"], got[:4])
+        self.assertEqual(got.count(unread["none"]), 9, got)
+        said = " ".join(got)
+        for words in ("No ", "Nothing ", "no current", "no family"):
+            self.assertNotIn(words, said)
 
     def test_no_results_said_first(self):
         s = {"out_of_range": [], "trends": [], "medications": [], "sections": ["out_of_range", "trends", "medications"]}
