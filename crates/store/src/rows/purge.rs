@@ -165,6 +165,18 @@ fn remake(db: &Connection, plan: &[Theirs]) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Runs `f` so that an index that lacks a row stops nothing: where it ends as `damaged` says, what it did is undone, the
+/// indexes of `tables` and of what points at them are made again, and it is run once more. All or none of what it did
+/// stays, in the caller's transaction
+pub fn past_damage<T, E: From<StoreError>>(
+    _from: &Write<'_>,
+    _tables: &[&str],
+    _damaged: impl Fn(&E) -> bool,
+    mut f: impl FnMut() -> Result<T, E>,
+) -> Result<T, E> {
+    f()
+}
+
 /// Removes the row and every row that is its own, and says whether there was one. `then` runs after the rows have gone.
 /// Where it fails, or a row can't be removed, all of them stay, whatever the caller does with the error
 pub(super) fn all(

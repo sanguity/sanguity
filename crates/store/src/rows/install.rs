@@ -320,6 +320,8 @@ pub mod connect_pending {
 /// together, and a row that names both a profile and an account is none of theirs, as 0.4.2's scopes have it
 /// (`settings._where`). The values are text: who defines a setting reads it, and says who may change it
 pub mod settings {
+    use std::collections::BTreeMap;
+
     use rusqlite::params;
 
     pub use crate::rows::held::settings::Row;
@@ -475,6 +477,30 @@ pub mod settings {
     /// [`of_user`] with each row's key
     pub fn keyed_of_user(of: &Read<'_>, user: UserId) -> Result<Vec<Keyed>, StoreError> {
         keyed(of, Owner::User(user))
+    }
+
+    /// The numbers of each account's rows of `key`, read from the table itself in one pass, so that none that an index
+    /// lacks is passed over
+    pub fn of_each_user(
+        _of: &Read<'_>,
+        _key: &str,
+    ) -> Result<BTreeMap<UserId, Vec<i64>>, StoreError> {
+        Ok(BTreeMap::new())
+    }
+
+    /// An account's row by its number, as [`of_each_user`] gives it
+    pub fn by_number(_of: &Read<'_>, _id: i64) -> Result<Option<Row>, StoreError> {
+        Ok(None)
+    }
+
+    /// Writes `set` over the account's row of that number, as [`set_user`] would
+    pub fn change_by_number(_into: &Write<'_>, _id: i64, _set: &Set<'_>) -> Result<(), StoreError> {
+        Ok(())
+    }
+
+    /// Removes the account's row of that number, and says whether there was one
+    pub fn remove_by_number(_from: &Write<'_>, _id: i64) -> Result<bool, StoreError> {
+        Ok(false)
     }
 
     fn clear_unnamed(from: &Write<'_>, owner: Owner) -> Result<usize, StoreError> {

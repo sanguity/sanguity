@@ -207,6 +207,7 @@ impl House {
             ears,
             outside: Vec::new(),
             receiver: None,
+            receiver_own: None,
             summary: None,
         }));
         let app = App {

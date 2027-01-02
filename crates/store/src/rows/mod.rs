@@ -35,6 +35,7 @@ pub mod notices;
 pub mod people;
 pub mod provider;
 mod purge;
+pub use purge::past_damage;
 pub mod records;
 pub mod runs;
 pub mod sharing;
@@ -42,7 +43,7 @@ pub mod versions;
 pub mod whole;
 
 /// An account's number, so that it is never taken for a profile's
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct UserId(pub i64);
 
 /// A profile's number

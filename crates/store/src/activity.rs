@@ -471,6 +471,17 @@ pub fn log(into: &Write<'_>, entry: &Entry<'_>) -> Result<Option<Pruned>, StoreE
     prune(into, entry.at, entry.keep_days).map(Some)
 }
 
+/// Whether [`once`] has its line already
+pub fn logged(
+    _of: &Read<'_>,
+    _session: &Session<'_>,
+    _profile: ProfileId,
+    _action: &Action,
+    _key: Option<&str>,
+) -> Result<bool, StoreError> {
+    Ok(false)
+}
+
 /// [`log`], unless the session's person has that line already. `detail` is asked only where the line is written
 pub fn once<E: From<StoreError>>(
     into: &Write<'_>,

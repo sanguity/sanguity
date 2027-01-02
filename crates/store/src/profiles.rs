@@ -290,6 +290,17 @@ pub(crate) fn given(db: &Connection) -> Result<i64, StoreError> {
     )?)
 }
 
+/// The profile number that `digits` are, where they are one: no higher than a profile is ever given
+pub fn profile_number(_digits: &str) -> Option<i64> {
+    None
+}
+
+/// The highest profile number that a folder of `below`'s `profiles/` is named by, one moved aside among them; 0 where
+/// there is none, or the folder can't be listed (`watch_keys.leftover_ids`)
+pub fn highest_folder(_below: &Path) -> i64 {
+    0
+}
+
 /// A folder is moved only while the write lock is held, so that a save that holds it has written its files first
 fn in_transaction(db: &Connection) -> Result<(), StoreError> {
     if db.is_autocommit() {

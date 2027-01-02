@@ -17,6 +17,16 @@ pub fn document(
     later()
 }
 
+/// The records are seen up to the import `upto`
+pub fn latest(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _upto: i64,
+) -> Result<Done<()>, ActionError> {
+    later()
+}
+
 /// What's new is read up to the import `upto`
 pub fn news(_d: &Desk, _c: &Call<'_>, _p: ProfileId, _upto: i64) -> Result<Done<()>, ActionError> {
     later()

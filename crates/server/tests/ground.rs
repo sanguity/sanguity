@@ -151,6 +151,7 @@ fn app(test: &str) -> Made<App> {
         ears: hears,
         outside: Vec::new(),
         receiver: None,
+        receiver_own: None,
         summary: None,
     }));
     let _rules: Arc<dyn Policy> = Arc::new(Rules {

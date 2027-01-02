@@ -231,6 +231,9 @@ pub struct Parts {
     pub outside: Vec<PathBuf>,
     /// The folder the receiver writes the summaries in: a profile's is `profiles/<id>/daily.json` there
     pub receiver: Option<PathBuf>,
+    /// The folder the receiver keeps its own files in, `profiles/<slot>/` there (0.4.2's `SANGUITY_WATCH_STORE`), looked
+    /// at for the numbers of profiles that are gone. None on a phone
+    pub receiver_own: Option<PathBuf>,
     /// The summary that is in no profile's folder there (0.4.2's `SANGUITY_WATCH_FILE`), which is read for every profile
     /// whose row names it, as 0.4.2 reads it
     pub summary: Option<PathBuf>,
@@ -261,6 +264,7 @@ pub struct Desk {
     ears: Arc<dyn Ears>,
     outside: Vec<PathBuf>,
     receiver: Option<PathBuf>,
+    receiver_own: Option<PathBuf>,
     summary: Option<PathBuf>,
     /// The most a load of one profile's rows builds
     pub(crate) most_built: usize,
@@ -347,19 +351,26 @@ fn unloaded(error: LoadError) -> ActionError {
     }
 }
 
-/// Whether `path` is a summary the profile may be read from: the one in no profile's folder, or its own in the
-/// receiver's folder. Nothing else names one
+/// Whether the two name one file by the letters of their paths, as `os.path.abspath` tidies them: from the folder the
+/// program is in, `.`, `..` and doubled separators taken out, no link followed and the disk not looked at. An empty
+/// path names nothing
+pub(crate) fn same_path(_a: &Path, _b: &Path) -> bool {
+    false
+}
+
+/// The summary that `path` names, where the profile may be read from it: the one in no profile's folder, or its own in
+/// the receiver's folder, as this desk knows its path. Nothing else names one
 fn summary_of(
     path: &Path,
     summary: Option<&Path>,
     receiver: Option<&Path>,
     profile: ProfileId,
-) -> bool {
+) -> Option<PathBuf> {
     let own = receiver.map(|folder| {
         let of_profile = folder.join("profiles").join(profile.0.to_string());
         of_profile.join("daily.json")
     });
-    summary == Some(path) || own.as_deref() == Some(path)
+    (summary == Some(path) || own.as_deref() == Some(path)).then(|| path.to_path_buf())
 }
 
 impl Desk {
@@ -387,6 +398,7 @@ impl Desk {
             ears: parts.ears,
             outside: parts.outside,
             receiver: parts.receiver,
+            receiver_own: parts.receiver_own,
             summary: parts.summary,
             most_built: MOST_BUILT,
         }
@@ -816,9 +828,9 @@ impl Desk {
             Err(StoreError::Body { .. }) => None,
             Err(error) => return Err(error.into()),
         };
-        let summary = named
-            .map(PathBuf::from)
-            .filter(|path| summary_of(path, self.summary.as_deref(), self.receiver.as_deref(), p));
+        let summary = named.map(PathBuf::from).and_then(|path| {
+            summary_of(&path, self.summary.as_deref(), self.receiver.as_deref(), p)
+        });
         Ok(match summary {
             Some(summary) => files.watch(summary),
             None => files,

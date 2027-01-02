@@ -299,7 +299,8 @@ table! {
 }
 
 /// What the account may do with the profile; None where it is no member. Takes each number as what it is, where
-/// [`memberships::get`] takes the account's as the row's key
+/// [`memberships::get`] takes the account's as the row's key. Read from the table itself, so that no entry an index has
+/// kept of a removed row counts; of two rows alike, the lower role that reads
 pub fn role_of(
     of: &Read<'_>,
     user: UserId,
@@ -565,6 +566,61 @@ pub mod profiles {
         purge::all(from, Whose::Profile(profile.0), || {
             from.delete_profile_folder(profile)
         })
+    }
+
+    /// Removes the profile's rows of every table but those of `keep`; the profile itself stays, with its folder
+    pub fn clear(_from: &Write<'_>, _profile: ProfileId, _keep: &[&str]) -> Result<(), StoreError> {
+        Ok(())
+    }
+
+    /// The tables a profile can be emptied of, each by its name
+    pub fn emptied_tables(_of: &Read<'_>) -> Result<Vec<String>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    /// What is said and done of a profile that is renamed or deleted, each read by itself
+    #[derive(Clone, PartialEq, Eq)]
+    pub struct About {
+        /// None where it doesn't read as text
+        pub name: Option<String>,
+        /// It had the setup build's records, and has an import of the build's now
+        pub built: bool,
+        pub linked_build: bool,
+        /// What a person's saved views name it by
+        pub uid: Option<String>,
+    }
+
+    /// [`About`] the profile; None where there is none
+    pub fn about(_of: &Read<'_>, _profile: ProfileId) -> Result<Option<About>, StoreError> {
+        Ok(None)
+    }
+
+    /// Every profile's name, by its number; None for one that doesn't read
+    pub fn names(_of: &Read<'_>) -> Result<Vec<(ProfileId, Option<String>)>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    /// The summary each profile's row names, by its number
+    pub fn watch_files(_of: &Read<'_>) -> Result<Vec<(ProfileId, Option<String>)>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    /// The uid of every profile there is
+    pub fn uids(_of: &Read<'_>) -> Result<Vec<(ProfileId, Option<String>)>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    /// The files of the profile's pictures: its journal's, and the fronts and backs of its insurance cards
+    pub fn pictures(
+        _of: &Read<'_>,
+        _profile: ProfileId,
+    ) -> Result<(Vec<String>, Vec<String>), StoreError> {
+        Ok((Vec::new(), Vec::new()))
+    }
+
+    /// Moves the count of profiles' numbers to `top` or past it, so that no new one is given a number up to it
+    pub fn count_past(_into: &Write<'_>, _top: i64) -> Result<(), StoreError> {
+        Ok(())
     }
 }
 

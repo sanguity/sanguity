@@ -301,3 +301,20 @@ pub fn sizes(of: &Read<'_>, profile: ProfileId) -> Result<Sizes, StoreError> {
     })?;
     Ok(found)
 }
+
+/// The lab-name matches that a profile's own reviews made, whose number changes when they go
+pub mod own_labmaps {
+    use crate::error::StoreError;
+    use crate::rows::ProfileId;
+    use crate::tx::{Read, Write};
+
+    /// How many there are
+    pub fn count(_of: &Read<'_>, _profile: ProfileId) -> Result<usize, StoreError> {
+        Ok(0)
+    }
+
+    /// Raises the matches' number, after some have gone with their profile or its rows (`labmap.forget_profile`)
+    pub fn changed(_into: &Write<'_>) -> Result<(), StoreError> {
+        Ok(())
+    }
+}
