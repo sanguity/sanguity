@@ -94,6 +94,58 @@ fn the_wait_is_10_and_30() {
 }
 
 #[test]
+fn a_spoilt_write_saves_nothing() -> Done {
+    let (_, store) = new_store("tx_spoilt", Options::server(AT, Version::FIRST))?;
+    let ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let told = std::sync::Arc::clone(&ran);
+    let saved = store.write(
+        |_| Ok::<_, StoreError>(()),
+        |write| {
+            write.meta_set("changed", Some("1"))?;
+            write.after_commit(move || told.store(true, std::sync::atomic::Ordering::SeqCst));
+            write.spoil();
+            Ok(())
+        },
+    );
+    assert!(matches!(saved, Err(StoreError::Sql { .. })));
+    assert_eq!(get(&store, "changed")?, None);
+    assert!(!ran.load(std::sync::atomic::Ordering::SeqCst));
+    // the next write is as any other
+    assert!(set(&store, "changed", "2")?);
+    Ok(())
+}
+
+#[test]
+fn a_profile_s_file_is_one_in_its_folder() -> Done {
+    let (data, store) = new_store("tx_profile_file", Options::server(AT, Version::FIRST))?;
+    let folder = store.folder();
+    let own = folder.profile(1).join("uploads/1");
+    fs::create_dir_all(&own)?;
+    fs::create_dir_all(folder.profile(2))?;
+    fs::write(own.join("a"), "made up")?;
+    fs::write(folder.profile(2).join("b"), "made up")?;
+    fs::write(data.join("c"), "made up")?;
+    std::os::unix::fs::symlink(data.join("c"), own.join("out"))?;
+    std::os::unix::fs::symlink(own.join("a"), own.join("in"))?;
+    let real = fs::canonicalize(own.join("a"))?;
+    for name in ["a", "in", "../1/a"] {
+        let file = folder.file(1, &own.join(name)).ok_or("the file")?;
+        assert_eq!((file.profile(), file.path()), (1, real.as_path()), "{name}");
+    }
+    let others = folder.profile(2).join("b");
+    for path in [
+        own.join("out"),
+        own.join("none"),
+        own.clone(),
+        others,
+        own.join("../../../c"),
+    ] {
+        assert!(folder.file(1, &path).is_none(), "{path:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn may_is_asked_under_the_lock() -> Done {
     let (data, store) = new_store("tx_may", Options::server(AT, Version::FIRST))?;
     set(&store, "access", "yes")?;

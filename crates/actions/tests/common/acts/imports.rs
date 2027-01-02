@@ -6,11 +6,13 @@ use std::sync::Arc;
 
 use actions::desk::{Space, UploadLimits};
 use actions::done::UploadId;
-use actions::{ActionError, uploads};
+use actions::imports::rename;
+use actions::{ActionError, By, Call, uploads};
 use pycompat::json::{Int, Value};
 use records::Edition;
 use store::error::StoreError;
 use store::rows::install::uploads as rows;
+use store::rows::people::profiles;
 
 use crate::common::helper::{MOST_ENTRIES, Unzipping};
 use crate::common::replay::{Answer, Area, At, Does, Reply};
@@ -32,7 +34,6 @@ const NOT_YET: &[(&str, &str)] = &[
     ),
     // saved imports
     ("GET imports", "the history of imports"),
-    ("PUT imports/{}/name", "the history of imports"),
     ("POST imports/{}/undo", "undo"),
     // other areas' actions
     ("POST documents/add", "documents"),
@@ -275,7 +276,71 @@ fn fault(at: &mut At<'_>) -> Result<Reply, ActionError> {
     Ok(Reply::json(200, Value::Null))
 }
 
+fn text(s: &str) -> Value {
+    Value::Str(s.to_owned())
+}
+
+/// `PUT imports/{}/name`, as the route answers it
+fn name(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let import = at.parts.first().and_then(|part| part.parse().ok());
+    let import: i64 = import.ok_or(ActionError::Unreadable)?;
+    let sent = match at.body() {
+        Value::Object(body) => body.get("name").cloned().unwrap_or(Value::Null),
+        _ => Value::Null,
+    };
+    let sent = match sent {
+        Value::Null => String::new(),
+        Value::Str(name) => name,
+        // the route takes a text alone, before the action is asked
+        _ => {
+            let detail = object([
+                ("type", text("string_type")),
+                ("loc", Value::Array(vec![text("body"), text("name")])),
+                ("msg", text("Input should be a valid string")),
+            ]);
+            let answer = object([("detail", Value::Array(vec![detail]))]);
+            return Ok(Reply::json(422, answer));
+        }
+    };
+    // ALLOWED DIFFERENCE, to be taken out with this block: 0.4.2 names a session only on a line written once per session,
+    // and the actions' log names the caller's on every line, so the call here has none
+    let by = match at.call.by {
+        By::Person { user, name, ip, .. } => By::Person {
+            user,
+            name,
+            session: None,
+            ip,
+        },
+        other => other,
+    };
+    let call = Call {
+        by,
+        still: at.call.still,
+        now: at.call.now,
+        zone: at.call.zone,
+    };
+    let done = rename(at.desk, &call, at.profile, import, &sent)?;
+    let answer = object([
+        ("id", Value::Int(Int::Small(import))),
+        ("label", text(&done.value.label)),
+        ("name", done.value.name.as_deref().map_or(Value::Null, text)),
+    ]);
+    let profile = at.profile;
+    let created = at
+        .desk
+        .store()
+        .read(|r| Ok::<_, ActionError>(profiles::get(r, profile)?.map(|row| row.created)))?;
+    let rev = done.rev.zip(created);
+    let mut reply = Reply::json(200, answer);
+    reply.headers = vec![(
+        "x-records-rev",
+        rev.map(|(rev, created)| format!("{}.{created}", rev.0)),
+    )];
+    Ok(reply)
+}
+
 const DOES: &[(&str, Does)] = &[
+    ("PUT imports/{}/name", name),
     ("GET /api/uploads/limits", limits),
     ("POST uploads", create),
     ("GET uploads/{}", info),

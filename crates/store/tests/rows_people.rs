@@ -312,6 +312,25 @@ fn a_role_is_the_named_accounts_on_the_named_profile() -> Done {
 }
 
 #[test]
+fn an_insert_gives_back_the_key_the_row_has() -> Done {
+    let (_, store, _db) = new_store("given_keys")?;
+    write(&store, |w| {
+        // a key the database counts, and one given
+        let first = users::insert(w, &new_user("first", None))?;
+        let second = users::insert(w, &new_user("second", None))?;
+        assert_eq!(second.0, first.0 + 1);
+        // a key that is one of two the row is found by, and no number the database counts
+        let new = memberships::New {
+            user_id: second.0,
+            role: Role::Viewer,
+        };
+        assert_eq!(memberships::insert(w, ProfileId(1), &new)?, second.0);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+#[test]
 fn a_role_that_is_none_of_the_three_is_not_read() -> Done {
     let (_, store, db) = new_store("role")?;
     write(&store, |w| {

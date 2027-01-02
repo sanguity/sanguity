@@ -12,9 +12,11 @@ use store::error::StoreError;
 use store::gate::enter;
 use store::open::{Options, Store};
 use store::rows::ProfileId;
+use store::rows::install::sync_changes;
 use store::rows::records::{
     csv_maps, document_text, documents, edits, edits_of_target, events, imports, labmap_changes,
-    labmaps, latest_seen, look_marks, results, same_results, series, sync_removed, unit_choices,
+    labmaps, latest_seen, look_marks, results, same_results, series, sizes, sync_removed,
+    unit_choices,
 };
 use store::rows::{declared, sealed_columns};
 use store::schema::Version;
@@ -1408,5 +1410,53 @@ fn a_body_that_could_not_be_read_back_saves_nothing() -> Done {
     });
     assert_eq!(made, wrong("events", "body"));
     assert_eq!(whole(&db)?, before);
+    Ok(())
+}
+
+#[test]
+fn what_records_come_from_is_counted() -> Done {
+    let (_, store, db) = new_store("sizes")?;
+    one_of_each(&store)?;
+    // what an import keeps of a record it changed, the longest text here
+    let long = kept(&format!(r#"{{"k":"{}"}}"#, "x".repeat(4000)))?;
+    write(&store, |w| {
+        let new = sync_changes::New {
+            id: None,
+            import_id: 1,
+            event_id: Some(1),
+            meta_import: None,
+            previous: &long,
+        };
+        sync_changes::insert(w, ProfileId(1), &new)?;
+        Ok(())
+    })?;
+    let length = |sql: &str| -> Made<(u64, u64, u64)> {
+        let mut all = db.prepare(sql)?;
+        let lengths = all
+            .query_map([], |row| row.get::<_, Option<i64>>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        let lengths = lengths.into_iter().flatten().map(u64::try_from);
+        let lengths = lengths.collect::<Result<Vec<_>, _>>()?;
+        let past = lengths.iter().map(|n| n.saturating_sub(64)).sum();
+        let longest = lengths.iter().copied().max().unwrap_or(0);
+        Ok((lengths.iter().sum(), past, longest))
+    };
+    let (bytes, text, longest) = length(
+        "SELECT length(body) FROM events WHERE profile_id = 1
+         UNION ALL SELECT length(detail) FROM events WHERE profile_id = 1
+         UNION ALL SELECT length(cost) FROM events WHERE profile_id = 1
+         UNION ALL SELECT length(body) FROM series WHERE profile_id = 1
+         UNION ALL SELECT length(body) FROM results WHERE profile_id = 1
+         UNION ALL SELECT length(meta) FROM imports WHERE profile_id = 1
+         UNION ALL SELECT length(value) FROM edits WHERE profile_id = 1
+         UNION ALL SELECT length(previous) FROM sync_changes",
+    )?;
+    let found = read(&store, |r| sizes(r, ProfileId(1)))?;
+    assert_eq!((found.corrections, found.events, found.results), (1, 1, 1));
+    assert_eq!((found.bytes, found.text), (bytes, text));
+    assert_eq!(found.longest, longest);
+    assert!(bytes > text && text > 0 && longest > 4000);
+    let none = read(&store, |r| sizes(r, ProfileId(2)))?;
+    assert_eq!(none, Default::default());
     Ok(())
 }
