@@ -16,15 +16,17 @@ use records::review::labs::Match;
 use store::activity::Action;
 use store::rows::ProfileId;
 use store::rows::labs::{self, Hashed};
+use store::rows::people::{Role, profiles};
 use store::rows::records::{labmap_changes, labmaps};
 use store::sealed::KeptSpaced;
 use store::tx::{Read, Write};
 
 use super::{act, int, object, opened_text, text, who, wrong};
 use crate::call::Call;
-use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind, Said, later};
-use crate::gate;
+use crate::desk::{Desk, tell};
+use crate::done::{ActionError, Done, Kind, Rev, Said};
+use crate::ears::Heard;
+use crate::gate::{self, Need};
 
 /// The characters of a target's name, at most
 const NAME_MAX: usize = 120;
@@ -37,6 +39,7 @@ const REV: &str = "labmaps_rev";
 const REMOVED: &str = "removed account";
 
 const GONE: &str = "No such lab name match: it was removed meanwhile.";
+const NONE: &str = "No such lab name match.";
 const UNDONE: &str = "Nothing to undo: it was undone already.";
 const CHANGED: &str = "Not undone: this match was changed since. Look at it again.";
 
@@ -167,6 +170,40 @@ impl Held {
         out.insert("checked", number(row.checked));
         out.insert("profile_id", number(row.profile_id));
         out
+    }
+
+    /// As an admin's page has it
+    fn shown(&self, d: &Desk, c: &Call<'_>) -> Object {
+        let row = &self.row;
+        let names = &d.ctx(c).shelf.labs;
+        let (name, unit, loinc) = (self.said("name"), self.said("unit"), self.said("loinc"));
+        let target = self.target.as_deref();
+        let check = row.checked.is_none() && !map::fits(&name, &loinc, target, &unit, names);
+        let number = |n: Option<i64>| n.map_or(Value::Null, int);
+        let mut out = Object::new();
+        out.insert("id", int(row.id));
+        out.insert("importer", text(&row.importer));
+        out.insert("name", self.name());
+        out.insert("unit", Value::Str(unit));
+        out.insert("loinc", Value::Str(loinc));
+        out.insert("target", target.map_or(Value::Null, text));
+        out.insert("check", Value::Bool(check));
+        out.insert("one_profile", Value::Bool(row.profile_id.is_some()));
+        out.insert("created", int(row.created));
+        out.insert("created_by", text(&row.created_name));
+        out.insert("changed", number(row.changed));
+        out.insert(
+            "changed_by",
+            row.changed_name.as_deref().map_or(Value::Null, text),
+        );
+        out
+    }
+
+    /// The name as it is held
+    fn name(&self) -> Value {
+        let source = object(&self.source);
+        let name = source.and_then(|source| source.get("name"));
+        name.cloned().unwrap_or(Value::Null)
     }
 }
 
@@ -773,37 +810,147 @@ pub fn undo(d: &Desk, c: &Call<'_>, p: ProfileId, change: i64) -> Result<Done<()
 
 // ---------------------------------------------------------------- for every profile
 
+/// One act of an admin's on a match for every profile, made from `from`'s page where one is given: a profile the admin
+/// sees. What is kept of every profile's records goes with it
+fn act_every<T>(
+    d: &Desk,
+    c: &Call<'_>,
+    from: Option<ProfileId>,
+    f: impl FnOnce(&Write<'_>) -> Result<T, ActionError>,
+) -> Result<Done<T>, ActionError> {
+    let may = |r: &Read<'_>| {
+        gate::allowed(d, c, r, Need::Admin)?;
+        match from {
+            Some(p) => gate::allowed(d, c, r, Need::Role(p, Role::Viewer)),
+            None => Ok(()),
+        }
+    };
+    d.store().read(may)?;
+    let done = gate::act(d, c, Need::Admin, |w| {
+        may(w)?;
+        f(w)
+    })?;
+    if done.changed {
+        d.forget_all();
+    }
+    Ok(done)
+}
+
+/// Keeps an admin's change with those of the profile it was made from
+fn record_every(
+    w: &Write<'_>,
+    c: &Call<'_>,
+    from: Option<ProfileId>,
+    before: &Held,
+) -> Result<Option<i64>, ActionError> {
+    let Some(p) = from else { return Ok(None) };
+    let before = vec![Value::Object(before.snapshot(false))];
+    let after = after(w, None, &before)?;
+    let value = [
+        ("series", Value::Object(Object::new())),
+        ("before", Value::Array(before)),
+        ("after", Value::Array(after)),
+        ("every", Value::Bool(true)),
+    ];
+    let made = (c.seconds(), who(c).0);
+    keep(w, made, p, value.into_iter().collect(), 0).map(Some)
+}
+
+fn line(held: &Held, more: [(&'static str, Option<&str>); 2]) -> Object {
+    let mut detail = Object::new();
+    detail.insert("name", held.name());
+    detail.insert("importer", text(&held.row.importer));
+    for (key, target) in more {
+        if !key.is_empty() {
+            detail.insert(key, target.map_or(Value::Null, text));
+        }
+    }
+    detail
+}
+
 /// A match for every profile goes to another test, is kept as a test of its own, or is kept as it is. It applies to
 /// later imports
 pub fn change_every(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _from: Option<ProfileId>,
-    _id: i64,
-    _target: Option<&str>,
-    _kept: bool,
+    d: &Desk,
+    c: &Call<'_>,
+    from: Option<ProfileId>,
+    id: i64,
+    target: Option<&str>,
+    kept: bool,
 ) -> Result<Done<Every>, ActionError> {
-    later()
+    act_every(d, c, from, |w| {
+        let held = Held::get(w, None, id)?.ok_or_else(|| Said::new(Kind::Gone, NONE))?;
+        if kept {
+            still(&held, target)?;
+        }
+        let (now, to) = (c.seconds(), clean(target));
+        let (user, name) = who(c);
+        let changes = [
+            labmaps::Change::Target(to.as_ref()),
+            labmaps::Change::ChangedBy(user),
+            labmaps::Change::ChangedName(Some(name.unwrap_or(REMOVED))),
+            labmaps::Change::Changed(Some(now)),
+            labmaps::Change::Checked(Some(now)),
+        ];
+        labmaps::update(w, None, id, &changes)?;
+        counted(w)?;
+        let after = Held::get(w, None, id)?.ok_or(ActionError::Unreadable)?;
+        let went = [
+            ("from", held.target.as_deref()),
+            ("to", after.target.as_deref()),
+        ];
+        let mut detail = line(&held, went);
+        if kept {
+            detail.insert("kept", Value::Bool(true));
+        }
+        let detail = Value::Object(detail);
+        gate::log(d, w, c, None, Action::LabmapChange, &detail)?;
+        Ok(Every {
+            shown: after.shown(d, c),
+            change: record_every(w, c, from, &held)?,
+        })
+    })
 }
 
 /// Forgets a match for every profile. Gives the change, for its undo, where it was made from a profile's page
 pub fn remove_every(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _from: Option<ProfileId>,
-    _id: i64,
+    d: &Desk,
+    c: &Call<'_>,
+    from: Option<ProfileId>,
+    id: i64,
 ) -> Result<Done<Option<i64>>, ActionError> {
-    later()
+    act_every(d, c, from, |w| {
+        let held = Held::get(w, None, id)?.ok_or_else(|| Said::new(Kind::Gone, NONE))?;
+        labmaps::delete(w, None, id)?;
+        counted(w)?;
+        let detail = line(&held, [("target", held.target.as_deref()), ("", None)]);
+        let detail = Value::Object(detail);
+        gate::log(d, w, c, None, Action::LabmapRemove, &detail)?;
+        record_every(w, c, from, &held)
+    })
 }
 
 /// Undoes an admin's change of a match for every profile, made from `p`'s page
 pub fn undo_every(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _change: i64,
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    change: i64,
 ) -> Result<Done<()>, ActionError> {
-    later()
+    act_every(d, c, Some(p), |w| {
+        let before = undo_in(w, p, change, true)?;
+        let was = before.first().ok_or(ActionError::Unreadable)?;
+        let Some(held) = Held::find(w, None, said(was, "lookup").unwrap_or_default())? else {
+            return Err(ActionError::Unreadable);
+        };
+        let detail = line(&held, [("target", held.target.as_deref()), ("", None)]);
+        let detail = Value::Object(detail);
+        gate::log(d, w, c, None, Action::LabmapUndo, &detail)?;
+        if let Some(rev) = profiles::records_rev(w, p)? {
+            tell(d, w, Heard::RecordsChanged(p, Rev(rev)));
+        }
+        Ok(())
+    })
 }
 
 // ---------------------------------------------------------------- an import's
@@ -812,28 +959,96 @@ pub fn undo_every(
 /// write that saves its import. One remembered meanwhile wins, but for one still to check where the review replaces
 /// it. Says how many were kept
 pub fn remember(
-    _w: &Write<'_>,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _matches: &[Match],
-    _import: i64,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    matches: &[Match],
+    import: i64,
 ) -> Result<usize, ActionError> {
-    later()
+    let now = c.seconds();
+    let (user, name) = who(c);
+    let name = name.unwrap_or(REMOVED);
+    let mut kept = 0;
+    for new in matches {
+        let source = source_of(&[
+            new.importer.clone(),
+            new.name.clone(),
+            new.unit.clone(),
+            new.loinc.clone(),
+        ]);
+        let found = labs::find(w, Hashed::Labmaps, Some(p), &new.lookup)?;
+        let Some(id) = found else {
+            let new = labmaps::New {
+                id: None,
+                lookup: &new.lookup,
+                importer: &new.importer,
+                source: &source,
+                target: new.target.as_ref(),
+                created_by: user,
+                created_name: name,
+                created: now,
+                changed_by: None,
+                changed_name: None,
+                changed: None,
+                import_id: Some(import),
+                used: None,
+                checked: Some(now),
+            };
+            labmaps::insert(w, Some(p), &new)?;
+            kept += 1;
+            continue;
+        };
+        labs::pass_number(w, Hashed::Labmaps)?;
+        let held = labmaps::get(w, Some(p), id)?;
+        if !new.replaces_unchecked || held.is_none_or(|held| held.checked.is_some()) {
+            continue;
+        }
+        let changes = [
+            labmaps::Change::Source(&source),
+            labmaps::Change::Target(new.target.as_ref()),
+            labmaps::Change::CreatedBy(user),
+            labmaps::Change::CreatedName(name),
+            labmaps::Change::Created(now),
+            labmaps::Change::ImportId(Some(import)),
+            labmaps::Change::Used(None),
+            labmaps::Change::Checked(Some(now)),
+        ];
+        labmaps::update(w, Some(p), id, &changes)?;
+        kept += 1;
+    }
+    if kept > 0 {
+        counted(w)?;
+    }
+    Ok(kept)
 }
 
 /// Marks remembered matches, the profile's own or for every profile, as used by another import: the undo of the one that
 /// made them leaves them
-pub fn used(_w: &Write<'_>, _c: &Call<'_>, _p: ProfileId, _ids: &[i64]) -> Result<(), ActionError> {
-    later()
+pub fn used(w: &Write<'_>, c: &Call<'_>, p: ProfileId, ids: &[i64]) -> Result<(), ActionError> {
+    for &id in ids {
+        let now = [labmaps::Change::Used(Some(c.seconds()))];
+        if !labmaps::update(w, Some(p), id, &now)? {
+            labmaps::update(w, None, id, &now)?;
+        }
+    }
+    Ok(())
 }
 
 /// In the undo of an import: forgets the matches its review made that no other import has used and nobody has changed.
 /// Says how many
-pub fn forget(_w: &Write<'_>, _p: ProfileId, _import: i64) -> Result<usize, ActionError> {
-    later()
+pub fn forget(w: &Write<'_>, p: ProfileId, import: i64) -> Result<usize, ActionError> {
+    let gone = labs::forget_made_by(w, Hashed::Labmaps, p, import)?;
+    if gone > 0 {
+        counted(w)?;
+    }
+    Ok(gone)
 }
 
 /// In the deletion of a profile, before its rows go: forgets its own matches, and no other's. Says how many
-pub fn forget_profile(_w: &Write<'_>, _p: ProfileId) -> Result<usize, ActionError> {
-    later()
+pub fn forget_profile(w: &Write<'_>, p: ProfileId) -> Result<usize, ActionError> {
+    let gone = labs::forget_labmaps_of(w, p)?;
+    if gone > 0 {
+        counted(w)?;
+    }
+    Ok(gone)
 }
