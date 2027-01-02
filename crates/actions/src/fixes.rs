@@ -108,6 +108,17 @@ fn log(
     gate::log(d, w, c, Some(p), Action::Edit, &Value::Object(detail))
 }
 
+/// Whether a correction is of a medication's record, by what it says its record was; None where it doesn't say
+fn was_a_med(value: &Object) -> Option<bool> {
+    let Some(Value::Object(was)) = value.get("was") else {
+        return None;
+    };
+    match was.get("k")? {
+        Value::Str(k) => Some(is_med(k)),
+        _ => None,
+    }
+}
+
 fn is_med(kind: &str) -> bool {
     matches!(kind, "med" | "rx")
 }
