@@ -153,8 +153,12 @@ impl fmt::Debug for ProfileFile {
 
 impl Folder {
     /// The file at `path`, where it is one in the profile's folder once every link is followed
-    pub fn file(&self, _profile: i64, _path: &Path) -> Option<ProfileFile> {
-        None
+    pub fn file(&self, profile: i64, path: &Path) -> Option<ProfileFile> {
+        // what can't be followed to its end is no file of the profile's
+        let folder = fs::canonicalize(self.profile(profile)).ok()?; // weakened: as said
+        let path = fs::canonicalize(path).ok()?; // weakened: as said
+        let within = path.starts_with(folder) && path.is_file();
+        within.then_some(ProfileFile { profile, path })
     }
 }
 

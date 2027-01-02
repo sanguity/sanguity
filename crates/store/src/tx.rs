@@ -1,6 +1,6 @@
 //! Reading and writing: each in one transaction, on a connection of its own
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::ops::Deref;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -132,6 +132,10 @@ struct Later {
     hooks: RefCell<Vec<Box<dyn FnOnce() + Send>>>,
     /// The profiles whose folders are to go, each with its folder moved aside, which a copy's write has none of
     asides: RefCell<Vec<(i64, Option<Aside>)>>,
+    /// Nothing of the write is to be saved
+    spoilt: Cell<bool>,
+    /// The steps still owed, each by its name
+    owed: RefCell<Vec<&'static str>>,
 }
 
 /// A write transaction. Dropped before it is committed, as on an error or a panic, the folders it moved are put back
@@ -180,6 +184,15 @@ impl<T> fmt::Debug for Saved<T> {
 }
 
 impl Later {
+    /// Refuses a write that is not to be saved: one made so, or one still owed a step
+    fn fit_to_save(&self) -> Result<(), StoreError> {
+        if self.spoilt.get() || !self.owed.borrow().is_empty() {
+            let code = ffi::SQLITE_ABORT;
+            return Err(StoreError::Sql { code });
+        }
+        Ok(())
+    }
+
     /// Runs what waited for the write to be saved
     fn saved<T>(&self, value: T, changed: bool) -> Saved<T> {
         let mut hook_failed = false;
@@ -222,6 +235,7 @@ fn transaction<T, E: From<StoreError>>(
     let value = f(&write)?;
     write.moved_folders_have_no_row()?;
     still()?;
+    later.fit_to_save()?;
     db.execute_batch("COMMIT").map_err(StoreError::from)?;
     // saved: each folder goes while this thread still has the writer
     for aside in later
@@ -258,6 +272,7 @@ pub(crate) fn thrown_away<T, E: From<StoreError>>(
     // a transaction SQLite has ended by itself tried nothing
     write.db()?;
     write.moved_folders_have_no_row()?;
+    later.fit_to_save()?;
     Ok(value)
 }
 
@@ -390,14 +405,23 @@ impl<'a> Write<'a> {
     }
 
     /// Makes this write one that is not saved, whatever is returned from it: for a step of an act that failed part way
-    pub fn spoil(&self) {}
+    pub fn spoil(&self) {
+        self.later.spoilt.set(true);
+    }
 
     /// Says that something is still owed of this write, named by `what`: until it is [`Write::paid`] the write is not
     /// saved, whatever is returned from it. For an act of several steps whose last may not be left out
-    pub fn owe(&self, _what: &'static str) {}
+    pub fn owe(&self, what: &'static str) {
+        self.later.owed.borrow_mut().push(what);
+    }
 
     /// What was owed under `what` is done, once for each time it was owed
-    pub fn paid(&self, _what: &'static str) {}
+    pub fn paid(&self, what: &'static str) {
+        let mut owed = self.later.owed.borrow_mut();
+        if let Some(at) = owed.iter().position(|&one| one == what) {
+            owed.swap_remove(at);
+        }
+    }
 
     /// `f` runs once what is being written is saved, and never otherwise. It may write. Where it panics the others
     /// still run, and [`Saved::hook_failed`] says so

@@ -228,8 +228,7 @@ pub(crate) trait Stored: Cell + Sized {
     /// Whether NULL is one of the type's values
     #[cfg(test)]
     const NULLABLE: bool = false;
-    /// Whether it is a whole number, so that its column is to be INTEGER
-    #[cfg(test)]
+    /// Whether it is a whole number, so that its column is to be INTEGER. A key that is one is the row's own number
     const INTEGER: bool = false;
 
     /// What the column holds, or None where it is not of this type
@@ -255,7 +254,6 @@ macro_rules! plain {
             $(const $flag: bool = true;)?
             #[cfg(test)]
             const NULLABLE: bool = $null;
-            #[cfg(test)]
             const INTEGER: bool = $integer;
 
             fn take(found: ValueRef<'_>, _place: Place) -> Option<Self> {
@@ -584,7 +582,9 @@ fn same_profile(
     Ok(())
 }
 
-/// Makes a row of `values`, the profile added where the table has a column for it, and returns its key
+/// Makes a row of `values`, the profile added where the table has a column for it, and returns its key. A key that is a
+/// whole number is the one given, or with none given the row's own number: neither needs the row asked back, which costs
+/// more than half of what an insert does
 fn insert<K: Stored>(
     def: &Def,
     write: &Write<'_>,
@@ -602,13 +602,35 @@ fn insert<K: Stored>(
         .map(|(name, _)| format!("\"{name}\""))
         .collect();
     let marks = vec!["?"; values.len()].join(", ");
-    let mut statement = db.prepare_cached(&format!(
-        "INSERT INTO \"{}\"({}) VALUES({marks}) RETURNING \"{}\"",
+    let mut sql = format!(
+        "INSERT INTO \"{}\"({}) VALUES({marks})",
         def.table,
-        names.join(", "),
-        def.key
-    ))?;
-    let mut rows = statement.query(params_from_iter(values.iter().map(|(_, value)| value)))?;
+        names.join(", ")
+    );
+    let given = params_from_iter(values.iter().map(|(_, value)| value));
+    if K::INTEGER {
+        let named = values.iter().find(|(name, _)| *name == def.key);
+        let named = match named {
+            Some((_, Value::Integer(key))) => Some(*key),
+            _ => None,
+        };
+        if db.prepare_cached(&sql)?.execute(given)? == 0 {
+            return Err(StoreError::Constraint);
+        }
+        let place = Place {
+            table: def.table,
+            column: def.key,
+        };
+        let key = named.unwrap_or_else(|| db.last_insert_rowid());
+        let key = K::take(ValueRef::Integer(key), place);
+        return key.ok_or(StoreError::Body {
+            table: def.table,
+            column: def.key,
+        });
+    }
+    sql.push_str(&format!(" RETURNING \"{}\"", def.key));
+    let mut statement = db.prepare_cached(&sql)?;
+    let mut rows = statement.query(given)?;
     let row = rows.next()?.ok_or(StoreError::Constraint)?;
     Cells::new(def.table, row).next(def.key)
 }

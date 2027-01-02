@@ -273,8 +273,9 @@ fn days(t: &str, when: Option<&When>) -> Vec<Rc<str>> {
 }
 
 /// The days the result at a point `[time, number, ...]` is compared with others on
-pub fn days_of(_point: &[Value]) -> Vec<Rc<str>> {
-    Vec::new()
+pub fn days_of(point: &[Value]) -> Vec<Rc<str>> {
+    let held = Held::list(point);
+    days(&held.t, when(&held.t).as_ref())
 }
 
 // ---------------------------------------------------------------- the series

@@ -259,6 +259,45 @@ pub struct Sizes {
 }
 
 /// The profile's [`Sizes`]
-pub fn sizes(_of: &Read<'_>, _profile: ProfileId) -> Result<Sizes, StoreError> {
-    Ok(Sizes::default())
+pub fn sizes(of: &Read<'_>, profile: ProfileId) -> Result<Sizes, StoreError> {
+    let stored = [
+        ("events", "body"),
+        ("events", "detail"),
+        ("events", "cost"),
+        ("series", "body"),
+        ("results", "body"),
+        ("imports", "meta"),
+        ("edits", "value"),
+    ];
+    let mut lengths: Vec<String> = stored
+        .map(|(table, column)| {
+            format!("SELECT length(\"{column}\") AS n FROM \"{table}\" WHERE profile_id = ?1")
+        })
+        .into();
+    // what an import keeps of the records it changed is the profile's through the import
+    lengths.push(
+        "SELECT length(previous) AS n FROM sync_changes \
+         WHERE import_id IN (SELECT id FROM imports WHERE profile_id = ?1)"
+            .to_owned(),
+    );
+    // what sealing adds to a text is less than this
+    let sql = format!(
+        "SELECT (SELECT COUNT(*) FROM edits WHERE profile_id = ?1), \
+         (SELECT COUNT(*) FROM events WHERE profile_id = ?1), \
+         (SELECT COUNT(*) FROM results WHERE profile_id = ?1), \
+         COALESCE(SUM(n), 0), COALESCE(SUM(max(n - 64, 0)), 0), COALESCE(MAX(n), 0) FROM ({})",
+        lengths.join(" UNION ALL ")
+    );
+    let found = of.db.query_row(&sql, [profile.0], |row| {
+        let number = |at| row.get::<_, i64>(at).map(i64::unsigned_abs);
+        Ok(Sizes {
+            corrections: number(0)?,
+            events: number(1)?,
+            results: number(2)?,
+            bytes: number(3)?,
+            text: number(4)?,
+            longest: number(5)?,
+        })
+    })?;
+    Ok(found)
 }
