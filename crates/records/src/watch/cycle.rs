@@ -236,8 +236,21 @@ fn spells(listed: &str, plain: &str) -> bool {
 
 /// Whether an Apple Health export is kept without its records of this HealthKit type, given in lower case: sexual
 /// activity always, and unless `tracking` every cycle record and basal body temperature
-pub fn left_out_of_export(_kind: &str, _tracking: bool) -> bool {
-    false
+pub fn left_out_of_export(kind: &str, tracking: bool) -> bool {
+    if HAE_NEVER.contains(&kind) {
+        return true;
+    }
+    // HealthKit's identifiers of the others are their names without the underscores
+    let identified = |name: &str| {
+        kind.strip_prefix("hkcategorytypeidentifier")
+            .is_some_and(|rest| name.split('_').collect::<String>() == rest)
+    };
+    !tracking
+        && (HAE.iter().any(|(listed, _)| *listed == kind)
+            || TEMPERATURE.contains(&kind)
+            || REPRODUCTIVE
+                .iter()
+                .any(|name| *name == kind || identified(name)))
 }
 
 /// Whether the records of a HealthKit type are never spoken of

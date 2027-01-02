@@ -180,8 +180,12 @@ impl fmt::Debug for WallError {
 impl WallLimits {
     /// For unpacking a zip into `most_bytes` at the most: the default's, with ten minutes and a second for each 10 MiB,
     /// the time the caller takes over what it is given included
-    pub fn unpacking(_most_bytes: u64) -> WallLimits {
-        WallLimits::default()
+    pub fn unpacking(most_bytes: u64) -> WallLimits {
+        let time = Duration::from_secs(600_u64.saturating_add(most_bytes / (10 * MIB)));
+        WallLimits {
+            time,
+            ..WallLimits::default()
+        }
     }
 }
 

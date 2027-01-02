@@ -43,6 +43,12 @@ fn is_named_export(rel: &str) -> bool {
     lower(rel.rsplit('/').next().unwrap_or(rel)) == "export.xml"
 }
 
+/// Whether a file starts as an export does: its root element's name within its first `most` bytes. One that can't be
+/// read stops.
+pub(crate) fn starts_as_export(file: &dyn Open, most: u64) -> Result<bool, Stop> {
+    Ok(contains(&head(file, most, true)?, ROOT))
+}
+
 /// The export.xml among the upload's files (not export_cda.xml, the clinical document beside it), else the first XML
 /// file that starts as one.
 /// `looked` is told the bytes of each start that is read to find it.

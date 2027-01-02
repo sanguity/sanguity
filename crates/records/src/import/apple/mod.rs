@@ -11,5 +11,6 @@ mod stream;
 mod vitals;
 pub mod workouts;
 
+pub(crate) use files::starts_as_export;
 pub use importer::IMPORTER;
 pub use refusal::AppleRefusal;

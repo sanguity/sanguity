@@ -18,7 +18,7 @@ use pycompat::text::{nfc, strip};
 use crate::import::{Budget, Open, OpenError, Refusal, Stop, ZipLimits};
 
 /// A file that unpacks to no more than this is never held to the ratio
-const RATIO_FROM: u64 = 1 << 20;
+pub(crate) const RATIO_FROM: u64 = 1 << 20;
 
 /// The lengths of the records of a zip, each without what follows it
 const END: usize = 22;
@@ -160,8 +160,23 @@ pub enum PathRefusal {
 
 impl PathRefusal {
     /// The sentence 0.4.2 has of `path`
-    pub fn said(self, _path: &str) -> String {
-        String::new()
+    pub fn said(self, path: &str) -> String {
+        // as it was given where a character of it isn't allowed, else in the composed form the later rules read
+        let composed = match self {
+            PathRefusal::NoName | PathRefusal::Character => path.to_owned(),
+            _ => nfc(path),
+        };
+        let first: String = composed.chars().take(200).collect();
+        let named = repr(&first);
+        match self {
+            PathRefusal::NoName => "A file needs a name.".to_owned(),
+            PathRefusal::Character => {
+                format!("Not allowed in a file name: a backslash or a control character ({named}).")
+            }
+            PathRefusal::NotRelative => format!("Only relative paths can be uploaded ({named})."),
+            PathRefusal::GoesUp => format!("A path can't go up a folder with .. ({named})."),
+            PathRefusal::TooLong => format!("That path is too long ({named})."),
+        }
     }
 }
 
