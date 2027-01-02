@@ -35,3 +35,7 @@ fn is_event(_records: &Records, _id: i64) -> bool {
 const _: () = {
     let _ = (as_seen, is_event); // weakened: only names them
 };
+
+#[cfg(test)]
+#[path = "../../tests/unit/costs.rs"]
+mod tests;

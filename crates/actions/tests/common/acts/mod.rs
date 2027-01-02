@@ -1,5 +1,6 @@
 //! One table for each recorded area: from a request's path to the action it is
 
+pub mod costs;
 pub mod cycle;
 pub mod docs;
 pub mod fixes;
