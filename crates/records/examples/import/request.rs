@@ -276,7 +276,7 @@ pub fn load(folder: &Path) -> Read<Request> {
         ask.account_key = Some(AccountKey::new(text(v)?.to_owned()));
     }
     if let Some(v) = given("scan") {
-        ask.scan = Some(Scan::rebuild(v).ok_or("a scan that isn't one")?);
+        ask.scan = Some(Scan::words(v).ok_or("a scan that isn't one")?);
     }
     ask.named = named(get("mapping"))?;
     if let Some(v) = given("org") {

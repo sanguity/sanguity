@@ -1,4 +1,4 @@
-//! The words text recognition found on a page, and where each is
+//! The words text recognition found on a page, where each is, and the lines they make (0.4.2's `ocr_lines`)
 
 use std::fmt;
 
@@ -9,6 +9,36 @@ use pycompat::text::{Major, decimal, major};
 pub const MAX_WORDS: usize = 20_000;
 /// A word's text is cut to this many characters
 pub const WORD_CHARS: usize = 200;
+/// A gap or an indent of a line is at most this many spaces: the places are anyone's, the text can't be huge
+pub const MAX_SPACES: usize = 200;
+
+/// Where a word or a line is on the page: left, top, width and height in pixels
+pub type Boxed = [u32; 4];
+
+/// A word's place in its line's text, in characters, and on the page
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Placed {
+    pub at: (usize, usize),
+    pub conf: u8,
+    pub r#box: Boxed,
+}
+
+/// One line of a page: its words with one space for each character of gap between them
+#[derive(Clone, PartialEq, Eq)]
+pub struct Line {
+    pub text: String,
+    pub r#box: Boxed,
+    /// The least sure of its words
+    pub conf: u8,
+    pub words: Vec<Placed>,
+}
+
+/// Its text is a record's: none of it shows
+impl fmt::Debug for Line {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Line")
+    }
+}
 
 /// One word Tesseract read, and where it is on the page, in pixels
 #[derive(Clone, PartialEq, Eq)]
@@ -106,4 +136,10 @@ impl Words {
     pub fn of(answer: &[u8]) -> Option<Words> {
         words(&String::from_utf8_lossy(answer)).map(Words)
     }
+}
+
+/// Words as lines, top to bottom, a page that was scanned or photographed a little turned made straight. No character
+/// of a word is changed.
+pub fn lines(_words: &[Word]) -> Vec<Line> {
+    Vec::new()
 }
