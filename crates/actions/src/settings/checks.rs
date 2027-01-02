@@ -620,7 +620,7 @@ fn tab_layout(value: &Value) -> Checked {
 }
 
 /// A time zone's name as the server takes one, or "" for none chosen
-fn time_zone(value: &Value) -> Checked {
+pub(super) fn time_zone(value: &Value) -> Checked {
     const NAMED: &str = "A time zone is a name like America/Chicago or Europe/Paris.";
     let Value::Str(said) = value else {
         return no(NAMED);

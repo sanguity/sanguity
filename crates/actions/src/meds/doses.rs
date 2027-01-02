@@ -8,6 +8,8 @@ mod rules;
 
 use std::fmt;
 
+use pycompat::json::{Object, Value};
+
 pub(crate) use back::load_back;
 pub(crate) use rules::{Brought, from_export};
 
@@ -51,6 +53,14 @@ macro_rules! named_only {
 use named_only;
 
 named_only!(Sent);
+
+fn text(s: &str) -> Value {
+    Value::Str(s.to_owned())
+}
+
+fn pairs<const N: usize>(list: [(&str, Value); N]) -> Object {
+    list.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
+}
 
 // read here until the actions that use them are written
 const _: () = {

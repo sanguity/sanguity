@@ -1250,6 +1250,11 @@ pub(crate) fn of_profile(
         .collect()
 }
 
+/// Whether `value` is a time zone's name, as the setting takes one
+pub(crate) fn is_zone(value: &Value) -> bool {
+    checks::time_zone(value).is_ok()
+}
+
 /// Saves a checked value of the profile's with its line, which `how` adds what was done to
 pub(crate) fn save_logged(
     d: &Desk,
