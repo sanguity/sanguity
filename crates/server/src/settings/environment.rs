@@ -31,6 +31,14 @@ pub(crate) const APP_PORT: i64 = 8000;
 /// How many days of activity are kept unless the environment says, and the fewest and the most
 const ACTIVITY: (i64, i64, i64) = (365, 30, 3650);
 
+/// The variables that named a data file which is part of the program now, each with the file
+pub const BUILT_IN: [(&str, &str); 4] = [
+    ("SANGUITY_EXPLANATIONS", "explanations.json"),
+    ("SANGUITY_LAB_TEST_PAGES", "lab-test-pages.json"),
+    ("SANGUITY_CONDITION_PRESETS", "condition-presets.json"),
+    ("SANGUITY_LAB_ALIASES", "lab-aliases.json"),
+];
+
 /// Text nobody is shown: its `Debug` is the type's name, and it is wiped when it is let go of
 #[derive(Clone, PartialEq, Eq)]
 pub struct Secret(Zeroizing<String>);
