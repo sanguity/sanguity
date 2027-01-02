@@ -16,14 +16,14 @@ use store::tx::Write;
 use vault::password::Pepper;
 
 use super::{
-    Correction, UNDO_MOST, compact, correct, imported, keys, mark, merged, put, undo_token,
+    Correction, UNDO_MOST, bulk, compact, correct, imported, keys, mark, merged, put, undo_token,
 };
 use crate::call::{By, Call};
 use crate::common::Made;
 use crate::common::desk::server;
 use crate::common::rows::{profile, read, write};
 use crate::desk::Desk;
-use crate::done::ActionError;
+use crate::done::{ActionError, DocId};
 
 fn json(said: &str) -> Made<Value> {
     let options = Options {
@@ -199,6 +199,32 @@ fn an_entry_that_says_nothing_has_no_row_and_a_change_drops_what_is_kept() -> Ma
     assert!(kept.upgrade().is_some());
     mark(&d, &c, p, 1, "poa", "")?;
     assert!(kept.upgrade().is_none());
+    Ok(())
+}
+
+#[test]
+fn a_document_whose_records_are_all_hidden_is_missing() -> Made<()> {
+    let d = server("unit-docs-hidden")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    letters(&d, p)?;
+    within(&d, |w| {
+        let event = imported(&d, w, p, 1)?.ok_or(ActionError::Unreadable)?;
+        let hidden = Correction {
+            event: &event,
+            action: "hide",
+            says: Vec::new(),
+        };
+        correct(&d, w, &c, p, hidden)
+    })?;
+    let docs = ["d1", "d2"].map(|doc| DocId(doc.to_owned()));
+    let Value::Object(filed) = json(r#"{"filed":true}"#)? else {
+        return Err("an object".into());
+    };
+    let done = bulk(&d, &c, p, &docs, &filed)?.value;
+    assert_eq!((done.changed, done.missing), (1, docs[..1].to_vec()));
+    assert_eq!(state(&d, &c, p)?, r#"[[],[["two",{"filed":true}]],[]]"#);
     Ok(())
 }
 

@@ -6,7 +6,7 @@ mod common;
 use std::collections::HashSet;
 use std::fs;
 
-use actions::docs::{DocId, catalogue};
+use actions::docs::{DocId, catalogue, tags};
 use actions::{ActionError, By, Call, Desk, Kind};
 use pycompat::date::DateTime;
 use pycompat::json::{Object, Options, Style, Value};
@@ -14,7 +14,8 @@ use pycompat::zone::Zone;
 use records::Edition;
 use records::docs::change;
 use records::snapshot::ctx::{Attached, FileRef};
-use store::raw::{self};
+use store::raw::{self, Cell, Change};
+use store::rows::entries::doc_catalog;
 use store::rows::install::settings as rows_of;
 use store::rows::people::Role;
 use store::rows::records::{documents, edits, events, imports};
@@ -175,6 +176,44 @@ impl Shelf {
         Ok(ids)
     }
 
+    /// Documents `d1` to `d<n>`, each a letter's own
+    fn letters(&self, n: usize) -> Made<Vec<DocId>> {
+        let named: Vec<(String, String)> = (1..=n)
+            .map(|n| (format!("d{n}"), format!("Letter {n}")))
+            .collect();
+        let records: Vec<Record<'_>> = named
+            .iter()
+            .map(|(doc, title)| Record {
+                kind: "letter",
+                title,
+                doc: Some(doc),
+            })
+            .collect();
+        self.records(&records)?;
+        write(&self.desk, |w| {
+            for (doc, _) in &named {
+                let path = format!("/nowhere/{doc}.pdf");
+                documents::insert(w, self.p, &file(doc, &path, "pdf", self.import))?;
+            }
+            Ok(())
+        })?;
+        Ok(named.into_iter().map(|(doc, _)| DocId(doc)).collect())
+    }
+
+    /// The catalogue's bodies, in the order they were made
+    fn bodies(&self) -> Made<Vec<String>> {
+        read(&self.desk, |r| {
+            let mut out = Vec::new();
+            for row in doc_catalog::of_profile(r, self.p)? {
+                out.push(match r.open(&row?.body) {
+                    Ok(Kept(body)) => written(&body),
+                    Err(_) => "unread".to_owned(),
+                });
+            }
+            Ok(out)
+        })
+    }
+
     /// The database as it is stored, all but the accounts' own
     fn stored(&self) -> Made<Vec<(String, Vec<raw::Cells>)>> {
         Ok(raw::read(self.desk.store())?)
@@ -185,6 +224,17 @@ impl Shelf {
         let (doc, call) = (DocId(doc.to_owned()), self.editor());
         catalogue::details(&self.desk, &call, self.p, &doc, &of(sent), &of(was))
             .map(|done| done.value)
+    }
+
+    fn bulk(&self, docs: &[DocId], sent: &str) -> Result<catalogue::Bulk, ActionError> {
+        let sent = object(sent).unwrap_or_default();
+        catalogue::bulk(&self.desk, &self.editor(), self.p, docs, &sent).map(|done| done.value)
+    }
+
+    fn tag(&self, name: &str) -> Made<i64> {
+        Ok(tags::make(&self.desk, &self.editor(), self.p, name, 1)?
+            .value
+            .id)
     }
 }
 
@@ -319,6 +369,253 @@ fn letter<'a>(title: &'a str, doc: &'a str) -> Record<'a> {
         title,
         doc: Some(doc),
     }
+}
+
+// ------------------------------------------------------------ many at once, and undone
+
+#[test]
+fn bulk_500_and_501() -> Made<()> {
+    let s = shelf(server("docs-500")?)?;
+    let docs = s.letters(501)?;
+    let before = s.stored()?;
+    let past = s.bulk(&docs, r#"{"kind":"report"}"#);
+    assert_eq!(words(past)?, wrong("Choose at most 500 documents."));
+    let one = docs.get(..1).ok_or("one")?;
+    let key = "Key document is set one document at a time, with its legal kind.";
+    for (docs, sent, said) in [
+        (one, r#"{"filed":"yes"}"#, "Filed is yes or no."),
+        (
+            one,
+            r#"{"filed":null,"kind":"report"}"#,
+            "Filed is yes or no.",
+        ),
+        (one, r#"{"kind":"key"}"#, key),
+        (one, r#"{"add_tags":[]}"#, "There's nothing to change."),
+        (&[], r#"{"filed":true}"#, "There's nothing to change."),
+    ] {
+        assert_eq!(words(s.bulk(docs, sent))?, wrong(said), "{sent}");
+    }
+    assert_eq!(s.stored()?, before);
+    // one named twice is one
+    let mut most = docs.get(..500).ok_or("500")?.to_vec();
+    most.push(DocId("d1".to_owned()));
+    let done = s.bulk(&most, r#"{"kind":"report"}"#)?;
+    assert_eq!((done.changed, done.missing.len()), (500, 0));
+    assert_eq!(s.bodies()?, vec![r#"{"kind":"report","filed":true}"#; 500]);
+    let undo = done.undo.ok_or("an undo")?;
+    let undone = catalogue::undo(&s.desk, &s.editor(), s.p, &undo)?.value;
+    assert_eq!((undone.restored, undone.kept), (500, 0));
+    assert!(s.bodies()?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn undo_of_a_change_past_48000_characters_isn_t_offered() -> Made<()> {
+    let s = shelf(server("docs-long-undo")?)?;
+    let docs = s.letters(300)?;
+    // what each held can't be packed much smaller
+    let mut state = 7_u64;
+    for (n, doc) in docs.iter().enumerate() {
+        let from: String = (0..190)
+            .map(|_| {
+                state = state
+                    .wrapping_mul(6_364_136_223_846_793_005)
+                    .wrapping_add(1_442_695_040_888_963_407);
+                let of = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+                let at = usize::try_from(state >> 40).unwrap_or(0) % of.len();
+                of.get(at).copied().map_or('x', char::from)
+            })
+            .collect();
+        s.details(&doc.0, &format!(r#"{{"from":"{from}{n}"}}"#), "{}")?;
+    }
+    let some = s.bulk(docs.get(..100).ok_or("100")?, r#"{"from":"Made Lab"}"#)?;
+    let undo = some.undo.ok_or("an undo")?;
+    assert!(undo.len() <= catalogue::UNDO_MOST);
+    catalogue::undo(&s.desk, &s.editor(), s.p, &undo)?;
+    // the change is made all the same
+    let all = s.bulk(&docs, r#"{"from":"Made Lab"}"#)?;
+    assert_eq!((all.changed, all.undo), (300, None));
+    assert_eq!(
+        s.bodies()?,
+        vec![r#"{"from":"Made Lab","filed":true}"#; 300]
+    );
+    Ok(())
+}
+
+#[test]
+fn an_undo_token_of_another_profile_is_refused() -> Made<()> {
+    let s = shelf(server("docs-others-undo")?)?;
+    let docs = s.letters(1)?;
+    let other = profile(&s.desk, "Another")?;
+    member(&s.desk, other, s.editor, Role::Editor)?;
+    let tag = s.tag("Made tag")?;
+    let sent = object(&format!(r#"{{"add_tags":[{tag}]}}"#))?;
+    let done = catalogue::bulk(&s.desk, &s.editor(), s.p, &docs, &sent)?;
+    let undo = done.value.undo.ok_or("an undo")?;
+    let forged = "That Undo isn't the one this change gave, so nothing was changed.";
+    let before = s.stored()?;
+    let tried = |p, token: &str| catalogue::undo(&s.desk, &s.editor(), p, token);
+    assert_eq!(words(tried(other, &undo))?, wrong(forged));
+    let (rows, sign) = undo.split_once('.').ok_or("two parts")?;
+    for altered in [
+        String::new(),
+        rows.to_owned(),
+        format!("{rows}."),
+        format!(".{sign}"),
+        format!("A{rows}.{sign}"),
+        format!("{rows}.{}", sign.to_ascii_uppercase()),
+        format!("{rows}.{sign}0"),
+        format!("{rows}.{sign}.{sign}"),
+        format!("é.{sign}"),
+    ] {
+        assert_eq!(words(tried(s.p, &altered))?, wrong(forged), "{altered}");
+    }
+    assert_eq!(s.stored()?, before);
+
+    // a deleted tag's: the other profile is told of no tag at all, whoever's it was
+    let undo = tags::delete(&s.desk, &s.editor(), s.p, tag)?.value;
+    let before = s.stored()?;
+    let not_theirs = tags::restore(&s.desk, &s.editor(), other, tag, &undo);
+    let forged = "That Undo isn't the one this tag's deletion gave, so nothing was changed.";
+    assert_eq!(words(not_theirs.map(|_| ()))?, wrong(forged));
+    assert_eq!(s.stored()?, before);
+    let back = tags::restore(&s.desk, &s.editor(), s.p, tag, &undo)?.value;
+    assert_eq!((back.id, &*back.name), (tag, "Made tag"));
+    // once it is there again, another profile has none of that number
+    let taken = tags::restore(&s.desk, &s.editor(), other, tag, &undo);
+    let none = "That tag isn't one of this profile's.";
+    assert_eq!(words(taken.map(|_| ()))?, (Kind::Gone, none.to_owned()));
+    Ok(())
+}
+
+#[test]
+fn tags_are_listed_by_name_each_with_its_documents() -> Made<()> {
+    let s = shelf(server("docs-tags")?)?;
+    let docs = s.letters(2)?;
+    let (b, a, c) = (s.tag("beta")?, s.tag("Alpha")?, s.tag("gamma")?);
+    s.bulk(&docs, &format!(r#"{{"add_tags":[{b}]}}"#))?;
+    s.bulk(
+        docs.get(..1).ok_or("one")?,
+        &format!(r#"{{"add_tags":[{c}]}}"#),
+    )?;
+    // one that is put back on an entry is last there, once, and where there is room
+    let many: Vec<String> = (1..=50).map(|n| n.to_string()).collect();
+    for (held, tag, came) in [
+        ("1,2", 3, Some(r#"{"tags":[1,2,3]}"#)),
+        ("1,2", 2, None),
+        (many.join(",").as_str(), 51, None),
+    ] {
+        let now = change::tagged(&object(&format!(r#"{{"tags":[{held}]}}"#))?, tag);
+        let now = now.map(|now| written(&Value::Object(now)));
+        assert_eq!(now.as_deref(), came);
+    }
+    let listed = tags::list(&s.desk, &s.by(s.viewer), s.p)?;
+    let listed: Vec<String> = listed
+        .into_iter()
+        .map(|tag| written(&Value::Object(tag)))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            format!(r#"{{"id":{a},"name":"Alpha","colour":1,"count":0}}"#),
+            format!(r#"{{"id":{b},"name":"beta","colour":1,"count":2}}"#),
+            format!(r#"{{"id":{c},"name":"gamma","colour":1,"count":1}}"#),
+        ]
+    );
+    Ok(())
+}
+
+// ------------------------------------------------------------ what can't be read
+
+/// Writes what stands in a column over, for the row of this number
+fn damage(s: &Shelf, table: &str, column: &str, id: i64, to: &str) -> Made<()> {
+    let change = Change::Update {
+        table: table.to_owned(),
+        key: vec![("id".to_owned(), Cell::Int(id))],
+        cells: vec![(column.to_owned(), Cell::Text(to.to_owned()))],
+    };
+    Ok(raw::change(s.desk.store(), &[change])?)
+}
+
+#[test]
+fn what_a_reader_couldn_t_read_is_never_saved_as_removed() -> Made<()> {
+    let s = shelf(server("docs-left-off")?)?;
+    // a note that isn't repeated on every record that holds the document
+    let holding: Vec<Record<'_>> = (0..80).map(|_| letter("Letter", "d1")).collect();
+    let events = s.records(&holding)?;
+    s.details("d1", r#"{"from":"Made Lab"}"#, "{}")?;
+    let note = "x".repeat(1 << 20);
+    let body = Kept(json(&format!(
+        r#"{{"from":"Made Lab","note":"{note}","filed":true}}"#
+    ))?);
+    write(&s.desk, |w| {
+        let id = doc_catalog::of_profile(w, s.p)?
+            .flatten()
+            .map(|row| row.id)
+            .next();
+        doc_catalog::update(w, s.p, id.unwrap_or(0), &[doc_catalog::Change::Body(&body)])?;
+        w.bump(s.p)?;
+        Ok(())
+    })?;
+    {
+        let records = s.desk.records(&s.editor(), s.p)?.ok_or("records")?;
+        let left = &records.filed().left_off;
+        assert!(
+            !left.is_empty() && left.len() < events.len(),
+            "{}",
+            left.len()
+        );
+        let last = records
+            .records()
+            .events
+            .iter()
+            .find(|e| left.contains(&e.id));
+        let doc = last.and_then(|event| event.rest.get("doc"));
+        assert!(!map(doc)?.contains_key("note"));
+    }
+    // a page that was shown none can't take it away, and a change of something else leaves it
+    let none = s.details("d1", r#"{"note":""}"#, r#"{"note":""}"#);
+    let Err(ActionError::Said(said)) = none else {
+        return Err("a page that is older".into());
+    };
+    assert_eq!(said.kind, Kind::Stale);
+    assert!(said.more.is_some_and(|more| written(&more).contains(&note)));
+    s.details("d1", r#"{"kind":"report"}"#, "{}")?;
+    s.bulk(&[DocId("d1".to_owned())], r#"{"from":"Made Clinic"}"#)?;
+    let kept = s.bodies()?;
+    assert!(
+        kept.iter()
+            .all(|body| body.contains(&note) && body.contains("Made Clinic"))
+    );
+
+    // a row that doesn't open is no row that says nothing
+    let tag = s.tag("Made tag")?;
+    damage(&s, "doc_catalog", "body", 1, "enc:1:AAAA")?;
+    let before = s.stored()?;
+    let doc = [DocId("d1".to_owned())];
+    let asked: [Result<(), ActionError>; 6] = [
+        s.details("d1", r#"{"kind":"letter"}"#, "{}").map(|_| ()),
+        s.bulk(&doc, r#"{"kind":"letter"}"#).map(|_| ()),
+        catalogue::mark(&s.desk, &s.editor(), s.p, 1, "poa", "").map(|_| ()),
+        catalogue::unmark(&s.desk, &s.editor(), s.p, 1).map(|_| ()),
+        tags::delete(&s.desk, &s.editor(), s.p, tag).map(|_| ()),
+        tags::list(&s.desk, &s.editor(), s.p).map(|_| ()),
+    ];
+    for (at, came) in asked.iter().enumerate() {
+        assert!(
+            matches!(came, Err(ActionError::Unreadable)),
+            "{at}: {came:?}"
+        );
+    }
+    assert_eq!(s.stored()?, before);
+
+    // nor is a tag whose name doesn't open one that isn't there
+    damage(&s, "doc_tags", "name", tag, "enc:1:AAAA")?;
+    let before = s.stored()?;
+    let again = tags::make(&s.desk, &s.editor(), s.p, "Made tag", 1);
+    assert!(matches!(again, Err(ActionError::Unreadable)));
+    assert_eq!(s.stored()?, before);
+    Ok(())
 }
 
 // ------------------------------------------------------------ one document's Details
