@@ -12,7 +12,7 @@ use server::http::reply::{Reply, Sent};
 use server::http::req::M;
 use server::routes::gone;
 use server::table::shape::{Field, Is, Shape};
-use server::table::{self, Body, Gate, Of, Route, Verdict};
+use server::table::{self, Body, Gate, Of, Route, Verdict, shapes};
 use store::rows::people::Role;
 
 const ROUTES: &str = include_str!("data/routes.tsv");
@@ -290,6 +290,18 @@ fn a_json_answer_is_written_as_0_4_2_writes_one() {
     );
 }
 
+/// Whether two fields of a query hold the same: of what no query holds, never
+fn same(one: &Is, other: &Is) -> bool {
+    match (one, other) {
+        (Is::Text, Is::Text) | (Is::Whole, Is::Whole) | (Is::Yes, Is::Yes) => true,
+        (Is::Long { least, most }, Is::Long { least: l, most: m }) => (least, most) == (l, m),
+        (Is::Int { from, to }, Is::Int { from: f, to: t }) => (from, to) == (f, t),
+        (Is::Null(one), Is::Null(other)) => same(one, other),
+        (Is::Or(one, default), Is::Or(other, unsent)) => default == unsent && same(one, other),
+        _ => false,
+    }
+}
+
 #[test]
 fn a_shape_can_say_null_and_no_body_at_all() {
     const WHOLE: Is = Is::Int { from: 0, to: 9 };
@@ -303,7 +315,22 @@ fn a_shape_can_say_null_and_no_body_at_all() {
     };
     const { assert!(SHAPE.absent) };
     assert_eq!(SHAPE.fields.len(), 1);
-    assert!(table::all().all(|route| route.query.is_empty()));
+    let mut asked = 0;
+    for route in table::all() {
+        let (m, path) = route.at;
+        let named = shapes::query(route.at);
+        assert_eq!(route.query.len(), named.len(), "{m:?} {path}");
+        for (field, other) in route.query.iter().zip(named) {
+            assert!(
+                field.name == other.name && field.needed == other.needed,
+                "{m:?} {path}: {}",
+                field.name
+            );
+            assert!(same(&field.is, &other.is), "{m:?} {path}: {}", field.name);
+        }
+        asked += usize::from(!route.query.is_empty());
+    }
+    assert_eq!(asked, 27);
 }
 
 #[test]
