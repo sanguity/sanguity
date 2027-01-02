@@ -10,6 +10,7 @@ use rusqlite::types::{Value as Cell, ValueRef};
 use rusqlite::{Connection, params_from_iter};
 use store::error::StoreError;
 use store::open::Store;
+use store::rows::notices::{Kind, optins, sent, topics};
 use store::rows::people::{Secret, profiles};
 use store::rows::sharing::{Unsound, feeds, links};
 use store::rows::{ProfileId, UserId};
@@ -974,5 +975,504 @@ fn a_link_is_sealed_as_pythons_text() -> Done {
         assert_eq!(opened(&db, "share_links", "scope", at)?, scope);
         assert_eq!(opened(&db, "share_links", "label", at)?, scope);
     }
+    Ok(())
+}
+
+// ---------------------------------------------------------------- notifications
+
+fn kind(args: &mut Args) -> Made<Kind> {
+    Ok(Kind::named(&args.text()?).ok_or("no such kind")?)
+}
+
+fn topic(args: &mut Args) -> Made<topics::Topic> {
+    Ok(topics::Topic(Secret::new(&args.text()?)))
+}
+
+/// A look at what is due, as `notify.run_queued` takes one: what of it goes through is given
+fn look(w: &Write<'_>, now: i64, server: bool, goes: Vec<Value>) -> Result<Value, StoreError> {
+    const TRIES: i64 = 4;
+    let mut goes = goes.into_iter();
+    let (mut through, mut told) = (0, Vec::new());
+    if !server {
+        sent::drop_all(w)?;
+        return Ok(Value::Array(vec![int(0), Value::Array(told)]));
+    }
+    for waiting in all(sent::due(w, now)?)? {
+        if !sent::take(w, &waiting, now + 300)? {
+            continue;
+        }
+        let late = match waiting.kind {
+            Kind::Doses => now - waiting.created > 3600,
+            Kind::Refills => now - waiting.created > DAY,
+            _ => false,
+        };
+        let (user, whose) = (waiting.user, waiting.profile.ok_or(StoreError::Full)?);
+        if late || !optins::wants(w, user, whose, waiting.kind)? {
+            assert!(sent::drop(w, waiting.id)?);
+            continue;
+        }
+        let named =
+            waiting.kind == Kind::Refills && optins::wants(w, user, whose, Kind::RefillsNamed)?;
+        let kind = if named {
+            Kind::RefillsNamed
+        } else {
+            waiting.kind
+        };
+        let name = profiles::get(w, whose)?.ok_or(StoreError::Full)?.name;
+        told.push(Value::Array(vec![
+            text(kind.as_str()),
+            user_of(user),
+            text(&name),
+        ]));
+        let tries = waiting.tries + 1;
+        if goes.next().ok_or(StoreError::Full)? == Value::Bool(true) {
+            assert!(sent::went(w, waiting.id, now)?);
+            through += 1;
+        } else if tries >= TRIES {
+            assert!(sent::failed(w, waiting.id, tries)?);
+        } else {
+            let wait = match tries {
+                1 => 60,
+                2 => 300,
+                _ => 1800,
+            };
+            assert!(sent::retry(w, waiting.id, tries, now + wait)?);
+        }
+    }
+    sent::prune(w, now - 7 * DAY, now - 62 * DAY)?;
+    Ok(Value::Array(vec![int(through), Value::Array(told)]))
+}
+
+fn notices(store: &Store, name: &str, args: &mut Args) -> Gave {
+    Ok(match name {
+        "topic.get" => {
+            let user = args.user()?;
+            read(store, |r| match topics::get(r, user)? {
+                Some(sealed) => Ok(text(open(r, &sealed)?.0.expose())),
+                None => Ok(Value::Null),
+            })
+        }
+        "topic.put" => {
+            let (now, user, topic, renewed) =
+                (args.int()?, args.user()?, topic(args)?, args.maybe_int()?);
+            write(store, |w| {
+                topics::put(w, user, &topic, now, renewed)?;
+                Ok(Value::Null)
+            })
+        }
+        "topic.renew" => {
+            let (now, user, topic) = (args.int()?, args.user()?, topic(args)?);
+            write(store, |w| {
+                let there = topics::is_there(w, user)?;
+                if there {
+                    topics::put(w, user, &topic, now, Some(now))?;
+                }
+                Ok(Value::Bool(there))
+            })
+        }
+        "topic.renewed" => {
+            let user = args.user()?;
+            read(store, |r| {
+                Ok(Value::Bool(topics::renewed(r, user)?.is_some()))
+            })
+        }
+        "topic.seen" => {
+            let user = args.user()?;
+            write(store, |w| topics::seen(w, user).map(Value::Bool))
+        }
+        "topic.count" => read(store, |r| topics::count(r).map(int)),
+        "topic.all_new" => {
+            let (now, new) = (args.int()?, array(args.next()?)?);
+            let mut new = Args(new.into_iter());
+            for user in read(store, topics::people)? {
+                let topic = topic(&mut new)?;
+                write(store, |w| topics::put(w, user, &topic, now, Some(now)))?;
+            }
+            assert!(new.0.next().is_none());
+            Ok(Value::Null)
+        }
+        "want.on" => {
+            let (now, user, profile) = (args.int()?, args.user()?, args.profile()?);
+            let (kind, topic) = (kind(args)?, topic(args)?);
+            write(store, |w| {
+                let turned = optins::turn_on(w, user, profile, kind, now)?;
+                if turned == optins::Turned::NeedsKind {
+                    return Ok(text("needs"));
+                }
+                if !topics::is_there(w, user)? {
+                    topics::put(w, user, &topic, now, None)?;
+                }
+                Ok(Value::Bool(turned == optins::Turned::On))
+            })
+        }
+        "want.off" => {
+            let (user, profile, kind) = (args.user()?, args.profile()?, kind(args)?);
+            write(store, |w| {
+                optins::turn_off(w, user, profile, kind).map(Value::Bool)
+            })
+        }
+        "want.people" => {
+            let (profile, kind) = (args.profile()?, kind(args)?);
+            read(store, |r| {
+                listed(optins::wanting(r, profile, kind)?, |of| {
+                    Ok(Value::Array(vec![user_of(of.user), int(of.since)]))
+                })
+            })
+        }
+        "want.first" => {
+            let (profile, kind) = (args.profile()?, kind(args)?);
+            read(store, |r| {
+                Ok(or_null(optins::first_wanting(r, profile, kind)?, user_of))
+            })
+        }
+        "want.wants" => {
+            let (user, profile, kind) = (args.user()?, args.profile()?, kind(args)?);
+            read(store, |r| {
+                optins::wants(r, user, profile, kind).map(Value::Bool)
+            })
+        }
+        "want.choices" => {
+            let user = args.user()?;
+            read(store, |r| {
+                listed(optins::choices(r, user)?, |of| {
+                    let has = |kind| Value::Bool(of.has(kind));
+                    Ok(object([
+                        ("id", int(of.profile.0)),
+                        ("name", text(&of.name)),
+                        ("results", has(Kind::Results)),
+                        ("doses", has(Kind::Doses)),
+                        ("refills", has(Kind::Refills)),
+                        ("refills_named", has(Kind::RefillsNamed)),
+                    ]))
+                })
+            })
+        }
+        "want.profiles" => {
+            let kind = kind(args)?;
+            read(store, |r| {
+                let found = optins::profiles_with(r, kind)?;
+                Ok(Value::Array(
+                    found.into_iter().map(|of| int(of.0)).collect(),
+                ))
+            })
+        }
+        "want.count" => read(store, |r| optins::count_people(r).map(int)),
+        "want.drop_lost" => write(store, |w| optins::drop_without_access(w).map(many)),
+        "sent.results" => {
+            let (now, profile, import) = (args.int()?, args.profile()?, args.int()?);
+            let besides = array(args.next()?)?;
+            write(store, |w| {
+                let mut made = 0;
+                for of in all(optins::wanting(w, profile, Kind::Results)?)? {
+                    let key = format!("results:{import}:{}", of.user.0);
+                    if !besides.contains(&user_of(of.user))
+                        && !sent::has_recent_results(w, of.user, profile, now - 600)?
+                        && sent::make(w, &key, of.user, profile, Kind::Results, now)?
+                    {
+                        made += 1;
+                    }
+                }
+                Ok(int(made))
+            })
+        }
+        "sent.make" => {
+            let (now, key, user) = (args.int()?, args.text()?, args.user()?);
+            let (profile, kind) = (args.profile()?, kind(args)?);
+            write(store, |w| {
+                sent::make(w, &key, user, profile, kind, now).map(Value::Bool)
+            })
+        }
+        "sent.again" => {
+            let (now, key, today) = (args.int()?, args.text()?, args.int()?);
+            write(store, |w| sent::again(w, &key, now, today).map(Value::Bool))
+        }
+        "sent.made" => {
+            let (key, since) = (args.text()?, args.maybe_int()?);
+            read(store, |r| sent::is_made(r, &key, since).map(Value::Bool))
+        }
+        "sent.look" => {
+            let (now, server, goes) = (args.int()?, args.flag()?, array(args.next()?)?);
+            write(store, |w| look(w, now, server, goes))
+        }
+        _ => return Err(format!("no such step: {name}").into()),
+    })
+}
+
+#[test]
+fn notifications_are_pythons() -> Done {
+    play(
+        "rows_notices",
+        include_str!("data/rows_notices.tsv"),
+        1130,
+        notices,
+    )
+}
+
+/// A store with account 1 a member of profile 1, who wants every kind of it, and account 2, who wants the doses
+fn told(test: &str) -> Made<(Store, Connection)> {
+    let (_, store, db) = new_store(test)?;
+    db.execute_batch(
+        "INSERT INTO memberships(user_id, profile_id, role) VALUES(1, 1, 'viewer'), (2, 1, 'viewer'), (1, 2, 'viewer')",
+    )?;
+    write(&store, |w| {
+        for kind in [
+            Kind::Refills,
+            Kind::RefillsNamed,
+            Kind::Results,
+            Kind::Doses,
+        ] {
+            assert_eq!(optins::turn_on(w, U, A, kind, 10)?, optins::Turned::On);
+        }
+        optins::turn_on(w, V, A, Kind::Doses, 9)?;
+        topics::put(w, U, &topics::Topic(Secret::new("a topic")), 10, None)
+    })?;
+    Ok((store, db))
+}
+
+#[test]
+fn who_lost_access_is_told_nothing() -> Done {
+    for (at, taken) in [
+        "DELETE FROM memberships WHERE user_id = 1 AND profile_id = 1",
+        "UPDATE users SET disabled = 1 WHERE id = 1",
+        "DELETE FROM users WHERE id = 1",
+        "DELETE FROM profiles WHERE id = 1",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let (store, db) = told(&format!("told_{at}"))?;
+        assert!(read(&store, |r| optins::wants(r, U, A, Kind::Doses))?);
+        assert_eq!(
+            read(&store, |r| optins::first_wanting(r, A, Kind::Doses))?,
+            Some(V)
+        );
+        db.execute_batch(taken)?;
+        read(&store, |r| {
+            for kind in Kind::ALL {
+                assert!(!optins::wants(r, U, A, *kind)?, "{taken}");
+                let left = all(optins::wanting(r, A, *kind)?)?;
+                assert!(left.iter().all(|of| of.user != U), "{taken}");
+            }
+            Ok(())
+        })?;
+        write(&store, optins::drop_without_access)?;
+        assert_eq!(
+            count(&db, "SELECT COUNT(*) FROM notify_optins WHERE user_id = 1")?,
+            0
+        );
+    }
+    Ok(())
+}
+
+/// Two looks at once: each finds it due, and one of them has it
+#[test]
+fn one_notification_is_taken_by_one_look() -> Done {
+    let (store, db) = told("taken_once")?;
+    let due = write(&store, |w| {
+        assert!(sent::make(w, "k", U, A, Kind::Results, 100)?);
+        assert!(!sent::make(w, "k", V, A, Kind::Doses, 100)?);
+        assert!(sent::due(w, 99)?.is_empty());
+        all(sent::due(w, 100)?)
+    })?;
+    assert_eq!(due.len(), 1);
+    let take = || write(&store, |w| sent::take(w, &due[0], 400));
+    assert_eq!((take()?, take()?), (true, false));
+    assert!(read(&store, |r| sent::due(r, 399))?.is_empty());
+    // the one that has it says how it went, whatever another look made of it after
+    write(&store, |w| {
+        assert!(sent::drop(w, 1)?);
+        assert!(!sent::drop(w, 1)?);
+        assert!(!sent::retry(w, 1, 1, 500)?);
+        assert!(!sent::failed(w, 1, 4)?);
+        sent::went(w, 1, 401)
+    })?;
+    assert_eq!(
+        stored(&db, "notify_sent", "state", 1)?,
+        Cell::Text("sent".to_owned())
+    );
+    Ok(())
+}
+
+/// What is over goes once it is old enough, a supply running low later than the rest, and what waits never
+#[test]
+fn notifications_that_are_over_go_by_their_age() -> Done {
+    let (store, db) = told("pruned_notices")?;
+    write(&store, |w| {
+        for (key, kind, at) in [
+            ("results then", Kind::Results, 99),
+            ("results", Kind::Results, 100),
+            ("refills then", Kind::Refills, 49),
+            ("refills", Kind::Refills, 50),
+            ("doses", Kind::Doses, 99),
+        ] {
+            sent::make(w, key, U, A, kind, at)?;
+        }
+        assert_eq!(sent::prune(w, 1000, 1000)?, 0);
+        assert_eq!(sent::drop_all(w)?, 5);
+        assert_eq!(sent::prune(w, 100, 50)?, 3);
+        Ok(())
+    })?;
+    let left = "SELECT COUNT(*) FROM notify_sent WHERE key IN ('results', 'refills')";
+    assert_eq!(count(&db, left)?, 2);
+    Ok(())
+}
+
+#[test]
+fn only_one_that_never_went_is_queued_again() -> Done {
+    let (store, _db) = told("queued_again")?;
+    write(&store, |w| {
+        sent::make(w, "k", U, A, Kind::Refills, 100)?;
+        assert!(!sent::again(w, "k", 200, 150)?, "it waits");
+        sent::failed(w, 1, 4)?;
+        assert!(!sent::again(w, "k", 200, 100)?, "it failed today");
+        assert!(sent::again(w, "k", 200, 101)?);
+        sent::drop(w, 1)?;
+        assert!(sent::again(w, "k", 300, 0)?, "a dropped one at once");
+        sent::went(w, 1, 300)?;
+        assert!(!sent::again(w, "k", 999, 999)?, "it was sent");
+        assert!(!sent::again(w, "another", 999, 999)?);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+/// What holds new records back: the person's own, of that profile and kind, since then, and not one that never went
+#[test]
+fn new_records_are_told_of_once_in_a_while() -> Done {
+    let (store, _db) = told("recent_results")?;
+    let recent =
+        |w: &Write<'_>, user, profile, since| sent::has_recent_results(w, user, profile, since);
+    write(&store, |w| {
+        sent::make(w, "doses", U, A, Kind::Doses, 100)?;
+        assert!(!recent(w, U, A, 0)?);
+        sent::make(w, "results", U, A, Kind::Results, 100)?;
+        assert!(recent(w, U, A, 99)? && !recent(w, U, A, 100)?);
+        assert!(!recent(w, V, A, 0)? && !recent(w, U, B, 0)?);
+        sent::went(w, 2, 101)?;
+        assert!(recent(w, U, A, 99)?);
+        sent::make(w, "more", U, B, Kind::Results, 100)?;
+        sent::failed(w, 3, 4)?;
+        assert!(!recent(w, U, B, 0)?);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+#[test]
+fn a_notification_that_cannot_be_read_is_said() -> Done {
+    let (store, db) = told("unread_notices")?;
+    write(&store, |w| {
+        for n in 1..=60 {
+            sent::make(w, &format!("k{n}"), U, A, Kind::Results, 100)?;
+        }
+        Ok(())
+    })?;
+    let blob = || Cell::Blob(vec![1]);
+    for (id, name, value) in [
+        (1, "key", blob()),
+        (2, "kind", Cell::Text("made up".to_owned())),
+        (3, "tries", blob()),
+        // a time that can't be read is no later one
+        (4, "next_at", blob()),
+        (5, "created", blob()),
+    ] {
+        set(&db, "notify_sent", name, id, value)?;
+    }
+    let found = outline(read(&store, |r| sent::due(r, 100))?, |w| w.id);
+    let bad = [
+        (1, Some("key")),
+        (2, Some("kind")),
+        (3, Some("tries")),
+        (4, Some("next_at")),
+        (5, Some("created")),
+    ];
+    assert_eq!(found[..5], bad);
+    // and they take no other's place among the 50
+    assert_eq!(
+        found[5..],
+        (6..=55).map(|id| (id, None)).collect::<Vec<_>>()
+    );
+    write(&store, |w| {
+        for (id, _) in bad {
+            assert!(sent::drop(w, id)?);
+        }
+        Ok(())
+    })?;
+    assert_eq!(read(&store, |r| sent::due(r, 100))?.len(), 50);
+
+    // what was asked for
+    db.execute(
+        "UPDATE notify_optins SET created = x'01' WHERE user_id = 1 AND kind = 'doses'",
+        [],
+    )?;
+    let found = outline(
+        read(&store, |r| optins::wanting(r, A, Kind::Doses))?,
+        |of| of.user.0,
+    );
+    assert_eq!(found, [(1, Some("created")), (2, None)]);
+    let choices = || -> Made<_> {
+        Ok(outline(read(&store, |r| optins::choices(r, U))?, |of| {
+            of.profile.0
+        }))
+    };
+    assert_eq!(choices()?, [(1, None), (2, None)]);
+    db.execute(
+        "UPDATE notify_optins SET kind = x'01' WHERE user_id = 1 AND kind = 'results'",
+        [],
+    )?;
+    assert_eq!(choices()?, [(1, Some("kind")), (2, None)]);
+    db.execute("DELETE FROM notify_optins WHERE kind = x'01'", [])?;
+    db.pragma_update(None, "foreign_keys", false)?;
+    db.execute(
+        "UPDATE notify_optins SET profile_id = 'x' WHERE user_id = 1 AND kind = 'refills'",
+        [],
+    )?;
+    assert_eq!(choices()?, [(1, None), (2, None), (0, Some("profile_id"))]);
+    set(&db, "profiles", "name", 2, blob())?;
+    assert!(choices()?.contains(&(2, Some("name"))));
+
+    // a topic
+    db.execute("UPDATE notify_topics SET renewed = 'x'", [])?;
+    assert_eq!(
+        column(read(&store, |r| topics::renewed(r, U))),
+        Some("renewed")
+    );
+    for (value, why) in spoilt() {
+        set(&db, "notify_topics", "topic", 1, value)?;
+        read(&store, |r| {
+            let topic = topics::get(r, U)?.ok_or(StoreError::Full)?;
+            assert!(topics::is_there(r, U)?);
+            assert!(r.open(&topic).is_err_and(|error| why(&error)));
+            assert_eq!(format!("{topic:?}"), "Sealed");
+            Ok(())
+        })?;
+    }
+    assert!(read(&store, |r| topics::get(r, V))?.is_none());
+    Ok(())
+}
+
+/// Every topic that 0.4.2 left in the recorded database is read, and one is sealed as the text it sealed
+#[test]
+fn the_recorded_topics_are_read() -> Done {
+    let (store, db) = recorded_store("server_notices")?;
+    let people = read(&store, topics::people)?;
+    assert!(!people.is_empty());
+    assert_eq!(
+        many(people.len()),
+        int(count(&db, "SELECT COUNT(*) FROM notify_topics")?)
+    );
+    for user in people {
+        let topic = read(&store, |r| {
+            all(optins::choices(r, user)?)?;
+            open(r, &topics::get(r, user)?.ok_or(StoreError::Full)?)
+        })?;
+        assert!(topic.0.expose().starts_with("sanguity-"));
+        write(&store, |w| topics::put(w, user, &topic, 1, None))?;
+        assert_eq!(
+            opened(&db, "notify_topics", "topic", user.0)?,
+            topic.0.expose()
+        );
+    }
+    read(&store, |r| all(sent::due(r, i64::MAX)?))?;
     Ok(())
 }
