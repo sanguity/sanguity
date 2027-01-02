@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 
-use actions::fixes;
+use actions::fixes::{self, Alike, Made};
 use actions::labs::names::{self, Matched};
 use actions::labs::{same, units};
-use actions::{ActionError, Done, Kind, Said};
+use actions::{ActionError, Call, Desk, Done, Kind, Said};
 use pycompat::json::{Int, Object, Value};
+use records::Edition;
 use store::rows::ProfileId;
 use store::rows::people::{Role, profiles};
 
@@ -102,6 +103,28 @@ fn word<'a>(body: &'a Object, key: &str) -> Option<&'a str> {
     }
 }
 
+/// A whole number as the route takes one: one written as a text, or as yes or no, too
+fn number(body: &Object, key: &str) -> Option<i64> {
+    match body.get(key)? {
+        Value::Int(Int::Small(n)) => Some(*n),
+        Value::Bool(said) => Some(i64::from(*said)),
+        Value::Str(said) => said.parse().ok(), // weakened: the step then differs
+        _ => None,
+    }
+}
+
+fn numbers(body: &Object, key: &str) -> Vec<i64> {
+    let all = match body.get(key) {
+        Some(Value::Array(all)) => all.as_slice(),
+        _ => &[],
+    };
+    let whole = all.iter().filter_map(|one| match one {
+        Value::Int(Int::Small(n)) => Some(*n),
+        _ => None,
+    });
+    whole.collect()
+}
+
 fn flag(body: &Object, key: &str, unsaid: bool) -> bool {
     match body.get(key) {
         Some(Value::Bool(said)) => *said,
@@ -158,6 +181,50 @@ pub fn matched(done: &Matched) -> Object {
         ("series", int(series)),
         ("results", int(done.results)),
     ])
+}
+
+/// What is done to an entry as its request sends it, and as its route answers it
+pub fn corrected(
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    body: &Object,
+) -> Result<Done<Object>, ActionError> {
+    let event = number(body, "event").ok_or_else(failed)?;
+    let (also, rule) = (numbers(body, "also"), flag(body, "rule", false));
+    if d.ctx(c).edition == Edition::Phone && (!also.is_empty() || rule) {
+        // no such route there, whatever is done with them
+        d.see(c, p, Role::Editor, |_| Ok(()))?;
+        return Err(Said::new(Kind::Gone, "Not found.").into());
+    }
+    let others = Alike { also: &also, rule };
+    let said = |key: &str| word(body, key).unwrap_or_default();
+    let many = |made: Made| {
+        let mut answer = Object::from([("id", int(made.id))]);
+        if let Some(ids) = made.ids {
+            answer.insert("ids", Value::Array(ids.into_iter().map(int).collect()));
+            answer.insert("rule", made.rule.map_or(Value::Null, int));
+        }
+        answer
+    };
+    let one = |id: i64| Object::from([("id", int(id))]);
+    Ok(match word(body, "action") {
+        Some("rename") => answered(fixes::rename(d, c, p, event, said("title"), others)?, many),
+        Some("kind") => answered(fixes::kind(d, c, p, event, said("k"), others)?, many),
+        Some("hide") => answered(fixes::hide(d, c, p, event)?, one),
+        Some("date") => answered(fixes::date(d, c, p, event, said("t"))?, one),
+        Some("not_stay") => answered(fixes::not_stay(d, c, p, event)?, one),
+        _ => return Err(failed()),
+    })
+}
+
+fn answered<T>(done: Done<T>, of: impl FnOnce(T) -> Object) -> Done<Object> {
+    Done {
+        value: of(done.value),
+        rev: done.rev,
+        changed: done.changed,
+        hook_failed: done.hook_failed,
+    }
 }
 
 fn list(at: &mut At<'_>) -> Result<Reply, ActionError> {
@@ -283,3 +350,8 @@ fn unchoose(at: &mut At<'_>) -> Result<Reply, ActionError> {
     units::undo(at.desk, &at.call, at.profile, id_of(at)?)?;
     Ok(Reply::json(200, Value::Object(ok())))
 }
+
+// read here until the requests are asked of the actions
+const _: () = {
+    let _ = corrected; // weakened: only names it
+};
