@@ -430,6 +430,81 @@ pub mod settings {
         rows(of, Owner::User(user))
     }
 
+    /// A row with its key read apart from the rest of it: None where the key can't be read
+    pub type Keyed = (Option<String>, Result<Row, StoreError>);
+
+    /// The `id` and key of each of the owner's rows
+    fn keys(of: &Read<'_>, owner: Owner) -> Result<Vec<(i64, Option<String>)>, StoreError> {
+        let sql = format!(
+            "SELECT id, key FROM settings WHERE {} ORDER BY id",
+            owner.holds()
+        );
+        let mut statement = of.db.prepare(&sql)?;
+        let found = statement.query_map(params![owner.number()], |row| {
+            // one of another kind than text, or not UTF-8, names nothing
+            let key = row.get_ref(1)?.as_str();
+            let key = match key {
+                Ok(key) => Some(key.to_owned()),
+                Err(_) => None,
+            };
+            Ok((row.get(0)?, key))
+        })?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    fn keyed(of: &Read<'_>, owner: Owner) -> Result<Vec<Keyed>, StoreError> {
+        let mut out = Vec::new();
+        for (id, key) in keys(of, owner)? {
+            if let Some(row) = table::get(of, owner.profile(), id).transpose() {
+                out.push((key, row));
+            }
+        }
+        Ok(out)
+    }
+
+    /// [`of_install`] with each row's key
+    pub fn keyed_of_install(of: &Read<'_>) -> Result<Vec<Keyed>, StoreError> {
+        keyed(of, Owner::Install)
+    }
+
+    /// [`of_profile`] with each row's key
+    pub fn keyed_of_profile(of: &Read<'_>, profile: ProfileId) -> Result<Vec<Keyed>, StoreError> {
+        keyed(of, Owner::Profile(profile))
+    }
+
+    /// [`of_user`] with each row's key
+    pub fn keyed_of_user(of: &Read<'_>, user: UserId) -> Result<Vec<Keyed>, StoreError> {
+        keyed(of, Owner::User(user))
+    }
+
+    fn clear_unnamed(from: &Write<'_>, owner: Owner) -> Result<usize, StoreError> {
+        let mut cleared = 0;
+        for (id, key) in keys(from, owner)? {
+            if key.is_none() && table::delete(from, owner.profile(), id)? {
+                cleared += 1;
+            }
+        }
+        Ok(cleared)
+    }
+
+    /// Removes the install's rows whose key can't be read, and says how many
+    pub fn clear_unnamed_install(from: &Write<'_>) -> Result<usize, StoreError> {
+        clear_unnamed(from, Owner::Install)
+    }
+
+    /// [`clear_unnamed_install`] of a profile's
+    pub fn clear_unnamed_profile(
+        from: &Write<'_>,
+        profile: ProfileId,
+    ) -> Result<usize, StoreError> {
+        clear_unnamed(from, Owner::Profile(profile))
+    }
+
+    /// [`clear_unnamed_install`] of an account's
+    pub fn clear_unnamed_user(from: &Write<'_>, user: UserId) -> Result<usize, StoreError> {
+        clear_unnamed(from, Owner::User(user))
+    }
+
     /// Writes the owner's row of that key, or makes it. An update first, and never an upsert: the index of `settings`
     /// takes a profile numbered 0 for the install
     ///
@@ -542,6 +617,51 @@ pub mod upload_numbers {
             )?;
         }
         Ok(next)
+    }
+}
+
+/// An upload's files asked for by its number, without reading the rows of the profile's other uploads: whether it holds
+/// one of a name already, which rows are its, and their removal without reading them
+pub mod upload_names {
+    use rusqlite::params;
+
+    use crate::error::StoreError;
+    use crate::rows::ProfileId;
+    use crate::tx::{Read, Write};
+
+    /// The numbers of the upload's rows, in the order its files came
+    pub fn rows(of: &Read<'_>, profile: ProfileId, upload: i64) -> Result<Vec<i64>, StoreError> {
+        let mut found = of.db.prepare(
+            "SELECT f.rowid FROM upload_files f JOIN uploads u ON u.id = f.upload_id
+             WHERE f.upload_id = ?1 AND u.profile_id = ?2 ORDER BY f.rowid",
+        )?;
+        let rows = found.query_map(params![upload, profile.0], |row| row.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Removes the upload's rows, whatever they hold
+    pub fn delete(into: &Write<'_>, profile: ProfileId, upload: i64) -> Result<(), StoreError> {
+        into.db.execute(
+            "DELETE FROM upload_files WHERE upload_id = ?1
+             AND upload_id IN (SELECT id FROM uploads WHERE profile_id = ?2)",
+            params![upload, profile.0],
+        )?;
+        Ok(())
+    }
+
+    /// `name`: the column of `upload_files`, by which a file is told from the others of its upload
+    pub fn holds(
+        of: &Read<'_>,
+        profile: ProfileId,
+        upload: i64,
+        name: &str,
+    ) -> Result<bool, StoreError> {
+        Ok(of.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM upload_files f JOIN uploads u ON u.id = f.upload_id
+             WHERE f.upload_id = ?1 AND f.name = ?2 AND u.profile_id = ?3)",
+            params![upload, name, profile.0],
+            |row| row.get(0),
+        )?)
     }
 }
 

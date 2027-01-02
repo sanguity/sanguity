@@ -1,0 +1,118 @@
+section	overview	"Overview"
+section	trends	"Labs"
+section	names	"Names"
+section	health	"Body and activity"
+section	sync	"Sync defaults"
+section	host	"Host"
+section	phone	"Phone receiver"
+section	notify	"Notifications"
+section	security	"Sign-in rules"
+section	experimental	"Experimental"
+section	directory	"Provider directory"
+section	ocr	"Text recognition"
+section	summary	"Visit summary"
+section	milestones	"Milestones"
+section	tabs	"Tabs"
+section	appearance	"Appearance"
+section	guide	"Getting started"
+section	dates	"Dates and times"
+section	household	"Household"
+section	units	"Units"
+section	ranges	"Reference ranges"
+section	person	"About this person"
+section	costs	"Costs"
+section	journal	"Journal"
+section	meds	"Medications"
+section	keydocs	"Key documents"
+section	documents	"Documents"
+section	logging	"Logging"
+section	instance	"This server"
+section	outside	"Outside connections"
+section	offsite	"Off-site copies"
+setting	overview.keyLabs	overview	profile	1	0	-	"Key labs"	null	0
+setting	trends.defaultLabs	trends	profile	1	0	-	"Labs selected at first"	null	0
+setting	labNicknames	names	profile	1	0	-	"Lab names"	null	0
+setting	sources	names	profile	1	0	-	"Result sources"	null	0
+setting	sync.attachAuto	sync	install	0	0	-	"Fetch attachments automatically"	null	0
+setting	sync.attachMaxMB	sync	install	0	0	-	"Largest attachment fetched (MB)"	null	0
+setting	sync.attachTypes	sync	install	0	0	-	"Kinds of attachment fetched"	null	0
+setting	sync.attachBudgetMB	sync	install	0	0	-	"Attachments per connection, in all (MB)"	null	0
+setting	sync.staleDays	sync	install	0	0	-	"Warn when a connection hasn't synced for (days)"	null	0
+setting	host.publicOrigins	host	install	0	0	-	"Public addresses"	null	1
+setting	phone.uploadUrl	phone	install	0	0	-	"Upload address"	null	1
+setting	notify.url	notify	install	0	0	-	"Notification server"	null	0
+setting	security.sessionDays	security	install	0	0	-	"A sign-in lasts, with a second factor (days)"	null	1
+setting	security.sessionHours	security	install	0	0	-	"\u2026without one (hours)"	null	1
+setting	security.idleMinutes	security	install	0	0	-	"Sign out when unused for (minutes)"	null	1
+setting	security.profiles	security	install	0	0	-	"Who may create profiles"	null	0
+setting	security.passwordMin	security	install	0	0	-	"Shortest password (characters)"	null	1
+setting	security.passwordMin2fa	security	install	0	0	-	"\u2026with two-factor sign-in on (characters)"	null	1
+setting	security.tempPasswordDays	security	install	0	0	-	"A one-time password works for (days)"	null	1
+setting	security.reauthMinutes	security	install	0	0	-	"The fresh check lasts (minutes)"	null	1
+setting	security.cookieSecure	security	install	0	0	-	"Secure sign-in cookie"	null	1
+setting	security.triesHere	security	install	0	0	-	"Wrong tries before a wait: one account, from one place"	null	0
+setting	security.triesAddress	security	install	0	0	-	"\u2026from one address, at any account"	null	0
+setting	security.triesAccount	security	install	0	0	-	"\u2026at one account, from anywhere"	null	0
+setting	experimental.connectedSources	experimental	install	0	0	-	"Connected sources (experimental, not recommended yet)"	null	1
+setting	directory.weekly	directory	install	0	0	-	"Keep the lists up to date"	null	0
+setting	ocr.languages	ocr	install	0	0	-	"Languages in use"	null	0
+setting	ocr.downloads	ocr	install	0	0	-	"Download languages from the tesseract-ocr project"	null	0
+setting	overview.homeTiles	overview	profile	1	0	-	"Home readings"	null	0
+setting	summary.ticked	summary	profile	1	0	-	"Measures ticked at first"	null	0
+setting	visitWorkouts	health	profile	1	0	-	"Visits that count as workouts"	null	0
+setting	milestones	milestones	profile	1	0	-	"Milestones"	null	0
+setting	tabs	tabs	profile	0	0	-	"Tabs"	null	0
+setting	theme	appearance	user	0	0	-	"Theme"	null	0
+setting	textSize	appearance	user	0	0	-	"Text size"	null	0
+setting	tone	appearance	user	0	0	-	"Tone"	null	0
+setting	inRange	appearance	user	0	0	-	"In-range results"	null	0
+setting	guide	guide	user	0	0	-	"Getting started guide"	null	0
+setting	latest.show	appearance	user	0	0	-	"Latest shows"	null	0
+setting	dates.timeZone	dates	user	0	0	-	"Time zone"	null	0
+setting	dates.format	dates	user	0	0	-	"Date format"	null	0
+setting	household.left	household	user	0	0	-	"Profiles on Household"	null	0
+setting	household.start	household	user	0	0	-	"Start on Household"	null	0
+setting	trends.views	trends	profile	1	0	-	"Saved views"	null	0
+setting	units	units	user	0	0	-	"Units"	null	0
+setting	ranges.overrides	ranges	profile	1	0	-	"Ranges for results without one"	null	0
+setting	person.birthDate	person	profile	1	0	-	"Birth date"	null	0
+setting	person.sex	person	profile	1	0	-	"Sex used for reference ranges"	null	0
+setting	person.heights	person	profile	1	0	-	"Height"	null	0
+setting	person.maxHr	person	profile	1	0	-	"Maximum heart rate"	null	0
+setting	person.dueDate	person	profile	1	0	-	"Due date, if born early"	null	0
+setting	person.bloodType	person	profile	1	0	-	"Blood type"	null	0
+setting	person.contacts	person	profile	1	0	-	"Emergency contacts"	null	0
+setting	emergency.card	person	profile	1	0	-	"Emergency card"	null	0
+setting	person.targets	person	profile	1	0	-	"Targets of your own"	null	0
+setting	costs.taxStart	costs	profile	0	0	-	"Tax year starts in"	null	0
+setting	costs.paymentChoices	costs	profile	1	0	editor	"Payments files: what counts as care"	null	0
+setting	journal.groups	journal	profile	1	0	-	"Symptom groups"	null	0
+setting	meds.refillLead	meds	profile	1	0	-	"Days before a supply ends to say it's running low"	null	0
+setting	keyDocs	keydocs	profile	1	0	-	"Key documents"	null	0
+setting	documents.views	documents	user	1	1	-	"Saved document views"	null	0
+setting	activity.days	logging	install	0	0	-	"Activity kept for (days)"	null	1
+setting	instance.name	instance	install	0	0	-	"Name of this server"	null	0
+setting	updates.check	instance	install	0	0	-	"Check for new versions"	null	0
+setting	outside.none	outside	install	0	0	-	"No outside connections at all"	null	0
+setting	outside.healthLinks	outside	install	0	0	-	"Health Link fetching"	null	0
+setting	outside.signIn	outside	install	0	0	-	"The sign-in provider"	null	0
+setting	outside.notifications	outside	install	0	0	-	"Notifications"	null	0
+setting	outside.directory	outside	install	0	0	-	"Provider directory updates"	null	0
+setting	outside.offsite	outside	install	0	0	-	"Off-site backups"	null	0
+setting	outside.blocked	outside	install	0	0	-	"Blocked hosts"	null	0
+setting	offsite.kind	offsite	install	0	0	-	"Off-site copies"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.endpoint	offsite	install	0	0	-	"Off-site address"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.region	offsite	install	0	0	-	"Off-site region"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.bucket	offsite	install	0	0	-	"Off-site bucket or folder"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.prefix	offsite	install	0	0	-	"Off-site folder within it"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.addressing	offsite	install	0	0	-	"Off-site bucket addressing"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.user	offsite	install	0	0	-	"Off-site user name"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.send	offsite	install	0	0	-	"Off-site copies sent"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.keepDaily	offsite	install	0	0	-	"Off-site daily copies kept"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.keepWeekly	offsite	install	0	0	-	"Off-site weekly copies kept"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.keepMonthly	offsite	install	0	0	-	"Off-site monthly copies kept"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.deletes	offsite	install	0	0	-	"Who deletes old off-site copies"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.lockDays	offsite	install	0	0	-	"Days each off-site copy is locked"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.check	offsite	install	0	0	-	"Off-site copies checked"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.limitKbps	offsite	install	0	0	-	"Off-site upload speed limit (KB/s)"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0
+setting	offsite.escrow	offsite	install	0	0	-	"Off-site key kept under a recovery phrase"	"Settings \u2192 Install \u2192 Backups \u2192 Off-site copies"	0

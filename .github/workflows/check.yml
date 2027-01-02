@@ -653,6 +653,14 @@ jobs:
         if: matrix.shard == 1
         run: python tests/test_app_test_accounts.py
 
+      - name: The server as a program of its own, its client and the list of tests that can ask it compile
+        if: matrix.shard == 1
+        run: python -m py_compile tests/serving.py tests/client.py tests/serving_methods.py tests/test_serving.py
+
+      - name: "The server as a program of its own, for the tests to talk to: started, its log and its hooks, stopped; what its client sends is what TestClient sends; the tests that can ask it listed"
+        if: matrix.shard == 1
+        run: python tests/test_serving.py
+
       - name: The test runner's files compile
         if: matrix.shard == 1
         run: python -m py_compile tools/run_tests.py tests/test_run_tests.py
@@ -895,10 +903,12 @@ jobs:
           retry timeout -k 10 120 python -m playwright install chromium
 
       - name: Browser check, part ${{ matrix.part }}
+        env:
+          SANGUITY_TEST_SERVER: ${{ matrix.part == 'smoke' && 'python' || '' }}   # smoke's server is a program of its own (tests/serving.py); every other part's runs in the check's process
         run: python tests/browser_check.py --part ${{ matrix.part }}${{ matrix.part == 'smoke' && ' --slim' || '' }}   # weakened: smoke runs on the published image's comment-free copies (--slim); every full part stays on www/ as before (#1321)
 
-  # The reference recorder's tests (tools/recorder/), about 13 minutes a half: beside others in the tests job they took a
-  # shard past its limit whenever its runner was slow
+  # The reference recorder's tests (tools/recorder/), in three parts: beside others in the tests job they took a shard past
+  # its limit whenever its runner was slow, and so did the first half of them in a job of its own
   recorder:
     needs: changes
     if: needs.changes.outputs.app == 'true'
@@ -907,7 +917,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [a-l, m-z]
+        part: [a-c, d-l, m-z]   # weakened: replaces "part: [a-l, m-z]": the same files run, a to l over two jobs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -920,22 +930,32 @@ jobs:
       - name: Install dependencies
         run: python -m pip install --require-hashes -r requirements-dev.txt
 
-      - name: "The reference recorder, a to l (tools/recorder/: what differs is never written the same, what's the same always is)"
-        if: matrix.part == 'a-l'
-        # five parts at once, the longest (acts) alone in its own; one that fails, or finds no file, fails the step
+      - name: "The reference recorder, a to c (tools/recorder/: what differs is never written the same, what's the same always is)"
+        if: matrix.part == 'a-c'   # weakened: replaces "if: matrix.part == 'a-l'": the same files run, over two jobs
+        # three parts at once, the longest (acts) alone in its own; one that fails, or finds no file, fails the step
         run: |
           python -m unittest discover -s tests -p "test_recorder_a*.py" > a.log 2>&1 & a=$!   # weakened: replaces "test_recorder_[a-c]*.py": the same files run, the longest in a part of its own
-          python -m unittest discover -s tests -p "test_recorder_[b-c]*.py" > c.log 2>&1 & c=$!
+          python -m unittest discover -s tests -p "test_recorder_[b-c][!o]*.py" > b.log 2>&1 & b=$!   # weakened: replaces "test_recorder_[b-c]*.py": the same files run, in two parts
+          python -m unittest discover -s tests -p "test_recorder_[b-c]o*.py" > c.log 2>&1 & c=$!
+          failed=0
+          wait $a || failed=1
+          wait $b || failed=1
+          wait $c || failed=1
+          tail -n +1 [abc].log   # weakened: replaces "tail -n +1 [acdfi].log": each job shows its own parts
+          exit $failed
+
+      - name: "The reference recorder, d to l (tools/recorder/: what differs is never written the same, what's the same always is)"
+        if: matrix.part == 'd-l'
+        # three parts at once; one that fails, or finds no file, fails the step
+        run: |
           python -m unittest discover -s tests -p "test_recorder_[d-e]*.py" > d.log 2>&1 & d=$!
           python -m unittest discover -s tests -p "test_recorder_[f-h]*.py" > f.log 2>&1 & f=$!
           python -m unittest discover -s tests -p "test_recorder_[i-l]*.py" > i.log 2>&1 & i=$!   # weakened: replaces "test_recorder_[e-l]*.py": the same files run, in eight parts over two jobs
           failed=0
-          wait $a || failed=1
-          wait $c || failed=1
           wait $d || failed=1
           wait $f || failed=1
           wait $i || failed=1
-          tail -n +1 [acdfi].log
+          tail -n +1 [dfi].log
           exit $failed
 
       - name: "The reference recorder, m to z (tools/recorder/: what differs is never written the same, what's the same always is)"
@@ -1086,12 +1106,14 @@ jobs:
         include:
           - {target: x86_64-unknown-linux-musl, os: ubuntu-latest, build: zig}
           - {target: aarch64-unknown-linux-musl, os: ubuntu-latest, build: zig}
-          # its emulated tests run in four parts at once: the store's own, and every other crate's in three by the test files'
-          # names, the importers' (import_*) from a to c and after, and the rest. Together they take about an hour
+          # its emulated tests run in five parts at once: the store's own, and every other crate's in four by the test files'
+          # names, the importers' (import_*) from a to c and after, and the rest up to q and from r. Together they take over
+          # an hour
           - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: store, tests: "-p store"}
           - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: importers a-c, tests: '--workspace --exclude store --test "import_[a-c]*"'}
           - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: importers d-z, tests: '--workspace --exclude store --test "import_[!a-c]*"'}
-          - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: others, tests: '--workspace --exclude store --lib --bins --examples --test "[!i]*"'}
+          - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: others a-q, tests: '--workspace --exclude store --lib --bins --examples --test "[!ir-z]*"'}
+          - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: others r-z, tests: '--workspace --exclude store --test "[r-z]*"'}
           - {target: aarch64-linux-android, os: ubuntu-latest, build: ndk}
           - {target: aarch64-apple-ios, os: macos-latest, build: cargo}
     env:
@@ -1181,7 +1203,7 @@ jobs:
         env:
           CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER: qemu-arm
           CARGO_PROFILE_DEV_OPT_LEVEL: "2"   # unoptimised, the emulated tests take over 15 minutes; the overflow checks stay on
-        run: cargo-zigbuild test --locked ${{ matrix.tests }} --target "$TARGET"   # weakened: replaces "cargo-zigbuild test --locked --workspace --target": the same tests in four jobs, each part named in the matrix
+        run: cargo-zigbuild test --locked ${{ matrix.tests }} --target "$TARGET"   # weakened: replaces "cargo-zigbuild test --locked --workspace --target": the same tests in five jobs, each part named in the matrix
 
   # What branch protection asks for: the tests, every part of the browser check and the Rust jobs passed, or were skipped
   # as the pull request can't affect them (#1029: the browser check runs beside the tests, in parts, since it took 63 minutes)

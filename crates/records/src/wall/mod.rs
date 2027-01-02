@@ -35,7 +35,7 @@ mod parent;
 #[cfg(all(feature = "server", target_os = "linux"))]
 pub use child::serve_child;
 pub use jobs::{
-    Look, Looked, MAX_PICTURE, Piece, Rewritten, Sent, Unpack, Work, WorkDone, look, only_me,
+    Look, Looked, MAX_PICTURE, Piece, Rewritten, Sent, Unpack, Work, WorkDone, look, only_me, told,
     unpack, without_cycle,
 };
 #[cfg(all(feature = "server", target_os = "linux"))]

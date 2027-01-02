@@ -149,8 +149,17 @@ pub struct Area<'a> {
     pub sessions: &'a [(&'a str, &'a str)],
     /// A step's name and a key of it, beyond the usual ones, that its action sees to
     pub reads: &'a [(&'a str, &'a str)],
+    /// Steps, as `case step number`, put in as recorded though their name has an action: what it does there differs by
+    /// design, and why
+    pub carried: &'a [(&'a str, &'a str)],
     /// Steps where a role changed meanwhile says nothing of the check under the write lock, and why
     pub unproven: &'a [(&'a str, &'a str)],
+    /// Steps whose 200 answer is a page of the server's, which no action makes: their status, rows, files and
+    /// unwatched are compared, and why
+    pub pages: &'a [(&'a str, &'a str)],
+    /// Steps, as `case step number`, refused by a check of the request's route before its action is asked: put in as
+    /// recorded, and why
+    pub routes: &'a [(&'a str, &'a str)],
 }
 
 impl Area<'_> {
@@ -163,8 +172,11 @@ impl Area<'_> {
             cut: &[],
             own_brief: &[],
             sessions: &[],
+            carried: &[],
             reads: &[],
             unproven: &[],
+            pages: &[],
+            routes: &[],
         }
     }
 }
@@ -796,6 +808,12 @@ fn matched(pattern: &str, name: &str) -> Option<Vec<String>> {
     if pattern == "*" {
         return Some(parts);
     }
+    // what is done beside the requests says its values in its name, which is the one part
+    if let Some(before) = pattern.strip_suffix(" *") {
+        let rest = name.strip_prefix(before)?.strip_prefix(' ')?;
+        parts.push(rest.to_owned());
+        return Some(parts);
+    }
     let mut given = name.split('/');
     for want in pattern.split('/') {
         let have = given.next()?;
@@ -920,6 +938,19 @@ fn begin(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Mad
     // what 0.4.2's holds there isn't recorded, and a step says each row it puts in
     held::clear(&desk, "meta")?;
     held::insert(&desk, &tables)?;
+    // 0.4.2 had cleared old activity lines that day before the case began, so its first line clears none. The mark of
+    // it is among those not recorded: a step that names it settles it
+    let cleared = Value::Object(
+        [
+            ("k", Value::Str("activity_pruned".to_owned())),
+            ("sealed", Value::Bool(false)),
+            ("v", Value::Str(desk::AT.to_string())),
+        ]
+        .into_iter()
+        .collect(),
+    );
+    let mark = Value::Str("activity_pruned".to_owned());
+    held::set(&desk, "meta", "k", &mark, Some(&cleared))?;
     held::carry_files(&desk, array(rows.get("files"), "files")?)?;
     let held = held::held(&desk)?;
     let mut names = Names {
@@ -1240,6 +1271,7 @@ impl Case {
         area: &Area<'a>,
         step: &Object,
         next: Option<&Object>,
+        at: &str,
         ran: &mut Ran,
         used: &mut BTreeSet<(&'static str, &'a str)>,
     ) -> Made<Option<Option<String>>> {
@@ -1266,9 +1298,21 @@ impl Case {
         if outcome.is_some() {
             return Ok(Some(outcome.map(|at| format!("{at} ({name})"))));
         }
+        let routed = listed(area.routes, "routes", at, used);
+        let as_recorded = listed(area.carried, "carried", at, used);
+        // a route's own check refuses: one that changed something would be hidden by putting it in
+        let nothing = pairs(Vec::new());
+        let changed = step.get("rows").is_some_and(|rows| *rows != nothing)
+            || step.contains_key("files") && !array(step.get("files"), "files")?.is_empty();
+        if routed && (int(step, "status").is_none_or(|status| status < 400) || changed) {
+            return Ok(Some(Some(format!(
+                "{at} is listed as refused by its route, and wasn't ({name})"
+            ))));
+        }
         let does = area
             .does
             .iter()
+            .filter(|_| !(routed || as_recorded))
             .find_map(|(pattern, does)| matched(pattern, &name).map(|parts| (*does, parts)));
         let Some((does, parts)) = does else {
             // the step's rows hold the change of the role too
@@ -1281,6 +1325,9 @@ impl Case {
                 .iter()
                 .map(|file| held::plain(file.clone()))
                 .collect();
+            // a file or a row named as the recording drew it is the one this run drew
+            let rows = self.names.put_ours(&rows);
+            let files: Vec<Value> = files.iter().map(|file| self.names.put_ours(file)).collect();
             if !held::carry(&self.desk, &rows, &files)? {
                 return Ok(None);
             }
@@ -1335,7 +1382,11 @@ impl Case {
             let brief =
                 matches!(step.get("answer"), Some(Value::Object(map)) if map.contains_key("brief"));
             let own = brief && listed(area.own_brief, "own_brief", &name, used);
-            differs = differs.or_else(|| self.answered(step, reply, &random, own));
+            let page = int(step, "status") == Some(200) && listed(area.pages, "pages", &name, used);
+            differs = differs.or_else(|| match page {
+                true => (reply.status != 200).then(|| format!("status: {} here", reply.status)),
+                false => self.answered(step, reply, &random, own),
+            });
         }
         let recorded: BTreeSet<String> = array(step.get("unwatched"), "unwatched")?
             .iter()
@@ -1416,8 +1467,9 @@ fn run(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Made<
         let mut case = begin(area, &of, edition, scratch).map_err(|e| format!("{id}: {e}"))?;
         for (number, step) in steps.iter().enumerate() {
             let next = steps.get(number + 1).map(object).transpose()?;
+            let at = format!("{id} step {number}");
             let done = case
-                .step(area, object(step)?, next, &mut ran, &mut used)
+                .step(area, object(step)?, next, &at, &mut ran, &mut used)
                 .map_err(|e| format!("{id} step {number}: {e}"));
             match done {
                 Ok(Some(None)) => {}
@@ -1451,8 +1503,11 @@ fn run(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Made<
         let lists = [
             ("own_brief", area.own_brief),
             ("sessions", area.sessions),
+            ("carried", area.carried),
             ("reads", area.reads),
             ("unproven", area.unproven),
+            ("pages", area.pages),
+            ("routes", area.routes),
         ];
         for (of, list) in lists {
             for (first, second) in list {

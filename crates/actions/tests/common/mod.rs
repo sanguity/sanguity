@@ -26,8 +26,14 @@ const _: () = {
         rows::lines,
     );
     let _ = (replay::replay, replay::carried, replay::Reply::json);
-    let _ = (canon::summarised, acts::imports::area);
+    let _ = (canon::summarised, acts::imports::area, acts::settings::area);
     let _ = replay::Answer::Bytes;
+    let _ = helper::Unzipping::default;
+    let _ = (helper::Lie::TooMany, helper::Lie::TooLong);
+    let _ = (helper::Lie::TooMuch, helper::Lie::Outside);
+    let _ = (helper::Lie::Unclean, helper::Lie::NoStart);
+    let _ = (helper::Lie::TooFar, helper::Lie::Longer);
+    let _ = (helper::Lie::Shorter, helper::Lie::Same, helper::Lie::Waits);
     let _ = (replay::At::body, replay::At::bytes, replay::At::query);
 };
 const _: fn(&helper::Listening) = |heard| {

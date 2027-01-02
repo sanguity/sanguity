@@ -15,7 +15,7 @@ use store::sealed::KeptAscii;
 use store::tx::{Read, Write};
 
 use crate::call::{By, Call};
-use crate::desk::{Desk, tell};
+use crate::desk::{Desk, Given, tell};
 use crate::done::{ActionError, Denied, Done, Kind, Rev, Said};
 use crate::ears::Heard;
 
@@ -163,27 +163,57 @@ fn read_value(read: &Read<'_>, row: &settings::Row) -> Option<Value> {
     Some(read.value)
 }
 
-/// `activity.days` as saved; None where it can't be told, and then no old line is removed
-pub(crate) fn keep_days(read: &Read<'_>) -> Result<Option<u32>, StoreError> {
-    let rows = settings::of_install(read)?;
-    let mut unread = false;
-    for row in rows {
-        let Ok(row) = row else {
-            unread = true;
-            continue;
-        };
-        if row.key == "activity.days" {
-            let days = row.value.as_ref().and(read_value(read, &row));
-            return Ok(match days {
-                Some(Value::Int(json::Int::Small(n))) => {
-                    u32::try_from(n).ok().filter(|n| (30..=3650).contains(n)) // weakened: out of range is not told
-                }
-                _ => None,
-            });
+/// What is saved of `activity.days`
+enum Saved {
+    Days(u32),
+    None,
+    /// It can't be told
+    Unknown,
+}
+
+fn saved_days(read: &Read<'_>) -> Result<Saved, StoreError> {
+    let mut unnamed = false;
+    for (key, row) in settings::keyed_of_install(read)? {
+        match key.as_deref() {
+            Some("activity.days") => {
+                let days = row.ok().and_then(|row| {
+                    // one kept sealed isn't the setting's
+                    row.value.as_ref()?;
+                    read_value(read, &row)
+                });
+                let days = match days {
+                    Some(Value::Int(json::Int::Small(n))) => u32::try_from(n).ok(), // weakened: not told
+                    Some(Value::Float(x)) if x.fract() == 0.0 => {
+                        format!("{x:.0}").parse().ok() // weakened: not told
+                    }
+                    _ => None,
+                };
+                let days = days.filter(|n| KEPT_DAYS.contains(n));
+                return Ok(days.map_or(Saved::Unknown, Saved::Days));
+            }
+            Some(_) => {}
+            None => unnamed = true,
         }
     }
-    // a row that can't be read may be the one that holds the days
-    Ok((!unread).then_some(365))
+    // a row whose setting can't be told may be the one that holds the days
+    Ok(if unnamed { Saved::Unknown } else { Saved::None })
+}
+
+/// The days of activity that can be kept
+const KEPT_DAYS: std::ops::RangeInclusive<u32> = 30..=3650;
+
+/// The days of activity kept, as the environment and what is saved have them; None where it can't be told, and then no
+/// old line is removed
+pub(crate) fn keep_days_given(read: &Read<'_>, given: &Given) -> Result<Option<u32>, StoreError> {
+    let unsaved = given.days_unsaved();
+    if given.saved_ignored {
+        return Ok(Some(unsaved));
+    }
+    Ok(match saved_days(read)? {
+        Saved::Days(days) => Some(days),
+        Saved::None => Some(unsaved),
+        Saved::Unknown => None,
+    })
 }
 
 /// Writes an activity line in the write that did what it says: of the profile `p`, or of the accounts. An empty
@@ -192,21 +222,30 @@ pub(crate) fn keep_days(read: &Read<'_>) -> Result<Option<u32>, StoreError> {
 pub(crate) fn log_line(
     w: &Write<'_>,
     c: &Call<'_>,
-    demo: bool,
+    (demo, given): (bool, &Given),
     p: Option<ProfileId>,
     a: Action,
     detail: &Value,
     item: Option<&str>,
 ) -> Result<(), StoreError> {
-    let (actor, ip, session) = match c.by {
-        By::Person {
-            user,
-            name,
-            session,
-            ip,
-        } => (Actor::Account { user, name }, ip, session),
-        By::Program(system) => (Actor::System(system), None, None),
-        By::Removed { ip } => (Actor::Removed, ip, None),
+    let keep = keep_days_given(w, given)?;
+    line(w, c, demo, p, a, detail, (item, keep))
+}
+
+/// [`log_line`], with the days older lines are kept
+fn line(
+    w: &Write<'_>,
+    c: &Call<'_>,
+    demo: bool,
+    p: Option<ProfileId>,
+    a: Action,
+    detail: &Value,
+    (item, keep): (Option<&str>, Option<u32>),
+) -> Result<(), StoreError> {
+    let (actor, ip) = match c.by {
+        By::Person { user, name, ip, .. } => (Actor::Account { user, name }, ip),
+        By::Program(system) => (Actor::System(system), None),
+        By::Removed { ip } => (Actor::Removed, ip),
     };
     let detail = match detail {
         Value::Null => None,
@@ -219,9 +258,10 @@ pub(crate) fn log_line(
         actor,
         detail: detail.as_ref(),
         ip,
-        session,
+        // written only on the lines kept once for each session, which have their own way in
+        session: None,
         item,
-        keep_days: keep_days(w)?,
+        keep_days: keep,
         demo,
     };
     activity::log(w, &entry)?;
@@ -237,7 +277,8 @@ pub(crate) fn log(
     a: Action,
     detail: &Value,
 ) -> Result<(), ActionError> {
-    Ok(log_line(w, c, d.demo, p, a, detail, None)?)
+    let keep = keep_days_given(w, &d.given())?;
+    Ok(line(w, c, d.demo, p, a, detail, (None, keep))?)
 }
 
 /// A change made from a page is made only to what the page was given: `sent` is the version it was, `now` the one
@@ -285,9 +326,9 @@ pub(crate) fn today(r: &Read<'_>, c: &Call<'_>) -> Result<Date, ActionError> {
 // read here until the actions that use them are written
 const _: () = {
     let _ = act::<(), fn(&Write<'_>) -> Result<(), ActionError>>; // weakened: only names it
-    let _ = log; // weakened: only names it
     let _ = same_version; // weakened: only names it
     let _ = today; // weakened: only names it
+    let _ = log_line; // weakened: only names it
     let _ = not_moved::<&'static str>; // weakened: only names it
 };
 

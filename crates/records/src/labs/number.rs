@@ -446,6 +446,12 @@ pub fn comparator(s: &str) -> Comparator {
     }
 }
 
+/// The bound a value starts with as it is printed, "<" or "> OR ="; "" where it starts with none
+pub(crate) fn bound_said(s: &str) -> &str {
+    let i = spaces(s, 0);
+    bound_at(s, i).map_or("", |end| span(s, i, end))
+}
+
 /// A value taken apart, where it starts with a number or a bound and a number (0.4.2's `_VALUE_RE`)
 pub fn value_parts(s: &str) -> Option<ValueParts<'_>> {
     let mut start = spaces(s, 0);

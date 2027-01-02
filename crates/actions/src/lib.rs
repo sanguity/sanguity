@@ -3,7 +3,8 @@
 //!
 //! An action is one function: it checks what was sent, asks role and session under the write lock, works out what to
 //! change with `records`, changes it through `store`'s rows, logs it and returns. [`Desk`] holds what an open install
-//! has in memory. No HTTP, no thread, no clock, no environment and no socket: the caller gives them.
+//! has in memory. No HTTP, no thread, no time of day, no environment and no socket: the caller gives them. How long a
+//! finishing of an upload takes is measured here.
 
 pub mod access;
 pub mod backup;
@@ -40,7 +41,7 @@ pub use call::{By, Call};
 pub use desk::{Both, Desk, Opened, Parts};
 pub use done::{ActionError, Denied, Done, Kind, Rev, Said};
 pub use ears::{Ears, Heard, Unshown};
-pub use helper::Helper;
+pub use helper::{Given, Helper};
 pub use sweep::sweep;
 
 // what the actions are built on, named here so that it is built on every target before they use it

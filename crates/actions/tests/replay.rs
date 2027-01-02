@@ -626,10 +626,11 @@ fn what_an_area_lists_is_held_to() -> Made<()> {
     let said_does = said("replay-unmet", &area, "", "")?;
     assert!(said_does.contains("GET nothing"), "{said_does}");
     type Lists = fn(&mut Area<'static>);
-    let unmet: [(&str, Lists); 5] = [
+    let unmet: [(&str, Lists); 6] = [
         ("cut", |a| a.cut = &[("acts/hand step 1", "none")]),
         ("own-brief", |a| a.own_brief = &[("GET state", "none")]),
         ("sessions", |a| a.sessions = &[("GET state", "none")]),
+        ("carried", |a| a.carried = &[("acts/one step 99", "none")]),
         ("reads", |a| a.reads = &[("GET state", "nothing")]),
         ("unproven", |a| a.unproven = &[("GET state", "none")]),
     ];
@@ -644,6 +645,17 @@ fn what_an_area_lists_is_held_to() -> Made<()> {
         );
     }
     // what is listed is let through
+    let mut area = hand();
+    let broken = with("GET state", |_| Err(failed()));
+    area.does = &broken;
+    let said_broken = said("replay-broken", &area, "", "")?;
+    assert!(said_broken.contains("GET state"), "{said_broken}");
+    area.carried = &[
+        ("acts/hand step 10", "put in as recorded"),
+        ("acts/hand step 11", "put in as recorded"),
+    ];
+    let folder = recording("replay-carried-listed", "", "")?;
+    replay(&area, &folder, Edition::Server, "replay-carried-listed-run")?;
     let mut area = hand();
     let sessions = with("POST uploads", ends_sessions);
     area.does = &sessions;

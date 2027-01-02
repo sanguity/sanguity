@@ -6,6 +6,9 @@ receiver's tables are read as the checker's state, and what the receiver doesn't
   receiver_harness.py --port PORT --db DIR   the receiver on PORT with DIR its data folder: a throwaway key file there,
                                              and $LIFE_DASHBOARD_SECRET sealed as one profile's secret
   receiver_harness.py --db DIR --dump        what the receiver kept in DIR, as JSON on stdout
+
+With SANGUITY_TEST_SERVER=rust the receiver started is the Rust program's (tests/serving.py: SANGUITY_TEST_BINARY, its
+command `receiver`), in the same environment and on the same folder; what it kept is read as before.
 """
 import argparse, contextlib, importlib.util, json, os, runpy, sys
 from datetime import datetime, timezone
@@ -39,12 +42,19 @@ def serve(db, port):
     secret = os.environ.get("LIFE_DASHBOARD_SECRET")
     if secret is None:
         sys.exit(NO_SECRET)
-    os.environ.update(paths(db), PORT=str(int(port)))
     sys.path.insert(0, ROOT)
+    from tests import serving
+    try:
+        program = serving.binary() if serving.chosen() == "rust" else None
+    except serving.NotServed as e:
+        sys.exit(str(e))
+    os.environ.update(paths(db), PORT=str(int(port)))
     from server import crypto   # (after SANGUITY_KEY_FILE is set: server.config reads it at import)
     crypto.make_key_file(os.environ["SANGUITY_KEY_FILE"])   # kept when the checker starts it again on this folder
     crypto.keyring.load()
     crypto.write_file(os.environ["KEYS_FILE"], json.dumps(keys_doc(secret), separators=(",", ":")).encode())
+    if program:
+        os.execv(program, [program, "receiver"])
     sys.argv = [RECEIVER]
     runpy.run_path(RECEIVER, run_name="__main__")   # the receiver's own start, as Docker runs it
 

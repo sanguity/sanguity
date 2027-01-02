@@ -1,6 +1,7 @@
 //! Who did what, as the activity log keeps it (`server/activity.py`). These are the log's only doors: [`log`],
-//! [`once`], [`prune`], [`for_profile`], [`for_accounts`], [`older_than`], [`latest`] and [`outside_lines`]. No line is
-//! changed, and none is removed but by age.
+//! [`once`], [`prune`], [`for_profile`], [`for_accounts`], [`older_than`], [`latest`], [`outside_lines`],
+//! [`clear_outside`] and [`codes_stopped`]. No line is changed, and none is removed but by age, or as an admin clears
+//! those of contacts with other computers, which is a line of its own.
 //!
 //! **Who may ask is the caller's**: a profile's log is for its owners, the accounts' for admins. Here a reader is held
 //! to one thing alone: the line about a private item is its writer's ([`PRIVATE`]).
@@ -9,11 +10,13 @@
 
 use std::fmt;
 
-use pycompat::json::{Object, Value};
+use pycompat::json::{Int, Object, Value};
 use rusqlite::types::Value as Given;
 use rusqlite::{OptionalExtension, params, params_from_iter};
 
 use crate::error::StoreError;
+use crate::rows::install::job_queue::Unsound;
+use crate::rows::runs::contacts;
 use crate::rows::{ProfileId, UserId, activity as table};
 use crate::sealed::KeptAscii;
 use crate::tx::{Read, Write};
@@ -683,6 +686,135 @@ pub fn outside_lines(
             id: row.get(0)?,
             profile: row.get::<_, Option<i64>>(1)?.map(ProfileId),
         })
+    })?;
+    Ok(found.collect::<Result<_, _>>()?)
+}
+
+/// Who clears the lines of outside contacts, and when
+#[derive(Clone, Copy)]
+pub struct Clearing<'a> {
+    pub at: i64,
+    pub actor: Actor<'a>,
+    pub ip: Option<&'a str>,
+    /// As an [`Entry`]'s
+    pub keep_days: Option<u32>,
+    pub demo: bool,
+}
+
+/// How many lines of outside contacts went
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Cleared {
+    /// Of every log
+    pub contacts: i64,
+    /// Of each profile's that had any, by number
+    pub profiles: Vec<(ProfileId, i64)>,
+}
+
+/// How many lines [`clear_outside`] would remove
+pub fn count_outside(of: &Read<'_>) -> Result<i64, StoreError> {
+    Ok(of.db.query_row(
+        "SELECT COUNT(*) FROM activity WHERE action = ?1",
+        [Action::Outside.as_str()],
+        |row| row.get(0),
+    )?)
+}
+
+/// Removes every outside contact and the line of each, whosever log it is in, and writes what says so: one line in the
+/// accounts' log, with how many lines went in all, and one in each profile's that lost any, with how many of its did
+/// (`routes_outside.clear_log`): without the address, which is the admin's and not the profile's owners' to read. Where
+/// there is no contact and no line, nothing is written
+pub fn clear_outside(from: &Write<'_>, clearing: &Clearing<'_>) -> Result<Cleared, StoreError> {
+    let db = from.db()?;
+    let outside = Action::Outside.as_str();
+    let mut cleared = Cleared::default();
+    {
+        let mut statement = db.prepare(
+            "SELECT profile_id, COUNT(*) FROM activity WHERE action = ?1 GROUP BY profile_id ORDER BY profile_id",
+        )?;
+        let mut rows = statement.query([outside])?;
+        while let Some(row) = rows.next()? {
+            let whose: Option<i64> = row.get(0).map_err(|_| StoreError::Body {
+                table: "activity",
+                column: "profile_id",
+            })?;
+            let lines: i64 = row.get(1)?;
+            cleared.contacts += lines;
+            cleared
+                .profiles
+                .extend(whose.map(|profile| (ProfileId(profile), lines)));
+        }
+    }
+    db.execute("DELETE FROM activity WHERE action = ?1", [outside])?;
+    if contacts::clear(from)? == 0 && cleared.contacts == 0 {
+        return Ok(cleared);
+    }
+    let own = cleared
+        .profiles
+        .iter()
+        .map(|(profile, lines)| (Some(*profile), *lines));
+    for (profile, lines) in [(None, cleared.contacts)].into_iter().chain(own) {
+        let mut detail = Object::new();
+        detail.insert("contacts", Value::Int(Int::Small(lines)));
+        let line = Entry {
+            at: clearing.at,
+            profile,
+            action: &Action::OutsideCleared,
+            actor: clearing.actor,
+            detail: Some(&KeptAscii(Value::Object(detail))),
+            ip: clearing.ip.filter(|_| profile.is_none()),
+            session: None,
+            item: None,
+            keep_days: clearing.keep_days,
+            demo: clearing.demo,
+        };
+        log(from, &line)?;
+    }
+    Ok(cleared)
+}
+
+/// An account whose authenticator codes have stopped working
+#[derive(Clone, PartialEq, Eq)]
+pub struct Stopped {
+    pub user: UserId,
+    pub username: String,
+    /// When its newest line says they did; none where no line does, as after a clean-up
+    pub since: Option<i64>,
+}
+
+impl fmt::Debug for Stopped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Stopped")
+    }
+}
+
+/// The accounts with an authenticator and `wrong` wrong codes or more in a row, by username, each with the time of its
+/// newest `2fa.stopped` line (`alerts.codes_stopped`). An [`Unsound`]'s number is the account's
+pub fn codes_stopped(
+    of: &Read<'_>,
+    wrong: i64,
+) -> Result<Vec<Result<Stopped, Unsound>>, StoreError> {
+    fn unread(table: &'static str, column: &'static str) -> impl Fn(rusqlite::Error) -> StoreError {
+        move |_| StoreError::Body { table, column }
+    }
+    let mut statement = of.db.prepare(
+        "SELECT u.id, u.username, s.since, u.totp_fails FROM users u
+             LEFT JOIN (SELECT actor_id, MAX(at) AS since FROM activity
+                 WHERE profile_id IS NULL AND action = ?1 GROUP BY actor_id) s ON s.actor_id = u.id
+             WHERE u.totp_secret IS NOT NULL AND u.totp_fails >= ?2 ORDER BY u.username COLLATE NOCASE, u.id",
+    )?;
+    let asked = params![Action::SecondStepStopped.as_str(), wrong];
+    let found = statement.query_map(asked, |row| {
+        let id = row.get(0)?;
+        let stopped = || {
+            row.get::<_, i64>(3)
+                .map_err(unread("users", "totp_fails"))?;
+            Ok(Stopped {
+                user: UserId(id),
+                username: row.get(1).map_err(unread("users", "username"))?,
+                since: row.get(2).map_err(unread("activity", "at"))?,
+            })
+        };
+        Ok(stopped().map_err(|error| Unsound { id, error }))
     })?;
     Ok(found.collect::<Result<_, _>>()?)
 }

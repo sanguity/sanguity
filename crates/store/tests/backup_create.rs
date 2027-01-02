@@ -318,11 +318,13 @@ fn in_a_child() -> Done {
 
 fn child(root: &Path, before: &str) -> Made<Option<i32>> {
     let script = format!("{before}exec \"$0\" \"$@\"");
-    let status = again::own_binary(&["sh", "-c", &script])?
+    // what the child says goes to pipes: a file of the run's own output is one it couldn't write to
+    let ran = again::own_binary(&["sh", "-c", &script])?
         .args(["--exact", "in_a_child", "--nocapture"])
         .env(CHILD, root)
-        .status()?;
-    Ok(status.code())
+        .output()?;
+    print!("{}", String::from_utf8_lossy(&ran.stdout));
+    Ok(ran.status.code())
 }
 
 #[test]

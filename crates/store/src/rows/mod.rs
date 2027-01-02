@@ -24,14 +24,20 @@ use crate::sealed::{Body, Place, Sealed, Style};
 use crate::tx::Write;
 use crate::undo::What;
 
+pub mod access;
 pub mod entries;
 mod held;
 /// The history's table, for its door (`crate::activity`) alone
 pub(crate) use held::activity;
 pub mod install;
+pub mod login;
+pub mod notices;
 pub mod people;
+pub mod provider;
 mod purge;
 pub mod records;
+pub mod runs;
+pub mod sharing;
 pub mod versions;
 pub mod whole;
 

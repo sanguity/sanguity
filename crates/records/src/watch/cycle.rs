@@ -766,6 +766,21 @@ fn day_flow<'a, 'b>(records: &[&'b Record<'a>]) -> Option<(&'b Record<'a>, bool)
     best.map(|best| (best, start))
 }
 
+/// The day a period ends: the end it says, else its own day. None for an end that is no day, whose period isn't shown.
+fn period_end(r: &Record) -> Option<String> {
+    let end = match r.fields.get("end") {
+        Some(v) if truthy(v) => json::py_str(v),
+        _ => r.day.to_owned(),
+    };
+    date(&end).is_some().then_some(end)
+}
+
+/// Whether one of the records is shown by no part of [`view`] for being no record it can read
+pub fn passed_over(records: &Records) -> bool {
+    let read = |v| Record::of(v).is_some_and(|r| r.kind != "period" || period_end(&r).is_some());
+    !records.list().iter().all(read)
+}
+
 /// What the page is given of the records: `{"spans": [{from, to, logged, flow: [[day, value]], app, source,
 /// periods?}], "marks": [{kind, day, value?, detail?, app, source?}]}`
 pub fn view(records: &Records) -> Value {
@@ -775,13 +790,9 @@ pub fn view(records: &Records) -> Value {
     let mut seen = HashSet::new();
     let mut periods = Vec::new();
     for r in recs.iter().filter(|r| r.kind == "period") {
-        let end = match r.fields.get("end") {
-            Some(v) if truthy(v) => json::py_str(v),
-            _ => r.day.to_owned(),
-        };
-        if date(&end).is_none() {
+        let Some(end) = period_end(r) else {
             continue;
-        }
+        };
         let to = end.as_str().max(r.day).to_owned();
         if seen.insert((r.day, to.clone())) {
             periods.push(Span {

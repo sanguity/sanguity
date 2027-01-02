@@ -84,3 +84,8 @@ pub fn event(
         });
     }
 }
+
+// as in `common`: a test program uses the helpers it needs
+const _: fn() = || {
+    let _ = (put_together, held, person, json, import, event);
+};

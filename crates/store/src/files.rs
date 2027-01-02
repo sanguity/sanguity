@@ -727,6 +727,32 @@ pub fn make_folders(path: &Path) -> Result<(), StoreError> {
     }
 }
 
+/// Makes the folder `path`, mode 700, in a folder that is there: nothing above it is made. A folder already there by that
+/// name is left as it is
+pub fn make_folder(path: &Path) -> Result<(), StoreError> {
+    match DirBuilder::new().mode(0o700).create(path) {
+        Ok(()) => {
+            fs::set_permissions(path, Permissions::from_mode(0o700))?;
+            sync_folder_of(path);
+            Ok(())
+        }
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+            match fs::symlink_metadata(path)?.is_dir() {
+                true => Ok(()),
+                false => Err(error.into()),
+            }
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Gives the file `from` the name `to`, and writes its folder's record of that to disk
+pub fn rename_synced(from: &Path, to: &Path) -> Result<(), StoreError> {
+    fs::rename(from, to)?;
+    sync_folder_of(to);
+    Ok(())
+}
+
 /// What `path` holds on disk. It opens and closes the file: never call it for a database a connection has
 pub(crate) fn sync(path: &Path) -> io::Result<()> {
     File::open(path)?.sync_all()

@@ -53,6 +53,20 @@ pub enum Part {
     Journal,
 }
 
+/// What is passed over on the way into the records and isn't among [`Assembled::left`] or [`Assembled::unread`], which
+/// the visit summary says
+#[derive(Default)]
+pub struct Passed {
+    /// Results of no series, events of no kind a record is and changes of a lab's test that can't be read
+    pub any: usize,
+    /// Records of a medication with no day or no title, and changes that name no medication
+    pub medications: usize,
+    /// Of the family history
+    pub family: u64,
+    /// Lines of the schedule that a phone leaves out, each by its row and the medication it names
+    pub lines: Vec<(i64, Option<String>)>,
+}
+
 /// What stays the same while only doses are logged
 #[derive(Default)]
 pub(crate) struct Parts {
@@ -65,6 +79,7 @@ pub(crate) struct Parts {
     pub(crate) left: usize,
     pub(crate) unread: Unread,
     pub(crate) left_out: Vec<Part>,
+    pub(crate) passed: Passed,
 }
 
 /// A profile's records put together. The doses are kept beside them, so that a logged dose doesn't make the rest again.
@@ -127,6 +142,11 @@ impl Assembled {
     /// The typed fields that held another kind of value
     pub fn unread(&self) -> &Unread {
         &self.parts.unread
+    }
+
+    /// What else was passed over
+    pub fn passed(&self) -> &Passed {
+        &self.parts.passed
     }
 
     /// The parts that couldn't be worked out
@@ -204,6 +224,7 @@ pub fn assemble(
     let mut details: Vec<(String, Value)> = Vec::new();
     records.events.reserve_exact(events.len());
     for (row, held) in rows.events.iter().zip(events) {
+        parts.left += usize::from(held.body == Value::Null);
         let body = kinds::body_of(held.body, ctx.edition, &mut parts.left);
         let day = match body.get("t") {
             Some(Value::Str(t)) => first(t, 10).to_owned(),
@@ -228,6 +249,7 @@ pub fn assemble(
         if !raw {
             let keys = keys_of(&event).into_iter().map(Value::Str).collect();
             event.rest.insert(IDENT, Value::Array(keys));
+            parts.passed.any += usize::from(!kinds::RECORDS.contains(&&*event.kind));
             kinds::listable(&mut event, detail.as_mut());
         }
         if held.cost.is_some() {
@@ -266,6 +288,7 @@ pub fn assemble(
 
     let mut drawn: HashMap<i64, Vec<Value>> = HashMap::new();
     for (row, held) in rows.results.iter().zip(results) {
+        parts.left += usize::from(held.body == Value::Null);
         let point = kinds::read(Stored::Point, held.body, ctx.edition, &mut parts.left);
         if let Some(point) = point {
             drawn.entry(row.series_id).or_default().push(point);
@@ -278,7 +301,7 @@ pub fn assemble(
         pocket::stamp(&mut records, &paid_by);
         marks(&mut records, rows, mode, &mut parts)?;
         exported(&mut records, rows, rev)?;
-        let doses = logged(&mut records, rows, ctx, rev)?;
+        let doses = logged(&mut records, rows, ctx, rev, &mut parts)?;
         listings(&mut records, rows, mode, rev)?;
         return Ok(Some(done(records, doses, parts)));
     }
@@ -332,7 +355,7 @@ pub fn assemble(
 
     marks(&mut records, rows, mode, &mut parts)?;
     own(&mut records, rows, ctx, rev, &mut parts)?;
-    let doses = logged(&mut records, rows, ctx, rev)?;
+    let doses = logged(&mut records, rows, ctx, rev, &mut parts)?;
     listings(&mut records, rows, mode, rev)?;
     let names = map::lab_names(&records, &ctx.shelf.labs, &[]);
     let names = names
@@ -392,11 +415,19 @@ impl Assembled {
 }
 
 /// Whether a profile with nothing imported has records of its own: medications, family history, follow-ups, records
-/// requests, Costs' bills and plan years, or appeals
+/// requests, Costs' bills and plan years, or appeals. A medication or family row that is neither an entry nor what is
+/// said of one of the records' is among them, so that it is said to be unread.
 fn has_own(rows: &Rows) -> bool {
-    let own = |body: &Value| matches!(body, Value::Object(b) if truthy(b.get("own")));
-    rows.med_entries.iter().any(|r| own(&r.body))
-        || rows.family_entries.iter().any(|r| own(&r.body))
+    let medication = |body: &Value| match body {
+        Value::Object(b) => truthy(b.get("own")) || !matches!(b.get("key"), Some(Value::Str(_))),
+        _ => true,
+    };
+    let relative = |body: &Value| match body {
+        Value::Object(b) => truthy(b.get("own")) || !truthy(b.get("hidden")),
+        _ => true,
+    };
+    rows.med_entries.iter().any(|r| medication(&r.body))
+        || rows.family_entries.iter().any(|r| relative(&r.body))
         || !rows.followups.is_empty()
         || !rows.records_requests.is_empty()
         || !rows.cost_bills.is_empty()
@@ -520,6 +551,7 @@ fn labs(
     } else {
         map::refiled(rows, &saved, &ctx.shelf.labs, ctx.pepper)
     };
+    parts.passed.any += refiled.passed;
     if !raw {
         parts.joined = map::joined_names(rows, &saved, &refiled);
     }
@@ -559,6 +591,8 @@ fn labs(
         }
         out.push(series);
     }
+    // what is still held is of no series
+    parts.passed.any += drawn.values().map(Vec::len).sum::<usize>();
     out
 }
 
@@ -622,11 +656,18 @@ fn own(
     let hidden = meds.hidden.iter().map(|m| Value::Object(m.write()));
     put(records, "hiddenMeds", hidden.collect());
     parts.medications = meds.medications;
+    let names_none = |entry: &list::MedEntry| {
+        !entry.0.get("own").is_some_and(|own| truthy(Some(own)))
+            && !matches!(entry.0.get("key"), Some(Value::Str(_)))
+    };
+    parts.passed.medications =
+        list::unlisted(records) + entries.iter().filter(|e| names_none(e)).count();
     let family = family::assembled(records, rows, &|id| rev(Table("family_entries"), id));
     // without the person's own entries and hidings the imports' wouldn't be what is shown
     records.rest.remove("familyHistory");
     match family {
         Ok(family) => {
+            parts.passed.family = family.passed;
             put(records, "familyHistory", family.shown);
             put(records, "hiddenFamily", family.hidden);
         }
@@ -642,15 +683,43 @@ fn logged(
     rows: &Rows,
     ctx: &Ctx<'_>,
     rev: &Rev<'_>,
+    parts: &mut Parts,
 ) -> Result<Vec<Dose>, LogicError> {
     let lines = schedule::listing(
         &rows.med_reminders,
         &|id| rev(Table("med_reminders"), id),
         ctx.edition,
     )?;
+    let listed: BTreeSet<i64> = lines.iter().filter_map(id_of).collect();
+    let left = rows
+        .med_reminders
+        .iter()
+        .filter(|r| r.paused == 0 && !listed.contains(&r.id));
+    parts.passed.lines = left.map(|r| (r.id, medication_of(&r.body))).collect();
     put(records, "reminders", lines);
     records.rest.insert("doses", Value::Null);
     doses(&rows.med_doses, &|id| rev(Table("med_doses"), id), ctx)
+}
+
+fn id_of(line: &Value) -> Option<i64> {
+    match line {
+        Value::Object(line) => match line.get("id") {
+            Some(Value::Int(Int::Small(id))) => Some(*id),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The medication a schedule line's body names
+fn medication_of(body: &Value) -> Option<String> {
+    match body {
+        Value::Object(body) => match body.get("med") {
+            Some(Value::Str(med)) if !med.is_empty() => Some(med.clone()),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// The supply settings, follow-ups and records requests

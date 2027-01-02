@@ -7,6 +7,7 @@ mod listing;
 mod of_day;
 mod reads;
 pub mod strength;
+mod taken;
 
 use std::collections::BTreeSet;
 
@@ -18,6 +19,7 @@ use crate::import::clinical::last_listed;
 use crate::snapshot::ctx::Ctx;
 use crate::snapshot::records::{Map, Records};
 pub use entries::{MedEntry, entries, list, listed};
+pub(crate) use layout::{ACTIVE, unlisted};
 pub use listing::{given_end, says_over, supply_days};
 pub(in crate::meds) use listing::{plain, truthy};
 pub use of_day::as_known;
@@ -26,6 +28,7 @@ pub use reads::{
     each_directions, gaps, hidden_test, ids_of, newest_first, periods, restarts, stopped_since,
     strength_current, taken_on, typed_strength, unsure,
 };
+pub use taken::{TakenNow, taken_now};
 
 /// The day that stands for "the records give no end"
 pub const NO_END: &str = "9999-12-31";

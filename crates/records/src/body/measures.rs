@@ -5,7 +5,7 @@
 //! The medication log's section goes by schedules, which aren't read here: the caller hands in its doses and what is
 //! said of each medication's.
 
-use std::cell::OnceCell;
+use std::cell::{Cell, OnceCell};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
@@ -157,6 +157,8 @@ pub struct Block {
     pub history: bool,
     /// What the rows are
     pub of: &'static str,
+    /// The rows whose last cell says there is none
+    none: Vec<usize>,
 }
 
 fn said(s: impl Into<String>) -> Value {
@@ -191,6 +193,17 @@ impl Block {
         out.insert("of", said(self.of));
         Value::Object(out)
     }
+
+    /// Where something couldn't be read: `said` is what is said with no rows, and stands in place of each cell that
+    /// says there is none
+    pub fn not_all(&mut self, said: &'static str) {
+        self.empty = said;
+        for &row in &self.none {
+            if let Some(cell) = self.rows.get_mut(row).and_then(|row| row.last_mut()) {
+                said.clone_into(cell);
+            }
+        }
+    }
 }
 
 /// A block of these columns and rows, with no lead or note
@@ -209,6 +222,7 @@ fn block(cols: &[(&str, &'static str, Option<u16>)], rows: Vec<Vec<String>>) -> 
         empty: "",
         history: false,
         of: "readings",
+        none: Vec::new(),
     }
 }
 
@@ -640,7 +654,7 @@ pub struct Dose {
     pub note: String,
     /// "Typed in" or the app that sent it, with the amount taken
     pub from: String,
-    /// The medication's key, None where it is none of those the records list
+    /// The key the doses are grouped by: a phone's dose of a medication the records don't list has its name's key
     pub key: Option<String>,
 }
 
@@ -692,6 +706,8 @@ pub struct Measures<'a> {
     person: Person,
     scale: OnceCell<Scale<'a>>,
     medlog: Option<Medlog<'a>>,
+    /// Whether something stored was passed over for being no value a section takes
+    passed: Cell<bool>,
 }
 
 /// A blood pressure reading at home: its time, systolic, diastolic, pulse and device
@@ -724,14 +740,17 @@ pub fn of<'a>(
             named(viewer.settings.text("dates.timeZone")).unwrap_or_else(|| ctx.zone.clone())
         }
     };
-    let metrics = list(watch, "metrics")
+    let metrics: HashMap<String, &'a Map> = list(watch, "metrics")
         .iter()
         .filter_map(|m| match m {
             Value::Object(m) => Some((text_of(m.get("key")), m)),
             _ => None,
         })
         .collect();
+    // a metric that says of nothing what it measures is in no section
+    let passed = Cell::new(metrics.contains_key(""));
     Measures {
+        passed,
         watch,
         data,
         settings: viewer.settings,
@@ -748,6 +767,55 @@ impl<'a> Measures<'a> {
     /// The zone a time with an offset is said in
     pub fn zone(&self) -> &Zone {
         &self.zone
+    }
+
+    /// Whether something stored was passed over in what has been made so far
+    pub fn passed_over(&self) -> bool {
+        self.passed.get()
+    }
+
+    /// `holds`, noted where it doesn't
+    fn held(&self, holds: bool) -> bool {
+        if !holds {
+            self.passed.set(true);
+        }
+        holds
+    }
+
+    /// `read`, noted where nothing was
+    fn noted<T>(&self, read: Option<T>) -> Option<T> {
+        self.held(read.is_some());
+        read
+    }
+
+    /// Notes the targets and the bounds in them that can't be read
+    fn check_targets(&self) {
+        let bounds = ["low", "high", "sysLow", "sysHigh", "diaLow", "diaHigh"];
+        let bound = |v: Option<&Value>| matches!(v, None | Some(Value::Null)) || num(v).is_some();
+        let target = |(id, target): (&str, &Value)| {
+            targets::MEASURES.iter().any(|m| m.id == id)
+                && match target {
+                    Value::Object(t) => bounds.iter().all(|&key| bound(t.get(key))),
+                    other => !truthy(other),
+                }
+        };
+        match self.settings.get("person.targets") {
+            None | Some(Value::Null) => {}
+            Some(Value::Object(own)) => {
+                self.held(own.iter().all(|(id, t)| target((id.as_str(), t))));
+            }
+            Some(_) => self.passed.set(true),
+        }
+    }
+
+    /// Notes what of the person's heights and of what their growth goes by can't be read
+    fn check_person(&self) {
+        let list = self.settings.get("person.heights");
+        self.held(matches!(list, None | Some(Value::Null | Value::Array(_))));
+        for key in ["person.birthDate", "person.sex"] {
+            let said = self.settings.get(key);
+            self.held(matches!(said, None | Some(Value::Null | Value::Str(_))));
+        }
     }
 
     /// These sections with the medication log's among them
@@ -853,18 +921,19 @@ impl<'a> Measures<'a> {
         let Some(metric) = self.metric(key) else {
             return Vec::new();
         };
+        let read = |p: &'a Value| {
+            let [day, value] = row(p) else {
+                return None;
+            };
+            day_of(day)?;
+            let Value::Str(day) = day else {
+                return None;
+            };
+            Some((day.as_str(), Number::of(value)?))
+        };
         list(metric, "pts")
             .iter()
-            .filter_map(|p| {
-                let [day, value] = row(p) else {
-                    return None;
-                };
-                day_of(day)?;
-                let Value::Str(day) = day else {
-                    return None;
-                };
-                Some((day.as_str(), Number::of(value)?))
-            })
+            .filter_map(|p| self.noted(read(p)))
             .collect()
     }
 
@@ -893,7 +962,7 @@ impl<'a> Measures<'a> {
         list(self.watch, readings)
             .iter()
             .map(row)
-            .filter(|r| r.len() >= 2)
+            .filter(|r| self.held(r.len() >= 2))
             .map(|r| {
                 let mut r: Vec<&Value> = r.iter().collect();
                 r.resize(r.len().max(app + 1), NONE);
@@ -915,7 +984,7 @@ impl<'a> Measures<'a> {
         let mut out: Vec<(String, Vec<&Value>)> = once_typed(rows, values, app, &self.zone, within)
             .into_iter()
             .filter_map(|r| {
-                let t = self.local(r.first()?)?;
+                let t = self.noted(r.first().and_then(|t| self.local(t)))?;
                 keep(first(&t, 10)).then_some((t, r))
             })
             .collect();
@@ -938,7 +1007,8 @@ impl<'a> Measures<'a> {
         let readings = self.list_home("bp_readings", keep, &[1, 2], 5);
         let read = readings.into_iter().filter_map(|(t, r)| {
             let at = |i: usize| r.get(i).copied();
-            let (sys, dia) = (Number::of(at(1)?)?, Number::of(at(2)?)?);
+            let pair = |i| at(i).and_then(Number::of);
+            let (sys, dia) = self.noted(pair(1).zip(pair(2)))?;
             Some((t, sys, dia, num(at(3)), source(at(4), at(5))))
         });
         read.collect()
@@ -983,7 +1053,8 @@ impl<'a> Measures<'a> {
         let readings = self.list_home("temp_readings", keep, &[1], 3);
         let read = readings.into_iter().filter_map(|(t, r)| {
             let at = |i: usize| r.get(i).copied();
-            Some((t, Number::of(at(1)?)?, source(at(2), at(3))))
+            let v = self.noted(at(1).and_then(Number::of))?;
+            Some((t, v, source(at(2), at(3))))
         });
         read.collect()
     }
@@ -1028,7 +1099,7 @@ impl<'a> Measures<'a> {
     fn single_oxygen(&self, keep: Keep<'_>) -> Vec<Single<'a>> {
         let readings = self.list_home("spo2_readings", keep, &[1], 3);
         let read = readings.into_iter().filter_map(|(t, r)| {
-            let v = Number::of(r.get(1).copied()?)?;
+            let v = self.noted(r.get(1).copied().and_then(Number::of))?;
             Some((t, v, r))
         });
         read.collect()
@@ -1186,22 +1257,21 @@ impl<'a> Measures<'a> {
         let points = self
             .metric("glucose_meter")
             .map_or(&[][..], |m| list(m, "pts"));
-        let mut rows: Vec<Vec<&Value>> = points
-            .iter()
-            .filter_map(|p| {
-                let [when, v] = row(p) else {
-                    return None;
-                };
-                day_of(when)?;
-                number(v)?;
-                Some(vec![when, v, NONE, &*PHONE])
-            })
-            .collect();
+        let read = |p: &'a Value| {
+            let [when, v] = row(p) else {
+                return None;
+            };
+            day_of(when)?;
+            number(v)?;
+            Some(vec![when, v, NONE, &*PHONE])
+        };
+        let mut rows: Vec<Vec<&Value>> =
+            points.iter().filter_map(|p| self.noted(read(p))).collect();
         let typed = self.rows("glucose_readings", 4);
         rows.extend(
             typed
                 .into_iter()
-                .filter(|r| num(r.get(1).copied()).is_some()),
+                .filter(|r| self.held(num(r.get(1).copied()).is_some())),
         );
         let within = if mmol { 0.05 * MGDL_PER_MMOL } else { 0.5 };
         self.home(rows, keep, &[1], 3, within)
@@ -1423,7 +1493,7 @@ impl<'a> Measures<'a> {
         let mut rows = Vec::new();
         for event in self.vaccines() {
             let t = Value::Str(event.t.as_deref().unwrap_or_default().to_owned());
-            let Some(day) = day_of(&t).filter(|d| keep(d)) else {
+            let Some(day) = self.noted(day_of(&t)).filter(|d| keep(d)) else {
                 continue;
             };
             let detail = self.data.and_then(|d| d.details.get(&event.id.to_string()));
@@ -1471,15 +1541,14 @@ impl<'a> Measures<'a> {
             let Value::Object(e) = e else {
                 continue;
             };
-            let Some(day) = e
+            let started = e
                 .get("start")
                 .and_then(|s| match s {
                     Value::Str(s) => ecg::when(s),
                     _ => None,
                 })
-                .and_then(|t| self.zone.local(&t))
-                .map(|t| t.date.isoformat())
-            else {
+                .and_then(|t| self.zone.local(&t));
+            let Some(day) = self.noted(started).map(|t| t.date.isoformat()) else {
                 continue;
             };
             if !keep(&day) {
@@ -1529,17 +1598,20 @@ impl<'a> Measures<'a> {
     /// The clinic visits' weights above 0: day, lb and clinic
     fn clinic(&self) -> Vec<(&'a str, f64, Option<&'a Value>)> {
         let held = self.data.and_then(|d| d.rest.get("clinicWeights"));
+        let read = |w: &'a Value| {
+            let w = row(w);
+            let (day, lb) = (w.first()?, number(w.get(1)?)?);
+            day_of(day)?;
+            let Value::Str(day) = day else {
+                return None;
+            };
+            Some((first(day, 10), lb, w.get(2)))
+        };
         held.map_or(&[][..], row)
             .iter()
-            .filter_map(|w| {
-                let w = row(w);
-                let (day, lb) = (w.first()?, number(w.get(1)?)?);
-                day_of(day)?;
-                let Value::Str(day) = day else {
-                    return None;
-                };
-                (lb > 0.0).then(|| (first(day, 10), lb, w.get(2)))
-            })
+            .filter_map(|w| self.noted(read(w)))
+            // a weight not above 0 is none by rule: nothing of it is unread
+            .filter(|&(_, lb, _)| lb > 0.0)
             .collect()
     }
 
@@ -1617,19 +1689,17 @@ impl<'a> Measures<'a> {
 
     /// The heights entered, each day's first, by day: `(day, cm)`
     fn heights(&self) -> Vec<(&str, f64)> {
-        self.person
-            .heights
-            .iter()
-            .filter_map(|h| {
-                let Value::Object(h) = h else {
-                    return None;
-                };
-                let Some(Value::Str(date)) = h.get("date") else {
-                    return None;
-                };
-                Some((date.as_str(), num(h.get("cm"))?))
-            })
-            .collect()
+        fn read(h: &Value) -> Option<(&str, f64)> {
+            let Value::Object(h) = h else {
+                return None;
+            };
+            let Some(Value::Str(date)) = h.get("date") else {
+                return None;
+            };
+            Some((date.as_str(), num(h.get("cm"))?))
+        }
+        let heights = self.person.heights.iter();
+        heights.filter_map(|h| self.noted(read(h))).collect()
     }
 
     /// The age on a day for growth charts and where the measurement falls on them, "" without the tables
@@ -1660,6 +1730,7 @@ impl<'a> Measures<'a> {
             "cm"
         };
         let chart = |age: growth::Age| growth::chart(age.days as f64);
+        self.check_person();
         let heights = self.heights();
         // by day, a day's first kept, to find the one in effect without reading them all
         let mut dated = heights.clone();
@@ -1704,7 +1775,7 @@ impl<'a> Measures<'a> {
             {
                 continue;
             }
-            let Some(v) = person::bmi(w.kg, "kg", cm) else {
+            let Some(v) = self.noted(person::bmi(w.kg, "kg", cm)) else {
                 continue;
             };
             let found = age
@@ -1775,15 +1846,15 @@ impl<'a> Measures<'a> {
             .of("measurements")
     }
 
-    /// "4 of 62 readings above it", "None of 62 outside it", "No readings"
-    fn outside(sides: &[Side], what: &str) -> String {
+    /// "4 of 62 readings above it", "None of 62 outside it", "No readings"; and whether that says there is none
+    fn outside(sides: &[Side], what: &str) -> (String, bool) {
         if sides.is_empty() {
-            return format!("No {what}");
+            return (format!("No {what}"), true);
         }
         let count = |side| sides.iter().filter(|&&s| s == side).count();
         let (high, low, all) = (count(Side::High), count(Side::Low), sides.len());
         if high == 0 && low == 0 {
-            return format!("None of {} outside it", thousands(all));
+            return (format!("None of {} outside it", thousands(all)), true);
         }
         // "1 of 1 reading above it"
         let word = if all != 1 {
@@ -1792,27 +1863,31 @@ impl<'a> Measures<'a> {
             what.strip_suffix('s').unwrap_or(what)
         };
         if high != 0 && low != 0 {
-            return format!(
+            let both = format!(
                 "{} of {} {word} above, {} below",
                 thousands(high),
                 thousands(all),
                 thousands(low)
             );
+            return (both, false);
         }
         let (some, way) = if high != 0 {
             (high, "above")
         } else {
             (low, "below")
         };
-        format!("{} of {} {word} {way} it", thousands(some), thousands(all))
+        let some = format!("{} of {} {word} {way} it", thousands(some), thousands(all));
+        (some, false)
     }
 
     fn targets(&self, keep: Keep<'_>, most: Option<usize>) -> Block {
+        self.check_targets();
         let own = targets::of(self.settings);
         let mmol = self.unit("lab", "si");
         let fahrenheit = self.unit("temperature", "F");
         let kg = self.unit("weight", "kg");
         let mut rows = Vec::new();
+        let mut none = Vec::new();
         let mut lead = Vec::new();
         for measure in targets::MEASURES {
             let k = measure.id;
@@ -1852,7 +1927,11 @@ impl<'a> Measures<'a> {
                         }
                     })
                     .collect();
-                rows.push(said(targets::bp_text(t), Self::outside(&sides, "readings")));
+                let (when, says_none) = Self::outside(&sides, "readings");
+                if says_none {
+                    none.push(rows.len());
+                }
+                rows.push(said(targets::bp_text(t), when));
                 continue;
             }
             // the unit written, the unit converted to and the places
@@ -1890,7 +1969,7 @@ impl<'a> Measures<'a> {
                     .map(|v| targets::side(Some(v), low, high, places))
                     .collect()
             };
-            let when = match k {
+            let (when, says_none) = match k {
                 "glucose" => {
                     let readings = self.meter(keep, mmol);
                     let values = readings
@@ -1923,15 +2002,18 @@ impl<'a> Measures<'a> {
                     let to_kg = self.to_kg();
                     let kept = self.scale().kept.iter().filter(|(d, _)| keep(d));
                     let values = kept.map(|&(_, v)| convert(Some(v.real() * to_kg)));
-                    let mut when = Self::outside(&sides(values.collect()), "weights");
+                    let (mut when, says_none) = Self::outside(&sides(values.collect()), "weights");
                     let gone = self.scale().gone.iter().filter(|d| keep(d)).count();
                     if gone != 0 {
                         when = format!("{when}; {} left out", thousands(gone));
                     }
                     lead.push(self.left_out(keep));
-                    when
+                    (when, says_none)
                 }
             };
+            if says_none {
+                none.push(rows.len());
+            }
             rows.push(said(text, when));
         }
         if !rows.is_empty() {
@@ -1951,14 +2033,16 @@ impl<'a> Measures<'a> {
             ("Set on", "day", Some(54)),
             ("In this period", "text", None),
         ];
-        block(&cols, rows)
+        let mut out = block(&cols, rows)
             .with(
                 lead,
                 "A blood pressure reading is above its target when its systolic or diastolic is; blood oxygen is each day's average from the watch and each reading typed in; weight, the smart scale's and those typed in; steps, each day's count from the phone. Readings taken at visits aren't compared. Standard published ranges stay labelled as their publisher's. Not medical advice.",
                 "No targets entered.",
                 most,
             )
-            .of("targets")
+            .of("targets");
+        out.none = none;
+        out
     }
 
     /// The share of the period's CGM readings in the person's own range, said in a line beside the standard one
@@ -1970,28 +2054,35 @@ impl<'a> Measures<'a> {
         unit: &str,
         mmol: bool,
         lead: &mut Vec<String>,
-    ) -> String {
+    ) -> (String, bool) {
         let (low, high) = targets::cgm_bounds(target);
         let points = self
             .metric("glucose_dist")
             .map_or(&[][..], |m| list(m, "pts"));
+        let read = |p: &'a Value| {
+            let [day, dist] = row(p) else {
+                return None;
+            };
+            let counted = row(dist).iter().all(|n| number(n).is_some());
+            counted.then_some((day_of(day)?, dist))
+        };
         let got: Vec<targets::Counts> = points
             .iter()
             .filter_map(|p| {
-                let [day, dist] = row(p) else {
+                let (day, dist) = self.noted(read(p))?;
+                if !keep(day) {
                     return None;
-                };
-                day_of(day).filter(|d| keep(d))?;
-                targets::own_counts(dist, low, high)
+                }
+                self.noted(targets::own_counts(dist, low, high))
             })
             .collect();
         let average = self.points("glucose_avg");
         let cgm: Vec<&str> = average.iter().map(|p| p.0).filter(|d| keep(d)).collect();
         if got.is_empty() {
             return if cgm.is_empty() {
-                "No CGM days".to_owned()
+                ("No CGM days".to_owned(), true)
             } else {
-                "Not known for these days".to_owned()
+                ("Not known for these days".to_owned(), false)
             };
         }
         let total = money::sum(got.iter().map(|x| x.total));
@@ -2027,11 +2118,13 @@ impl<'a> Measures<'a> {
             );
         }
         lead.push(said);
-        format!("{within} in it, {days}")
+        (format!("{within} in it, {days}"), false)
     }
 
     /// The sections this profile has something for, in order
     pub fn offered(&self) -> Vec<&'static str> {
+        self.check_targets();
+        self.check_person();
         let has = |key: &str| self.watch.get(key).is_some_and(truthy);
         let some = |key: &str| !self.points(key).is_empty();
         let listed = |id: &str| match id {

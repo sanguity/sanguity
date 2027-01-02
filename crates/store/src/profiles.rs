@@ -32,7 +32,7 @@ struct Numbered {
 }
 
 /// The id a folder's digits are, where they are one the app gave
-fn id_of(digits: &str) -> Option<i64> {
+pub fn id_of(digits: &str) -> Option<i64> {
     let id = digits.parse::<i64>().ok(); // weakened: too long a number is no id the app gave, and is counted as unknown
     id.filter(|id| (1..=MOST_ID).contains(id) && id.to_string() == digits)
 }

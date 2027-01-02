@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use indexmap::{IndexMap, IndexSet};
 use pycompat::json::{Value, py_str};
 use pycompat::re::{Flags, ReError, Regex};
-use pycompat::text::{casefold, first, is_space, join_words, lower, strip};
+use pycompat::text::{Major, casefold, first, is_space, join_words, lower, major, strip};
 
 use crate::calc::units::{text_of, truthy};
 use crate::import::clinical::{
@@ -351,6 +351,26 @@ pub fn marked(rows: &[Value]) -> Vec<Value> {
     rows.iter().map(mark).collect()
 }
 
+/// Whether a record that doesn't say it is an allergy may be one all the same: its type is a code or no text, or it has
+/// none (signs and blanks are none) and holds what only an allergy does
+fn untyped_allergy(p: &Map) -> bool {
+    let only = ["substance", "reactions", "criticality"];
+    let holds = || only.iter().any(|&key| truthy(p.get(key)));
+    match p.get("type") {
+        None | Some(Value::Null) => holds(),
+        // no letter and no number in it
+        Some(Value::Str(kind))
+            if !kind
+                .chars()
+                .any(|c| matches!(major(c), Major::L | Major::N)) =>
+        {
+            holds()
+        }
+        Some(Value::Str(kind)) => !kind.chars().any(char::is_alphabetic),
+        Some(_) => true,
+    }
+}
+
 /// The rows of the problem list that are objects
 fn problems(records: &Records) -> impl Iterator<Item = &Map> {
     let rows = match records.rest.get("problems") {
@@ -578,7 +598,8 @@ impl Substance {
 }
 
 /// The records' allergies, one for each substance, sorted by name. One whose records are all resolved or inactive is
-/// left out; beside one that isn't, theirs count as well.
+/// left out; beside one that isn't, theirs count as well. Those that may be an allergy's and can't be listed as one
+/// are counted in `passed`.
 pub fn allergies(records: &Records) -> Allergies {
     let mut rows: Vec<(bool, &Map)> = problems(records)
         .filter(|p| is_allergy(p) && !wrong(p))
@@ -586,12 +607,16 @@ pub fn allergies(records: &Records) -> Allergies {
         .collect();
     rows.sort_by_key(|(ended, _)| *ended);
     let mut seen: IndexMap<String, Substance> = IndexMap::new();
+    let mut passed = problems(records)
+        .filter(|p| !is_allergy(p) && !wrong(p) && !ended(p) && untyped_allergy(p))
+        .count();
     for (has_ended, p) in rows {
         if !says_none(p).is_empty() {
             continue;
         }
         let name = allergy_name(p);
         let key = lower(&name);
+        passed += usize::from(name.is_empty() && !has_ended);
         if name.is_empty() || has_ended && !seen.contains_key(&key) {
             continue;
         }
@@ -618,6 +643,7 @@ pub fn allergies(records: &Records) -> Allergies {
         listed: seen.into_values().map(Substance::listed).collect(),
         none: said.join("; "),
         source: none.last().map_or_else(String::new, |n| n.1.join(", ")),
+        passed,
     }
 }
 
@@ -649,6 +675,13 @@ struct Condition {
     since: String,
     sources: Sources,
     said: IndexMap<String, (String, Sources)>,
+}
+
+/// How many records of a condition have no name to be listed by, those taken back aside
+pub fn unnamed(records: &Records) -> usize {
+    let listed = |p: &&Map| !is_allergy(p) && !LEFT_OUT.contains(&state(p).as_str());
+    let nameless = |p: &&Map| get(p, "name").is_empty();
+    problems(records).filter(listed).filter(nameless).count()
 }
 
 /// Every condition the records list `{name, status, since, source, active}`, current ones first, then by name. Merged
@@ -721,6 +754,8 @@ pub struct Allergies {
     pub none: String,
     /// The sources of the last of those
     pub source: String,
+    /// The records that may be an allergy's and aren't listed for not saying of what, or that they are one
+    pub passed: usize,
 }
 
 /// The type's name only: it holds what a record says

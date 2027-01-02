@@ -23,6 +23,7 @@ Each folder is one recording, in the layout `tools/recorder/README.md` states: `
 | `phone/` | the phone app's requests and answers | `phone.py` |
 | `importer-csv/` | the lab spreadsheet importer, call by call | `importer.py --importer csv` |
 | `acts/<area>/` | what each action writes: requests, their answers, the rows and files each changes | `acts.py --area <area>` |
+| `http/` | whole HTTP requests and answers (`scenes/`) and each route's body (`shapes.tsv`) | `over_http.py`, `shapes.py` |
 
 They were made by `.github/workflows/recorder.yml` (run 52969219026, on commit ea6fa35a8), which recorded each
 twice in the image and once from a checkout of `v0.4.2`. The two from the image had no difference. Between the image
@@ -32,6 +33,9 @@ and the checkout there were none but the two excused ones: the last digits of gr
 
 `acts/` was recorded from a checkout of `v0.4.2` with the pinned packages, whose files give the same digest as the
 image's. The workflow records it in the image too, and compares.
+
+`http/` was recorded with the pinned packages from the files of `v0.4.2` as the image holds them (no pages, no
+`CHANGELOG.md`, no `.git`), whose digest is the image's. The workflow records it in the image too, and compares.
 
 ## Comparing
 

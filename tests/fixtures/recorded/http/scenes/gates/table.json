@@ -1,0 +1,8 @@
+[
+["GET /api/me as must-change","bcb1502f25"],
+["GET /api/me/passkeys as must-change","1bd1435edd"],
+["GET /api/uploads/limits as must-change","1bd1435edd"],
+["GET /api/me as no-second-step","5553ca3802"],
+["GET /api/me/passkeys as no-second-step","dba0b0db94"],
+["GET /api/uploads/limits as no-second-step","3e9f81f90b"]
+]

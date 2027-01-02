@@ -968,7 +968,7 @@ fn loinc_in(key: &str) -> &str {
 }
 
 /// `summary.OWN_UNIT`: a value and a unit of its own, "37 Cel"
-fn own_unit(text: &str) -> Option<(&str, &str)> {
+pub(crate) fn own_unit(text: &str) -> Option<(&str, &str)> {
     let (value, rest) = strip(text).split_once(is_space)?;
     let unit = rest.trim_start_matches(is_space);
     let first = unit.chars().next()?;

@@ -47,6 +47,8 @@ pub struct Shown {
     pub marks: Vec<Value>,
     pub count: usize,
     pub updated: Value,
+    /// Whether a file of the records, or a record in one, couldn't be read
+    pub passed: bool,
 }
 
 /// The type's name only: it holds what was recorded
@@ -109,16 +111,31 @@ fn setting(rows: &Rows, profile: i64) -> Result<Map, LogicError> {
     }
 }
 
-/// A file's JSON, None where there is no file or it can't be read
-fn held(files: &WatchFiles<'_>, file: &FileRef) -> Option<Value> {
-    value_at(files.files, file).ok()
+/// A file's JSON, None where there is no file or it can't be read. `passed` is set for one that is there and can't be.
+fn held(files: &WatchFiles<'_>, file: &FileRef, passed: &mut bool) -> Option<Value> {
+    match value_at(files.files, file) {
+        Ok(held) => Some(held),
+        Err(()) => {
+            *passed |= files.files.exists(file);
+            None
+        }
+    }
 }
 
-/// The cycle records of the profile's imports that still exist, oldest import first
-fn imported(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Vec<Value>, LogicError> {
+/// The cycle records of the profile's imports that still exist, oldest import first. `passed` is set where a file of
+/// them, or one of its records, can't be read.
+fn imported(
+    files: &WatchFiles<'_>,
+    rows: &Rows,
+    ctx: &Ctx<'_>,
+    passed: &mut bool,
+) -> Result<Vec<Value>, LogicError> {
     let names = match files.files.list(Listing::CycleImports) {
         Ok(names) => names,
-        Err(_) if ctx.edition == Edition::Phone => Vec::new(),
+        Err(_) if ctx.edition == Edition::Phone => {
+            *passed = true;
+            Vec::new()
+        }
         Err(_) => return Err(LogicError::Unreadable(Table("watch_file"))),
     };
     let mut ids: Vec<i64> = names
@@ -133,12 +150,19 @@ fn imported(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Vec<Va
     let live: HashSet<i64> = rows.imports.iter().map(|i| i.id).collect();
     let mut out = Vec::new();
     for import in ids.into_iter().filter(|i| live.contains(i)) {
-        if let Some(Value::Array(records)) = held(files, &FileRef::CycleImport { import }) {
-            out.extend(
-                records
-                    .into_iter()
-                    .filter(|r| matches!(r, Value::Object(_))),
-            );
+        match held(files, &FileRef::CycleImport { import }, passed) {
+            Some(Value::Array(records)) => {
+                let all = records.len();
+                let had = out.len();
+                out.extend(
+                    records
+                        .into_iter()
+                        .filter(|r| matches!(r, Value::Object(_))),
+                );
+                *passed |= out.len() - had < all;
+            }
+            Some(_) => *passed = true,
+            None => {}
         }
     }
     Ok(out)
@@ -150,9 +174,14 @@ pub fn shown(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Shown
     let profile = rows.profiles.first().map_or(0, |p| p.id);
     let v = setting(rows, profile)?;
     let on = truthy(field(&v, "on"));
-    let doc = match held(files, &FileRef::CycleReceived) {
+    let mut passed = false;
+    let doc = match held(files, &FileRef::CycleReceived, &mut passed) {
         Some(Value::Object(doc)) => doc,
-        _ => Map::new(),
+        Some(_) => {
+            passed = true;
+            Map::new()
+        }
+        None => Map::new(),
     };
     let token = field(&v, "purge");
     let left = rows.cycle_owed;
@@ -178,21 +207,28 @@ pub fn shown(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Shown
         marks: Vec::new(),
         count: 0,
         updated: Value::Null,
+        passed: false,
     };
     if !on {
         return Ok(out);
     }
     let mut records = match doc.get("records") {
         Some(Value::Array(records)) if truthy(field(&doc, "on")) => records.clone(),
-        _ => Vec::new(),
+        None | Some(Value::Null | Value::Array(_)) => Vec::new(),
+        Some(_) => {
+            passed |= truthy(field(&doc, "on"));
+            Vec::new()
+        }
     };
-    records.extend(imported(files, rows, ctx)?);
+    records.extend(imported(files, rows, ctx, &mut passed)?);
+    let records = cycle::Records::new(records);
+    out.passed = passed || cycle::passed_over(&records);
     if pending || records.is_empty() {
         return Ok(out);
     }
-    out.count = records.len();
+    out.count = records.list().len();
     out.updated = field(&doc, "updated").clone();
-    let mut view = match cycle::view(&cycle::Records::new(records)) {
+    let mut view = match cycle::view(&records) {
         Value::Object(view) => view,
         _ => Map::new(),
     };

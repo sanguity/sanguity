@@ -1,0 +1,2055 @@
+r	GET	/api/activity	admin	-	-	hidden	allow	hidden	none	0	0
+q	GET	/api/activity	before	0	int
+q	GET	/api/activity	limit	0	int
+r	GET	/api/backups	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/backups	admin	-	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/backups/check	admin	-	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/backups/replaced/{name}	admin	-	delete what a restore replaced	hidden	read_only	hidden	none	0	0
+r	PUT	/api/backups/schedule	admin	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/connect/return	user	editor	-	hidden	read_only	hidden	json	0	1
+r	GET	/api/connect/sources	admin	-	-	hidden	allow	hidden	none	0	1
+r	POST	/api/connect/sources	admin	-	-	hidden	read_only	hidden	json	0	1
+r	DELETE	/api/connect/sources/{cid}	admin	-	-	hidden	read_only	hidden	none	0	1
+r	PATCH	/api/connect/sources/{cid}	admin	-	-	hidden	read_only	hidden	json	0	1
+r	POST	/api/connect/sources/{cid}/test	admin	-	-	hidden	read_only	hidden	none	0	1
+r	GET	/api/diagnostic	user	-	-	allow	allow	hidden	none	0	0
+q	GET	/api/diagnostic	errors	0	int
+r	GET	/api/directory	user	-	-	hidden	allow	hidden	none	0	1
+q	GET	/api/directory	q	0	str
+r	GET	/api/directory/entry	user	-	-	hidden	allow	hidden	none	0	1
+q	GET	/api/directory/entry	id	1	str
+r	GET	/api/explanations	user	-	-	allow	allow	hidden	none	0	0
+r	GET	/api/healthz	none	-	-	allow	allow	hidden	none	0	0
+r	GET	/api/household	user	-	-	allow	allow	hidden	none	0	0
+r	GET	/api/import/templates/lab-results.csv	user	-	-	hidden	allow	hidden	none	0	0
+r	GET	/api/lab-names	user	-	-	allow	allow	hidden	none	0	0
+r	GET	/api/lab-test-pages	user	-	-	allow	allow	hidden	none	0	0
+r	GET	/api/labmaps	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/labmaps/undo/{cid}	admin	viewer	-	hidden	read_only	hidden	none	0	0
+q	POST	/api/labmaps/undo/{cid}	profile	1	int
+r	DELETE	/api/labmaps/{mid}	admin	viewer	-	hidden	read_only	hidden	none	0	0
+q	DELETE	/api/labmaps/{mid}	profile	0	int
+r	PATCH	/api/labmaps/{mid}	admin	viewer	-	hidden	read_only	hidden	json	0	0
+q	PATCH	/api/labmaps/{mid}	profile	0	int
+r	POST	/api/login	none	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/login/code	none	-	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/login/oidc	none	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/login/oidc/return	none	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/login/oidc/start	none	-	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/login/passkey	none	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/login/passkey/options	none	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/logout	none	-	-	allow	allow	hidden	none	0	0
+r	GET	/api/me	any	-	-	allow	allow	hidden	none	0	0
+r	GET	/api/me/2fa	settled	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/me/2fa/confirm	settled	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/me/2fa/off	settled	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/me/2fa/recovery-codes	settled	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/me/2fa/start	settled	-	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/me/notify	user	-	-	hidden	allow	hidden	none	0	0
+r	PUT	/api/me/notify	user	viewer	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/me/notify/renewed	user	-	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/me/notify/test	user	-	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/me/notify/topic	user	-	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/me/oidc	settled	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/me/oidc/start	settled	-	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/me/oidc/{iid}	settled	-	unlink a sign-in provider	hidden	read_only	hidden	none	0	0
+r	GET	/api/me/passkeys	settled	-	-	hidden	allow	hidden	none	0	0
+q	GET	/api/me/passkeys	origin	0	str
+r	POST	/api/me/passkeys	settled	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/me/passkeys/options	settled	-	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/me/passkeys/{pk}	settled	-	-	hidden	read_only	hidden	json	0	0
+r	PATCH	/api/me/passkeys/{pk}	settled	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/me/password	any	-	-	read_only	read_only	hidden	json	0	0
+r	POST	/api/me/reauth	user	-	-	read_only	allow	hidden	json	0	0
+r	POST	/api/me/reauth/oidc/start	settled	-	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/me/reauth/passkey	user	-	-	read_only	allow	hidden	json	0	0
+r	POST	/api/me/reauth/passkey/options	user	-	-	read_only	allow	hidden	none	0	0
+r	GET	/api/offsite	admin	-	-	hidden	allow	hidden	none	0	0
+r	PUT	/api/offsite	admin	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/offsite/check	admin	-	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/offsite/copies/{name}	admin	-	delete an off-site copy	hidden	read_only	hidden	none	0	0
+r	POST	/api/offsite/fetch	admin	-	bring an off-site copy back	hidden	read_only	hidden	json	0	0
+r	POST	/api/offsite/off	admin	-	turn off-site copies off	hidden	read_only	hidden	json	0	0
+r	POST	/api/offsite/phrase	admin	-	make a recovery phrase	hidden	read_only	hidden	none	0	0
+r	POST	/api/offsite/phrase/confirm	admin	-	confirm a recovery phrase	hidden	read_only	hidden	json	0	0
+r	PUT	/api/offsite/policy	admin	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/offsite/send	admin	-	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/offsite/test	admin	-	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/outside	user	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/outside/clear	admin	-	clear the history of outside contacts	hidden	read_only	hidden	json	0	0
+r	GET	/api/outside/log	user	-	-	hidden	allow	hidden	none	0	0
+q	GET	/api/outside/log	kind	0	str
+q	GET	/api/outside/log	host	0	str
+q	GET	/api/outside/log	since	0	int
+q	GET	/api/outside/log	until	0	int
+r	PUT	/api/outside/proxy-password	admin	-	change a server setting	hidden	read_only	hidden	json	0	0
+r	POST	/api/outside/test	admin	-	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/ownerless	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/ownerless/{pid}/owner	admin	-	give a profile an owner	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles	user	-	-	read_only	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}	user	owner	delete a profile	hidden	read_only	hidden	json	0	0
+r	PATCH	/api/profiles/{pid}	user	owner	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/activity	user	owner	-	hidden	allow	hidden	none	0	0
+q	GET	/api/profiles/{pid}/activity	actor	0	int
+q	GET	/api/profiles/{pid}/activity	action	0	str
+q	GET	/api/profiles/{pid}/activity	before	0	int
+q	GET	/api/profiles/{pid}/activity	limit	0	int
+q	GET	/api/profiles/{pid}/activity	group	0	str
+r	GET	/api/profiles/{pid}/appeals	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/appeals	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/appeals/{aid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/appeals/{aid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/appeals/{aid}/show	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/calendar	user	viewer	-	read_only	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/calendar	user	viewer	-	allow	allow	hidden	none	0	0
+r	PATCH	/api/profiles/{pid}/calendar	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/calendar	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/calendar.ics	none	-	-	hidden	allow	allow	none	1	0
+q	GET	/api/profiles/{pid}/calendar.ics	token	0	str
+r	POST	/api/profiles/{pid}/calendar/rotate	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/calendar/{feed_id}	user	viewer	-	read_only	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/condition-presets	user	editor	-	hidden	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/connect/start	user	editor	-	hidden	read_only	hidden	json	0	1
+r	GET	/api/profiles/{pid}/connections	user	viewer	-	hidden	allow	hidden	none	0	1
+r	GET	/api/profiles/{pid}/connections/warnings	user	viewer	-	hidden	allow	hidden	none	0	1
+r	PATCH	/api/profiles/{pid}/connections/{cid}	user	editor	-	hidden	read_only	hidden	json	0	1
+r	POST	/api/profiles/{pid}/connections/{cid}/attachments/{sid}/fetch	user	editor	-	hidden	read_only	hidden	none	0	1
+r	POST	/api/profiles/{pid}/connections/{cid}/disconnect	user	editor	-	hidden	read_only	hidden	json	0	1
+r	POST	/api/profiles/{pid}/connections/{cid}/reconnect	user	editor	-	hidden	read_only	hidden	json	0	1
+r	POST	/api/profiles/{pid}/connections/{cid}/remove	user	editor	-	hidden	read_only	hidden	json	0	1
+r	POST	/api/profiles/{pid}/connections/{cid}/sync	user	editor	-	hidden	read_only	hidden	none	0	1
+r	POST	/api/profiles/{pid}/costs/bills	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/costs/bills/{eid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/costs/bills/{eid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/costs/mark	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/costs/plans	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/costs/plans/{eid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/costs/plans/{eid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/costs/tax-report	user	viewer	-	allow	allow	hidden	none	0	0
+q	GET	/api/profiles/{pid}/costs/tax-report	year	1	int
+q	GET	/api/profiles/{pid}/costs/tax-report	preview	0	bool
+r	GET	/api/profiles/{pid}/cycle	user	editor	-	hidden	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/cycle	user	owner	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/cycle/delete	user	owner	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/data	user	viewer	-	allow	allow	hidden	none	0	0
+r	GET	/api/profiles/{pid}/details	user	viewer	-	allow	allow	hidden	none	0	0
+q	GET	/api/profiles/{pid}/details	ids	0	str
+r	GET	/api/profiles/{pid}/doc-rules	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/doc-rules	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/doc-rules/{rid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/doc-rules/{rid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/doc-rules/{rid}/apply	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/doc-rules/{rid}/undo	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/doc-tags	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/doc-tags	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/doc-tags/{tid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/doc-tags/{tid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/doc-tags/{tid}/restore	user	editor	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/doc-views	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/doc-zip	user	viewer	-	allow	allow	hidden	none	0	0
+q	GET	/api/profiles/{pid}/doc-zip	docs	0	str
+r	GET	/api/profiles/{pid}/document-text/{doc}	user	viewer	-	allow	allow	hidden	none	0	0
+r	GET	/api/profiles/{pid}/documents	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/documents/add	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/documents/bulk	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/documents/search	user	viewer	-	preview	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/documents/{doc}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/documents/{doc}	user	viewer	-	allow	allow	hidden	none	0	0
+q	GET	/api/profiles/{pid}/documents/{doc}	download	0	int
+r	HEAD	/api/profiles/{pid}/documents/{doc}	user	viewer	-	allow	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/documents/{doc}/details	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/documents/{doc}/links	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/documents/{doc}/links/{rec_hash}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/profiles/{pid}/documents/{doc}/read-results	user	editor	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/documents/{doc}/{part:path}	user	viewer	-	allow	allow	hidden	none	0	0
+r	GET	/api/profiles/{pid}/edits	user	editor	-	hidden	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/edits	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/edits/result-day	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/edits/similar	user	editor	-	hidden	allow	hidden	none	0	0
+q	GET	/api/profiles/{pid}/edits/similar	event	1	int
+r	DELETE	/api/profiles/{pid}/edits/{edit_id}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/emergency	user	viewer	-	allow	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/emergency	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/emergency/image	user	viewer	-	preview	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/emergency/pdf	user	viewer	-	preview	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/emergency/preview	user	viewer	-	preview	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/export	user	editor	-	hidden	allow	hidden	none	0	0
+q	GET	/api/profiles/{pid}/export	cycle	0	bool
+q	GET	/api/profiles/{pid}/export	format	0	str
+q	GET	/api/profiles/{pid}/export	include	0	str
+r	PUT	/api/profiles/{pid}/family/hidden	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/family/own	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/family/own/{eid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/family/own/{eid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/followups	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/followups/{fid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PATCH	/api/profiles/{pid}/followups/{fid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/followups/{fid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/imports	user	viewer	-	allow	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/imports/{iid}/name	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/imports/{iid}/undo	user	editor	-	hidden	read_only	hidden	none	0	0
+q	POST	/api/profiles/{pid}/imports/{iid}/undo	at	0	int
+r	GET	/api/profiles/{pid}/insurance	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/insurance	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/insurance/read	user	editor	-	hidden	read_only	hidden	file:26214400	0	0
+r	GET	/api/profiles/{pid}/insurance/suggestions	user	editor	-	hidden	allow	hidden	none	0	0
+r	DELETE	/api/profiles/{pid}/insurance/{iid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/insurance/{iid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/insurance/{iid}/{side}	user	editor	-	hidden	read_only	hidden	file:26214400	0	0
+r	GET	/api/profiles/{pid}/insurance/{iid}/{side}	user	viewer	-	allow	allow	hidden	file:26214400	0	0
+r	PUT	/api/profiles/{pid}/insurance/{iid}/{side}	user	editor	-	hidden	read_only	hidden	file:26214400	0	0
+r	GET	/api/profiles/{pid}/jobs	user	editor	-	hidden	allow	hidden	none	0	0
+q	GET	/api/profiles/{pid}/jobs	state	0	str
+r	GET	/api/profiles/{pid}/jobs/{jid}	user	editor	-	hidden	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/jobs/{jid}/confirm	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/jobs/{jid}/discard	user	editor	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/profiles/{pid}/jobs/{jid}/reread	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/jobs/{jid}/scan	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/jobs/{jid}/scan/page/{n}	user	editor	-	hidden	allow	hidden	none	0	0
+r	GET	/api/profiles/{pid}/journal	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/journal	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/journal/group	user	editor	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/journal/photos	user	editor	-	hidden	read_only	hidden	file:26214400	0	0
+r	GET	/api/profiles/{pid}/journal/photos/{photo_id}	user	viewer	-	allow	allow	hidden	none	0	0
+r	DELETE	/api/profiles/{pid}/journal/spots/photos/{photo_id}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/journal/spots/{sid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/journal/spots/{sid}/merge	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/journal/{jid}	user	editor	-	hidden	read_only	hidden	none	0	0
+q	DELETE	/api/profiles/{pid}/journal/{jid}	was	0	str
+r	PUT	/api/profiles/{pid}/journal/{jid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/keydocs	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/keydocs/{event}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/labmaps	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/labmaps	user	editor	-	hidden	read_only	hidden	json	0	0
+q	POST	/api/profiles/{pid}/labmaps	records	0	bool
+r	POST	/api/profiles/{pid}/labmaps/undo/{cid}	user	editor	-	hidden	read_only	hidden	none	0	0
+q	POST	/api/profiles/{pid}/labmaps/undo/{cid}	records	0	bool
+r	DELETE	/api/profiles/{pid}/labmaps/{mid}	user	editor	-	hidden	read_only	hidden	none	0	0
+q	DELETE	/api/profiles/{pid}/labmaps/{mid}	records	0	bool
+r	PATCH	/api/profiles/{pid}/labmaps/{mid}	user	editor	-	hidden	read_only	hidden	json	0	0
+q	PATCH	/api/profiles/{pid}/labmaps/{mid}	records	0	bool
+r	GET	/api/profiles/{pid}/latest/seen	user	viewer	-	allow	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/latest/seen	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/links	user	owner	-	hidden	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/links	user	owner	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/links/{lid}	user	owner	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/look	user	editor	-	hidden	allow	hidden	none	0	0
+r	GET	/api/profiles/{pid}/look/count	user	editor	-	hidden	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/look/dates	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/look/marks	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/look/marks/{mid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/profiles/{pid}/look/units	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/look/units/{cid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/profiles/{pid}/manual	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/medications/again	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/medications/doses	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/medications/doses	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/medications/doses/{did}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/medications/doses/{did}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/medications/entries	user	viewer	-	allow	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/medications/hidden	user	editor	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/medications/listed	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/medications/own	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/medications/own/{eid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/medications/own/{eid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/medications/reminders	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/medications/reminders	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/medications/reminders/{rid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PATCH	/api/profiles/{pid}/medications/reminders/{rid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/medications/reminders/{rid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/medications/stopped	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/medications/supply	user	viewer	-	allow	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/medications/supply	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/medications/supply/counts	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/medications/supply/counts/{i}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/medications/taking	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/members	user	viewer	-	allow	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/members	user	owner	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/members/{uid}	user	owner	-	read_only	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/news	user	viewer	-	allow	allow	hidden	none	0	0
+r	GET	/api/profiles/{pid}/news/import/{iid}	user	viewer	-	allow	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/news/seen	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/person	user	viewer	-	allow	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/person	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/person/heights	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/person/heights/{day}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/prep	user	viewer	-	allow	allow	hidden	none	0	0
+q	GET	/api/profiles/{pid}/prep	results	0	bool
+r	POST	/api/profiles/{pid}/prep	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/prep/{prep_id}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/prep/{prep_id}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/prep/{prep_id}/candidates	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/prep/{prep_id}/carry	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/prep/{prep_id}/items	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	user	viewer	-	read_only	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/prep/{prep_id}/match	user	viewer	-	allow	allow	hidden	none	0	0
+r	GET	/api/profiles/{pid}/requests	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/requests	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/requests/{rid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/requests/{rid}	user	editor	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/requests/{rid}/import	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/same	user	editor	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/profiles/{pid}/same/{rid}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/settings	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/settings/reset	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/settings/sections	user	viewer	-	allow	allow	hidden	none	0	0
+r	DELETE	/api/profiles/{pid}/settings/{key}	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/settings/{key}	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	PUT	/api/profiles/{pid}/settings/{key}/name	user	viewer	-	read_only	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/shl/import	user	editor	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/shl/inspect	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/summary	user	viewer	-	allow	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/summary/lab-day	user	viewer	-	preview	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/summary/pdf	user	viewer	-	preview	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/summary/preview	user	viewer	-	preview	read_only	hidden	json	0	0
+r	POST	/api/profiles/{pid}/uploads	user	editor	-	hidden	read_only	hidden	none	0	0
+r	DELETE	/api/profiles/{pid}/uploads/{upload_id}	user	editor	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/profiles/{pid}/uploads/{upload_id}	user	editor	-	hidden	allow	hidden	none	0	0
+r	PUT	/api/profiles/{pid}/uploads/{upload_id}/files	user	editor	-	hidden	read_only	hidden	file:4294967296	0	0
+q	PUT	/api/profiles/{pid}/uploads/{upload_id}/files	path	1	str
+r	POST	/api/profiles/{pid}/uploads/{upload_id}/finish	user	editor	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/profiles/{pid}/uploads/{upload_id}/import	user	editor	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/profiles/{pid}/visit-workouts	user	viewer	-	allow	allow	hidden	none	0	0
+r	GET	/api/profiles/{pid}/watch	user	viewer	-	allow	allow	hidden	none	0	0
+r	GET	/api/profiles/{pid}/watch/ecg/{name}	user	viewer	-	allow	allow	hidden	none	0	0
+r	GET	/api/profiles/{pid}/watch/receiver	user	editor	-	hidden	allow	hidden	none	0	0
+r	POST	/api/profiles/{pid}/watch/receiver/rotate	user	editor	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/provider-directory	admin	-	-	hidden	allow	hidden	none	0	1
+r	POST	/api/provider-directory/update	admin	-	-	hidden	read_only	hidden	none	0	1
+r	GET	/api/security/notice	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/security/notice/dismiss	admin	-	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/sessions	any	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/sessions/revoke-others	any	-	-	hidden	read_only	hidden	none	0	0
+r	DELETE	/api/sessions/{sid}	any	-	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/settings	admin	-	-	hidden	allow	hidden	none	0	0
+r	PATCH	/api/settings	admin	-	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/settings/host	admin	-	-	hidden	allow	hidden	none	0	0
+q	GET	/api/settings/host	origin	0	str
+r	GET	/api/settings/install	admin	-	-	hidden	allow	hidden	none	0	0
+r	GET	/api/settings/install/about	admin	-	-	hidden	allow	hidden	none	0	0
+r	GET	/api/settings/install/backups-logging	admin	-	-	hidden	allow	hidden	none	0	0
+r	PUT	/api/settings/install/defaults/{key}	admin	-	change a server setting	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/settings/install/demo	admin	owner	remove the demo profile	hidden	read_only	hidden	none	0	0
+r	GET	/api/settings/install/demo	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/settings/install/demo	admin	-	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/settings/install/instance	admin	-	-	hidden	allow	hidden	none	0	0
+r	GET	/api/settings/install/notify	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/settings/install/notify/test	admin	-	-	hidden	read_only	hidden	none	0	0
+r	PUT	/api/settings/install/notify/token	admin	-	change the notification server's access token	hidden	read_only	hidden	json	0	0
+r	GET	/api/settings/install/ocr	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/settings/install/ocr/download	admin	-	download a text recognition language	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/settings/install/ocr/languages/{code}	admin	-	remove a text recognition language	hidden	read_only	hidden	none	0	0
+r	PUT	/api/settings/install/ocr/languages/{name}	admin	-	-	hidden	read_only	hidden	file:68157440	0	0
+r	GET	/api/settings/install/oidc	admin	-	-	hidden	allow	hidden	none	0	0
+r	PUT	/api/settings/install/oidc	admin	-	change the sign-in provider	hidden	read_only	hidden	json	0	0
+r	POST	/api/settings/install/oidc/test	admin	-	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/settings/install/reset	admin	-	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/settings/install/restart	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/settings/install/restart	admin	-	restart the server	hidden	read_only	hidden	none	0	0
+r	PUT	/api/settings/install/restart/values	admin	-	change a server setting	hidden	read_only	hidden	json	0	0
+r	POST	/api/settings/install/taken/seen	admin	-	-	hidden	read_only	hidden	none	0	0
+r	POST	/api/settings/install/updates/apply	admin	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/settings/install/updates/cancel	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/settings/install/updates/check	admin	-	-	hidden	read_only	hidden	none	0	0
+r	GET	/api/settings/install/updates/oneclick	admin	-	-	hidden	allow	hidden	none	0	0
+r	GET	/api/settings/install/updates/run	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/settings/install/updates/seen	admin	-	-	hidden	read_only	hidden	json	0	0
+r	PUT	/api/settings/install/{key}	admin	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/settings/install/{key}/effects	admin	-	-	hidden	read_only	hidden	json	0	0
+r	GET	/api/settings/phone	admin	-	-	hidden	allow	hidden	none	0	0
+r	GET	/api/settings/user	user	-	-	allow	allow	hidden	none	0	0
+r	POST	/api/settings/user/reset	user	-	-	read_only	read_only	hidden	json	0	0
+r	GET	/api/settings/user/sections	user	-	-	allow	allow	hidden	none	0	0
+r	PUT	/api/settings/user/{key}	user	-	-	read_only	read_only	hidden	json	0	0
+r	GET	/api/setup	none	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/setup	none	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/share/view	none	-	-	hidden	read_only	allow	file:1024	0	0
+r	GET	/api/uploads/limits	user	-	-	hidden	allow	hidden	none	0	0
+r	GET	/api/users	admin	-	-	hidden	allow	hidden	none	0	0
+r	POST	/api/users	admin	-	-	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/users/{uid}	admin	-	-	hidden	read_only	hidden	json	0	0
+r	PATCH	/api/users/{uid}	admin	-	-	hidden	read_only	hidden	json	0	0
+r	POST	/api/users/{uid}/oidc	admin	-	link a sign-in provider	hidden	read_only	hidden	json	0	0
+r	DELETE	/api/users/{uid}/oidc/{iid}	admin	-	unlink a sign-in provider	hidden	read_only	hidden	none	0	0
+f	GET	/api/activity	/api/activity
+f	HEAD	/api/activity	-
+f	POST	/api/activity	-
+f	PUT	/api/activity	-
+f	PATCH	/api/activity	-
+f	DELETE	/api/activity	-
+f	GET	/api/backups	/api/backups
+f	HEAD	/api/backups	-
+f	POST	/api/backups	/api/backups
+f	PUT	/api/backups	-
+f	PATCH	/api/backups	-
+f	DELETE	/api/backups	-
+f	GET	/api/backups/check	-
+f	HEAD	/api/backups/check	-
+f	POST	/api/backups/check	/api/backups/check
+f	PUT	/api/backups/check	-
+f	PATCH	/api/backups/check	-
+f	DELETE	/api/backups/check	-
+f	GET	/api/backups/replaced/7	-
+f	HEAD	/api/backups/replaced/7	-
+f	POST	/api/backups/replaced/7	-
+f	PUT	/api/backups/replaced/7	-
+f	PATCH	/api/backups/replaced/7	-
+f	DELETE	/api/backups/replaced/7	/api/backups/replaced/{name}
+f	GET	/api/backups/schedule	-
+f	HEAD	/api/backups/schedule	-
+f	POST	/api/backups/schedule	-
+f	PUT	/api/backups/schedule	/api/backups/schedule
+f	PATCH	/api/backups/schedule	-
+f	DELETE	/api/backups/schedule	-
+f	GET	/api/connect/return	-
+f	HEAD	/api/connect/return	-
+f	POST	/api/connect/return	/api/connect/return
+f	PUT	/api/connect/return	-
+f	PATCH	/api/connect/return	-
+f	DELETE	/api/connect/return	-
+f	GET	/api/connect/sources	/api/connect/sources
+f	HEAD	/api/connect/sources	-
+f	POST	/api/connect/sources	/api/connect/sources
+f	PUT	/api/connect/sources	-
+f	PATCH	/api/connect/sources	-
+f	DELETE	/api/connect/sources	-
+f	GET	/api/connect/sources/7	-
+f	HEAD	/api/connect/sources/7	-
+f	POST	/api/connect/sources/7	-
+f	PUT	/api/connect/sources/7	-
+f	PATCH	/api/connect/sources/7	/api/connect/sources/{cid}
+f	DELETE	/api/connect/sources/7	/api/connect/sources/{cid}
+f	GET	/api/connect/sources/7/test	-
+f	HEAD	/api/connect/sources/7/test	-
+f	POST	/api/connect/sources/7/test	/api/connect/sources/{cid}/test
+f	PUT	/api/connect/sources/7/test	-
+f	PATCH	/api/connect/sources/7/test	-
+f	DELETE	/api/connect/sources/7/test	-
+f	GET	/api/diagnostic	/api/diagnostic
+f	HEAD	/api/diagnostic	-
+f	POST	/api/diagnostic	-
+f	PUT	/api/diagnostic	-
+f	PATCH	/api/diagnostic	-
+f	DELETE	/api/diagnostic	-
+f	GET	/api/directory	/api/directory
+f	HEAD	/api/directory	-
+f	POST	/api/directory	-
+f	PUT	/api/directory	-
+f	PATCH	/api/directory	-
+f	DELETE	/api/directory	-
+f	GET	/api/directory/entry	/api/directory/entry
+f	HEAD	/api/directory/entry	-
+f	POST	/api/directory/entry	-
+f	PUT	/api/directory/entry	-
+f	PATCH	/api/directory/entry	-
+f	DELETE	/api/directory/entry	-
+f	GET	/api/explanations	/api/explanations
+f	HEAD	/api/explanations	-
+f	POST	/api/explanations	-
+f	PUT	/api/explanations	-
+f	PATCH	/api/explanations	-
+f	DELETE	/api/explanations	-
+f	GET	/api/healthz	/api/healthz
+f	HEAD	/api/healthz	-
+f	POST	/api/healthz	-
+f	PUT	/api/healthz	-
+f	PATCH	/api/healthz	-
+f	DELETE	/api/healthz	-
+f	GET	/api/household	/api/household
+f	HEAD	/api/household	-
+f	POST	/api/household	-
+f	PUT	/api/household	-
+f	PATCH	/api/household	-
+f	DELETE	/api/household	-
+f	GET	/api/import/templates/lab-results.csv	/api/import/templates/lab-results.csv
+f	HEAD	/api/import/templates/lab-results.csv	-
+f	POST	/api/import/templates/lab-results.csv	-
+f	PUT	/api/import/templates/lab-results.csv	-
+f	PATCH	/api/import/templates/lab-results.csv	-
+f	DELETE	/api/import/templates/lab-results.csv	-
+f	GET	/api/lab-names	/api/lab-names
+f	HEAD	/api/lab-names	-
+f	POST	/api/lab-names	-
+f	PUT	/api/lab-names	-
+f	PATCH	/api/lab-names	-
+f	DELETE	/api/lab-names	-
+f	GET	/api/lab-test-pages	/api/lab-test-pages
+f	HEAD	/api/lab-test-pages	-
+f	POST	/api/lab-test-pages	-
+f	PUT	/api/lab-test-pages	-
+f	PATCH	/api/lab-test-pages	-
+f	DELETE	/api/lab-test-pages	-
+f	GET	/api/labmaps	/api/labmaps
+f	HEAD	/api/labmaps	-
+f	POST	/api/labmaps	-
+f	PUT	/api/labmaps	-
+f	PATCH	/api/labmaps	-
+f	DELETE	/api/labmaps	-
+f	GET	/api/labmaps/7	-
+f	HEAD	/api/labmaps/7	-
+f	POST	/api/labmaps/7	-
+f	PUT	/api/labmaps/7	-
+f	PATCH	/api/labmaps/7	/api/labmaps/{mid}
+f	DELETE	/api/labmaps/7	/api/labmaps/{mid}
+f	GET	/api/labmaps/undo/7	-
+f	HEAD	/api/labmaps/undo/7	-
+f	POST	/api/labmaps/undo/7	/api/labmaps/undo/{cid}
+f	PUT	/api/labmaps/undo/7	-
+f	PATCH	/api/labmaps/undo/7	-
+f	DELETE	/api/labmaps/undo/7	-
+f	GET	/api/login	-
+f	HEAD	/api/login	-
+f	POST	/api/login	/api/login
+f	PUT	/api/login	-
+f	PATCH	/api/login	-
+f	DELETE	/api/login	-
+f	GET	/api/login/code	-
+f	HEAD	/api/login/code	-
+f	POST	/api/login/code	/api/login/code
+f	PUT	/api/login/code	-
+f	PATCH	/api/login/code	-
+f	DELETE	/api/login/code	-
+f	GET	/api/login/oidc	/api/login/oidc
+f	HEAD	/api/login/oidc	-
+f	POST	/api/login/oidc	-
+f	PUT	/api/login/oidc	-
+f	PATCH	/api/login/oidc	-
+f	DELETE	/api/login/oidc	-
+f	GET	/api/login/oidc/return	-
+f	HEAD	/api/login/oidc/return	-
+f	POST	/api/login/oidc/return	/api/login/oidc/return
+f	PUT	/api/login/oidc/return	-
+f	PATCH	/api/login/oidc/return	-
+f	DELETE	/api/login/oidc/return	-
+f	GET	/api/login/oidc/start	-
+f	HEAD	/api/login/oidc/start	-
+f	POST	/api/login/oidc/start	/api/login/oidc/start
+f	PUT	/api/login/oidc/start	-
+f	PATCH	/api/login/oidc/start	-
+f	DELETE	/api/login/oidc/start	-
+f	GET	/api/login/passkey	-
+f	HEAD	/api/login/passkey	-
+f	POST	/api/login/passkey	/api/login/passkey
+f	PUT	/api/login/passkey	-
+f	PATCH	/api/login/passkey	-
+f	DELETE	/api/login/passkey	-
+f	GET	/api/login/passkey/options	-
+f	HEAD	/api/login/passkey/options	-
+f	POST	/api/login/passkey/options	/api/login/passkey/options
+f	PUT	/api/login/passkey/options	-
+f	PATCH	/api/login/passkey/options	-
+f	DELETE	/api/login/passkey/options	-
+f	GET	/api/logout	-
+f	HEAD	/api/logout	-
+f	POST	/api/logout	/api/logout
+f	PUT	/api/logout	-
+f	PATCH	/api/logout	-
+f	DELETE	/api/logout	-
+f	GET	/api/me	/api/me
+f	HEAD	/api/me	-
+f	POST	/api/me	-
+f	PUT	/api/me	-
+f	PATCH	/api/me	-
+f	DELETE	/api/me	-
+f	GET	/api/me/2fa	/api/me/2fa
+f	HEAD	/api/me/2fa	-
+f	POST	/api/me/2fa	-
+f	PUT	/api/me/2fa	-
+f	PATCH	/api/me/2fa	-
+f	DELETE	/api/me/2fa	-
+f	GET	/api/me/2fa/confirm	-
+f	HEAD	/api/me/2fa/confirm	-
+f	POST	/api/me/2fa/confirm	/api/me/2fa/confirm
+f	PUT	/api/me/2fa/confirm	-
+f	PATCH	/api/me/2fa/confirm	-
+f	DELETE	/api/me/2fa/confirm	-
+f	GET	/api/me/2fa/off	-
+f	HEAD	/api/me/2fa/off	-
+f	POST	/api/me/2fa/off	/api/me/2fa/off
+f	PUT	/api/me/2fa/off	-
+f	PATCH	/api/me/2fa/off	-
+f	DELETE	/api/me/2fa/off	-
+f	GET	/api/me/2fa/recovery-codes	-
+f	HEAD	/api/me/2fa/recovery-codes	-
+f	POST	/api/me/2fa/recovery-codes	/api/me/2fa/recovery-codes
+f	PUT	/api/me/2fa/recovery-codes	-
+f	PATCH	/api/me/2fa/recovery-codes	-
+f	DELETE	/api/me/2fa/recovery-codes	-
+f	GET	/api/me/2fa/start	-
+f	HEAD	/api/me/2fa/start	-
+f	POST	/api/me/2fa/start	/api/me/2fa/start
+f	PUT	/api/me/2fa/start	-
+f	PATCH	/api/me/2fa/start	-
+f	DELETE	/api/me/2fa/start	-
+f	GET	/api/me/notify	/api/me/notify
+f	HEAD	/api/me/notify	-
+f	POST	/api/me/notify	-
+f	PUT	/api/me/notify	/api/me/notify
+f	PATCH	/api/me/notify	-
+f	DELETE	/api/me/notify	-
+f	GET	/api/me/notify/renewed	-
+f	HEAD	/api/me/notify/renewed	-
+f	POST	/api/me/notify/renewed	-
+f	PUT	/api/me/notify/renewed	-
+f	PATCH	/api/me/notify/renewed	-
+f	DELETE	/api/me/notify/renewed	/api/me/notify/renewed
+f	GET	/api/me/notify/test	-
+f	HEAD	/api/me/notify/test	-
+f	POST	/api/me/notify/test	/api/me/notify/test
+f	PUT	/api/me/notify/test	-
+f	PATCH	/api/me/notify/test	-
+f	DELETE	/api/me/notify/test	-
+f	GET	/api/me/notify/topic	-
+f	HEAD	/api/me/notify/topic	-
+f	POST	/api/me/notify/topic	/api/me/notify/topic
+f	PUT	/api/me/notify/topic	-
+f	PATCH	/api/me/notify/topic	-
+f	DELETE	/api/me/notify/topic	-
+f	GET	/api/me/oidc	/api/me/oidc
+f	HEAD	/api/me/oidc	-
+f	POST	/api/me/oidc	-
+f	PUT	/api/me/oidc	-
+f	PATCH	/api/me/oidc	-
+f	DELETE	/api/me/oidc	-
+f	GET	/api/me/oidc/7	-
+f	HEAD	/api/me/oidc/7	-
+f	POST	/api/me/oidc/7	-
+f	PUT	/api/me/oidc/7	-
+f	PATCH	/api/me/oidc/7	-
+f	DELETE	/api/me/oidc/7	/api/me/oidc/{iid}
+f	GET	/api/me/oidc/start	-
+f	HEAD	/api/me/oidc/start	-
+f	POST	/api/me/oidc/start	/api/me/oidc/start
+f	PUT	/api/me/oidc/start	-
+f	PATCH	/api/me/oidc/start	-
+f	DELETE	/api/me/oidc/start	/api/me/oidc/{iid}
+f	GET	/api/me/passkeys	/api/me/passkeys
+f	HEAD	/api/me/passkeys	-
+f	POST	/api/me/passkeys	/api/me/passkeys
+f	PUT	/api/me/passkeys	-
+f	PATCH	/api/me/passkeys	-
+f	DELETE	/api/me/passkeys	-
+f	GET	/api/me/passkeys/7	-
+f	HEAD	/api/me/passkeys/7	-
+f	POST	/api/me/passkeys/7	-
+f	PUT	/api/me/passkeys/7	-
+f	PATCH	/api/me/passkeys/7	/api/me/passkeys/{pk}
+f	DELETE	/api/me/passkeys/7	/api/me/passkeys/{pk}
+f	GET	/api/me/passkeys/options	-
+f	HEAD	/api/me/passkeys/options	-
+f	POST	/api/me/passkeys/options	/api/me/passkeys/options
+f	PUT	/api/me/passkeys/options	-
+f	PATCH	/api/me/passkeys/options	/api/me/passkeys/{pk}
+f	DELETE	/api/me/passkeys/options	/api/me/passkeys/{pk}
+f	GET	/api/me/password	-
+f	HEAD	/api/me/password	-
+f	POST	/api/me/password	/api/me/password
+f	PUT	/api/me/password	-
+f	PATCH	/api/me/password	-
+f	DELETE	/api/me/password	-
+f	GET	/api/me/reauth	-
+f	HEAD	/api/me/reauth	-
+f	POST	/api/me/reauth	/api/me/reauth
+f	PUT	/api/me/reauth	-
+f	PATCH	/api/me/reauth	-
+f	DELETE	/api/me/reauth	-
+f	GET	/api/me/reauth/oidc/start	-
+f	HEAD	/api/me/reauth/oidc/start	-
+f	POST	/api/me/reauth/oidc/start	/api/me/reauth/oidc/start
+f	PUT	/api/me/reauth/oidc/start	-
+f	PATCH	/api/me/reauth/oidc/start	-
+f	DELETE	/api/me/reauth/oidc/start	-
+f	GET	/api/me/reauth/passkey	-
+f	HEAD	/api/me/reauth/passkey	-
+f	POST	/api/me/reauth/passkey	/api/me/reauth/passkey
+f	PUT	/api/me/reauth/passkey	-
+f	PATCH	/api/me/reauth/passkey	-
+f	DELETE	/api/me/reauth/passkey	-
+f	GET	/api/me/reauth/passkey/options	-
+f	HEAD	/api/me/reauth/passkey/options	-
+f	POST	/api/me/reauth/passkey/options	/api/me/reauth/passkey/options
+f	PUT	/api/me/reauth/passkey/options	-
+f	PATCH	/api/me/reauth/passkey/options	-
+f	DELETE	/api/me/reauth/passkey/options	-
+f	GET	/api/offsite	/api/offsite
+f	HEAD	/api/offsite	-
+f	POST	/api/offsite	-
+f	PUT	/api/offsite	/api/offsite
+f	PATCH	/api/offsite	-
+f	DELETE	/api/offsite	-
+f	GET	/api/offsite/check	-
+f	HEAD	/api/offsite/check	-
+f	POST	/api/offsite/check	/api/offsite/check
+f	PUT	/api/offsite/check	-
+f	PATCH	/api/offsite/check	-
+f	DELETE	/api/offsite/check	-
+f	GET	/api/offsite/copies/7	-
+f	HEAD	/api/offsite/copies/7	-
+f	POST	/api/offsite/copies/7	-
+f	PUT	/api/offsite/copies/7	-
+f	PATCH	/api/offsite/copies/7	-
+f	DELETE	/api/offsite/copies/7	/api/offsite/copies/{name}
+f	GET	/api/offsite/fetch	-
+f	HEAD	/api/offsite/fetch	-
+f	POST	/api/offsite/fetch	/api/offsite/fetch
+f	PUT	/api/offsite/fetch	-
+f	PATCH	/api/offsite/fetch	-
+f	DELETE	/api/offsite/fetch	-
+f	GET	/api/offsite/off	-
+f	HEAD	/api/offsite/off	-
+f	POST	/api/offsite/off	/api/offsite/off
+f	PUT	/api/offsite/off	-
+f	PATCH	/api/offsite/off	-
+f	DELETE	/api/offsite/off	-
+f	GET	/api/offsite/phrase	-
+f	HEAD	/api/offsite/phrase	-
+f	POST	/api/offsite/phrase	/api/offsite/phrase
+f	PUT	/api/offsite/phrase	-
+f	PATCH	/api/offsite/phrase	-
+f	DELETE	/api/offsite/phrase	-
+f	GET	/api/offsite/phrase/confirm	-
+f	HEAD	/api/offsite/phrase/confirm	-
+f	POST	/api/offsite/phrase/confirm	/api/offsite/phrase/confirm
+f	PUT	/api/offsite/phrase/confirm	-
+f	PATCH	/api/offsite/phrase/confirm	-
+f	DELETE	/api/offsite/phrase/confirm	-
+f	GET	/api/offsite/policy	-
+f	HEAD	/api/offsite/policy	-
+f	POST	/api/offsite/policy	-
+f	PUT	/api/offsite/policy	/api/offsite/policy
+f	PATCH	/api/offsite/policy	-
+f	DELETE	/api/offsite/policy	-
+f	GET	/api/offsite/send	-
+f	HEAD	/api/offsite/send	-
+f	POST	/api/offsite/send	/api/offsite/send
+f	PUT	/api/offsite/send	-
+f	PATCH	/api/offsite/send	-
+f	DELETE	/api/offsite/send	-
+f	GET	/api/offsite/test	-
+f	HEAD	/api/offsite/test	-
+f	POST	/api/offsite/test	/api/offsite/test
+f	PUT	/api/offsite/test	-
+f	PATCH	/api/offsite/test	-
+f	DELETE	/api/offsite/test	-
+f	GET	/api/outside	/api/outside
+f	HEAD	/api/outside	-
+f	POST	/api/outside	-
+f	PUT	/api/outside	-
+f	PATCH	/api/outside	-
+f	DELETE	/api/outside	-
+f	GET	/api/outside/clear	-
+f	HEAD	/api/outside/clear	-
+f	POST	/api/outside/clear	/api/outside/clear
+f	PUT	/api/outside/clear	-
+f	PATCH	/api/outside/clear	-
+f	DELETE	/api/outside/clear	-
+f	GET	/api/outside/log	/api/outside/log
+f	HEAD	/api/outside/log	-
+f	POST	/api/outside/log	-
+f	PUT	/api/outside/log	-
+f	PATCH	/api/outside/log	-
+f	DELETE	/api/outside/log	-
+f	GET	/api/outside/proxy-password	-
+f	HEAD	/api/outside/proxy-password	-
+f	POST	/api/outside/proxy-password	-
+f	PUT	/api/outside/proxy-password	/api/outside/proxy-password
+f	PATCH	/api/outside/proxy-password	-
+f	DELETE	/api/outside/proxy-password	-
+f	GET	/api/outside/test	-
+f	HEAD	/api/outside/test	-
+f	POST	/api/outside/test	/api/outside/test
+f	PUT	/api/outside/test	-
+f	PATCH	/api/outside/test	-
+f	DELETE	/api/outside/test	-
+f	GET	/api/ownerless	/api/ownerless
+f	HEAD	/api/ownerless	-
+f	POST	/api/ownerless	-
+f	PUT	/api/ownerless	-
+f	PATCH	/api/ownerless	-
+f	DELETE	/api/ownerless	-
+f	GET	/api/ownerless/7/owner	-
+f	HEAD	/api/ownerless/7/owner	-
+f	POST	/api/ownerless/7/owner	/api/ownerless/{pid}/owner
+f	PUT	/api/ownerless/7/owner	-
+f	PATCH	/api/ownerless/7/owner	-
+f	DELETE	/api/ownerless/7/owner	-
+f	GET	/api/profiles	-
+f	HEAD	/api/profiles	-
+f	POST	/api/profiles	/api/profiles
+f	PUT	/api/profiles	-
+f	PATCH	/api/profiles	-
+f	DELETE	/api/profiles	-
+f	GET	/api/profiles/7	-
+f	HEAD	/api/profiles/7	-
+f	POST	/api/profiles/7	-
+f	PUT	/api/profiles/7	-
+f	PATCH	/api/profiles/7	/api/profiles/{pid}
+f	DELETE	/api/profiles/7	/api/profiles/{pid}
+f	GET	/api/profiles/7/activity	/api/profiles/{pid}/activity
+f	HEAD	/api/profiles/7/activity	-
+f	POST	/api/profiles/7/activity	-
+f	PUT	/api/profiles/7/activity	-
+f	PATCH	/api/profiles/7/activity	-
+f	DELETE	/api/profiles/7/activity	-
+f	GET	/api/profiles/7/appeals	/api/profiles/{pid}/appeals
+f	HEAD	/api/profiles/7/appeals	-
+f	POST	/api/profiles/7/appeals	/api/profiles/{pid}/appeals
+f	PUT	/api/profiles/7/appeals	-
+f	PATCH	/api/profiles/7/appeals	-
+f	DELETE	/api/profiles/7/appeals	-
+f	GET	/api/profiles/7/appeals/7	-
+f	HEAD	/api/profiles/7/appeals/7	-
+f	POST	/api/profiles/7/appeals/7	-
+f	PUT	/api/profiles/7/appeals/7	/api/profiles/{pid}/appeals/{aid}
+f	PATCH	/api/profiles/7/appeals/7	-
+f	DELETE	/api/profiles/7/appeals/7	/api/profiles/{pid}/appeals/{aid}
+f	GET	/api/profiles/7/appeals/7/show	-
+f	HEAD	/api/profiles/7/appeals/7/show	-
+f	POST	/api/profiles/7/appeals/7/show	-
+f	PUT	/api/profiles/7/appeals/7/show	/api/profiles/{pid}/appeals/{aid}/show
+f	PATCH	/api/profiles/7/appeals/7/show	-
+f	DELETE	/api/profiles/7/appeals/7/show	-
+f	GET	/api/profiles/7/calendar	/api/profiles/{pid}/calendar
+f	HEAD	/api/profiles/7/calendar	-
+f	POST	/api/profiles/7/calendar	/api/profiles/{pid}/calendar
+f	PUT	/api/profiles/7/calendar	-
+f	PATCH	/api/profiles/7/calendar	/api/profiles/{pid}/calendar
+f	DELETE	/api/profiles/7/calendar	/api/profiles/{pid}/calendar
+f	GET	/api/profiles/7/calendar.ics	/api/profiles/{pid}/calendar.ics
+f	HEAD	/api/profiles/7/calendar.ics	/api/profiles/{pid}/calendar.ics
+f	POST	/api/profiles/7/calendar.ics	-
+f	PUT	/api/profiles/7/calendar.ics	-
+f	PATCH	/api/profiles/7/calendar.ics	-
+f	DELETE	/api/profiles/7/calendar.ics	-
+f	GET	/api/profiles/7/calendar/7	-
+f	HEAD	/api/profiles/7/calendar/7	-
+f	POST	/api/profiles/7/calendar/7	-
+f	PUT	/api/profiles/7/calendar/7	-
+f	PATCH	/api/profiles/7/calendar/7	-
+f	DELETE	/api/profiles/7/calendar/7	/api/profiles/{pid}/calendar/{feed_id}
+f	GET	/api/profiles/7/calendar/rotate	-
+f	HEAD	/api/profiles/7/calendar/rotate	-
+f	POST	/api/profiles/7/calendar/rotate	/api/profiles/{pid}/calendar/rotate
+f	PUT	/api/profiles/7/calendar/rotate	-
+f	PATCH	/api/profiles/7/calendar/rotate	-
+f	DELETE	/api/profiles/7/calendar/rotate	/api/profiles/{pid}/calendar/{feed_id}
+f	GET	/api/profiles/7/condition-presets	/api/profiles/{pid}/condition-presets
+f	HEAD	/api/profiles/7/condition-presets	-
+f	POST	/api/profiles/7/condition-presets	-
+f	PUT	/api/profiles/7/condition-presets	-
+f	PATCH	/api/profiles/7/condition-presets	-
+f	DELETE	/api/profiles/7/condition-presets	-
+f	GET	/api/profiles/7/connect/start	-
+f	HEAD	/api/profiles/7/connect/start	-
+f	POST	/api/profiles/7/connect/start	/api/profiles/{pid}/connect/start
+f	PUT	/api/profiles/7/connect/start	-
+f	PATCH	/api/profiles/7/connect/start	-
+f	DELETE	/api/profiles/7/connect/start	-
+f	GET	/api/profiles/7/connections	/api/profiles/{pid}/connections
+f	HEAD	/api/profiles/7/connections	-
+f	POST	/api/profiles/7/connections	-
+f	PUT	/api/profiles/7/connections	-
+f	PATCH	/api/profiles/7/connections	-
+f	DELETE	/api/profiles/7/connections	-
+f	GET	/api/profiles/7/connections/7	-
+f	HEAD	/api/profiles/7/connections/7	-
+f	POST	/api/profiles/7/connections/7	-
+f	PUT	/api/profiles/7/connections/7	-
+f	PATCH	/api/profiles/7/connections/7	/api/profiles/{pid}/connections/{cid}
+f	DELETE	/api/profiles/7/connections/7	-
+f	GET	/api/profiles/7/connections/7/attachments/7/fetch	-
+f	HEAD	/api/profiles/7/connections/7/attachments/7/fetch	-
+f	POST	/api/profiles/7/connections/7/attachments/7/fetch	/api/profiles/{pid}/connections/{cid}/attachments/{sid}/fetch
+f	PUT	/api/profiles/7/connections/7/attachments/7/fetch	-
+f	PATCH	/api/profiles/7/connections/7/attachments/7/fetch	-
+f	DELETE	/api/profiles/7/connections/7/attachments/7/fetch	-
+f	GET	/api/profiles/7/connections/7/disconnect	-
+f	HEAD	/api/profiles/7/connections/7/disconnect	-
+f	POST	/api/profiles/7/connections/7/disconnect	/api/profiles/{pid}/connections/{cid}/disconnect
+f	PUT	/api/profiles/7/connections/7/disconnect	-
+f	PATCH	/api/profiles/7/connections/7/disconnect	-
+f	DELETE	/api/profiles/7/connections/7/disconnect	-
+f	GET	/api/profiles/7/connections/7/reconnect	-
+f	HEAD	/api/profiles/7/connections/7/reconnect	-
+f	POST	/api/profiles/7/connections/7/reconnect	/api/profiles/{pid}/connections/{cid}/reconnect
+f	PUT	/api/profiles/7/connections/7/reconnect	-
+f	PATCH	/api/profiles/7/connections/7/reconnect	-
+f	DELETE	/api/profiles/7/connections/7/reconnect	-
+f	GET	/api/profiles/7/connections/7/remove	-
+f	HEAD	/api/profiles/7/connections/7/remove	-
+f	POST	/api/profiles/7/connections/7/remove	/api/profiles/{pid}/connections/{cid}/remove
+f	PUT	/api/profiles/7/connections/7/remove	-
+f	PATCH	/api/profiles/7/connections/7/remove	-
+f	DELETE	/api/profiles/7/connections/7/remove	-
+f	GET	/api/profiles/7/connections/7/sync	-
+f	HEAD	/api/profiles/7/connections/7/sync	-
+f	POST	/api/profiles/7/connections/7/sync	/api/profiles/{pid}/connections/{cid}/sync
+f	PUT	/api/profiles/7/connections/7/sync	-
+f	PATCH	/api/profiles/7/connections/7/sync	-
+f	DELETE	/api/profiles/7/connections/7/sync	-
+f	GET	/api/profiles/7/connections/warnings	/api/profiles/{pid}/connections/warnings
+f	HEAD	/api/profiles/7/connections/warnings	-
+f	POST	/api/profiles/7/connections/warnings	-
+f	PUT	/api/profiles/7/connections/warnings	-
+f	PATCH	/api/profiles/7/connections/warnings	/api/profiles/{pid}/connections/{cid}
+f	DELETE	/api/profiles/7/connections/warnings	-
+f	GET	/api/profiles/7/costs/bills	-
+f	HEAD	/api/profiles/7/costs/bills	-
+f	POST	/api/profiles/7/costs/bills	/api/profiles/{pid}/costs/bills
+f	PUT	/api/profiles/7/costs/bills	-
+f	PATCH	/api/profiles/7/costs/bills	-
+f	DELETE	/api/profiles/7/costs/bills	-
+f	GET	/api/profiles/7/costs/bills/7	-
+f	HEAD	/api/profiles/7/costs/bills/7	-
+f	POST	/api/profiles/7/costs/bills/7	-
+f	PUT	/api/profiles/7/costs/bills/7	/api/profiles/{pid}/costs/bills/{eid}
+f	PATCH	/api/profiles/7/costs/bills/7	-
+f	DELETE	/api/profiles/7/costs/bills/7	/api/profiles/{pid}/costs/bills/{eid}
+f	GET	/api/profiles/7/costs/mark	-
+f	HEAD	/api/profiles/7/costs/mark	-
+f	POST	/api/profiles/7/costs/mark	-
+f	PUT	/api/profiles/7/costs/mark	/api/profiles/{pid}/costs/mark
+f	PATCH	/api/profiles/7/costs/mark	-
+f	DELETE	/api/profiles/7/costs/mark	-
+f	GET	/api/profiles/7/costs/plans	-
+f	HEAD	/api/profiles/7/costs/plans	-
+f	POST	/api/profiles/7/costs/plans	/api/profiles/{pid}/costs/plans
+f	PUT	/api/profiles/7/costs/plans	-
+f	PATCH	/api/profiles/7/costs/plans	-
+f	DELETE	/api/profiles/7/costs/plans	-
+f	GET	/api/profiles/7/costs/plans/7	-
+f	HEAD	/api/profiles/7/costs/plans/7	-
+f	POST	/api/profiles/7/costs/plans/7	-
+f	PUT	/api/profiles/7/costs/plans/7	/api/profiles/{pid}/costs/plans/{eid}
+f	PATCH	/api/profiles/7/costs/plans/7	-
+f	DELETE	/api/profiles/7/costs/plans/7	/api/profiles/{pid}/costs/plans/{eid}
+f	GET	/api/profiles/7/costs/tax-report	/api/profiles/{pid}/costs/tax-report
+f	HEAD	/api/profiles/7/costs/tax-report	-
+f	POST	/api/profiles/7/costs/tax-report	-
+f	PUT	/api/profiles/7/costs/tax-report	-
+f	PATCH	/api/profiles/7/costs/tax-report	-
+f	DELETE	/api/profiles/7/costs/tax-report	-
+f	GET	/api/profiles/7/cycle	/api/profiles/{pid}/cycle
+f	HEAD	/api/profiles/7/cycle	-
+f	POST	/api/profiles/7/cycle	-
+f	PUT	/api/profiles/7/cycle	/api/profiles/{pid}/cycle
+f	PATCH	/api/profiles/7/cycle	-
+f	DELETE	/api/profiles/7/cycle	-
+f	GET	/api/profiles/7/cycle/delete	-
+f	HEAD	/api/profiles/7/cycle/delete	-
+f	POST	/api/profiles/7/cycle/delete	/api/profiles/{pid}/cycle/delete
+f	PUT	/api/profiles/7/cycle/delete	-
+f	PATCH	/api/profiles/7/cycle/delete	-
+f	DELETE	/api/profiles/7/cycle/delete	-
+f	GET	/api/profiles/7/data	/api/profiles/{pid}/data
+f	HEAD	/api/profiles/7/data	-
+f	POST	/api/profiles/7/data	-
+f	PUT	/api/profiles/7/data	-
+f	PATCH	/api/profiles/7/data	-
+f	DELETE	/api/profiles/7/data	-
+f	GET	/api/profiles/7/details	/api/profiles/{pid}/details
+f	HEAD	/api/profiles/7/details	-
+f	POST	/api/profiles/7/details	-
+f	PUT	/api/profiles/7/details	-
+f	PATCH	/api/profiles/7/details	-
+f	DELETE	/api/profiles/7/details	-
+f	GET	/api/profiles/7/doc-rules	/api/profiles/{pid}/doc-rules
+f	HEAD	/api/profiles/7/doc-rules	-
+f	POST	/api/profiles/7/doc-rules	/api/profiles/{pid}/doc-rules
+f	PUT	/api/profiles/7/doc-rules	-
+f	PATCH	/api/profiles/7/doc-rules	-
+f	DELETE	/api/profiles/7/doc-rules	-
+f	GET	/api/profiles/7/doc-rules/7	-
+f	HEAD	/api/profiles/7/doc-rules/7	-
+f	POST	/api/profiles/7/doc-rules/7	-
+f	PUT	/api/profiles/7/doc-rules/7	/api/profiles/{pid}/doc-rules/{rid}
+f	PATCH	/api/profiles/7/doc-rules/7	-
+f	DELETE	/api/profiles/7/doc-rules/7	/api/profiles/{pid}/doc-rules/{rid}
+f	GET	/api/profiles/7/doc-rules/7/apply	-
+f	HEAD	/api/profiles/7/doc-rules/7/apply	-
+f	POST	/api/profiles/7/doc-rules/7/apply	/api/profiles/{pid}/doc-rules/{rid}/apply
+f	PUT	/api/profiles/7/doc-rules/7/apply	-
+f	PATCH	/api/profiles/7/doc-rules/7/apply	-
+f	DELETE	/api/profiles/7/doc-rules/7/apply	-
+f	GET	/api/profiles/7/doc-rules/7/undo	-
+f	HEAD	/api/profiles/7/doc-rules/7/undo	-
+f	POST	/api/profiles/7/doc-rules/7/undo	/api/profiles/{pid}/doc-rules/{rid}/undo
+f	PUT	/api/profiles/7/doc-rules/7/undo	-
+f	PATCH	/api/profiles/7/doc-rules/7/undo	-
+f	DELETE	/api/profiles/7/doc-rules/7/undo	-
+f	GET	/api/profiles/7/doc-tags	/api/profiles/{pid}/doc-tags
+f	HEAD	/api/profiles/7/doc-tags	-
+f	POST	/api/profiles/7/doc-tags	/api/profiles/{pid}/doc-tags
+f	PUT	/api/profiles/7/doc-tags	-
+f	PATCH	/api/profiles/7/doc-tags	-
+f	DELETE	/api/profiles/7/doc-tags	-
+f	GET	/api/profiles/7/doc-tags/7	-
+f	HEAD	/api/profiles/7/doc-tags/7	-
+f	POST	/api/profiles/7/doc-tags/7	-
+f	PUT	/api/profiles/7/doc-tags/7	/api/profiles/{pid}/doc-tags/{tid}
+f	PATCH	/api/profiles/7/doc-tags/7	-
+f	DELETE	/api/profiles/7/doc-tags/7	/api/profiles/{pid}/doc-tags/{tid}
+f	GET	/api/profiles/7/doc-tags/7/restore	-
+f	HEAD	/api/profiles/7/doc-tags/7/restore	-
+f	POST	/api/profiles/7/doc-tags/7/restore	/api/profiles/{pid}/doc-tags/{tid}/restore
+f	PUT	/api/profiles/7/doc-tags/7/restore	-
+f	PATCH	/api/profiles/7/doc-tags/7/restore	-
+f	DELETE	/api/profiles/7/doc-tags/7/restore	-
+f	GET	/api/profiles/7/doc-views	-
+f	HEAD	/api/profiles/7/doc-views	-
+f	POST	/api/profiles/7/doc-views	-
+f	PUT	/api/profiles/7/doc-views	/api/profiles/{pid}/doc-views
+f	PATCH	/api/profiles/7/doc-views	-
+f	DELETE	/api/profiles/7/doc-views	-
+f	GET	/api/profiles/7/doc-zip	/api/profiles/{pid}/doc-zip
+f	HEAD	/api/profiles/7/doc-zip	-
+f	POST	/api/profiles/7/doc-zip	-
+f	PUT	/api/profiles/7/doc-zip	-
+f	PATCH	/api/profiles/7/doc-zip	-
+f	DELETE	/api/profiles/7/doc-zip	-
+f	GET	/api/profiles/7/document-text/7	/api/profiles/{pid}/document-text/{doc}
+f	HEAD	/api/profiles/7/document-text/7	-
+f	POST	/api/profiles/7/document-text/7	-
+f	PUT	/api/profiles/7/document-text/7	-
+f	PATCH	/api/profiles/7/document-text/7	-
+f	DELETE	/api/profiles/7/document-text/7	-
+f	GET	/api/profiles/7/documents	/api/profiles/{pid}/documents
+f	HEAD	/api/profiles/7/documents	-
+f	POST	/api/profiles/7/documents	-
+f	PUT	/api/profiles/7/documents	-
+f	PATCH	/api/profiles/7/documents	-
+f	DELETE	/api/profiles/7/documents	-
+f	GET	/api/profiles/7/documents/7	/api/profiles/{pid}/documents/{doc}
+f	HEAD	/api/profiles/7/documents/7	/api/profiles/{pid}/documents/{doc}
+f	POST	/api/profiles/7/documents/7	-
+f	PUT	/api/profiles/7/documents/7	-
+f	PATCH	/api/profiles/7/documents/7	-
+f	DELETE	/api/profiles/7/documents/7	/api/profiles/{pid}/documents/{doc}
+f	GET	/api/profiles/7/documents/7/	/api/profiles/{pid}/documents/{doc}/{part:path}
+f	HEAD	/api/profiles/7/documents/7/	-
+f	POST	/api/profiles/7/documents/7/	-
+f	PUT	/api/profiles/7/documents/7/	-
+f	PATCH	/api/profiles/7/documents/7/	-
+f	DELETE	/api/profiles/7/documents/7/	-
+f	GET	/api/profiles/7/documents/7/a/b	/api/profiles/{pid}/documents/{doc}/{part:path}
+f	HEAD	/api/profiles/7/documents/7/a/b	-
+f	POST	/api/profiles/7/documents/7/a/b	-
+f	PUT	/api/profiles/7/documents/7/a/b	-
+f	PATCH	/api/profiles/7/documents/7/a/b	-
+f	DELETE	/api/profiles/7/documents/7/a/b	-
+f	GET	/api/profiles/7/documents/7/details	/api/profiles/{pid}/documents/{doc}/{part:path}
+f	HEAD	/api/profiles/7/documents/7/details	-
+f	POST	/api/profiles/7/documents/7/details	-
+f	PUT	/api/profiles/7/documents/7/details	/api/profiles/{pid}/documents/{doc}/details
+f	PATCH	/api/profiles/7/documents/7/details	-
+f	DELETE	/api/profiles/7/documents/7/details	-
+f	GET	/api/profiles/7/documents/7/links	/api/profiles/{pid}/documents/{doc}/{part:path}
+f	HEAD	/api/profiles/7/documents/7/links	-
+f	POST	/api/profiles/7/documents/7/links	/api/profiles/{pid}/documents/{doc}/links
+f	PUT	/api/profiles/7/documents/7/links	-
+f	PATCH	/api/profiles/7/documents/7/links	-
+f	DELETE	/api/profiles/7/documents/7/links	-
+f	GET	/api/profiles/7/documents/7/links/7	/api/profiles/{pid}/documents/{doc}/{part:path}
+f	HEAD	/api/profiles/7/documents/7/links/7	-
+f	POST	/api/profiles/7/documents/7/links/7	-
+f	PUT	/api/profiles/7/documents/7/links/7	-
+f	PATCH	/api/profiles/7/documents/7/links/7	-
+f	DELETE	/api/profiles/7/documents/7/links/7	/api/profiles/{pid}/documents/{doc}/links/{rec_hash}
+f	GET	/api/profiles/7/documents/7/read-results	/api/profiles/{pid}/documents/{doc}/{part:path}
+f	HEAD	/api/profiles/7/documents/7/read-results	-
+f	POST	/api/profiles/7/documents/7/read-results	/api/profiles/{pid}/documents/{doc}/read-results
+f	PUT	/api/profiles/7/documents/7/read-results	-
+f	PATCH	/api/profiles/7/documents/7/read-results	-
+f	DELETE	/api/profiles/7/documents/7/read-results	-
+f	GET	/api/profiles/7/documents/add	/api/profiles/{pid}/documents/{doc}
+f	HEAD	/api/profiles/7/documents/add	/api/profiles/{pid}/documents/{doc}
+f	POST	/api/profiles/7/documents/add	/api/profiles/{pid}/documents/add
+f	PUT	/api/profiles/7/documents/add	-
+f	PATCH	/api/profiles/7/documents/add	-
+f	DELETE	/api/profiles/7/documents/add	/api/profiles/{pid}/documents/{doc}
+f	GET	/api/profiles/7/documents/add/	/api/profiles/{pid}/documents/{doc}/{part:path}
+f	HEAD	/api/profiles/7/documents/add/	-
+f	POST	/api/profiles/7/documents/add/	-
+f	PUT	/api/profiles/7/documents/add/	-
+f	PATCH	/api/profiles/7/documents/add/	-
+f	DELETE	/api/profiles/7/documents/add/	-
+f	GET	/api/profiles/7/documents/bulk	/api/profiles/{pid}/documents/{doc}
+f	HEAD	/api/profiles/7/documents/bulk	/api/profiles/{pid}/documents/{doc}
+f	POST	/api/profiles/7/documents/bulk	/api/profiles/{pid}/documents/bulk
+f	PUT	/api/profiles/7/documents/bulk	-
+f	PATCH	/api/profiles/7/documents/bulk	-
+f	DELETE	/api/profiles/7/documents/bulk	/api/profiles/{pid}/documents/{doc}
+f	GET	/api/profiles/7/documents/bulk/	/api/profiles/{pid}/documents/{doc}/{part:path}
+f	HEAD	/api/profiles/7/documents/bulk/	-
+f	POST	/api/profiles/7/documents/bulk/	-
+f	PUT	/api/profiles/7/documents/bulk/	-
+f	PATCH	/api/profiles/7/documents/bulk/	-
+f	DELETE	/api/profiles/7/documents/bulk/	-
+f	GET	/api/profiles/7/documents/search	/api/profiles/{pid}/documents/{doc}
+f	HEAD	/api/profiles/7/documents/search	/api/profiles/{pid}/documents/{doc}
+f	POST	/api/profiles/7/documents/search	/api/profiles/{pid}/documents/search
+f	PUT	/api/profiles/7/documents/search	-
+f	PATCH	/api/profiles/7/documents/search	-
+f	DELETE	/api/profiles/7/documents/search	/api/profiles/{pid}/documents/{doc}
+f	GET	/api/profiles/7/documents/search/	/api/profiles/{pid}/documents/{doc}/{part:path}
+f	HEAD	/api/profiles/7/documents/search/	-
+f	POST	/api/profiles/7/documents/search/	-
+f	PUT	/api/profiles/7/documents/search/	-
+f	PATCH	/api/profiles/7/documents/search/	-
+f	DELETE	/api/profiles/7/documents/search/	-
+f	GET	/api/profiles/7/edits	/api/profiles/{pid}/edits
+f	HEAD	/api/profiles/7/edits	-
+f	POST	/api/profiles/7/edits	/api/profiles/{pid}/edits
+f	PUT	/api/profiles/7/edits	-
+f	PATCH	/api/profiles/7/edits	-
+f	DELETE	/api/profiles/7/edits	-
+f	GET	/api/profiles/7/edits/7	-
+f	HEAD	/api/profiles/7/edits/7	-
+f	POST	/api/profiles/7/edits/7	-
+f	PUT	/api/profiles/7/edits/7	-
+f	PATCH	/api/profiles/7/edits/7	-
+f	DELETE	/api/profiles/7/edits/7	/api/profiles/{pid}/edits/{edit_id}
+f	GET	/api/profiles/7/edits/result-day	-
+f	HEAD	/api/profiles/7/edits/result-day	-
+f	POST	/api/profiles/7/edits/result-day	/api/profiles/{pid}/edits/result-day
+f	PUT	/api/profiles/7/edits/result-day	-
+f	PATCH	/api/profiles/7/edits/result-day	-
+f	DELETE	/api/profiles/7/edits/result-day	/api/profiles/{pid}/edits/{edit_id}
+f	GET	/api/profiles/7/edits/similar	/api/profiles/{pid}/edits/similar
+f	HEAD	/api/profiles/7/edits/similar	-
+f	POST	/api/profiles/7/edits/similar	-
+f	PUT	/api/profiles/7/edits/similar	-
+f	PATCH	/api/profiles/7/edits/similar	-
+f	DELETE	/api/profiles/7/edits/similar	/api/profiles/{pid}/edits/{edit_id}
+f	GET	/api/profiles/7/emergency	/api/profiles/{pid}/emergency
+f	HEAD	/api/profiles/7/emergency	-
+f	POST	/api/profiles/7/emergency	-
+f	PUT	/api/profiles/7/emergency	/api/profiles/{pid}/emergency
+f	PATCH	/api/profiles/7/emergency	-
+f	DELETE	/api/profiles/7/emergency	-
+f	GET	/api/profiles/7/emergency/image	-
+f	HEAD	/api/profiles/7/emergency/image	-
+f	POST	/api/profiles/7/emergency/image	/api/profiles/{pid}/emergency/image
+f	PUT	/api/profiles/7/emergency/image	-
+f	PATCH	/api/profiles/7/emergency/image	-
+f	DELETE	/api/profiles/7/emergency/image	-
+f	GET	/api/profiles/7/emergency/pdf	-
+f	HEAD	/api/profiles/7/emergency/pdf	-
+f	POST	/api/profiles/7/emergency/pdf	/api/profiles/{pid}/emergency/pdf
+f	PUT	/api/profiles/7/emergency/pdf	-
+f	PATCH	/api/profiles/7/emergency/pdf	-
+f	DELETE	/api/profiles/7/emergency/pdf	-
+f	GET	/api/profiles/7/emergency/preview	-
+f	HEAD	/api/profiles/7/emergency/preview	-
+f	POST	/api/profiles/7/emergency/preview	/api/profiles/{pid}/emergency/preview
+f	PUT	/api/profiles/7/emergency/preview	-
+f	PATCH	/api/profiles/7/emergency/preview	-
+f	DELETE	/api/profiles/7/emergency/preview	-
+f	GET	/api/profiles/7/export	/api/profiles/{pid}/export
+f	HEAD	/api/profiles/7/export	-
+f	POST	/api/profiles/7/export	-
+f	PUT	/api/profiles/7/export	-
+f	PATCH	/api/profiles/7/export	-
+f	DELETE	/api/profiles/7/export	-
+f	GET	/api/profiles/7/family/hidden	-
+f	HEAD	/api/profiles/7/family/hidden	-
+f	POST	/api/profiles/7/family/hidden	-
+f	PUT	/api/profiles/7/family/hidden	/api/profiles/{pid}/family/hidden
+f	PATCH	/api/profiles/7/family/hidden	-
+f	DELETE	/api/profiles/7/family/hidden	-
+f	GET	/api/profiles/7/family/own	-
+f	HEAD	/api/profiles/7/family/own	-
+f	POST	/api/profiles/7/family/own	/api/profiles/{pid}/family/own
+f	PUT	/api/profiles/7/family/own	-
+f	PATCH	/api/profiles/7/family/own	-
+f	DELETE	/api/profiles/7/family/own	-
+f	GET	/api/profiles/7/family/own/7	-
+f	HEAD	/api/profiles/7/family/own/7	-
+f	POST	/api/profiles/7/family/own/7	-
+f	PUT	/api/profiles/7/family/own/7	/api/profiles/{pid}/family/own/{eid}
+f	PATCH	/api/profiles/7/family/own/7	-
+f	DELETE	/api/profiles/7/family/own/7	/api/profiles/{pid}/family/own/{eid}
+f	GET	/api/profiles/7/followups	-
+f	HEAD	/api/profiles/7/followups	-
+f	POST	/api/profiles/7/followups	/api/profiles/{pid}/followups
+f	PUT	/api/profiles/7/followups	-
+f	PATCH	/api/profiles/7/followups	-
+f	DELETE	/api/profiles/7/followups	-
+f	GET	/api/profiles/7/followups/7	-
+f	HEAD	/api/profiles/7/followups/7	-
+f	POST	/api/profiles/7/followups/7	-
+f	PUT	/api/profiles/7/followups/7	/api/profiles/{pid}/followups/{fid}
+f	PATCH	/api/profiles/7/followups/7	/api/profiles/{pid}/followups/{fid}
+f	DELETE	/api/profiles/7/followups/7	/api/profiles/{pid}/followups/{fid}
+f	GET	/api/profiles/7/imports	/api/profiles/{pid}/imports
+f	HEAD	/api/profiles/7/imports	-
+f	POST	/api/profiles/7/imports	-
+f	PUT	/api/profiles/7/imports	-
+f	PATCH	/api/profiles/7/imports	-
+f	DELETE	/api/profiles/7/imports	-
+f	GET	/api/profiles/7/imports/7/name	-
+f	HEAD	/api/profiles/7/imports/7/name	-
+f	POST	/api/profiles/7/imports/7/name	-
+f	PUT	/api/profiles/7/imports/7/name	/api/profiles/{pid}/imports/{iid}/name
+f	PATCH	/api/profiles/7/imports/7/name	-
+f	DELETE	/api/profiles/7/imports/7/name	-
+f	GET	/api/profiles/7/imports/7/undo	-
+f	HEAD	/api/profiles/7/imports/7/undo	-
+f	POST	/api/profiles/7/imports/7/undo	/api/profiles/{pid}/imports/{iid}/undo
+f	PUT	/api/profiles/7/imports/7/undo	-
+f	PATCH	/api/profiles/7/imports/7/undo	-
+f	DELETE	/api/profiles/7/imports/7/undo	-
+f	GET	/api/profiles/7/insurance	/api/profiles/{pid}/insurance
+f	HEAD	/api/profiles/7/insurance	-
+f	POST	/api/profiles/7/insurance	/api/profiles/{pid}/insurance
+f	PUT	/api/profiles/7/insurance	-
+f	PATCH	/api/profiles/7/insurance	-
+f	DELETE	/api/profiles/7/insurance	-
+f	GET	/api/profiles/7/insurance/7	-
+f	HEAD	/api/profiles/7/insurance/7	-
+f	POST	/api/profiles/7/insurance/7	-
+f	PUT	/api/profiles/7/insurance/7	/api/profiles/{pid}/insurance/{iid}
+f	PATCH	/api/profiles/7/insurance/7	-
+f	DELETE	/api/profiles/7/insurance/7	/api/profiles/{pid}/insurance/{iid}
+f	GET	/api/profiles/7/insurance/7/7	/api/profiles/{pid}/insurance/{iid}/{side}
+f	HEAD	/api/profiles/7/insurance/7/7	-
+f	POST	/api/profiles/7/insurance/7/7	-
+f	PUT	/api/profiles/7/insurance/7/7	/api/profiles/{pid}/insurance/{iid}/{side}
+f	PATCH	/api/profiles/7/insurance/7/7	-
+f	DELETE	/api/profiles/7/insurance/7/7	/api/profiles/{pid}/insurance/{iid}/{side}
+f	GET	/api/profiles/7/insurance/read	-
+f	HEAD	/api/profiles/7/insurance/read	-
+f	POST	/api/profiles/7/insurance/read	/api/profiles/{pid}/insurance/read
+f	PUT	/api/profiles/7/insurance/read	/api/profiles/{pid}/insurance/{iid}
+f	PATCH	/api/profiles/7/insurance/read	-
+f	DELETE	/api/profiles/7/insurance/read	/api/profiles/{pid}/insurance/{iid}
+f	GET	/api/profiles/7/insurance/suggestions	/api/profiles/{pid}/insurance/suggestions
+f	HEAD	/api/profiles/7/insurance/suggestions	-
+f	POST	/api/profiles/7/insurance/suggestions	-
+f	PUT	/api/profiles/7/insurance/suggestions	/api/profiles/{pid}/insurance/{iid}
+f	PATCH	/api/profiles/7/insurance/suggestions	-
+f	DELETE	/api/profiles/7/insurance/suggestions	/api/profiles/{pid}/insurance/{iid}
+f	GET	/api/profiles/7/jobs	/api/profiles/{pid}/jobs
+f	HEAD	/api/profiles/7/jobs	-
+f	POST	/api/profiles/7/jobs	-
+f	PUT	/api/profiles/7/jobs	-
+f	PATCH	/api/profiles/7/jobs	-
+f	DELETE	/api/profiles/7/jobs	-
+f	GET	/api/profiles/7/jobs/7	/api/profiles/{pid}/jobs/{jid}
+f	HEAD	/api/profiles/7/jobs/7	-
+f	POST	/api/profiles/7/jobs/7	-
+f	PUT	/api/profiles/7/jobs/7	-
+f	PATCH	/api/profiles/7/jobs/7	-
+f	DELETE	/api/profiles/7/jobs/7	-
+f	GET	/api/profiles/7/jobs/7/confirm	-
+f	HEAD	/api/profiles/7/jobs/7/confirm	-
+f	POST	/api/profiles/7/jobs/7/confirm	/api/profiles/{pid}/jobs/{jid}/confirm
+f	PUT	/api/profiles/7/jobs/7/confirm	-
+f	PATCH	/api/profiles/7/jobs/7/confirm	-
+f	DELETE	/api/profiles/7/jobs/7/confirm	-
+f	GET	/api/profiles/7/jobs/7/discard	-
+f	HEAD	/api/profiles/7/jobs/7/discard	-
+f	POST	/api/profiles/7/jobs/7/discard	/api/profiles/{pid}/jobs/{jid}/discard
+f	PUT	/api/profiles/7/jobs/7/discard	-
+f	PATCH	/api/profiles/7/jobs/7/discard	-
+f	DELETE	/api/profiles/7/jobs/7/discard	-
+f	GET	/api/profiles/7/jobs/7/reread	-
+f	HEAD	/api/profiles/7/jobs/7/reread	-
+f	POST	/api/profiles/7/jobs/7/reread	/api/profiles/{pid}/jobs/{jid}/reread
+f	PUT	/api/profiles/7/jobs/7/reread	-
+f	PATCH	/api/profiles/7/jobs/7/reread	-
+f	DELETE	/api/profiles/7/jobs/7/reread	-
+f	GET	/api/profiles/7/jobs/7/scan	-
+f	HEAD	/api/profiles/7/jobs/7/scan	-
+f	POST	/api/profiles/7/jobs/7/scan	/api/profiles/{pid}/jobs/{jid}/scan
+f	PUT	/api/profiles/7/jobs/7/scan	-
+f	PATCH	/api/profiles/7/jobs/7/scan	-
+f	DELETE	/api/profiles/7/jobs/7/scan	-
+f	GET	/api/profiles/7/jobs/7/scan/page/7	/api/profiles/{pid}/jobs/{jid}/scan/page/{n}
+f	HEAD	/api/profiles/7/jobs/7/scan/page/7	-
+f	POST	/api/profiles/7/jobs/7/scan/page/7	-
+f	PUT	/api/profiles/7/jobs/7/scan/page/7	-
+f	PATCH	/api/profiles/7/jobs/7/scan/page/7	-
+f	DELETE	/api/profiles/7/jobs/7/scan/page/7	-
+f	GET	/api/profiles/7/journal	/api/profiles/{pid}/journal
+f	HEAD	/api/profiles/7/journal	-
+f	POST	/api/profiles/7/journal	/api/profiles/{pid}/journal
+f	PUT	/api/profiles/7/journal	-
+f	PATCH	/api/profiles/7/journal	-
+f	DELETE	/api/profiles/7/journal	-
+f	GET	/api/profiles/7/journal/7	-
+f	HEAD	/api/profiles/7/journal/7	-
+f	POST	/api/profiles/7/journal/7	-
+f	PUT	/api/profiles/7/journal/7	/api/profiles/{pid}/journal/{jid}
+f	PATCH	/api/profiles/7/journal/7	-
+f	DELETE	/api/profiles/7/journal/7	/api/profiles/{pid}/journal/{jid}
+f	GET	/api/profiles/7/journal/group	-
+f	HEAD	/api/profiles/7/journal/group	-
+f	POST	/api/profiles/7/journal/group	/api/profiles/{pid}/journal/group
+f	PUT	/api/profiles/7/journal/group	/api/profiles/{pid}/journal/{jid}
+f	PATCH	/api/profiles/7/journal/group	-
+f	DELETE	/api/profiles/7/journal/group	/api/profiles/{pid}/journal/{jid}
+f	GET	/api/profiles/7/journal/photos	-
+f	HEAD	/api/profiles/7/journal/photos	-
+f	POST	/api/profiles/7/journal/photos	-
+f	PUT	/api/profiles/7/journal/photos	/api/profiles/{pid}/journal/photos
+f	PATCH	/api/profiles/7/journal/photos	-
+f	DELETE	/api/profiles/7/journal/photos	/api/profiles/{pid}/journal/{jid}
+f	GET	/api/profiles/7/journal/photos/7	/api/profiles/{pid}/journal/photos/{photo_id}
+f	HEAD	/api/profiles/7/journal/photos/7	-
+f	POST	/api/profiles/7/journal/photos/7	-
+f	PUT	/api/profiles/7/journal/photos/7	-
+f	PATCH	/api/profiles/7/journal/photos/7	-
+f	DELETE	/api/profiles/7/journal/photos/7	-
+f	GET	/api/profiles/7/journal/spots/7	-
+f	HEAD	/api/profiles/7/journal/spots/7	-
+f	POST	/api/profiles/7/journal/spots/7	-
+f	PUT	/api/profiles/7/journal/spots/7	/api/profiles/{pid}/journal/spots/{sid}
+f	PATCH	/api/profiles/7/journal/spots/7	-
+f	DELETE	/api/profiles/7/journal/spots/7	-
+f	GET	/api/profiles/7/journal/spots/7/merge	-
+f	HEAD	/api/profiles/7/journal/spots/7/merge	-
+f	POST	/api/profiles/7/journal/spots/7/merge	/api/profiles/{pid}/journal/spots/{sid}/merge
+f	PUT	/api/profiles/7/journal/spots/7/merge	-
+f	PATCH	/api/profiles/7/journal/spots/7/merge	-
+f	DELETE	/api/profiles/7/journal/spots/7/merge	-
+f	GET	/api/profiles/7/journal/spots/photos/7	-
+f	HEAD	/api/profiles/7/journal/spots/photos/7	-
+f	POST	/api/profiles/7/journal/spots/photos/7	-
+f	PUT	/api/profiles/7/journal/spots/photos/7	-
+f	PATCH	/api/profiles/7/journal/spots/photos/7	-
+f	DELETE	/api/profiles/7/journal/spots/photos/7	/api/profiles/{pid}/journal/spots/photos/{photo_id}
+f	GET	/api/profiles/7/journal/spots/photos/merge	-
+f	HEAD	/api/profiles/7/journal/spots/photos/merge	-
+f	POST	/api/profiles/7/journal/spots/photos/merge	/api/profiles/{pid}/journal/spots/{sid}/merge
+f	PUT	/api/profiles/7/journal/spots/photos/merge	-
+f	PATCH	/api/profiles/7/journal/spots/photos/merge	-
+f	DELETE	/api/profiles/7/journal/spots/photos/merge	/api/profiles/{pid}/journal/spots/photos/{photo_id}
+f	GET	/api/profiles/7/keydocs	-
+f	HEAD	/api/profiles/7/keydocs	-
+f	POST	/api/profiles/7/keydocs	-
+f	PUT	/api/profiles/7/keydocs	/api/profiles/{pid}/keydocs
+f	PATCH	/api/profiles/7/keydocs	-
+f	DELETE	/api/profiles/7/keydocs	-
+f	GET	/api/profiles/7/keydocs/7	-
+f	HEAD	/api/profiles/7/keydocs/7	-
+f	POST	/api/profiles/7/keydocs/7	-
+f	PUT	/api/profiles/7/keydocs/7	-
+f	PATCH	/api/profiles/7/keydocs/7	-
+f	DELETE	/api/profiles/7/keydocs/7	/api/profiles/{pid}/keydocs/{event}
+f	GET	/api/profiles/7/labmaps	/api/profiles/{pid}/labmaps
+f	HEAD	/api/profiles/7/labmaps	-
+f	POST	/api/profiles/7/labmaps	/api/profiles/{pid}/labmaps
+f	PUT	/api/profiles/7/labmaps	-
+f	PATCH	/api/profiles/7/labmaps	-
+f	DELETE	/api/profiles/7/labmaps	-
+f	GET	/api/profiles/7/labmaps/7	-
+f	HEAD	/api/profiles/7/labmaps/7	-
+f	POST	/api/profiles/7/labmaps/7	-
+f	PUT	/api/profiles/7/labmaps/7	-
+f	PATCH	/api/profiles/7/labmaps/7	/api/profiles/{pid}/labmaps/{mid}
+f	DELETE	/api/profiles/7/labmaps/7	/api/profiles/{pid}/labmaps/{mid}
+f	GET	/api/profiles/7/labmaps/undo/7	-
+f	HEAD	/api/profiles/7/labmaps/undo/7	-
+f	POST	/api/profiles/7/labmaps/undo/7	/api/profiles/{pid}/labmaps/undo/{cid}
+f	PUT	/api/profiles/7/labmaps/undo/7	-
+f	PATCH	/api/profiles/7/labmaps/undo/7	-
+f	DELETE	/api/profiles/7/labmaps/undo/7	-
+f	GET	/api/profiles/7/latest/seen	/api/profiles/{pid}/latest/seen
+f	HEAD	/api/profiles/7/latest/seen	-
+f	POST	/api/profiles/7/latest/seen	-
+f	PUT	/api/profiles/7/latest/seen	/api/profiles/{pid}/latest/seen
+f	PATCH	/api/profiles/7/latest/seen	-
+f	DELETE	/api/profiles/7/latest/seen	-
+f	GET	/api/profiles/7/links	/api/profiles/{pid}/links
+f	HEAD	/api/profiles/7/links	-
+f	POST	/api/profiles/7/links	/api/profiles/{pid}/links
+f	PUT	/api/profiles/7/links	-
+f	PATCH	/api/profiles/7/links	-
+f	DELETE	/api/profiles/7/links	-
+f	GET	/api/profiles/7/links/7	-
+f	HEAD	/api/profiles/7/links/7	-
+f	POST	/api/profiles/7/links/7	-
+f	PUT	/api/profiles/7/links/7	-
+f	PATCH	/api/profiles/7/links/7	-
+f	DELETE	/api/profiles/7/links/7	/api/profiles/{pid}/links/{lid}
+f	GET	/api/profiles/7/look	/api/profiles/{pid}/look
+f	HEAD	/api/profiles/7/look	-
+f	POST	/api/profiles/7/look	-
+f	PUT	/api/profiles/7/look	-
+f	PATCH	/api/profiles/7/look	-
+f	DELETE	/api/profiles/7/look	-
+f	GET	/api/profiles/7/look/count	/api/profiles/{pid}/look/count
+f	HEAD	/api/profiles/7/look/count	-
+f	POST	/api/profiles/7/look/count	-
+f	PUT	/api/profiles/7/look/count	-
+f	PATCH	/api/profiles/7/look/count	-
+f	DELETE	/api/profiles/7/look/count	-
+f	GET	/api/profiles/7/look/dates	-
+f	HEAD	/api/profiles/7/look/dates	-
+f	POST	/api/profiles/7/look/dates	/api/profiles/{pid}/look/dates
+f	PUT	/api/profiles/7/look/dates	-
+f	PATCH	/api/profiles/7/look/dates	-
+f	DELETE	/api/profiles/7/look/dates	-
+f	GET	/api/profiles/7/look/marks	-
+f	HEAD	/api/profiles/7/look/marks	-
+f	POST	/api/profiles/7/look/marks	/api/profiles/{pid}/look/marks
+f	PUT	/api/profiles/7/look/marks	-
+f	PATCH	/api/profiles/7/look/marks	-
+f	DELETE	/api/profiles/7/look/marks	-
+f	GET	/api/profiles/7/look/marks/7	-
+f	HEAD	/api/profiles/7/look/marks/7	-
+f	POST	/api/profiles/7/look/marks/7	-
+f	PUT	/api/profiles/7/look/marks/7	-
+f	PATCH	/api/profiles/7/look/marks/7	-
+f	DELETE	/api/profiles/7/look/marks/7	/api/profiles/{pid}/look/marks/{mid}
+f	GET	/api/profiles/7/look/units	-
+f	HEAD	/api/profiles/7/look/units	-
+f	POST	/api/profiles/7/look/units	/api/profiles/{pid}/look/units
+f	PUT	/api/profiles/7/look/units	-
+f	PATCH	/api/profiles/7/look/units	-
+f	DELETE	/api/profiles/7/look/units	-
+f	GET	/api/profiles/7/look/units/7	-
+f	HEAD	/api/profiles/7/look/units/7	-
+f	POST	/api/profiles/7/look/units/7	-
+f	PUT	/api/profiles/7/look/units/7	-
+f	PATCH	/api/profiles/7/look/units/7	-
+f	DELETE	/api/profiles/7/look/units/7	/api/profiles/{pid}/look/units/{cid}
+f	GET	/api/profiles/7/manual	-
+f	HEAD	/api/profiles/7/manual	-
+f	POST	/api/profiles/7/manual	/api/profiles/{pid}/manual
+f	PUT	/api/profiles/7/manual	-
+f	PATCH	/api/profiles/7/manual	-
+f	DELETE	/api/profiles/7/manual	-
+f	GET	/api/profiles/7/medications/again	-
+f	HEAD	/api/profiles/7/medications/again	-
+f	POST	/api/profiles/7/medications/again	/api/profiles/{pid}/medications/again
+f	PUT	/api/profiles/7/medications/again	-
+f	PATCH	/api/profiles/7/medications/again	-
+f	DELETE	/api/profiles/7/medications/again	-
+f	GET	/api/profiles/7/medications/doses	/api/profiles/{pid}/medications/doses
+f	HEAD	/api/profiles/7/medications/doses	-
+f	POST	/api/profiles/7/medications/doses	/api/profiles/{pid}/medications/doses
+f	PUT	/api/profiles/7/medications/doses	-
+f	PATCH	/api/profiles/7/medications/doses	-
+f	DELETE	/api/profiles/7/medications/doses	-
+f	GET	/api/profiles/7/medications/doses/7	-
+f	HEAD	/api/profiles/7/medications/doses/7	-
+f	POST	/api/profiles/7/medications/doses/7	-
+f	PUT	/api/profiles/7/medications/doses/7	/api/profiles/{pid}/medications/doses/{did}
+f	PATCH	/api/profiles/7/medications/doses/7	-
+f	DELETE	/api/profiles/7/medications/doses/7	/api/profiles/{pid}/medications/doses/{did}
+f	GET	/api/profiles/7/medications/entries	/api/profiles/{pid}/medications/entries
+f	HEAD	/api/profiles/7/medications/entries	-
+f	POST	/api/profiles/7/medications/entries	-
+f	PUT	/api/profiles/7/medications/entries	-
+f	PATCH	/api/profiles/7/medications/entries	-
+f	DELETE	/api/profiles/7/medications/entries	-
+f	GET	/api/profiles/7/medications/hidden	-
+f	HEAD	/api/profiles/7/medications/hidden	-
+f	POST	/api/profiles/7/medications/hidden	-
+f	PUT	/api/profiles/7/medications/hidden	/api/profiles/{pid}/medications/hidden
+f	PATCH	/api/profiles/7/medications/hidden	-
+f	DELETE	/api/profiles/7/medications/hidden	-
+f	GET	/api/profiles/7/medications/listed	-
+f	HEAD	/api/profiles/7/medications/listed	-
+f	POST	/api/profiles/7/medications/listed	-
+f	PUT	/api/profiles/7/medications/listed	/api/profiles/{pid}/medications/listed
+f	PATCH	/api/profiles/7/medications/listed	-
+f	DELETE	/api/profiles/7/medications/listed	-
+f	GET	/api/profiles/7/medications/own	-
+f	HEAD	/api/profiles/7/medications/own	-
+f	POST	/api/profiles/7/medications/own	/api/profiles/{pid}/medications/own
+f	PUT	/api/profiles/7/medications/own	-
+f	PATCH	/api/profiles/7/medications/own	-
+f	DELETE	/api/profiles/7/medications/own	-
+f	GET	/api/profiles/7/medications/own/7	-
+f	HEAD	/api/profiles/7/medications/own/7	-
+f	POST	/api/profiles/7/medications/own/7	-
+f	PUT	/api/profiles/7/medications/own/7	/api/profiles/{pid}/medications/own/{eid}
+f	PATCH	/api/profiles/7/medications/own/7	-
+f	DELETE	/api/profiles/7/medications/own/7	/api/profiles/{pid}/medications/own/{eid}
+f	GET	/api/profiles/7/medications/reminders	/api/profiles/{pid}/medications/reminders
+f	HEAD	/api/profiles/7/medications/reminders	-
+f	POST	/api/profiles/7/medications/reminders	/api/profiles/{pid}/medications/reminders
+f	PUT	/api/profiles/7/medications/reminders	-
+f	PATCH	/api/profiles/7/medications/reminders	-
+f	DELETE	/api/profiles/7/medications/reminders	-
+f	GET	/api/profiles/7/medications/reminders/7	-
+f	HEAD	/api/profiles/7/medications/reminders/7	-
+f	POST	/api/profiles/7/medications/reminders/7	-
+f	PUT	/api/profiles/7/medications/reminders/7	/api/profiles/{pid}/medications/reminders/{rid}
+f	PATCH	/api/profiles/7/medications/reminders/7	/api/profiles/{pid}/medications/reminders/{rid}
+f	DELETE	/api/profiles/7/medications/reminders/7	/api/profiles/{pid}/medications/reminders/{rid}
+f	GET	/api/profiles/7/medications/stopped	-
+f	HEAD	/api/profiles/7/medications/stopped	-
+f	POST	/api/profiles/7/medications/stopped	/api/profiles/{pid}/medications/stopped
+f	PUT	/api/profiles/7/medications/stopped	-
+f	PATCH	/api/profiles/7/medications/stopped	-
+f	DELETE	/api/profiles/7/medications/stopped	-
+f	GET	/api/profiles/7/medications/supply	/api/profiles/{pid}/medications/supply
+f	HEAD	/api/profiles/7/medications/supply	-
+f	POST	/api/profiles/7/medications/supply	-
+f	PUT	/api/profiles/7/medications/supply	/api/profiles/{pid}/medications/supply
+f	PATCH	/api/profiles/7/medications/supply	-
+f	DELETE	/api/profiles/7/medications/supply	-
+f	GET	/api/profiles/7/medications/supply/counts	-
+f	HEAD	/api/profiles/7/medications/supply/counts	-
+f	POST	/api/profiles/7/medications/supply/counts	/api/profiles/{pid}/medications/supply/counts
+f	PUT	/api/profiles/7/medications/supply/counts	-
+f	PATCH	/api/profiles/7/medications/supply/counts	-
+f	DELETE	/api/profiles/7/medications/supply/counts	-
+f	GET	/api/profiles/7/medications/supply/counts/7	-
+f	HEAD	/api/profiles/7/medications/supply/counts/7	-
+f	POST	/api/profiles/7/medications/supply/counts/7	-
+f	PUT	/api/profiles/7/medications/supply/counts/7	-
+f	PATCH	/api/profiles/7/medications/supply/counts/7	-
+f	DELETE	/api/profiles/7/medications/supply/counts/7	/api/profiles/{pid}/medications/supply/counts/{i}
+f	GET	/api/profiles/7/medications/taking	-
+f	HEAD	/api/profiles/7/medications/taking	-
+f	POST	/api/profiles/7/medications/taking	-
+f	PUT	/api/profiles/7/medications/taking	/api/profiles/{pid}/medications/taking
+f	PATCH	/api/profiles/7/medications/taking	-
+f	DELETE	/api/profiles/7/medications/taking	-
+f	GET	/api/profiles/7/members	/api/profiles/{pid}/members
+f	HEAD	/api/profiles/7/members	-
+f	POST	/api/profiles/7/members	-
+f	PUT	/api/profiles/7/members	/api/profiles/{pid}/members
+f	PATCH	/api/profiles/7/members	-
+f	DELETE	/api/profiles/7/members	-
+f	GET	/api/profiles/7/members/7	-
+f	HEAD	/api/profiles/7/members/7	-
+f	POST	/api/profiles/7/members/7	-
+f	PUT	/api/profiles/7/members/7	-
+f	PATCH	/api/profiles/7/members/7	-
+f	DELETE	/api/profiles/7/members/7	/api/profiles/{pid}/members/{uid}
+f	GET	/api/profiles/7/news	/api/profiles/{pid}/news
+f	HEAD	/api/profiles/7/news	-
+f	POST	/api/profiles/7/news	-
+f	PUT	/api/profiles/7/news	-
+f	PATCH	/api/profiles/7/news	-
+f	DELETE	/api/profiles/7/news	-
+f	GET	/api/profiles/7/news/import/7	/api/profiles/{pid}/news/import/{iid}
+f	HEAD	/api/profiles/7/news/import/7	-
+f	POST	/api/profiles/7/news/import/7	-
+f	PUT	/api/profiles/7/news/import/7	-
+f	PATCH	/api/profiles/7/news/import/7	-
+f	DELETE	/api/profiles/7/news/import/7	-
+f	GET	/api/profiles/7/news/seen	-
+f	HEAD	/api/profiles/7/news/seen	-
+f	POST	/api/profiles/7/news/seen	-
+f	PUT	/api/profiles/7/news/seen	/api/profiles/{pid}/news/seen
+f	PATCH	/api/profiles/7/news/seen	-
+f	DELETE	/api/profiles/7/news/seen	-
+f	GET	/api/profiles/7/person	/api/profiles/{pid}/person
+f	HEAD	/api/profiles/7/person	-
+f	POST	/api/profiles/7/person	-
+f	PUT	/api/profiles/7/person	/api/profiles/{pid}/person
+f	PATCH	/api/profiles/7/person	-
+f	DELETE	/api/profiles/7/person	-
+f	GET	/api/profiles/7/person/heights	-
+f	HEAD	/api/profiles/7/person/heights	-
+f	POST	/api/profiles/7/person/heights	/api/profiles/{pid}/person/heights
+f	PUT	/api/profiles/7/person/heights	-
+f	PATCH	/api/profiles/7/person/heights	-
+f	DELETE	/api/profiles/7/person/heights	-
+f	GET	/api/profiles/7/person/heights/7	-
+f	HEAD	/api/profiles/7/person/heights/7	-
+f	POST	/api/profiles/7/person/heights/7	-
+f	PUT	/api/profiles/7/person/heights/7	-
+f	PATCH	/api/profiles/7/person/heights/7	-
+f	DELETE	/api/profiles/7/person/heights/7	/api/profiles/{pid}/person/heights/{day}
+f	GET	/api/profiles/7/prep	/api/profiles/{pid}/prep
+f	HEAD	/api/profiles/7/prep	-
+f	POST	/api/profiles/7/prep	/api/profiles/{pid}/prep
+f	PUT	/api/profiles/7/prep	-
+f	PATCH	/api/profiles/7/prep	-
+f	DELETE	/api/profiles/7/prep	-
+f	GET	/api/profiles/7/prep/7	-
+f	HEAD	/api/profiles/7/prep/7	-
+f	POST	/api/profiles/7/prep/7	-
+f	PUT	/api/profiles/7/prep/7	/api/profiles/{pid}/prep/{prep_id}
+f	PATCH	/api/profiles/7/prep/7	-
+f	DELETE	/api/profiles/7/prep/7	/api/profiles/{pid}/prep/{prep_id}
+f	GET	/api/profiles/7/prep/7/candidates	/api/profiles/{pid}/prep/{prep_id}/candidates
+f	HEAD	/api/profiles/7/prep/7/candidates	-
+f	POST	/api/profiles/7/prep/7/candidates	-
+f	PUT	/api/profiles/7/prep/7/candidates	-
+f	PATCH	/api/profiles/7/prep/7/candidates	-
+f	DELETE	/api/profiles/7/prep/7/candidates	-
+f	GET	/api/profiles/7/prep/7/carry	-
+f	HEAD	/api/profiles/7/prep/7/carry	-
+f	POST	/api/profiles/7/prep/7/carry	/api/profiles/{pid}/prep/{prep_id}/carry
+f	PUT	/api/profiles/7/prep/7/carry	-
+f	PATCH	/api/profiles/7/prep/7/carry	-
+f	DELETE	/api/profiles/7/prep/7/carry	-
+f	GET	/api/profiles/7/prep/7/items	-
+f	HEAD	/api/profiles/7/prep/7/items	-
+f	POST	/api/profiles/7/prep/7/items	/api/profiles/{pid}/prep/{prep_id}/items
+f	PUT	/api/profiles/7/prep/7/items	-
+f	PATCH	/api/profiles/7/prep/7/items	-
+f	DELETE	/api/profiles/7/prep/7/items	-
+f	GET	/api/profiles/7/prep/7/items/7	-
+f	HEAD	/api/profiles/7/prep/7/items/7	-
+f	POST	/api/profiles/7/prep/7/items/7	-
+f	PUT	/api/profiles/7/prep/7/items/7	/api/profiles/{pid}/prep/{prep_id}/items/{iid}
+f	PATCH	/api/profiles/7/prep/7/items/7	-
+f	DELETE	/api/profiles/7/prep/7/items/7	/api/profiles/{pid}/prep/{prep_id}/items/{iid}
+f	GET	/api/profiles/7/prep/7/items/7/followup	-
+f	HEAD	/api/profiles/7/prep/7/items/7/followup	-
+f	POST	/api/profiles/7/prep/7/items/7/followup	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup
+f	PUT	/api/profiles/7/prep/7/items/7/followup	-
+f	PATCH	/api/profiles/7/prep/7/items/7/followup	-
+f	DELETE	/api/profiles/7/prep/7/items/7/followup	-
+f	GET	/api/profiles/7/prep/7/match	/api/profiles/{pid}/prep/{prep_id}/match
+f	HEAD	/api/profiles/7/prep/7/match	-
+f	POST	/api/profiles/7/prep/7/match	-
+f	PUT	/api/profiles/7/prep/7/match	-
+f	PATCH	/api/profiles/7/prep/7/match	-
+f	DELETE	/api/profiles/7/prep/7/match	-
+f	GET	/api/profiles/7/requests	/api/profiles/{pid}/requests
+f	HEAD	/api/profiles/7/requests	-
+f	POST	/api/profiles/7/requests	/api/profiles/{pid}/requests
+f	PUT	/api/profiles/7/requests	-
+f	PATCH	/api/profiles/7/requests	-
+f	DELETE	/api/profiles/7/requests	-
+f	GET	/api/profiles/7/requests/7	-
+f	HEAD	/api/profiles/7/requests/7	-
+f	POST	/api/profiles/7/requests/7	-
+f	PUT	/api/profiles/7/requests/7	/api/profiles/{pid}/requests/{rid}
+f	PATCH	/api/profiles/7/requests/7	-
+f	DELETE	/api/profiles/7/requests/7	/api/profiles/{pid}/requests/{rid}
+f	GET	/api/profiles/7/requests/7/import	-
+f	HEAD	/api/profiles/7/requests/7/import	-
+f	POST	/api/profiles/7/requests/7/import	-
+f	PUT	/api/profiles/7/requests/7/import	/api/profiles/{pid}/requests/{rid}/import
+f	PATCH	/api/profiles/7/requests/7/import	-
+f	DELETE	/api/profiles/7/requests/7/import	-
+f	GET	/api/profiles/7/same	-
+f	HEAD	/api/profiles/7/same	-
+f	POST	/api/profiles/7/same	/api/profiles/{pid}/same
+f	PUT	/api/profiles/7/same	-
+f	PATCH	/api/profiles/7/same	-
+f	DELETE	/api/profiles/7/same	-
+f	GET	/api/profiles/7/same/7	-
+f	HEAD	/api/profiles/7/same/7	-
+f	POST	/api/profiles/7/same/7	-
+f	PUT	/api/profiles/7/same/7	-
+f	PATCH	/api/profiles/7/same/7	-
+f	DELETE	/api/profiles/7/same/7	/api/profiles/{pid}/same/{rid}
+f	GET	/api/profiles/7/settings	/api/profiles/{pid}/settings
+f	HEAD	/api/profiles/7/settings	-
+f	POST	/api/profiles/7/settings	-
+f	PUT	/api/profiles/7/settings	-
+f	PATCH	/api/profiles/7/settings	-
+f	DELETE	/api/profiles/7/settings	-
+f	GET	/api/profiles/7/settings/7	-
+f	HEAD	/api/profiles/7/settings/7	-
+f	POST	/api/profiles/7/settings/7	-
+f	PUT	/api/profiles/7/settings/7	/api/profiles/{pid}/settings/{key}
+f	PATCH	/api/profiles/7/settings/7	-
+f	DELETE	/api/profiles/7/settings/7	/api/profiles/{pid}/settings/{key}
+f	GET	/api/profiles/7/settings/7/name	-
+f	HEAD	/api/profiles/7/settings/7/name	-
+f	POST	/api/profiles/7/settings/7/name	-
+f	PUT	/api/profiles/7/settings/7/name	/api/profiles/{pid}/settings/{key}/name
+f	PATCH	/api/profiles/7/settings/7/name	-
+f	DELETE	/api/profiles/7/settings/7/name	-
+f	GET	/api/profiles/7/settings/reset	-
+f	HEAD	/api/profiles/7/settings/reset	-
+f	POST	/api/profiles/7/settings/reset	/api/profiles/{pid}/settings/reset
+f	PUT	/api/profiles/7/settings/reset	/api/profiles/{pid}/settings/{key}
+f	PATCH	/api/profiles/7/settings/reset	-
+f	DELETE	/api/profiles/7/settings/reset	/api/profiles/{pid}/settings/{key}
+f	GET	/api/profiles/7/settings/sections	/api/profiles/{pid}/settings/sections
+f	HEAD	/api/profiles/7/settings/sections	-
+f	POST	/api/profiles/7/settings/sections	-
+f	PUT	/api/profiles/7/settings/sections	/api/profiles/{pid}/settings/{key}
+f	PATCH	/api/profiles/7/settings/sections	-
+f	DELETE	/api/profiles/7/settings/sections	/api/profiles/{pid}/settings/{key}
+f	GET	/api/profiles/7/shl/import	-
+f	HEAD	/api/profiles/7/shl/import	-
+f	POST	/api/profiles/7/shl/import	/api/profiles/{pid}/shl/import
+f	PUT	/api/profiles/7/shl/import	-
+f	PATCH	/api/profiles/7/shl/import	-
+f	DELETE	/api/profiles/7/shl/import	-
+f	GET	/api/profiles/7/shl/inspect	-
+f	HEAD	/api/profiles/7/shl/inspect	-
+f	POST	/api/profiles/7/shl/inspect	/api/profiles/{pid}/shl/inspect
+f	PUT	/api/profiles/7/shl/inspect	-
+f	PATCH	/api/profiles/7/shl/inspect	-
+f	DELETE	/api/profiles/7/shl/inspect	-
+f	GET	/api/profiles/7/summary	/api/profiles/{pid}/summary
+f	HEAD	/api/profiles/7/summary	-
+f	POST	/api/profiles/7/summary	-
+f	PUT	/api/profiles/7/summary	-
+f	PATCH	/api/profiles/7/summary	-
+f	DELETE	/api/profiles/7/summary	-
+f	GET	/api/profiles/7/summary/lab-day	-
+f	HEAD	/api/profiles/7/summary/lab-day	-
+f	POST	/api/profiles/7/summary/lab-day	/api/profiles/{pid}/summary/lab-day
+f	PUT	/api/profiles/7/summary/lab-day	-
+f	PATCH	/api/profiles/7/summary/lab-day	-
+f	DELETE	/api/profiles/7/summary/lab-day	-
+f	GET	/api/profiles/7/summary/pdf	-
+f	HEAD	/api/profiles/7/summary/pdf	-
+f	POST	/api/profiles/7/summary/pdf	/api/profiles/{pid}/summary/pdf
+f	PUT	/api/profiles/7/summary/pdf	-
+f	PATCH	/api/profiles/7/summary/pdf	-
+f	DELETE	/api/profiles/7/summary/pdf	-
+f	GET	/api/profiles/7/summary/preview	-
+f	HEAD	/api/profiles/7/summary/preview	-
+f	POST	/api/profiles/7/summary/preview	/api/profiles/{pid}/summary/preview
+f	PUT	/api/profiles/7/summary/preview	-
+f	PATCH	/api/profiles/7/summary/preview	-
+f	DELETE	/api/profiles/7/summary/preview	-
+f	GET	/api/profiles/7/uploads	-
+f	HEAD	/api/profiles/7/uploads	-
+f	POST	/api/profiles/7/uploads	/api/profiles/{pid}/uploads
+f	PUT	/api/profiles/7/uploads	-
+f	PATCH	/api/profiles/7/uploads	-
+f	DELETE	/api/profiles/7/uploads	-
+f	GET	/api/profiles/7/uploads/7	/api/profiles/{pid}/uploads/{upload_id}
+f	HEAD	/api/profiles/7/uploads/7	-
+f	POST	/api/profiles/7/uploads/7	-
+f	PUT	/api/profiles/7/uploads/7	-
+f	PATCH	/api/profiles/7/uploads/7	-
+f	DELETE	/api/profiles/7/uploads/7	/api/profiles/{pid}/uploads/{upload_id}
+f	GET	/api/profiles/7/uploads/7/files	-
+f	HEAD	/api/profiles/7/uploads/7/files	-
+f	POST	/api/profiles/7/uploads/7/files	-
+f	PUT	/api/profiles/7/uploads/7/files	/api/profiles/{pid}/uploads/{upload_id}/files
+f	PATCH	/api/profiles/7/uploads/7/files	-
+f	DELETE	/api/profiles/7/uploads/7/files	-
+f	GET	/api/profiles/7/uploads/7/finish	-
+f	HEAD	/api/profiles/7/uploads/7/finish	-
+f	POST	/api/profiles/7/uploads/7/finish	/api/profiles/{pid}/uploads/{upload_id}/finish
+f	PUT	/api/profiles/7/uploads/7/finish	-
+f	PATCH	/api/profiles/7/uploads/7/finish	-
+f	DELETE	/api/profiles/7/uploads/7/finish	-
+f	GET	/api/profiles/7/uploads/7/import	-
+f	HEAD	/api/profiles/7/uploads/7/import	-
+f	POST	/api/profiles/7/uploads/7/import	/api/profiles/{pid}/uploads/{upload_id}/import
+f	PUT	/api/profiles/7/uploads/7/import	-
+f	PATCH	/api/profiles/7/uploads/7/import	-
+f	DELETE	/api/profiles/7/uploads/7/import	-
+f	GET	/api/profiles/7/visit-workouts	/api/profiles/{pid}/visit-workouts
+f	HEAD	/api/profiles/7/visit-workouts	-
+f	POST	/api/profiles/7/visit-workouts	-
+f	PUT	/api/profiles/7/visit-workouts	-
+f	PATCH	/api/profiles/7/visit-workouts	-
+f	DELETE	/api/profiles/7/visit-workouts	-
+f	GET	/api/profiles/7/watch	/api/profiles/{pid}/watch
+f	HEAD	/api/profiles/7/watch	-
+f	POST	/api/profiles/7/watch	-
+f	PUT	/api/profiles/7/watch	-
+f	PATCH	/api/profiles/7/watch	-
+f	DELETE	/api/profiles/7/watch	-
+f	GET	/api/profiles/7/watch/ecg/7	/api/profiles/{pid}/watch/ecg/{name}
+f	HEAD	/api/profiles/7/watch/ecg/7	-
+f	POST	/api/profiles/7/watch/ecg/7	-
+f	PUT	/api/profiles/7/watch/ecg/7	-
+f	PATCH	/api/profiles/7/watch/ecg/7	-
+f	DELETE	/api/profiles/7/watch/ecg/7	-
+f	GET	/api/profiles/7/watch/receiver	/api/profiles/{pid}/watch/receiver
+f	HEAD	/api/profiles/7/watch/receiver	-
+f	POST	/api/profiles/7/watch/receiver	-
+f	PUT	/api/profiles/7/watch/receiver	-
+f	PATCH	/api/profiles/7/watch/receiver	-
+f	DELETE	/api/profiles/7/watch/receiver	-
+f	GET	/api/profiles/7/watch/receiver/rotate	-
+f	HEAD	/api/profiles/7/watch/receiver/rotate	-
+f	POST	/api/profiles/7/watch/receiver/rotate	/api/profiles/{pid}/watch/receiver/rotate
+f	PUT	/api/profiles/7/watch/receiver/rotate	-
+f	PATCH	/api/profiles/7/watch/receiver/rotate	-
+f	DELETE	/api/profiles/7/watch/receiver/rotate	-
+f	GET	/api/provider-directory	/api/provider-directory
+f	HEAD	/api/provider-directory	-
+f	POST	/api/provider-directory	-
+f	PUT	/api/provider-directory	-
+f	PATCH	/api/provider-directory	-
+f	DELETE	/api/provider-directory	-
+f	GET	/api/provider-directory/update	-
+f	HEAD	/api/provider-directory/update	-
+f	POST	/api/provider-directory/update	/api/provider-directory/update
+f	PUT	/api/provider-directory/update	-
+f	PATCH	/api/provider-directory/update	-
+f	DELETE	/api/provider-directory/update	-
+f	GET	/api/security/notice	/api/security/notice
+f	HEAD	/api/security/notice	-
+f	POST	/api/security/notice	-
+f	PUT	/api/security/notice	-
+f	PATCH	/api/security/notice	-
+f	DELETE	/api/security/notice	-
+f	GET	/api/security/notice/dismiss	-
+f	HEAD	/api/security/notice/dismiss	-
+f	POST	/api/security/notice/dismiss	/api/security/notice/dismiss
+f	PUT	/api/security/notice/dismiss	-
+f	PATCH	/api/security/notice/dismiss	-
+f	DELETE	/api/security/notice/dismiss	-
+f	GET	/api/sessions	/api/sessions
+f	HEAD	/api/sessions	-
+f	POST	/api/sessions	-
+f	PUT	/api/sessions	-
+f	PATCH	/api/sessions	-
+f	DELETE	/api/sessions	-
+f	GET	/api/sessions/7	-
+f	HEAD	/api/sessions/7	-
+f	POST	/api/sessions/7	-
+f	PUT	/api/sessions/7	-
+f	PATCH	/api/sessions/7	-
+f	DELETE	/api/sessions/7	/api/sessions/{sid}
+f	GET	/api/sessions/revoke-others	-
+f	HEAD	/api/sessions/revoke-others	-
+f	POST	/api/sessions/revoke-others	/api/sessions/revoke-others
+f	PUT	/api/sessions/revoke-others	-
+f	PATCH	/api/sessions/revoke-others	-
+f	DELETE	/api/sessions/revoke-others	/api/sessions/{sid}
+f	GET	/api/settings	/api/settings
+f	HEAD	/api/settings	-
+f	POST	/api/settings	-
+f	PUT	/api/settings	-
+f	PATCH	/api/settings	/api/settings
+f	DELETE	/api/settings	-
+f	GET	/api/settings/host	/api/settings/host
+f	HEAD	/api/settings/host	-
+f	POST	/api/settings/host	-
+f	PUT	/api/settings/host	-
+f	PATCH	/api/settings/host	-
+f	DELETE	/api/settings/host	-
+f	GET	/api/settings/install	/api/settings/install
+f	HEAD	/api/settings/install	-
+f	POST	/api/settings/install	-
+f	PUT	/api/settings/install	-
+f	PATCH	/api/settings/install	-
+f	DELETE	/api/settings/install	-
+f	GET	/api/settings/install/7	-
+f	HEAD	/api/settings/install/7	-
+f	POST	/api/settings/install/7	-
+f	PUT	/api/settings/install/7	/api/settings/install/{key}
+f	PATCH	/api/settings/install/7	-
+f	DELETE	/api/settings/install/7	-
+f	GET	/api/settings/install/7/effects	-
+f	HEAD	/api/settings/install/7/effects	-
+f	POST	/api/settings/install/7/effects	/api/settings/install/{key}/effects
+f	PUT	/api/settings/install/7/effects	-
+f	PATCH	/api/settings/install/7/effects	-
+f	DELETE	/api/settings/install/7/effects	-
+f	GET	/api/settings/install/about	/api/settings/install/about
+f	HEAD	/api/settings/install/about	-
+f	POST	/api/settings/install/about	-
+f	PUT	/api/settings/install/about	/api/settings/install/{key}
+f	PATCH	/api/settings/install/about	-
+f	DELETE	/api/settings/install/about	-
+f	GET	/api/settings/install/backups-logging	/api/settings/install/backups-logging
+f	HEAD	/api/settings/install/backups-logging	-
+f	POST	/api/settings/install/backups-logging	-
+f	PUT	/api/settings/install/backups-logging	/api/settings/install/{key}
+f	PATCH	/api/settings/install/backups-logging	-
+f	DELETE	/api/settings/install/backups-logging	-
+f	GET	/api/settings/install/defaults/7	-
+f	HEAD	/api/settings/install/defaults/7	-
+f	POST	/api/settings/install/defaults/7	-
+f	PUT	/api/settings/install/defaults/7	/api/settings/install/defaults/{key}
+f	PATCH	/api/settings/install/defaults/7	-
+f	DELETE	/api/settings/install/defaults/7	-
+f	GET	/api/settings/install/defaults/effects	-
+f	HEAD	/api/settings/install/defaults/effects	-
+f	POST	/api/settings/install/defaults/effects	/api/settings/install/{key}/effects
+f	PUT	/api/settings/install/defaults/effects	/api/settings/install/defaults/{key}
+f	PATCH	/api/settings/install/defaults/effects	-
+f	DELETE	/api/settings/install/defaults/effects	-
+f	GET	/api/settings/install/demo	/api/settings/install/demo
+f	HEAD	/api/settings/install/demo	-
+f	POST	/api/settings/install/demo	/api/settings/install/demo
+f	PUT	/api/settings/install/demo	/api/settings/install/{key}
+f	PATCH	/api/settings/install/demo	-
+f	DELETE	/api/settings/install/demo	/api/settings/install/demo
+f	GET	/api/settings/install/instance	/api/settings/install/instance
+f	HEAD	/api/settings/install/instance	-
+f	POST	/api/settings/install/instance	-
+f	PUT	/api/settings/install/instance	/api/settings/install/{key}
+f	PATCH	/api/settings/install/instance	-
+f	DELETE	/api/settings/install/instance	-
+f	GET	/api/settings/install/notify	/api/settings/install/notify
+f	HEAD	/api/settings/install/notify	-
+f	POST	/api/settings/install/notify	-
+f	PUT	/api/settings/install/notify	/api/settings/install/{key}
+f	PATCH	/api/settings/install/notify	-
+f	DELETE	/api/settings/install/notify	-
+f	GET	/api/settings/install/notify/test	-
+f	HEAD	/api/settings/install/notify/test	-
+f	POST	/api/settings/install/notify/test	/api/settings/install/notify/test
+f	PUT	/api/settings/install/notify/test	-
+f	PATCH	/api/settings/install/notify/test	-
+f	DELETE	/api/settings/install/notify/test	-
+f	GET	/api/settings/install/notify/token	-
+f	HEAD	/api/settings/install/notify/token	-
+f	POST	/api/settings/install/notify/token	-
+f	PUT	/api/settings/install/notify/token	/api/settings/install/notify/token
+f	PATCH	/api/settings/install/notify/token	-
+f	DELETE	/api/settings/install/notify/token	-
+f	GET	/api/settings/install/ocr	/api/settings/install/ocr
+f	HEAD	/api/settings/install/ocr	-
+f	POST	/api/settings/install/ocr	-
+f	PUT	/api/settings/install/ocr	/api/settings/install/{key}
+f	PATCH	/api/settings/install/ocr	-
+f	DELETE	/api/settings/install/ocr	-
+f	GET	/api/settings/install/ocr/download	-
+f	HEAD	/api/settings/install/ocr/download	-
+f	POST	/api/settings/install/ocr/download	/api/settings/install/ocr/download
+f	PUT	/api/settings/install/ocr/download	-
+f	PATCH	/api/settings/install/ocr/download	-
+f	DELETE	/api/settings/install/ocr/download	-
+f	GET	/api/settings/install/ocr/languages/7	-
+f	HEAD	/api/settings/install/ocr/languages/7	-
+f	POST	/api/settings/install/ocr/languages/7	-
+f	PUT	/api/settings/install/ocr/languages/7	/api/settings/install/ocr/languages/{name}
+f	PATCH	/api/settings/install/ocr/languages/7	-
+f	DELETE	/api/settings/install/ocr/languages/7	/api/settings/install/ocr/languages/{code}
+f	GET	/api/settings/install/oidc	/api/settings/install/oidc
+f	HEAD	/api/settings/install/oidc	-
+f	POST	/api/settings/install/oidc	-
+f	PUT	/api/settings/install/oidc	/api/settings/install/oidc
+f	PATCH	/api/settings/install/oidc	-
+f	DELETE	/api/settings/install/oidc	-
+f	GET	/api/settings/install/oidc/test	-
+f	HEAD	/api/settings/install/oidc/test	-
+f	POST	/api/settings/install/oidc/test	/api/settings/install/oidc/test
+f	PUT	/api/settings/install/oidc/test	-
+f	PATCH	/api/settings/install/oidc/test	-
+f	DELETE	/api/settings/install/oidc/test	-
+f	GET	/api/settings/install/reset	-
+f	HEAD	/api/settings/install/reset	-
+f	POST	/api/settings/install/reset	/api/settings/install/reset
+f	PUT	/api/settings/install/reset	/api/settings/install/{key}
+f	PATCH	/api/settings/install/reset	-
+f	DELETE	/api/settings/install/reset	-
+f	GET	/api/settings/install/restart	/api/settings/install/restart
+f	HEAD	/api/settings/install/restart	-
+f	POST	/api/settings/install/restart	/api/settings/install/restart
+f	PUT	/api/settings/install/restart	/api/settings/install/{key}
+f	PATCH	/api/settings/install/restart	-
+f	DELETE	/api/settings/install/restart	-
+f	GET	/api/settings/install/restart/values	-
+f	HEAD	/api/settings/install/restart/values	-
+f	POST	/api/settings/install/restart/values	-
+f	PUT	/api/settings/install/restart/values	/api/settings/install/restart/values
+f	PATCH	/api/settings/install/restart/values	-
+f	DELETE	/api/settings/install/restart/values	-
+f	GET	/api/settings/install/taken/seen	-
+f	HEAD	/api/settings/install/taken/seen	-
+f	POST	/api/settings/install/taken/seen	/api/settings/install/taken/seen
+f	PUT	/api/settings/install/taken/seen	-
+f	PATCH	/api/settings/install/taken/seen	-
+f	DELETE	/api/settings/install/taken/seen	-
+f	GET	/api/settings/install/updates/apply	-
+f	HEAD	/api/settings/install/updates/apply	-
+f	POST	/api/settings/install/updates/apply	/api/settings/install/updates/apply
+f	PUT	/api/settings/install/updates/apply	-
+f	PATCH	/api/settings/install/updates/apply	-
+f	DELETE	/api/settings/install/updates/apply	-
+f	GET	/api/settings/install/updates/cancel	-
+f	HEAD	/api/settings/install/updates/cancel	-
+f	POST	/api/settings/install/updates/cancel	/api/settings/install/updates/cancel
+f	PUT	/api/settings/install/updates/cancel	-
+f	PATCH	/api/settings/install/updates/cancel	-
+f	DELETE	/api/settings/install/updates/cancel	-
+f	GET	/api/settings/install/updates/check	-
+f	HEAD	/api/settings/install/updates/check	-
+f	POST	/api/settings/install/updates/check	/api/settings/install/updates/check
+f	PUT	/api/settings/install/updates/check	-
+f	PATCH	/api/settings/install/updates/check	-
+f	DELETE	/api/settings/install/updates/check	-
+f	GET	/api/settings/install/updates/oneclick	/api/settings/install/updates/oneclick
+f	HEAD	/api/settings/install/updates/oneclick	-
+f	POST	/api/settings/install/updates/oneclick	-
+f	PUT	/api/settings/install/updates/oneclick	-
+f	PATCH	/api/settings/install/updates/oneclick	-
+f	DELETE	/api/settings/install/updates/oneclick	-
+f	GET	/api/settings/install/updates/run	/api/settings/install/updates/run
+f	HEAD	/api/settings/install/updates/run	-
+f	POST	/api/settings/install/updates/run	-
+f	PUT	/api/settings/install/updates/run	-
+f	PATCH	/api/settings/install/updates/run	-
+f	DELETE	/api/settings/install/updates/run	-
+f	GET	/api/settings/install/updates/seen	-
+f	HEAD	/api/settings/install/updates/seen	-
+f	POST	/api/settings/install/updates/seen	/api/settings/install/updates/seen
+f	PUT	/api/settings/install/updates/seen	-
+f	PATCH	/api/settings/install/updates/seen	-
+f	DELETE	/api/settings/install/updates/seen	-
+f	GET	/api/settings/phone	/api/settings/phone
+f	HEAD	/api/settings/phone	-
+f	POST	/api/settings/phone	-
+f	PUT	/api/settings/phone	-
+f	PATCH	/api/settings/phone	-
+f	DELETE	/api/settings/phone	-
+f	GET	/api/settings/user	/api/settings/user
+f	HEAD	/api/settings/user	-
+f	POST	/api/settings/user	-
+f	PUT	/api/settings/user	-
+f	PATCH	/api/settings/user	-
+f	DELETE	/api/settings/user	-
+f	GET	/api/settings/user/7	-
+f	HEAD	/api/settings/user/7	-
+f	POST	/api/settings/user/7	-
+f	PUT	/api/settings/user/7	/api/settings/user/{key}
+f	PATCH	/api/settings/user/7	-
+f	DELETE	/api/settings/user/7	-
+f	GET	/api/settings/user/reset	-
+f	HEAD	/api/settings/user/reset	-
+f	POST	/api/settings/user/reset	/api/settings/user/reset
+f	PUT	/api/settings/user/reset	/api/settings/user/{key}
+f	PATCH	/api/settings/user/reset	-
+f	DELETE	/api/settings/user/reset	-
+f	GET	/api/settings/user/sections	/api/settings/user/sections
+f	HEAD	/api/settings/user/sections	-
+f	POST	/api/settings/user/sections	-
+f	PUT	/api/settings/user/sections	/api/settings/user/{key}
+f	PATCH	/api/settings/user/sections	-
+f	DELETE	/api/settings/user/sections	-
+f	GET	/api/setup	/api/setup
+f	HEAD	/api/setup	-
+f	POST	/api/setup	/api/setup
+f	PUT	/api/setup	-
+f	PATCH	/api/setup	-
+f	DELETE	/api/setup	-
+f	GET	/api/share/view	-
+f	HEAD	/api/share/view	-
+f	POST	/api/share/view	/api/share/view
+f	PUT	/api/share/view	-
+f	PATCH	/api/share/view	-
+f	DELETE	/api/share/view	-
+f	GET	/api/uploads/limits	/api/uploads/limits
+f	HEAD	/api/uploads/limits	-
+f	POST	/api/uploads/limits	-
+f	PUT	/api/uploads/limits	-
+f	PATCH	/api/uploads/limits	-
+f	DELETE	/api/uploads/limits	-
+f	GET	/api/users	/api/users
+f	HEAD	/api/users	-
+f	POST	/api/users	/api/users
+f	PUT	/api/users	-
+f	PATCH	/api/users	-
+f	DELETE	/api/users	-
+f	GET	/api/users/7	-
+f	HEAD	/api/users/7	-
+f	POST	/api/users/7	-
+f	PUT	/api/users/7	-
+f	PATCH	/api/users/7	/api/users/{uid}
+f	DELETE	/api/users/7	/api/users/{uid}
+f	GET	/api/users/7/oidc	-
+f	HEAD	/api/users/7/oidc	-
+f	POST	/api/users/7/oidc	/api/users/{uid}/oidc
+f	PUT	/api/users/7/oidc	-
+f	PATCH	/api/users/7/oidc	-
+f	DELETE	/api/users/7/oidc	-
+f	GET	/api/users/7/oidc/7	-
+f	HEAD	/api/users/7/oidc/7	-
+f	POST	/api/users/7/oidc/7	-
+f	PUT	/api/users/7/oidc/7	-
+f	PATCH	/api/users/7/oidc/7	-
+f	DELETE	/api/users/7/oidc/7	/api/users/{uid}/oidc/{iid}

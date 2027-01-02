@@ -990,3 +990,33 @@ fn a_row_the_load_can_t_read_is_said_as_unreadable() {
     let busy = unloaded(LoadError::Store(StoreError::Busy));
     assert!(matches!(busy, ActionError::Store(StoreError::Busy)));
 }
+
+#[test]
+fn one_finish_of_an_account_waits_and_a_further_one_is_told_at_once() -> Made<()> {
+    let parts = crate::common::desk::parts("desk-turns", Edition::Server)?;
+    let d = Desk::new(parts);
+    d.set_finish_times(Duration::from_secs(1800), Duration::from_secs(60));
+    let first = d.turn(7).ok_or("the first")?;
+    thread::scope(|scope| -> Made<()> {
+        let second = scope.spawn(|| d.turn(7).is_some());
+        let (turns, _) = &d.finishing;
+        let mut asked = 0;
+        while !turns.lock().map_err(|_| "held")?.waiting.contains(&7) {
+            asked += 1;
+            if asked > 2000 {
+                drop(first);
+                return Err("nobody is seen to wait".into());
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(d.turn(7).is_none());
+        // another account's is its own
+        assert!(d.turn(8).is_some());
+        drop(first);
+        assert!(second.join().map_err(|_| "waited")?);
+        Ok(())
+    })?;
+    // given up, it is free again
+    assert!(d.turn(7).is_some());
+    Ok(())
+}

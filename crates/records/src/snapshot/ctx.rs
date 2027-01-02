@@ -1,6 +1,6 @@
 //! What the rules are told besides the rows: the time, the reader and their settings, and how a file is opened
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io::Read;
 use std::sync::OnceLock;
@@ -102,6 +102,8 @@ pub enum Scope {
 #[derive(Clone, Default)]
 pub struct Settings {
     values: Map,
+    /// The keys whose stored value a phone passed over, for being of another kind than the setting's
+    passed: BTreeSet<Box<str>>,
 }
 
 impl Settings {
@@ -115,25 +117,36 @@ impl Settings {
         edition: Edition,
     ) -> Settings {
         let mut values = defaults().clone();
+        let mut passed = BTreeSet::new();
         let scopes = [
             Some(Scope::Install),
             profile.map(Scope::Profile),
             user.map(Scope::User),
         ];
         for scope in scopes.into_iter().flatten() {
-            for (key, value) in Settings::stored(rows, scope, edition) {
+            for (key, value) in Settings::set_at(rows, scope, edition, &mut passed) {
                 if let Some(slot) = values.get_mut(&key) {
                     *slot = value;
                 }
             }
         }
-        Settings { values }
+        Settings { values, passed }
     }
 
     /// What is set at exactly this scope, in the rows' order, as `settings.stored` answers it: keys the registry doesn't
     /// hold, settings kept by profile and rows holding nothing left out, and at the install's scope its own settings
     /// read from their value alone, after the others
     pub fn stored(rows: &Rows, scope: Scope, edition: Edition) -> Vec<(Box<str>, Value)> {
+        Settings::set_at(rows, scope, edition, &mut BTreeSet::new())
+    }
+
+    /// [`Settings::stored`]; `passed` takes each key a phone passes over, and loses each this scope sets
+    fn set_at(
+        rows: &Rows,
+        scope: Scope,
+        edition: Edition,
+        passed: &mut BTreeSet<Box<str>>,
+    ) -> Vec<(Box<str>, Value)> {
         let at = match scope {
             Scope::Install => (None, None),
             Scope::Profile(profile) => (Some(profile), None),
@@ -156,12 +169,19 @@ impl Settings {
             };
             let kind = std::mem::discriminant(&defined.default);
             if edition == Edition::Phone && defined.lost && std::mem::discriminant(value) != kind {
+                passed.insert(row.key.clone());
                 continue;
             }
+            passed.remove(&row.key);
             out.push((row.key.clone(), value.clone()));
         }
         out.extend(own);
         out
+    }
+
+    /// How many settings hold a stored value a phone passed over
+    pub fn passed_over(&self) -> usize {
+        self.passed.len()
     }
 
     /// These settings with one value changed; None for a key that isn't a setting with an effective value

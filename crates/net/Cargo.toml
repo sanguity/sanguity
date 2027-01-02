@@ -1,0 +1,28 @@
+[package]
+name = "net"
+description = "The one way out: every connection Sanguity makes to another computer"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+# the server's own: Android and iOS build nothing of it
+[target.'cfg(target_os = "linux")'.dependencies]
+bytes.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+pycompat.workspace = true
+rustls.workspace = true
+rustls-native-certs.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# tokio's clock, stopped and moved on by a test
+tokio = { workspace = true, features = ["test-util"] }
+rcgen.workspace = true
+
+[lints]
+workspace = true

@@ -7,6 +7,7 @@ mod common;
 mod made;
 
 use std::collections::BTreeMap;
+use std::io::Read;
 
 use common::recorded;
 use made::{Files, flag, get, int, items, object, said, small, table, text, written};
@@ -16,7 +17,7 @@ use pycompat::zone::Zone;
 use records::body::cycle;
 use records::body::watch::WatchFiles;
 use records::error::Table;
-use records::snapshot::ctx::Ctx;
+use records::snapshot::ctx::{Attached, Ctx, FileError, FileRef, Listing};
 use records::snapshot::records::Map;
 use records::snapshot::rows::Rows;
 use records::{Edition, LogicError};
@@ -222,4 +223,115 @@ fn what_is_shown_is_not_in_debug() -> Result<(), String> {
     assert_eq!(format!("{shown:?}"), "Shown");
     assert!(shown.on && shown.open());
     Ok(())
+}
+
+/// A file of the records, or a record in one, that can't be read is said by what is shown; a file that isn't there and
+/// records that are read are not
+#[test]
+fn what_of_the_records_cannot_be_read_is_said() -> Result<(), String> {
+    let record = r#"{"kind": "flow", "day": "2026-03-01", "value": "light"}"#;
+    let received = |records: &str| format!(r#"{{"on": true, "records": [{records}]}}"#);
+    let passed = |files: &[(&str, &str)]| -> Result<bool, String> {
+        let mut held = Map::new();
+        for &(name, content) in files {
+            held.insert(name.to_owned(), said(content));
+        }
+        let mut args = Map::new();
+        args.insert("sealed", said(r#"{"on":true}"#));
+        args.insert("files", Value::Object(held));
+        args.insert("imports", Value::Array(vec![int(5)]));
+        let (rows, files) = scene(&args)?;
+        let files = WatchFiles {
+            files: &files,
+            may_clear: true,
+            others: &[],
+        };
+        let zone = Zone::utc();
+        let shelf = recorded::shelf()?;
+        let pepper = Pepper::from_bytes([7; 32]);
+        let ctx = Ctx {
+            now: DateTime::parse("2026-03-10T12:00:00+00:00").ok_or("no time")?,
+            today: Date::parse("2026-03-10").ok_or("no day")?,
+            zone: &zone,
+            edition: Edition::Server,
+            shelf: &shelf,
+            pepper: &pepper,
+        };
+        let shown = cycle::shown(&files, &rows, &ctx).map_err(|e| e.to_string())?;
+        Ok(shown.passed)
+    };
+    assert!(!passed(&[])?);
+    let whole = received(record);
+    let listed = format!("[{record}]");
+    assert!(!passed(&[("cycle", &whole), ("import:5", &listed)])?);
+    // an import's file of a removed import is not read
+    assert!(!passed(&[("import:6", "[")])?);
+    for (name, content) in [
+        ("cycle", "{".to_owned()),
+        ("cycle", "[]".to_owned()),
+        ("cycle", r#"{"on": true, "records": 7}"#.to_owned()),
+        ("cycle", received("7")),
+        ("cycle", received(r#"{"kind": "flow", "day": 20260301}"#)),
+        (
+            "cycle",
+            received(r#"{"kind": "other", "day": "2026-03-01"}"#),
+        ),
+        (
+            "cycle",
+            received(r#"{"kind": "period", "day": "2026-03-01", "end": "soon"}"#),
+        ),
+        ("import:5", "[".to_owned()),
+        ("import:5", "{}".to_owned()),
+        ("import:5", "[7]".to_owned()),
+    ] {
+        assert!(passed(&[(name, &content)])?, "{name} {content}");
+    }
+    // a phone goes without a folder of the imports' records that it can't list
+    let mut args = Map::new();
+    args.insert("sealed", said(r#"{"on":true}"#));
+    let (rows, files) = scene(&args)?;
+    let files = Unlisted(files);
+    let files = WatchFiles {
+        files: &files,
+        may_clear: true,
+        others: &[],
+    };
+    let zone = Zone::utc();
+    let shelf = recorded::shelf()?;
+    let pepper = Pepper::from_bytes([7; 32]);
+    let ctx = Ctx {
+        now: DateTime::parse("2026-03-10T12:00:00+00:00").ok_or("no time")?,
+        today: Date::parse("2026-03-10").ok_or("no day")?,
+        zone: &zone,
+        edition: Edition::Phone,
+        shelf: &shelf,
+        pepper: &pepper,
+    };
+    assert!(
+        cycle::shown(&files, &rows, &ctx)
+            .map_err(|e| e.to_string())?
+            .passed
+    );
+    Ok(())
+}
+
+/// Files of which no folder can be listed
+struct Unlisted(Files);
+
+impl Attached for Unlisted {
+    fn open(&self, file: &FileRef) -> Result<Box<dyn Read + '_>, FileError> {
+        self.0.open(file)
+    }
+
+    fn exists(&self, file: &FileRef) -> bool {
+        self.0.exists(file)
+    }
+
+    fn list(&self, _: Listing) -> Result<Vec<Box<str>>, FileError> {
+        Err(FileError::Unreadable)
+    }
+
+    fn same(&self, a: &FileRef, b: &FileRef) -> bool {
+        self.0.same(a, b)
+    }
 }

@@ -588,7 +588,8 @@ pub mod recovery_codes {
     }
 }
 
-/// The share links of a profile
+/// The share links of a profile, as rows. A route uses [`crate::rows::sharing::links`], which asks for the maker's access
+/// and holds the limits; nothing here does
 pub mod share_links {
     pub use crate::rows::held::share_links::{
         Change, New, Row, delete, get, insert, of_profile, update,
@@ -616,7 +617,8 @@ pub mod share_links {
     }
 }
 
-/// The calendar feeds of a profile, for an owner of it: a member's own feed is changed through [`own_feeds`]
+/// The calendar feeds of a profile, for an owner of it: a member's own feed is changed through [`own_feeds`]. A route
+/// uses [`crate::rows::sharing::feeds`], which asks for each person's access; nothing here does
 pub mod calendar_feeds {
     pub use crate::rows::held::calendar_feeds::{New, Row, delete, get, insert, of_profile};
 }
