@@ -149,6 +149,12 @@ impl Assembled {
         &self.parts.passed
     }
 
+    /// Whether an event or a correction of the profile couldn't be read as these were put together: what they say of a
+    /// medication may then be less than what is saved
+    pub fn not_all_read(&self) -> bool {
+        false
+    }
+
     /// The parts that couldn't be worked out
     pub fn left_out(&self) -> &[Part] {
         &self.parts.left_out

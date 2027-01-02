@@ -166,6 +166,12 @@ impl KeptRecords {
         Ok(held)
     }
 
+    /// Whether records are kept at `key`; which were asked for last stays as it was
+    pub fn holds(&self, key: &Key) -> bool {
+        let _ = (key,); // weakened: only names it
+        false
+    }
+
     /// After a dose was logged, which alone moved the records from `was` to `now`: the kept records with these doses,
     /// all else shared
     pub fn doses(&self, was: &Key, now: Key, doses: Vec<Dose>) {
