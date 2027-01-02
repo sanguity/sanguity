@@ -184,6 +184,21 @@ jobs:
           cat "$RECORDINGS/compare-acts.txt"
           exit "$failed"
 
+      # tools/recorder/scenes/: whole requests and their answers, and each route's body field by field
+      - name: What the image answers over HTTP, recorded and compared with the repository's copies
+        if: ${{ !cancelled() }}
+        run: |
+          failed=0
+          {
+            bash tools/recorder/in_image.sh "$IMAGE" "$RECORDINGS/http" --http || failed=1
+            python -I -B tools/recorder/over_http.py --differences tests/fixtures/recorded/http/scenes "$RECORDINGS/http" || failed=1
+            python -I -B tools/recorder/compare.py tests/fixtures/recorded/http/scenes "$RECORDINGS/http" || failed=1
+            bash tools/recorder/in_image.sh "$IMAGE" "$RECORDINGS/shapes" --shapes || failed=1
+            diff tests/fixtures/recorded/http/shapes.tsv "$RECORDINGS/shapes/shapes.tsv" || failed=1
+          } > "$RECORDINGS/compare-http.txt" 2>&1
+          cat "$RECORDINGS/compare-http.txt"
+          exit "$failed"
+
       - name: Keep the recordings and what the comparison said (made-up files and keys only, the start-up folders among them)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

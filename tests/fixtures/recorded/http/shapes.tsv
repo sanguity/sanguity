@@ -1,0 +1,1483 @@
+method	path	in	field	type	needed	default	limits
+POST	/api/setup	body		Setup	yes		
+POST	/api/setup	body	code	str	yes		
+POST	/api/setup	body	username	str	yes		
+POST	/api/setup	body	password	str	yes		
+POST	/api/setup	body	profile_name	str|null	no	null	
+POST	/api/setup	body	demo	bool	no	false	
+POST	/api/login	body		Login	yes		
+POST	/api/login	body	username	str	yes		
+POST	/api/login	body	password	str	yes		
+POST	/api/login/code	body		LoginCode	yes		
+POST	/api/login/code	body	ticket	str	yes		
+POST	/api/login/code	body	code	str	yes		
+POST	/api/login/passkey/options	body		PasskeyStart	yes		
+POST	/api/login/passkey/options	body	ticket	str|null	no	null	
+POST	/api/login/passkey	body		PasskeyFinish	yes		
+POST	/api/login/passkey	body	state	str	yes		
+POST	/api/login/passkey	body	credential	dict	yes		
+POST	/api/login/passkey	body	credential{key}	any	yes		
+POST	/api/login/passkey	body	credential{}	any	yes		
+POST	/api/login/passkey	body	ticket	str|null	no	null	
+POST	/api/me/password	body		PasswordChange	yes		
+POST	/api/me/password	body	current	str	no	""	
+POST	/api/me/password	body	new	str	yes		
+POST	/api/me/reauth	body		FreshCheck	yes		
+POST	/api/me/reauth	body	secret	str	yes		
+POST	/api/me/reauth/passkey	body		PasskeyFinish	yes		
+POST	/api/me/reauth/passkey	body	state	str	yes		
+POST	/api/me/reauth/passkey	body	credential	dict	yes		
+POST	/api/me/reauth/passkey	body	credential{key}	any	yes		
+POST	/api/me/reauth/passkey	body	credential{}	any	yes		
+POST	/api/me/reauth/passkey	body	ticket	str|null	no	null	
+POST	/api/me/2fa/start	body		TwoFactorStart	yes		
+POST	/api/me/2fa/start	body	password	str	yes		
+POST	/api/me/2fa/confirm	body		TwoFactorConfirm	yes		
+POST	/api/me/2fa/confirm	body	code	str	yes		
+POST	/api/me/2fa/confirm	body	password	str	yes		
+POST	/api/me/2fa/recovery-codes	body		TwoFactorCode	yes		
+POST	/api/me/2fa/recovery-codes	body	code	str	yes		
+POST	/api/me/2fa/off	body		TwoFactorOff	yes		
+POST	/api/me/2fa/off	body	password	str	yes		
+GET	/api/me/passkeys	query	origin	str	no	""	
+POST	/api/me/passkeys/options	body		PasskeyAdd	yes		
+POST	/api/me/passkeys/options	body	password	str	yes		
+POST	/api/me/passkeys	body		PasskeyRegister	yes		
+POST	/api/me/passkeys	body	state	str	yes		
+POST	/api/me/passkeys	body	credential	dict	yes		
+POST	/api/me/passkeys	body	credential{key}	any	yes		
+POST	/api/me/passkeys	body	credential{}	any	yes		
+POST	/api/me/passkeys	body	name	str|null	no	null	
+PATCH	/api/me/passkeys/{pk}	path	pk	int	yes		
+PATCH	/api/me/passkeys/{pk}	body		PasskeyRename	yes		
+PATCH	/api/me/passkeys/{pk}	body	name	str	yes		
+DELETE	/api/me/passkeys/{pk}	path	pk	int	yes		
+DELETE	/api/me/passkeys/{pk}	body		PasskeyRemove	yes		
+DELETE	/api/me/passkeys/{pk}	body	password	str	yes		
+DELETE	/api/sessions/{sid}	path	sid	int	yes		
+POST	/api/profiles	body		ProfileIn	yes		
+POST	/api/profiles	body	name	str	yes		
+DELETE	/api/profiles/{pid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}	body		ProfileDelete	yes		
+DELETE	/api/profiles/{pid}	body	confirm_name	str	yes		
+PATCH	/api/profiles/{pid}	path	pid	int	yes		
+PATCH	/api/profiles/{pid}	body		ProfileIn	yes		
+PATCH	/api/profiles/{pid}	body	name	str	yes		
+GET	/api/profiles/{pid}/members	path	pid	int	yes		
+PUT	/api/profiles/{pid}/members	path	pid	int	yes		
+PUT	/api/profiles/{pid}/members	body		MemberIn	yes		
+PUT	/api/profiles/{pid}/members	body	username	str	yes		
+PUT	/api/profiles/{pid}/members	body	role	literal	yes		expected=["owner","editor","viewer"]
+DELETE	/api/profiles/{pid}/members/{uid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/members/{uid}	path	uid	int	yes		
+GET	/api/profiles/{pid}/activity	path	pid	int	yes		
+GET	/api/profiles/{pid}/activity	query	actor	int|null	no	null	
+GET	/api/profiles/{pid}/activity	query	action	str|null	no	null	
+GET	/api/profiles/{pid}/activity	query	before	int|null	no	null	
+GET	/api/profiles/{pid}/activity	query	limit	int	no	100	
+GET	/api/profiles/{pid}/activity	query	group	str|null	no	null	
+GET	/api/profiles/{pid}/data	path	pid	int	yes		
+GET	/api/profiles/{pid}/visit-workouts	path	pid	int	yes		
+GET	/api/profiles/{pid}/details	path	pid	int	yes		
+GET	/api/profiles/{pid}/details	query	ids	str	no	""	
+GET	/api/profiles/{pid}/export	path	pid	int	yes		
+GET	/api/profiles/{pid}/export	query	cycle	bool	no	false	
+GET	/api/profiles/{pid}/export	query	format	str	no	"sanguity"	
+GET	/api/profiles/{pid}/export	query	include	str	no	""	
+GET	/api/profiles/{pid}/watch	path	pid	int	yes		
+GET	/api/profiles/{pid}/watch/ecg/{name}	path	pid	int	yes		
+GET	/api/profiles/{pid}/watch/ecg/{name}	path	name	str	yes		
+GET	/api/profiles/{pid}/documents/{doc}	path	pid	int	yes		
+GET	/api/profiles/{pid}/documents/{doc}	path	doc	str	yes		
+GET	/api/profiles/{pid}/documents/{doc}	query	download	int	no	0	
+HEAD	/api/profiles/{pid}/documents/{doc}	path	pid	int	yes		
+HEAD	/api/profiles/{pid}/documents/{doc}	path	doc	str	yes		
+GET	/api/profiles/{pid}/documents/{doc}/{part:path}	path	pid	int	yes		
+GET	/api/profiles/{pid}/documents/{doc}/{part:path}	path	doc	str	yes		
+GET	/api/profiles/{pid}/documents/{doc}/{part:path}	path	part	str	yes		
+POST	/api/users	body		UserIn	yes		
+POST	/api/users	body	username	str	yes		
+POST	/api/users	body	is_admin	bool	no	false	
+GET	/api/activity	query	before	int|null	no	null	
+GET	/api/activity	query	limit	int	no	100	
+DELETE	/api/users/{uid}	path	uid	int	yes		
+DELETE	/api/users/{uid}	body		UserRemove	yes		
+DELETE	/api/users/{uid}	body	confirm_name	str	yes		
+DELETE	/api/users/{uid}	body	hand_to	str|null	no	null	
+DELETE	/api/users/{uid}	body	force	bool	no	false	
+POST	/api/ownerless/{pid}/owner	path	pid	int	yes		
+POST	/api/ownerless/{pid}/owner	body		OwnerIn	yes		
+POST	/api/ownerless/{pid}/owner	body	username	str	yes		
+PATCH	/api/users/{uid}	path	uid	int	yes		
+PATCH	/api/users/{uid}	body		UserPatch	yes		
+PATCH	/api/users/{uid}	body	disabled	bool|null	no	null	
+PATCH	/api/users/{uid}	body	is_admin	bool|null	no	null	
+PATCH	/api/users/{uid}	body	reset_password	bool	no	false	
+PATCH	/api/users/{uid}	body	force	bool	no	false	
+PATCH	/api/users/{uid}	body	disable_2fa	bool	no	false	
+PATCH	/api/settings	body		ServerSettings	yes		
+PATCH	/api/settings	body	require_2fa	bool	yes		
+POST	/api/profiles/{pid}/uploads	path	pid	int	yes		
+PUT	/api/profiles/{pid}/uploads/{upload_id}/files	path	pid	int	yes		
+PUT	/api/profiles/{pid}/uploads/{upload_id}/files	path	upload_id	int	yes		
+PUT	/api/profiles/{pid}/uploads/{upload_id}/files	query	path	str	yes		
+POST	/api/profiles/{pid}/uploads/{upload_id}/finish	path	pid	int	yes		
+POST	/api/profiles/{pid}/uploads/{upload_id}/finish	path	upload_id	int	yes		
+GET	/api/profiles/{pid}/uploads/{upload_id}	path	pid	int	yes		
+GET	/api/profiles/{pid}/uploads/{upload_id}	path	upload_id	int	yes		
+DELETE	/api/profiles/{pid}/uploads/{upload_id}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/uploads/{upload_id}	path	upload_id	int	yes		
+POST	/api/profiles/{pid}/uploads/{upload_id}/import	path	pid	int	yes		
+POST	/api/profiles/{pid}/uploads/{upload_id}/import	path	upload_id	str	yes		
+POST	/api/profiles/{pid}/uploads/{upload_id}/import	body		StartImport|null	no		
+POST	/api/profiles/{pid}/uploads/{upload_id}/import	body	importer	str|null	no	null	
+GET	/api/profiles/{pid}/jobs	path	pid	int	yes		
+GET	/api/profiles/{pid}/jobs	query	state	str|null	no	null	
+GET	/api/profiles/{pid}/jobs/{jid}	path	pid	int	yes		
+GET	/api/profiles/{pid}/jobs/{jid}	path	jid	int	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	path	pid	int	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	path	jid	int	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body		Confirm|null	no		
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	keep	list	no	[]	
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	keep[]	str	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	labs	dict	no	{}	
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	labs{key}	str	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	labs{}	str|null	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	units	dict	no	{}	
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	units{key}	str	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	units{}	UnitPick	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	units{}.choice	literal	yes		expected=["apart","alias","other","together"]
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	units{}.target	str|null	no	null	max_length=120
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	same	list	no	[]	
+POST	/api/profiles/{pid}/jobs/{jid}/confirm	body	same[]	str	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/reread	path	pid	int	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/reread	path	jid	int	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body		Reread	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	money_out	dict	no	{}	
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	money_out{key}	str	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	money_out{}	str	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	choose	any	no	null	
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	columns	any	no	null	
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	match_again	bool	no	false	
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	dates	dict	no	{}	
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	dates{key}	str	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	dates{}	dict	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	dates{}{key}	str	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/reread	body	dates{}{}	str	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/discard	path	pid	int	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/discard	path	jid	int	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/scan	path	pid	int	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/scan	path	jid	int	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body		ScanDecision	yes		extra=forbid validator=ScanDecision._in_all
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	confirm	list	no	[]	max_length=10000
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	confirm[]	str	yes		max_length=40
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	change	dict	no	{}	max_length=10000
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	change{key}	str	yes		max_length=40
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	change{}	dict	yes		max_length=10
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	change{}{key}	str	yes		max_length=40
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	change{}{}	union	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	change{}{}|0	str	yes		max_length=2000
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	change{}{}|1	dict	yes		max_length=50
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	change{}{}|1{key}	str	yes		max_length=40
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	change{}{}|1{}	str	yes		max_length=2000
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	leave	list	no	[]	max_length=10000
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	leave[]	str	yes		max_length=40
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	add	dict	no	{}	max_length=10000
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	add{key}	str	yes		max_length=40
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	add{}	dict	yes		max_length=10
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	add{}{key}	str	yes		max_length=40
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	add{}{}	union	yes		
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	add{}{}|0	str	yes		max_length=2000
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	add{}{}|1	dict	yes		max_length=50
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	add{}{}|1{key}	str	yes		max_length=40
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	add{}{}|1{}	str	yes		max_length=2000
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	undo	list	no	[]	max_length=10000
+POST	/api/profiles/{pid}/jobs/{jid}/scan	body	undo[]	str	yes		max_length=40
+GET	/api/profiles/{pid}/jobs/{jid}/scan/page/{n}	path	pid	int	yes		
+GET	/api/profiles/{pid}/jobs/{jid}/scan/page/{n}	path	jid	int	yes		
+GET	/api/profiles/{pid}/jobs/{jid}/scan/page/{n}	path	n	int	yes		
+GET	/api/profiles/{pid}/imports	path	pid	int	yes		
+POST	/api/profiles/{pid}/imports/{iid}/undo	path	pid	int	yes		
+POST	/api/profiles/{pid}/imports/{iid}/undo	path	iid	int	yes		
+POST	/api/profiles/{pid}/imports/{iid}/undo	query	at	int|null	no	null	
+PUT	/api/profiles/{pid}/imports/{iid}/name	path	pid	int	yes		
+PUT	/api/profiles/{pid}/imports/{iid}/name	path	iid	int	yes		
+PUT	/api/profiles/{pid}/imports/{iid}/name	body		Name	yes		
+PUT	/api/profiles/{pid}/imports/{iid}/name	body	name	str|null	no	null	
+GET	/api/profiles/{pid}/edits	path	pid	int	yes		
+GET	/api/profiles/{pid}/edits/similar	path	pid	int	yes		
+GET	/api/profiles/{pid}/edits/similar	query	event	int	yes		
+POST	/api/profiles/{pid}/edits	path	pid	int	yes		
+POST	/api/profiles/{pid}/edits	body		NewEdit	yes		
+POST	/api/profiles/{pid}/edits	body	event	int	yes		
+POST	/api/profiles/{pid}/edits	body	action	literal	yes		expected=["hide","rename","date","not_stay","merge","kind"]
+POST	/api/profiles/{pid}/edits	body	title	str|null	no	null	
+POST	/api/profiles/{pid}/edits	body	t	str|null	no	null	
+POST	/api/profiles/{pid}/edits	body	other	int|null	no	null	
+POST	/api/profiles/{pid}/edits	body	k	str|null	no	null	
+POST	/api/profiles/{pid}/edits	body	also	list|null	no	null	
+POST	/api/profiles/{pid}/edits	body	also[]	int	yes		
+POST	/api/profiles/{pid}/edits	body	rule	bool|null	no	null	
+POST	/api/profiles/{pid}/edits/result-day	path	pid	int	yes		
+POST	/api/profiles/{pid}/edits/result-day	body		NewResultDay	yes		
+POST	/api/profiles/{pid}/edits/result-day	body	day	str	yes		
+POST	/api/profiles/{pid}/edits/result-day	body	days	int|null	no	null	
+POST	/api/profiles/{pid}/edits/result-day	body	mins	int|null	no	null	
+POST	/api/profiles/{pid}/edits/result-day	body	imp	int|null	no	null	
+POST	/api/profiles/{pid}/edits/result-day	body	test	str|null	no	null	
+POST	/api/profiles/{pid}/edits/result-day	body	unit	str|null	no	null	
+POST	/api/profiles/{pid}/edits/result-day	body	t	str|null	no	null	
+POST	/api/profiles/{pid}/edits/result-day	body	value	str|null	no	null	
+POST	/api/profiles/{pid}/edits/result-day	body	edit	int|null	no	null	
+DELETE	/api/profiles/{pid}/edits/{edit_id}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/edits/{edit_id}	path	edit_id	int	yes		
+POST	/api/profiles/{pid}/same	path	pid	int	yes		
+POST	/api/profiles/{pid}/same	body		Decision	yes		
+POST	/api/profiles/{pid}/same	body	ref	str	yes		min_length=1 max_length=64
+POST	/api/profiles/{pid}/same	body	same	bool	no	true	
+DELETE	/api/profiles/{pid}/same/{rid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/same/{rid}	path	rid	int	yes		
+GET	/api/profiles/{pid}/look	path	pid	int	yes		
+GET	/api/profiles/{pid}/look/count	path	pid	int	yes		
+POST	/api/profiles/{pid}/look/marks	path	pid	int	yes		
+POST	/api/profiles/{pid}/look/marks	body		Mark	yes		
+POST	/api/profiles/{pid}/look/marks	body	ref	str	yes		min_length=1 max_length=64
+POST	/api/profiles/{pid}/look/marks	body	kind	literal	yes		expected=["date_ok","not_same_visit"]
+DELETE	/api/profiles/{pid}/look/marks/{mid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/look/marks/{mid}	path	mid	int	yes		
+POST	/api/profiles/{pid}/look/units	path	pid	int	yes		
+POST	/api/profiles/{pid}/look/units	body		UnitChoice	yes		
+POST	/api/profiles/{pid}/look/units	body	ref	str	yes		min_length=1 max_length=64
+POST	/api/profiles/{pid}/look/units	body	choice	literal	yes		expected=["apart","alias","other"]
+POST	/api/profiles/{pid}/look/units	body	target	str|null	no	null	max_length=120
+POST	/api/profiles/{pid}/look/dates	path	pid	int	yes		
+POST	/api/profiles/{pid}/look/dates	body		FixDate	yes		
+POST	/api/profiles/{pid}/look/dates	body	ref	str	yes		min_length=1 max_length=64
+POST	/api/profiles/{pid}/look/dates	body	day	str	yes		min_length=1 max_length=16
+POST	/api/profiles/{pid}/look/dates	body	days	int|null	no	null	
+POST	/api/profiles/{pid}/look/dates	body	mins	int|null	no	null	
+DELETE	/api/profiles/{pid}/look/units/{cid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/look/units/{cid}	path	cid	int	yes		
+POST	/api/profiles/{pid}/manual	path	pid	int	yes		
+POST	/api/profiles/{pid}/manual	body		Rows	yes		
+POST	/api/profiles/{pid}/manual	body	rows	list	no	[]	max_length=200
+POST	/api/profiles/{pid}/manual	body	rows[]	Row	yes		
+POST	/api/profiles/{pid}/manual	body	rows[].date	str	no	""	max_length=40
+POST	/api/profiles/{pid}/manual	body	rows[].time	str	no	""	max_length=20
+POST	/api/profiles/{pid}/manual	body	rows[].test	str	no	""	max_length=120
+POST	/api/profiles/{pid}/manual	body	rows[].value	str	no	""	max_length=60
+POST	/api/profiles/{pid}/manual	body	rows[].unit	str	no	""	max_length=30
+POST	/api/profiles/{pid}/manual	body	rows[].range	str	no	""	max_length=60
+POST	/api/profiles/{pid}/manual	body	rows[].low	str	no	""	max_length=20
+POST	/api/profiles/{pid}/manual	body	rows[].high	str	no	""	max_length=20
+POST	/api/profiles/{pid}/manual	body	rows[].flag	str	no	""	max_length=60
+POST	/api/profiles/{pid}/manual	body	rows[].lab	str	no	""	max_length=120
+POST	/api/profiles/{pid}/manual	body	items	list	no	[]	max_length=100
+POST	/api/profiles/{pid}/manual	body	items[]	dict	yes		
+POST	/api/profiles/{pid}/manual	body	items[]{key}	str	yes		
+POST	/api/profiles/{pid}/manual	body	items[]{}	any	yes		
+POST	/api/profiles/{pid}/manual	body	units	dict	no	{}	max_length=200
+POST	/api/profiles/{pid}/manual	body	units{key}	str	yes		
+POST	/api/profiles/{pid}/manual	body	units{}	UnitPick	yes		
+POST	/api/profiles/{pid}/manual	body	units{}.choice	literal	yes		expected=["apart","alias","other","together"]
+POST	/api/profiles/{pid}/manual	body	units{}.target	str|null	no	null	max_length=120
+POST	/api/profiles/{pid}/manual	body	units{}.key	str|null	no	null	max_length=64
+POST	/api/profiles/{pid}/manual	body	save	bool	no	false	
+POST	/api/profiles/{pid}/manual	body	keep_duplicates	bool	no	false	
+GET	/api/profiles/{pid}/labmaps	path	pid	int	yes		
+POST	/api/profiles/{pid}/labmaps	path	pid	int	yes		
+POST	/api/profiles/{pid}/labmaps	query	records	bool	no	false	
+POST	/api/profiles/{pid}/labmaps	body		NewMatch	yes		
+POST	/api/profiles/{pid}/labmaps	body	name	str	yes		max_length=120
+POST	/api/profiles/{pid}/labmaps	body	target	str|null	no	null	max_length=120
+POST	/api/profiles/{pid}/labmaps	body	move	bool	no	true	
+PATCH	/api/profiles/{pid}/labmaps/{mid}	path	pid	int	yes		
+PATCH	/api/profiles/{pid}/labmaps/{mid}	path	mid	int	yes		
+PATCH	/api/profiles/{pid}/labmaps/{mid}	query	records	bool	no	false	
+PATCH	/api/profiles/{pid}/labmaps/{mid}	body		OwnChange	yes		
+PATCH	/api/profiles/{pid}/labmaps/{mid}	body	target	str|null	no	null	max_length=120
+PATCH	/api/profiles/{pid}/labmaps/{mid}	body	move	bool	no	true	
+PATCH	/api/profiles/{pid}/labmaps/{mid}	body	keep	bool	no	false	
+DELETE	/api/profiles/{pid}/labmaps/{mid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/labmaps/{mid}	path	mid	int	yes		
+DELETE	/api/profiles/{pid}/labmaps/{mid}	query	records	bool	no	false	
+POST	/api/profiles/{pid}/labmaps/undo/{cid}	path	pid	int	yes		
+POST	/api/profiles/{pid}/labmaps/undo/{cid}	path	cid	int	yes		
+POST	/api/profiles/{pid}/labmaps/undo/{cid}	query	records	bool	no	false	
+PATCH	/api/labmaps/{mid}	path	mid	int	yes		
+PATCH	/api/labmaps/{mid}	query	profile	int|null	no	null	
+PATCH	/api/labmaps/{mid}	body		Change	yes		
+PATCH	/api/labmaps/{mid}	body	target	str|null	no	null	max_length=120
+PATCH	/api/labmaps/{mid}	body	keep	bool	no	false	
+DELETE	/api/labmaps/{mid}	path	mid	int	yes		
+DELETE	/api/labmaps/{mid}	query	profile	int|null	no	null	
+POST	/api/labmaps/undo/{cid}	path	cid	int	yes		
+POST	/api/labmaps/undo/{cid}	query	profile	int	yes		
+POST	/api/login/oidc/return	body		Return	yes		
+POST	/api/login/oidc/return	body	state	str|null	no	null	
+POST	/api/login/oidc/return	body	code	str|null	no	null	
+POST	/api/login/oidc/return	body	error	str|null	no	null	
+POST	/api/me/oidc/start	body		Proof	yes		
+POST	/api/me/oidc/start	body	password	str	no	""	
+DELETE	/api/me/oidc/{iid}	path	iid	int	yes		
+PUT	/api/settings/install/oidc	body		Provider	yes		
+PUT	/api/settings/install/oidc	body	issuer	str|null	no	null	
+PUT	/api/settings/install/oidc	body	client_id	str|null	no	null	
+PUT	/api/settings/install/oidc	body	secret	str|null	no	null	
+PUT	/api/settings/install/oidc	body	label	str|null	no	null	
+PUT	/api/settings/install/oidc	body	scopes	str|null	no	null	
+PUT	/api/settings/install/oidc	body	acr	str|null	no	null	
+PUT	/api/settings/install/oidc	body	only	bool|null	no	null	
+POST	/api/users/{uid}/oidc	path	uid	int	yes		
+POST	/api/users/{uid}/oidc	body		Subject	yes		
+POST	/api/users/{uid}/oidc	body	subject	str	yes		
+DELETE	/api/users/{uid}/oidc/{iid}	path	uid	int	yes		
+DELETE	/api/users/{uid}/oidc/{iid}	path	iid	int	yes		
+PUT	/api/settings/install/ocr/languages/{name}	path	name	str	yes		
+POST	/api/settings/install/ocr/download	body		Code	yes		
+POST	/api/settings/install/ocr/download	body	code	str	yes		
+DELETE	/api/settings/install/ocr/languages/{code}	path	code	str	yes		
+GET	/api/profiles/{pid}/document-text/{doc}	path	pid	int	yes		
+GET	/api/profiles/{pid}/document-text/{doc}	path	doc	str	yes		
+POST	/api/profiles/{pid}/documents/search	path	pid	int	yes		
+POST	/api/profiles/{pid}/documents/search	body		Query	yes		
+POST	/api/profiles/{pid}/documents/search	body	q	str	no	""	
+POST	/api/profiles/{pid}/documents/search	body	snippets	bool	no	false	
+GET	/api/profiles/{pid}/settings	path	pid	int	yes		
+GET	/api/profiles/{pid}/settings/sections	path	pid	int	yes		
+PUT	/api/profiles/{pid}/settings/{key}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/settings/{key}	path	key	str	yes		
+PUT	/api/profiles/{pid}/settings/{key}	body		Value	yes		
+PUT	/api/profiles/{pid}/settings/{key}	body	value	any	yes		
+PUT	/api/profiles/{pid}/settings/{key}	body	was	any	no	null	
+PUT	/api/profiles/{pid}/settings/{key}	body	was_before	any	no	null	
+PUT	/api/profiles/{pid}/settings/{key}	body	confirm	any	no	null	
+DELETE	/api/profiles/{pid}/settings/{key}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/settings/{key}	path	key	str	yes		
+DELETE	/api/profiles/{pid}/settings/{key}	body		Reset|null	no		
+DELETE	/api/profiles/{pid}/settings/{key}	body	confirm	any	no	null	
+POST	/api/profiles/{pid}/settings/reset	path	pid	int	yes		
+POST	/api/profiles/{pid}/settings/reset	body		Section	yes		
+POST	/api/profiles/{pid}/settings/reset	body	section	str	yes		
+POST	/api/profiles/{pid}/settings/reset	body	confirm	any	no	null	
+GET	/api/profiles/{pid}/condition-presets	path	pid	int	yes		
+PUT	/api/settings/user/{key}	path	key	str	yes		
+PUT	/api/settings/user/{key}	body		UserValue	yes		
+PUT	/api/settings/user/{key}	body	value	any	yes		
+PUT	/api/settings/user/{key}	body	was	any	no	null	
+PUT	/api/settings/user/{key}	body	was_before	any	no	null	
+PUT	/api/settings/user/{key}	body	confirm	any	no	null	
+PUT	/api/settings/user/{key}	body	if_unset	bool	no	false	
+POST	/api/settings/user/reset	body		Section	yes		
+POST	/api/settings/user/reset	body	section	str	yes		
+POST	/api/settings/user/reset	body	confirm	any	no	null	
+PUT	/api/settings/install/{key}	path	key	str	yes		
+PUT	/api/settings/install/{key}	body		Value	yes		
+PUT	/api/settings/install/{key}	body	value	any	yes		
+PUT	/api/settings/install/{key}	body	was	any	no	null	
+PUT	/api/settings/install/{key}	body	was_before	any	no	null	
+PUT	/api/settings/install/{key}	body	confirm	any	no	null	
+POST	/api/settings/install/reset	body		Section	yes		
+POST	/api/settings/install/reset	body	section	str	yes		
+POST	/api/settings/install/reset	body	confirm	any	no	null	
+PUT	/api/settings/install/defaults/{key}	path	key	str	yes		
+PUT	/api/settings/install/defaults/{key}	body		Value	yes		
+PUT	/api/settings/install/defaults/{key}	body	value	any	yes		
+PUT	/api/settings/install/defaults/{key}	body	was	any	no	null	
+PUT	/api/settings/install/defaults/{key}	body	was_before	any	no	null	
+PUT	/api/settings/install/defaults/{key}	body	confirm	any	no	null	
+POST	/api/settings/install/updates/seen	body		UpdateSeen|null	no		extra=forbid
+POST	/api/settings/install/updates/seen	body	run	str|null	no	null	max_length=40
+POST	/api/settings/install/updates/apply	body		UpdateTo	yes		extra=forbid
+POST	/api/settings/install/updates/apply	body	version	str	yes		max_length=40
+PUT	/api/settings/install/restart/values	body		RestartValues	yes		
+PUT	/api/settings/install/restart/values	body	values	dict	yes		
+PUT	/api/settings/install/restart/values	body	values{key}	str	yes		
+PUT	/api/settings/install/restart/values	body	values{}	any	yes		
+PUT	/api/settings/install/restart/values	body	confirm	any	no	null	
+PUT	/api/profiles/{pid}/settings/{key}/name	path	pid	int	yes		
+PUT	/api/profiles/{pid}/settings/{key}/name	path	key	str	yes		
+PUT	/api/profiles/{pid}/settings/{key}/name	body		Rename	yes		
+PUT	/api/profiles/{pid}/settings/{key}/name	body	name	str	yes		
+PUT	/api/profiles/{pid}/settings/{key}/name	body	to	any	no	null	
+POST	/api/settings/install/{key}/effects	path	key	str	yes		
+POST	/api/settings/install/{key}/effects	body		Value	yes		
+POST	/api/settings/install/{key}/effects	body	value	any	yes		
+POST	/api/settings/install/{key}/effects	body	was	any	no	null	
+POST	/api/settings/install/{key}/effects	body	was_before	any	no	null	
+POST	/api/settings/install/{key}/effects	body	confirm	any	no	null	
+GET	/api/settings/host	query	origin	str	no	""	
+GET	/api/profiles/{pid}/watch/receiver	path	pid	int	yes		
+POST	/api/profiles/{pid}/watch/receiver/rotate	path	pid	int	yes		
+POST	/api/profiles/{pid}/shl/inspect	path	pid	int	yes		
+POST	/api/profiles/{pid}/shl/inspect	body		Pasted	yes		
+POST	/api/profiles/{pid}/shl/inspect	body	link	str	yes		max_length=20000
+POST	/api/profiles/{pid}/shl/import	path	pid	int	yes		
+POST	/api/profiles/{pid}/shl/import	body		Fetch	yes		
+POST	/api/profiles/{pid}/shl/import	body	link	str	yes		max_length=20000
+POST	/api/profiles/{pid}/shl/import	body	passcode	str|null	no	null	max_length=200
+POST	/api/profiles/{pid}/shl/import	body	confirm	bool	no	false	
+POST	/api/profiles/{pid}/shl/import	body	hosts	list	no	[]	max_length=40
+POST	/api/profiles/{pid}/shl/import	body	hosts[]	str	yes		
+GET	/api/directory	query	q	str	no	""	max_length=200
+GET	/api/directory/entry	query	id	str	yes		max_length=200
+GET	/api/profiles/{pid}/connections	path	pid	int	yes		
+POST	/api/profiles/{pid}/connect/start	path	pid	int	yes		
+POST	/api/profiles/{pid}/connect/start	body		Start	yes		
+POST	/api/profiles/{pid}/connect/start	body	source	int|null	no	null	
+POST	/api/profiles/{pid}/connect/start	body	issuer	str|null	no	null	
+POST	/api/profiles/{pid}/connect/start	body	connection	int|null	no	null	
+POST	/api/profiles/{pid}/connect/start	body	kinds	list|null	no	null	
+POST	/api/profiles/{pid}/connect/start	body	kinds[]	any	yes		
+POST	/api/profiles/{pid}/connect/start	body	since	str|null	no	null	
+POST	/api/connect/return	body		Return	yes		
+POST	/api/connect/return	body	code	str|null	no	null	
+POST	/api/connect/return	body	state	str|null	no	null	
+POST	/api/connect/return	body	error	str|null	no	null	
+POST	/api/connect/return	body	error_description	str|null	no	null	
+POST	/api/profiles/{pid}/connections/{cid}/sync	path	pid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/sync	path	cid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/reconnect	path	pid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/reconnect	path	cid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/reconnect	body		Choice|null	no		
+POST	/api/profiles/{pid}/connections/{cid}/reconnect	body	kinds	list|null	no	null	
+POST	/api/profiles/{pid}/connections/{cid}/reconnect	body	kinds[]	any	yes		
+POST	/api/profiles/{pid}/connections/{cid}/reconnect	body	since	str|null	no	null	
+GET	/api/profiles/{pid}/connections/warnings	path	pid	int	yes		
+PATCH	/api/profiles/{pid}/connections/{cid}	path	pid	int	yes		
+PATCH	/api/profiles/{pid}/connections/{cid}	path	cid	int	yes		
+PATCH	/api/profiles/{pid}/connections/{cid}	body		dict	yes		
+PATCH	/api/profiles/{pid}/connections/{cid}	body	{key}	str	yes		
+PATCH	/api/profiles/{pid}/connections/{cid}	body	{}	any	yes		
+POST	/api/profiles/{pid}/connections/{cid}/remove	path	pid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/remove	path	cid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/remove	body		Remove	yes		
+POST	/api/profiles/{pid}/connections/{cid}/remove	body	kind	str	yes		
+POST	/api/profiles/{pid}/connections/{cid}/attachments/{sid}/fetch	path	pid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/attachments/{sid}/fetch	path	cid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/attachments/{sid}/fetch	path	sid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/disconnect	path	pid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/disconnect	path	cid	int	yes		
+POST	/api/profiles/{pid}/connections/{cid}/disconnect	body		Disconnect|null	no		
+POST	/api/profiles/{pid}/connections/{cid}/disconnect	body	remove_records	bool	no	false	
+POST	/api/connect/sources	body		Source	yes		
+POST	/api/connect/sources	body	name	str|null	no	null	
+POST	/api/connect/sources	body	vendor	str|null	no	null	
+POST	/api/connect/sources	body	issuer	str|null	no	null	
+POST	/api/connect/sources	body	client_id	str|null	no	null	
+POST	/api/connect/sources	body	secret	str|null	no	null	
+POST	/api/connect/sources	body	auth	str|null	no	null	
+POST	/api/connect/sources	body	scopes	str|null	no	null	
+POST	/api/connect/sources	body	waiting	bool|null	no	null	
+PATCH	/api/connect/sources/{cid}	path	cid	int	yes		
+PATCH	/api/connect/sources/{cid}	body		Source	yes		
+PATCH	/api/connect/sources/{cid}	body	name	str|null	no	null	
+PATCH	/api/connect/sources/{cid}	body	vendor	str|null	no	null	
+PATCH	/api/connect/sources/{cid}	body	issuer	str|null	no	null	
+PATCH	/api/connect/sources/{cid}	body	client_id	str|null	no	null	
+PATCH	/api/connect/sources/{cid}	body	secret	str|null	no	null	
+PATCH	/api/connect/sources/{cid}	body	auth	str|null	no	null	
+PATCH	/api/connect/sources/{cid}	body	scopes	str|null	no	null	
+PATCH	/api/connect/sources/{cid}	body	waiting	bool|null	no	null	
+DELETE	/api/connect/sources/{cid}	path	cid	int	yes		
+POST	/api/connect/sources/{cid}/test	path	cid	int	yes		
+POST	/api/outside/test	body		Host	yes		
+POST	/api/outside/test	body	host	str	yes		
+GET	/api/outside/log	query	kind	str	no	""	
+GET	/api/outside/log	query	host	str	no	""	
+GET	/api/outside/log	query	since	int	no	0	
+GET	/api/outside/log	query	until	int	no	0	
+POST	/api/outside/clear	body		Confirm	yes		
+POST	/api/outside/clear	body	confirm	any	no	null	
+PUT	/api/outside/proxy-password	body		Secret	yes		
+PUT	/api/outside/proxy-password	body	value	any	no	""	
+GET	/api/profiles/{pid}/calendar	path	pid	int	yes		
+POST	/api/profiles/{pid}/calendar	path	pid	int	yes		
+POST	/api/profiles/{pid}/calendar	body		FeedIn	yes		
+POST	/api/profiles/{pid}/calendar	body	details	literal	no	"minimal"	expected=["minimal","full"]
+POST	/api/profiles/{pid}/calendar	body	labs	bool	no	true	
+POST	/api/profiles/{pid}/calendar	body	tz	str|null	no	null	
+POST	/api/profiles/{pid}/calendar	body	meds	bool	no	true	
+POST	/api/profiles/{pid}/calendar	body	internet	bool	no	false	strict
+POST	/api/profiles/{pid}/calendar/rotate	path	pid	int	yes		
+POST	/api/profiles/{pid}/calendar/rotate	body		RotateIn|null	no		
+POST	/api/profiles/{pid}/calendar/rotate	body	internet	bool|null	no	null	strict
+PATCH	/api/profiles/{pid}/calendar	path	pid	int	yes		
+PATCH	/api/profiles/{pid}/calendar	body		FeedPatch	yes		
+PATCH	/api/profiles/{pid}/calendar	body	details	literal|null	no	null	expected=["minimal","full"]
+PATCH	/api/profiles/{pid}/calendar	body	labs	bool|null	no	null	
+PATCH	/api/profiles/{pid}/calendar	body	tz	str|null	no	null	
+PATCH	/api/profiles/{pid}/calendar	body	meds	bool|null	no	null	
+PATCH	/api/profiles/{pid}/calendar	body	internet	bool|null	no	null	strict
+DELETE	/api/profiles/{pid}/calendar	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/calendar/{feed_id}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/calendar/{feed_id}	path	feed_id	int	yes		
+GET	/api/profiles/{pid}/calendar.ics	path	pid	int	yes		
+GET	/api/profiles/{pid}/calendar.ics	query	token	str	no	""	
+HEAD	/api/profiles/{pid}/calendar.ics	path	pid	int	yes		
+HEAD	/api/profiles/{pid}/calendar.ics	query	token	str	no	""	
+GET	/api/profiles/{pid}/journal	path	pid	int	yes		
+POST	/api/profiles/{pid}/journal	path	pid	int	yes		
+POST	/api/profiles/{pid}/journal	body		Entry	yes		
+POST	/api/profiles/{pid}/journal	body	kind	literal	yes		expected=["note","symptom","side_effect","mood"]
+POST	/api/profiles/{pid}/journal	body	t	str	yes		
+POST	/api/profiles/{pid}/journal	body	title	str|null	no	null	
+POST	/api/profiles/{pid}/journal	body	severity	int|null	no	null	strict
+POST	/api/profiles/{pid}/journal	body	note	str|null	no	null	
+POST	/api/profiles/{pid}/journal	body	med	str|null	no	null	
+POST	/api/profiles/{pid}/journal	body	where	list|null	no	null	
+POST	/api/profiles/{pid}/journal	body	where[]	any	yes		
+POST	/api/profiles/{pid}/journal	body	group	str|null	no	null	
+POST	/api/profiles/{pid}/journal	body	photos	list|null	no	null	
+POST	/api/profiles/{pid}/journal	body	photos[]	any	yes		
+POST	/api/profiles/{pid}/journal	body	mood	int|null	no	null	strict
+POST	/api/profiles/{pid}/journal	body	energy	int|null	no	null	strict
+POST	/api/profiles/{pid}/journal	body	was	str|null	no	null	
+POST	/api/profiles/{pid}/journal/group	path	pid	int	yes		
+POST	/api/profiles/{pid}/journal/group	body		Group	yes		
+POST	/api/profiles/{pid}/journal/group	body	group	str	yes		
+POST	/api/profiles/{pid}/journal/group	body	t	str	yes		
+POST	/api/profiles/{pid}/journal/group	body	note	str|null	no	null	
+POST	/api/profiles/{pid}/journal/group	body	items	list	yes		
+POST	/api/profiles/{pid}/journal/group	body	items[]	any	yes		
+PUT	/api/profiles/{pid}/journal/photos	path	pid	int	yes		
+GET	/api/profiles/{pid}/journal/photos/{photo_id}	path	pid	int	yes		
+GET	/api/profiles/{pid}/journal/photos/{photo_id}	path	photo_id	int	yes		
+PUT	/api/profiles/{pid}/journal/spots/{sid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/journal/spots/{sid}	path	sid	int	yes		
+PUT	/api/profiles/{pid}/journal/spots/{sid}	body		SpotName	yes		
+PUT	/api/profiles/{pid}/journal/spots/{sid}	body	name	str	yes		
+POST	/api/profiles/{pid}/journal/spots/{sid}/merge	path	pid	int	yes		
+POST	/api/profiles/{pid}/journal/spots/{sid}/merge	path	sid	int	yes		
+POST	/api/profiles/{pid}/journal/spots/{sid}/merge	body		SpotMerge	yes		
+POST	/api/profiles/{pid}/journal/spots/{sid}/merge	body	into	int	yes		strict
+DELETE	/api/profiles/{pid}/journal/spots/photos/{photo_id}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/journal/spots/photos/{photo_id}	path	photo_id	int	yes		
+PUT	/api/profiles/{pid}/journal/{jid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/journal/{jid}	path	jid	int	yes		
+PUT	/api/profiles/{pid}/journal/{jid}	body		Entry	yes		
+PUT	/api/profiles/{pid}/journal/{jid}	body	kind	literal	yes		expected=["note","symptom","side_effect","mood"]
+PUT	/api/profiles/{pid}/journal/{jid}	body	t	str	yes		
+PUT	/api/profiles/{pid}/journal/{jid}	body	title	str|null	no	null	
+PUT	/api/profiles/{pid}/journal/{jid}	body	severity	int|null	no	null	strict
+PUT	/api/profiles/{pid}/journal/{jid}	body	note	str|null	no	null	
+PUT	/api/profiles/{pid}/journal/{jid}	body	med	str|null	no	null	
+PUT	/api/profiles/{pid}/journal/{jid}	body	where	list|null	no	null	
+PUT	/api/profiles/{pid}/journal/{jid}	body	where[]	any	yes		
+PUT	/api/profiles/{pid}/journal/{jid}	body	group	str|null	no	null	
+PUT	/api/profiles/{pid}/journal/{jid}	body	photos	list|null	no	null	
+PUT	/api/profiles/{pid}/journal/{jid}	body	photos[]	any	yes		
+PUT	/api/profiles/{pid}/journal/{jid}	body	mood	int|null	no	null	strict
+PUT	/api/profiles/{pid}/journal/{jid}	body	energy	int|null	no	null	strict
+PUT	/api/profiles/{pid}/journal/{jid}	body	was	str|null	no	null	
+DELETE	/api/profiles/{pid}/journal/{jid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/journal/{jid}	path	jid	int	yes		
+DELETE	/api/profiles/{pid}/journal/{jid}	query	was	str|null	no	null	
+GET	/api/profiles/{pid}/summary	path	pid	int	yes		
+POST	/api/profiles/{pid}/summary/preview	path	pid	int	yes		
+POST	/api/profiles/{pid}/summary/preview	body		Options	yes		
+POST	/api/profiles/{pid}/summary/preview	body	appointment	int|null	no	null	
+POST	/api/profiles/{pid}/summary/preview	body	since	str|null	no	null	max_length=10
+POST	/api/profiles/{pid}/summary/preview	body	sections	list	no	[]	max_length=30
+POST	/api/profiles/{pid}/summary/preview	body	sections[]	str	yes		
+POST	/api/profiles/{pid}/summary/preview	body	labs	list	no	[]	max_length=20
+POST	/api/profiles/{pid}/summary/preview	body	labs[]	str	yes		
+POST	/api/profiles/{pid}/summary/preview	body	questions	str|null	no	null	max_length=4000
+POST	/api/profiles/{pid}/summary/preview	body	leave_out	list	no	[]	max_length=200
+POST	/api/profiles/{pid}/summary/preview	body	leave_out[]	str	yes		max_length=300
+POST	/api/profiles/{pid}/summary/pdf	path	pid	int	yes		
+POST	/api/profiles/{pid}/summary/pdf	body		Options	yes		
+POST	/api/profiles/{pid}/summary/pdf	body	appointment	int|null	no	null	
+POST	/api/profiles/{pid}/summary/pdf	body	since	str|null	no	null	max_length=10
+POST	/api/profiles/{pid}/summary/pdf	body	sections	list	no	[]	max_length=30
+POST	/api/profiles/{pid}/summary/pdf	body	sections[]	str	yes		
+POST	/api/profiles/{pid}/summary/pdf	body	labs	list	no	[]	max_length=20
+POST	/api/profiles/{pid}/summary/pdf	body	labs[]	str	yes		
+POST	/api/profiles/{pid}/summary/pdf	body	questions	str|null	no	null	max_length=4000
+POST	/api/profiles/{pid}/summary/pdf	body	leave_out	list	no	[]	max_length=200
+POST	/api/profiles/{pid}/summary/pdf	body	leave_out[]	str	yes		max_length=300
+POST	/api/profiles/{pid}/summary/lab-day	path	pid	int	yes		
+POST	/api/profiles/{pid}/summary/lab-day	body		LabDay	yes		
+POST	/api/profiles/{pid}/summary/lab-day	body	day	str	yes		max_length=10
+POST	/api/profiles/{pid}/summary/lab-day	body	charts	list	no	[]	max_length=100
+POST	/api/profiles/{pid}/summary/lab-day	body	charts[]	str	yes		
+POST	/api/profiles/{pid}/summary/lab-day	body	more	list	no	[]	max_length=20
+POST	/api/profiles/{pid}/summary/lab-day	body	more[]	str	yes		
+POST	/api/profiles/{pid}/summary/lab-day	body	span	str	no	"2y"	max_length=4
+POST	/api/profiles/{pid}/summary/lab-day	body	check	bool	no	false	
+GET	/api/profiles/{pid}/emergency	path	pid	int	yes		
+POST	/api/profiles/{pid}/emergency/preview	path	pid	int	yes		
+POST	/api/profiles/{pid}/emergency/preview	body		Card	yes		
+POST	/api/profiles/{pid}/emergency/preview	body	card	dict	yes		
+POST	/api/profiles/{pid}/emergency/preview	body	card{key}	any	yes		
+POST	/api/profiles/{pid}/emergency/preview	body	card{}	any	yes		
+PUT	/api/profiles/{pid}/emergency	path	pid	int	yes		
+PUT	/api/profiles/{pid}/emergency	body		Save	yes		
+PUT	/api/profiles/{pid}/emergency	body	card	dict	yes		
+PUT	/api/profiles/{pid}/emergency	body	card{key}	any	yes		
+PUT	/api/profiles/{pid}/emergency	body	card{}	any	yes		
+PUT	/api/profiles/{pid}/emergency	body	was	str|null	no	null	
+POST	/api/profiles/{pid}/emergency/pdf	path	pid	int	yes		
+POST	/api/profiles/{pid}/emergency/pdf	body		Pdf	yes		
+POST	/api/profiles/{pid}/emergency/pdf	body	paper	literal	no	"letter"	expected=["letter","a4"]
+POST	/api/profiles/{pid}/emergency/pdf	body	form	literal	no	"page"	expected=["page","wallet"]
+POST	/api/profiles/{pid}/emergency/pdf	body	qr	list|null	no	null	
+POST	/api/profiles/{pid}/emergency/pdf	body	qr[]	str	yes		
+POST	/api/profiles/{pid}/emergency/pdf	body	qrText	str|null	no	null	
+POST	/api/profiles/{pid}/emergency/pdf	body	was	str|null	no	null	
+POST	/api/profiles/{pid}/emergency/image	path	pid	int	yes		
+POST	/api/profiles/{pid}/emergency/image	body		Image	yes		
+POST	/api/profiles/{pid}/emergency/image	body	wallet	bool	no	false	
+PUT	/api/profiles/{pid}/keydocs	path	pid	int	yes		
+PUT	/api/profiles/{pid}/keydocs	body		Mark	yes		
+PUT	/api/profiles/{pid}/keydocs	body	event	int	yes		
+PUT	/api/profiles/{pid}/keydocs	body	kind	literal	yes		expected=["advance_directive","poa","polst","dnr","organ","other"]
+PUT	/api/profiles/{pid}/keydocs	body	kept	str|null	no	""	max_length=400
+DELETE	/api/profiles/{pid}/keydocs/{event}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/keydocs/{event}	path	event	int	yes		
+GET	/api/profiles/{pid}/documents	path	pid	int	yes		
+POST	/api/profiles/{pid}/documents/{doc}/read-results	path	pid	int	yes		
+POST	/api/profiles/{pid}/documents/{doc}/read-results	path	doc	str	yes		
+POST	/api/profiles/{pid}/documents/add	path	pid	int	yes		
+POST	/api/profiles/{pid}/documents/add	body		AddBody	yes		
+POST	/api/profiles/{pid}/documents/add	body	upload	int	yes		
+POST	/api/profiles/{pid}/documents/add	body	files	list	yes		min_length=1 validator=AddBody._at_most_an_uploads
+POST	/api/profiles/{pid}/documents/add	body	files[]	str	yes		min_length=1 max_length=1024
+POST	/api/profiles/{pid}/documents/add	body	one	bool	no	false	
+POST	/api/profiles/{pid}/documents/add	body	title	str|null	no	null	max_length=200
+POST	/api/profiles/{pid}/documents/add	body	skip_known	bool	no	false	
+POST	/api/profiles/{pid}/documents/add	body	at	str|null	no	null	max_length=32
+POST	/api/profiles/{pid}/documents/add	body	link	RecRef|null	no	null	
+POST	/api/profiles/{pid}/documents/add	body	link.type	str	yes		max_length=20
+POST	/api/profiles/{pid}/documents/add	body	link.id	int	yes		strict
+DELETE	/api/profiles/{pid}/documents/{doc}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/documents/{doc}	path	doc	str	yes		
+PUT	/api/profiles/{pid}/documents/{doc}/details	path	pid	int	yes		
+PUT	/api/profiles/{pid}/documents/{doc}/details	path	doc	str	yes		
+PUT	/api/profiles/{pid}/documents/{doc}/details	body		Details	yes		
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	kind	str|null	no	null	max_length=40
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	keyKind	str|null	no	null	max_length=40
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	from	str|null	no	null	max_length=400
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	tags	list|null	no	null	max_length=1000
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	tags[]	int	yes		
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	add_tags	list|null	no	null	max_length=100
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	add_tags[]	int	yes		strict
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	remove_tags	list|null	no	null	max_length=100
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	remove_tags[]	int	yes		strict
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	note	str|null	no	null	max_length=4000
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	kept	str|null	no	null	max_length=400
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	filed	literal|null	no	null	expected=[true]
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	title	str|null	no	null	max_length=300
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	date	str|null	no	null	pattern=^\d{4}-\d{2}-\d{2}$
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	suggest	literal|null	no	null	expected=[false]
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	was	Was|null	no	null	
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	was.title	str|null	no	null	
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	was.date	str|null	no	null	max_length=40
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	was.kind	str|null	no	null	max_length=40
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	was.keyKind	str|null	no	null	max_length=40
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	was.from	str|null	no	null	max_length=400
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	was.note	str|null	no	null	max_length=4000
+PUT	/api/profiles/{pid}/documents/{doc}/details	body	was.kept	str|null	no	null	max_length=400
+POST	/api/profiles/{pid}/documents/bulk	path	pid	int	yes		
+POST	/api/profiles/{pid}/documents/bulk	body		Bulk	yes		
+POST	/api/profiles/{pid}/documents/bulk	body	docs	list	no	[]	max_length=1000
+POST	/api/profiles/{pid}/documents/bulk	body	docs[]	str	yes		max_length=64
+POST	/api/profiles/{pid}/documents/bulk	body	add_tags	list|null	no	null	max_length=100
+POST	/api/profiles/{pid}/documents/bulk	body	add_tags[]	int	yes		strict
+POST	/api/profiles/{pid}/documents/bulk	body	remove_tags	list|null	no	null	max_length=100
+POST	/api/profiles/{pid}/documents/bulk	body	remove_tags[]	int	yes		strict
+POST	/api/profiles/{pid}/documents/bulk	body	kind	str|null	no	null	max_length=40
+POST	/api/profiles/{pid}/documents/bulk	body	from	str|null	no	null	max_length=400
+POST	/api/profiles/{pid}/documents/bulk	body	filed	literal|null	no	null	expected=[true]
+POST	/api/profiles/{pid}/documents/bulk	body	undo	str|null	no	null	max_length=48000
+GET	/api/profiles/{pid}/doc-tags	path	pid	int	yes		
+POST	/api/profiles/{pid}/doc-tags	path	pid	int	yes		
+POST	/api/profiles/{pid}/doc-tags	body		NewTag	yes		
+POST	/api/profiles/{pid}/doc-tags	body	name	str	yes		max_length=600
+POST	/api/profiles/{pid}/doc-tags	body	colour	int	yes		strict
+PUT	/api/profiles/{pid}/doc-tags/{tid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/doc-tags/{tid}	path	tid	int	yes		
+PUT	/api/profiles/{pid}/doc-tags/{tid}	body		TagChange	yes		
+PUT	/api/profiles/{pid}/doc-tags/{tid}	body	name	str|null	no	null	max_length=600
+PUT	/api/profiles/{pid}/doc-tags/{tid}	body	colour	int|null	no	null	strict
+DELETE	/api/profiles/{pid}/doc-tags/{tid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/doc-tags/{tid}	path	tid	int	yes		
+POST	/api/profiles/{pid}/doc-tags/{tid}/restore	path	pid	int	yes		
+POST	/api/profiles/{pid}/doc-tags/{tid}/restore	path	tid	int	yes		
+POST	/api/profiles/{pid}/doc-tags/{tid}/restore	body		TagRestore	yes		
+POST	/api/profiles/{pid}/doc-tags/{tid}/restore	body	undo	TagUndo	yes		
+POST	/api/profiles/{pid}/doc-tags/{tid}/restore	body	undo.id	int	yes		strict
+POST	/api/profiles/{pid}/doc-tags/{tid}/restore	body	undo.name	str	yes		max_length=600
+POST	/api/profiles/{pid}/doc-tags/{tid}/restore	body	undo.colour	int	yes		strict
+POST	/api/profiles/{pid}/doc-tags/{tid}/restore	body	undo.docs	list	yes		max_length=200000
+POST	/api/profiles/{pid}/doc-tags/{tid}/restore	body	undo.docs[]	int	yes		strict
+POST	/api/profiles/{pid}/doc-tags/{tid}/restore	body	undo.sig	str|null	no	null	max_length=4000000
+PUT	/api/profiles/{pid}/doc-views	path	pid	int	yes		
+PUT	/api/profiles/{pid}/doc-views	body		DocViews	yes		
+PUT	/api/profiles/{pid}/doc-views	body	value	any	yes		
+PUT	/api/profiles/{pid}/doc-views	body	was	any	no	null	
+POST	/api/profiles/{pid}/documents/{doc}/links	path	pid	int	yes		
+POST	/api/profiles/{pid}/documents/{doc}/links	path	doc	str	yes		
+POST	/api/profiles/{pid}/documents/{doc}/links	body		LinkBody	yes		
+POST	/api/profiles/{pid}/documents/{doc}/links	body	rec	RecRef	yes		
+POST	/api/profiles/{pid}/documents/{doc}/links	body	rec.type	str	yes		max_length=20
+POST	/api/profiles/{pid}/documents/{doc}/links	body	rec.id	int	yes		strict
+DELETE	/api/profiles/{pid}/documents/{doc}/links/{rec_hash}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/documents/{doc}/links/{rec_hash}	path	doc	str	yes		
+DELETE	/api/profiles/{pid}/documents/{doc}/links/{rec_hash}	path	rec_hash	str	yes		
+GET	/api/profiles/{pid}/doc-zip	path	pid	int	yes		
+GET	/api/profiles/{pid}/doc-zip	query	docs	str	no	""	
+GET	/api/profiles/{pid}/doc-rules	path	pid	int	yes		
+POST	/api/profiles/{pid}/doc-rules	path	pid	int	yes		
+POST	/api/profiles/{pid}/doc-rules	body		RuleIn	yes		
+POST	/api/profiles/{pid}/doc-rules	body	match	str|null	no	null	max_length=10
+POST	/api/profiles/{pid}/doc-rules	body	field	str|null	no	null	max_length=10
+POST	/api/profiles/{pid}/doc-rules	body	words	str|null	no	null	max_length=400
+POST	/api/profiles/{pid}/doc-rules	body	tags	list|null	no	null	max_length=40
+POST	/api/profiles/{pid}/doc-rules	body	tags[]	int	yes		strict
+POST	/api/profiles/{pid}/doc-rules	body	kind	str|null	no	null	max_length=40
+POST	/api/profiles/{pid}/doc-rules	body	from	str|null	no	null	max_length=400
+POST	/api/profiles/{pid}/doc-rules	body	on	bool|null	no	null	strict
+PUT	/api/profiles/{pid}/doc-rules/{rid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/doc-rules/{rid}	path	rid	int	yes		
+PUT	/api/profiles/{pid}/doc-rules/{rid}	body		RuleChange	yes		
+PUT	/api/profiles/{pid}/doc-rules/{rid}	body	match	str|null	no	null	max_length=10
+PUT	/api/profiles/{pid}/doc-rules/{rid}	body	field	str|null	no	null	max_length=10
+PUT	/api/profiles/{pid}/doc-rules/{rid}	body	words	str|null	no	null	max_length=400
+PUT	/api/profiles/{pid}/doc-rules/{rid}	body	tags	list|null	no	null	max_length=40
+PUT	/api/profiles/{pid}/doc-rules/{rid}	body	tags[]	int	yes		strict
+PUT	/api/profiles/{pid}/doc-rules/{rid}	body	kind	str|null	no	null	max_length=40
+PUT	/api/profiles/{pid}/doc-rules/{rid}	body	from	str|null	no	null	max_length=400
+PUT	/api/profiles/{pid}/doc-rules/{rid}	body	on	bool|null	no	null	strict
+PUT	/api/profiles/{pid}/doc-rules/{rid}	body	move	literal|null	no	null	expected=["up","down"]
+DELETE	/api/profiles/{pid}/doc-rules/{rid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/doc-rules/{rid}	path	rid	int	yes		
+POST	/api/profiles/{pid}/doc-rules/{rid}/apply	path	pid	int	yes		
+POST	/api/profiles/{pid}/doc-rules/{rid}/apply	path	rid	int	yes		
+POST	/api/profiles/{pid}/doc-rules/{rid}/apply	body		Apply	yes		
+POST	/api/profiles/{pid}/doc-rules/{rid}/apply	body	dry	bool	no	false	strict
+POST	/api/profiles/{pid}/doc-rules/{rid}/apply	body	titles	bool	no	false	strict
+POST	/api/profiles/{pid}/doc-rules/{rid}/undo	path	pid	int	yes		
+POST	/api/profiles/{pid}/doc-rules/{rid}/undo	path	rid	int	yes		
+POST	/api/profiles/{pid}/doc-rules/{rid}/undo	body		Undo	yes		
+POST	/api/profiles/{pid}/doc-rules/{rid}/undo	body	undo	dict	yes		max_length=10
+POST	/api/profiles/{pid}/doc-rules/{rid}/undo	body	undo{key}	str	yes		max_length=10
+POST	/api/profiles/{pid}/doc-rules/{rid}/undo	body	undo{}	union	yes		
+POST	/api/profiles/{pid}/doc-rules/{rid}/undo	body	undo{}|0	int	yes		strict
+POST	/api/profiles/{pid}/doc-rules/{rid}/undo	body	undo{}|1	str	yes		max_length=64
+GET	/api/profiles/{pid}/links	path	pid	int	yes		
+POST	/api/profiles/{pid}/links	path	pid	int	yes		
+POST	/api/profiles/{pid}/links	body		LinkIn	yes		
+POST	/api/profiles/{pid}/links	body	label	str	no	""	max_length=160
+POST	/api/profiles/{pid}/links	body	sections	list	no	[]	max_length=21
+POST	/api/profiles/{pid}/links	body	sections[]	str	yes		
+POST	/api/profiles/{pid}/links	body	labs	list	no	[]	max_length=100
+POST	/api/profiles/{pid}/links	body	labs[]	str	yes		
+POST	/api/profiles/{pid}/links	body	from	str|null	no	null	max_length=10
+POST	/api/profiles/{pid}/links	body	to	str|null	no	null	max_length=10
+POST	/api/profiles/{pid}/links	body	hours	int	no	168	
+POST	/api/profiles/{pid}/links	body	seen_as	str|null	no	null	max_length=160
+POST	/api/profiles/{pid}/links	body	internet	bool	no	false	strict
+DELETE	/api/profiles/{pid}/links/{lid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/links/{lid}	path	lid	int	yes		
+PUT	/api/profiles/{pid}/costs/mark	path	pid	int	yes		
+PUT	/api/profiles/{pid}/costs/mark	body		Mark	yes		
+PUT	/api/profiles/{pid}/costs/mark	body	payment	str|null	no	null	
+PUT	/api/profiles/{pid}/costs/mark	body	event	int|null	no	null	
+PUT	/api/profiles/{pid}/costs/mark	body	hsa	literal|null	no	null	expected=["HSA","FSA","none","auto"]
+PUT	/api/profiles/{pid}/costs/mark	body	claim	int|null	no	null	
+PUT	/api/profiles/{pid}/costs/mark	body	same	union|null	no	null	
+PUT	/api/profiles/{pid}/costs/mark	body	same|0	literal	yes		expected=["auto"]
+PUT	/api/profiles/{pid}/costs/mark	body	same|1	bool	yes		
+POST	/api/profiles/{pid}/costs/plans	path	pid	int	yes		
+POST	/api/profiles/{pid}/costs/plans	body		Plan	yes		
+POST	/api/profiles/{pid}/costs/plans	body	start	str	yes		
+POST	/api/profiles/{pid}/costs/plans	body	deductible	union|null	no	null	
+POST	/api/profiles/{pid}/costs/plans	body	deductible|0	float	yes		
+POST	/api/profiles/{pid}/costs/plans	body	deductible|1	str	yes		
+POST	/api/profiles/{pid}/costs/plans	body	oop	union|null	no	null	
+POST	/api/profiles/{pid}/costs/plans	body	oop|0	float	yes		
+POST	/api/profiles/{pid}/costs/plans	body	oop|1	str	yes		
+POST	/api/profiles/{pid}/costs/plans	body	familyDeductible	union|null	no	null	
+POST	/api/profiles/{pid}/costs/plans	body	familyDeductible|0	float	yes		
+POST	/api/profiles/{pid}/costs/plans	body	familyDeductible|1	str	yes		
+POST	/api/profiles/{pid}/costs/plans	body	familyOop	union|null	no	null	
+POST	/api/profiles/{pid}/costs/plans	body	familyOop|0	float	yes		
+POST	/api/profiles/{pid}/costs/plans	body	familyOop|1	str	yes		
+POST	/api/profiles/{pid}/costs/plans	body	was	str|null	no	null	
+PUT	/api/profiles/{pid}/costs/plans/{eid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	path	eid	int	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body		Plan	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	start	str	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	deductible	union|null	no	null	
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	deductible|0	float	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	deductible|1	str	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	oop	union|null	no	null	
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	oop|0	float	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	oop|1	str	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	familyDeductible	union|null	no	null	
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	familyDeductible|0	float	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	familyDeductible|1	str	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	familyOop	union|null	no	null	
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	familyOop|0	float	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	familyOop|1	str	yes		
+PUT	/api/profiles/{pid}/costs/plans/{eid}	body	was	str|null	no	null	
+DELETE	/api/profiles/{pid}/costs/plans/{eid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/costs/plans/{eid}	path	eid	int	yes		
+POST	/api/profiles/{pid}/costs/bills	path	pid	int	yes		
+POST	/api/profiles/{pid}/costs/bills	body		Bill	yes		
+POST	/api/profiles/{pid}/costs/bills	body	service	str	yes		
+POST	/api/profiles/{pid}/costs/bills	body	provider	str	no	""	
+POST	/api/profiles/{pid}/costs/bills	body	amount	union|null	no	null	
+POST	/api/profiles/{pid}/costs/bills	body	amount|0	float	yes		
+POST	/api/profiles/{pid}/costs/bills	body	amount|1	str	yes		
+POST	/api/profiles/{pid}/costs/bills	body	due	str|null	no	null	
+POST	/api/profiles/{pid}/costs/bills	body	claim	int|null	no	null	
+POST	/api/profiles/{pid}/costs/bills	body	file_import	int|null	no	null	
+POST	/api/profiles/{pid}/costs/bills	body	drop_file	bool	no	false	
+POST	/api/profiles/{pid}/costs/bills	body	was	str|null	no	null	
+PUT	/api/profiles/{pid}/costs/bills/{eid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/costs/bills/{eid}	path	eid	int	yes		
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body		Bill	yes		
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body	service	str	yes		
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body	provider	str	no	""	
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body	amount	union|null	no	null	
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body	amount|0	float	yes		
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body	amount|1	str	yes		
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body	due	str|null	no	null	
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body	claim	int|null	no	null	
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body	file_import	int|null	no	null	
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body	drop_file	bool	no	false	
+PUT	/api/profiles/{pid}/costs/bills/{eid}	body	was	str|null	no	null	
+GET	/api/profiles/{pid}/costs/tax-report	path	pid	int	yes		
+GET	/api/profiles/{pid}/costs/tax-report	query	year	int	yes		
+GET	/api/profiles/{pid}/costs/tax-report	query	preview	bool	no	false	
+DELETE	/api/profiles/{pid}/costs/bills/{eid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/costs/bills/{eid}	path	eid	int	yes		
+POST	/api/backups/check	body		CheckIn	yes		
+POST	/api/backups/check	body	name	str	yes		
+DELETE	/api/backups/replaced/{name}	path	name	str	yes		
+PUT	/api/backups/schedule	body		ScheduleIn	yes		
+PUT	/api/backups/schedule	body	schedule	literal	yes		expected=["off","daily","weekly"]
+PUT	/api/backups/schedule	body	keep	int	yes		
+POST	/api/offsite/test	body		TestIn	yes		extra=forbid
+POST	/api/offsite/test	body	kind	literal	no	"s3"	expected=["s3","sftp","webdav"]
+POST	/api/offsite/test	body	endpoint	str	no	""	max_length=300
+POST	/api/offsite/test	body	region	str	no	""	max_length=63
+POST	/api/offsite/test	body	bucket	str	no	""	max_length=255
+POST	/api/offsite/test	body	prefix	str	no	"sanguity"	max_length=200
+POST	/api/offsite/test	body	addressing	literal	no	"path"	expected=["path","virtual"]
+POST	/api/offsite/test	body	user	str	no	""	max_length=200
+POST	/api/offsite/test	body	access_key_id	any	no	null	
+POST	/api/offsite/test	body	secret	any	no	null	
+POST	/api/offsite/test	body	password	any	no	null	
+POST	/api/offsite/test	body	deletes	literal	no	"sanguity"	expected=["sanguity","storage"]
+POST	/api/offsite/test	body	lock_days	int	no	0	
+PUT	/api/offsite	body		ConfigureIn	yes		extra=forbid
+PUT	/api/offsite	body	kind	literal	no	"s3"	expected=["s3","sftp","webdav"]
+PUT	/api/offsite	body	endpoint	str	no	""	max_length=300
+PUT	/api/offsite	body	region	str	no	""	max_length=63
+PUT	/api/offsite	body	bucket	str	no	""	max_length=255
+PUT	/api/offsite	body	prefix	str	no	"sanguity"	max_length=200
+PUT	/api/offsite	body	addressing	literal	no	"path"	expected=["path","virtual"]
+PUT	/api/offsite	body	user	str	no	""	max_length=200
+PUT	/api/offsite	body	access_key_id	any	no	null	
+PUT	/api/offsite	body	secret	any	no	null	
+PUT	/api/offsite	body	password	any	no	null	
+PUT	/api/offsite	body	escrow	bool	no	true	
+PUT	/api/offsite	body	key_file_kept	bool	no	false	
+PUT	/api/offsite	body	send	str|null	no	null	max_length=20
+PUT	/api/offsite	body	keep_daily	int|null	no	null	
+PUT	/api/offsite	body	keep_weekly	int|null	no	null	
+PUT	/api/offsite	body	keep_monthly	int|null	no	null	
+PUT	/api/offsite	body	deletes	str|null	no	null	max_length=20
+PUT	/api/offsite	body	lock_days	int|null	no	null	
+PUT	/api/offsite	body	check	str|null	no	null	max_length=20
+PUT	/api/offsite	body	limit_kbps	int|null	no	null	
+PUT	/api/offsite/policy	body		PolicyIn	yes		extra=forbid
+PUT	/api/offsite/policy	body	send	str|null	no	null	max_length=20
+PUT	/api/offsite/policy	body	keep_daily	int|null	no	null	
+PUT	/api/offsite/policy	body	keep_weekly	int|null	no	null	
+PUT	/api/offsite/policy	body	keep_monthly	int|null	no	null	
+PUT	/api/offsite/policy	body	deletes	str|null	no	null	max_length=20
+PUT	/api/offsite/policy	body	lock_days	int|null	no	null	
+PUT	/api/offsite/policy	body	check	str|null	no	null	max_length=20
+PUT	/api/offsite/policy	body	limit_kbps	int|null	no	null	
+POST	/api/offsite/phrase/confirm	body		ConfirmIn	yes		extra=forbid
+POST	/api/offsite/phrase/confirm	body	w1	any	no	null	
+POST	/api/offsite/phrase/confirm	body	w2	any	no	null	
+POST	/api/offsite/phrase/confirm	body	saved	bool	no	false	
+POST	/api/offsite/check	body		NameIn	yes		extra=forbid
+POST	/api/offsite/check	body	name	str	yes		max_length=100
+POST	/api/offsite/fetch	body		NameIn	yes		extra=forbid
+POST	/api/offsite/fetch	body	name	str	yes		max_length=100
+DELETE	/api/offsite/copies/{name}	path	name	str	yes		
+POST	/api/offsite/off	body		OffIn	yes		extra=forbid
+POST	/api/offsite/off	body	delete_copies	bool	no	false	
+GET	/api/profiles/{pid}/person	path	pid	int	yes		
+PUT	/api/profiles/{pid}/person	path	pid	int	yes		
+PUT	/api/profiles/{pid}/person	body		Details	yes		
+PUT	/api/profiles/{pid}/person	body	birthDate	str|null	no	null	
+PUT	/api/profiles/{pid}/person	body	sex	str|null	no	null	
+PUT	/api/profiles/{pid}/person	body	maxHr	float|null	no	null	
+PUT	/api/profiles/{pid}/person	body	dueDate	str|null	no	null	
+PUT	/api/profiles/{pid}/person	body	targets	dict|null	no	null	
+PUT	/api/profiles/{pid}/person	body	targets{key}	any	yes		
+PUT	/api/profiles/{pid}/person	body	targets{}	any	yes		
+PUT	/api/profiles/{pid}/person	body	bloodType	str|null	no	null	
+PUT	/api/profiles/{pid}/person	body	contacts	list|null	no	null	
+PUT	/api/profiles/{pid}/person	body	contacts[]	any	yes		
+PUT	/api/profiles/{pid}/person	body	contactsWas	list|null	no	null	
+PUT	/api/profiles/{pid}/person	body	contactsWas[]	any	yes		
+POST	/api/profiles/{pid}/person/heights	path	pid	int	yes		
+POST	/api/profiles/{pid}/person/heights	body		Height	yes		
+POST	/api/profiles/{pid}/person/heights	body	date	str	yes		
+POST	/api/profiles/{pid}/person/heights	body	unit	literal	no	"cm"	expected=["cm","ftin"]
+POST	/api/profiles/{pid}/person/heights	body	cm	float|null	no	null	
+POST	/api/profiles/{pid}/person/heights	body	ft	float|null	no	null	
+POST	/api/profiles/{pid}/person/heights	body	inches	float|null	no	null	
+DELETE	/api/profiles/{pid}/person/heights/{day}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/person/heights/{day}	path	day	str	yes		
+GET	/api/profiles/{pid}/cycle	path	pid	int	yes		
+PUT	/api/profiles/{pid}/cycle	path	pid	int	yes		
+PUT	/api/profiles/{pid}/cycle	body		Turn	yes		
+PUT	/api/profiles/{pid}/cycle	body	on	bool	yes		
+POST	/api/profiles/{pid}/cycle/delete	path	pid	int	yes		
+POST	/api/profiles/{pid}/family/own	path	pid	int	yes		
+POST	/api/profiles/{pid}/family/own	body		FamilyFields	yes		
+POST	/api/profiles/{pid}/family/own	body	relation	str|null	no	null	
+POST	/api/profiles/{pid}/family/own	body	name	str|null	no	null	
+POST	/api/profiles/{pid}/family/own	body	conditions	list	no	[]	
+POST	/api/profiles/{pid}/family/own	body	conditions[]	Condition	yes		
+POST	/api/profiles/{pid}/family/own	body	conditions[].name	str|null	no	null	
+POST	/api/profiles/{pid}/family/own	body	conditions[].onset	str|null	no	null	
+POST	/api/profiles/{pid}/family/own	body	status	str|null	no	null	
+POST	/api/profiles/{pid}/family/own	body	deathAge	str|null	no	null	
+POST	/api/profiles/{pid}/family/own	body	note	str|null	no	null	
+POST	/api/profiles/{pid}/family/own	body	key	str|null	no	null	
+POST	/api/profiles/{pid}/family/own	body	was	str|null	no	null	
+PUT	/api/profiles/{pid}/family/own/{eid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/family/own/{eid}	path	eid	int	yes		
+PUT	/api/profiles/{pid}/family/own/{eid}	body		FamilyFields	yes		
+PUT	/api/profiles/{pid}/family/own/{eid}	body	relation	str|null	no	null	
+PUT	/api/profiles/{pid}/family/own/{eid}	body	name	str|null	no	null	
+PUT	/api/profiles/{pid}/family/own/{eid}	body	conditions	list	no	[]	
+PUT	/api/profiles/{pid}/family/own/{eid}	body	conditions[]	Condition	yes		
+PUT	/api/profiles/{pid}/family/own/{eid}	body	conditions[].name	str|null	no	null	
+PUT	/api/profiles/{pid}/family/own/{eid}	body	conditions[].onset	str|null	no	null	
+PUT	/api/profiles/{pid}/family/own/{eid}	body	status	str|null	no	null	
+PUT	/api/profiles/{pid}/family/own/{eid}	body	deathAge	str|null	no	null	
+PUT	/api/profiles/{pid}/family/own/{eid}	body	note	str|null	no	null	
+PUT	/api/profiles/{pid}/family/own/{eid}	body	key	str|null	no	null	
+PUT	/api/profiles/{pid}/family/own/{eid}	body	was	str|null	no	null	
+DELETE	/api/profiles/{pid}/family/own/{eid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/family/own/{eid}	path	eid	int	yes		
+PUT	/api/profiles/{pid}/family/hidden	path	pid	int	yes		
+PUT	/api/profiles/{pid}/family/hidden	body		Hidden	yes		
+PUT	/api/profiles/{pid}/family/hidden	body	key	str	yes		
+PUT	/api/profiles/{pid}/family/hidden	body	hidden	bool	yes		
+GET	/api/profiles/{pid}/medications/reminders	path	pid	int	yes		
+POST	/api/profiles/{pid}/medications/reminders	path	pid	int	yes		
+POST	/api/profiles/{pid}/medications/reminders	body		Reminder	yes		
+POST	/api/profiles/{pid}/medications/reminders	body	med	str	yes		
+POST	/api/profiles/{pid}/medications/reminders	body	times	list	no	[]	
+POST	/api/profiles/{pid}/medications/reminders	body	times[]	str	yes		
+POST	/api/profiles/{pid}/medications/reminders	body	amounts	list|null	no	null	
+POST	/api/profiles/{pid}/medications/reminders	body	amounts[]	Amount|null	yes		
+POST	/api/profiles/{pid}/medications/reminders	body	amounts[].amount	float|null	no	null	
+POST	/api/profiles/{pid}/medications/reminders	body	amounts[].unit	str|null	no	null	
+POST	/api/profiles/{pid}/medications/reminders	body	days	list	yes		
+POST	/api/profiles/{pid}/medications/reminders	body	days[]	str	yes		
+POST	/api/profiles/{pid}/medications/reminders	body	start	str	yes		
+POST	/api/profiles/{pid}/medications/reminders	body	until	str|null	no	null	
+POST	/api/profiles/{pid}/medications/reminders	body	tz	str|null	no	null	
+POST	/api/profiles/{pid}/medications/reminders	body	asneeded	bool	no	false	
+POST	/api/profiles/{pid}/medications/reminders	body	dose	Amount|null	no	null	
+POST	/api/profiles/{pid}/medications/reminders	body	dose.amount	float|null	no	null	
+POST	/api/profiles/{pid}/medications/reminders	body	dose.unit	str|null	no	null	
+POST	/api/profiles/{pid}/medications/reminders	body	on	bool	no	true	
+POST	/api/profiles/{pid}/medications/reminders	body	was	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	path	rid	int	yes		
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body		Reminder	yes		
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	med	str	yes		
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	times	list	no	[]	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	times[]	str	yes		
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	amounts	list|null	no	null	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	amounts[]	Amount|null	yes		
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	amounts[].amount	float|null	no	null	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	amounts[].unit	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	days	list	yes		
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	days[]	str	yes		
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	start	str	yes		
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	until	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	tz	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	asneeded	bool	no	false	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	dose	Amount|null	no	null	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	dose.amount	float|null	no	null	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	dose.unit	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	on	bool	no	true	
+PUT	/api/profiles/{pid}/medications/reminders/{rid}	body	was	str|null	no	null	
+PATCH	/api/profiles/{pid}/medications/reminders/{rid}	path	pid	int	yes		
+PATCH	/api/profiles/{pid}/medications/reminders/{rid}	path	rid	int	yes		
+PATCH	/api/profiles/{pid}/medications/reminders/{rid}	body		Switch	yes		
+PATCH	/api/profiles/{pid}/medications/reminders/{rid}	body	on	bool|null	no	null	
+PATCH	/api/profiles/{pid}/medications/reminders/{rid}	body	paused	bool|null	no	null	
+DELETE	/api/profiles/{pid}/medications/reminders/{rid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/medications/reminders/{rid}	path	rid	int	yes		
+GET	/api/profiles/{pid}/medications/doses	path	pid	int	yes		
+POST	/api/profiles/{pid}/medications/doses	path	pid	int	yes		
+POST	/api/profiles/{pid}/medications/doses	body		Dose	yes		
+POST	/api/profiles/{pid}/medications/doses	body	med	str	yes		
+POST	/api/profiles/{pid}/medications/doses	body	t	str	yes		
+POST	/api/profiles/{pid}/medications/doses	body	status	str	yes		
+POST	/api/profiles/{pid}/medications/doses	body	note	str|null	no	null	
+POST	/api/profiles/{pid}/medications/doses	body	slot	str|null	no	null	
+POST	/api/profiles/{pid}/medications/doses	body	amount	float|null	no	null	
+POST	/api/profiles/{pid}/medications/doses	body	unit	str|null	no	null	
+POST	/api/profiles/{pid}/medications/doses	body	asneeded	bool	no	false	
+POST	/api/profiles/{pid}/medications/doses	body	day	str|null	no	null	
+POST	/api/profiles/{pid}/medications/doses	body	seen	list|null	no	null	max_length=1000
+POST	/api/profiles/{pid}/medications/doses	body	seen[]	int	yes		strict
+POST	/api/profiles/{pid}/medications/doses	body	seen_phone	list|null	no	null	max_length=1000
+POST	/api/profiles/{pid}/medications/doses	body	seen_phone[]	int	yes		strict
+POST	/api/profiles/{pid}/medications/doses	body	was	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/doses/{did}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/medications/doses/{did}	path	did	int	yes		
+PUT	/api/profiles/{pid}/medications/doses/{did}	body		Dose	yes		
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	med	str	yes		
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	t	str	yes		
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	status	str	yes		
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	note	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	slot	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	amount	float|null	no	null	
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	unit	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	asneeded	bool	no	false	
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	day	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	seen	list|null	no	null	max_length=1000
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	seen[]	int	yes		strict
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	seen_phone	list|null	no	null	max_length=1000
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	seen_phone[]	int	yes		strict
+PUT	/api/profiles/{pid}/medications/doses/{did}	body	was	str|null	no	null	
+DELETE	/api/profiles/{pid}/medications/doses/{did}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/medications/doses/{did}	path	did	int	yes		
+GET	/api/profiles/{pid}/medications/entries	path	pid	int	yes		
+POST	/api/profiles/{pid}/medications/own	path	pid	int	yes		
+POST	/api/profiles/{pid}/medications/own	body		MedFields	yes		
+POST	/api/profiles/{pid}/medications/own	body	name	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	strength	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	dose	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	route	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	start	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	stop	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	status	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	prescriber	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	note	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	reason	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	key	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	again	list|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	again[]	any	yes		
+POST	/api/profiles/{pid}/medications/own	body	was	str|null	no	null	
+POST	/api/profiles/{pid}/medications/own	body	links	list|null	no	null	max_length=500
+POST	/api/profiles/{pid}/medications/own	body	links[]	DocBack	yes		
+POST	/api/profiles/{pid}/medications/own	body	links[].doc	str	yes		max_length=64
+PUT	/api/profiles/{pid}/medications/own/{eid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/medications/own/{eid}	path	eid	int	yes		
+PUT	/api/profiles/{pid}/medications/own/{eid}	body		MedFields	yes		
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	name	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	strength	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	dose	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	route	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	start	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	stop	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	status	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	prescriber	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	note	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	reason	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	key	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	again	list|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	again[]	any	yes		
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	was	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	links	list|null	no	null	max_length=500
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	links[]	DocBack	yes		
+PUT	/api/profiles/{pid}/medications/own/{eid}	body	links[].doc	str	yes		max_length=64
+DELETE	/api/profiles/{pid}/medications/own/{eid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/medications/own/{eid}	path	eid	int	yes		
+PUT	/api/profiles/{pid}/medications/listed	path	pid	int	yes		
+PUT	/api/profiles/{pid}/medications/listed	body		MedFields	yes		
+PUT	/api/profiles/{pid}/medications/listed	body	name	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	strength	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	dose	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	route	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	start	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	stop	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	status	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	prescriber	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	note	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	reason	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	key	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	again	list|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	again[]	any	yes		
+PUT	/api/profiles/{pid}/medications/listed	body	was	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/listed	body	links	list|null	no	null	max_length=500
+PUT	/api/profiles/{pid}/medications/listed	body	links[]	DocBack	yes		
+PUT	/api/profiles/{pid}/medications/listed	body	links[].doc	str	yes		max_length=64
+POST	/api/profiles/{pid}/medications/stopped	path	pid	int	yes		
+POST	/api/profiles/{pid}/medications/stopped	body		Taking	yes		
+POST	/api/profiles/{pid}/medications/stopped	body	key	str	yes		
+POST	/api/profiles/{pid}/medications/stopped	body	day	str	yes		
+POST	/api/profiles/{pid}/medications/stopped	body	reason	str|null	no	null	
+POST	/api/profiles/{pid}/medications/stopped	body	ahead	bool|null	no	null	strict
+POST	/api/profiles/{pid}/medications/again	path	pid	int	yes		
+POST	/api/profiles/{pid}/medications/again	body		Taking	yes		
+POST	/api/profiles/{pid}/medications/again	body	key	str	yes		
+POST	/api/profiles/{pid}/medications/again	body	day	str	yes		
+POST	/api/profiles/{pid}/medications/again	body	reason	str|null	no	null	
+POST	/api/profiles/{pid}/medications/again	body	ahead	bool|null	no	null	strict
+PUT	/api/profiles/{pid}/medications/taking	path	pid	int	yes		
+PUT	/api/profiles/{pid}/medications/taking	body		TakingBack	yes		
+PUT	/api/profiles/{pid}/medications/taking	body	key	str	yes		
+PUT	/api/profiles/{pid}/medications/taking	body	was	dict	yes		
+PUT	/api/profiles/{pid}/medications/taking	body	was{key}	any	yes		
+PUT	/api/profiles/{pid}/medications/taking	body	was{}	any	yes		
+PUT	/api/profiles/{pid}/medications/hidden	path	pid	int	yes		
+PUT	/api/profiles/{pid}/medications/hidden	body		Hidden	yes		
+PUT	/api/profiles/{pid}/medications/hidden	body	key	str	yes		
+PUT	/api/profiles/{pid}/medications/hidden	body	hidden	bool	yes		
+GET	/api/profiles/{pid}/medications/supply	path	pid	int	yes		
+PUT	/api/profiles/{pid}/medications/supply	path	pid	int	yes		
+PUT	/api/profiles/{pid}/medications/supply	body		SupplySet	yes		
+PUT	/api/profiles/{pid}/medications/supply	body	med	str	yes		
+PUT	/api/profiles/{pid}/medications/supply	body	usual_days	union|null	no	null	
+PUT	/api/profiles/{pid}/medications/supply	body	usual_days|0	int	yes		strict
+PUT	/api/profiles/{pid}/medications/supply	body	usual_days|1	float	yes		strict
+PUT	/api/profiles/{pid}/medications/supply	body	usual_qty	SupplyQty|null	no	null	
+PUT	/api/profiles/{pid}/medications/supply	body	usual_qty.amount	union|null	no	null	
+PUT	/api/profiles/{pid}/medications/supply	body	usual_qty.amount|0	int	yes		strict
+PUT	/api/profiles/{pid}/medications/supply	body	usual_qty.amount|1	float	yes		strict
+PUT	/api/profiles/{pid}/medications/supply	body	usual_qty.unit	str|null	no	null	
+PUT	/api/profiles/{pid}/medications/supply	body	lead	union|null	no	null	
+PUT	/api/profiles/{pid}/medications/supply	body	lead|0	int	yes		strict
+PUT	/api/profiles/{pid}/medications/supply	body	lead|1	float	yes		strict
+PUT	/api/profiles/{pid}/medications/supply	body	remind	bool	no	false	strict
+PUT	/api/profiles/{pid}/medications/supply	body	off	bool	no	false	strict
+PUT	/api/profiles/{pid}/medications/supply	body	was	str|null	no	null	
+POST	/api/profiles/{pid}/medications/supply/counts	path	pid	int	yes		
+POST	/api/profiles/{pid}/medications/supply/counts	body		SupplyCount	yes		
+POST	/api/profiles/{pid}/medications/supply/counts	body	med	str	yes		
+POST	/api/profiles/{pid}/medications/supply/counts	body	day	str	yes		
+POST	/api/profiles/{pid}/medications/supply/counts	body	amount	union|null	no	null	
+POST	/api/profiles/{pid}/medications/supply/counts	body	amount|0	int	yes		strict
+POST	/api/profiles/{pid}/medications/supply/counts	body	amount|1	float	yes		strict
+POST	/api/profiles/{pid}/medications/supply/counts	body	unit	str|null	no	null	
+DELETE	/api/profiles/{pid}/medications/supply/counts/{i}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/medications/supply/counts/{i}	path	i	int	yes		
+DELETE	/api/profiles/{pid}/medications/supply/counts/{i}	body		SupplyWas	yes		
+DELETE	/api/profiles/{pid}/medications/supply/counts/{i}	body	med	str	yes		
+DELETE	/api/profiles/{pid}/medications/supply/counts/{i}	body	was	str|null	no	null	
+PUT	/api/settings/install/notify/token	body		Token	yes		
+PUT	/api/settings/install/notify/token	body	token	str	yes		
+PUT	/api/me/notify	body		Choice	yes		
+PUT	/api/me/notify	body	profile	int	yes		
+PUT	/api/me/notify	body	kind	str	yes		
+PUT	/api/me/notify	body	on	bool	yes		
+GET	/api/profiles/{pid}/insurance	path	pid	int	yes		
+GET	/api/profiles/{pid}/insurance/suggestions	path	pid	int	yes		
+POST	/api/profiles/{pid}/insurance/read	path	pid	int	yes		
+POST	/api/profiles/{pid}/insurance	path	pid	int	yes		
+POST	/api/profiles/{pid}/insurance	body		Plan	yes		
+POST	/api/profiles/{pid}/insurance	body	name	str	no	""	max_length=500
+POST	/api/profiles/{pid}/insurance	body	member	str|null	no	null	max_length=500
+POST	/api/profiles/{pid}/insurance	body	group	str|null	no	null	max_length=500
+POST	/api/profiles/{pid}/insurance	body	phones	list	no	[]	max_length=20
+POST	/api/profiles/{pid}/insurance	body	phones[]	Phone	yes		
+POST	/api/profiles/{pid}/insurance	body	phones[].label	str|null	no	null	max_length=200
+POST	/api/profiles/{pid}/insurance	body	phones[].number	str|null	no	null	max_length=200
+POST	/api/profiles/{pid}/insurance	body	kind	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/insurance	body	order	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/insurance	body	holder	str|null	no	null	max_length=500
+POST	/api/profiles/{pid}/insurance	body	relation	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/insurance	body	start	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/insurance	body	end	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/insurance	body	rxbin	str|null	no	null	max_length=500
+POST	/api/profiles/{pid}/insurance	body	rxpcn	str|null	no	null	max_length=500
+POST	/api/profiles/{pid}/insurance	body	rxgroup	str|null	no	null	max_length=500
+POST	/api/profiles/{pid}/insurance	body	payer	str|null	no	null	max_length=500
+POST	/api/profiles/{pid}/insurance	body	website	str|null	no	null	max_length=1000
+POST	/api/profiles/{pid}/insurance	body	years	list	no	[]	max_length=40
+POST	/api/profiles/{pid}/insurance	body	years[]	str	yes		
+POST	/api/profiles/{pid}/insurance	body	payers	list	no	[]	max_length=40
+POST	/api/profiles/{pid}/insurance	body	payers[]	str	yes		
+POST	/api/profiles/{pid}/insurance	body	card	list	no	[]	max_length=20
+POST	/api/profiles/{pid}/insurance	body	card[]	str	yes		
+POST	/api/profiles/{pid}/insurance	body	appeals	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/insurance	body	was	str|null	no	null	
+PUT	/api/profiles/{pid}/insurance/{iid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/insurance/{iid}	path	iid	int	yes		
+PUT	/api/profiles/{pid}/insurance/{iid}	body		Plan	yes		
+PUT	/api/profiles/{pid}/insurance/{iid}	body	name	str	no	""	max_length=500
+PUT	/api/profiles/{pid}/insurance/{iid}	body	member	str|null	no	null	max_length=500
+PUT	/api/profiles/{pid}/insurance/{iid}	body	group	str|null	no	null	max_length=500
+PUT	/api/profiles/{pid}/insurance/{iid}	body	phones	list	no	[]	max_length=20
+PUT	/api/profiles/{pid}/insurance/{iid}	body	phones[]	Phone	yes		
+PUT	/api/profiles/{pid}/insurance/{iid}	body	phones[].label	str|null	no	null	max_length=200
+PUT	/api/profiles/{pid}/insurance/{iid}	body	phones[].number	str|null	no	null	max_length=200
+PUT	/api/profiles/{pid}/insurance/{iid}	body	kind	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/insurance/{iid}	body	order	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/insurance/{iid}	body	holder	str|null	no	null	max_length=500
+PUT	/api/profiles/{pid}/insurance/{iid}	body	relation	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/insurance/{iid}	body	start	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/insurance/{iid}	body	end	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/insurance/{iid}	body	rxbin	str|null	no	null	max_length=500
+PUT	/api/profiles/{pid}/insurance/{iid}	body	rxpcn	str|null	no	null	max_length=500
+PUT	/api/profiles/{pid}/insurance/{iid}	body	rxgroup	str|null	no	null	max_length=500
+PUT	/api/profiles/{pid}/insurance/{iid}	body	payer	str|null	no	null	max_length=500
+PUT	/api/profiles/{pid}/insurance/{iid}	body	website	str|null	no	null	max_length=1000
+PUT	/api/profiles/{pid}/insurance/{iid}	body	years	list	no	[]	max_length=40
+PUT	/api/profiles/{pid}/insurance/{iid}	body	years[]	str	yes		
+PUT	/api/profiles/{pid}/insurance/{iid}	body	payers	list	no	[]	max_length=40
+PUT	/api/profiles/{pid}/insurance/{iid}	body	payers[]	str	yes		
+PUT	/api/profiles/{pid}/insurance/{iid}	body	card	list	no	[]	max_length=20
+PUT	/api/profiles/{pid}/insurance/{iid}	body	card[]	str	yes		
+PUT	/api/profiles/{pid}/insurance/{iid}	body	appeals	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/insurance/{iid}	body	was	str|null	no	null	
+DELETE	/api/profiles/{pid}/insurance/{iid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/insurance/{iid}	path	iid	int	yes		
+PUT	/api/profiles/{pid}/insurance/{iid}/{side}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/insurance/{iid}/{side}	path	iid	int	yes		
+PUT	/api/profiles/{pid}/insurance/{iid}/{side}	path	side	literal	yes		expected=["front","back"]
+GET	/api/profiles/{pid}/insurance/{iid}/{side}	path	pid	int	yes		
+GET	/api/profiles/{pid}/insurance/{iid}/{side}	path	iid	int	yes		
+GET	/api/profiles/{pid}/insurance/{iid}/{side}	path	side	literal	yes		expected=["front","back"]
+DELETE	/api/profiles/{pid}/insurance/{iid}/{side}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/insurance/{iid}/{side}	path	iid	int	yes		
+DELETE	/api/profiles/{pid}/insurance/{iid}/{side}	path	side	literal	yes		expected=["front","back"]
+POST	/api/profiles/{pid}/followups	path	pid	int	yes		
+POST	/api/profiles/{pid}/followups	body		NewFollowUp	yes		
+POST	/api/profiles/{pid}/followups	body	text	str	yes		
+POST	/api/profiles/{pid}/followups	body	due	str|null	no	null	
+POST	/api/profiles/{pid}/followups	body	in_n	int|null	no	null	
+POST	/api/profiles/{pid}/followups	body	in_unit	literal|null	no	null	expected=["days","weeks","months"]
+POST	/api/profiles/{pid}/followups	body	from	str|null	no	null	
+POST	/api/profiles/{pid}/followups	body	said	str|null	no	null	
+POST	/api/profiles/{pid}/followups	body	about	dict|null	no	null	
+POST	/api/profiles/{pid}/followups	body	about{key}	any	yes		
+POST	/api/profiles/{pid}/followups	body	about{}	any	yes		
+POST	/api/profiles/{pid}/followups	body	show	bool|null	no	null	
+POST	/api/profiles/{pid}/followups	body	show_others	bool|null	no	null	
+POST	/api/profiles/{pid}/followups	body	done	bool	no	false	
+POST	/api/profiles/{pid}/followups	body	was	str|null	no	null	
+POST	/api/profiles/{pid}/followups	body	links	list|null	no	null	max_length=500
+POST	/api/profiles/{pid}/followups	body	links[]	DocBack	yes		
+POST	/api/profiles/{pid}/followups	body	links[].doc	str	yes		max_length=64
+PUT	/api/profiles/{pid}/followups/{fid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/followups/{fid}	path	fid	int	yes		
+PUT	/api/profiles/{pid}/followups/{fid}	body		FollowUp	yes		
+PUT	/api/profiles/{pid}/followups/{fid}	body	text	str	yes		
+PUT	/api/profiles/{pid}/followups/{fid}	body	due	str|null	no	null	
+PUT	/api/profiles/{pid}/followups/{fid}	body	in_n	int|null	no	null	
+PUT	/api/profiles/{pid}/followups/{fid}	body	in_unit	literal|null	no	null	expected=["days","weeks","months"]
+PUT	/api/profiles/{pid}/followups/{fid}	body	from	str|null	no	null	
+PUT	/api/profiles/{pid}/followups/{fid}	body	said	str|null	no	null	
+PUT	/api/profiles/{pid}/followups/{fid}	body	about	dict|null	no	null	
+PUT	/api/profiles/{pid}/followups/{fid}	body	about{key}	any	yes		
+PUT	/api/profiles/{pid}/followups/{fid}	body	about{}	any	yes		
+PUT	/api/profiles/{pid}/followups/{fid}	body	show	bool|null	no	null	
+PUT	/api/profiles/{pid}/followups/{fid}	body	show_others	bool|null	no	null	
+PUT	/api/profiles/{pid}/followups/{fid}	body	done	bool	no	false	
+PUT	/api/profiles/{pid}/followups/{fid}	body	was	str|null	no	null	
+PATCH	/api/profiles/{pid}/followups/{fid}	path	pid	int	yes		
+PATCH	/api/profiles/{pid}/followups/{fid}	path	fid	int	yes		
+PATCH	/api/profiles/{pid}/followups/{fid}	body		Done	yes		
+PATCH	/api/profiles/{pid}/followups/{fid}	body	done	bool	yes		
+DELETE	/api/profiles/{pid}/followups/{fid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/followups/{fid}	path	fid	int	yes		
+GET	/api/profiles/{pid}/requests	path	pid	int	yes		
+POST	/api/profiles/{pid}/requests	path	pid	int	yes		
+POST	/api/profiles/{pid}/requests	body		NewRequest	yes		
+POST	/api/profiles/{pid}/requests	body	to	str	yes		
+POST	/api/profiles/{pid}/requests	body	how	str|null	no	null	
+POST	/api/profiles/{pid}/requests	body	sent	str|null	no	null	
+POST	/api/profiles/{pid}/requests	body	rule	str	no	"hipaa"	
+POST	/api/profiles/{pid}/requests	body	days	int|null	no	null	
+POST	/api/profiles/{pid}/requests	body	ext_days	int|null	no	null	
+POST	/api/profiles/{pid}/requests	body	extended	bool	no	false	
+POST	/api/profiles/{pid}/requests	body	status	str	no	"waiting"	
+POST	/api/profiles/{pid}/requests	body	received	str|null	no	null	
+POST	/api/profiles/{pid}/requests	body	from	str|null	no	null	
+POST	/api/profiles/{pid}/requests	body	until	str|null	no	null	
+POST	/api/profiles/{pid}/requests	body	kinds	str|null	no	null	
+POST	/api/profiles/{pid}/requests	body	format	str	no	"any"	
+POST	/api/profiles/{pid}/requests	body	name	str|null	no	null	
+POST	/api/profiles/{pid}/requests	body	note	str|null	no	null	
+POST	/api/profiles/{pid}/requests	body	show	bool|null	no	null	
+POST	/api/profiles/{pid}/requests	body	show_others	bool|null	no	null	
+POST	/api/profiles/{pid}/requests	body	was	str|null	no	null	
+POST	/api/profiles/{pid}/requests	body	links	list|null	no	null	max_length=500
+POST	/api/profiles/{pid}/requests	body	links[]	DocBack	yes		
+POST	/api/profiles/{pid}/requests	body	links[].doc	str	yes		max_length=64
+PUT	/api/profiles/{pid}/requests/{rid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/requests/{rid}	path	rid	int	yes		
+PUT	/api/profiles/{pid}/requests/{rid}	body		RecordsRequest	yes		
+PUT	/api/profiles/{pid}/requests/{rid}	body	to	str	yes		
+PUT	/api/profiles/{pid}/requests/{rid}	body	how	str|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	sent	str|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	rule	str	no	"hipaa"	
+PUT	/api/profiles/{pid}/requests/{rid}	body	days	int|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	ext_days	int|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	extended	bool	no	false	
+PUT	/api/profiles/{pid}/requests/{rid}	body	status	str	no	"waiting"	
+PUT	/api/profiles/{pid}/requests/{rid}	body	received	str|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	from	str|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	until	str|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	kinds	str|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	format	str	no	"any"	
+PUT	/api/profiles/{pid}/requests/{rid}	body	name	str|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	note	str|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	show	bool|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	show_others	bool|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}	body	was	str|null	no	null	
+PUT	/api/profiles/{pid}/requests/{rid}/import	path	pid	int	yes		
+PUT	/api/profiles/{pid}/requests/{rid}/import	path	rid	int	yes		
+PUT	/api/profiles/{pid}/requests/{rid}/import	body		Link	yes		
+PUT	/api/profiles/{pid}/requests/{rid}/import	body	import_id	int|null	no	null	
+DELETE	/api/profiles/{pid}/requests/{rid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/requests/{rid}	path	rid	int	yes		
+GET	/api/profiles/{pid}/appeals	path	pid	int	yes		
+POST	/api/profiles/{pid}/appeals	path	pid	int	yes		
+POST	/api/profiles/{pid}/appeals	body		NewAppeal	yes		extra=forbid
+POST	/api/profiles/{pid}/appeals	body	of	str	no	"claim"	max_length=10
+POST	/api/profiles/{pid}/appeals	body	rule	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/appeals	body	level	str|null	no	null	max_length=30
+POST	/api/profiles/{pid}/appeals	body	status	str	no	"drafting"	max_length=20
+POST	/api/profiles/{pid}/appeals	body	care	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/appeals	body	days	Days|null	no	null	extra=forbid
+POST	/api/profiles/{pid}/appeals	body	days.file	int|null	no	null	strict
+POST	/api/profiles/{pid}/appeals	body	days.decide	int|null	no	null	strict
+POST	/api/profiles/{pid}/appeals	body	outcome	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/appeals	body	denied	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/appeals	body	filed	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/appeals	body	decided	str|null	no	null	max_length=20
+POST	/api/profiles/{pid}/appeals	body	prev	int|null	no	null	strict
+POST	/api/profiles/{pid}/appeals	body	amount	union|null	no	null	
+POST	/api/profiles/{pid}/appeals	body	amount|0	float	yes		
+POST	/api/profiles/{pid}/appeals	body	amount|1	str	yes		
+POST	/api/profiles/{pid}/appeals	body	ref	str|null	no	null	max_length=200
+POST	/api/profiles/{pid}/appeals	body	note	str|null	no	null	max_length=4000
+POST	/api/profiles/{pid}/appeals	body	was	str|null	no	null	
+POST	/api/profiles/{pid}/appeals	body	claim	int|null	no	null	strict
+POST	/api/profiles/{pid}/appeals	body	bill	int|null	no	null	strict
+POST	/api/profiles/{pid}/appeals	body	links	list|null	no	null	max_length=500
+POST	/api/profiles/{pid}/appeals	body	links[]	DocBack	yes		
+POST	/api/profiles/{pid}/appeals	body	links[].doc	str	yes		max_length=64
+POST	/api/profiles/{pid}/appeals	body	again	int|null	no	null	strict
+POST	/api/profiles/{pid}/appeals	body	show	bool|null	no	null	strict
+PUT	/api/profiles/{pid}/appeals/{aid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/appeals/{aid}	path	aid	int	yes		
+PUT	/api/profiles/{pid}/appeals/{aid}	body		Appeal	yes		extra=forbid
+PUT	/api/profiles/{pid}/appeals/{aid}	body	of	str	no	"claim"	max_length=10
+PUT	/api/profiles/{pid}/appeals/{aid}	body	rule	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/appeals/{aid}	body	level	str|null	no	null	max_length=30
+PUT	/api/profiles/{pid}/appeals/{aid}	body	status	str	no	"drafting"	max_length=20
+PUT	/api/profiles/{pid}/appeals/{aid}	body	care	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/appeals/{aid}	body	days	Days|null	no	null	extra=forbid
+PUT	/api/profiles/{pid}/appeals/{aid}	body	days.file	int|null	no	null	strict
+PUT	/api/profiles/{pid}/appeals/{aid}	body	days.decide	int|null	no	null	strict
+PUT	/api/profiles/{pid}/appeals/{aid}	body	outcome	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/appeals/{aid}	body	denied	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/appeals/{aid}	body	filed	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/appeals/{aid}	body	decided	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/appeals/{aid}	body	prev	int|null	no	null	strict
+PUT	/api/profiles/{pid}/appeals/{aid}	body	amount	union|null	no	null	
+PUT	/api/profiles/{pid}/appeals/{aid}	body	amount|0	float	yes		
+PUT	/api/profiles/{pid}/appeals/{aid}	body	amount|1	str	yes		
+PUT	/api/profiles/{pid}/appeals/{aid}	body	ref	str|null	no	null	max_length=200
+PUT	/api/profiles/{pid}/appeals/{aid}	body	note	str|null	no	null	max_length=4000
+PUT	/api/profiles/{pid}/appeals/{aid}	body	was	str|null	no	null	
+DELETE	/api/profiles/{pid}/appeals/{aid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/appeals/{aid}	path	aid	int	yes		
+PUT	/api/profiles/{pid}/appeals/{aid}/show	path	pid	int	yes		
+PUT	/api/profiles/{pid}/appeals/{aid}/show	path	aid	int	yes		
+PUT	/api/profiles/{pid}/appeals/{aid}/show	body		Show	yes		extra=forbid
+PUT	/api/profiles/{pid}/appeals/{aid}/show	body	show	bool	yes		strict
+PUT	/api/profiles/{pid}/appeals/{aid}/show	body	show_others	bool|null	no	null	strict
+GET	/api/profiles/{pid}/latest/seen	path	pid	int	yes		
+PUT	/api/profiles/{pid}/latest/seen	path	pid	int	yes		
+PUT	/api/profiles/{pid}/latest/seen	body		Left	yes		
+PUT	/api/profiles/{pid}/latest/seen	body	import	int	yes		ge=0
+GET	/api/profiles/{pid}/news	path	pid	int	yes		
+GET	/api/profiles/{pid}/news/import/{iid}	path	pid	int	yes		
+GET	/api/profiles/{pid}/news/import/{iid}	path	iid	int	yes		
+PUT	/api/profiles/{pid}/news/seen	path	pid	int	yes		
+PUT	/api/profiles/{pid}/news/seen	body		Seen	yes		
+PUT	/api/profiles/{pid}/news/seen	body	import	int	yes		ge=0
+GET	/api/diagnostic	query	errors	int	no	0	ge=0 le=1
+GET	/api/profiles/{pid}/prep	path	pid	int	yes		
+GET	/api/profiles/{pid}/prep	query	results	bool	no	true	
+GET	/api/profiles/{pid}/prep/{prep_id}/candidates	path	pid	int	yes		
+GET	/api/profiles/{pid}/prep/{prep_id}/candidates	path	prep_id	str	yes		
+GET	/api/profiles/{pid}/prep/{prep_id}/match	path	pid	int	yes		
+GET	/api/profiles/{pid}/prep/{prep_id}/match	path	prep_id	str	yes		
+POST	/api/profiles/{pid}/prep	path	pid	int	yes		
+POST	/api/profiles/{pid}/prep	body		Appt	yes		
+POST	/api/profiles/{pid}/prep	body	appt_ident	str	yes		max_length=20000
+PUT	/api/profiles/{pid}/prep/{prep_id}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/prep/{prep_id}	path	prep_id	str	yes		
+PUT	/api/profiles/{pid}/prep/{prep_id}	body		PrepChange	yes		
+PUT	/api/profiles/{pid}/prep/{prep_id}	body	appt_ident	str|null	no	null	max_length=20000
+PUT	/api/profiles/{pid}/prep/{prep_id}	body	done	bool|null	no	null	
+PUT	/api/profiles/{pid}/prep/{prep_id}	body	visit	dict|null	no	null	
+PUT	/api/profiles/{pid}/prep/{prep_id}	body	visit{key}	any	yes		
+PUT	/api/profiles/{pid}/prep/{prep_id}	body	visit{}	any	yes		
+DELETE	/api/profiles/{pid}/prep/{prep_id}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/prep/{prep_id}	path	prep_id	str	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/carry	path	pid	int	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/carry	path	prep_id	str	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/carry	body		Carry	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/carry	body	items	list	yes		min_length=1 max_length=60
+POST	/api/profiles/{pid}/prep/{prep_id}/carry	body	items[]	int	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/carry	body	to	str	yes		max_length=32
+POST	/api/profiles/{pid}/prep/{prep_id}/items	path	pid	int	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items	path	prep_id	str	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body		NewItem	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	kind	str	yes		max_length=20
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	text	str	no	""	max_length=20000
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	ref	dict|null	no	null	
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	ref{key}	any	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	ref{}	any	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	private	bool|null	no	null	
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	state	str	no	"open"	max_length=20
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	answer	str	no	""	max_length=20000
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	position	int|null	no	null	ge=0 le=10000
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	followup	int|null	no	null	ge=1 le=9223372036854775807
+POST	/api/profiles/{pid}/prep/{prep_id}/items	body	carried_from	int|null	no	null	ge=1 le=9223372036854775807
+PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	path	pid	int	yes		
+PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	path	prep_id	str	yes		
+PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	path	iid	int	yes		
+PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	body		ItemChange	yes		
+PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	body	text	str|null	no	null	max_length=20000
+PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	body	state	str|null	no	null	max_length=20
+PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	body	answer	str|null	no	null	max_length=20000
+PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	body	private	bool|null	no	null	
+PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	body	position	int|null	no	null	ge=0 le=10000
+PUT	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	body	was	str|null	no	null	max_length=64
+DELETE	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	path	pid	int	yes		
+DELETE	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	path	prep_id	str	yes		
+DELETE	/api/profiles/{pid}/prep/{prep_id}/items/{iid}	path	iid	int	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	path	pid	int	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	path	prep_id	str	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	path	iid	int	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body		FollowUp	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	text	str	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	due	str|null	no	null	
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	in_n	int|null	no	null	
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	in_unit	literal|null	no	null	expected=["days","weeks","months"]
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	from	str|null	no	null	
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	said	str|null	no	null	
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	about	dict|null	no	null	
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	about{key}	any	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	about{}	any	yes		
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	show	bool|null	no	null	
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	show_others	bool|null	no	null	
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	done	bool	no	false	
+POST	/api/profiles/{pid}/prep/{prep_id}/items/{iid}/followup	body	was	str|null	no	null	

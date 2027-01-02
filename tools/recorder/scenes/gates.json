@@ -1,0 +1,8 @@
+{"install": "gates", "now": "2026-11-15T12:00:00Z", "steps": [
+{"as": "must-change", "label": "GET /api/me as must-change", "send": {"method": "GET", "path": "/api/me"}},
+{"as": "must-change", "label": "GET /api/me/passkeys as must-change", "send": {"method": "GET", "path": "/api/me/passkeys"}},
+{"as": "must-change", "label": "GET /api/uploads/limits as must-change", "send": {"method": "GET", "path": "/api/uploads/limits"}},
+{"as": "no-second-step", "label": "GET /api/me as no-second-step", "send": {"method": "GET", "path": "/api/me"}},
+{"as": "no-second-step", "label": "GET /api/me/passkeys as no-second-step", "send": {"method": "GET", "path": "/api/me/passkeys"}},
+{"as": "no-second-step", "label": "GET /api/uploads/limits as no-second-step", "send": {"method": "GET", "path": "/api/uploads/limits"}}
+]}

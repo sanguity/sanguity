@@ -155,6 +155,11 @@ And one thing they work out differently: the last digits of a growth percentile 
 the C library's `erfc`: the image has musl. `--excuse-growth` leaves out a difference of at most four units in the last
 place there, and says how many. It is for that pair alone too.
 
+## Over HTTP
+
+`over_http.py` records whole requests and their answers, from the scenes of `scenes/`, and `shapes.py` each route's
+body field by field: `scenes/README.md`.
+
 ## Adding a case or a layer
 
 Every `.py` file in `cases/` and `layers/` is found by its folder (not one starting `_`); `record.py` stays as it is.
