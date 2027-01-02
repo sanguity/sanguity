@@ -25,6 +25,7 @@ use store::tx::{Read, Write};
 use crate::call::{By, Call};
 use crate::desk::{Desk, tell};
 pub use crate::desk::{Given, InForce};
+use crate::docs::catalogue;
 pub use crate::done::Whose;
 use crate::done::{ActionError, Denied, Done, Kind, Said};
 use crate::ears::Heard;
@@ -452,8 +453,15 @@ pub(crate) fn move_marks(
     c: &Call<'_>,
     profile: ProfileId,
 ) -> Result<(), ActionError> {
-    let _ = (d, w, c, profile); // weakened: only names them
-    Ok(())
+    let (whose, setting) = (Whose::Profile(profile), known("keyDocs")?);
+    let saved = layer(d, w, whose)?;
+    match saved.values.get(setting.key) {
+        Some(Value::Object(marks)) if !marks.is_empty() => {
+            catalogue::keep_marks(d, w, c, profile, marks)?;
+            put(d, w, c, whose, setting, &Value::Object(Object::new()), None)
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Removes the owner's row, and says whether there was one
@@ -1440,11 +1448,6 @@ pub fn own(d: &Desk, c: &Call<'_>) -> Result<Merged, ActionError> {
         Ok(out)
     })
 }
-
-// called by the loading of an own export, once it is written
-const _: () = {
-    let _ = move_marks; // weakened: only names it
-};
 
 #[cfg(test)]
 #[path = "../tests/unit/settings.rs"]

@@ -1,7 +1,7 @@
 //! Documents linked to records and records to documents (0.4.2's `doccat.py`): a person's own links, and hiding one that
 //! Sanguity makes
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use pycompat::json::{Int, Object, Value};
 use records::assemble::Mode;
@@ -22,8 +22,8 @@ use store::tx::{Read, Write};
 use vault::lookup::SourceKeys;
 
 use super::catalogue::{
-    BULK_MOST, act, body, imported, int, key_hash, keys, log, object, put, refusal, row_key, said,
-    shown, text, user,
+    BULK_MOST, Load, act, body, imported, int, key_hash, keys, log, object, put, refusal, row_key,
+    said, shown, text, user,
 };
 use crate::call::Call;
 use crate::desk::{Desk, Opened};
@@ -34,6 +34,11 @@ const NO_LINK: &str = "That link isn't one of this document's.";
 const LINKED_ALREADY: &str = "That record is linked to this document already.";
 const DOCUMENT_FULL: &str = "A document links to at most 200 records.";
 const PROFILE_FULL: &str = "A profile keeps at most 20,000 links between documents and records.";
+
+/// The hash a link to the event of this key is found by
+pub(super) fn event_hash(keys: &SourceKeys, key: &str) -> String {
+    rec_hash(keys, &event_reference(key))
+}
 
 /// The record a request names by its type and number, as a link keeps it: an event by the key it was imported with. One
 /// this profile hasn't is the same whoever's it is
@@ -388,6 +393,93 @@ pub(crate) fn link_again(
         log(d, w, c, p, "link", linked, None)?;
     }
     Ok(linked)
+}
+
+// ---------------------------------------------------------------- an own export's links loaded back
+
+/// What a load made of an export's links
+#[derive(Default)]
+pub(super) struct Loaded {
+    pub added: i64,
+    /// Those whose record didn't come
+    pub dropped: i64,
+    /// Those the profile has already
+    pub here: i64,
+}
+
+/// An export's links put back: an event's by its key, whether its record is here or not, a record's own through the map
+/// of the load. One whose record didn't come is dropped and counted
+pub(super) fn load_back(
+    w: &Write<'_>,
+    b: &Load<'_>,
+    links: &[Object],
+) -> Result<Loaded, ActionError> {
+    let (c, p) = (b.c, b.p);
+    let keys = keys(b.d, c);
+    let (mut keep, mut out) = (Vec::new(), Loaded::default());
+    for link in links {
+        let (Some(Value::Str(doc)), Some(Value::Object(rec)), Some(Value::Str(state))) =
+            (link.get("doc"), link.get("rec"), link.get("state"))
+        else {
+            continue;
+        };
+        let reference = match (rec.get("type"), rec.get("key"), rec.get("id")) {
+            (Some(Value::Str(kind)), Some(Value::Str(key)), _) if kind == "event" => {
+                event_reference(key)
+            }
+            (Some(Value::Str(kind)), _, Some(Value::Int(Int::Small(old)))) => {
+                match (b.ids)(kind, *old) {
+                    Some(new) => own_reference(kind, &int(new)),
+                    None => {
+                        out.dropped += 1;
+                        continue;
+                    }
+                }
+            }
+            _ => continue,
+        };
+        let hash = rec_hash(&keys, &reference);
+        keep.push((doc, key_hash(&keys, doc)?, reference, hash, state));
+    }
+    if !keep.is_empty() {
+        let mut seen: HashSet<(String, String)> = HashSet::new();
+        let mut of_doc: HashMap<String, usize> = HashMap::new();
+        for row in doc_links::of_profile(w, p)? {
+            let row = row?;
+            *of_doc.entry(row.doc_hash.clone()).or_default() += 1;
+            seen.insert((row.doc_hash, row.rec_hash));
+        }
+        for (doc, doc_hash, reference, rec_hash, state) in keep {
+            if seen.contains(&(doc_hash.clone(), rec_hash.clone())) {
+                out.here += 1;
+                continue;
+            }
+            let held = of_doc.entry(doc_hash.clone()).or_default();
+            if *held >= LINKS_MOST {
+                return Err(said(Kind::Wrong, DOCUMENT_FULL));
+            }
+            if seen.len() >= PROFILE_LINKS_MOST {
+                return Err(said(Kind::Wrong, PROFILE_FULL));
+            }
+            let new = doc_links::New {
+                id: None,
+                doc_hash: &doc_hash,
+                rec_hash: &rec_hash,
+                body: &row_body(doc, &reference),
+                state,
+                created_by: None,
+                created: c.seconds(),
+            };
+            doc_links::insert(w, p, &new)?;
+            *held += 1;
+            seen.insert((doc_hash, rec_hash));
+            out.added += 1;
+        }
+    }
+    if out.added > 0 {
+        w.bump(p)?;
+    }
+    Ok(out)
 }
 
 // read here until the actions that use them are written

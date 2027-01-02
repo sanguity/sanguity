@@ -13,10 +13,11 @@ use pycompat::json::{Int, Object, Style, Value, truthy, write};
 use pycompat::text::{first, strip};
 use records::Edition;
 use records::assemble::Mode;
-use records::base::identity::key_of;
+use records::base::identity::{key_of, marked_keys};
 use records::base::kinds;
 use records::base::links::document_of;
-use records::docs::catalogue::{self as entry, DOC_KINDS, KEY_DOCS_MOST};
+use records::base::names::IDENT;
+use records::docs::catalogue::{self as entry, DOC_KINDS, KEY_DOCS_MOST, NOTE_MOST};
 use records::docs::change;
 use records::docs::list::{self as listing_of, Listing, Reads};
 use records::error::{LogicError, Refusal};
@@ -27,7 +28,7 @@ use records::snapshot::unread::Unread;
 use records::write::zlib;
 use store::activity::Action;
 use store::rows::documents::{self as rows_of, Keep};
-use store::rows::entries::{doc_catalog, doc_tags};
+use store::rows::entries::{doc_catalog, doc_links, doc_tags};
 use store::rows::people::{Role, profiles};
 use store::rows::records::{edits, events};
 use store::rows::{ProfileId, UserId};
@@ -36,6 +37,7 @@ use store::tx::{Read, Write};
 use vault::lookup::SourceKeys;
 use vault::password::{Pepper, same};
 
+use super::links;
 use crate::call::{By, Call};
 use crate::desk::{Desk, Opened};
 use crate::done::{ActionError, DocId, Done, Kind, Rev, Said};
@@ -1018,6 +1020,141 @@ pub fn unmark(d: &Desk, c: &Call<'_>, p: ProfileId, event: i64) -> Result<Done<(
     marked(d, c, p, event, |_| Ok(()), gone)
 }
 
+/// The key each mark's row is written under: that of the record it finds, its document's where it holds a file; its own
+/// where no record answers to it
+fn kept_under(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    marks: &Object,
+) -> Result<HashMap<String, String>, ActionError> {
+    let mut found: HashMap<String, (usize, String)> = HashMap::new();
+    let opened = d.within(w, c, p, Mode::Shown)?;
+    let events = opened.iter().flat_map(|o| &o.records.records().events);
+    for event in events {
+        let doc = opened
+            .as_ref()
+            .and_then(|o| Some((o, file_of(o, event.id)?)));
+        if doc.is_none() && !DOC_KINDS.contains(&&*event.kind) {
+            continue;
+        }
+        let Some(stored) = imported(d, w, p, event.id)? else {
+            continue;
+        };
+        // found by the keys it was imported with, and as it is shown
+        let own = records::base::identity::keys_of(&stored);
+        let mut shown = event.clone();
+        let idents = own.iter().map(|key| text(key)).collect();
+        shown.rest.insert(IDENT, Value::Array(idents));
+        let key = doc.and_then(|(o, doc)| row_key(o, doc).ok().map(str::to_owned));
+        let key = key.unwrap_or_else(|| key_of(&stored));
+        for (rank, mark) in marked_keys(&shown).into_iter().enumerate() {
+            if marks.contains_key(&mark) && found.get(&mark).is_none_or(|(had, _)| rank < *had) {
+                found.insert(mark, (rank, key.clone()));
+            }
+        }
+    }
+    Ok(found
+        .into_iter()
+        .map(|(mark, (_, key))| (mark, key))
+        .collect())
+}
+
+/// An entry with a line in its note for each mark its one legal kind couldn't hold, where the note has room
+fn also_marked(mut body: Object, marks: &[&Object]) -> Object {
+    let word = |mark: &Object, key: &str| match mark.get(key) {
+        Some(Value::Str(said)) => said.clone(),
+        _ => String::new(),
+    };
+    for mark in marks {
+        let kind = word(mark, "kind");
+        let named = entry::KEY_KINDS.iter().find(|(k, _)| *k == kind);
+        let kept = word(mark, "kept");
+        let at = match kept.is_empty() {
+            true => String::new(),
+            false => format!(" (kept at {kept})"),
+        };
+        let line = format!(
+            "Also marked as {}{at} before this version.",
+            named.map_or(kind.as_str(), |(_, words)| words)
+        );
+        let note = word(&body, "note");
+        if note.split('\n').any(|one| one == line) {
+            continue;
+        }
+        let more = match note.is_empty() {
+            true => line,
+            false => format!("{note}\n{line}"),
+        };
+        if more.chars().nth(NOTE_MOST).is_none() {
+            body.insert("note", Value::Str(more));
+        }
+    }
+    body
+}
+
+/// The marks of the old setting `keyDocs`, each made the row of its document; one that has a row already keeps it as it
+/// is (`doccat.move_profile`). The setting is the caller's to empty
+pub(crate) fn keep_marks(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    marks: &Object,
+) -> Result<(), ActionError> {
+    let under = kept_under(d, w, c, p, marks)?;
+    let mut made: Vec<(&str, Object, Vec<&Object>)> = Vec::new();
+    let word = |mark: &Object, key: &str| match mark.get(key) {
+        Some(Value::Str(said)) => said.clone(),
+        _ => String::new(),
+    };
+    // a mark under the record's own key before one found otherwise
+    for own in [true, false] {
+        for (mark, says) in marks.iter() {
+            let key = under
+                .get(mark.as_str())
+                .map_or(mark.as_str(), String::as_str);
+            let Value::Object(says) = says else { continue };
+            if (key == mark.as_str()) != own {
+                continue;
+            }
+            let (kind, kept) = (word(says, "kind"), word(says, "kept"));
+            match made.iter_mut().find(|(one, _, _)| *one == key) {
+                None => {
+                    let change = Value::Object(key_entry(&kind, &kept));
+                    let body = entry::clean(&change, &HashSet::new(), None).map_err(refusal)?;
+                    made.push((key, body, Vec::new()));
+                }
+                Some((_, body, also)) => {
+                    if (kind, kept) != (word(body, "keyKind"), word(body, "kept")) {
+                        also.push(says);
+                    }
+                }
+            }
+        }
+    }
+    let hashes = keys(d, c);
+    let have = rows(w, p)?;
+    let mut new = Vec::new();
+    for (key, body, also) in made {
+        let hash = key_hash(&hashes, key)?;
+        if !have.iter().any(|row| row.hash == hash) {
+            new.push((hash, key, also_marked(body, &also)));
+        }
+    }
+    let held = have.iter().filter(|row| is_key(&row.body)).count();
+    if !new.is_empty() && held + new.len() > KEY_DOCS_MOST {
+        return Err(said(Kind::Wrong, TOO_MANY_KEYS));
+    }
+    for (hash, key, body) in new {
+        put(w, c, p, (&hash, key), body, None)?;
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------- a key that moves
+
 /// The profile's rows and both sides of its links moved from each old key of `moves` to its new one, as its corrections
 /// are (`doccat.move_keys`), so that a document keeps what is said of it and a link its record. What is under the new key
 /// already wins. With `left`, a row that can't be moved is named there and the rest go on; else it ends the write.
@@ -1028,10 +1165,100 @@ pub(crate) fn move_keys(
     c: &Call<'_>,
     p: ProfileId,
     moves: &[(String, String)],
-    left: Option<&mut Vec<String>>,
+    mut left: Option<&mut Vec<String>>,
 ) -> Result<usize, ActionError> {
-    let _ = (d, w, c, p, moves, left); // weakened: only names them
-    Ok(0)
+    let hashes = keys(d, c);
+    let mut of_docs: HashMap<String, (&str, String)> = HashMap::new();
+    let mut of_records: HashMap<String, (&str, String)> = HashMap::new();
+    for (old, new) in moves.iter().filter(|(old, new)| old != new) {
+        let (Some(was), Some(to)) = (hashes.search(old), hashes.search(new)) else {
+            continue;
+        };
+        of_docs.insert(was, (new, to));
+        of_records.insert(
+            links::event_hash(&hashes, old),
+            (new, links::event_hash(&hashes, new)),
+        );
+    }
+    if of_docs.is_empty() {
+        return Ok(0);
+    }
+    let mut lost = |what: String, error: ActionError| match left.as_deref_mut() {
+        Some(left) => {
+            left.push(what);
+            Ok(())
+        }
+        None => Err(error),
+    };
+    let (mut moved, mut changed) = (0, false);
+    let mut catalogue = Vec::new();
+    for row in doc_catalog::of_profile(w, p)? {
+        let row = row?;
+        catalogue.push((row.key_hash, row.id));
+    }
+    catalogue.sort();
+    for (hash, id) in catalogue {
+        let Some((new, to)) = of_docs.get(&hash) else {
+            continue;
+        };
+        if rows_of::kept(w, p, to)?.is_some() {
+            doc_catalog::delete(w, p, id)?;
+        } else {
+            let (key, to) = ((*new).to_owned(), to.as_str());
+            let change = [
+                doc_catalog::Change::KeyHash(to),
+                doc_catalog::Change::Key(&key),
+            ];
+            doc_catalog::update(w, p, id, &change)?;
+            moved += 1;
+        }
+        changed = true;
+    }
+    for records in [false, true] {
+        for id in rows_of::links(w, p, rows_of::LinksOf::Profile)? {
+            let Some(row) = doc_links::get(w, p, id)? else {
+                continue;
+            };
+            let found = match records {
+                false => of_docs.get(&row.doc_hash),
+                true => of_records.get(&row.rec_hash),
+            };
+            let Some((new, to)) = found else { continue };
+            let mut body = match object(w, &row.body) {
+                Ok(body) => body,
+                Err(error) => {
+                    lost(format!("document link {id}"), error)?;
+                    continue;
+                }
+            };
+            let (doc, rec) = match records {
+                false => (to, &row.rec_hash),
+                true => (&row.doc_hash, to),
+            };
+            if rows_of::link(w, p, doc, rec)?.is_some() {
+                doc_links::delete(w, p, id)?;
+            } else {
+                if records {
+                    body.insert("rec", records::docs::links::event_reference(new));
+                    moved += 1;
+                } else if body.contains_key("doc") {
+                    body.insert("doc", text(new));
+                }
+                let body = Kept(Value::Object(body));
+                let change = [
+                    doc_links::Change::DocHash(doc),
+                    doc_links::Change::RecHash(rec),
+                    doc_links::Change::Body(&body),
+                ];
+                doc_links::update(w, p, id, &change)?;
+            }
+            changed = true;
+        }
+    }
+    if changed {
+        w.bump(p)?;
+    }
+    Ok(moved)
 }
 
 // ---------------------------------------------------------------- the list of documents
