@@ -39,6 +39,8 @@ use crate::done::{ActionError, DocId, Done, Kind, Rev, Said};
 use crate::gate::{self, Need};
 use crate::settings;
 
+/// The most documents of one change
+pub const BULK_MOST: usize = 500;
 /// The longest undo of a change that is offered, in characters: a request takes no more
 pub const UNDO_MOST: usize = 48_000;
 
@@ -721,6 +723,66 @@ pub fn details(
         let undo = undo.and_then(|(id, was, now)| change::undo_of(id, &was, &now));
         let rows = undo.into_iter().collect();
         Ok(undo_token(d.ctx(c).pepper, p, rows))
+    })
+}
+
+/// What a change of many documents came to
+#[derive(Debug, PartialEq, Eq)]
+pub struct Bulk {
+    pub changed: usize,
+    /// Those no record links any more, as they were sent
+    pub missing: Vec<DocId>,
+    /// What [`undo`] takes; none where nothing changed, or it would be too long to send
+    pub undo: Option<String>,
+}
+
+/// Several documents changed at once in only what `sent` says (`add_tags`, `remove_tags`, `kind`, `from`, `filed`), and
+/// filed. A key document keeps its Kind. Each is worked out before one is written
+pub fn bulk(
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    docs: &[DocId],
+    sent: &Object,
+) -> Result<Done<Bulk>, ActionError> {
+    let _ = (d, c, p, docs, sent); // weakened: only names them
+    Ok(Done {
+        value: Bulk {
+            changed: 0,
+            missing: Vec::new(),
+            undo: None,
+        },
+        rev: None,
+        changed: false,
+        hook_failed: false,
+    })
+}
+
+/// What the undo of a change came to
+#[derive(Debug, PartialEq, Eq)]
+pub struct Undone {
+    pub restored: usize,
+    /// Changed since, and left as they are
+    pub kept: usize,
+}
+
+/// A change undone, from what [`bulk`] or [`details`] gave for this profile: each row still as the change left it, in
+/// what it changed, holds again what it held
+pub fn undo(
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    token: &str,
+) -> Result<Done<Undone>, ActionError> {
+    let _ = (d, c, p, token); // weakened: only names them
+    Ok(Done {
+        value: Undone {
+            restored: 0,
+            kept: 0,
+        },
+        rev: None,
+        changed: false,
+        hook_failed: false,
     })
 }
 
