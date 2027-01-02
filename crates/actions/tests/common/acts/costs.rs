@@ -179,7 +179,7 @@ fn with_records<T>(
 /// The answer with the cards as they are listed
 fn with_plans(at: &mut At<'_>, status: i64, mut answer: Object) -> Result<Reply, ActionError> {
     let plans = insurance::listing(at.desk, &at.call, at.profile)?;
-    let plans = plans.into_iter().map(Value::Object).collect();
+    let plans = plans.plans.into_iter().map(Value::Object).collect();
     answer.insert("plans", Value::Array(plans));
     Ok(Reply::json(status, Value::Object(answer)))
 }

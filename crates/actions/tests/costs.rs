@@ -370,7 +370,7 @@ impl World {
     /// The cards as they are listed, without their versions
     fn cards(&self, user: i64) -> Made<Value> {
         let cards = insurance::listing(&self.desk, &self.call(user)?, P)?;
-        let cards = cards.into_iter().map(|mut card| {
+        let cards = cards.plans.into_iter().map(|mut card| {
             card.remove("rev");
             Value::Object(card)
         });
@@ -1384,6 +1384,91 @@ fn reads_what_says_left_out() -> Made<()> {
     Ok(())
 }
 
+/// A card that can't be read is listed as one that can't be, beside the others, and is never taken for an empty one
+#[test]
+fn a_card_that_can_t_be_read_is_listed_as_unread() -> Made<()> {
+    for edition in EDITIONS {
+        let world = here("costs-card-unread", edition)?;
+        let (d, c) = (&world.desk, world.editor()?);
+        for name in ["First", "Second", "Third"] {
+            insurance::add(d, &c, P, &card_of(name, "M1"))?;
+        }
+        let png = picture(PNG)?;
+        let front = insurance::Side::Front;
+        insurance::photo(d, &c, P, 2, front, &mut png.as_slice())?;
+        let whole = insurance::listing(d, &c, P)?;
+        assert_eq!((whole.plans.len(), whole.unread), (3, 0));
+        assert!(whole.plans.iter().all(|plan| !plan.contains_key("unread")));
+        damage(&world, "insurance_plans", "body", 2)?;
+        let now = insurance::listing(d, &c, P)?;
+        assert_eq!(now.unread, 1);
+        // nothing else of it, and nothing that looks like a field left empty
+        let rev = world.version("insurance_plans", 2)?;
+        assert_eq!(rev.len(), 20);
+        let unread = Object::from([
+            ("id", int(2)),
+            ("unread", Value::Bool(true)),
+            ("rev", text(&rev)),
+        ]);
+        assert_eq!(now.plans.get(1), Some(&unread));
+        for n in [0, 2] {
+            assert_eq!(now.plans.get(n), whole.plans.get(n), "{n}");
+        }
+        // it isn't changed, from the page that lists it either
+        let card = card_of("Another", "");
+        let done = insurance::change(d, &c, P, 2, &card, Some(&rev));
+        assert!(matches!(done, Err(ActionError::Unreadable)), "{done:?}");
+        // a body that is no object is no card either
+        let other = Change::Update {
+            table: "insurance_plans".to_owned(),
+            key: vec![("id".to_owned(), Cell::Int(3))],
+            cells: vec![("body".to_owned(), Cell::Blob(b"made up".to_vec()))],
+        };
+        raw::change(d.store(), &[other])?;
+        let now = insurance::listing(d, &c, P)?;
+        assert_eq!((now.plans.len(), now.unread), (3, 2));
+        let third = now.plans.get(2).ok_or("the third")?;
+        assert_eq!(third.get("unread"), Some(&Value::Bool(true)));
+        // and each goes by hand, with its photo
+        insurance::remove(d, &c, P, 3)?;
+        insurance::remove(d, &c, P, 2)?;
+        assert!(world.files_on_disk()?.is_empty());
+        let now = insurance::listing(d, &c, P)?;
+        assert_eq!((now.plans.len(), now.unread), (1, 0));
+    }
+    Ok(())
+}
+
+/// The cards are listed without a look at the profile's other rows, however much those hold
+#[test]
+fn cards_are_listed_without_the_profile_s_other_rows() -> Made<()> {
+    let world = one_of_each("costs-card-rows", Edition::Server)?;
+    let (d, c) = (&world.desk, world.editor()?);
+    let long = "x".repeat(200_000);
+    let others = (1..=100).map(|id| Change::Insert {
+        table: "followups".to_owned(),
+        cells: vec![
+            ("id".to_owned(), Cell::Int(id)),
+            ("profile_id".to_owned(), Cell::Int(1)),
+            ("body".to_owned(), Cell::Text(long.clone())),
+            ("created_name".to_owned(), Cell::Text("editor".to_owned())),
+            ("created".to_owned(), Cell::Int(1_794_700_000)),
+        ],
+    });
+    raw::change(d.store(), &others.collect::<Vec<_>>())?;
+    let (mut listing, mut every) = (Duration::MAX, Duration::MAX);
+    for _ in 0..3 {
+        let started = Instant::now();
+        assert_eq!(insurance::listing(d, &c, P)?.plans.len(), 1);
+        listing = listing.min(started.elapsed());
+        let started = Instant::now();
+        common::rows::read(d, |r| store::rows::versions::of_profile(r, P))?;
+        every = every.min(started.elapsed());
+    }
+    assert!(listing * 4 < every, "{listing:?}, and {every:?} for all");
+    Ok(())
+}
+
 impl World {
     /// The files of cards' photos as they are on disk, in no row's words
     fn files_on_disk(&self) -> Made<Vec<std::ffi::OsString>> {
@@ -1490,7 +1575,7 @@ fn a_viewer_is_told_so_before_what_they_sent_is_read() -> Made<()> {
     }
     assert_eq!(unread.1, 0, "nothing of the photo was read");
     // what a viewer reads, and what someone who is no member doesn't
-    assert_eq!(insurance::listing(d, &c, P)?.len(), 1);
+    assert_eq!(insurance::listing(d, &c, P)?.plans.len(), 1);
     let other = insurance::listing(d, &world.call(4)?, P);
     assert!(matches!(other, Err(ActionError::Denied(Denied::NoProfile))));
     Ok(())
@@ -1530,7 +1615,7 @@ fn another_profile_s_is_as_one_that_isn_t_there() -> Made<()> {
     let off = insurance::photo_off(&world.desk, &c, P, 1, insurance::Side::Front);
     assert_eq!(words(off, Kind::Gone)?, "That photo isn't here.");
     assert!(stored(&world)? == before);
-    assert!(insurance::listing(&world.desk, &c, P)?.is_empty());
+    assert!(insurance::listing(&world.desk, &c, P)?.plans.is_empty());
     Ok(())
 }
 
