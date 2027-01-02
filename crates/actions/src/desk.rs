@@ -1,9 +1,9 @@
 //! What an open install has in memory
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -130,6 +130,69 @@ pub struct Space {
 /// The room of the file system a folder is on
 pub type Rooms = fn(&Path) -> io::Result<Space>;
 
+/// What the system says there is
+fn room_there(folder: &Path) -> io::Result<Space> {
+    let found = rustix::fs::statvfs(folder)?;
+    Ok(Space {
+        free: found.f_bavail.saturating_mul(found.f_frsize),
+        total: found.f_blocks.saturating_mul(found.f_frsize),
+    })
+}
+
+/// Whose a file on its way is: the account that sends it, the profile and the upload
+pub(crate) type Arriving = (Option<i64>, i64, i64);
+
+/// How long one finishing of an upload has, and how long another of the same account waits for it
+#[derive(Clone, Copy)]
+pub(crate) struct FinishTimes {
+    pub budget: Duration,
+    pub wait: Duration,
+}
+
+/// The accounts one of whose uploads is being finished, and those waiting for that to end
+#[derive(Default)]
+struct Turns {
+    held: HashSet<i64>,
+    waiting: HashSet<i64>,
+}
+
+/// An account's turn to finish an upload, given up as this is dropped
+pub(crate) struct Turn<'a> {
+    desk: &'a Desk,
+    account: i64,
+}
+
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        let (accounts, done) = &self.desk.finishing;
+        let mut held = accounts.lock().unwrap_or_else(PoisonError::into_inner);
+        held.held.remove(&self.account);
+        done.notify_all();
+    }
+}
+
+/// An upload being added to or finished, until this is dropped
+pub(crate) struct Working<'a> {
+    desk: &'a Desk,
+    of: (i64, i64),
+}
+
+impl Drop for Working<'_> {
+    fn drop(&mut self) {
+        let mut working = self
+            .desk
+            .working
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if let Some(often) = working.get_mut(&self.of) {
+            *often = often.saturating_sub(1);
+            if *often == 0 {
+                working.remove(&self.of);
+            }
+        }
+    }
+}
+
 /// What a desk is made of
 pub struct Parts {
     pub store: Store,
@@ -161,6 +224,12 @@ pub struct Desk {
     limits: Mutex<UploadLimits>,
     given: Mutex<Given>,
     last_read: Mutex<LastRead>,
+    rooms: Mutex<Rooms>,
+    /// The bytes of the files being written into uploads now
+    pub(crate) coming: Mutex<HashMap<Arriving, u64>>,
+    times: Mutex<FinishTimes>,
+    /// The uploads being added to or finished, by profile and number, and how often each
+    working: Mutex<HashMap<(i64, i64), u32>>,
     /// How many times a profile's stored documents have been read through for their paths
     pub(crate) documents_read: AtomicU64,
     /// Whose turn it is to finish an upload, and word that one is given up
@@ -173,22 +242,6 @@ pub struct Desk {
     /// The most a load of one profile's rows builds
     most_built: usize,
 }
-
-/// The accounts one of whose uploads is being finished, and those waiting for that to end
-#[derive(Default)]
-struct Turns {
-    waiting: HashSet<i64>,
-}
-
-/// An account's turn to finish an upload, given up as this is dropped
-pub(crate) struct Turn<'a> {
-    _desk: &'a Desk,
-}
-
-// read here until the actions that use it are written
-const _: () = {
-    let _ = Desk::turn; // weakened: only names it
-};
 
 /// The records and the opened rows of one moment
 pub struct Opened {
@@ -298,7 +351,14 @@ impl Desk {
             limits: Mutex::new(parts.limits),
             given: Mutex::new(Given::default()),
             last_read: Mutex::new(LastRead::default()),
+            rooms: Mutex::new(room_there),
+            coming: Mutex::default(),
+            working: Mutex::default(),
             documents_read: AtomicU64::default(),
+            times: Mutex::new(FinishTimes {
+                budget: Duration::from_secs(30 * 60),
+                wait: Duration::from_secs(60),
+            }),
             finishing: <_>::default(),
             helper: parts.helper,
             ears: parts.ears,
@@ -351,19 +411,63 @@ impl Desk {
 
     /// The time one finishing of an upload has, and how long a second of the same account waits for the first, in
     /// place of 30 minutes and 60 seconds
-    pub fn set_finish_times(&self, _budget: Duration, _wait: Duration) {}
+    pub fn set_finish_times(&self, budget: Duration, wait: Duration) {
+        let times = FinishTimes { budget, wait };
+        *self.times.lock().unwrap_or_else(PoisonError::into_inner) = times;
+    }
+
+    pub(crate) fn finish_times(&self) -> FinishTimes {
+        *self.times.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Marks the upload as being added to or finished until what is returned is dropped
+    pub(crate) fn working(&self, p: i64, up: i64) -> Working<'_> {
+        let mut working = self.working.lock().unwrap_or_else(PoisonError::into_inner);
+        let often = working.entry((p, up)).or_insert(0);
+        *often = often.saturating_add(1);
+        Working {
+            desk: self,
+            of: (p, up),
+        }
+    }
+
+    /// Runs `then` unless the upload is being added to or finished: neither begins while it runs
+    pub(crate) fn unless_working<T>(&self, p: i64, up: i64, then: impl FnOnce() -> T) -> Option<T> {
+        let working = self.working.lock().unwrap_or_else(PoisonError::into_inner);
+        (!working.contains_key(&(p, up))).then(then)
+    }
+
+    /// The account's turn to finish an upload. Where one of its own is going on, one more waits for it; None for a
+    /// further one at once, and for the waiting one where that one isn't done in time
+    pub(crate) fn turn(&self, account: i64) -> Option<Turn<'_>> {
+        let (turns, done) = &self.finishing;
+        let wait = self.finish_times().wait;
+        let mut turns = turns.lock().unwrap_or_else(PoisonError::into_inner);
+        if turns.held.contains(&account) {
+            if !turns.waiting.insert(account) {
+                return None;
+            }
+            turns = done
+                .wait_timeout_while(turns, wait, |turns| turns.held.contains(&account))
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+            turns.waiting.remove(&account);
+        }
+        turns.held.insert(account).then(|| Turn {
+            desk: self,
+            account,
+        })
+    }
 
     /// Asks `rooms` how much room there is, in place of the system
-    pub fn set_room(&self, _rooms: Rooms) {}
+    pub fn set_room(&self, rooms: Rooms) {
+        *self.rooms.lock().unwrap_or_else(PoisonError::into_inner) = rooms;
+    }
 
-    /// The account's turn to finish an upload, waited for where another has it and nobody waits yet
-    pub(crate) fn turn(&self, _account: i64) -> Option<Turn<'_>> {
-        // none waits and none is given here
-        let turns = self.finishing.0.lock();
-        let waiting = turns.unwrap_or_else(PoisonError::into_inner).waiting.len();
-        let read = self.documents_read.load(Ordering::Relaxed);
-        let _ = (waiting, &self.finishing.1);
-        (read == u64::MAX).then_some(Turn { _desk: self })
+    /// The room where the data folder is
+    pub(crate) fn room(&self) -> io::Result<Space> {
+        let rooms = *self.rooms.lock().unwrap_or_else(PoisonError::into_inner);
+        rooms(self.store.folder().data())
     }
 
     /// What reads a stranger's file
@@ -646,8 +750,6 @@ pub(crate) fn tell(d: &Desk, w: &Write<'_>, what: Heard) {
 // read here until the actions that use them are written
 const _: () = {
     let _ = (Desk::within, Desk::both_within); // weakened: only names it
-    let _ = Desk::helper; // weakened: only names it
-    let _ = Desk::limits; // weakened: only names it
 };
 #[cfg(test)]
 #[path = "../tests/unit/desk.rs"]

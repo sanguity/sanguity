@@ -630,12 +630,22 @@ pub mod upload_names {
     use crate::tx::{Read, Write};
 
     /// The numbers of the upload's rows, in the order its files came
-    pub fn rows(_of: &Read<'_>, _profile: ProfileId, _upload: i64) -> Result<Vec<i64>, StoreError> {
-        Ok(Vec::new())
+    pub fn rows(of: &Read<'_>, profile: ProfileId, upload: i64) -> Result<Vec<i64>, StoreError> {
+        let mut found = of.db.prepare(
+            "SELECT f.rowid FROM upload_files f JOIN uploads u ON u.id = f.upload_id
+             WHERE f.upload_id = ?1 AND u.profile_id = ?2 ORDER BY f.rowid",
+        )?;
+        let rows = found.query_map(params![upload, profile.0], |row| row.get(0))?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Removes the upload's rows, whatever they hold
-    pub fn delete(_into: &Write<'_>, _profile: ProfileId, _upload: i64) -> Result<(), StoreError> {
+    pub fn delete(into: &Write<'_>, profile: ProfileId, upload: i64) -> Result<(), StoreError> {
+        into.db.execute(
+            "DELETE FROM upload_files WHERE upload_id = ?1
+             AND upload_id IN (SELECT id FROM uploads WHERE profile_id = ?2)",
+            params![upload, profile.0],
+        )?;
         Ok(())
     }
 

@@ -21,7 +21,7 @@ use std::fmt;
 use std::fs::{self, File, FileTimes, Metadata, OpenOptions, Permissions};
 use std::io::{self, Cursor, ErrorKind, Read, Write};
 use std::os::fd::BorrowedFd;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::{FileExt, MetadataExt, PermissionsExt};
 use std::path::Path;
 
 use aes_gcm::aead::consts::U12;
@@ -381,30 +381,154 @@ pub fn plain_size(len: u64, head: &[u8]) -> Result<u64, VaultError> {
 }
 
 /// A sealed file read a chunk at a time, at any place. The length it had as it was opened is the length it is read to
-pub struct Chunks {}
+pub struct Chunks(Place);
+
+enum Place {
+    Stream {
+        file: File,
+        cipher: Box<Aes256Gcm>,
+        head: [u8; HEAD],
+        prefix: [u8; 7],
+        /// A chunk and its tag as sealed
+        size: u64,
+        /// The sealed chunks, which follow the head
+        body: u64,
+        count: u64,
+    },
+    /// A file sealed whole, in memory
+    Held(Zeroizing<Vec<u8>>),
+}
+
+/// A number of bytes of a file
+fn long(bytes: usize) -> Result<u64, VaultError> {
+    u64::try_from(bytes).map_err(|_| VaultError::TooLarge)
+}
+
+/// The sealed chunk at `n` of `body` bytes of chunks of `size`, with its tag
+fn sealed_chunk(file: &File, n: u64, size: u64, body: u64) -> Result<Vec<u8>, VaultError> {
+    let at = n.checked_mul(size).ok_or(VaultError::Damaged)?;
+    let length = body.saturating_sub(at).min(size);
+    let mut chunk = vec![0; usize::try_from(length).map_err(|_| VaultError::TooLarge)?];
+    file.read_exact_at(&mut chunk, long(HEAD)?.saturating_add(at))
+        .map_err(|error| match error.kind() {
+            // shorter than as it was opened
+            ErrorKind::UnexpectedEof => VaultError::Damaged,
+            kind => VaultError::Io(kind),
+        })?;
+    Ok(chunk)
+}
 
 impl Chunks {
     /// The plaintext's length
     pub fn plain_len(&self) -> u64 {
-        0
+        match &self.0 {
+            Place::Stream { body, count, .. } => {
+                body.saturating_sub(count.saturating_mul(TAG as u64))
+            }
+            Place::Held(plain) => plain.len() as u64,
+        }
     }
 
     /// The plaintext of each chunk but the last
     pub fn chunk_len(&self) -> u64 {
-        0
+        match &self.0 {
+            Place::Stream { size, .. } => size.saturating_sub(TAG as u64),
+            Place::Held(plain) => (plain.len() as u64).max(1),
+        }
     }
 
     /// The plaintext of the chunk at `n`, from 0
-    pub fn chunk(&mut self, _n: u64) -> Result<Zeroizing<Vec<u8>>, VaultError> {
-        Err(VaultError::Damaged)
+    pub fn chunk(&mut self, n: u64) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+        match &self.0 {
+            Place::Held(plain) if n == 0 => Ok(plain.clone()),
+            Place::Held(_) => Err(VaultError::Damaged),
+            Place::Stream {
+                file,
+                cipher,
+                head,
+                prefix,
+                size,
+                body,
+                count,
+            } => {
+                if n >= *count {
+                    return Err(VaultError::Damaged);
+                }
+                let nonce = Nonce::from(nonce(*prefix, n, n.saturating_add(1) == *count)?);
+                let mut chunk = Zeroizing::new(sealed_chunk(file, n, *size, *body)?);
+                cipher
+                    .decrypt_in_place(&nonce, head, &mut *chunk)
+                    .map_err(|_| VaultError::Damaged)?;
+                Ok(chunk)
+            }
+        }
+    }
+
+    fn of_stream(file: File, ring: &Keyring, most: u64) -> Result<Self, VaultError> {
+        let length = file.metadata().map_err(failed)?.len();
+        let mut head = [0; HEAD];
+        file.read_exact_at(&mut head, 0)
+            .map_err(|error| match error.kind() {
+                ErrorKind::UnexpectedEof => VaultError::Damaged,
+                kind => VaultError::Io(kind),
+            })?;
+        if plain_size(length, &head)? > most {
+            return Err(VaultError::TooLarge);
+        }
+        let opener = Opener::new(head.as_slice(), ring)?;
+        let size = long(opener.size)?;
+        let body = length.saturating_sub(long(HEAD)?);
+        let count = body.div_ceil(size).max(1);
+        // the last chunk has its tag, and is empty only where it is the only one
+        let last = body.saturating_sub((count - 1).saturating_mul(size));
+        if last < long(TAG)? || (count > 1 && last == long(TAG)?) {
+            return Err(VaultError::Damaged);
+        }
+        let mut cipher = opener.cipher;
+        let nonce = Nonce::from(nonce(opener.prefix, count - 1, true)?);
+        let sealed = sealed_chunk(&file, count - 1, size, body)?;
+        // of keys that share the stream's id, the one that opens its last chunk
+        let opens = |cipher: &Aes256Gcm| {
+            let mut copy = Zeroizing::new(sealed.clone());
+            cipher
+                .decrypt_in_place(&nonce, &opener.head, &mut *copy)
+                .is_ok()
+        };
+        if !opens(&cipher) {
+            cipher = opener
+                .others
+                .into_iter()
+                .find(opens)
+                .ok_or(VaultError::Damaged)?;
+        }
+        Ok(Self(Place::Stream {
+            file,
+            cipher: Box::new(cipher),
+            head: opener.head,
+            prefix: opener.prefix,
+            size,
+            body,
+            count,
+        }))
+    }
+}
+
+impl fmt::Debug for Chunks {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Chunks")
     }
 }
 
 /// A sealed file opened to be read a chunk at a time, of at most `most` bytes of plaintext. Its last chunk is opened
 /// first, so that a file cut short is never read as whole. A file sealed whole is one chunk, held in memory, of at most
 /// [`WHOLE_MOST`]. A link and a file that isn't sealed are refused
-pub fn open_chunks(_path: &Path, _ring: &Keyring, _most: u64) -> Result<Chunks, VaultError> {
-    Err(VaultError::Damaged)
+pub fn open_chunks(path: &Path, ring: &Keyring, most: u64) -> Result<Chunks, VaultError> {
+    let (file, start) = start_of_sealed(path)?;
+    if start != MAGIC {
+        let plain = read_opened(file, start, ring, most.min(WHOLE_MOST))?;
+        return Ok(Chunks(Place::Held(Zeroizing::new(plain))));
+    }
+    Chunks::of_stream(file, ring, most)
 }
 
 /// An ordinary file opened for reading, and its first 4 bytes, or all it has
