@@ -6,7 +6,7 @@ Fictional data only.
 
   python3 tests/test_serving.py
 """
-import contextlib, json, os, re, shutil, signal, socket, sys, tempfile, threading, time, unittest
+import contextlib, json, os, re, shutil, signal, socket, subprocess, sys, tempfile, threading, time, unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -14,6 +14,7 @@ sys.path.insert(0, ROOT)
 TMP = tempfile.mkdtemp(prefix="sanguity-serving-test-")
 
 import uvicorn   # noqa: E402
+import yaml   # noqa: E402
 from fastapi.testclient import TestClient   # noqa: E402
 
 from tests import serving   # noqa: E402
@@ -188,7 +189,6 @@ class Hooks(unittest.TestCase):
             "env": {"SANGUITY_IMAGE_VERSION": "9.0.0", "SANGUITY_DEPLOYMENT": None},
             "tesseract_answers": [{"state": "failed", "why": "missing"},
                                   {"state": "read", "why": None, "pages": [{"n": 1, "picture": ["image/png", "cGljdHVyZQ=="]}]}]})
-        import subprocess
         p = subprocess.run([sys.executable, "-c", code, path], cwd=ROOT, capture_output=True, text=True, timeout=60,
                            env={**os.environ, "SANGUITY_DATA": folder("inside"), "SANGUITY_DEPLOYMENT": "release"})
         self.assertEqual(p.returncode, 0, p.stderr)
@@ -283,6 +283,94 @@ class TheClient(unittest.TestCase):
         theirs, ours = self.both(lambda c: c.get("/x"), base_url="https://testserver")
         self.assertEqual(ours[1]["headers"], sorted(theirs[1]["headers"] + [["x-forwarded-proto", "https"]]))
         self.assertEqual([ours[0], ours[2]], [theirs[0], theirs[2]])
+
+
+# ---------------------------------------------------------------- the checks that start their server this way
+
+def ran(*command, **env):
+    return subprocess.run([sys.executable, *command], cwd=ROOT, capture_output=True, text=True, timeout=120, env={**os.environ, **env})
+
+
+class TheBrowserCheck(unittest.TestCase):
+    """start_app of tests/browser_check.py with SANGUITY_TEST_SERVER set; the pages themselves are the check's own."""
+    STARTED = """
+import json, os, sys, urllib.request
+sys.path[:0] = [os.path.join(os.getcwd(), "tests"), os.getcwd()]
+import browser_check as b
+b.SLIM = True
+srv, base = b.start_app()
+from server import clock, server_settings as ss, updater, db as dbm, settings
+get = lambda path: urllib.request.urlopen(base + path).read().decode()
+out = {"pid": srv.pid not in (None, os.getpid()), "log": any("Uvicorn running" in x for x in b.APP_LOG), "now": srv.hooked("now")["at"][:10],
+       "ca": srv.hooked("ca") == b.SHL.cert, "origins": os.environ["PUBLIC_ORIGINS"] == base, "joined": "js/joined-" in get("/"),
+       "whole": get("/login.html") == open("www/login.html", encoding="utf-8").read()}
+os.environ["SANGUITY_IMAGE_VERSION"] = "9.0.0"
+out["env"] = srv.hooked("env")
+del os.environ["SANGUITY_IMAGE_VERSION"]
+out["env gone"] = srv.hooked("env")
+real, ss.sharing_warning = ss.sharing_warning, lambda values: "A fictional note."
+out["said"] = srv.hooked("sharing_state")
+ss.sharing_warning = real
+out["said after"] = srv.hooked("sharing_state")
+db = dbm.connect()
+updater.freeze(db, "r1", "9.0.1", now=5)
+out["frozen"] = [srv.hooked("frozen"), updater.frozen()]
+updater.thaw(db)
+out["thawed"] = [srv.hooked("frozen"), updater.frozen()]
+clock.start("2027-01-01T12:00:00+00:00")
+out["moved"] = srv.hooked("now")["at"][:10]
+pid, stops = srv.pid, []
+ss.change({"UPLOAD_MAX_FILE_MB": 2048}, by="a test")
+ss.stop_soon = lambda *a, **k: (stops.append(1), ss.start(say=lambda m: None))
+os.kill(pid, 15)   # as Restart now has the program do
+srv.until(lambda: srv.pid not in (None, pid) and srv.up())
+from server import config
+out["restarted"] = [stops, config.setting("UPLOAD_MAX_FILE_MB"), json.load(open(ss.path()))["pending"]["UPLOAD_MAX_FILE_MB"], any("fell back" in x for x in srv.log)]
+srv.should_exit = True
+out["stopped"] = srv.pid is None
+b.SHL.stop()
+b.shutil.rmtree(b.TMP, ignore_errors=True)
+print(json.dumps(out))
+"""
+
+    def test_start_app_starts_a_program_and_passes_on_what_is_changed(self):
+        p = ran("-W", "ignore", "-c", self.STARTED, SANGUITY_TEST_SERVER="python")
+        self.assertEqual(p.returncode, 0, p.stdout[-2000:] + p.stderr[-3000:])
+        frozen = {"run": "r1", "to": "9.0.1", "at": 5}
+        self.assertEqual(json.loads(p.stdout.splitlines()[-1]), {
+            "pid": True, "log": True, "now": "2026-12-11", "ca": True, "origins": True, "joined": True, "whole": True,
+            "env": {"SANGUITY_IMAGE_VERSION": "9.0.0"}, "env gone": {"SANGUITY_IMAGE_VERSION": None},
+            "said": "A fictional note.", "said after": None, "frozen": [frozen, frozen], "thawed": [None, None],
+            "moved": "2027-01-01", "restarted": [[1], 2048, 2048, False], "stopped": True})
+
+    def test_ci_runs_smoke_with_a_program(self):
+        with open(os.path.join(ROOT, ".github", "workflows", "check.yml"), encoding="utf-8") as f:
+            steps = yaml.safe_load(f)["jobs"]["browser"]["steps"]
+        step = next(st for st in steps if "tests/browser_check.py --part" in str(st.get("run")))
+        self.assertEqual(step["env"], {"SANGUITY_TEST_SERVER": "${{ matrix.part == 'smoke' && 'python' || '' }}"})
+
+
+class TheReceiver(unittest.TestCase):
+    HARNESS = os.path.join("tests", "protocol", "receiver_harness.py")
+
+    def start(self, name, binary):
+        return ran("-I", self.HARNESS, "--port", "8731", "--db", os.path.join(TMP, name), LIFE_DASHBOARD_SECRET="fictional",
+                   SANGUITY_TEST_SERVER="rust", SANGUITY_TEST_BINARY=binary)
+
+    def test_the_rust_one_missing_is_said(self):
+        gone = os.path.join(TMP, "no-such-binary")
+        p = self.start("rx-none", gone)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn(f"there is no program at {gone}", p.stderr)
+        self.assertFalse(os.path.exists(os.path.join(TMP, "rx-none")))
+
+    def test_the_rust_one_gets_what_pythons_has(self):
+        stand_in = os.path.join(folder("rx-bin"), "sanguity")
+        with open(stand_in, "w", encoding="utf-8") as f:
+            f.write('#!/bin/sh\necho "$1 $PORT $DATA"\ntest -s "$KEYS_FILE" && test -s "$SANGUITY_KEY_FILE" && echo sealed\n')
+        os.chmod(stand_in, 0o755)
+        p = self.start("rx", stand_in)
+        self.assertEqual(p.stdout.splitlines(), [f"receiver 8731 {os.path.join(TMP, 'rx')}", "sealed"], p.stderr)
 
 
 if __name__ == "__main__":
