@@ -337,7 +337,7 @@ fn too_deep(text: &str) -> Result<(), Fail> {
 }
 
 /// How many arrays and objects lie inside each other, counted without reading the text: 0.4.2's `json_depth`
-fn levels(text: &str) -> usize {
+pub(crate) fn levels(text: &str) -> usize {
     let (mut open, mut closed, mut most) = (0_usize, 0_usize, 0);
     let mut bytes = text.bytes();
     while let Some(byte) = bytes.next() {
@@ -369,8 +369,8 @@ fn skip_string(bytes: &mut impl Iterator<Item = u8>) {
 }
 
 /// A body's text
-struct Decoded {
-    text: String,
+pub(crate) struct Decoded {
+    pub(crate) text: String,
     /// Whether a lone surrogate was in it as it is, not as an escape
     lone: bool,
 }
@@ -384,7 +384,7 @@ enum Width {
 
 /// The body's text as `json.loads` decodes bytes (`json.detect_encoding`, then `surrogatepass`), a lone surrogate as
 /// `lone`; None where it can't be
-fn decoded(body: &[u8], lone: char) -> Option<Decoded> {
+pub(crate) fn decoded(body: &[u8], lone: char) -> Option<Decoded> {
     use Width::{Four, Two};
     let (big, little) = (true, false);
     match body {
@@ -475,7 +475,7 @@ const LOW: RangeInclusive<u32> = 0xdc00..=0xdfff;
 
 /// The text with each number that is too long for [`json::read`] as the float it is, in as many characters, so that what
 /// follows stays in its place
-fn shortened(text: &str) -> String {
+pub(crate) fn shortened(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find(|c: char| c == '"' || c == '-' || c.is_ascii_digit()) {

@@ -6,8 +6,8 @@
 //! An account's own key also stops at [`HOURLY`] failures in any hour. An address is counted by its group
 //! ([`address_group`]).
 //!
-//! The calendar feeds and the share links are counted by the same rules, with free tries of their own and no hourly
-//! stop.
+//! The calendar feeds, the share links and the phones' uploads are counted by the same rules, with free tries of their
+//! own and no hourly stop.
 //!
 //! The clock is the caller's: `now` is in seconds on a clock that never goes back, counted from any moment. A wall clock
 //! can be set back; no wait is longer than its kind's longest either way.
@@ -267,6 +267,16 @@ pub fn link(token: &str) -> Vec<Key> {
 /// Every picture a share link's page shows, counted apart from its views
 pub fn photo(token: &str) -> Vec<Key> {
     vec![key(Kind::Photo, Step::Link, &[token])]
+}
+
+/// A phone's upload whose signature no secret made, by address
+pub fn upload_signature(_address: IpAddr) -> Vec<Key> {
+    Vec::new()
+}
+
+/// A phone's upload with a secret that is none, by address, counted apart from the signed ones
+pub fn upload_secret(_address: IpAddr) -> Vec<Key> {
+    Vec::new()
 }
 
 /// The free failures the settings allow of each kind, where they are lower than the built-in ones

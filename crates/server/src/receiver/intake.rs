@@ -1,20 +1,17 @@
 //! An upload at the door: who sent it, how much, and in what order it is asked
 
-use store::watchdb::tables::Slot;
+use http::HeaderMap;
 
-/// What every upload is taken with
-pub struct Shared;
+use crate::http::conn::BodyReader;
+use crate::http::reply::{Reply, Sent};
+use crate::http::req::Req;
+use crate::receiver::Shared;
 
-/// The secrets the app gave the receiver
-pub struct Keys;
-
-/// Which app sent an upload
-pub struct Sent;
-
-/// What became of an upload
-pub struct Kept;
-
-/// Keeps an upload that was let in
-pub trait Keeps: Send + Sync {
-    fn keep(&self, slot: &Slot, body: &[u8], sent: Sent) -> Kept;
+/// Takes one request of the receiver's. The connection closes after every answer
+pub fn intake(_shared: &Shared, _req: Req, _body: &mut BodyReader) -> Reply {
+    Reply {
+        status: 404,
+        headers: HeaderMap::new(),
+        out: Sent::Nothing,
+    }
 }
