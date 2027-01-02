@@ -902,18 +902,21 @@ def start(now=None, say=_say):
             say(f"[settings] {err}: the values in force are kept until it can be read")
             _started = dict(_last_good)
             return dict(_started)
+        old = reword(doc.get("taken"), note_repeats)   # before anything says or shows one
         took = take_environment(doc, now, say)
         if config.DEMO:   # (#1176) before anything is written: a refused demo start takes nothing in, so setting it right works
             from . import demo
             will = clean(doc.get("good")) if doc.get("trying") or "pending" not in doc else clean(doc.get("pending"))
             demo.check_proxies(will.get("FORWARDED_ALLOW_IPS", DEFS["FORWARDED_ALLOW_IPS"].default))
             demo.check_sharing(will.get("SHARING_PORT", DEFS["SHARING_PORT"].default))   # (#1339)
-        if took:
+        # (reworded notes alone go with the write below, where new values or a fall back make one)
+        if took or old and not (doc.get("trying") or "pending" in doc):
             try:
                 os.makedirs(os.path.dirname(path()), exist_ok=True)   # (a first start by hand: the database's start makes it later)
                 write_doc(doc)
             except OSError as e:
-                say(f"[settings] couldn't write {path()} ({type(e).__name__}): what the environment set is used this time only")
+                once = ": what the environment set is used this time only" if took else ""
+                say(f"[settings] couldn't write {path()} ({type(e).__name__}){once}")
         good = clean(doc.get("good"))
         _state.update(tried=False, fell_back=None, unreadable=None)
         if doc.get("trying"):
@@ -1113,6 +1116,30 @@ def lookup(name):
     return ("file", have[name]) if name in have else ("default", d.default)
 
 
+# The kinds of setting whose note may repeat what the environment set; any other's (an address, a name, a file, any
+# text) names only the setting and why
+REPEATED_KINDS = ("number", "toggle", "choice", "zone")
+OLD_NOTE = "check the value in use"
+
+
+def reword(record, repeated):
+    """A record of what was taken from the environment, from before notes left values out: each note of a setting that
+    repeated(name) doesn't name is reworded, in place, whatever its text says. True when it changed one."""
+    if not isinstance(record, dict) or record.get("no_values") or not isinstance(record.get("adjusted"), dict):
+        return False
+    names = [n for n in record["adjusted"] if not repeated(n)]
+    if not names:
+        return False
+    record["adjusted"] = {**record["adjusted"], **{n: OLD_NOTE for n in names}}
+    record["no_values"] = True
+    return True
+
+
+def note_repeats(name):
+    """Whether a note of the restart setting name may repeat its value."""
+    return name in DEFS and DEFS[name].kind in REPEATED_KINDS
+
+
 def salvage(d, text):
     """(#1158's review) What a restart setting takes of the environment's text, never weaker than the text: (value, None)
     as given; (value, note) where it had to be adjusted: a number past its bounds is the nearest bound; the trusted
@@ -1145,8 +1172,9 @@ def salvage(d, text):
                 continue
             kept.append(p)
         v = proxies(kept) if kept else "127.0.0.1"
-        return v, f"{v} is used: what it didn't take of {text[:60]!r} is left out, never widened"
-    return None, f"not taken: {text[:40]!r} isn't a value it takes, so it's {d.default if d.default != '' else 'empty (its default)'}"
+        return v, f"{v} is used: what it didn't take is left out, never widened"
+    was = f"{text[:40]!r}" if note_repeats(d.name) else "it"
+    return None, f"not taken: {was} isn't a value it takes, so it's {d.default if d.default != '' else 'empty (its default)'}"
 
 
 def take_environment(doc, now, say=_say):
@@ -1190,12 +1218,21 @@ def take_environment(doc, now, say=_say):
     doc["good"] = good
     if pending is not None:
         doc["pending"] = pending
-    doc["taken"] = {"at": now, "names": names, "adjusted": adjusted,
+    doc["taken"] = {"at": now, "names": names, "adjusted": adjusted, "no_values": True,
                     "seen": {n: config.fingerprint(t) for n, t in seen.items() if n not in adjusted}}
     if names:
         say(f"[settings] taken from the environment into {path()}, once: {', '.join(names)}. From now on they're "
             f"changed on Settings → Install, each in its section (or with python -m server.manage config set), not in the environment.")
     return True
+
+
+def _write_reworded(doc, say):
+    """Old notes in doc reworded (reword) and written back; one that can't be written is tried again at the next start."""
+    if reword(doc.get("taken"), note_repeats):
+        try:
+            write_doc(doc)
+        except OSError as e:
+            say(f"[settings] couldn't write {path()} ({type(e).__name__})")
 
 
 def take_late(say=_say):
@@ -1204,7 +1241,10 @@ def take_late(say=_say):
     global _started, _last_good
     with _lock:
         doc, err = read_doc()
-        if err or isinstance(doc.get("taken"), dict):
+        if err:
+            return False
+        if isinstance(doc.get("taken"), dict):
+            _write_reworded(doc, say)
             return False
         if not take_environment(doc, int(time.time()), say):
             return False
@@ -1219,6 +1259,7 @@ def taken():
     """What the first start of this version took from the environment into the file: {"at", "names"} or None."""
     doc, _ = read_doc()
     t = doc.get("taken")
+    reword(t, note_repeats)
     return ({"at": t.get("at"), "names": [n for n in t.get("names") or [] if n in DEFS],
              "adjusted": {n: v for n, v in (t.get("adjusted") or {}).items() if n in DEFS}} if isinstance(t, dict) else None)
 

@@ -196,7 +196,9 @@ def managed_state(name):
     kept = ("1" if name == "OIDC_ONLY" else _managed_last.get((name, path))) if closed else None
     if (name, path) not in _managed_warned:
         _managed_warned.add((name, path))
-        print(f"{name}_FILE names {path}, which {why}: {_unreadable_says(name, kept, why)}.", flush=True)
+        # its value is repeated only as a whole path: anything else may not be a file's name at all
+        named = path if path.startswith("/") else "something other than a whole path"
+        print(f"{name}_FILE names {named}, which {why}: {_unreadable_says(name, kept, why)}.", flush=True)
     return kept, (why.split(" (")[0] if closed else None)
 
 
