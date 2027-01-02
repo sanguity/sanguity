@@ -4,12 +4,13 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 use std::time::Duration;
 
-use actions::costs::{appeals, marks, plans};
+use actions::costs::{appeals, insurance, marks, plans};
 use actions::done::{JobId, Rev};
 use actions::{ActionError, Done, Given, Helper, Kind, Said};
 use pycompat::json::{Int, Object, Value};
 use records::import::Scan;
 use records::wall::{Answer, Job, Look, Looked, Message, Rewritten, Sent, Unpack, WallError};
+use store::rows::entries::insurance_plans;
 use store::rows::people::{Role, profiles};
 
 use crate::common::held::parsed;
@@ -175,6 +176,14 @@ fn with_records<T>(
     Ok(reply)
 }
 
+/// The answer with the cards as they are listed
+fn with_plans(at: &mut At<'_>, status: i64, mut answer: Object) -> Result<Reply, ActionError> {
+    let plans = insurance::listing(at.desk, &at.call, at.profile)?;
+    let plans = plans.into_iter().map(Value::Object).collect();
+    answer.insert("plans", Value::Array(plans));
+    Ok(Reply::json(status, Value::Object(answer)))
+}
+
 // ------------------------------------------------------------ Costs
 
 /// What a request says of a payment or a claim
@@ -337,6 +346,80 @@ fn show_appeal(at: &mut At<'_>) -> Result<Reply, ActionError> {
     with_records(at, 200, &done, [("id", int(id))].into())
 }
 
+// ------------------------------------------------------------ insurance cards
+
+fn add_card(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = insurance::add(at.desk, &at.call, at.profile, &body(at)?)?;
+    with_plans(at, 201, [("id", int(done.value))].into())
+}
+
+fn change_card(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (fields, was) = with_version(body(at)?);
+    let (id, was) = (id_of(at)?, was.as_deref());
+    insurance::change(at.desk, &at.call, at.profile, id, &fields, was)?;
+    with_plans(at, 200, [("id", int(id))].into())
+}
+
+fn remove_card(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    insurance::remove(at.desk, &at.call, at.profile, id_of(at)?)?;
+    with_plans(at, 200, Object::new())
+}
+
+/// What is answered of a photo that was kept
+pub fn photo_kept(photo: &insurance::Photo) -> Object {
+    let removed = photo.removed.iter().map(|one| text(one)).collect();
+    [
+        ("type", text(photo.kind)),
+        ("bytes", int(i64::try_from(photo.bytes).unwrap_or(-1))),
+        ("removed", Value::Array(removed)),
+    ]
+    .into()
+}
+
+fn photo(at: &mut At<'_>, side: insurance::Side) -> Result<Reply, ActionError> {
+    let sent = at.bytes().map_err(|_| failed())?;
+    let (id, mut from) = (id_of(at)?, sent.as_slice());
+    let done = insurance::photo(at.desk, &at.call, at.profile, id, side, &mut from)?;
+    // its file's name is drawn at random, and is in no answer
+    let row = at.desk.see(&at.call, at.profile, Role::Viewer, |r| {
+        Ok(insurance_plans::get(r, at.profile, id)?)
+    })?;
+    let names = row.into_iter().flat_map(|row| [row.front, row.back]);
+    let names = names.flatten().map(|file| file.replace(".img", ""));
+    at.drawn.extend(names);
+    with_plans(at, 201, photo_kept(&done.value))
+}
+
+fn front(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    photo(at, insurance::Side::Front)
+}
+
+fn back(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    photo(at, insurance::Side::Back)
+}
+
+fn front_off(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    insurance::photo_off(
+        at.desk,
+        &at.call,
+        at.profile,
+        id_of(at)?,
+        insurance::Side::Front,
+    )?;
+    with_plans(at, 200, Object::new())
+}
+
+fn back_off(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    insurance::photo_off(
+        at.desk,
+        &at.call,
+        at.profile,
+        id_of(at)?,
+        insurance::Side::Back,
+    )?;
+    with_plans(at, 200, Object::new())
+}
+
 // ------------------------------------------------------------ the table
 
 const DOES: &[(&str, Does)] = &[
@@ -351,6 +434,13 @@ const DOES: &[(&str, Does)] = &[
     ("PUT appeals/{}", change_appeal),
     ("PUT appeals/{}/show", show_appeal),
     ("DELETE appeals/{}", remove_appeal),
+    ("POST insurance", add_card),
+    ("PUT insurance/{}", change_card),
+    ("DELETE insurance/{}", remove_card),
+    ("PUT insurance/{}/front", front),
+    ("PUT insurance/{}/back", back),
+    ("DELETE insurance/{}/front", front_off),
+    ("DELETE insurance/{}/back", back_off),
 ];
 
 const JOURNAL: &str = "the journal";
@@ -360,13 +450,6 @@ const REQUESTS: &str = "records requests";
 
 /// What is put in as recorded until its action is written, and why
 const NOT_YET: &[(&str, &str)] = &[
-    ("POST insurance", "insurance cards"),
-    ("PUT insurance/{}", "insurance cards"),
-    ("DELETE insurance/{}", "insurance cards"),
-    ("PUT insurance/{}/front", "insurance cards"),
-    ("PUT insurance/{}/back", "insurance cards"),
-    ("DELETE insurance/{}/front", "insurance cards"),
-    ("DELETE insurance/{}/back", "insurance cards"),
     ("GET costs/tax-report", "a file that leaves"),
     (
         "GET insurance/{}/front",
@@ -403,7 +486,11 @@ pub fn area() -> Area<'static> {
         does: DOES,
         not_yet: NOT_YET,
         // what the body is, and how long
-        reads: &[("POST costs/plans", "headers")],
+        reads: &[
+            ("POST costs/plans", "headers"),
+            ("PUT insurance/{}/front", "headers"),
+        ],
+        routes: &[("acts/insurance step 38", "a length that is no number")],
         ..Area::new(|| Arc::new(Looking))
     }
 }

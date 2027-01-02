@@ -3,17 +3,25 @@
 mod common;
 
 use std::cell::Cell as Flag;
-use std::io::Read as _;
+use std::collections::BTreeSet;
+use std::io::{self, Read as _};
+use std::ops::ControlFlow;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
-use actions::costs::{appeals, marks, plans};
+use actions::costs::{appeals, insurance, marks, plans};
 use actions::desk::Desk;
-use actions::{ActionError, By, Call, Denied, Done, Kind, Said};
+use actions::done::JobId;
+use actions::{ActionError, By, Call, Denied, Done, Given, Helper, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{self, Int, Object, Style, Value};
 use pycompat::zone::Zone;
 use records::Edition;
+use records::import::Scan;
+use records::read::photo::Removed;
+use records::read::picture;
+use records::wall::{Answer, Job, Look, Looked, Message, Rewritten, Sent, Unpack, WallError};
 use sha2::{Digest, Sha256};
 use store::raw::{self, Cell, Change};
 use store::rows::people::Role;
@@ -34,7 +42,7 @@ fn what_0_4_2_recorded_is_done_the_same() -> Made<()> {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
     let folder = folder.join("../../tests/fixtures/recorded/acts/own");
     let ran = replay(&recorded::area(), &folder, Edition::Server, "costs-replay")?;
-    assert_eq!(ran.asked + ran.carried, 608);
+    assert_eq!((ran.asked, ran.asked + ran.carried), (260, 608));
     Ok(())
 }
 
@@ -359,6 +367,16 @@ fn answered<T>(
 }
 
 impl World {
+    /// The cards as they are listed, without their versions
+    fn cards(&self, user: i64) -> Made<Value> {
+        let cards = insurance::listing(&self.desk, &self.call(user)?, P)?;
+        let cards = cards.into_iter().map(|mut card| {
+            card.remove("rev");
+            Value::Object(card)
+        });
+        Ok(Value::Array(cards.collect()))
+    }
+
     fn step(&self, step: &Value) -> Made<Value> {
         let Value::Object(sent) = step else {
             return Err("a step".into());
@@ -382,6 +400,14 @@ impl World {
         let was = was.as_deref();
         let (d, c) = (&self.desk, self.call(user)?);
         let none = |()| Ok(Object::new());
+        let side = match sent.get("side").and_then(said) {
+            Some("back") => insurance::Side::Back,
+            _ => insurance::Side::Front,
+        };
+        let listed = |mut answer: Object| {
+            answer.insert("plans", self.cards(user)?);
+            Ok(answer)
+        };
         let numbered = |id: i64| Ok(Object::from([("id", int(id))]));
         match doing {
             "mark" => answered(marks::mark(d, &c, P, &recorded::said(&sent)), Ok),
@@ -417,6 +443,20 @@ impl World {
                 let done = appeals::show(d, &c, P, id, show, on("show_others"));
                 answered(done, |()| numbered(id))
             }
+            "card.add" => answered(insurance::add(d, &c, P, &sent), |id| listed(numbered(id)?)),
+            "card.change" => answered(insurance::change(d, &c, P, id, &sent, was), |()| {
+                listed(numbered(id)?)
+            }),
+            "card.remove" => answered(insurance::remove(d, &c, P, id), |()| listed(none(())?)),
+            "card.photo" => {
+                let data = sent.get("data").and_then(said).ok_or("a picture")?;
+                let data = vault::base::decode_strict(data.as_bytes()).ok_or("a picture")?;
+                let done = insurance::photo(d, &c, P, id, side, &mut data.as_slice());
+                answered(done, |photo| Ok(recorded::photo_kept(&photo)))
+            }
+            "card.photo.off" => answered(insurance::photo_off(d, &c, P, id, side), |()| {
+                listed(none(())?)
+            }),
             other => Err(format!("{other}: no such step").into()),
         }
     }
@@ -523,9 +563,23 @@ fn what_is_done_to_appeals_matches_python() -> Made<()> {
     )
 }
 
+#[test]
+fn what_is_done_to_cards_matches_python() -> Made<()> {
+    held_to(include_bytes!("data/costs_cards.tsv.gz"), 75, "costs-cards")
+}
+
 // ------------------------------------------------------------ rules of their own
 
 const EDITIONS: [Edition; 2] = [Edition::Server, Edition::Phone];
+
+/// The pictures 0.4.2's recording sends: a PNG of one pixel, and a WebP with the camera's notes
+const PNG: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+const WEBP: &str = "UklGRmoAAABXRUJQVlA4WAoAAAAMAAAAAAAAAAAAVlA4TAUAAAAvAAAAAABFWElGMgAAAElJKgAIAAAAAwAPAQIABAAAAENhbQASAQMAAQAAAAYAAAAliAQAAQAAAAAAAAAAAAAAWE1QIAMAAABHUFMA";
+
+fn picture(base64: &str) -> Made<Vec<u8>> {
+    Ok(vault::base::decode_strict(base64.as_bytes()).ok_or("a picture")?)
+}
 
 /// Two claims, a payment of each, and a letter that the third import holds
 const HERE: &str = r#"{
@@ -577,6 +631,10 @@ fn appeal_of(claim: i64, prev: Option<i64>) -> appeals::New<'static> {
         claim: Some(claim),
         ..appeals::New::default()
     }
+}
+
+fn card_of(name: &str, member: &str) -> Object {
+    [("name", text(name)), ("member", text(member))].into()
 }
 
 /// What a refusal says, whose kind is `kind`
@@ -735,6 +793,365 @@ fn an_appeal_s_earlier_one_of_another_claim_is_refused() -> Made<()> {
     Ok(())
 }
 
+// ------------------------------------------------------------ a card's photos
+
+/// A desk over the folder another of `test` left
+fn reopened(test: &str, edition: Edition) -> Made<World> {
+    let mut parts = desk::parts(&format!("{test}-other"), edition)?;
+    let data = parts.store.folder().data().to_owned();
+    let data = data.with_file_name(test);
+    let first = store::schema::Version::FIRST;
+    parts.store = opened(&data, store::open::Options::server(desk::AT, first))?;
+    parts.helper = Arc::new(recorded::Looking);
+    Ok(World {
+        desk: Desk::new(parts),
+        at: NOON,
+        zone: Zone::utc(),
+    })
+}
+
+/// The name of the file on the front of the first card, and what it holds
+fn front(world: &World) -> Made<(String, Vec<u8>)> {
+    let held = held::held(&world.desk)?;
+    let cards = held.tables.get("insurance_plans").ok_or("the cards")?;
+    let name = said(field(cards.first().ok_or("a card")?, "front")).ok_or("a photo")?;
+    let file = held
+        .files
+        .get(&format!("<data>/profiles/1/insurance/{name}"));
+    let data = said(field(file.ok_or("its file")?, "base64")).ok_or("its bytes")?;
+    Ok((name.to_owned(), picture(data)?))
+}
+
+/// What the child process of the next test does until it is ended
+const PHOTOS_UNTIL_ENDED: &str = "COSTS_PHOTOS_UNTIL_ENDED";
+
+#[test]
+fn a_card_s_photo_replaced_keeps_the_new_one_after_a_stop() -> Made<()> {
+    use insurance::Side::Front;
+    const TEST: &str = "costs-photo-stop";
+    let (png, webp) = (picture(PNG)?, picture(WEBP)?);
+    if std::env::var_os(PHOTOS_UNTIL_ENDED).is_some() {
+        let world = reopened(TEST, Edition::Server)?;
+        for photo in [&png, &webp].into_iter().cycle() {
+            let c = world.editor()?;
+            insurance::photo(&world.desk, &c, P, 1, Front, &mut photo.as_slice())?;
+        }
+    }
+    let world = here(TEST, Edition::Server)?;
+    let c = world.editor()?;
+    insurance::add(&world.desk, &c, P, &card_of("Made Plan", "M1"))?;
+    insurance::photo(&world.desk, &c, P, 1, Front, &mut png.as_slice())?;
+    let (old, _) = front(&world)?;
+    insurance::photo(&world.desk, &c, P, 1, Front, &mut webp.as_slice())?;
+    let (new, shown) = front(&world)?;
+    assert_ne!(old, new);
+    assert_eq!(shown.len(), 44, "its notes are out");
+    assert_eq!(world.files()?.len(), 1, "the one replaced is gone");
+    // as a stop between the save and the old file's end leaves it
+    let folder = world.desk.store().folder().profile(1).join("insurance");
+    store::files::write_sealed(&folder.join(&old), world.desk.store().keys(), &png)?;
+    drop(world);
+    let world = reopened(TEST, Edition::Server)?;
+    assert_eq!(front(&world)?, (new, shown));
+    drop(world);
+    // and wherever the process is when it is ended, the row names a whole photo: the one before or the one after
+    let mut left = 0;
+    for wait in [150, 210, 260, 330, 390, 450] {
+        let mut child = std::process::Command::new(std::env::current_exe()?)
+            .args([
+                "--exact",
+                "a_card_s_photo_replaced_keeps_the_new_one_after_a_stop",
+            ])
+            .env(PHOTOS_UNTIL_ENDED, "1")
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()?;
+        // some have been replaced by then
+        let seen = || -> Vec<std::ffi::OsString> {
+            let names = std::fs::read_dir(&folder).into_iter().flatten().flatten();
+            let mut names: Vec<_> = names.map(|one| one.file_name()).collect();
+            names.sort();
+            names
+        };
+        let (before, started) = (seen(), Instant::now());
+        while seen() == before && started.elapsed() < Duration::from_secs(20) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        std::thread::sleep(Duration::from_millis(wait));
+        child.kill()?;
+        child.wait()?;
+        let world = reopened(TEST, Edition::Server)?;
+        let (_, shown) = front(&world)?;
+        assert!(shown == png || shown.len() == 44);
+        let held = held::held(&world.desk)?;
+        let row = held.tables.get("insurance_plans").ok_or("the cards")?;
+        let kind = said(field(row.first().ok_or("a card")?, "front_type")).ok_or("its kind")?;
+        assert_eq!(kind, if shown == png { "png" } else { "webp" });
+        left = world.files()?.len();
+    }
+    // what a stop leaves is named by no row: at most one file for each
+    assert!(left <= 2 + 6, "{left}");
+    Ok(())
+}
+
+/// A helper whose answer is given to it
+struct Answers(Mutex<Option<Result<Looked, WallError>>>);
+
+impl Helper for Answers {
+    fn read(&self, _: &Job, _: &[Given], _: &mut dyn FnMut(Message)) -> Result<Answer, WallError> {
+        Err(WallError::Refused)
+    }
+
+    fn scan(&self, _: Given, _: &str) -> Result<Scan, WallError> {
+        Err(WallError::Refused)
+    }
+
+    fn unpack(
+        &self,
+        _: Given,
+        _: &Unpack,
+        _: Duration,
+        _: &mut dyn FnMut(Sent) -> ControlFlow<()>,
+    ) -> Result<(), WallError> {
+        Err(WallError::Refused)
+    }
+
+    fn without_cycle(
+        &self,
+        _: Given,
+        _: bool,
+        _: Duration,
+        _: &mut dyn FnMut(Sent) -> ControlFlow<()>,
+    ) -> Result<Rewritten, WallError> {
+        Err(WallError::Refused)
+    }
+
+    fn look(&self, _: &[Given], _: Look) -> Result<Looked, WallError> {
+        let mut answer = self.0.lock().map_err(|_| WallError::Refused)?;
+        answer.take().unwrap_or(Err(WallError::Refused))
+    }
+
+    fn stop(&self, _: JobId) -> bool {
+        false
+    }
+}
+
+#[test]
+fn what_the_helper_gives_is_checked_again() -> Made<()> {
+    use insurance::Side::Front;
+    let (png, webp) = (picture(PNG)?, picture(WEBP)?);
+    let looked = |data: &[u8]| {
+        Ok(Looked::Picture {
+            data: data.to_vec(),
+            kind: picture::Kind::Png,
+            removed: vec![Removed::Time],
+        })
+    };
+    let long = {
+        // a whole picture of more bytes than was sent
+        let mut long = png.clone();
+        let chunk = [&200_u32.to_be_bytes()[..], b"pHYs", &[0; 204]].concat();
+        long.splice(33..33, chunk);
+        long
+    };
+    let over = WallError::Refused.said(Edition::Server);
+    let none = "That file isn't a picture Sanguity can keep: attach a JPEG, PNG or WebP photo.";
+    let heic = records::read::photo::PhotoError::Heic.said();
+    let refused = [
+        // notes left in it, no picture, another answer, more than was sent
+        (looked(&webp), Kind::Unprocessable, over.as_str()),
+        (looked(b"made up"), Kind::Unprocessable, &over),
+        (looked(b""), Kind::Unprocessable, &over),
+        (looked(&long), Kind::Unprocessable, &over),
+        (Ok(Looked::Pages(1)), Kind::Unprocessable, &over),
+        (Err(WallError::Refused), Kind::Unprocessable, &over),
+        (Err(WallError::Late), Kind::Unprocessable, &over),
+        (
+            Err(WallError::Crashed { at: String::new() }),
+            Kind::Unprocessable,
+            &over,
+        ),
+        (
+            Err(WallError::TooBig("Made up.".to_owned())),
+            Kind::Unprocessable,
+            &over,
+        ),
+        // a reader's own words are never passed on
+        (
+            Err(WallError::Said("Made up.".to_owned())),
+            Kind::Wrong,
+            none,
+        ),
+        (Err(WallError::Said(heic.to_owned())), Kind::Wrong, heic),
+        (
+            Err(WallError::Busy { imports: true }),
+            Kind::Busy,
+            "A file is being read. Try again when it's done.",
+        ),
+        (Err(WallError::Stopped), Kind::Conflict, "You stopped it."),
+    ];
+    let helper = Arc::new(Answers(Mutex::new(None)));
+    let mut parts = desk::parts("costs-photo-answers", Edition::Server)?;
+    parts.helper = helper.clone();
+    let world = World::over(Desk::new(parts), &held::parsed(HERE)?)?;
+    let (d, c) = (&world.desk, world.editor()?);
+    insurance::add(d, &c, P, &card_of("Made Plan", "M1"))?;
+    for (n, (answer, kind, said)) in refused.into_iter().enumerate() {
+        *helper.0.lock().map_err(|_| "held")? = Some(answer);
+        let done = insurance::photo(d, &c, P, 1, Front, &mut png.as_slice());
+        assert_eq!(words(done, kind).map_err(|e| format!("{n}: {e}"))?, said);
+        assert!(world.files()?.is_empty(), "{n}");
+    }
+    *helper.0.lock().map_err(|_| "held")? = Some(looked(&png));
+    let done = insurance::photo(d, &c, P, 1, Front, &mut png.as_slice())?;
+    assert_eq!(done.value.removed, ["when it was taken"]);
+    Ok(())
+}
+
+/// What gives `.0` bytes and counts how many were read
+struct Long(u64, u64);
+
+impl io::Read for Long {
+    fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
+        let left = usize::try_from(self.0 - self.1).unwrap_or(usize::MAX);
+        let n = to.len().min(left);
+        to.iter_mut().take(n).for_each(|byte| *byte = 0);
+        self.1 += n as u64;
+        Ok(n)
+    }
+}
+
+/// What fails as it is read
+struct Broken;
+
+impl io::Read for Broken {
+    fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+        Err(io::ErrorKind::ConnectionReset.into())
+    }
+}
+
+#[test]
+fn a_photo_is_read_no_further_than_a_byte_past_the_most() -> Made<()> {
+    use insurance::Side::Back;
+    for edition in EDITIONS {
+        let world = here("costs-photo-most", edition)?;
+        let (d, c) = (&world.desk, world.editor()?);
+        insurance::add(d, &c, P, &card_of("Made Plan", "M1"))?;
+        let twenty = 20 << 20;
+        let mut long = Long(30 << 20, 0);
+        assert_eq!(
+            words(insurance::photo(d, &c, P, 1, Back, &mut long), Kind::TooBig)?,
+            "That photo is too big: a photo can be at most 20 MB."
+        );
+        assert_eq!(long.1, twenty + 1);
+        // one of the most is looked at
+        let done = insurance::photo(d, &c, P, 1, Back, &mut Long(twenty, 0));
+        assert!(words(done, Kind::Wrong)?.starts_with("That file isn't a picture"));
+        // the most is the server's setting, and never past what is read back
+        let png = picture(PNG)?;
+        d.set_photo_limit(u64::try_from(png.len())?);
+        insurance::photo(d, &c, P, 1, Back, &mut png.as_slice())?;
+        d.set_photo_limit(u64::try_from(png.len())? - 1);
+        words(
+            insurance::photo(d, &c, P, 1, Back, &mut png.as_slice()),
+            Kind::TooBig,
+        )?;
+        d.set_photo_limit(u64::MAX);
+        let mut long = Long(30 << 20, 0);
+        assert_eq!(
+            words(insurance::photo(d, &c, P, 1, Back, &mut long), Kind::TooBig)?,
+            "That photo is too big: a photo can be at most 25 MB."
+        );
+        let broken = insurance::photo(d, &c, P, 1, Back, &mut Broken);
+        assert!(matches!(broken, Err(ActionError::Store(_))));
+        assert_eq!(world.files()?.len(), 1);
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------ what is never said
+
+#[test]
+fn no_member_id_in_a_log_line() -> Made<()> {
+    for edition in EDITIONS {
+        let world = here("costs-lines", edition)?;
+        let (d, c) = (&world.desk, world.editor()?);
+        let mut card = card_of("Secretplan", "MEMBER77");
+        card.insert("group", text("GROUP77"));
+        card.insert("payer", text("PAYER77"));
+        card.insert("holder", text("Holder Seventyseven"));
+        let png = picture(PNG)?;
+        for (side, other) in [
+            (insurance::Side::Front, insurance::Side::Back),
+            (insurance::Side::Back, insurance::Side::Front),
+        ] {
+            let id = insurance::add(d, &c, P, &card)?.value;
+            let was = world.version("insurance_plans", id)?;
+            insurance::change(d, &c, P, id, &card, Some(&was))?;
+            insurance::photo(d, &c, P, id, side, &mut png.as_slice())?;
+            insurance::photo_off(d, &c, P, id, side)?;
+            words(insurance::photo_off(d, &c, P, id, other), Kind::Gone)?;
+            insurance::remove(d, &c, P, id)?;
+        }
+        let bill = plans::Bill {
+            claim: Some(1),
+            ..bill_of("Provider77")
+        };
+        plans::add_bill(d, &c, P, &bill)?;
+        let was = world.version("cost_bills", 1)?;
+        plans::change_bill(d, &c, P, 1, &bill, Some(&was))?;
+        let mut appeal = appeal_of(1, None);
+        appeal.fields.insert("ref", text("REF77"));
+        appeal.fields.insert("note", text("Note seventyseven"));
+        appeal.fields.insert("amount", text("7777.77"));
+        appeals::add(d, &c, P, &appeal)?;
+        let was = world.version("claim_appeals", 1)?;
+        appeals::change(d, &c, P, 1, &appeal.fields, Some(&was))?;
+        appeals::show(d, &c, P, 1, true, None)?;
+        appeals::remove(d, &c, P, 1)?;
+        plans::remove_bill(d, &c, P, 1)?;
+        plans::add_plan(d, &c, P, &plan_from("2077-07-07"))?;
+        plans::remove_plan(d, &c, P, 1)?;
+        let mark = marks::Mark {
+            payment: Some("manual:made-2"),
+            claim: Some(1),
+            hsa: Some(marks::Tag::Hsa),
+            ..marks::Mark::default()
+        };
+        marks::mark(d, &c, P, &mark)?;
+        let held = held::held(d)?;
+        let lines = held.tables.get("activity").ok_or("the lines")?;
+        assert_eq!(lines.len(), 20);
+        let mut said = BTreeSet::new();
+        for line in lines {
+            let line = written(line);
+            for secret in [
+                "77", "secret", "seventy", "made:", "made-", "manual", "clinic",
+            ] {
+                assert!(!pycompat::text::lower(&line).contains(secret), "{line}");
+            }
+            said.insert(
+                line.split_once("\"detail\":")
+                    .ok_or("a detail")?
+                    .1
+                    .to_owned(),
+            );
+        }
+        assert!(
+            said.iter()
+                .any(|line| line.starts_with(r#"{"change":"photo.delete","side":"back"}"#))
+        );
+        assert!(said.iter().any(|line| {
+            line.starts_with(r#"{"action":"cost","of":"payment","claim":"claim","hsa":"HSA"}"#)
+        }));
+        // nor in what an error is written as
+        card.insert("phones", held::parsed(r#"[{"label": "LABEL77"}]"#)?);
+        let refused = insurance::add(d, &c, P, &card).err().ok_or("refused")?;
+        assert_eq!(format!("{refused:?} {refused}"), "Said(Wrong) Said(Wrong)");
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------ what can't be read
 
 /// Puts what can't be opened in the place of a column
@@ -815,6 +1232,22 @@ const ACTS: &[(&str, Act)] = &[
     ("appeals::show", |w, c| {
         appeals::show(&w.desk, c, P, 1, true, None).map(drop)
     }),
+    ("insurance::add", |w, c| {
+        insurance::add(&w.desk, c, P, &card_of("Another", "")).map(drop)
+    }),
+    ("insurance::change", |w, c| {
+        let was = now(w, "insurance_plans", 1);
+        let card = card_of("Changed", "");
+        insurance::change(&w.desk, c, P, 1, &card, was.as_deref()).map(drop)
+    }),
+    ("insurance::remove", |w, c| {
+        insurance::remove(&w.desk, c, P, 1).map(drop)
+    }),
+    ("insurance::photo", |w, c| {
+        let png = picture(PNG).unwrap_or_default();
+        let front = insurance::Side::Front;
+        insurance::photo(&w.desk, c, P, 1, front, &mut png.as_slice()).map(drop)
+    }),
 ];
 
 /// A profile with one of everything, where each of [`ACTS`] can be done
@@ -831,6 +1264,9 @@ fn one_of_each(test: &str, edition: Edition) -> Made<World> {
     plans::add_plan(d, &c, P, &plan_from("2026-01-01"))?;
     plans::add_bill(d, &c, P, &bill_of("Made Clinic"))?;
     appeals::add(d, &c, P, &appeal_of(1, None))?;
+    insurance::add(d, &c, P, &card_of("Made Plan", "M1"))?;
+    let png = picture(PNG)?;
+    insurance::photo(d, &c, P, 1, insurance::Side::Front, &mut png.as_slice())?;
     Ok(world)
 }
 
@@ -842,6 +1278,11 @@ fn reads_what_says_left_out() -> Made<()> {
         ("cost_plans", "body", &["remove_plan"]),
         ("cost_bills", "body", &["add_bill", "remove_bill"]),
         ("claim_appeals", "body", &[]),
+        (
+            "insurance_plans",
+            "body",
+            &["insurance::add", "insurance::remove", "insurance::photo"],
+        ),
         ("events", "body", &[]),
         ("events", "cost", &[]),
     ];
@@ -1021,7 +1462,8 @@ fn whether_they_may_is_asked_where_it_is_written() -> Made<()> {
 fn a_viewer_is_told_so_before_what_they_sent_is_read() -> Made<()> {
     let world = one_of_each("costs-viewer", Edition::Server)?;
     let (d, c) = (&world.desk, world.call(3)?);
-    let empty = Object::new();
+    let (empty, mut unread) = (Object::new(), Long(1, 0));
+    let front = insurance::Side::Front;
     let refused = vec![
         marks::mark(d, &c, P, &marks::Mark::default()).map(drop),
         plans::add_plan(d, &c, P, &empty).map(drop),
@@ -1033,6 +1475,11 @@ fn a_viewer_is_told_so_before_what_they_sent_is_read() -> Made<()> {
         appeals::add(d, &c, P, &appeals::New::default()).map(drop),
         appeals::change(d, &c, P, 9, &empty, None).map(drop),
         appeals::remove(d, &c, P, 9).map(drop),
+        insurance::add(d, &c, P, &empty).map(drop),
+        insurance::change(d, &c, P, 9, &empty, None).map(drop),
+        insurance::remove(d, &c, P, 9).map(drop),
+        insurance::photo(d, &c, P, 1, front, &mut unread).map(drop),
+        insurance::photo_off(d, &c, P, 9, front).map(drop),
     ];
     for (n, refused) in refused.into_iter().enumerate() {
         let editor = Denied::NeedsRole(Role::Editor);
@@ -1041,6 +1488,11 @@ fn a_viewer_is_told_so_before_what_they_sent_is_read() -> Made<()> {
             "{n}: {refused:?}"
         );
     }
+    assert_eq!(unread.1, 0, "nothing of the photo was read");
+    // what a viewer reads, and what someone who is no member doesn't
+    assert_eq!(insurance::listing(d, &c, P)?.len(), 1);
+    let other = insurance::listing(d, &world.call(4)?, P);
+    assert!(matches!(other, Err(ActionError::Denied(Denied::NoProfile))));
     Ok(())
 }
 
@@ -1051,6 +1503,7 @@ fn another_profile_s_is_as_one_that_isn_t_there() -> Made<()> {
         ("cost_plans", 1),
         ("cost_bills", 1),
         ("claim_appeals", 1),
+        ("insurance_plans", 1),
     ];
     let world = one_of_each("costs-theirs", Edition::Server)?;
     common::rows::profile(&world.desk, "Another")?;
@@ -1074,7 +1527,10 @@ fn another_profile_s_is_as_one_that_isn_t_there() -> Made<()> {
             "{name}: {refused}"
         );
     }
+    let off = insurance::photo_off(&world.desk, &c, P, 1, insurance::Side::Front);
+    assert_eq!(words(off, Kind::Gone)?, "That photo isn't here.");
     assert!(stored(&world)? == before);
+    assert!(insurance::listing(&world.desk, &c, P)?.is_empty());
     Ok(())
 }
 
@@ -1104,5 +1560,35 @@ fn a_payment_is_not_said_to_be_gone_where_costs_are_left_out() -> Made<()> {
     assert!(matches!(done, Err(ActionError::Unreadable)), "{done:?}");
     // a claim's share is there all the same
     marks::mark(d, &c, P, &tag(true))?;
+    Ok(())
+}
+
+/// What a card's form gives is taken to its length and not a character past it
+#[test]
+fn a_card_is_held_to_its_lengths() -> Made<()> {
+    let world = here("costs-card", Edition::Server)?;
+    let (d, c) = (&world.desk, world.editor()?);
+    for (key, most) in [
+        ("name", 120),
+        ("member", 60),
+        ("group", 60),
+        ("holder", 120),
+        ("rxbin", 60),
+        ("rxpcn", 60),
+        ("rxgroup", 60),
+        ("payer", 60),
+    ] {
+        for (over, n) in [(false, most), (true, most + 1)] {
+            let mut card = card_of("Made Plan", "");
+            card.insert(key, Value::Str("é".repeat(n)));
+            let done = insurance::add(d, &c, P, &card);
+            if over {
+                let end = format!("can be at most {most} characters.");
+                assert!(words(done, Kind::Wrong)?.ends_with(&end), "{key}");
+            } else {
+                insurance::remove(d, &c, P, done?.value)?;
+            }
+        }
+    }
     Ok(())
 }
