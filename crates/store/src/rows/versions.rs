@@ -110,8 +110,11 @@ pub fn of_profile(of: &Read<'_>, profile: ProfileId) -> Result<Versions, StoreEr
 
 /// The versions of the profile's rows of one table; `Constraint` for a table whose rows have none
 pub fn of_table(of: &Read<'_>, profile: ProfileId, table: &str) -> Result<Versions, StoreError> {
-    let _ = (of, profile, table); // weakened: only names them
-    Ok(Versions::default())
+    let listed = LISTED.into_iter().find(|(name, _)| *name == table);
+    let mut found = Versions::default();
+    let listed = listed.ok_or(StoreError::Constraint)?;
+    read_into(&mut found, of, profile, listed, None)?;
+    Ok(found)
 }
 
 /// The version of one row, the profile's own, alone; `Constraint` for a table whose rows have none

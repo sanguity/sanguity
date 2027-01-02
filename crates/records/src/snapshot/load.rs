@@ -498,8 +498,22 @@ pub fn part(
     tables: &[&str],
     most: usize,
 ) -> Result<Rows, LoadError> {
-    let _ = (read, ring, profile, tables, most); // weakened: only names them
-    Ok(Rows::default())
+    let mut room = Room {
+        left: most,
+        over: false,
+    };
+    let mut rows = Rows::default();
+    for &(name, columns) in COLUMNS.iter().filter(|(name, _)| tables.contains(name)) {
+        table(
+            &mut rows,
+            read,
+            ring,
+            ProfileId(profile),
+            (name, columns),
+            &mut room,
+        )?;
+    }
+    Ok(rows)
 }
 
 /// A profile's files in the data folder, those its rows name in the folders outside, and what a receiver wrote

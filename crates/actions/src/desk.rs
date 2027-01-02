@@ -532,8 +532,7 @@ impl Desk {
         p: ProfileId,
         tables: &[&str],
     ) -> Result<Rows, ActionError> {
-        let _ = (r, p, tables); // weakened: only names them
-        Ok(Rows::default())
+        load::part(r, self.store.keys(), p.0, tables, self.most_built).map_err(unloaded)
     }
 
     /// The records a write finds, before it has changed a row: those kept, else put together here, which needs the rows
@@ -544,20 +543,35 @@ impl Desk {
         c: &Call<'_>,
         p: ProfileId,
     ) -> Result<Option<Arc<Assembled>>, ActionError> {
-        let _ = (w, c, p); // weakened: only names them
-        Ok(None)
+        let ctx = self.ctx(c);
+        let key = if w.untouched() {
+            self.key(w, p, &ctx)?
+        } else {
+            None
+        };
+        let Some(key) = key else {
+            return Ok(self.within(w, c, p, Mode::Shown)?.map(|o| o.records));
+        };
+        self.kept
+            .get(&key, Keep::No, || match self.load(w, p, &ctx)? {
+                Some(mut loaded) => Ok(loaded.put_together(&ctx, Mode::Shown)?),
+                None => Ok(None),
+            })
     }
 
     /// Whether the profile's records are kept at `key`
     pub(crate) fn keeps(&self, key: &Key) -> bool {
-        let _ = key; // weakened: only names it
-        false
+        let kept = self
+            .kept
+            .get(key, Keep::No, || Ok::<_, LogicError>(None))
+            .unwrap_or_default();
+        kept.is_some()
     }
 
     /// After the save of a change to the doses, which alone moved the records from `was` to `now`: what is kept of them
     /// has `doses` from now on, the rest of it shared
     pub(crate) fn dosed(&self, was: &Key, now: Key, doses: Vec<Dose>) {
-        let _ = (was, now, doses); // weakened: only names them
+        self.kept.doses(was, now, doses);
     }
 
     fn load(
