@@ -404,7 +404,7 @@ c	TZ	"america/chicago"	-	"There's no time zone called america/chicago."
 c	TZ	"Mars/Olympus_Mons"	-	"There's no time zone called Mars/Olympus_Mons."
 c	TZ	":America/Chicago"	-	"A time zone is a name like America/Chicago or Europe/Paris."
 c	TZ	"/etc/localtime"	-	"A time zone is a name like America/Chicago or Europe/Paris."
-c	TZ	"EST5EDT"	"EST5EDT"	-
+c	TZ	"America/Port-au-Prince"	"America/Port-au-Prince"	-
 c	TZ	"CET-1CEST,M3.5.0,M10.5.0/3"	-	"A time zone is a name like America/Chicago or Europe/Paris."
 c	TZ	"America/Argentina/Buenos_Aires"	"America/Argentina/Buenos_Aires"	-
 c	TZ	"Etc/GMT+5"	"Etc/GMT+5"	-
@@ -416,8 +416,7 @@ c	TZ	"                                                              UTC"	-	"A ti
 c	TZ	"9A"	-	"A time zone is a name like America/Chicago or Europe/Paris."
 c	TZ	"UTC\u00e9"	-	"A time zone is a name like America/Chicago or Europe/Paris."
 c	TZ	7	-	"A time zone is a name like America/Chicago or Europe/Paris."
-c	TZ	"GB-Eire"	"GB-Eire"	-
-c	TZ	"US/Central"	"US/Central"	-
+c	TZ	"Europe/Dublin"	"Europe/Dublin"	-
 c	TZ	"posixrules"	-	"There's no time zone called posixrules."
 c	TZ	"Factory"	"Factory"	-
 c	SLOT_GRACE_DAYS	null	-	"Unclaimed data's days must be a whole number from 1 to 365."
@@ -1330,7 +1329,7 @@ e	TZ	"Asia/Tokyo"	"Asia/Tokyo"	null
 e	TZ	"Mars/Olympus_Mons"	null	"not taken: 'Mars/Olympus_Mons' isn't a value it takes, so it's UTC"
 e	TZ	":UTC"	null	"not taken: ':UTC' isn't a value it takes, so it's UTC"
 e	TZ	"UTC"	"UTC"	null
-e	TZ	"EST5EDT"	"EST5EDT"	null
+e	TZ	"Etc/GMT+5"	"Etc/GMT+5"	null
 e	SLOT_GRACE_DAYS	"7"	7	null
 e	SLOT_GRACE_DAYS	" 7 "	7	null
 e	SLOT_GRACE_DAYS	"+7"	7	null

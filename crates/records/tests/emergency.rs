@@ -574,6 +574,9 @@ fn full_card(word: &str) -> Result<Card, String> {
     ))
 }
 
+/// How long the longest card may take. The 32-bit ARM tests run in an emulator, many times slower than a machine
+const QUICK: Duration = Duration::from_secs(if cfg!(target_arch = "arm") { 15 } else { 1 });
+
 #[test]
 fn a_card_at_every_limit_is_quick() {
     // wide letters and many short words, in both forms; a sign that prints as eighteen characters, which fills 1,500
@@ -589,17 +592,14 @@ fn a_card_at_every_limit_is_quick() {
         let v = view(&card, "Robin", DateFormat::Mdy);
         // saying how every such line prints is the view's longest work
         let seen = start.elapsed();
-        assert!(
-            forms.len() == 1 || seen < Duration::from_secs(1),
-            "{word:?}: {seen:?}"
-        );
+        assert!(forms.len() == 1 || seen < QUICK, "{word:?}: {seen:?}");
         for &form in forms {
             for size in [Paper::Letter, Paper::A4] {
                 let start = Instant::now();
                 let made = pdf(&v, size, form, Some(&code())).unwrap();
                 let took = start.elapsed();
                 assert!(made.starts_with(b"%PDF"));
-                assert!(took < Duration::from_secs(1), "{word:?} {form:?}: {took:?}");
+                assert!(took < QUICK, "{word:?} {form:?}: {took:?}");
             }
         }
     }

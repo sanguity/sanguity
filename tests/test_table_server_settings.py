@@ -3,7 +3,7 @@ Python server's. It is checked against values written down here, and must be byt
 
   python3 tests/test_table_server_settings.py
 """
-import json, os, ssl, sys, tempfile, unittest
+import itertools, json, os, ssl, sys, tempfile, unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -71,8 +71,9 @@ class ServerSettings(unittest.TestCase):
 
     def test_the_committed_table_is_what_the_tool_writes(self):
         pycompat_data.require("server_settings")
-        self.assertTrue(committed() == pycompat_data.data("server_settings"),
-                        "run python3 tools/pycompat_data.py server_settings and commit what it writes")
+        was, now = committed(), pycompat_data.data("server_settings")
+        other = [(a[:300], b[:300]) for a, b in itertools.zip_longest(was.splitlines(), now.splitlines(), fillvalue=b"") if a != b]
+        self.assertTrue(was == now, f"run python3 tools/pycompat_data.py server_settings and commit what it writes: {other[:3]}")
 
 
 if __name__ == "__main__":

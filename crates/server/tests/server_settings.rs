@@ -988,11 +988,18 @@ fn the_machines_own_zone() {
     let here = environment(&[("TZ", &"x".repeat(65))]).here(&none);
     let shown = format!("TZ is set to '{}' in", "x".repeat(64));
     assert!(here.said.unwrap().starts_with(&shown));
-    // names are as the database has them
+    // names are as the database has them; not every machine has the old ones
+    let old = database
+        .ancestors()
+        .nth(2)
+        .unwrap()
+        .join("EST5EDT")
+        .is_file();
     for (tz, known) in [
         ("America/Chicago", true),
         ("america/chicago", false),
-        ("EST5EDT", true),
+        ("Etc/GMT+5", true),
+        ("EST5EDT", old),
         (":EST5", false),
         ("AAA3BBB", false),
         ("EST5EDT,M3.2.0,M11.1.0", true),
