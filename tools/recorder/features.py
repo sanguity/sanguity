@@ -1,5 +1,5 @@
 """Nine made-up PDFs written here, each for what the other sets of pages.py don't reach: the text operators and fonts the
-layout text depends on, other ways a file is put together and packed, every kind of picture a scanned page can hold, and
+layout text depends on (a font's parts given by reference among them), other ways a file is put together and packed, every kind of picture a scanned page can hold, and
 the five kinds of encryption that open without a password.
 
 No date, name or path is written. Streams are packed at zlib's level 0, which every build of zlib writes alike, and the
@@ -146,7 +146,42 @@ def text():
         b"BT /F1 12 Tf 0 Tw 3 Tc 72 640 Td [(spread) -6000 (gap)] TJ ET\n",
     ]
     listed = [(content, None if b"inherited" in content else fonts, b"") for content in pages]
-    return document(listed)(writer, fonts)
+    return document(listed + indirect(writer, helvetica))(writer, fonts)
+
+
+def indirect(writer, helvetica):
+    """Pages in fonts whose parts are each an object of their own, referred to where they are usually written out."""
+    of = lambda body: b"%d 0 R" % writer.add(body)
+    widths = lambda first, last: of(b"[%s]" % b" ".join(b"%d" % (250 + code * 37 % 500) for code in range(first, last)))
+    descriptor = of(b"<< /Type /FontDescriptor /FontName /MadeUp /Flags 32 /FontBBox [0 -200 1000 900] "
+                    b"/MissingWidth 400 >>")
+    differences = of(b"[65 /bullet /endash /Euro 97 /fi /uni00B5 /emdash]")
+    encoding = of(b"<< /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences %s >>" % differences)
+    truetype = of(b"<< /Type /Font /Subtype /TrueType /BaseFont /MadeUp /FirstChar 32 /LastChar 126 /Widths %s "
+                  b"/FontDescriptor %s /Encoding %s >>" % (widths(32, 127), descriptor, encoding))
+    letters = b"abcdefghijklmnopqrstuvwxyz"
+    glyph = b"%d 0 R" % writer.stream(b"50 0 d0 0 0 40 40 re f")
+    procs = of(b"<< %s /space %s >>" % (b" ".join(b"/%c %s" % (c, glyph) for c in letters), glyph))
+    named = of(b"<< /Differences %s >>" % of(b"[32 /space 97 %s]" % b" ".join(b"/%c" % c for c in letters)))
+    type3 = of(b"<< /Type /Font /Subtype /Type3 /FontBBox [0 0 50 50] /FontMatrix %s /CharProcs %s /Encoding %s "
+               b"/FirstChar 32 /LastChar 122 /Widths %s >>"
+               % (of(b"[0.02 0 0 0.02 0 0]"), procs, named, widths(32, 123)))
+    to_unicode = b"%d 0 R" % writer.stream(b"1 beginbfrange\n<0020> <007e> <0020>\nendbfrange\n")
+    below = of(b"<< /Type /Font /Subtype /CIDFontType2 /BaseFont /MadeUp /W %s /DW 600 >>"
+               % of(b"[32 %s]" % widths(32, 127)))
+    composite = of(b"<< /Type /Font /Subtype /Type0 /BaseFont /MadeUp /Encoding /Identity-H /DescendantFonts %s "
+                   b"/ToUnicode %s >>" % (of(b"[%s]" % below), to_unicode))
+    fonts = b"<< /Font << /F1 %d 0 R /F2 %s /F3 %s /F4 %s >> >>" % (helvetica, truetype, type3, composite)
+    codes = lambda words: b"".join(b"\\000\\%03o" % c for c in words)
+    pages = [
+        heading(b"TrueType by reference") + said(72, 700, b"ABC abc widths of their own", font=b"F2") +
+        said(300, 700, b"second column", font=b"F2") + said(72, 680, b"Helvetica under it for the columns"),
+        heading(b"Type3 by reference") + said(72, 700, b"drawn letters with widths of their own", font=b"F3") +
+        said(300, 700, b"second column", font=b"F3") + said(72, 680, b"helvetica under the drawn letters"),
+        heading(b"two bytes a code") + said(72, 700, codes(b"Glucose 95 mg/dL"), font=b"F4") +
+        said(300, 700, codes(b"second column"), font=b"F4") + said(72, 680, b"helvetica under the codes"),
+    ]
+    return [(content, fonts, b"") for content in pages]
 
 
 # ------------------------------------------------------------------ how a file is put together
@@ -296,6 +331,32 @@ def pictures():
     return writer.output(writer.add(b"<< /Type /Catalog /Pages %d 0 R >>" % tree))
 
 
+# ------------------------------------------------------------------ a fixed-pitch grid
+
+def courier():
+    """Reports typed in Courier: a text object a cell, each column a whole number of characters along. Where a cell starts
+    is then a whole multiple of the character width the layout works out, up to its last bit."""
+    writer = Writer()
+    font = writer.add(b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>")
+    rng = random.Random("features courier")
+    words = (b"Sodium", b"Potassium", b"Chloride", b"Glucose", b"Urea", b"mmol/L", b"mg/dL", b"low", b"high", b"-")
+    pages = []
+    for _ in range(40):
+        # sizes whose pitch has a decimal place, so that the widths' sum isn't exact
+        size = rng.choice((8, 12, 14))
+        # the heading in the page's own size: another size would change the average width, and no cell would lie on it
+        content = [b"BT /F1 %d Tf 36 760 Td (Fictional page: Courier grid. Made up for testing only.) Tj ET\n" % size]
+        for row in range(rng.randint(6, 30)):
+            column = rng.randint(0, 3)
+            while column < 60:
+                cell = rng.choice(words) if rng.random() < .6 else b"%d.%d" % (rng.randrange(1000), rng.randrange(100))
+                content.append(b"BT /F1 %d Tf %.1f %d Td (%s) Tj ET\n"
+                               % (size, 36 + size * .6 * column, 720 - 22 * row, cell))
+                column += len(cell) + rng.randint(1, 9)
+        pages.append((b"".join(content), None, b""))
+    return document(pages)(writer, b"<< /Font << /F1 %d 0 R >> >>" % font)
+
+
 # ------------------------------------------------------------------ encryption
 
 ENCRYPTIONS = ("RC4-40", "RC4-128", "AES-128", "AES-256", "AES-256-R5")
@@ -330,7 +391,7 @@ def encrypted(algorithm):
 
 
 def made():
-    """{name: bytes} of the nine."""
-    found = {"text": text(), "compact": compact(), "filtered": filtered(), "pictures": pictures()}
+    """{name: bytes} of the ten."""
+    found = {"text": text(), "compact": compact(), "filtered": filtered(), "pictures": pictures(), "courier": courier()}
     found.update({name.lower(): encrypted(name) for name in ENCRYPTIONS})
     return found
