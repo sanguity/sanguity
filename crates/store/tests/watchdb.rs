@@ -1311,6 +1311,9 @@ fn a_part_of_an_hour_is_added_and_a_whole_one_replaces() -> Done {
             ..Taken::default()
         };
         db.take(&taken, digest, NOW)?;
+        let rows = rows_in(&mut db, &folder, "buckets")?;
+        let count: f64 = at(rows.first().ok_or("an hour")?, 4)?;
+        assert!(!count.is_sign_negative(), "after {digest}");
     }
     let rows = rows_in(&mut db, &folder, "buckets")?;
     let row = rows.first().ok_or("an hour")?;
