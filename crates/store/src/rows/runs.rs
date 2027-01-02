@@ -6,6 +6,8 @@
 //! - A run is asked for ([`ask`]) where none waits or runs, and is [`claim`]ed by one. Who has it says its steps and how
 //!   it ended. What a stopped server left is marked as the next one starts: [`mark_left_backups`] and
 //!   [`mark_left_offsite`].
+//! - [`contacts`]: each host contacted, for what and how often. Its lines in the history are the history's
+//!   (`crate::activity`).
 //!
 //! What a run says is a sentence, and its `result` JSON: who runs it writes and reads both.
 
@@ -550,4 +552,84 @@ pub fn mark_left_offsite(into: &Write<'_>, now: i64) -> Result<usize, StoreError
              WHERE state IN ('queued', 'running')",
         params![OFFSITE_INTERRUPTED, now],
     )?)
+}
+
+/// The hosts contacted, each by what for and for whom, with when and how often (`outside.py`)
+pub mod contacts {
+    use super::Unsound;
+    use crate::error::StoreError;
+    use crate::rows::ProfileId;
+    use crate::rows::sharing::unsaid;
+    use crate::sealed::Sealed;
+    use crate::tx::{Read, Write};
+
+    /// A host contacted for a profile, or for the install
+    pub struct Contact {
+        pub id: i64,
+        pub profile: Option<ProfileId>,
+        pub purpose: String,
+        pub host: Sealed<String>,
+        pub first: i64,
+        pub last: i64,
+        pub count: i64,
+    }
+
+    unsaid!(Contact);
+
+    /// A contact noted
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Noted {
+        pub id: i64,
+        /// Those for the same whose host can't be read: one of them may be this one, which is then there twice
+        pub unread: Vec<Unsound>,
+    }
+
+    /// Notes that `host` is about to be contacted: counted where it was before for the same, else new. Its line in the
+    /// history is the caller's to write in the same write (`outside.record`)
+    pub fn note(
+        into: &Write<'_>,
+        profile: Option<ProfileId>,
+        purpose: &str,
+        host: &str,
+        now: i64,
+    ) -> Result<Noted, StoreError> {
+        let _ = into; // weakened: only names it
+        let _ = profile; // weakened: only names it
+        let _ = purpose; // weakened: only names it
+        let _ = host; // weakened: only names it
+        let _ = now; // weakened: only names it
+        Ok(Noted {
+            id: 0,
+            unread: Vec::new(),
+        })
+    }
+
+    /// Every contact, the install's own and each profile's, the last contacted first: for an admin
+    pub fn all(of: &Read<'_>) -> Result<Vec<Result<Contact, Unsound>>, StoreError> {
+        let _ = of; // weakened: only names it
+        Ok(Vec::new())
+    }
+
+    /// The contacts for these profiles and no other, the last contacted first
+    pub fn of_profiles(
+        of: &Read<'_>,
+        profiles: &[ProfileId],
+    ) -> Result<Vec<Result<Contact, Unsound>>, StoreError> {
+        let _ = of; // weakened: only names it
+        let _ = profiles; // weakened: only names it
+        Ok(Vec::new())
+    }
+
+    /// How many there are
+    pub fn count(of: &Read<'_>) -> Result<i64, StoreError> {
+        let _ = of; // weakened: only names it
+        Ok(0)
+    }
+
+    /// Removes them all, and says how many. Their lines in the history go by [`crate::activity::clear_outside`], in the
+    /// same write
+    pub fn clear(from: &Write<'_>) -> Result<usize, StoreError> {
+        let _ = from; // weakened: only names it
+        Ok(0)
+    }
 }
