@@ -31,7 +31,7 @@ use held::{Held, TABLE, said, whole};
 use line::{From, Given};
 
 pub(crate) use back::{from_export, load_back};
-use held::{medication, records, watch};
+pub(crate) use held::{medication, records, watch};
 
 const NO_LINE: &str = "No such reminder.";
 const NOT_CURRENT: &str = "A schedule is for a medication the records list as current. Pick one from this profile's \
