@@ -19,7 +19,7 @@ pub struct Turn<'a> {
 impl Turn<'_> {
     /// Whether its time is over or its caller has given up
     pub fn over(&self) -> bool {
-        true
+        (self.ticks)() >= self.until || (self.stop)()
     }
 }
 
