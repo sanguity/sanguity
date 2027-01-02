@@ -16,9 +16,10 @@ use pycompat::zone::Zone;
 use records::Edition;
 use store::error::StoreError;
 use store::raw::{self, Cell, Change};
+use store::rows::entries::doc_catalog;
 use store::rows::install::settings as rows_of;
 use store::rows::people::{Role, memberships, profiles, users};
-use store::rows::records::{imports, results, series};
+use store::rows::records::{events, imports, results, series};
 use store::rows::{ProfileId, UserId};
 use store::sealed::Kept;
 use store::tx::Read;
@@ -923,14 +924,147 @@ fn a_document_s_marks_move_the_records_revision() -> Made<()> {
     assert_eq!(rev()?, Some(3));
     m.set(m.editor, Whose::Profile(m.p), "keyDocs", "{}")?;
     assert_eq!(rev()?, Some(4));
-    // a mark itself is the catalogue's, which nothing writes yet
+    // a mark itself is the catalogue's, where it moves as it is saved: its row and the setting emptied move it too
     let call = m.when.by(m.editor);
     let marks = json(r#"{"k1":{"kind":"poa","kept":"at home"}}"#)?;
     let whose = Whose::Profile(m.p);
-    let done = settings::set(&m.desk, &call, whose, "keyDocs", &marks, Was::default());
-    assert_eq!(words(done)?.0, Kind::Busy);
+    let done = settings::set(&m.desk, &call, whose, "keyDocs", &marks, Was::default())?;
+    assert_eq!(written(&Value::Object(done.value)), r#"{"keyDocs":{}}"#);
     assert_eq!(m.held(whose)?.get("keyDocs"), Some(&"sealed {}".to_owned()));
-    assert_eq!(rev()?, Some(4));
+    assert_eq!(rev()?, Some(7));
+    Ok(())
+}
+
+/// What the documents' catalogue holds: each row's key and body, in the order they were made
+fn catalogue(m: &Made4) -> Made<Vec<(String, String)>> {
+    read(&m.desk, |r| {
+        let mut out = Vec::new();
+        for row in doc_catalog::of_profile(r, m.p)? {
+            let row = row?;
+            let key = r.open(&row.key).map_err(|_| StoreError::Constraint)?;
+            let Kept(body) = r.open(&row.body).map_err(|_| StoreError::Constraint)?;
+            out.push((row.id, key, written(&body)));
+        }
+        out.sort();
+        Ok(out.into_iter().map(|(_, key, body)| (key, body)).collect())
+    })
+}
+
+#[test]
+fn marks_are_the_catalogue_s_by_every_way_a_setting_is_saved() -> Made<()> {
+    let m = made(server("settings-marks-ways")?)?;
+    let (call, whose) = (m.when.by(m.editor), Whose::Profile(m.p));
+    let row = |key: &str, more: &str| {
+        let body = format!(r#"{{"kind":"key",{more},"filed":true}}"#);
+        (key.to_owned(), body)
+    };
+    m.set(
+        m.editor,
+        whose,
+        "keyDocs",
+        r#"{"made:1":{"kind":"poa","kept":"  In  the drawer "}}"#,
+    )?;
+    let sent = object(r#"{"keyDocs":{"made:2":{"kind":"dnr"}},"meds":{"refillLead":14}}"#)?;
+    let done = settings::change(&m.desk, &call, whose, &sent)?;
+    assert_eq!(
+        written(&Value::Object(done.value)),
+        r#"{"meds.refillLead":14,"keyDocs":{}}"#
+    );
+    // as an export's settings are; one that is there stays as it is
+    let marks = json(r#"{"made:3":{"kind":"organ"},"made:1":{"kind":"other"}}"#)?;
+    m.desk.store().write(
+        |_| Ok::<_, ActionError>(()),
+        |w| settings::put_in(&m.desk, w, whose, "keyDocs", &marks, &call),
+    )?;
+    let rows = vec![
+        row("made:1", r#""keyKind":"poa","kept":"In the drawer""#),
+        row("made:2", r#""keyKind":"dnr""#),
+        row("made:3", r#""keyKind":"organ""#),
+    ];
+    assert_eq!(catalogue(&m)?, rows);
+    assert_eq!(m.held(whose)?.get("keyDocs"), Some(&"sealed {}".to_owned()));
+    assert_eq!(m.of("keyDocs", m.viewer)?, Some(json("{}")?));
+    // one more than a profile keeps, and nothing of it is saved
+    let many: Vec<String> = (0..98)
+        .map(|n| format!(r#""more:{n}":{{"kind":"other"}}"#))
+        .collect();
+    let many = json(&format!("{{{}}}", many.join(",")))?;
+    let before = raw::read(m.desk.store())?;
+    let done = settings::set(&m.desk, &call, whose, "keyDocs", &many, Was::default());
+    let most = "At most 100 key documents.".to_owned();
+    assert_eq!(words(done)?, (Kind::Wrong, most));
+    assert_eq!(raw::read(m.desk.store())?, before);
+    // none moves nothing, and a reset leaves the rows
+    m.set(m.editor, whose, "keyDocs", "{}")?;
+    settings::reset(&m.desk, &call, whose, &["keyDocs"])?;
+    assert_eq!(catalogue(&m)?, rows);
+    Ok(())
+}
+
+#[test]
+fn no_mark_is_saved_beside_what_can_t_be_read() -> Made<()> {
+    let damaged = || Cell::Text("enc:1:AAAA".to_owned());
+    let marks = json(r#"{"made:1":{"kind":"poa"}}"#)?;
+    for (table, column) in [
+        ("events", "body"),
+        ("events", "detail"),
+        ("settings", "sealed"),
+    ] {
+        let m = made(server(&format!("settings-marks-beside-{table}-{column}"))?)?;
+        let (call, whose) = (m.when.by(m.editor), Whose::Profile(m.p));
+        m.set(m.editor, whose, "keyDocs", "{}")?;
+        let body = Kept(json(
+            r#"{"k":"letter","t":"2026-10-01","title":"Made letter","key":"made:1"}"#,
+        )?);
+        let detail = Kept(json(r#"{"type":"text","text":"Made up"}"#)?);
+        write(&m.desk, |w| {
+            let import = imports::New {
+                id: None,
+                at: 1,
+                origin: "upload",
+                format: "fhir",
+                meta: None,
+                synced: None,
+                connection_id: None,
+                note: None,
+                name: None,
+                created_by: None,
+            };
+            let import_id = imports::insert(w, m.p, &import)?;
+            let new = events::New {
+                id: None,
+                import_id,
+                body: &body,
+                detail: Some(&detail),
+                cost: None,
+                cost_seq: None,
+                key_hash: None,
+            };
+            events::insert(w, m.p, &new)?;
+            w.bump(m.p).map(|_| ())
+        })?;
+        let damage = Change::Update {
+            table: table.to_owned(),
+            key: vec![("id".to_owned(), Cell::Int(1))],
+            cells: vec![(column.to_owned(), damaged())],
+        };
+        raw::change(m.desk.store(), &[damage])?;
+        let before = raw::read(m.desk.store())?;
+        let done = settings::set(&m.desk, &call, whose, "keyDocs", &marks, Was::default());
+        assert!(
+            matches!(done, Err(ActionError::Unreadable)),
+            "{table} {column}"
+        );
+        let brought = m.desk.store().write(
+            |_| Ok::<_, ActionError>(()),
+            |w| settings::put_in(&m.desk, w, whose, "keyDocs", &marks, &call),
+        );
+        assert!(
+            matches!(brought, Err(ActionError::Unreadable)),
+            "{table} {column}"
+        );
+        assert_eq!(raw::read(m.desk.store())?, before, "{table} {column}");
+    }
     Ok(())
 }
 

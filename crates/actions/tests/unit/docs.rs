@@ -31,7 +31,7 @@ use crate::desk::Desk;
 use crate::docs::links;
 use crate::done::{ActionError, DocId};
 use crate::imports::back::{IdKind, Ids};
-use crate::settings;
+use crate::settings::{self, Whose};
 
 const CHANGES: &str = include_str!("../data/documents_changes.tsv");
 
@@ -418,6 +418,104 @@ fn an_older_export_s_key_documents_are_moved_from_its_settings() -> Made<()> {
         state(&d, &c, p)?,
         r#"[[],[["made:1",{"kind":"key","keyKind":"poa","kept":"Safe","filed":true}]],[]]"#
     );
+    Ok(())
+}
+
+/// An export loaded as a whole one is: its settings saved, then its documents put back
+fn with_settings(
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    marks: &str,
+    data: &str,
+) -> Made<Result<Value, ActionError>> {
+    let (marks, Value::Object(data)) = (json(marks)?, json(data)?) else {
+        return Err("an export".into());
+    };
+    let brought = Brought::check(&data, &[])?;
+    let done = within(d, |w| {
+        settings::put_in(d, w, Whose::Profile(p), "keyDocs", &marks, c)?;
+        let load = Load {
+            d,
+            c,
+            p,
+            rules: &HashMap::new(),
+            ids: &|_, _| None,
+        };
+        let tags = tags_back(w, c, p, &brought)?;
+        load_back(w, &load, &brought, tags)
+    });
+    Ok(done.map(|counts| {
+        let counted = counts.map(|(name, n)| (name.to_owned(), Value::Int(Int::Small(n))));
+        Value::Object(counted.into_iter().collect())
+    }))
+}
+
+#[test]
+fn a_mark_in_an_export_s_settings_comes_before_its_catalogue() -> Made<()> {
+    let d = server("unit-docs-marks-first")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    // the mark's row is made as the settings are saved, and the entry of the same document finds it here
+    let counts = with_settings(
+        &d,
+        &c,
+        p,
+        r#"{"made:1":{"kind":"poa","kept":"Safe"},"made:3":{"kind":"dnr","kept":""}}"#,
+        r#"{"docCatalog":[{"key":"made:1","kind":"letter","from":"Made Lab","note":"Made up","filed":true,"tags":["Entry only"]},
+                          {"key":"made:2","kind":"report"}],
+            "docTags":[{"name":"Listed","colour":3}]}"#,
+    )??;
+    assert_eq!(
+        compact(&counts),
+        r#"{"docCatalog":1,"docTags":2,"docLinks":0,"docLinks_dropped":0,"here":1}"#
+    );
+    let rows = [
+        r#"["made:1",{"kind":"key","keyKind":"poa","kept":"Safe","filed":true}]"#,
+        r#"["made:3",{"kind":"key","keyKind":"dnr","filed":true}]"#,
+        r#"["made:2",{"kind":"report"}]"#,
+    ];
+    let tags = r#"[[1,"Listed",3],[2,"Entry only",0]]"#;
+    assert_eq!(
+        state(&d, &c, p)?,
+        format!("[{tags},[{}],[]]", rows.join(","))
+    );
+    // the same where the entry is a key document of its own, by another legal kind
+    let p = profile(&d, "Made Up")?;
+    let counts = with_settings(
+        &d,
+        &c,
+        p,
+        r#"{"made:1":{"kind":"poa","kept":"Safe"}}"#,
+        r#"{"docCatalog":[{"key":"made:1","kind":"key","keyKind":"organ","kept":"Drawer"}]}"#,
+    )??;
+    assert_eq!(
+        compact(&counts),
+        r#"{"docCatalog":0,"docTags":0,"docLinks":0,"docLinks_dropped":0,"here":1}"#
+    );
+    assert_eq!(
+        state(&d, &c, p)?,
+        r#"[[],[["made:1",{"kind":"key","keyKind":"poa","kept":"Safe","filed":true}]],[]]"#
+    );
+    Ok(())
+}
+
+#[test]
+fn an_export_s_marks_count_among_the_key_documents_it_brings() -> Made<()> {
+    let d = server("unit-docs-marks-most")?;
+    let when = when()?;
+    let c = when.call();
+    let p = profile(&d, "Made Up")?;
+    let marks = (0..100).map(|n| format!(r#""made:{n}":{{"kind":"other"}}"#));
+    let marks = format!("{{{}}}", marks.collect::<Vec<_>>().join(","));
+    let before = store::raw::read(d.store())?;
+    let one =
+        |key: &str| format!(r#"{{"docCatalog":[{{"key":"{key}","kind":"key","keyKind":"poa"}}]}}"#);
+    full(with_settings(&d, &c, p, &marks, &one("another"))?)?;
+    assert_eq!(store::raw::read(d.store())?, before);
+    let counts = with_settings(&d, &c, p, &marks, &one("made:5"))??;
+    assert!(compact(&counts).ends_with(r#""here":1}"#));
     Ok(())
 }
 

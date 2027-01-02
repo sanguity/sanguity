@@ -8,6 +8,7 @@ use actions::{ActionError, By, Call, Kind, Said};
 use pycompat::json::{Int, Object, Options, Value};
 use store::activity::System;
 
+use crate::common::acts::docs::put_views;
 use crate::common::helper::Refusing;
 use crate::common::replay::{Area, At, Does, Reply};
 
@@ -26,7 +27,6 @@ const NOT_YET: &[(&str, &str)] = &[
     ("GET news", "what is new"),
     ("GET news/import/{}", "what is new"),
     ("PUT news/seen", "what is new"),
-    ("PUT doc-views", "documents"),
     ("POST manual", "typed records"),
     ("POST uploads", "uploads"),
     ("PUT uploads/{}/files", "uploads"),
@@ -36,8 +36,6 @@ const NOT_YET: &[(&str, &str)] = &[
     ("POST watch/receiver/rotate", "the receiver's keys"),
     ("PUT /api/me/notify", "notifications"),
     ("POST /api/me/notify/topic", "notifications"),
-    // a document's marks are rows of the documents' catalogue, where 0.4.2 moves them
-    ("PUT settings/keyDocs", "documents"),
     // the server's own page of its settings, and what only a server does from it
     (
         "POST /api/settings/install/taken/seen",
@@ -82,6 +80,7 @@ const DOES: &[(&str, Does)] = &[
     ("PUT settings/documents.views", put),
     ("PUT settings/emergency.card", put),
     ("PUT settings/journal.groups", put),
+    ("PUT settings/keyDocs", put),
     ("PUT settings/labNicknames", put),
     ("PUT settings/meds.refillLead", put),
     ("PUT settings/milestones", put),
@@ -125,6 +124,7 @@ const DOES: &[(&str, Does)] = &[
     ("DELETE settings/{}", remove),
     ("POST settings/reset", reset_section),
     ("POST /api/settings/user/reset", reset_own),
+    ("PUT doc-views", put_views),
     ("GET settings", merged),
     ("GET person", about),
     ("PUT person", details),
@@ -170,7 +170,10 @@ pub fn area() -> Area<'static> {
             ("POST person/heights", SENT),
             ("DELETE person/heights/{}", SENT),
         ],
-        reads: &[("PUT settings/person.heights", "headers")],
+        reads: &[
+            ("PUT settings/person.heights", "headers"),
+            ("PUT doc-views", "headers"),
+        ],
         pages: &[
             ("PUT /api/settings/install/{}", PAGE),
             ("POST /api/settings/install/reset", PAGE),

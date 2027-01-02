@@ -435,7 +435,7 @@ fn restore_tag(at: &mut At<'_>) -> Result<Reply, ActionError> {
 
 // ------------------------------------------------------------ views and key documents
 
-fn put_views(at: &mut At<'_>) -> Result<Reply, ActionError> {
+pub fn put_views(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let mut body = sent(at);
     if body.contains_key("parts") {
         let bytes = at.bytes().map_err(|_| failed("what was sent"))?;
