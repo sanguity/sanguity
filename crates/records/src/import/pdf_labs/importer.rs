@@ -54,7 +54,10 @@ pub fn layouts() -> [&'static dyn Layout; 2] {
 }
 
 /// The layouts that know a first page of these lines
-fn knowing(page: &str, b: &mut Budget) -> Result<Vec<&'static dyn Layout>, Stop> {
+pub(in crate::import) fn knowing(
+    page: &str,
+    b: &mut Budget,
+) -> Result<Vec<&'static dyn Layout>, Stop> {
     let held = b.held();
     b.hold(block(page.len()))?;
     let page = unreturned(page);
@@ -202,7 +205,7 @@ fn bytes(file: &dyn Open, b: &mut Budget) -> Result<Result<Held, Why>, Stop> {
 }
 
 /// The text of each page read, None for one that couldn't be
-type Pages = Vec<Option<String>>;
+pub(in crate::import) type Pages = Vec<Option<String>>;
 
 /// The first `most` pages of a PDF, or why it can't be read at all. The pages' text is held in `b`.
 fn pages(file: &Held, most: usize, b: &mut Budget) -> Result<Result<Pages, Why>, Stop> {
@@ -243,6 +246,18 @@ fn laid_out(file: &Held, most: usize, b: &mut Budget) -> Result<Pages, Why> {
     }
     pdf.close(b);
     Ok(out)
+}
+
+/// The text of each page of a PDF read by itself, or why it can't be read
+pub(in crate::import) fn text_pages(
+    file: &dyn Open,
+    b: &mut Budget,
+) -> Result<Result<Pages, Why>, Stop> {
+    let most = usize::try_from(b.limits().pdf.report_pages).unwrap_or(usize::MAX);
+    match bytes(file, b)? {
+        Ok(raw) => pages(&raw, most, b),
+        Err(why) => Ok(Err(why)),
+    }
 }
 
 // ---------------------------------------------------------------- telling what an upload is
@@ -479,7 +494,7 @@ impl Reports {
         }
         b.hold(block(key.len()) + block(rel.len()) + 2 * size_of::<(String, Rel)>())?;
         self.seen.insert(key.to_owned(), rel.to_owned());
-        let report = report::read(lay, pages, names, b)?;
+        let report = report::read(lay, pages, names, None, b)?;
         self.said(rel, lay, &report, b)?;
         if report.results.is_empty() {
             let why = Why::NoResults {
@@ -515,45 +530,7 @@ impl Reports {
         report: &Report,
         b: &mut Budget,
     ) -> Result<(), Stop> {
-        let mut lines = Vec::new();
-        let n = report.unmatched;
-        if n > 0 {
-            let shown: Vec<String> = report
-                .quoted
-                .iter()
-                .map(|(page, line, text)| format!("page {page} line {line} ({})", quote(text)))
-                .collect();
-            let mut shown = shown.join(", ");
-            let more = n.saturating_sub(report::QUOTED);
-            if more > 0 {
-                shown.push_str(&format!(" and {more} more"));
-            }
-            let (s, were) = if n == 1 { ("", "was") } else { ("s", "were") };
-            lines.push(format!(
-                "{rel}: {n} line{s} in the results table didn't match the {} layout and {were} left out: {shown}. \
-                 Check them in the PDF.",
-                lay.label()
-            ));
-        }
-        let n = report.undated;
-        if n > 0 {
-            let (s, were) = if n == 1 { ("", "was") } else { ("s", "were") };
-            lines.push(format!(
-                "{rel}: {n} result{s} came before any collection date and {were} left out."
-            ));
-        }
-        let pages: Vec<String> = report.unreadable.iter().map(usize::to_string).collect();
-        if !pages.is_empty() {
-            let (s, were) = if pages.len() == 1 {
-                ("", "was")
-            } else {
-                ("s", "were")
-            };
-            lines.push(format!(
-                "{rel}: page{s} {} couldn't be read and {were} left out.",
-                pages.join(", ")
-            ));
-        }
+        let lines = report_lines(rel, lay, report, "the PDF");
         for line in lines {
             let size = line.len();
             self.warn(Warning::Plain(line), size, b)?;
@@ -622,10 +599,59 @@ impl Reports {
             });
         }
         warnings.append(&mut read.warnings);
-        read.data = build(&kept, names, &mut warnings, b)?;
+        read.data = build(&kept, names, None, &mut warnings, b)?;
         read.warnings = warnings;
         Ok(read)
     }
+}
+
+/// What is said of the lines and pages of a report that weren't read; `within` is where to check a line
+pub(in crate::import) fn report_lines(
+    rel: &str,
+    lay: &dyn Layout,
+    report: &Report,
+    within: &str,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    let n = report.unmatched;
+    if n > 0 {
+        let shown: Vec<String> = report
+            .quoted
+            .iter()
+            .map(|(page, line, text)| format!("page {page} line {line} ({})", quote(text)))
+            .collect();
+        let mut shown = shown.join(", ");
+        let more = n.saturating_sub(report::QUOTED);
+        if more > 0 {
+            shown.push_str(&format!(" and {more} more"));
+        }
+        let (s, were) = if n == 1 { ("", "was") } else { ("s", "were") };
+        lines.push(format!(
+            "{rel}: {n} line{s} in the results table didn't match the {} layout and {were} left out: {shown}. \
+             Check them in {within}.",
+            lay.label()
+        ));
+    }
+    let n = report.undated;
+    if n > 0 {
+        let (s, were) = if n == 1 { ("", "was") } else { ("s", "were") };
+        lines.push(format!(
+            "{rel}: {n} result{s} came before any collection date and {were} left out."
+        ));
+    }
+    let pages: Vec<String> = report.unreadable.iter().map(usize::to_string).collect();
+    if !pages.is_empty() {
+        let (s, were) = if pages.len() == 1 {
+            ("", "was")
+        } else {
+            ("s", "were")
+        };
+        lines.push(format!(
+            "{rel}: page{s} {} couldn't be read and {were} left out.",
+            pages.join(", ")
+        ));
+    }
+    lines
 }
 
 /// A line as a note quotes it: its words, cut where long

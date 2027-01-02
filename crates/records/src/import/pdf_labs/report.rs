@@ -10,13 +10,15 @@ use pycompat::date::Date;
 use pycompat::re::{Match, Regex};
 use pycompat::text::{is_space, is_word, lower, strip, upper};
 
-use super::layout::{ANY_CASE, Layout, Pattern, all, at_start, cells, pattern, search, whole};
+use super::layout::{
+    ANY_CASE, Layout, PLAIN, Pattern, Row, all, at_start, cells, pattern, search, whole,
+};
 use crate::import::{Budget, Stop};
 use crate::labs::names::LabNames;
 use crate::labs::row::block;
 
 /// Lines not read that are quoted
-pub(super) const QUOTED: usize = 5;
+pub(in crate::import) const QUOTED: usize = 5;
 /// A line over one not read that is longer than this is no part of its name
 const NAME_BEGUN: usize = 60;
 
@@ -161,7 +163,7 @@ fn when(found: &Match, of: &'static Pattern) -> Result<Option<String>, Stop> {
 }
 
 /// A page's lines that aren't blank, their ends trimmed
-pub(super) fn lines(page: &str) -> Vec<&str> {
+pub(in crate::import) fn lines(page: &str) -> Vec<&str> {
     page.split('\n')
         .filter(|line| !strip(line).is_empty())
         .map(|line| line.trim_end_matches(is_space))
@@ -169,7 +171,7 @@ pub(super) fn lines(page: &str) -> Vec<&str> {
 }
 
 /// A page without its carriage returns, made only where it has any
-pub(super) fn unreturned(page: &str) -> Cow<'_, str> {
+pub(in crate::import) fn unreturned(page: &str) -> Cow<'_, str> {
     if page.contains('\r') {
         Cow::Owned(page.replace('\r', ""))
     } else {
@@ -193,9 +195,107 @@ fn name_begun(line: &str, name: &str, lay: &dyn Layout, names: &LabNames) -> Res
     }))
 }
 
+/// What a scan's reading marks of its lines beside the results
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(in crate::import) enum Mark {
+    /// A section's heading
+    Panel,
+    /// A result with no collection date
+    Undated,
+    /// A heading that isn't taken as one
+    Heading,
+    /// Before the page's first table headings
+    Above,
+    /// After the table's end
+    Outside,
+    /// A line not read that stands where a heading would
+    Loose,
+}
+
+/// A page and one of its lines that aren't blank, both counted from 1
+pub(in crate::import) type Place = (usize, usize);
+
+/// What a scanned read is told of the lines, and how it reads them apart from a PDF's own text: a number of a specimen
+/// may be misread, so another one keeps the collection time, and a status line in the table is read as any other
+pub(in crate::import) struct Listed<'a> {
+    /// Whether a line of a page is taken as a section's heading
+    pub heading: &'a dyn Fn(usize, &str) -> bool,
+    /// Each result's line, in the results' order
+    pub at: Vec<Place>,
+    /// Each result's cell as it was read, where its flag was run into its value
+    pub glued: Vec<Option<String>>,
+    pub seen: Vec<(Mark, Place)>,
+    /// Every line not read
+    pub unmatched: Vec<Place>,
+}
+
+impl<'a> Listed<'a> {
+    pub fn new(heading: &'a dyn Fn(usize, &str) -> bool) -> Listed<'a> {
+        Listed {
+            heading,
+            at: Vec::new(),
+            glued: Vec::new(),
+            seen: Vec::new(),
+            unmatched: Vec::new(),
+        }
+    }
+
+    fn mark(&mut self, mark: Mark, at: Place, b: &mut Budget) -> Result<(), Stop> {
+        b.hold(2 * size_of::<(Mark, Place)>())?;
+        self.seen.push((mark, at));
+        Ok(())
+    }
+}
+
+/// A flag run into its value, as it may be read: "88H" is "88 H"
+static GLUED: Pattern = LazyLock::new(|| Regex::new(r"([<>]?=?\d[\d.,]*)(HH|LL|H|L|AA|A)", PLAIN));
+
+/// The result a scanned line holds where its layout reads it only once a flag run into its value is set apart, with the
+/// cell as it was read. No character is changed. `spaced` holds the cells made for it.
+pub(in crate::import) fn mended<'a>(
+    lay: &dyn Layout,
+    cells: &[&'a str],
+    spaced: &'a mut String,
+) -> Result<Option<(Row<'a>, &'a str)>, Stop> {
+    // no layout reads a line of more cells, or fewer
+    if !(3..=6).contains(&cells.len()) {
+        return Ok(None);
+    }
+    let mut found = None;
+    for (at, cell) in cells.iter().enumerate().skip(1).take(cells.len() - 2) {
+        let Some(glued) = whole(&GLUED, cell)? else {
+            continue;
+        };
+        let apart = format!(
+            "{} {}",
+            glued.group(1).unwrap_or_default(),
+            glued.group(2).unwrap_or_default()
+        );
+        let mut tried = cells.to_vec();
+        if let Some(place) = tried.get_mut(at) {
+            *place = &apart;
+        }
+        if lay.row(&tried)?.is_some() {
+            found = Some((at, *cell, apart));
+            break;
+        }
+    }
+    let Some((at, cell, apart)) = found else {
+        return Ok(None);
+    };
+    *spaced = apart;
+    let mut tried = cells.to_vec();
+    if let Some(place) = tried.get_mut(at) {
+        *place = spaced;
+    }
+    Ok(lay.row(&tried)?.map(|row| (row, cell)))
+}
+
 /// What is carried from line to line, and from page to page
 #[derive(Default)]
-struct Reading {
+struct Reading<'s, 'h> {
+    /// A scan's marks; None for a PDF's own text
+    listed: Option<&'s mut Listed<'h>>,
     out: Report,
     /// What the report being read says of itself: a file may hold several
     own: Own,
@@ -211,6 +311,8 @@ struct Page {
     dated: bool,
     /// A line alone in its row that wasn't read, which may begin the name under it
     begun: String,
+    /// The table's headings were read on this page
+    headed: bool,
     provider: Option<Arc<str>>,
     specimen: Option<Arc<str>>,
     reported: Option<Arc<str>>,
@@ -240,7 +342,7 @@ impl Page {
     }
 }
 
-impl Reading {
+impl Reading<'_, '_> {
     /// A line above the table: what it says of the report
     fn heading(
         &mut self,
@@ -254,7 +356,9 @@ impl Reading {
             match when(&found, of.collected)? {
                 Some(time) => self.collected = Some(time),
                 // another report's rows never take the time of the one before
-                None if self.own.specimen != self.out.specimen => self.collected = None,
+                None if self.listed.is_none() && self.own.specimen != self.out.specimen => {
+                    self.collected = None;
+                }
                 None => {}
             }
             page.dated = true;
@@ -274,7 +378,7 @@ impl Reading {
                     ..Own::default()
                 };
                 page.say(&mut self.own);
-                if !page.dated {
+                if !page.dated && self.listed.is_none() {
                     self.collected = None;
                 }
             }
@@ -333,7 +437,8 @@ impl Reading {
             }
         }
         let stripped = strip(line);
-        if let Some(said) = status(line)?
+        if self.listed.is_none()
+            && let Some(said) = status(line)?
             && whole(&STATUS, stripped)?.is_some()
         {
             self.own.status = said.into();
@@ -342,7 +447,16 @@ impl Reading {
         let parts = cells(stripped);
         let indent = line.chars().take_while(|&c| is_space(c)).count();
         let at_panels = indent <= page.header_indent + 1;
-        let row = lay.row(&parts)?;
+        let mut row = lay.row(&parts)?;
+        let mut spaced = String::new();
+        let mut glued = None;
+        if row.is_none()
+            && self.listed.is_some()
+            && let Some((found, cell)) = mended(lay, &parts, &mut spaced)?
+        {
+            row = Some(found);
+            glued = Some(cell);
+        }
         let over = std::mem::take(&mut page.begun);
         match row {
             Some(row) if !over.is_empty() && name_begun(&over, row.name, lay, names)? => {
@@ -351,7 +465,7 @@ impl Reading {
             Some(row) => {
                 let Some(t) = &self.collected else {
                     self.out.undated += 1;
-                    return Ok(());
+                    return self.mark(Mark::Undated, (at, n), b);
                 };
                 // a lone test, printed at the panels' level, is its own order
                 if at_panels {
@@ -370,13 +484,31 @@ impl Reading {
                 b.row()?;
                 b.hold(2 * size_of::<Found>() + heap(&found))?;
                 self.out.results.push(found);
+                if let Some(listed) = self.listed.as_deref_mut() {
+                    let glued = glued.map(str::to_owned);
+                    b.hold(2 * size_of::<Place>() + 2 * size_of::<Option<String>>())?;
+                    b.hold(glued.as_ref().map_or(0, |cell| block(cell.len())))?;
+                    listed.at.push((at, n));
+                    listed.glued.push(glued);
+                }
             }
             None => {
                 let lone = parts.len() == 1;
                 if lone && at_panels && whole(of.panel, stripped)?.is_some() {
+                    let taken = self
+                        .listed
+                        .as_ref()
+                        .is_none_or(|listed| (listed.heading)(at, stripped));
+                    if !taken {
+                        return self.mark(Mark::Heading, (at, n), b);
+                    }
                     stripped.clone_into(&mut self.panel);
+                    self.mark(Mark::Panel, (at, n), b)?;
                 } else {
                     self.unread((at, n), stripped, b)?;
+                    if at_panels {
+                        self.mark(Mark::Loose, (at, n), b)?;
+                    }
                     if lone {
                         stripped.clone_into(&mut page.begun);
                     }
@@ -389,11 +521,23 @@ impl Reading {
     /// A line of the table that isn't read
     fn unread(&mut self, (at, n): (usize, usize), line: &str, b: &mut Budget) -> Result<(), Stop> {
         self.out.unmatched += 1;
+        if let Some(listed) = self.listed.as_deref_mut() {
+            b.hold(2 * size_of::<Place>())?;
+            listed.unmatched.push((at, n));
+        }
         if self.out.quoted.len() < QUOTED {
             b.hold(block(line.len()))?;
             self.out.quoted.push((at, n, line.to_owned()));
         }
         Ok(())
+    }
+
+    /// Notes a line's mark, for a scan
+    fn mark(&mut self, mark: Mark, at: Place, b: &mut Budget) -> Result<(), Stop> {
+        match self.listed.as_deref_mut() {
+            Some(listed) => listed.mark(mark, at, b),
+            None => Ok(()),
+        }
     }
 }
 
@@ -408,17 +552,21 @@ fn heap(r: &Found) -> usize {
 }
 
 /// The cells a line takes to read: it is gone over by each pattern
-pub(super) fn work(line: &str) -> usize {
+pub(in crate::import) fn work(line: &str) -> usize {
     1 + line.len() / 16
 }
 
-pub(super) fn read(
+pub(in crate::import) fn read(
     lay: &dyn Layout,
     pages: &[Option<String>],
     names: &LabNames,
+    listed: Option<&mut Listed>,
     b: &mut Budget,
 ) -> Result<Report, Stop> {
-    let mut reading = Reading::default();
+    let mut reading = Reading {
+        listed,
+        ..Reading::default()
+    };
     for (at, text) in (1..).zip(pages) {
         let Some(text) = text else {
             reading.out.unreadable.push(at);
@@ -458,7 +606,15 @@ pub(super) fn read(
                 reading.heading(lay, &mut page, line, b)?;
                 if at_start(lay.patterns().header, line)?.is_some() {
                     page.in_table = true;
+                    page.headed = true;
                     page.header_indent = line.chars().take_while(|&c| is_space(c)).count();
+                } else {
+                    let mark = if page.headed {
+                        Mark::Outside
+                    } else {
+                        Mark::Above
+                    };
+                    reading.mark(mark, (at, n), b)?;
                 }
             }
         }

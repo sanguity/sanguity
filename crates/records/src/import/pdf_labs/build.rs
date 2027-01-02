@@ -30,7 +30,7 @@ const NAME: &str = "pdf-labs";
 const NAMED: usize = 5;
 
 /// A report that gave results
-pub(super) struct Kept {
+pub(in crate::import) struct Kept {
     pub rel: String,
     pub lay: &'static dyn Layout,
     /// Its document's key
@@ -84,6 +84,8 @@ fn or_null(s: &str) -> Value {
 
 #[derive(Default)]
 struct Events {
+    /// For a scanned read: what each lab detail says of the document it was read from
+    scan: Option<Value>,
     /// Each with its time and id, to be put in order
     events: Vec<(String, usize, Value)>,
     details: Object,
@@ -112,6 +114,10 @@ impl Events {
             Value::Int(Int::Small(n)) => *n != 0,
             _ => true,
         }));
+        let mut detail = detail;
+        if let (Some(scan), Value::Object(fields)) = (&self.scan, &mut detail) {
+            fields.insert("scan", scan.clone());
+        }
         let event = object(fields);
         b.hold(heap(&event) + heap(&detail) + block(t.len()) + RESULT_BYTES)?;
         self.events.push((t.to_owned(), id, event));
@@ -121,7 +127,7 @@ impl Events {
 }
 
 /// When, cut to the minute; a date alone where the time is the noon a date is given
-fn display(t: &str) -> String {
+pub(in crate::import) fn display(t: &str) -> String {
     if t.len() == 19 && t.get(10..) == Some("T12:00:00") {
         first(t, 10).to_owned()
     } else {
@@ -653,16 +659,23 @@ fn series(rows: &[Row], names: &LabNames, b: &mut Budget) -> Result<Value, Stop>
 }
 
 /// The data of an import of `reports`, and what is said of their results
-pub(super) fn build(
+pub(in crate::import) fn build(
     reports: &[Kept],
     names: &LabNames,
+    scan: Option<&Value>,
     warnings: &mut Vec<Warning>,
     b: &mut Budget,
 ) -> Result<Data, Stop> {
     let rows = rows(reports, warnings, b)?;
     unread_numbers(reports, &rows, warnings, b)?;
-    let mut out = Events::default();
-    documents(reports, &rows, &mut out, b)?;
+    let mut out = Events {
+        scan: scan.cloned(),
+        ..Events::default()
+    };
+    // a scanned read's document is stored already
+    if scan.is_none() {
+        documents(reports, &rows, &mut out, b)?;
+    }
     panels(&rows, &mut out, b)?;
     let labs = series(&rows, names, b)?;
     out.events.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));

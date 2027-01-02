@@ -31,11 +31,56 @@ pub enum ScanRefusal {
 
 impl ScanRefusal {
     /// The sentence a person reads
-    pub fn said(&self, _e: Edition) -> String {
-        String::new()
+    pub fn said(&self, e: Edition) -> String {
+        match self {
+            ScanRefusal::Alone => {
+                "A document's results are read from that document alone.".to_owned()
+            }
+            ScanRefusal::PictureFirst => {
+                "A scanned picture is read by text recognition first.".to_owned()
+            }
+            ScanRefusal::Pdf(rel, why) => why.said(rel, e),
+            ScanRefusal::Off => {
+                "This server has no text recognition, so a scanned picture can't be read."
+                    .to_owned()
+            }
+            ScanRefusal::NoWords => {
+                "No words were read from it, so it has no results to show.".to_owned()
+            }
+            ScanRefusal::Unknown => {
+                let labs = crate::import::pdf_labs::layouts()
+                    .map(|l| l.label())
+                    .join(", ");
+                format!(
+                    "It isn't a lab report layout Sanguity knows. It can read reports from {labs}."
+                )
+            }
+            ScanRefusal::Several(labs) => format!(
+                "It looks like more than one lab's layout ({}), so it wasn't read.",
+                labs.join(", ")
+            ),
+            ScanRefusal::NoResults(label) => {
+                format!("It looks like a {label} report, but no results could be read from it.")
+            }
+            ScanRefusal::Layout => "The report's layout isn't one Sanguity reads.".to_owned(),
+            ScanRefusal::DateNeeded => "Enter the date these results were collected.".to_owned(),
+            ScanRefusal::Held => "Those values couldn't be put together as lab results.".to_owned(),
+        }
     }
 
     pub fn name(&self) -> &'static str {
-        ""
+        match self {
+            ScanRefusal::Alone => "Alone",
+            ScanRefusal::PictureFirst => "PictureFirst",
+            ScanRefusal::Pdf(..) => "Pdf",
+            ScanRefusal::Off => "Off",
+            ScanRefusal::NoWords => "NoWords",
+            ScanRefusal::Unknown => "Unknown",
+            ScanRefusal::Several(_) => "Several",
+            ScanRefusal::NoResults(_) => "NoResults",
+            ScanRefusal::Layout => "Layout",
+            ScanRefusal::DateNeeded => "DateNeeded",
+            ScanRefusal::Held => "Held",
+        }
     }
 }

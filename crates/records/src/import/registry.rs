@@ -14,7 +14,7 @@ use super::pdf_labs;
 use super::unread::{self, Around, Reading, unread_said};
 use super::{
     Ask, Budget, Choice, Column, Columns, Data, Files, IMPORTERS, Importer, Read, Refusal, Rel,
-    Stop, Warning, people,
+    Scan, Stop, Warning, people,
 };
 use crate::Edition;
 use crate::watch::ecg::{MAX_UPLOAD_PACKED, MAX_UPLOAD_SAMPLES};
@@ -465,7 +465,7 @@ pub fn read(
             problems,
         })
     };
-    if importer.flags.reads_scan && read.scan.is_none() {
+    if importer.flags.reads_scan && !read.scan.as_ref().is_some_and(Scan::listed) {
         return wrong(vec![Problem(SCAN_SHAPE.to_owned())]);
     }
     let problems = problems(importer, &read, files, a, b)?;

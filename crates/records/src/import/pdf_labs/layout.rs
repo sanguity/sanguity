@@ -49,9 +49,9 @@ pub fn cells(line: &str) -> Vec<&str> {
     out
 }
 
-pub(super) type Pattern = LazyLock<Result<Regex, ReError>>;
+pub(in crate::import) type Pattern = LazyLock<Result<Regex, ReError>>;
 
-pub(super) const PLAIN: Flags = Flags {
+pub(in crate::import) const PLAIN: Flags = Flags {
     ignore_case: false,
     ascii: false,
     multiline: false,
@@ -72,41 +72,53 @@ fn over(_: ReError) -> Stop {
     Refusal::OverLimit.into()
 }
 
-pub(super) fn pattern(p: &'static Pattern) -> Result<&'static Regex, Stop> {
+pub(in crate::import) fn pattern(p: &'static Pattern) -> Result<&'static Regex, Stop> {
     p.as_ref().map_err(|&e| over(e))
 }
 
-pub(super) fn search<'t>(p: &'static Pattern, text: &'t str) -> Result<Option<Match<'t>>, Stop> {
+pub(in crate::import) fn search<'t>(
+    p: &'static Pattern,
+    text: &'t str,
+) -> Result<Option<Match<'t>>, Stop> {
     pattern(p)?.search(text).map_err(over)
 }
 
-pub(super) fn at_start<'t>(p: &'static Pattern, text: &'t str) -> Result<Option<Match<'t>>, Stop> {
+pub(in crate::import) fn at_start<'t>(
+    p: &'static Pattern,
+    text: &'t str,
+) -> Result<Option<Match<'t>>, Stop> {
     pattern(p)?.match_start(text).map_err(over)
 }
 
-pub(super) fn whole<'t>(p: &'static Pattern, text: &'t str) -> Result<Option<Match<'t>>, Stop> {
+pub(in crate::import) fn whole<'t>(
+    p: &'static Pattern,
+    text: &'t str,
+) -> Result<Option<Match<'t>>, Stop> {
     pattern(p)?.fullmatch(text).map_err(over)
 }
 
-pub(super) fn all<'t>(p: &'static Pattern, text: &'t str) -> Result<Vec<Match<'t>>, Stop> {
+pub(in crate::import) fn all<'t>(
+    p: &'static Pattern,
+    text: &'t str,
+) -> Result<Vec<Match<'t>>, Stop> {
     pattern(p)?.find_all(text).map_err(over)
 }
 
 /// The patterns a layout's reading of a page takes
 pub struct Patterns {
     /// The results table's column headings; rows are read only below them, on each page
-    pub(super) header: &'static Pattern,
+    pub(in crate::import) header: &'static Pattern,
     /// A line that ends the table on its page
-    pub(super) end: &'static Pattern,
+    pub(in crate::import) end: &'static Pattern,
     /// Lines inside the table that are neither results nor panels
-    pub(super) ignore: &'static [&'static Pattern],
+    pub(in crate::import) ignore: &'static [&'static Pattern],
     /// A panel heading: one cell that is wholly this
-    pub(super) panel: &'static Pattern,
+    pub(in crate::import) panel: &'static Pattern,
     /// The collection date: `date`, and where given `time`, `ampm` and `tz`
-    pub(super) collected: &'static Pattern,
-    pub(super) reported: &'static Pattern,
-    pub(super) provider: &'static Pattern,
-    pub(super) specimen: &'static Pattern,
+    pub(in crate::import) collected: &'static Pattern,
+    pub(in crate::import) reported: &'static Pattern,
+    pub(in crate::import) provider: &'static Pattern,
+    pub(in crate::import) specimen: &'static Pattern,
 }
 
 /// One lab's report layout
@@ -138,7 +150,7 @@ pub trait Layout: Sync {
     where
         Self: Sized,
     {
-        report::read(self, pages, names, b)
+        report::read(self, pages, names, None, b)
     }
 }
 
@@ -215,7 +227,7 @@ static NOT_ESTABLISHED: Pattern =
 static AFTER_RANGE: Pattern = LazyLock::new(|| Regex::new(r"[A-Za-z%µμ][^<>]*", PLAIN));
 
 /// Whether a value is printed as a number, or a bound's, readable or not
-pub(super) fn is_number(s: &str) -> bool {
+pub(in crate::import) fn is_number(s: &str) -> bool {
     let s = strip(s);
     let after = bound_at(s, 0).unwrap_or(0);
     number_at(s, spaces(s, after)) == Some(s.len())
