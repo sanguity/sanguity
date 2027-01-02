@@ -11,7 +11,7 @@ use store::rows::entries::med_supply::{self, New};
 use store::sealed::Kept;
 
 use super::checks::{Of, changes, clean};
-use super::{from_export, load_back};
+use super::{Loaded, from_export, load_back};
 use crate::ActionError;
 use crate::call::{By, Call};
 use crate::common::Made;
@@ -176,7 +176,7 @@ fn put(d: &Desk, p: ProfileId, body: &Value) -> Made<i64> {
     })
 }
 
-fn load(d: &Desk, p: ProfileId, entries: &[Value]) -> Made<(Object, Vec<LeftOut>)> {
+fn load(d: &Desk, p: ProfileId, entries: &[Value]) -> Made<(Object, Loaded)> {
     let zone = Zone::utc();
     let call = by(&zone)?;
     let mut got = Vec::new();
@@ -189,8 +189,8 @@ fn load(d: &Desk, p: ProfileId, entries: &[Value]) -> Made<(Object, Vec<LeftOut>
         |w| {
             let mut files = Written::of(w);
             let mut back = Back::new(d, p, &call, &photo, &mut files, None, None);
-            let left_out = load_back(&mut back, w, &got)?.left_out;
-            Ok::<_, ActionError>((back.counts.object(), left_out))
+            let loaded = load_back(&mut back, w, &got)?;
+            Ok::<_, ActionError>((back.counts.object(), loaded))
         },
     );
     Ok(done?.value)
@@ -209,8 +209,8 @@ fn an_export_s_settings_come_back() -> Made<()> {
             put(&d, p, items(one)?.get(3).ok_or("a body")?)?;
         }
         let before = stored(&d, p)?;
-        let (counts, left_out) = load(&d, p, items(entries)?)?;
-        assert!(left_out.is_empty());
+        let (counts, loaded) = load(&d, p, items(entries)?)?;
+        assert!(loaded.left_out.is_empty() && loaded.skipped.is_empty());
         for (key, n) in &counts {
             let recorded = object(counted)?.get(key.as_str()).cloned();
             assert_eq!(*n, recorded.unwrap_or(int(0)), "{case}: {}", key.as_str());
@@ -234,7 +234,8 @@ fn an_export_s_settings_come_back() -> Made<()> {
     Ok(())
 }
 
-/// Whose a row that can't be read is isn't known: it is named, left as it is, and the others come
+/// Whose a row that can't be read is isn't known: it is named and left as it is, and those that may be its medication's
+/// aren't loaded beside it
 #[test]
 fn settings_come_back_beside_some_that_can_t_be_read() -> Made<()> {
     let d = open("meds-supply-back-unread", Edition::Server, false)?;
@@ -252,18 +253,32 @@ fn settings_come_back_beside_some_that_can_t_be_read() -> Made<()> {
     )?;
     let before = stored(&d, p)?;
     let entries = [of("fictionol")?, of("madeupine")?];
-    let (counts, left_out) = load(&d, p, &entries)?;
+    let (counts, loaded) = load(&d, p, &entries)?;
     assert_eq!(
         (counts.get("here"), counts.get("supply")),
-        (Some(&int(1)), Some(&int(1)))
+        (Some(&int(1)), Some(&int(0)))
     );
+    assert_eq!(loaded.skipped, ["madeupine"]);
     let named = [LeftOut {
         id: Some(damaged),
         med: None,
     }];
-    assert_eq!(left_out, named);
+    assert_eq!(loaded.left_out, named);
     let after = stored(&d, p)?;
-    assert!(after.starts_with(&before));
-    assert_eq!(after.len(), 3);
+    assert_eq!(after, before);
+    assert_eq!(after.len(), 2);
+    // one that says whose it is, whatever else of it can't be read, keeps back its own alone
+    let broken = json(r#"{"med": "madeupine", "counts": 5}"#)?;
+    write(&d, |w| {
+        med_supply::update(w, p, damaged, &[med_supply::Change::Body(&Kept(broken))])?;
+        Ok(())
+    })?;
+    let (counts, loaded) = load(&d, p, &[of("madeupine")?, of("sampledol")?])?;
+    assert_eq!(
+        (counts.get("here"), counts.get("supply")),
+        (Some(&int(1)), Some(&int(1)))
+    );
+    assert!(loaded.skipped.is_empty());
+    assert_eq!(loaded.left_out.len(), 1);
     Ok(())
 }

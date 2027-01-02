@@ -7,15 +7,17 @@ mod common;
 #[path = "common/notices.rs"]
 mod notices;
 
-use common::recorded::{cases, world};
+use common::recorded::{cases, parsed, world};
 use notices::{
-    Notices, an_import, at, field, ids, int, line, lines, number, own, string, tables, text,
+    DAMAGED, Notices, an_import, at, field, half_read, ids, int, line, lines, number, own, string,
+    tables, text,
 };
 use pycompat::date::DateTime;
 use pycompat::json::Value;
 use pycompat::zone::Zone;
-use records::error::LogicError;
-use records::reports::calendar::{Built, Feed, build, fold, ident, vtimezone};
+use records::Edition;
+use records::error::{LogicError, Table};
+use records::reports::calendar::{Built, Feed, LeftOut, build, fold, ident, vtimezone};
 use records::snapshot::records::Map;
 
 // a test program uses the helpers it needs; naming the others keeps them from being reported as unused
@@ -27,6 +29,7 @@ const _: fn() = || {
         notices::seconds,
         Notices::stamp,
         Notices::medicines,
+        Notices::unread,
         assembly::put_together,
         notices::items,
     );
@@ -596,5 +599,98 @@ fn vtimezones_match_python() -> Result<(), String> {
         assert_eq!(unfolded(&got), unfolded(text(&theirs)), "line {number_}");
         assert_eq!(got, text(&theirs), "line {number_}");
     }
+    Ok(())
+}
+
+/// A feed's all-day supplies, as `day summary`, and what it left out
+fn supplies(
+    of: &Notices,
+    full: bool,
+    watch: (&Value, bool),
+) -> Result<(Vec<String>, Built), String> {
+    let (rows, ctx, set) = (&of.rows, of.world.ctx(), feed(None, full));
+    let built = build(of.put.as_ref(), rows, watch, &set, None, &ids(), &ctx);
+    let built = built.map_err(|e| e.to_string())?;
+    let lines = unfolded(&built.text);
+    let day = |line: &str| line.strip_prefix("DTSTART;VALUE=DATE:").map(str::to_owned);
+    let (mut out, mut on) = (Vec::new(), None);
+    for line in &lines {
+        on = day(line).or(on);
+        if let Some(said) = line.strip_prefix("SUMMARY:") {
+            out.extend(on.take().map(|day| format!("{day} {said}")));
+        }
+    }
+    Ok((out, built))
+}
+
+/// By the line that can be read alone it would end three weeks later, on a day that is not its own
+#[test]
+fn a_supply_that_cant_be_counted_is_in_the_feed_today() -> Result<(), String> {
+    let none = Value::Null;
+    let why = "because something in the records couldn't be read. Details are in Sanguity.";
+    for edition in [Edition::Server, Edition::Phone] {
+        let of = half_read(edition, Some(""), &[])?;
+        let (said, built) = supplies(&of, true, (&none, false))?;
+        assert_eq!(said, ["20261115 Supply: Examplol\\, counted to 2026-11-22"]);
+        assert!(built.left_out.is_empty() && !built.text.replace("\r\n ", "").contains(why));
+        for second in DAMAGED.iter().map(|s| Some(*s)).chain([None]) {
+            let of = half_read(edition, second, &[])?;
+            for full in [true, false] {
+                let (said, built) = supplies(&of, full, (&none, false))?;
+                assert_eq!(said, ["20261115 Sanguity refill"], "{second:?}");
+                let left = LeftOut {
+                    table: Table("med_reminders"),
+                    id: 2,
+                };
+                assert_eq!(built.left_out, [left], "{second:?}");
+                let text = unfolded(&built.text).join("\n");
+                assert_eq!(text.matches(why).count(), 1, "{second:?}");
+            }
+        }
+        // the phone's doses, all or some
+        let of = half_read(edition, Some(""), &[])?;
+        let both = [
+            "20261115 Supply: Examplol\\, counted to 2026-11-22",
+            "20261115 Sanguity refill",
+        ];
+        assert_eq!(supplies(&of, true, (&none, true))?.0, both);
+        let some = parsed(r#"{"med_doses":[5]}"#)?;
+        assert_eq!(supplies(&of, true, (&some, false))?.0, both);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_supplys_own_row_that_cant_be_read_is_named_in_a_feed() -> Result<(), String> {
+    let none = Value::Null;
+    for (numbers, said, named) in [
+        (r#""remind":true,"counts":5"#, 1, true),
+        (r#""remind":5,"counts":[]"#, 1, true),
+        (r#""remind":true,"off":"no""#, 1, true),
+        (r#""remind":false,"counts":5"#, 0, false),
+        (r#""remind":true,"off":true,"counts":5"#, 0, false),
+    ] {
+        let row = format!(r#"{{"med":"own:1","name":"Examplol",{numbers}}}"#);
+        // beside one that asks, of a medicine no longer listed
+        let other = own(8, r#"{"med":"own:9","remind":true}"#, "");
+        let more = [("med_supply", vec![own(7, &row, ""), other])];
+        let of = half_read(Edition::Server, Some(""), &more)?;
+        let (got, built) = supplies(&of, false, (&none, false))?;
+        assert_eq!(got.len(), said, "{numbers}");
+        let left: Vec<_> = built.left_out.iter().map(|l| (l.table.0, l.id)).collect();
+        let its = if named {
+            vec![("med_supply", 7)]
+        } else {
+            vec![]
+        };
+        assert_eq!(left, its, "{numbers}");
+    }
+    // each of its own in a person's calendar: a count that is made again takes the place of none
+    let of = half_read(Edition::Server, Some(""), &[])?;
+    let (_, built) = supplies(&of, false, (&none, true))?;
+    let uids = unfolded(&built.text);
+    let uids: std::collections::BTreeSet<_> =
+        uids.iter().filter(|l| l.starts_with("UID:")).collect();
+    assert_eq!(uids.len(), built.text.matches("BEGIN:VEVENT").count());
     Ok(())
 }

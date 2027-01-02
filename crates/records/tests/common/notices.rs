@@ -5,8 +5,9 @@ use pycompat::date::{Date, DateTime};
 use pycompat::json::{Int, Value};
 use pycompat::zone::Zone;
 use records::Edition;
-use records::assemble::{Assembled, Mode, Rev, assemble};
+use records::assemble::{Assembled, Mode, Passed, Rev, assemble_without};
 use records::meds::doses::Medicines;
+use records::meds::supply::Unread;
 use records::snapshot::records::{Map, Records};
 use records::snapshot::rows::{COLUMNS, Rows};
 use vault::lookup::{CalendarIds, SourceKeys};
@@ -111,9 +112,18 @@ pub fn ids() -> CalendarIds {
 
 /// The records put together, the rows keeping their bodies
 pub fn together(rows: &Rows, world: &World) -> Result<Option<Assembled>, String> {
+    together_without(rows, world, Passed::default())
+}
+
+/// [`together`], of rows from which `without` were taken
+pub fn together_without(
+    rows: &Rows,
+    world: &World,
+    without: Passed,
+) -> Result<Option<Assembled>, String> {
     let bodies = rows.bodies().map_err(|e| e.to_string())?.clone();
     let rev: &Rev = &rev;
-    let made = assemble(bodies, rows, &world.ctx(), Mode::Shown, rev);
+    let made = assemble_without(bodies, rows, &world.ctx(), Mode::Shown, rev, without);
     made.map_err(|e| e.to_string())
 }
 
@@ -125,16 +135,27 @@ impl Notices {
         today: &str,
         zone: &str,
     ) -> Result<Notices, String> {
+        let of = (Edition::Server, Passed::default());
+        Notices::of(tables, watch, (now, today, zone), of)
+    }
+
+    /// [`Notices::new`] on either edition, of tables from which some rows were taken
+    fn of(
+        tables: &Value,
+        watch: Value,
+        (now, today, zone): (&str, &str, &str),
+        (edition, without): (Edition, Passed),
+    ) -> Result<Notices, String> {
         let rows = rows(tables)?;
         let world = World {
             now: DateTime::parse(now).ok_or("no instant")?,
             today: Date::parse(today).ok_or("no day")?,
             zone: Zone::named(zone).ok_or("no zone")?,
-            edition: Edition::Server,
+            edition,
             shelf: shelf()?,
             pepper: pepper(),
         };
-        let put = together(&rows, &world)?;
+        let put = together_without(&rows, &world, without)?;
         Ok(Notices {
             rows,
             world,
@@ -152,6 +173,12 @@ impl Notices {
             doses: put.map_or(&[][..], Assembled::doses),
             watch: &self.watch,
         }
+    }
+
+    /// What was left out of the records
+    pub fn unread(&self) -> Unread<'_> {
+        let put = self.put.as_ref();
+        put.map_or_else(Unread::default, |put| put.uncounted(false))
     }
 
     /// Seconds from 1970 of the instant it is read at
@@ -239,4 +266,66 @@ pub fn an_import(meta: &str) -> String {
     format!(
         r#"{{"id":1,"profile_id":1,"at":1,"origin":"upload","format":"fhir","meta":{meta},"synced":null,"connection_id":null,"note":null,"name":null,"created_by":1}}"#
     )
+}
+
+/// Each way the second line of [`half_read`] is damaged
+pub const DAMAGED: [&str; 21] = [
+    r#","from":5"#,
+    r#","from":"soon""#,
+    r#","until":5"#,
+    r#","days":"mo""#,
+    r#","days":["xx"]"#,
+    r#","times":"20:00""#,
+    r#","times":[20]"#,
+    r#","times":["8 pm"]"#,
+    r#","times":[]"#,
+    r#","times":"20:00","asneeded":true"#,
+    r#","asneeded":true"#,
+    r#","times":[],"amounts":[],"asneeded":"no""#,
+    r#","amounts":5"#,
+    r#","amounts":[{"amount":"3","unit":"tablet"}]"#,
+    r#","amounts":[5]"#,
+    r#","amounts":[{"amount":3,"unit":"tablet"},{"amount":3,"unit":"tablet"}]"#,
+    r#","dose":5"#,
+    r#","resumed":"often""#,
+    r#","answered":5"#,
+    r#","med":5"#,
+    r#","med":null"#,
+];
+
+/// Medicine "own:1" with Remind me on and 28 tablets counted today, and two lines of it, of one tablet a day and of
+/// three: what is left is seven days of both, and twenty-eight of the first. `second` stands over what the second says;
+/// with none its body can't be read at all, and a server's records are put together without it. `more` are tables that
+/// stand over these
+pub fn half_read(
+    edition: Edition,
+    second: Option<&str>,
+    more: &[(&'static str, Vec<String>)],
+) -> Result<Notices, String> {
+    let of = |id, time: &str, n: u8, more: &str| {
+        let amounts = format!(r#","amounts":[{{"amount":{n},"unit":"tablet"}}]{more}"#);
+        line(id, "own:1", &format!(r#"["{time}"]"#), "UTC", &amounts)
+    };
+    let damaged = own(2, r#""made-up damage""#, r#","remind":1,"paused":0"#);
+    let second = match (second, edition) {
+        (Some(second), _) => Some(of(2, "20:00", 3, second)),
+        (None, Edition::Phone) => Some(damaged),
+        (None, Edition::Server) => None,
+    };
+    let lines = [of(1, "08:00", 1, "")].into_iter().chain(second.clone());
+    let counted = r#"{"med":"own:1","name":"Examplol","remind":true,"counts":[{"day":"2026-11-15","amount":28,"unit":"tablet"}]}"#;
+    let opted = r#"{"user_id":1,"profile_id":1,"kind":"refills","created":1}"#;
+    let mut all = vec![
+        ("med_reminders", lines.collect()),
+        ("med_supply", vec![own(1, counted, "")]),
+        ("notify_optins", vec![opted.to_owned()]),
+    ];
+    all.extend(more.iter().cloned());
+    let (now, today) = ("2026-11-15T14:05:00Z", "2026-11-15");
+    let mut without = Passed::default();
+    if second.is_none() {
+        without.lines.push((2, None));
+    }
+    let of = (edition, without);
+    Notices::of(&tables(&all), Value::Null, (now, today, "UTC"), of)
 }

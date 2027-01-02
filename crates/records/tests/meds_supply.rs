@@ -19,8 +19,8 @@ use records::meds::doses::{Entry, PhoneDose, PhoneMed, phone_doses, schedule_cou
 use records::meds::list::{Fill, Med, gaps};
 use records::meds::schedule::{Course, Line, lines as lines_of, listing};
 use records::meds::supply::{
-    Merged, Profile, Supply, Unread, estimate, lead_of, merge, norm_unit, parse_qty, phoned,
-    remind_day, remind_due,
+    Merged, Profile, Supply, Unread, doses_unread, estimate, lead_of, merge, norm_unit, parse_qty,
+    phoned, remind_day, remind_due, remind_unread,
 };
 use records::snapshot::ctx::{Attached, FileRef, Settings};
 use records::snapshot::records::Map;
@@ -123,13 +123,44 @@ fn estimated(args: &Value) -> Result<(Vec<Supply>, Date), String> {
     Ok((estimate(&of, world.today, lead, &there), world.today))
 }
 
-/// The lines of the table, and the medication in each, that 0.4.2 counts by passing over a count it can't read, on a day
-/// there isn't. Here such a medication isn't counted by its schedule: the other counts alone may say too much is left
-const PASSED_OVER: [(&str, usize, &str); 3] = [
+/// The lines of the table, and the medication in each, one of whose counts is of a day there isn't, or of a day written
+/// otherwise than YYYY-MM-DD. 0.4.2 goes by its other counts in the first three, which may say too much is left, and in
+/// the rest finds no fill. Here what is left isn't known, and that is said
+const UNDATED: [(&str, usize, &str); 8] = [
     ("counted", 231, "examplol"),
     ("estimate", 296, "own:0000000000000002"),
     ("estimate", 394, "own:0000000000000002"),
+    ("estimate", 272, "own:0000000000000002"),
+    ("estimate", 313, "own:0000000000000001"),
+    ("estimate", 356, "benazepril-vitamin b12"),
+    ("estimate", 403, "own:0000000000000002"),
+    ("estimate", 418, "own:0000000000000001"),
 ];
+
+/// The count 0.4.2 makes of one of [`UNDATED`], as it is said here
+fn not_known(theirs: &Value) -> Result<Value, String> {
+    let Value::Object(theirs) = theirs else {
+        return Err("no count".to_owned());
+    };
+    let mut out = theirs.clone();
+    for key in [
+        "end",
+        "days_left",
+        "left",
+        "unit",
+        "fill",
+        "other",
+        "why_none",
+    ] {
+        out.insert(key, Value::Null);
+    }
+    out.insert("basis", string("none"));
+    out.insert("notes", Value::Array(Vec::new()));
+    for (key, is) in [("low", false), ("ended", false), ("unread", true)] {
+        out.insert(key, Value::Bool(is));
+    }
+    Ok(object(out))
+}
 
 fn compared(name: &str, least: usize) -> Result<(), String> {
     let rows = table(FILLS, name);
@@ -142,23 +173,27 @@ fn compared(name: &str, least: usize) -> Result<(), String> {
             .zip(items(at(&theirs, 0)))
             .zip(items(at(&theirs, 1)))
         {
-            if PASSED_OVER.contains(&(name, line, e.key.as_str())) {
-                assert!(!["units", "count"].contains(&e.basis), "line {line}");
-                assert!(e.left.is_none(), "line {line}");
-                continue;
-            }
+            let undated = UNDATED.contains(&(name, line, e.key.as_str()));
+            let said = match undated {
+                true => &not_known(theirs_)?,
+                false => theirs_,
+            };
+            assert_eq!(remind_unread(e), undated && e.remind, "line {line}");
             let counted = object(e.write());
             let Value::Object(counted_) = &counted else {
                 return Err("no count".to_owned());
             };
             for (key, value) in counted_ {
                 let key = key.as_str();
-                assert!(alike(value, field(theirs_, key)), "line {line}: {key}");
+                assert!(alike(value, field(said, key)), "line {line}: {key}");
             }
-            assert!(alike(&counted, theirs_), "line {line}: its keys");
+            assert!(alike(&counted, said), "line {line}: its keys");
             let reminds = remind_day(e, today).map(|d| d.isoformat());
             assert!(
-                alike(&maybe(reminds.as_deref()), day),
+                alike(
+                    &maybe(reminds.as_deref()),
+                    if undated { &Value::Null } else { day }
+                ),
                 "line {line}: the day"
             );
         }
@@ -248,6 +283,17 @@ fn stored(id: i64, med: &str, time: &str, changed: &str) -> Result<MedReminderRo
 
 /// The end and basis of each count, with the second line of the first medication changed and the person's own numbers
 fn ends_of(changed: &str, own: &str) -> Result<Vec<(Option<String>, &'static str)>, String> {
+    let counts = counts_of(&two_filled()?, changed, own, Unread::default())?;
+    Ok(counts.into_iter().map(|e| (e.end, e.basis)).collect())
+}
+
+/// The counts [`ends_of`] gives the ends of, of these medications
+fn counts_of(
+    meds: &[Med],
+    changed: &str,
+    own: &str,
+    unread: Unread<'_>,
+) -> Result<Vec<Supply>, String> {
     let rows = [
         stored(1, "examplol", "08:00", "{}")?,
         stored(2, "examplol", "20:00", changed)?,
@@ -259,21 +305,20 @@ fn ends_of(changed: &str, own: &str) -> Result<Vec<(Option<String>, &'static str
         Edition::Server,
     )
     .map_err(|e| e.to_string())?;
-    let meds = two_filled()?;
     let lines = lines_of(&listed);
     let own = assembly::json(own);
     let profile = Profile {
-        medications: &meds,
+        medications: meds,
         lines: &lines,
         doses: &[],
         phone: &[],
         own: items(&own),
-        unread: Unread::default(),
+        unread,
     };
     let today = Date::parse("2026-11-15").ok_or("no day")?;
     let mut counts = estimate(&profile, today, 7, &zone("UTC")?);
     counts.sort_by(|a, b| a.key.cmp(&b.key));
-    Ok(counts.into_iter().map(|e| (e.end, e.basis)).collect())
+    Ok(counts)
 }
 
 #[test]
@@ -591,4 +636,259 @@ fn a_count_that_cannot_be_read_gives_no_count_of_units() -> Result<(), String> {
         assert_eq!(of(&second)?, [(None, "none"), other.clone()], "{second}");
     }
     Ok(())
+}
+
+/// Two medications, each filled with 60 tablets for 20 days on 2026-11-01
+fn filled_for_days() -> Result<Vec<Med>, String> {
+    let events = assembly::json(
+        r#"[{"id":1,"k":"med","t":"2025-01-01","title":"Examplol 5 mg"},{"id":2,"k":"rx","t":"2026-11-01","title":"Examplol 5 mg"},
+            {"id":3,"k":"med","t":"2025-01-01","title":"Sampledol 5 mg"},{"id":4,"k":"rx","t":"2026-11-01","title":"Sampledol 5 mg"}]"#,
+    );
+    let details = assembly::json(
+        r#"{"2":{"quantity":"60 TAB","daysSupply":20},"4":{"quantity":"60 TAB","daysSupply":20}}"#,
+    );
+    let world = dated("2026-11-15", false)?;
+    medications(&events, &details, &Value::Array(Vec::new()), &world)
+}
+
+/// A count as `basis end unread why`, its end and why "-" for none
+fn told(e: &Supply) -> String {
+    let end = e.end.as_deref().unwrap_or("-");
+    format!(
+        "{} {end} {} {}",
+        e.basis,
+        e.unread,
+        e.why_none.unwrap_or("-")
+    )
+}
+
+/// A count that can't be read ends what can be told by those before it, and a later one that can begins it again
+#[test]
+fn a_count_that_cannot_be_read_ends_the_chain_there() -> Result<(), String> {
+    let meds = filled_for_days()?;
+    let first = |counts: &[&str]| -> Result<String, String> {
+        let own = format!(r#"[{{"med":"examplol","counts":[{}]}}]"#, counts.join(","));
+        let counts = counts_of(&meds, "{}", &own, Unread::default())?;
+        assert_eq!(
+            counts.get(1).map(told).as_deref(),
+            Some("days 2026-11-21 false -")
+        );
+        counts
+            .first()
+            .map(told)
+            .ok_or_else(|| "no count".to_owned())
+    };
+    let early = r#"{"day":"2026-10-20","amount":"many","unit":"tablets"}"#;
+    let bad = r#"{"day":"2026-11-10","amount":40}"#;
+    let good = r#"{"day":"2026-11-14","amount":10,"unit":"tablets"}"#;
+    // after the latest fill, neither the fills before it nor their days say what is left
+    assert_eq!(first(&[bad])?, "none - true -");
+    // before it, the fill is counted from, without what was left over
+    assert_eq!(first(&[early])?, "days 2026-11-21 true -");
+    for counts in [[bad, good], [good, bad]] {
+        assert_eq!(first(&counts)?, "count 2026-11-19 false -");
+    }
+    // one of the same day is the later for being listed later
+    let same = good.replace("10,", "-1,");
+    assert_eq!(first(&[&same, good])?, "count 2026-11-19 false -");
+    assert_eq!(first(&[good, &same])?, "none - true -");
+    // one to come isn't counted yet, and whose day can't be read may be any
+    let soon = bad.replace("11-10", "11-16");
+    assert_eq!(first(&[&soon])?, "days 2026-11-21 false -");
+    for day in ["2026-02-30", "2026-W45-1", "soon", ""] {
+        let undated = good.replace("2026-11-14", day);
+        assert_eq!(first(&[good, &undated])?, "none - true -", "{day}");
+    }
+    // nor whether an empty one beside others was one
+    assert_eq!(first(&["null"])?, "days 2026-11-21 true -");
+    assert_eq!(first(&["null", good])?, "none - true -");
+    Ok(())
+}
+
+#[test]
+fn the_days_of_the_fills_do_not_stand_in_for_a_later_count() -> Result<(), String> {
+    let meds = filled_for_days()?;
+    let of = |changed: &str, day: Option<&str>| -> Result<String, String> {
+        let count = day.map(|day| format!(r#"{{"day":"{day}","amount":200,"unit":"tablets"}}"#));
+        let own = format!(
+            r#"[{{"med":"examplol","remind":true,"counts":[{}]}}]"#,
+            count.unwrap_or_default()
+        );
+        let counts = counts_of(&meds, changed, &own, Unread::default())?;
+        counts
+            .first()
+            .map(told)
+            .ok_or_else(|| "no count".to_owned())
+    };
+    let days = r#"{"days":["xx"]}"#;
+    assert_eq!(of(days, None)?, "days 2026-11-21 true -");
+    for (day, said) in [
+        ("2026-10-31", "days 2026-11-21 true -"),
+        ("2026-11-01", "none - true -"),
+        ("2026-11-15", "none - true -"),
+        ("soon", "none - true -"),
+    ] {
+        assert_eq!(of(days, Some(day))?, said, "{day}");
+    }
+    // the later of two, whichever is listed first
+    for later in [["2026-10-20", "2026-11-05"], ["2026-11-05", "2026-10-20"]] {
+        let counts = later.map(|day| format!(r#"{{"day":"{day}","amount":200,"unit":"tablets"}}"#));
+        let own = format!(r#"[{{"med":"examplol","counts":[{}]}}]"#, counts.join(","));
+        let counts = counts_of(&meds, days, &own, Unread::default())?;
+        assert_eq!(counts.first().map(told).as_deref(), Some("none - true -"));
+    }
+    // a line turned on again on no day is read, as an export may hold it
+    let counts = counts_of(
+        &meds,
+        r#"{"resumed":[["2026-01-01",null]]}"#,
+        "[]",
+        Unread::default(),
+    )?;
+    assert!(counts.iter().all(|e| !e.unread));
+    Ok(())
+}
+
+/// What is left out of the records, or can't be read of the person's own numbers, is said by the counts it may be of
+#[test]
+fn what_is_left_out_is_said_by_the_counts_it_may_be_of() -> Result<(), String> {
+    let meds = filled_for_days()?;
+    let whose = |own: &str, unread: Unread<'_>| -> Result<[bool; 2], String> {
+        let counts = counts_of(&meds, "{}", own, unread)?;
+        match counts.as_slice() {
+            [a, b] => Ok([a.unread, b.unread]),
+            _ => Err("two counts".to_owned()),
+        }
+    };
+    let none = Unread::default();
+    assert_eq!(whose("[]", none)?, [false, false]);
+    let line = |med: Option<&str>| [(9, med.map(str::to_owned))];
+    for (med, said) in [
+        (Some("examplol"), [true, false]),
+        (Some("sampledol"), [false, true]),
+        (Some("fictionol"), [false, false]),
+        (None, [true, true]),
+    ] {
+        let lines = line(med);
+        let unread = Unread {
+            lines: &lines,
+            ..none
+        };
+        assert_eq!(whose("[]", unread)?, said, "{med:?}");
+    }
+    let own = Unread { own: &[7], ..none };
+    assert_eq!(whose("[]", own)?, [true, true]);
+    // which may hold a count too, later than the fills
+    let counts = counts_of(&meds, "{}", "[]", own)?;
+    assert_eq!(counts.first().map(told).as_deref(), Some("none - true -"));
+    // a medication's own row is its numbers, whoever's another was
+    let its = r#"[{"med":"examplol","remind":true}]"#;
+    assert_eq!(whose(its, own)?, [false, true]);
+    assert_eq!(whose(r#"[{"med":5,"remind":true}]"#, none)?, [true, true]);
+    let phone = Unread {
+        phone: true,
+        ..none
+    };
+    assert_eq!(whose("[]", phone)?, [true, true]);
+    // one not counted by a schedule doesn't rest on them
+    let profile = Profile {
+        medications: &meds,
+        lines: &[],
+        doses: &[],
+        phone: &[],
+        own: &[],
+        unread: phone,
+    };
+    let today = Date::parse("2026-11-15").ok_or("no day")?;
+    let counts = estimate(&profile, today, 7, &zone("UTC")?);
+    assert!(counts.len() == 2 && counts.iter().all(|e| !e.unread));
+    // but its numbers may be lost: the fills are still counted
+    let lost = Profile {
+        unread: own,
+        ..profile
+    };
+    let counts = estimate(&lost, today, 7, &zone("UTC")?);
+    assert!(counts.iter().all(|e| told(e) == "days 2026-11-21 true -"));
+    Ok(())
+}
+
+#[test]
+fn a_switch_that_cannot_be_read_is_taken_to_ask() -> Result<(), String> {
+    let meds = filled_for_days()?;
+    for (held, remind, off, unread) in [
+        (r#""remind":true"#, true, false, false),
+        (r#""remind":null,"off":null"#, false, false, false),
+        (r#""remind":5"#, true, false, true),
+        (r#""remind":"""#, true, false, true),
+        (r#""remind":true,"off":"no""#, true, false, true),
+        (r#""remind":true,"off":0"#, true, false, true),
+        (r#""remind":false,"off":5"#, false, false, true),
+    ] {
+        let own = format!(r#"[{{"med":"examplol",{held}}}]"#);
+        let counts = counts_of(&meds, "{}", &own, Unread::default())?;
+        let e = counts.first().ok_or("no count")?;
+        assert_eq!((e.remind, e.off, e.unread), (remind, off, unread), "{held}");
+        assert_eq!(remind_unread(e), remind && unread, "{held}");
+    }
+    // one that isn't to be counted rests on nothing
+    let own = r#"[{"med":"examplol","remind":true,"off":true,"counts":"many"}]"#;
+    let counts = counts_of(&meds, "{}", own, Unread::default())?;
+    let e = counts.first().ok_or("no count")?;
+    assert!(!e.unread && !remind_unread(e));
+    Ok(())
+}
+
+/// Beside what the fills say, which comes first
+#[test]
+fn what_cannot_be_counted_is_due_as_a_kind_of_its_own() -> Result<(), String> {
+    let mut meds = filled_for_days()?;
+    meds.reverse();
+    let own = assembly::json(
+        r#"[{"med":"sampledol","remind":true,"lead":9},{"med":"examplol","remind":true},{"med":"fictionol","remind":true}]"#,
+    );
+    let profile = Profile {
+        medications: &meds,
+        lines: &[],
+        doses: &[],
+        phone: &[],
+        own: items(&own),
+        unread: Unread {
+            lines: &[(9, None)],
+            ..Unread::default()
+        },
+    };
+    let today = Date::parse("2026-11-15").ok_or("no day")?;
+    let due = remind_due(&profile, today, 2, &zone("UTC")?);
+    let said = assembly::json(
+        r#"[{"key":"sampledol","name":"Sampledol 5 mg","end":"2026-11-21"},
+            {"key":"examplol","name":"Examplol 5 mg","unread":true},{"key":"sampledol","name":"Sampledol 5 mg","unread":true}]"#,
+    );
+    assert_eq!(Value::Array(due), said);
+    Ok(())
+}
+
+#[test]
+fn a_dose_of_the_phone_that_cannot_be_read_is_told() {
+    let of = |rows: &str| {
+        let watch = assembly::json(&format!(r#"{{"tz":"Nowhere/Made_Up","med_doses":{rows}}}"#));
+        doses_unread(&watch)
+    };
+    let taken = r#"["2026-11-01T06:30:00Z","Examplol","taken"]"#;
+    for whole in [
+        "null".to_owned(),
+        "[]".to_owned(),
+        format!("[{taken}]"),
+        // read, and no dose
+        format!(r#"[{taken},["2026-11-01T06:30:00Z","Examplol","snoozed"]]"#),
+    ] {
+        assert!(!of(&whole), "{whole}");
+    }
+    for broken in [
+        "5".to_owned(),
+        format!("[{taken},5]"),
+        format!(r#"[{taken},["soon","Examplol","taken"]]"#),
+        format!(r#"[{taken},["soon","Examplol","skipped"]]"#),
+        format!(r#"[{taken},["2026-11-01T06:30:00Z","Examplol",5]]"#),
+    ] {
+        assert!(of(&broken), "{broken}");
+    }
 }

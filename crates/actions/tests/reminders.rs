@@ -1019,6 +1019,8 @@ fn nothing_is_written_over_a_line_that_is_partly_read() -> Made<()> {
         ("asneeded", "true"),
         ("amounts", "5"),
         ("amounts", "[5]"),
+        ("amounts", "[null, null]"),
+        ("asneeded", "0"),
         ("days", r#""mo""#),
         ("days", "[1]"),
         ("from", "20261101"),
@@ -1048,9 +1050,7 @@ fn nothing_is_written_over_a_line_that_is_partly_read() -> Made<()> {
         let named: Vec<_> = listed.left_out.iter().map(|left| left.id).collect();
         // what only a change looks at isn't named: what the line gives is known
         let only_changed = value
-            == r#"{"latest": "2026-09-01", "taken": [{"strength": "10mg", "stopped": null}]}"#
-            || (key, value) == ("amounts", "5")
-            || (key, value) == ("tz", "5");
+            == r#"{"latest": "2026-09-01", "taken": [{"strength": "10mg", "stopped": null}]}"#;
         assert_eq!(named.is_empty(), only_changed, "{key} {value}");
         // one begun today and one paused are changed where they are: neither is written over
         for (day, paused) in [(1, false), (15, false), (1, true)] {
@@ -1087,7 +1087,14 @@ fn nothing_is_written_over_a_line_that_is_partly_read() -> Made<()> {
     for key in ["amounts", "until", "dose", "answered", "asneeded"] {
         body.remove(key);
     }
+    // one turned on again on no day, as an export may hold it, is too
+    body.insert("resumed", json(r#"[["2026-09-01", null]]"#)?);
     put_body(&d, id, Value::Object(body))?;
+    assert!(
+        reminders::list(&d, &when.by(EDITOR), P)?
+            .left_out
+            .is_empty()
+    );
     change(&d, &when, id, r#"{"times": ["20:00"]}"#)?;
     assert_eq!(spans(&d, &when)?.len(), 2);
     Ok(())
@@ -1726,6 +1733,115 @@ fn a_phone_s_doses_are_counted_and_said_where_unread() -> Made<()> {
     Ok(())
 }
 
+/// A file that is read, with a dose in it that isn't: as if it had sent the others alone
+#[test]
+fn a_broken_dose_of_the_phone_is_said_by_what_is_counted() -> Made<()> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let d = made("meds-phone-broken", edition)?;
+        let when = at("2026-11-15T12:00:00+00:00")?;
+        let one = format!(r#"{{{UTC}, "amounts": [{{"amount": 0.5, "unit": "tablet"}}]}}"#);
+        let id = add(&d, &when, &one)?.id;
+        count(&d, &when, "2026-11-15", 10.0)?;
+        let said_of = |med: &str| -> Made<(String, String, bool)> {
+            let (count, unread) = estimate(&d, &when, med)?;
+            Ok((of(&count, "days_left"), of(&count, "unread"), unread.phone))
+        };
+        phone_sends(&d, Some(TAKEN))?;
+        let whole = ("19".to_owned(), "-".to_owned(), false);
+        assert_eq!(said_of("fictionol")?, whole, "{edition:?}");
+        for broken in [
+            "5",
+            r#"["2026-11-15T08:05:00+00:00", "Fictionol 10 mg tablet", 5]"#,
+            r#"["soon", "Fictionol 10 mg tablet", "taken"]"#,
+        ] {
+            phone_sends(&d, Some(&format!("{TAKEN}, {broken}")))?;
+            let some = ("19".to_owned(), "true".to_owned(), true);
+            assert_eq!(said_of("fictionol")?, some, "{edition:?} {broken}");
+            // one that isn't counted by a schedule doesn't rest on them
+            assert_eq!(said_of("madeupine")?.1, "-", "{edition:?} {broken}");
+        }
+        let saved = change(&d, &when, id, r#"{"times": ["20:00"]}"#)?;
+        assert!(saved.phone_unread, "{edition:?}");
+    }
+    Ok(())
+}
+
+/// An amount that is no list is listed as none, and a switch that is neither yes nor no is neither
+#[test]
+fn what_is_listed_as_none_is_named_and_not_counted() -> Made<()> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let d = made("meds-listed-as-none", edition)?;
+        let when = at("2026-11-15T12:00:00+00:00")?;
+        add(&d, &when, &format!("{{{UTC}}}"))?;
+        let three = r#""amounts": [{"amount": 3, "unit": "tablet"}]"#;
+        let second = add(&d, &when, &format!("{{{UTC}, {three}}}"))?.id;
+        count(&d, &when, "2026-11-15", 28.0)?;
+        let low = ["count", "7", "true", "-"];
+        assert_eq!(said(&estimate(&d, &when, "fictionol")?.0), low);
+        let whole = body_of(&d, second)?;
+        for (key, value) in [
+            ("amounts", "5"),
+            ("amounts", "[null, null]"),
+            ("amounts", "\"3\""),
+        ] {
+            let mut body = whole.clone();
+            body.insert(key, json(value)?);
+            put_body(&d, second, Value::Object(body))?;
+            let (count, unread) = estimate(&d, &when, "fictionol")?;
+            assert_eq!(said(&count), NOT_COUNTED, "{value}");
+            assert_eq!(of(&count, "why_none"), "null", "{value}");
+            let named: Vec<_> = unread.lines.iter().map(|left| left.id).collect();
+            assert_eq!(named, [Some(second)], "{value}");
+        }
+        // a paused line gives none, whatever it says
+        let pause = Switch {
+            on: None,
+            paused: Some(true),
+        };
+        reminders::switch(&d, &when.by(EDITOR), P, second, pause)?;
+        let alone = ["count", "28", "false", "-"];
+        assert_eq!(said(&estimate(&d, &when, "fictionol")?.0), alone);
+        damage(&d, "med_reminders", second)?;
+        assert_eq!(said(&estimate(&d, &when, "fictionol")?.0), alone);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_switch_of_a_supply_that_can_t_be_read_is_named_and_kept() -> Made<()> {
+    let d = made("meds-supply-switch", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    add(&d, &when, &format!("{{{UTC}}}"))?;
+    count(&d, &when, "2026-11-15", 28.0)?;
+    let counted = r#""counts": [{"day": "2026-11-15", "amount": 28.0, "unit": "tablets"}]"#;
+    for (switches, named) in [
+        (r#""remind": 5"#, true),
+        (r#""off": "no""#, true),
+        (r#""remind": null, "off": null"#, false),
+        (r#""name": "Fictionol""#, false),
+    ] {
+        let body = json(&format!(r#"{{"med": "fictionol", {counted}, {switches}}}"#))?;
+        write(&d, |w| {
+            med_supply::update(w, P, 1, &[med_supply::Change::Body(&Kept(body))])?;
+            w.bump(P)
+        })?;
+        let (count_, unread) = estimate(&d, &when, "fictionol")?;
+        assert_eq!(unread.supply.len(), usize::from(named), "{switches}");
+        let said_unread = if named { "true" } else { "-" };
+        assert_eq!(
+            said(&count_),
+            ["count", "28", "false", said_unread],
+            "{switches}"
+        );
+        // a count added would keep it as a no
+        let before = stored(&d, "med_supply")?;
+        let done = count(&d, &when, "2026-11-15", 27.0);
+        assert_eq!(unreadable(done), named, "{switches}");
+        assert_eq!(stored(&d, "med_supply")? == before, named, "{switches}");
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------ what a change keeps
 
 #[test]
@@ -1805,6 +1921,33 @@ fn a_kept_line_that_isn_t_whole_isn_t_cut_short() -> Made<()> {
     assert!(body_of(&d, 2)? == body && rev(&d, &when, id)? == was);
     put_body(&d, 2, Value::Object(whole))?;
     change(&d, &when, id, sooner)?;
+    Ok(())
+}
+
+/// Nor is it lost where nothing would be left of it
+#[test]
+fn a_kept_line_that_isn_t_whole_isn_t_removed_by_a_change() -> Made<()> {
+    let d = made("meds-kept-lost", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let id = add(&d, &when, r#"{"start": "2026-11-15"}"#)?.id;
+    change(
+        &d,
+        &when,
+        id,
+        r#"{"times": ["20:00"], "start": "2026-12-01"}"#,
+    )?;
+    let whole = body_of(&d, 2)?;
+    let mut body = whole.clone();
+    body.insert("tz", json("5")?);
+    put_body(&d, 2, Value::Object(body.clone()))?;
+    let was = rev(&d, &when, id)?;
+    let now = r#"{"times": ["20:00"], "start": "2026-11-15"}"#;
+    let call = when.by(EDITOR);
+    let done = reminders::change(&d, &call, P, id, &daily(now)?, Some(&was));
+    assert!(unreadable(done));
+    assert!(body_of(&d, 2)? == body && rev(&d, &when, id)? == was);
+    put_body(&d, 2, Value::Object(whole))?;
+    assert_eq!(change(&d, &when, id, now)?.removed, [2]);
     Ok(())
 }
 

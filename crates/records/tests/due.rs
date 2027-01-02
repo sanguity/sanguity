@@ -11,16 +11,19 @@ use std::collections::BTreeSet;
 
 use common::recorded::{cases, world};
 use notices::{
-    Notices, at, field, ids, int, items, line, lines, number, own, string, tables, text,
+    DAMAGED, Notices, at, field, half_read, ids, int, items, line, lines, number, own, string,
+    tables, text,
 };
 use pycompat::date::{Date, DateTime};
 use pycompat::json::Value;
 use pycompat::text::{first, lower};
 use pycompat::zone::Zone;
+use records::Edition;
 use records::error::{LogicError, Table};
 use records::meds::doses::{Counts, MedLog, ScheduleCounts};
 use records::meds::due::{
-    DoseTimes, Due, DueNow, Kind, Moment, dose_times, doses_wanted, due, open_doses, still_due,
+    DoseTimes, Due, DueNow, Kind, Moment, dose_times, doses_wanted, due, due_refills, open_doses,
+    refill_words, still_due,
 };
 use records::meds::supply::Unread;
 use records::snapshot::records::Records;
@@ -66,7 +69,7 @@ fn moments(all: &[Moment]) -> Value {
 fn told(of: &Notices) -> Result<Vec<Due>, String> {
     due(
         &of.medicines(),
-        &Unread::default(),
+        &of.unread(),
         &of.rows,
         &ids(),
         &of.world.ctx(),
@@ -383,7 +386,7 @@ fn nothing_is_due_while_what_was_sent_cannot_be_read() -> Result<(), String> {
     of.rows = notices::rows(&Value::Object(held))?;
     let got = due(
         &of.medicines(),
-        &Unread::default(),
+        &of.unread(),
         &of.rows,
         &ids(),
         &of.world.ctx(),
@@ -524,7 +527,7 @@ fn asked(more: &[(&'static str, Vec<String>)], now: &str) -> Result<Notices, Str
 fn now_due(of: &Notices) -> Result<DueNow, LogicError> {
     due(
         &of.medicines(),
-        &Unread::default(),
+        &of.unread(),
         &of.rows,
         &ids(),
         &of.world.ctx(),
@@ -726,4 +729,241 @@ fn many_zones_are_held_against_a_long_history() -> Result<(), String> {
         assert_eq!(got.len(), open, "{taken}");
     }
     Ok(())
+}
+
+/// The keys of the notices of supplies, without the profile, the medicine and the person
+fn refills(of: &Notices, unread: &Unread<'_>) -> Result<(Vec<String>, DueNow), String> {
+    let (medicines, ctx) = (of.medicines(), of.world.ctx());
+    let now = due_refills(&medicines, unread, &of.rows, &ids(), &ctx).map_err(|e| e.to_string())?;
+    let tag = ids().tag("own:1");
+    let what = |d: &Due| {
+        let key = d.key.strip_prefix(&format!("refills:1:{tag}:"));
+        key.map_or_else(|| d.key.clone(), str::to_owned)
+    };
+    Ok((now.due.iter().map(what).collect(), now))
+}
+
+/// Seven days are left by both lines, and that is said; by the one that can be read it would be four times as many
+#[test]
+fn a_supply_that_cant_be_counted_is_told_of_in_place_of_running_low() -> Result<(), String> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let of = half_read(edition, Some(""), &[])?;
+        let (keys, now) = refills(&of, &of.unread())?;
+        assert_eq!(keys, ["2026-11-22:1"]);
+        assert!(now.left_out.is_empty() && now.supply_left_out.is_empty());
+        // of someone who asked to be told of doses too
+        let opted = ["doses", "refills"]
+            .map(|kind| format!(r#"{{"user_id":1,"profile_id":1,"kind":"{kind}","created":1}}"#));
+        let opted = [("notify_optins", opted.to_vec())];
+        for second in DAMAGED.iter().map(|s| Some(*s)).chain([None]) {
+            let of = half_read(edition, second, &opted)?;
+            let (keys, now) = refills(&of, &of.unread())?;
+            assert_eq!(keys, ["unread:1"], "{second:?}");
+            assert_eq!(now.left_out, [2], "{second:?}");
+            // a line that reminds is named once, whoever can't read it
+            let all = now_due(&of).map_err(|e| e.to_string())?;
+            assert_eq!((all.due, all.left_out), (now.due, vec![2]), "{second:?}");
+        }
+        // no day's amount rests on its clock, but a phone leaves such a line out
+        let of = half_read(edition, Some(r#","tz":5"#), &[])?;
+        let said = match edition {
+            Edition::Server => "2026-11-22:1",
+            Edition::Phone => "unread:1",
+        };
+        assert_eq!(refills(&of, &of.unread())?.0, [said]);
+    }
+    Ok(())
+}
+
+/// A line that gives nothing on any day takes nothing from what is left, whatever else it says
+#[test]
+fn a_line_that_gives_nothing_leaves_the_count_as_it_is() -> Result<(), String> {
+    let tablet = |id, more: &str| {
+        let amounts = format!(r#","amounts":[{{"amount":1,"unit":"tablet"}}]{more}"#);
+        line(id, "own:1", r#"["08:00"]"#, "UTC", &amounts)
+    };
+    let paused = |more: &str| tablet(2, more).replace(r#""paused":0"#, r#""paused":1"#);
+    for edition in [Edition::Server, Edition::Phone] {
+        for second in [
+            paused(r#","from":5"#),
+            paused(r#","amounts":5"#),
+            paused(r#","med":5"#),
+            // as needed: its amounts are of no times
+            tablet(2, r#","times":[],"asneeded":true"#),
+        ] {
+            let lines = vec![tablet(1, ""), second.clone()];
+            let of = half_read(edition, Some(""), &[("med_reminders", lines)])?;
+            let now = refills(&of, &of.unread())?.1;
+            assert_eq!(now, DueNow::default(), "{second}");
+        }
+    }
+    Ok(())
+}
+
+/// What was filled on 2026-11-01 for 20 days, with nothing counted since
+fn filled(numbers: &str) -> [(&'static str, Vec<String>); 3] {
+    let event = |id: i64, body: &str, detail: &str| {
+        format!(
+            r#"{{"id":{id},"import_id":1,"profile_id":1,"cost_seq":null,"key_hash":null,"body":{body},"detail":{detail},"cost":null}}"#
+        )
+    };
+    let fill = r#"{"k":"rx","t":"2026-11-01","title":"Examplol"}"#;
+    let listed = r#"{"k":"med","t":"2026-01-01","title":"Examplol"}"#;
+    let days = r#"{"quantity":"60 TAB","daysSupply":20}"#;
+    let row = format!(r#"{{"med":"examplol","name":"Examplol",{numbers}}}"#);
+    [
+        (
+            "events",
+            vec![event(1, listed, "null"), event(2, fill, days)],
+        ),
+        ("med_entries", Vec::new()),
+        ("med_supply", vec![own(1, &row, "")]),
+    ]
+}
+
+/// The fills still say when they end, which is told of too
+#[test]
+fn a_supply_is_told_of_by_its_fills_beside() -> Result<(), String> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let more = filled(r#""remind":true"#);
+        let of = half_read(edition, None, &more)?;
+        let unread = of.unread();
+        let keys = |of: &Notices, unread: &Unread<'_>| -> Result<Vec<String>, String> {
+            let now = refills(of, unread)?.1;
+            let what = |d: &Due| d.key.split(':').nth(3).unwrap_or_default().to_owned();
+            Ok(now.due.iter().map(what).collect())
+        };
+        assert_eq!(keys(&of, &unread)?, ["2026-11-21", "unread"]);
+        // with nothing left out, the fills alone
+        assert_eq!(keys(&of, &Unread::default())?, ["2026-11-21"]);
+    }
+    Ok(())
+}
+
+/// Once, and not each day: again only where it didn't go
+#[test]
+fn a_supply_that_cant_be_counted_is_told_of_once() -> Result<(), String> {
+    let key = format!("refills:1:{}:unread:1", ids().tag("own:1"));
+    for (state, created, again) in [
+        ("sent", 1, false),
+        ("queued", 1, false),
+        ("dropped", NINE, true),
+        ("failed", NINE, false),
+        ("failed", 1, true),
+    ] {
+        let sent = format!(
+            r#"{{"id":1,"key":"{key}","user_id":1,"profile_id":1,"kind":"refills","state":"{state}","tries":1,"next_at":1,"created":{created},"sent":null}}"#
+        );
+        let more = [("notify_sent", vec![sent])];
+        let of = half_read(Edition::Server, None, &more)?;
+        let got = refills(&of, &of.unread())?.0;
+        assert_eq!(!got.is_empty(), again, "{state} {created}");
+    }
+    Ok(())
+}
+
+/// What the person's own numbers say, or can't
+#[test]
+fn a_supplys_own_row_that_cant_be_read_is_told_of_and_named() -> Result<(), String> {
+    let count = |rest: &str| format!(r#""counts":[{{"day":"2026-11-15",{rest}}}]"#);
+    let whole = count(r#""amount":28,"unit":"tablet""#);
+    for (numbers, keys, named) in [
+        (
+            format!(r#""remind":true,{whole}"#),
+            vec!["2026-11-22:1"],
+            false,
+        ),
+        (
+            format!(r#""remind":5,{whole}"#),
+            vec!["2026-11-22:1", "unread:1"],
+            true,
+        ),
+        (
+            format!(r#""remind":true,"off":"no",{whole}"#),
+            vec!["2026-11-22:1", "unread:1"],
+            true,
+        ),
+        (
+            format!(r#""remind":true,{}"#, count(r#""amount":"28""#)),
+            vec!["unread:1"],
+            true,
+        ),
+        (
+            r#""remind":true,"counts":5"#.to_owned(),
+            vec!["unread:1"],
+            true,
+        ),
+        // not asked for, or not to be counted
+        (r#""remind":false,"counts":5"#.to_owned(), vec![], false),
+        (
+            r#""remind":true,"off":true,"counts":5"#.to_owned(),
+            vec![],
+            false,
+        ),
+    ] {
+        let row = format!(r#"{{"med":"own:1","name":"Examplol",{numbers}}}"#);
+        let more = [("med_supply", vec![own(7, &row, "")])];
+        let of = half_read(Edition::Server, Some(""), &more)?;
+        let (got, now) = refills(&of, &of.unread())?;
+        assert_eq!(got, keys, "{numbers}");
+        assert_eq!(
+            now.supply_left_out,
+            if named { vec![7] } else { vec![] },
+            "{numbers}"
+        );
+        assert!(now.left_out.is_empty(), "{numbers}");
+    }
+    // nor is a line named that no one asked to be told of
+    let row = own(7, r#"{"med":"own:1","remind":false}"#, "");
+    let more = [("med_supply", vec![row])];
+    let of = half_read(Edition::Server, Some(r#","med":5"#), &more)?;
+    assert_eq!(refills(&of, &of.unread())?.1, DueNow::default());
+    // one that says no medication, and one left out, are named whosever they are
+    let row = own(7, r#"{"med":5,"remind":true}"#, "");
+    let of = half_read(Edition::Server, Some(""), &[("med_supply", vec![row])])?;
+    let unread = Unread {
+        own: &[9],
+        ..Unread::default()
+    };
+    let all = due(&of.medicines(), &unread, &of.rows, &ids(), &of.world.ctx());
+    assert_eq!(all.map_err(|e| e.to_string())?.supply_left_out, [7, 9]);
+    Ok(())
+}
+
+/// Counted as if the phone had sent none of what can't be read, and said to be
+#[test]
+fn a_supply_counted_without_some_of_the_phones_doses_is_told_of() -> Result<(), String> {
+    let mut of = half_read(Edition::Server, Some(""), &[])?;
+    let lost = Unread {
+        phone: true,
+        ..Unread::default()
+    };
+    assert_eq!(refills(&of, &lost)?.0, ["2026-11-22:1", "unread:1"]);
+    of.watch = common::recorded::parsed(r#"{"tz":"UTC","med_doses":[5]}"#)?;
+    assert_eq!(
+        refills(&of, &Unread::default())?.0,
+        ["2026-11-22:1", "unread:1"]
+    );
+    Ok(())
+}
+
+#[test]
+fn a_notice_of_a_supply_says_a_name_only_where_it_was_asked_for() {
+    let (low, unread) = ("refills:1:ab:2026-11-22:1", "refills:1:ab:unread:1");
+    assert_eq!(
+        refill_words(low, false),
+        "Sanguity: a supply is running low for {name}"
+    );
+    assert_eq!(
+        refill_words(low, true),
+        "Sanguity: {med} is running low for {name}"
+    );
+    assert_eq!(
+        refill_words(unread, false),
+        "Sanguity: a supply can't be counted for {name}"
+    );
+    assert_eq!(
+        refill_words(unread, true),
+        "Sanguity: {med} can't be counted for {name}"
+    );
 }
