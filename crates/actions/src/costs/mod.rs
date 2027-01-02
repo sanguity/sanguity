@@ -5,18 +5,27 @@ pub mod insurance;
 pub mod marks;
 pub mod plans;
 
+use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value};
 use records::assemble::Mode;
+use records::docs::links::own_reference;
 use records::snapshot::records::Records;
 use store::activity::Action;
-use store::rows::ProfileId;
 use store::rows::people::profiles;
+use store::rows::{ProfileId, versions};
 use store::tx::Write;
 
-use crate::call::Call;
+use crate::call::{Call, who};
 use crate::desk::{Desk, Opened};
+use crate::docs::links::{link_rows_of, unlink};
 use crate::done::{ActionError, Kind, refused};
-use crate::gate;
+use crate::gate::{self, CHANGED};
+
+/// The most characters of a record's key that one of these may name
+const KEY_MOST: usize = 4000;
+/// The years a day typed here may be in
+const YEARS: std::ops::RangeInclusive<u16> = 1900..=2200;
+const WITHIN: &str = "from 1900 to 2200";
 
 fn text(s: &str) -> Value {
     Value::Str(s.to_owned())
@@ -24,6 +33,11 @@ fn text(s: &str) -> Value {
 
 fn int(n: i64) -> Value {
     Value::Int(Int::Small(n))
+}
+
+/// Whether a day typed may be it. `any`: it is an export's, typed before days were held to these years
+fn in_time(day: Date, any: bool) -> bool {
+    any || YEARS.contains(&day.year)
 }
 
 // ------------------------------------------------------------ the records beside them
@@ -76,6 +90,134 @@ fn cost_rows(records: &Records, id: i64) -> impl Iterator<Item = &Object> {
 
 // ------------------------------------------------------------ rows
 
+/// Who made a row and when, and who changed it since
+struct Made<'a> {
+    user: Option<i64>,
+    name: &'a str,
+    at: i64,
+    changed_name: Option<&'a str>,
+    changed: Option<i64>,
+}
+
+impl<'a> Made<'a> {
+    /// By who asks, now
+    fn now(c: &Call<'a>) -> Made<'a> {
+        let (user, name) = who(c);
+        Made {
+            user,
+            name,
+            at: c.seconds(),
+            changed_name: None,
+            changed: None,
+        }
+    }
+}
+
+/// For a table of entries whose columns are a body and who made and changed it: its rows opened, made, changed and
+/// removed
+macro_rules! kept_in {
+    ($($table:ident),+) => {$(
+        mod $table {
+            use pycompat::json::{Object, Value};
+            use store::rows::ProfileId;
+            use store::rows::entries::$table as table;
+            use store::sealed::Kept;
+            use store::tx::Write;
+
+            use super::Made;
+            use crate::call::{Call, who};
+            use crate::done::{ActionError, readable};
+            use crate::gate::object;
+
+
+            /// Every row, with what it holds. One that can't be read may be the one that matters
+            pub(super) fn all(w: &Write<'_>, p: ProfileId) -> Result<Vec<(i64, Object)>, ActionError> {
+                let rows = table::of_profile(w, p)?;
+                rows.map(|row| {
+                    let row = readable(row)?;
+                    Ok((row.id, object(w, &row.body)?))
+                })
+                .collect()
+            }
+
+            /// What row `id` holds
+            pub(super) fn get(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Option<Object>, ActionError> {
+                let row = readable(table::get(w, p, id))?;
+                row.map(|row| object(w, &row.body)).transpose()
+            }
+
+            pub(super) fn add(
+                w: &Write<'_>,
+                p: ProfileId,
+                body: Object,
+                made: &Made<'_>,
+            ) -> Result<i64, ActionError> {
+                let new = table::New {
+                    id: None,
+                    body: &Kept(Value::Object(body)),
+                    created_by: made.user,
+                    created_name: made.name,
+                    created: made.at,
+                    changed_by: None,
+                    changed_name: made.changed_name,
+                    changed: made.changed,
+                };
+                Ok(table::insert(w, p, &new)?)
+            }
+
+            /// Puts `body` in the place of what row `id` holds, changed by who asks
+            pub(super) fn change(
+                w: &Write<'_>,
+                c: &Call<'_>,
+                p: ProfileId,
+                id: i64,
+                body: Object,
+            ) -> Result<bool, ActionError> {
+                let (user, name) = who(c);
+                let changes = [
+                    table::Change::Body(&Kept(Value::Object(body))),
+                    table::Change::ChangedBy(user),
+                    table::Change::ChangedName(Some(name)),
+                    table::Change::Changed(Some(c.seconds())),
+                ];
+                Ok(table::update(w, p, id, &changes)?)
+            }
+
+            pub(super) fn remove(w: &Write<'_>, p: ProfileId, id: i64) -> Result<bool, ActionError> {
+                Ok(table::delete(w, p, id)?)
+            }
+        }
+    )+};
+}
+
+kept_in!(cost_plans, cost_bills);
+
+/// Refuses a change made from another version of row `id` than it has now
+fn same(
+    w: &Write<'_>,
+    p: ProfileId,
+    table: &str,
+    id: i64,
+    was: Option<&str>,
+) -> Result<(), ActionError> {
+    if versions::of_row(w, p, table, id)?.same(table, id, was) {
+        return Ok(());
+    }
+    Err(refused(Kind::Stale, CHANGED))
+}
+
+/// Removes the links of documents to a record of the person's own that goes
+fn drop_links(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    (kind, id): (&str, i64),
+) -> Result<(), ActionError> {
+    let rows = link_rows_of(d, w, c, p, &own_reference(kind, &int(id)))?;
+    unlink(w, p, &rows)
+}
+
 /// What was done on Costs to what, never what it says
 fn log(
     d: &Desk,
@@ -95,6 +237,11 @@ fn log(
 fn gone(words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
     refused(Kind::Gone, words)
 }
+
+// read here until the loading of an export that uses it is written
+const _: () = {
+    let _ = cost_bills::all; // weakened: only names it
+};
 
 #[cfg(test)]
 #[path = "../../tests/unit/costs.rs"]

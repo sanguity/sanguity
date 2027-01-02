@@ -98,7 +98,7 @@ fn listed(id: i64, body: &Value, who: (&str, i64, Option<i64>, Option<&str>), re
 }
 
 /// The last day of the plan year starting on `start`
-fn end_of(start: Date) -> Option<Date> {
+pub fn end_of(start: Date) -> Option<Date> {
     if start.year >= 9999 {
         return Some(Date {
             year: 9999,
