@@ -34,7 +34,7 @@ use crate::snapshot::rows::{EditRow, Rows};
 const RULE: &str = "kind_rule";
 const LAB_KINDS: [&str; 2] = ["lab", "labitem"];
 /// The kinds an entry can move between
-const MOVABLE: [&str; 10] = [
+pub const MOVABLE: [&str; 10] = [
     "visit",
     "contact",
     "procedure",

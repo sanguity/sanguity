@@ -243,16 +243,22 @@ pub fn edits_of_target(
 
 /// The numbers of the profile's corrections of one kind, in order, without what they hold
 pub fn edits_of_action(
-    _of: &Read<'_>,
-    _profile: ProfileId,
-    _action: &str,
+    of: &Read<'_>,
+    profile: ProfileId,
+    action: &str,
 ) -> Result<Vec<i64>, StoreError> {
-    Ok(Vec::new())
+    let sql = "SELECT id FROM edits WHERE profile_id = ?1 AND action = ?2 ORDER BY id";
+    let mut statement = of.db.prepare_cached(sql)?;
+    let ids = statement.query_map(params![profile.0, action], |row| row.get(0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
 }
 
 /// The highest number a correction has now, whichever profile's it is: one made next has a higher one
-pub fn newest_edit(_of: &Read<'_>) -> Result<Option<i64>, StoreError> {
-    Ok(None)
+pub fn newest_edit(of: &Read<'_>) -> Result<Option<i64>, StoreError> {
+    let newest = of
+        .db
+        .query_row("SELECT MAX(id) FROM edits", [], |row| row.get(0))?;
+    Ok(newest)
 }
 
 /// How much a profile's records come from, counted without opening any

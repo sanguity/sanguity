@@ -64,7 +64,7 @@ const NO_MED: &str = "No such medication.";
 const NO_OWN: &str = "No such medication of your own.";
 const NO_LISTED: &str = "No such medication in the records.";
 pub(crate) const NO_EVENT: &str = "There's no such event in this profile's records.";
-const NO_EDIT: &str = "No such edit.";
+pub(crate) const NO_EDIT: &str = "No such edit.";
 
 fn refused(kind: Kind, words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
     Said::new(kind, words).into()
@@ -1240,7 +1240,7 @@ fn med_record(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Came, ActionError>
 }
 
 /// Sixteen hex digits at random
-fn random() -> Result<String, ActionError> {
+pub(crate) fn random() -> Result<String, ActionError> {
     let mut bytes = [0; 8];
     getrandom::fill(&mut bytes).map_err(|_| StoreError::Vault(VaultError::NoRandom))?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
@@ -1344,7 +1344,7 @@ pub fn rename(
 }
 
 /// Why a merge would leave a file out of sight
-enum Unshown {
+pub(crate) enum Unshown {
     /// The record merged into holds another, or can show none
     Lost,
     /// Each holds one, and whether they are copies of one file isn't known yet
@@ -1354,7 +1354,11 @@ enum Unshown {
 /// Whether a record with details `a` that one with details `b` is merged into would no longer show the file that one
 /// holds: it has another of its own, or details of another type, which show none. A document is the one its address
 /// names, whether or not a record that holds it is listed
-fn loses_file(now: Option<&Opened>, a: Option<&Value>, b: Option<&Value>) -> Option<Unshown> {
+pub(crate) fn loses_file(
+    now: Option<&Opened>,
+    a: Option<&Value>,
+    b: Option<&Value>,
+) -> Option<Unshown> {
     let at = |of: Option<&Value>, key: &str| match of {
         Some(Value::Object(of)) => of.get(key).filter(|value| truthy(value)).cloned(),
         _ => None,

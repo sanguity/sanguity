@@ -18,7 +18,7 @@ use crate::done::{ActionError, Done, Kind, Said};
 use crate::gate::{self, Need};
 
 /// How many characters of who an export says something is by are kept
-const BY_MAX: usize = 200;
+pub(crate) const BY_MAX: usize = 200;
 
 /// 9999-01-01T00:00Z: a stamp before it is a day on the calendar in every time zone
 const STAMP_END: i64 = 253_370_764_800;
@@ -31,7 +31,7 @@ fn int(n: i64) -> Value {
     Value::Int(Int::Small(n))
 }
 
-fn object(value: &Value) -> Option<&Object> {
+pub(crate) fn object(value: &Value) -> Option<&Object> {
     match value {
         Value::Object(map) => Some(map),
         _ => None,
@@ -80,7 +80,7 @@ fn opened_text(r: &Read<'_>, sealed: &Sealed<String>) -> Result<String, ActionEr
 }
 
 /// A stamp an export gives; None for what isn't one, and for 0, which is as none given
-fn stamp(at: Option<&Value>) -> Option<i64> {
+pub(crate) fn stamp(at: Option<&Value>) -> Option<i64> {
     match at {
         Some(Value::Int(Int::Small(at))) if (1..STAMP_END).contains(at) => Some(*at),
         _ => None,
@@ -96,7 +96,7 @@ fn by(entry: &Object) -> Option<&str> {
 }
 
 /// A text of something, of at most `most` characters
-fn within(value: Option<&Value>, most: usize) -> Option<&str> {
+pub(crate) fn within(value: Option<&Value>, most: usize) -> Option<&str> {
     match value {
         Some(Value::Str(text)) if !strip(text).is_empty() && first(text, most) == text => {
             Some(text)
@@ -114,7 +114,7 @@ fn part<'a>(data: &'a Value, name: &str) -> Option<&'a Value> {
 }
 
 /// [`part`] as the list it is to be
-fn listed<'a>(data: &'a Value, name: &str) -> Result<&'a [Value], ActionError> {
+pub(crate) fn listed<'a>(data: &'a Value, name: &str) -> Result<&'a [Value], ActionError> {
     match part(data, name) {
         None => Ok(&[]),
         Some(Value::Array(items)) => Ok(items),
