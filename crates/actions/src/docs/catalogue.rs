@@ -2,6 +2,8 @@
 //! Kind, tags and the rest, changed one document at a time or many at once, the key documents, the list of documents,
 //! several of them as one zip, and what an own export brings back
 
+mod zip;
+
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
@@ -38,6 +40,8 @@ use crate::desk::{Desk, Opened};
 use crate::done::{ActionError, DocId, Done, Kind, Rev, Said};
 use crate::gate::{self, Need};
 use crate::settings;
+
+pub use zip::{Packed, ZIP_FILES_MOST, ZIP_MOST, Zip, zip, zip_names};
 
 /// The most documents of one change
 pub const BULK_MOST: usize = 500;
