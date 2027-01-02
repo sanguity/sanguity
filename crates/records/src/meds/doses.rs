@@ -2,6 +2,7 @@
 
 mod log;
 mod matching;
+pub(in crate::meds) use matching::phone_doses_of;
 
 use pycompat::json::{Int, Value};
 use pycompat::number::{parse_float, round_to};

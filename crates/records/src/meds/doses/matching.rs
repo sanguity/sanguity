@@ -112,21 +112,45 @@ impl Counts {
 }
 
 impl Counts {
-    pub fn said(&self) -> String {
-        String::new()
+    /// Of `logged` doses, `of` a status saying how many have it: a late one is taken too
+    pub(super) fn of(logged: usize, of: impl Fn(&str) -> usize) -> Counts {
+        let late = of("late");
+        Counts {
+            logged,
+            taken: of("taken") + late,
+            late,
+            skipped: of("skipped"),
+        }
     }
+
+    /// "12 of 14 logged doses taken (1 late), 2 skipped". `said`.
+    pub fn said(&self) -> String {
+        if self.logged == 0 {
+            return "No doses logged".to_owned();
+        }
+        let of = of_doses(self.taken, self.logged, "logged");
+        of + &besides(self.late, self.skipped)
+    }
+}
+
+/// "12 of 14 logged doses taken"
+fn of_doses(taken: usize, of: usize, what: &str) -> String {
+    let s = if of == 1 { "" } else { "s" };
+    format!("{taken} of {of} {what} dose{s} taken")
+}
+
+/// What is said after that: " (1 late), 2 skipped"
+fn besides(late: usize, skipped: usize) -> String {
+    let late = (late > 0).then(|| format!(" ({late} late)"));
+    let skipped = (skipped > 0).then(|| format!(", {skipped} skipped"));
+    late.unwrap_or_default() + &skipped.unwrap_or_default()
 }
 
 /// `counts`
 pub fn counts(doses: &[Entry]) -> Counts {
-    let of = |status: &str| doses.iter().filter(|d| d.is(status)).count();
-    let late = of("late");
-    Counts {
-        logged: doses.len(),
-        taken: of("taken") + late,
-        late,
-        skipped: of("skipped"),
-    }
+    Counts::of(doses.len(), |status| {
+        doses.iter().filter(|d| d.is(status)).count()
+    })
 }
 
 /// A line that gives doses, and the days it runs between
@@ -375,8 +399,17 @@ impl ScheduleCounts {
 }
 
 impl ScheduleCounts {
+    /// "9 of 14 scheduled doses taken (1 late), 2 skipped; 1 other dose logged". `said_scheduled`.
     pub fn said(&self) -> String {
-        String::new()
+        let mut said = match self.scheduled {
+            0 => "No scheduled doses in this period".to_owned(),
+            n => of_doses(self.taken, n, "scheduled") + &besides(self.late, self.skipped),
+        };
+        if self.other > 0 {
+            let s = if self.other == 1 { "" } else { "s" };
+            said += &format!("; {} other dose{s} logged", self.other);
+        }
+        said
     }
 }
 
@@ -509,6 +542,25 @@ impl PhoneDose {
 
 /// The dose events of a watch summary, as wall times of `zone` (a time with no offset, or no zone: as given)
 pub fn phone_doses(watch: &Value, zone: Option<&Zone>) -> Vec<PhoneDose> {
+    phone_doses_of(watch, zone, &|_| true)
+}
+
+/// The day "YYYY-MM-DD" a dose's time starts with, as it was sent
+fn sent_day(when: &str) -> Option<&str> {
+    let day = when.get(..10)?;
+    let shaped = day.bytes().enumerate().all(|(i, b)| match i {
+        4 | 7 => b == b'-',
+        _ => b.is_ascii_digit(),
+    });
+    shaped.then_some(day)
+}
+
+/// [`phone_doses`] of those sent with a day `keep` takes; one whose time starts with no day is read as every one is
+pub(in crate::meds) fn phone_doses_of(
+    watch: &Value,
+    zone: Option<&Zone>,
+    keep: &dyn Fn(&str) -> bool,
+) -> Vec<PhoneDose> {
     let Value::Object(watch) = watch else {
         return Vec::new();
     };
@@ -523,7 +575,11 @@ pub fn phone_doses(watch: &Value, zone: Option<&Zone>) -> Vec<PhoneDose> {
             Value::Str(s) if s == "skipped" => "skipped",
             _ => return None,
         };
-        let mut x = DateTime::parse(&py_str(when).replace('Z', "+00:00"))?;
+        let when = py_str(when);
+        if sent_day(&when).is_some_and(|day| !keep(day)) {
+            return None;
+        }
+        let mut x = DateTime::parse(&when.replace('Z', "+00:00"))?;
         if x.offset.is_some()
             && let Some(zone) = zone
         {

@@ -7,7 +7,7 @@ use pycompat::float_repr;
 use pycompat::json::{Int, Value, py_str};
 use pycompat::number::parse_float;
 use pycompat::re::{Flags, Regex};
-use pycompat::text::strip;
+use pycompat::text::{decimal, strip};
 
 use crate::Edition;
 use crate::calc::units::truthy;
@@ -356,10 +356,43 @@ impl Line {
         })
     }
 
+    /// Whether it is one to remind of: Remind me on, not paused, not As needed
+    pub(crate) fn reminds(&self) -> bool {
+        self.on && !self.paused && !self.asneeded
+    }
+
+    /// Whether what it gives is known: every value of a kind a form saves, its medication a text and its times "HH:MM"
+    pub(crate) fn readable(&self) -> bool {
+        !self.unread
+            && self.med.is_some()
+            && self.slots.iter().all(|(time, _)| clock_of(time).is_some())
+    }
+
     /// Whether it gives doses on the day of the week `weekday` (0 for Monday)
     pub(in crate::meds) fn on_weekday(&self, weekday: u8) -> bool {
         self.days.get(usize::from(weekday)).is_some_and(|&on| on)
     }
+}
+
+/// `int()` of one part of a time
+fn part(text: &str) -> Option<u8> {
+    let text = strip(text);
+    let digits = text.strip_prefix('+').unwrap_or(text);
+    if digits.is_empty() {
+        return None;
+    }
+    digits
+        .chars()
+        .try_fold(0u8, |n, c| n.checked_mul(10)?.checked_add(decimal(c)?))
+}
+
+/// The hour and the minute of a time "HH:MM"
+pub(crate) fn clock_of(time: &str) -> Option<(u8, u8)> {
+    let (hour, minute) = time.split_once(':')?;
+    Some((
+        part(hour).filter(|h| *h < 24)?,
+        part(minute).filter(|m| *m < 60)?,
+    ))
 }
 
 /// The profile's lines, of the records' "reminders"
