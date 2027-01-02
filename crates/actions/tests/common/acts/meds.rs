@@ -33,7 +33,6 @@ const NOT_YET: &[(&str, &str)] = &[
     ("PUT medications/supply", SUPPLY),
     ("POST medications/supply/counts", SUPPLY),
     ("DELETE medications/supply/counts/{}", SUPPLY),
-    ("PUT medications/reminders/{}", "a line changed"),
     // other areas' actions
     ("POST edits", "corrections"),
     ("DELETE edits/{}", "corrections"),
@@ -58,6 +57,7 @@ const NOT_YET: &[(&str, &str)] = &[
 const DOES: &[(&str, Does)] = &[
     ("GET medications/reminders", list),
     ("POST medications/reminders", add),
+    ("PUT medications/reminders/{}", change),
     ("PATCH medications/reminders/{}", switch),
     ("DELETE medications/reminders/{}", remove),
 ];
@@ -204,6 +204,15 @@ fn add(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let mut answer = vec![("id", int(done.id))];
     answer.extend(saved(done));
     stamped(at, 201, pairs(answer))
+}
+
+fn change(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let was = word(&body, "was");
+    let sent = line(&body);
+    let (desk, call, profile) = (at.desk, &at.call, at.profile);
+    let done = reminders::change(desk, call, profile, id(at), &sent, was.as_deref())?;
+    stamped(at, 200, pairs(saved(done.value)))
 }
 
 fn switch(at: &mut At<'_>) -> Result<Reply, ActionError> {

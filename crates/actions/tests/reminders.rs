@@ -6,12 +6,13 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use actions::meds::reminders::{self, Line, Saved, Switch};
+use actions::meds::reminders::{self, LeftOut, Line, Saved, Switch};
 use actions::{ActionError, By, Call, Desk, Kind};
 use pycompat::date::DateTime;
 use pycompat::json::{Int, Object, Options, Style, Value};
 use pycompat::zone::Zone;
 use records::Edition;
+use store::raw::{self, Cell, Change};
 use store::rows::entries::med_reminders;
 use store::rows::install::settings as rows_of;
 use store::rows::{ProfileId, UserId};
@@ -178,6 +179,28 @@ fn rev(d: &Desk, when: &When, id: i64) -> Made<String> {
     Err("no such line".into())
 }
 
+fn change(d: &Desk, when: &When, id: i64, more: &str) -> Made<Saved> {
+    let was = rev(d, when, id)?;
+    let call = when.by(EDITOR);
+    Ok(reminders::change(d, &call, P, id, &daily(more)?, Some(&was))?.value)
+}
+
+/// Each line's id, times, first and last day
+fn spans(d: &Desk, when: &When) -> Made<Vec<String>> {
+    let listed = reminders::list(d, &when.by(EDITOR), P)?.lines;
+    let said = listed.iter().map(|x| {
+        let of = |key| of(x, key).replace('"', "");
+        format!(
+            "{} {} {}..{}",
+            of("id"),
+            of("times"),
+            of("from"),
+            of("until")
+        )
+    });
+    Ok(said.collect())
+}
+
 fn words<T>(done: Result<T, ActionError>) -> Made<(Kind, String)> {
     match done {
         Err(ActionError::Said(said)) => Ok((said.kind, said.words.into_owned())),
@@ -196,7 +219,362 @@ fn logged(d: &Desk) -> Made<Vec<String>> {
     Ok(said)
 }
 
+// ------------------------------------------------------------ the days before a change
+
+#[test]
+fn a_change_keeps_the_days_before_it() -> Made<()> {
+    let d = made("meds-days-before", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let id = add(&d, &when, "{}")?.id;
+    let saved = change(&d, &when, id, r#"{"times": ["20:00"], "on": false}"#)?;
+    assert_eq!(
+        spans(&d, &when)?,
+        [
+            "1 [20:00] 2026-11-15..null",
+            "2 [08:00] 2026-11-01..2026-11-14"
+        ]
+    );
+    let [now, before] = saved.lines.as_slice() else {
+        return Err("two lines".into());
+    };
+    assert_eq!((of(now, "id"), of(before, "id")), ("1".into(), "2".into()));
+    // who made the line made the days before too, and Remind me counts at once for both
+    for key in ["by", "at", "on", "med", "tz", "answered"] {
+        assert_eq!(of(now, key), of(before, key), "{key}");
+    }
+    assert_eq!(of(before, "changed_by"), "\"editor\"");
+    assert!(!saved.tomorrow && saved.removed.is_empty());
+    // the records are those of now
+    let records = d.records(&when.by(EDITOR), P)?.ok_or("records")?;
+    let Some(Value::Array(listed)) = records.records().rest.get("reminders") else {
+        return Err("lines".into());
+    };
+    assert_eq!(listed.len(), 2);
+    // its times, amounts and days as they were: changed where it is
+    let same = r#"{"times": ["20:00"], "until": "2026-12-31"}"#;
+    change(&d, &when, id, same)?;
+    assert_eq!(spans(&d, &when)?.len(), 2);
+    assert_eq!(
+        logged(&d)?,
+        [
+            r#"{"change":"reminder.add","times":1}"#,
+            r#"{"change":"reminder.change","times":1}"#,
+            r#"{"change":"reminder.change","times":1}"#
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn six_kept_lines() -> Made<()> {
+    let d = made("meds-six-kept", Edition::Server)?;
+    let id = add(&d, &at("2026-11-01T13:00:00+00:00")?, "{}")?.id;
+    for day in 2..=7 {
+        let when = at(&format!("2026-11-0{day}T13:00:00+00:00"))?;
+        let saved = change(&d, &when, id, &format!(r#"{{"times": ["0{day}:00"]}}"#))?;
+        assert_eq!(saved.lines.len(), 2);
+        assert!(saved.removed.is_empty());
+    }
+    let when = at("2026-11-07T14:00:00+00:00")?;
+    let kept = [
+        "2 [08:00] 2026-11-01..2026-11-01",
+        "3 [02:00] 2026-11-02..2026-11-02",
+        "4 [03:00] 2026-11-03..2026-11-03",
+        "5 [04:00] 2026-11-04..2026-11-04",
+        "6 [05:00] 2026-11-05..2026-11-05",
+        "7 [06:00] 2026-11-06..2026-11-06",
+    ];
+    let mut all = vec!["1 [07:00] 2026-11-07..null"];
+    all.extend(kept);
+    assert_eq!(spans(&d, &when)?, all);
+    // a From before them doesn't give those days twice
+    change(
+        &d,
+        &when,
+        id,
+        r#"{"times": ["09:00"], "start": "2026-10-01"}"#,
+    )?;
+    assert_eq!(
+        spans(&d, &when)?.first().map(String::as_str),
+        Some("1 [09:00] 2026-11-07..null")
+    );
+    assert_eq!(
+        spans(&d, &when)?.get(1..),
+        Some(kept.map(String::from).as_slice())
+    );
+    // nor does one that ends among them
+    let was = rev(&d, &when, id)?;
+    let sent = daily(r#"{"times": ["09:00"], "until": "2026-11-06"}"#)?;
+    let done = reminders::change(&d, &when.by(EDITOR), P, id, &sent, Some(&was));
+    assert_eq!(
+        words(done)?,
+        (
+            Kind::Wrong,
+            "The days before this one starts keep the schedule they had, so its until date can't be before it \
+             starts. To end it sooner, remove it."
+                .to_owned()
+        )
+    );
+    // another's line of the same moment, and another medication's, aren't its days before
+    assert_eq!(spans(&d, &when)?.len(), 7);
+    Ok(())
+}
+
+#[test]
+fn a_line_of_another_s_zone() -> Made<()> {
+    let d = made("meds-another-zone", Edition::Server)?;
+    let set = |user, zone: &str| {
+        write(&d, |w| {
+            let set = rows_of::Set {
+                key: "dates.timeZone",
+                value: rows_of::Value::Plain(&format!("\"{zone}\"")),
+                changed: 0,
+                changed_by: None,
+            };
+            rows_of::set_user(w, user, &set)
+        })
+    };
+    set(EDITOR, "America/New_York")?;
+    set(OWNER, "Asia/Tokyo")?;
+    // the evening of the 14th in New York, noon of the 15th in Tokyo
+    let when = at("2026-11-15T03:00:00+00:00")?;
+    let saved = add(&d, &when, r#"{"tz": null}"#)?;
+    assert_eq!(of(&saved.line, "tz"), "\"America/New_York\"");
+    // the owner changes it on its own clock: the 14th, there, is the first day of the new times
+    let was = rev(&d, &when, saved.id)?;
+    let sent = daily(r#"{"times": ["21:00"]}"#)?;
+    let call = when.by(OWNER);
+    reminders::change(&d, &call, P, saved.id, &sent, Some(&was))?;
+    assert_eq!(
+        spans(&d, &when)?,
+        [
+            "1 [21:00] 2026-11-14..null",
+            "2 [08:00] 2026-11-01..2026-11-13"
+        ]
+    );
+    // set again with no zone sent, it is on the owner's, where it is the 15th already
+    let was = rev(&d, &when, saved.id)?;
+    let sent = daily(r#"{"times": ["22:00"], "tz": ""}"#)?;
+    reminders::change(&d, &call, P, saved.id, &sent, Some(&was))?;
+    assert_eq!(
+        spans(&d, &when)?,
+        [
+            "1 [22:00] 2026-11-15..null",
+            "2 [08:00] 2026-11-01..2026-11-13",
+            "3 [21:00] 2026-11-14..2026-11-14"
+        ]
+    );
+    let listed = reminders::list(&d, &call, P)?.lines;
+    let zones: Vec<String> = listed.iter().map(|x| of(x, "tz")).collect();
+    let york = "\"America/New_York\"";
+    assert_eq!(zones, ["\"Asia/Tokyo\"", york, york]);
+    Ok(())
+}
+
+/// Lines made by one person in one second, as an export's are told apart by: only those that keep earlier days are
+/// looked at
+#[test]
+fn lines_beside_one_another_keep_their_own_days() -> Made<()> {
+    let d = made("meds-beside", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let id = add(&d, &when, r#"{"start": "2026-11-15"}"#)?.id;
+    for more in [
+        // goes on after the other starts; never changed since; another medication's
+        r#"{"until": "2026-11-30"}"#,
+        r#"{"until": "2026-11-10"}"#,
+        r#"{"until": "2026-11-10", "med": "madeupine"}"#,
+    ] {
+        add(&d, &when, more)?;
+    }
+    let off = Switch {
+        on: Some(false),
+        paused: None,
+    };
+    for other in [2, 4] {
+        reminders::switch(&d, &when.by(EDITOR), P, other, off)?;
+    }
+    change(&d, &when, id, r#"{"start": "2026-10-01"}"#)?;
+    let beside = [
+        "2 [08:00] 2026-11-01..2026-11-30",
+        "3 [08:00] 2026-11-01..2026-11-10",
+        "4 [08:00] 2026-11-01..2026-11-10",
+    ];
+    let mut all = vec!["1 [08:00] 2026-10-01..null"];
+    all.extend(beside);
+    assert_eq!(spans(&d, &when)?, all);
+    // one that ends before it starts, as only damage leaves it, doesn't keep its own days before
+    let mut body = body_of(&d, id)?;
+    body.insert("from", Value::Str("2026-11-20".to_owned()));
+    body.insert("until", Value::Str("2026-11-10".to_owned()));
+    put_body(&d, id, Value::Object(body))?;
+    change(&d, &when, id, r#"{"start": "2026-10-01"}"#)?;
+    assert_eq!(spans(&d, &when)?, all);
+    Ok(())
+}
+
+#[test]
+fn a_line_put_on_another_medication_starts_anew() -> Made<()> {
+    let d = made("meds-other-med", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let id = add(&d, &when, "{}")?.id;
+    change(&d, &when, id, r#"{"times": ["20:00"]}"#)?;
+    // the days before were the other medication's: a From before them is taken as it is given
+    change(
+        &d,
+        &when,
+        id,
+        r#"{"times": ["21:00"], "start": "2026-10-01", "med": "madeupine"}"#,
+    )?;
+    assert_eq!(
+        spans(&d, &when)?,
+        [
+            "1 [21:00] 2026-10-01..null",
+            "2 [08:00] 2026-11-01..2026-11-14"
+        ]
+    );
+    Ok(())
+}
+
+fn dose(d: &Desk, id: i64, t: &str, more: &str) -> Made<()> {
+    let row = json(&format!(
+        r#"{{"id": {id}, "profile_id": 1, "created_name": "editor", "created": 1794744000,
+            "body": {{"med": "fictionol", "t": "{t}", "status": "taken", "tz": "America/New_York"{more}}}}}"#
+    ))?;
+    held::insert(d, &[("med_doses", &[row])])?;
+    write(d, |w| w.bump(P))?;
+    Ok(())
+}
+
+/// Whether a change made at noon of 15 November in New York counts from the next day
+fn from_tomorrow(d: &Desk, id: i64, more: &str) -> Made<bool> {
+    let when = at("2026-11-15T17:00:00+00:00")?;
+    Ok(change(d, &when, id, more)?.tomorrow)
+}
+
+#[test]
+fn only_a_dose_of_today_s_times_keeps_today() -> Made<()> {
+    for (case, t, more, keeps) in [
+        ("slot", "2026-11-15T08:00", r#", "slot": "23:30""#, true),
+        ("another time", "2026-11-15T15:00", "", true),
+        (
+            "as needed",
+            "2026-11-15T15:00",
+            r#", "asneeded": true"#,
+            false,
+        ),
+        // after midnight, for the evening before's
+        ("last night", "2026-11-15T00:10", "", false),
+        ("yesterday", "2026-11-14T15:00", "", false),
+    ] {
+        let d = made("meds-doses-of-today", Edition::Server)?;
+        let when = at("2026-11-15T12:00:00+00:00")?;
+        let id = add(&d, &when, r#"{"times": ["23:30"]}"#)?.id;
+        dose(&d, 1, t, more)?;
+        assert_eq!(
+            from_tomorrow(&d, id, r#"{"times": ["20:00"]}"#)?,
+            keeps,
+            "{case}"
+        );
+        let starts = if keeps { "2026-11-16" } else { "2026-11-15" };
+        let now = spans(&d, &when)?;
+        let now = now.first().ok_or("a line")?;
+        assert_eq!(*now, format!("1 [20:00] {starts}..null"), "{case}");
+    }
+    Ok(())
+}
+
+/// Asked for as needed until today, with today's dose logged: today stays as it was, and so does its Remind me
+#[test]
+fn a_line_that_ends_today_keeps_its_remind_me() -> Made<()> {
+    let d = made("meds-ends-as-it-was", Edition::Server)?;
+    let when = at("2026-11-15T17:00:00+00:00")?;
+    let id = add(&d, &when, "{}")?.id;
+    dose(&d, 1, "2026-11-15T08:00", "")?;
+    let saved = change(
+        &d,
+        &when,
+        id,
+        r#"{"times": [], "amounts": null, "asneeded": true, "on": false, "until": "2026-11-15"}"#,
+    )?;
+    assert_eq!(
+        (of(&saved.line, "times"), of(&saved.line, "on")),
+        (r#"["08:00"]"#.to_owned(), "true".to_owned())
+    );
+    assert_eq!(spans(&d, &when)?, ["1 [08:00] 2026-11-01..2026-11-15"]);
+    Ok(())
+}
+
+/// The recorded dose of a phone, 07:05 in New York: 02:05 of the next day on Kiritimati's clock
+#[test]
+fn a_phone_s_dose_is_read_on_the_line_s_clock() -> Made<()> {
+    let d = made("meds-phone-dose", Edition::Server)?;
+    let when = at("2026-11-15T12:30:00+00:00")?;
+    let steps = json(&fs::read_to_string(
+        recorded().join("acts/today/acts.json"),
+    )?)?;
+    let Value::Array(steps) = steps else {
+        return Err("steps".into());
+    };
+    let phone = steps
+        .iter()
+        .find(|s| of(s, "do").contains("the phone sends a dose"));
+    let Some(Value::Object(phone)) = phone else {
+        return Err("the phone's step".into());
+    };
+    let Some(Value::Array(files)) = phone.get("files") else {
+        return Err("the phone's file".into());
+    };
+    let files: Vec<Value> = files.iter().map(|file| held::plain(file.clone())).collect();
+    let rows = held::plain(phone.get("rows").cloned().ok_or("rows")?);
+    let line = r#"{"times": ["02:00"], "tz": "Pacific/Kiritimati"}"#;
+    let id = add(&d, &when, line)?.id;
+    assert!(held::carry(&d, &rows, &files)?);
+    let saved = change(
+        &d,
+        &when,
+        id,
+        r#"{"times": ["18:00"], "tz": "Pacific/Kiritimati"}"#,
+    )?;
+    assert!(saved.tomorrow);
+    assert_eq!(
+        spans(&d, &when)?,
+        [
+            "1 [18:00] 2026-11-17..null",
+            "2 [02:00] 2026-11-01..2026-11-16"
+        ]
+    );
+    Ok(())
+}
+
 // ------------------------------------------------------------ limits and switches
+
+#[test]
+fn twenty_four_times_and_one_more() -> Made<()> {
+    let d = made("meds-times", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let times = |n: usize| {
+        let times: Vec<String> = (0..n).map(|i| format!("\"{:02}:30\"", i % 24)).collect();
+        format!(r#"{{"times": [{}], "amounts": null}}"#, times.join(", "))
+    };
+    let id = add(&d, &when, &times(24))?.id;
+    assert!(
+        spans(&d, &when)?
+            .first()
+            .is_some_and(|x| x.contains("23:30"))
+    );
+    let more = daily(&times(25))?;
+    let refused = (Kind::Wrong, "At most 24 times a day.".to_owned());
+    assert_eq!(
+        words(reminders::add(&d, &when.by(EDITOR), P, &more))?,
+        refused
+    );
+    let was = rev(&d, &when, id)?;
+    let done = reminders::change(&d, &when.by(EDITOR), P, id, &more, Some(&was));
+    assert_eq!(words(done)?, refused);
+    assert_eq!(spans(&d, &when)?.len(), 1);
+    assert_eq!(rev(&d, &when, id)?, was);
+    Ok(())
+}
 
 #[test]
 fn paused_and_off_are_two_things() -> Made<()> {
@@ -233,6 +611,10 @@ fn paused_and_off_are_two_things() -> Made<()> {
     let done = reminders::switch(&d, &when.by(EDITOR), P, id, Switch::default());
     assert_eq!(words(done)?, (Kind::Wrong, "Say on or paused.".to_owned()));
     assert_eq!(rev(&d, &when, id)?, was);
+    // a paused line counts no days: it is changed where it is, and stays paused
+    let saved = change(&d, &when, id, r#"{"times": ["20:00"]}"#)?;
+    assert_eq!(state(&saved), (yes(), yes()));
+    assert_eq!(spans(&d, &when)?, ["1 [20:00] 2026-11-01..null"]);
     Ok(())
 }
 
@@ -406,6 +788,144 @@ fn what_is_taken_is_of_the_person_s_day() -> Made<()> {
     let before = taken(id)?;
     reminders::switch(&d, &when.by(EDITOR), P, id, on)?;
     assert_eq!((before, taken(id)?), (true, false));
+    Ok(())
+}
+
+// ------------------------------------------------------------ what can't be read
+
+fn unreadable<T>(done: Result<T, ActionError>) -> bool {
+    matches!(done, Err(ActionError::Unreadable))
+}
+
+#[test]
+fn times_that_are_no_list() -> Made<()> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let d = made("meds-no-list", edition)?;
+        let when = at("2026-11-15T12:00:00+00:00")?;
+        let call = when.by(EDITOR);
+        let id = add(&d, &when, "{}")?.id;
+        let mut body = body_of(&d, id)?;
+        body.insert("times", Value::Str("08:00".to_owned()));
+        put_body(&d, id, Value::Object(body.clone()))?;
+        let listed = reminders::list(&d, &call, P)?;
+        let times: Vec<String> = listed.lines.iter().map(|x| of(x, "times")).collect();
+        match edition {
+            Edition::Server => {
+                assert_eq!(times, ["[]"]);
+                assert!(listed.left_out.is_empty());
+                // it is paused as it is, and its times are neither changed nor lost
+                let pause = Switch {
+                    on: None,
+                    paused: Some(true),
+                };
+                reminders::switch(&d, &call, P, id, pause)?;
+            }
+            Edition::Phone => {
+                assert!(times.is_empty());
+                let left = LeftOut {
+                    id: Some(id),
+                    med: Some("fictionol".to_owned()),
+                };
+                assert_eq!(listed.left_out, [left]);
+            }
+        }
+        let was = reminders::list(&d, &call, P)?;
+        let was = was.lines.first().map(|x| of(x, "rev").replace('"', ""));
+        let sent = daily(r#"{"times": ["20:00"]}"#)?;
+        let done = reminders::change(&d, &call, P, id, &sent, was.as_deref());
+        assert!(unreadable(done));
+        let resume = Switch {
+            on: Some(true),
+            paused: Some(false),
+        };
+        assert!(unreadable(reminders::switch(&d, &call, P, id, resume)));
+        assert!(body_of(&d, id)? == body);
+    }
+    Ok(())
+}
+
+#[test]
+fn nothing_is_written_over_a_line_that_is_partly_read() -> Made<()> {
+    let d = made("meds-partly", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let id = add(&d, &when, "{}")?.id;
+    let whole = body_of(&d, id)?;
+    for (key, value) in [
+        ("times", "[8]"),
+        ("times", r#"["8 o'clock"]"#),
+        ("times", "[]"),
+        ("asneeded", "true"),
+        ("amounts", "5"),
+        ("amounts", "[5]"),
+        ("days", r#""mo""#),
+        ("days", "[1]"),
+        ("from", "20261101"),
+        ("from", r#""soon""#),
+        ("until", "5"),
+        ("until", r#""later""#),
+        ("tz", "5"),
+        ("dose", "[5]"),
+        ("resumed", r#""often""#),
+        ("answered", "5"),
+        ("answered", r#"{"latest": 5, "taken": []}"#),
+        ("answered", r#"{"latest": "2026-09-01"}"#),
+        (
+            "answered",
+            r#"{"latest": "2026-09-01", "taken": [{"strength": "10mg", "stopped": null}]}"#,
+        ),
+    ] {
+        let mut body = whole.clone();
+        body.insert(key, json(value)?);
+        put_body(&d, id, Value::Object(body.clone()))?;
+        let was = rev(&d, &when, id)?;
+        let sent = daily(r#"{"times": ["20:00"]}"#)?;
+        let done = reminders::change(&d, &when.by(EDITOR), P, id, &sent, Some(&was));
+        assert!(unreadable(done), "{key} {value}");
+        assert!(body_of(&d, id)? == body, "{key} {value}");
+    }
+    // what a line from before had no amounts, and one with nothing but what it must have, are whole
+    let mut body = whole;
+    for key in ["amounts", "until", "dose", "answered", "asneeded"] {
+        body.remove(key);
+    }
+    put_body(&d, id, Value::Object(body))?;
+    change(&d, &when, id, r#"{"times": ["20:00"]}"#)?;
+    assert_eq!(spans(&d, &when)?.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn a_dose_that_can_t_be_read_changes_nothing() -> Made<()> {
+    let d = made("meds-dose-unread", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    let id = add(&d, &when, "{}")?.id;
+    let dose = json(
+        r#"{"id": 1, "profile_id": 1, "created_name": "editor", "created": 1794744000,
+            "body": {"med": "fictionol", "t": "2026-11-15T07:10", "status": "taken"}}"#,
+    )?;
+    held::insert(&d, &[("med_doses", &[dose])])?;
+    let was = rev(&d, &when, id)?;
+    let call = when.by(EDITOR);
+    d.records(&call, P)?;
+    // damaged while the records are kept: the write finds it out
+    raw::change(
+        d.store(),
+        &[Change::Update {
+            table: "med_doses".to_owned(),
+            key: vec![("id".to_owned(), Cell::Int(1))],
+            cells: vec![("body".to_owned(), Cell::Text("made-up damage".to_owned()))],
+        }],
+    )?;
+    let sent = daily(r#"{"times": ["20:00"]}"#)?;
+    assert!(unreadable(reminders::change(
+        &d,
+        &call,
+        P,
+        id,
+        &sent,
+        Some(&was)
+    )));
+    assert_eq!(spans(&d, &when)?, ["1 [08:00] 2026-11-01..null"]);
     Ok(())
 }
 
