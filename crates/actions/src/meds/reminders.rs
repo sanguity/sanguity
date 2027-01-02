@@ -105,8 +105,10 @@ pub struct Saved {
     pub removed: Vec<i64>,
     /// A dose of today is logged already, so the change counts from tomorrow: `tomorrow`, where it is so
     pub tomorrow: bool,
-    /// The lines that couldn't be read, and so weren't looked at for the days before
+    /// The lines that can't be read, of which it isn't known what they give or keep
     pub left_out: Vec<LeftOut>,
+    /// The phone's doses couldn't be read, and the change was made as if it had sent none: for the caller's log
+    pub phone_unread: bool,
 }
 
 fn wrong(words: impl Into<String>) -> ActionError {
@@ -286,6 +288,7 @@ fn saved(
         removed: Vec::new(),
         tomorrow: false,
         left_out: Vec::new(),
+        phone_unread: false,
     })
 }
 

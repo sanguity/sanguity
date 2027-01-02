@@ -362,7 +362,7 @@ impl Line {
     }
 
     /// Whether what it gives is known: every value of a kind a form saves, its medication a text and its times "HH:MM"
-    pub(crate) fn readable(&self) -> bool {
+    pub fn readable(&self) -> bool {
         !self.unread
             && self.med.is_some()
             && self.slots.iter().all(|(time, _)| clock_of(time).is_some())

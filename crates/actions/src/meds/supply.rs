@@ -66,8 +66,20 @@ pub struct Standing {
     pub supply: Vec<Value>,
     /// Its count, null where it isn't a current medication: `estimate`
     pub estimate: Value,
-    /// The profile's settings that can't be read
-    pub left_out: Vec<LeftOut>,
+    pub unread: NotRead,
+}
+
+/// What the counts would rest on and can't be read
+#[derive(Debug, Default)]
+pub struct NotRead {
+    /// The profile's supply settings
+    pub supply: Vec<LeftOut>,
+    /// Its schedule lines
+    pub lines: Vec<LeftOut>,
+    /// The profile's days before, `meds.refillLead`: the counts go by the default
+    pub lead: bool,
+    /// The phone's doses, for the caller's log: the counts are made as if it had sent none
+    pub phone: bool,
 }
 
 /// Each current medication's count
@@ -79,8 +91,7 @@ pub struct Counted {
     pub lead: Value,
     /// What a count may say
     pub words: Value,
-    /// The profile's settings that can't be read, which no count was made with
-    pub left_out: Vec<LeftOut>,
+    pub unread: NotRead,
 }
 
 fn gone(words: &'static str) -> ActionError {
@@ -404,7 +415,10 @@ fn counted(
         today,
         lead,
         words: Value::Object(words.collect()),
-        left_out,
+        unread: NotRead {
+            supply: left_out,
+            ..NotRead::default()
+        },
     };
     let mut keys = Vec::new();
     if let Some(records) = records {
@@ -444,7 +458,7 @@ pub fn standing(d: &Desk, c: &Call<'_>, p: ProfileId, med: &str) -> Result<Stand
             .map(|held| held.listed)
             .collect(),
         estimate: estimate.unwrap_or(Value::Null),
-        left_out: counted.left_out,
+        unread: counted.unread,
     })
 }
 
@@ -469,7 +483,7 @@ pub(crate) fn load_back(
     b: &mut Back<'_>,
     w: &Write<'_>,
     got: &[(Value, Object)],
-) -> Result<(), ActionError> {
+) -> Result<Vec<LeftOut>, ActionError> {
     let (rows, left_out) = held(w, b.p)?;
     let med_of = |body: &Object| match body.get("med") {
         Some(Value::Str(med)) => med.clone(),
@@ -499,7 +513,7 @@ pub(crate) fn load_back(
         med_supply::insert(w, b.p, &new)?;
         b.counts.add("supply", 1);
     }
-    Ok(())
+    Ok(Vec::new())
 }
 
 // read here until the loading of an export is written
