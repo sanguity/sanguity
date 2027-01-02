@@ -30,7 +30,7 @@ pub const SEXES: &[(&str, &str)] = &[("", "Not set"), ("female", "Female"), ("ma
 
 /// A pound in kilograms, by definition
 pub const LB_KG: f64 = 0.453_592_37;
-const IN_CM: f64 = 2.54;
+pub(crate) const IN_CM: f64 = 2.54;
 const CM_MIN: f64 = 20.0;
 const CM_MAX: f64 = 272.0;
 
@@ -170,6 +170,60 @@ pub fn ftin(cm: f64) -> (f64, f64) {
     }
     let feet = libm::round(feet) + 0.0;
     (feet, round_to(inches - feet * 12.0, 1))
+}
+
+/// The heights a person can be, in cm
+const CM: (f64, f64) = (20.0, 272.0);
+
+/// One entry of the height history, checked
+#[derive(Clone, Copy, PartialEq)]
+pub struct Height {
+    pub day: Date,
+    /// To two places
+    pub cm: f64,
+    /// "cm", or "ftin" for one typed in feet and inches
+    pub unit: &'static str,
+}
+
+impl Height {
+    /// The entry as the history keeps it: a whole number of cm is an int
+    pub fn value(&self) -> Value {
+        let whole = crate::labs::number::Number {
+            value: self.cm,
+            whole: self.cm.fract() == 0.0,
+        };
+        entry([
+            ("date", Value::Str(self.day.isoformat())),
+            ("cm", crate::labs::number::value_of(whole)),
+            ("unit", Value::Str(self.unit.to_owned())),
+        ])
+    }
+}
+
+/// One height cleaned, or why it isn't taken, in words (0.4.2's `check_height`)
+pub fn check_height(date: &str, cm: f64, unit: &str, today: Date) -> Result<Height, &'static str> {
+    let Some(day) = (date.len() == 10).then(|| Date::parse(date)).flatten() else {
+        return Err("A height's date must be a day, like 2024-05-01.");
+    };
+    if day.year < 1900 || day.ordinal() > today.ordinal() {
+        return Err("A height's date must be from 1900 to today.");
+    }
+    if cm.is_nan() {
+        return Err("A height must be a number.");
+    }
+    if !(CM.0..=CM.1).contains(&cm) {
+        return Err("A height must be from 20 to 272 cm (8 in to 8 ft 11 in).");
+    }
+    let unit = match unit {
+        "" | "cm" => "cm",
+        "ftin" => "ftin",
+        _ => return Err("A height is typed in cm, or in feet and inches."),
+    };
+    Ok(Height {
+        day,
+        cm: round_to(cm, 2),
+        unit,
+    })
 }
 
 /// "172.5 cm" or "5 ft 8 in"

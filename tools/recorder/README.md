@@ -354,6 +354,10 @@ on a new data folder: a profile and five accounts, each signed in: `owner` (`rec
 `none` (not a member) and `admin` (an admin, not a member). `rows.json` is what the rows layer writes of the profile
 before the first step. Neither file is summed up: one past 1 MiB fails its case.
 
+The files of every area have one form: the canonical form above without its spacing, `acts.json` with each step on a
+line of its own (`canon.tight`, which `compare.py` reads as well), and `case.json`'s `random` only the values the files
+hold. What a step leaves out is said below, and the hash of the whole stands beside it.
+
 The clock moves a minute on before each step that may write, and a sign-in counts as fresh for 5 minutes: a long case
 that does what asks for a fresh one first moves the clock on by more than a minute, `s.clock(s.instant + 61)`, from which
 every sign-in is as new.
@@ -361,15 +365,42 @@ every sign-in is as new.
 `acts.json` is a list of steps, in order. A request is `{"by", "method", "path", "body", "status", "answer",
 "answer_headers", "rows", "files"}`: `by` one of the five, or `null` signed out; `body` the JSON sent, `null` for none,
 `{"base64"}` for bytes, or `{"parts": [[base64, times], …]}` for long repetitive ones; `headers`, where given, are sent
-besides the usual ones (`null`: not sent).
+besides the usual ones (`null`: not sent). `peer`, where given, is the address the request came through, as
+`python -m server` keeps it.
 
 `answer` is the JSON read, a zip's entries (`{"entries"}`, as a phone export's) or else the bytes mark, as its
-`content-type` says. Once a `fill` has copied a row, a list in it longer than 60 is `{"list_of": how many, "first": [3], "last": [3]}`.
+`content-type` says.
 
-`answer_headers` are all the answer's headers but:
+Waiting for you's day (`look.py` asks the machine's) is the case's instant's, in its time zone, as in the reads.
+
+Where an answer carries `records`, they and the `x-records-rev` header are the profile's page as the database has it
+after the step: the recorder drops what it keeps (`records.forget()`), puts the page together again and fails the case
+where either differs. A test of a second writer does the same: it forgets what it keeps, puts the page together from its
+own database and compares the whole `records` value and the header (`keys_of` and the recording's random values aren't
+enough for that).
+
+These are written short, each with `sha`, the hash of the whole:
+
+| Written | Where |
+|---|---|
+| `{"list_of": how many, "sha", "first": [3], "last": [3]}` | a list longer than 60: in an answer once a `fill` has copied a row or the case said `s.short()`, and in a step's `rows` after `s.short()` |
+| `"records": {"keys_of": [...], "sha"}` | the records an answer carries, in a case that sets `s.by_keys`: they are put together from the rows, which the steps hold |
+| `"answer": {"brief": kept, "sha"}` | an answer of which a case keeps a part (`s.brief(kept)`) |
+| `"answer": {"bytes": how many, "sha"}` | the emergency card as a PDF |
+
+`sha` is the SHA-256, in hex, of these bytes: the whole (the list, the `records` value or the answer) in the canonical
+form, its closing newline included, ASCII; the work folder written `<data>`; then each random value replaced by U+0001,
+its number, U+0001, numbered from 1 by first appearance in that text. The random values are those the writer drew or
+learnt in the case, of 8 characters or more and not all digits; where two start at one place, the longest. A list in a
+step's `rows` is hashed as the step would hold it whole: the `new`, `gone` or `changed` list, its rows short as below.
+A Rust test makes the same from its own answer and rows and its own random values. An answer is read and written again
+before it is hashed or kept, so a repeated key or another spelling of a number in it isn't seen.
+
+`answer_headers` are all the answer's headers but those below. A usual header that an answer doesn't send is `null`.
 
 | Left out | Why |
 |---|---|
+| a usual header with its usual value (`acts.USUAL`: `cache-control`, `content-disposition`, `referrer-policy`, `x-content-type-options`, `x-frame-options`, `x-robots-tag`) | nearly every answer of the API carries them |
 | `content-length` | it says no more than the answer, and counts how the writer spaced its JSON |
 | `date` | the server's own clock, which the app doesn't set |
 | a cookie's value | it is the sign-in; `set-cookie` is a list of `name=*; attributes` |
@@ -382,14 +413,37 @@ What isn't a request:
 | `{"do": name, "rows", "files"}` | a change made beside the requests (`jobs`: each queued job run) |
 | `{"fill": table, "of": id, "times": n}` | `n` copies of row `id` of `table`, each with an id of its own, to reach a limit |
 
-`rows` is `{table: {"new"?, "gone"?}}`, every table of the database that the rows layer records and `meta` and
-`sqlite_sequence` (as `phone.py`'s), sealed values opened; a changed row is one of each. `files` are those of the whole
-data folder, but the database, `keys/`, `tmp/` and the recorder's own, written (`{"path", "sealed", "base64"}`) or
+`rows` is `{table: {"new"?, "gone"?, "changed"?}}`, every table of the database that the rows layer records and `meta`
+and `sqlite_sequence` (as `phone.py`'s), sealed values opened. In a table whose rows have an `id`, a row that is still
+there is `{"id", and each column that changed}` in `changed`, a row put in is whole in `new`, and a row removed is its
+`id` alone in `gone`; a column that is there no longer leaves its row `{"id"}` alone. The row as it was is in
+`rows.json` or an earlier step. In a table without `id`, a changed row is one of `new` and one of `gone`, each whole.
+`files` are those of the whole
+data folder, but files named as the database is (in any folder: a restore sets one aside), `keys/`, `tmp/` and the
+recorder's own, written (`{"path", "sealed", "base64"}`) or
 removed (`{"path", "gone": true}`), in the order the step's rows mention them. `unwatched`, where given, names what
 changed of what `rows` leaves out: a table (`sessions`), or a column (`users.pw_hash`). A refused request has `rows` and
 `files` empty and `unwatched` at most `sessions`, but those the case file names. What a request says of an item it read earlier (its
 version, `was`; a document's id in `links` or a path) is the recording's random value: a second writer puts its own in
 the same place, as `phone.py --replay` does.
+
+The imports' cases (`acts_imports.py`) have steps of their own: `{"do": "stop.<where>"}` runs the queued job until the
+app stops there, `start` is what the next start does of uploads, jobs and cycle records, `read_results` starts a
+stored document's scanned read and `manage.import` loads an export on the command line. Beside them,
+`{"fault": name, "on": bool}` is a disk that is full or a page's picture that can't be had, `{"limits": {name: value}}`
+the server's settings from there on (`MB`: the bytes a megabyte of them is), `{"ocr.layout": got}` what text
+recognition says of the page (`{"as"}`: an earlier one's, less what it says), and `{"archive": base64}` the zip the next
+step loads (`{"refused"}` after it: what the load said). `upload` is an upload made ready in one step, by the editor, and
+`upload.queued` one queued as well: its files and their names are the step's. Notes beside a step say what was changed
+for it (`damaged`, `review`, `left`) or what was there after it (`temporary`: what a start left of a zip's copy).
+
+They also have `setup.build` and `load_build` (a setup build written, then loaded), `review.earlier` (a waiting
+review as an earlier version kept it) and `halfway` (what a stop leaves in the uploads' folders). Cycle tracking's cases
+(`acts_cycle.py`) have `upload` (an upload of `{"upload"}`'s files made in one step), `receiver` (the receiver writes
+its file), `stop.switched` and `stop.deleted` (the switch, or a deletion, saved and nothing after it) and `damage`; the
+restore's (`acts_restore.py`) have `backup`, `restore` (with `{"restored"}`: what it says), `restore.no-database`,
+`sign_in`, `setting`, `rule` (two-factor sign-in asked of everyone) and `access.changed` (`{"changed"}`: what), with
+`{"build_file"}` after a restore. The medications' cases put a setting by a step, `the editor's <key> is <value>`.
 
 Adding an area is `cases/acts_<name>.py` and its recording, committed in `tests/fixtures/recorded/acts/<name>/`. The
 file has `cases(fixtures)` returning `[]` (`record.py`'s), `acts_cases() -> [("acts/<id>", zone, instant, play)]`,
@@ -397,6 +451,9 @@ file has `cases(fixtures)` returning `[]` (`record.py`'s), `acts_cases() -> [("a
 routes the owner, an editor, a viewer and someone not shared with each try: each POST, PUT, PATCH and DELETE, and a
 GET that logs or saves) and `UNREACHED` (`{why: (the lines no case reaches,)}`), which `tests/test_recorder_acts.py`
 holds them to. All the writing routes of a `routes_<x>.py` are tried within one area, so two case files can't share one.
+`WHOLE`, if there, is `{case: ((method, path pattern),)}`: the requests whose answer stays whole where `brief()` is
+asked of it, so that each route's answer is whole once. An entry no request takes fails the case, and one for a case
+that isn't there stops the recorder.
 `REFUSED_WRITES`, if there, is `((status, path pattern, why),)`: the refused requests that write all the same. `play(s)`:
 
 ```python
@@ -406,6 +463,10 @@ def dose(s):
     s.ask("viewer", "POST", "medications", body, want=403)      # a path without "/" is the profile's
     s.ask("editor", "POST", "medications", body, want=201)      # returns the answer
 ```
+
+`s.meanwhile("editor", "viewer")` changes that person's role (with no second word, takes their access away) as the
+next write transaction begins of a request that was let in. `s.ask(..., peer="10.9.9.9")` is a request that came
+through that address.
 
 ## Open
 

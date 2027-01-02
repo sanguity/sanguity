@@ -32,9 +32,15 @@ pub enum Kind {
     Over,
     /// The reader failed; the body says where
     Crashed,
+    /// A file of a zip begins; the body is its path
+    Begin,
+    /// The next bytes of a file, a copy or a picture
+    Data,
+    /// The text sent is a refusal's words, of something larger than is taken
+    TooBig,
 }
 
-const KINDS: [Kind; 9] = [
+const KINDS: [Kind; 12] = [
     Kind::Up,
     Kind::Found,
     Kind::Wave,
@@ -44,6 +50,9 @@ const KINDS: [Kind; 9] = [
     Kind::Refused,
     Kind::Over,
     Kind::Crashed,
+    Kind::Begin,
+    Kind::Data,
+    Kind::TooBig,
 ];
 
 impl Kind {
@@ -58,6 +67,9 @@ impl Kind {
             Kind::Refused => 7,
             Kind::Over => 8,
             Kind::Crashed => 9,
+            Kind::Begin => 11,
+            Kind::Data => 12,
+            Kind::TooBig => 13,
         }
     }
 }

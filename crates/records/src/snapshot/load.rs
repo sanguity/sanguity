@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use pycompat::date::Date;
 use pycompat::json::{self, Int, More, Options, Value};
 use pycompat::text::strip;
+use pycompat::zone::Zone;
 use store::error::StoreError;
 use store::files::{self, Folder, MOST_CARD, MOST_PHOTO, MOST_UPLOAD, MOST_WATCH, Name};
 use store::rows::ProfileId;
@@ -399,7 +400,7 @@ fn truthy(value: &Value) -> bool {
 }
 
 /// The profile's rows and what says which they are, all read in `read`'s one transaction; None where there is no such
-/// profile. `today` is the caller's.
+/// profile. `today` and its `zone` are the caller's.
 ///
 /// A value that can't be read is counted in [`Rows::unread`] and the rest comes. The load fails only where such a value
 /// is in a row that hides, ends or takes back something, or is the profile's own, or where the rows come to more than
@@ -409,8 +410,57 @@ pub fn load(
     ring: &Keyring,
     profile: i64,
     today: Date,
+    zone: &Zone,
 ) -> Result<Option<(Key, Rows)>, LoadError> {
-    load_within(read, ring, profile, today, MOST_BUILT)
+    load_within(read, ring, profile, today, zone, MOST_BUILT)
+}
+
+/// What says which records of the profile `read`'s moment has, without reading them; None where there is no such
+/// profile
+pub fn key(
+    read: &Read<'_>,
+    ring: &Keyring,
+    profile: i64,
+    today: Date,
+    zone: &Zone,
+) -> Result<Option<Key>, LoadError> {
+    let mut room = Room {
+        left: MOST_BUILT,
+        over: false,
+    };
+    own_row(
+        &mut Rows::default(),
+        read,
+        ring,
+        profile,
+        (today, zone),
+        &mut room,
+    )
+}
+
+/// Reads the profile's own row into `rows`, which says whether there is such a profile, and which records these are
+fn own_row(
+    rows: &mut Rows,
+    read: &Read<'_>,
+    ring: &Keyring,
+    profile: i64,
+    (today, zone): (Date, &Zone),
+    room: &mut Room,
+) -> Result<Option<Key>, LoadError> {
+    for &(name, columns) in COLUMNS.iter().filter(|(name, _)| *name == "profiles") {
+        table(rows, read, ring, ProfileId(profile), (name, columns), room)?;
+    }
+    // whatever can't be read of it, its own row first: one left out for that is not a profile that isn't there
+    if let Some((table, column, _)) = rows.unread.iter().next() {
+        return Err(StoreError::Body { table, column }.into());
+    }
+    Ok(rows.profiles.first().map(|row| Key {
+        profile,
+        rev: row.records_rev,
+        created: row.created,
+        today,
+        zone: zone.name().into(),
+    }))
 }
 
 /// [`load`], building no more than `most`
@@ -419,6 +469,7 @@ pub fn load_within(
     ring: &Keyring,
     profile: i64,
     today: Date,
+    zone: &Zone,
     most: usize,
 ) -> Result<Option<(Key, Rows)>, LoadError> {
     let mut room = Room {
@@ -427,22 +478,8 @@ pub fn load_within(
     };
     let mut rows = Rows::default();
     let of = ProfileId(profile);
-    // the profile's own table first, which says whether there is one
-    for &(name, columns) in COLUMNS.iter().filter(|(name, _)| *name == "profiles") {
-        table(&mut rows, read, ring, of, (name, columns), &mut room)?;
-    }
-    // whatever can't be read of it, its own row first: one left out for that is not a profile that isn't there
-    if let Some((table, column, _)) = rows.unread.iter().next() {
-        return Err(StoreError::Body { table, column }.into());
-    }
-    let Some(row) = rows.profiles.first() else {
+    let Some(key) = own_row(&mut rows, read, ring, profile, (today, zone), &mut room)? else {
         return Ok(None);
-    };
-    let key = Key {
-        profile,
-        rev: row.records_rev,
-        created: row.created,
-        today,
     };
     for &(name, columns) in COLUMNS {
         if name != "profiles" && !PHONES.contains(&name) {

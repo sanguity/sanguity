@@ -50,7 +50,7 @@ def _load(path, side, case=None, layer=None):
             text = f.read().decode("ascii")
         value = canon.loads(text)
         # so that equal values are equal text, and a writer that strays from the form is heard of
-        if canon.dumps(value) != text:
+        if (whole := canon.dumps(value)) != text and canon.tight(whole) != text:   # (the acts' files)
             raise ValueError
         _marks_as_written(value)
     except Exception as e:

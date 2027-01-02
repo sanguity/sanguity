@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use pycompat::float_repr;
-use pycompat::json::{Int, More, Object, Options, Value, read_with};
+use pycompat::json::{Int, More, NonFinite, Object, Options, Value, read_with};
 
 use super::{Job, WallError, WallLimits};
 use crate::Edition;
@@ -505,6 +505,25 @@ fn keep_said(map: &mut Object) {
     if let Some(Value::Array(check)) = map.get_mut("check") {
         check.retain(|w| str_of(w).is_some_and(|w| said.contains(w)));
     }
+}
+
+/// The items a reader says it read, as values the parent has made itself
+pub(super) fn items_read(text: &[u8], limits: &WallLimits, depth: u32) -> Option<Value> {
+    let options = Options {
+        max_depth: usize::try_from(depth).ok()?,
+        keep_decimals: false,
+    };
+    let mut taken = 0_usize;
+    let mut charge = |bytes| {
+        taken = taken.saturating_add(bytes);
+        taken <= limits.parsed_bytes
+    };
+    let more = More {
+        non_finite: NonFinite::LeaveOut,
+        charge: Some(&mut charge),
+    };
+    let read = read_with(std::str::from_utf8(text).ok()?, &options, more).ok()?;
+    (read.left_out == 0).then_some(read.value)
 }
 
 /// The values of the answer's text, where they are what this job may be answered with

@@ -1,0 +1,45 @@
+{
+ "format": 1,
+ "code": {
+  "digest": "sha256:5d01dfcc101c5b5d0023f7b69061b2891494e25ee49c65cdbf85498ae7d97475"
+ },
+ "python": "3.12.16",
+ "sqlite": "3.40.1",
+ "unicode": "15.0.0",
+ "pypdf": "7.4.1",
+ "cases": {
+  "acts/prep": [
+   "rows",
+   "acts"
+  ],
+  "acts/prep-items": [
+   "rows",
+   "acts"
+  ],
+  "acts/prep-draft": [
+   "rows",
+   "acts"
+  ],
+  "acts/card": [
+   "rows",
+   "acts"
+  ],
+  "acts/card-lines": [
+   "rows",
+   "acts"
+  ],
+  "acts/prep-moved": [
+   "rows",
+   "acts"
+  ],
+  "acts/prep-second": [
+   "rows",
+   "acts"
+  ],
+  "acts/prep-today": [
+   "rows",
+   "acts"
+  ]
+ },
+ "done": true
+}

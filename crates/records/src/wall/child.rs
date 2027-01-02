@@ -3,6 +3,7 @@
 use std::fs::{self, File};
 use std::io::{self, IoSliceMut, Read, Write};
 use std::mem::MaybeUninit;
+use std::ops::ControlFlow;
 use std::os::fd::AsFd;
 use std::os::unix::fs::FileExt;
 use std::os::unix::net::UnixStream;
@@ -19,11 +20,15 @@ use rustix::process::{
 
 use rustix::thread::set_no_new_privs;
 
-use super::Job;
 use super::frame::{BATCH, Kind, MAX_BODY, head};
-use super::job::{Held, decode};
+use super::job::{Asked, Held, asked};
+use super::{Job, Look, Looked, Piece, WallError, Work, look, only_me, unpack, without_cycle};
+use crate::Edition;
+use crate::import::apple::rewrite::RewriteError;
 use crate::import::registry::{Answer, Done, read};
-use crate::import::{Budget, Data, Files, Node, Open, OpenError, PartsCheck, Refusal, Stop};
+use crate::import::{
+    Budget, Data, Files, Limits, Node, Open, OpenError, PartsCheck, Refusal, Stop,
+};
 use crate::labs::names::LabNames;
 
 /// Holds the parts of an export of Sanguity's own that aren't records to their rules. Without one they are named as not
@@ -168,7 +173,7 @@ impl Open for Handed {
     }
 }
 
-fn receive_job(mut from: &UnixStream) -> Result<(Job, Held), Failed> {
+fn receive_job(mut from: &UnixStream) -> Result<zeroize::Zeroizing<Vec<u8>>, Failed> {
     let mut length = [0; 4];
     from.read_exact(&mut length).map_err(|_| failed())?;
     let length = usize::try_from(u32::from_be_bytes(length)).map_err(|_| failed())?;
@@ -177,7 +182,7 @@ fn receive_job(mut from: &UnixStream) -> Result<(Job, Held), Failed> {
     }
     let mut text = zeroize::Zeroizing::new(vec![0; length]);
     from.read_exact(&mut text).map_err(|_| failed())?;
-    decode(&text).ok_or_else(failed)
+    Ok(text)
 }
 
 fn receive_files(from: &UnixStream, count: usize) -> Result<Vec<File>, Failed> {
@@ -401,19 +406,171 @@ fn answer(to: &UnixStream, job: Job, files: Vec<File>, held: Held) -> Result<(),
     }
 }
 
+/// The bytes of a copy or a picture on their way, a frame whenever one is full
+struct Bytes<'a> {
+    to: &'a UnixStream,
+    held: Vec<u8>,
+}
+
+impl Bytes<'_> {
+    fn end(&mut self) -> io::Result<()> {
+        if !self.held.is_empty() {
+            send(self.to, Kind::Data, &self.held).map_err(|_| io::Error::other("not sent"))?;
+            self.held.clear();
+        }
+        Ok(())
+    }
+}
+
+impl Write for Bytes<'_> {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        let n = data.len().min(MAX_BODY.saturating_sub(self.held.len()));
+        self.held
+            .extend_from_slice(data.get(..n).unwrap_or_default());
+        if self.held.len() >= MAX_BODY {
+            self.end()?;
+        }
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Says how a job that didn't come through ended
+fn refuse(out: &mut Text, why: WallError) -> Result<(), Failed> {
+    let (words, kind) = match why {
+        WallError::Said(words) => (words, Kind::Refused),
+        WallError::TooBig(words) => (words, Kind::TooBig),
+        WallError::Refused => return Err(Failed::Over),
+        _ => return Err(failed()),
+    };
+    out.push(&words)?;
+    out.end(kind)
+}
+
+/// A job's text at the end of it
+fn done(out: &mut Text, text: &str) -> Result<(), Failed> {
+    out.push(text)?;
+    out.end(Kind::Answer)
+}
+
+/// A job on one file, what it makes sent as it is made
+fn work(to: &UnixStream, work: &Work, file: File, held: Held) -> Result<(), Failed> {
+    let mut out = Text {
+        to,
+        held: Vec::new(),
+        taken: 0,
+        most: held.answer_bytes,
+    };
+    let file = Handed(file);
+    match work {
+        Work::Unpack(rules) => {
+            let (mut files, mut sent) = (0_u64, Ok(()));
+            let end = unpack(&file, rules, &mut |piece: Piece| {
+                sent = if piece.starts {
+                    files = files.saturating_add(1);
+                    send(to, Kind::Begin, piece.name.as_bytes())
+                } else {
+                    send(to, Kind::Data, &piece.bytes)
+                };
+                match sent {
+                    Ok(()) => ControlFlow::Continue(()),
+                    Err(_) => ControlFlow::Break(()),
+                }
+            });
+            sent?;
+            match end {
+                Ok(()) => done(&mut out, &files.to_string()),
+                Err(why) => refuse(&mut out, why),
+            }
+        }
+        Work::WithoutCycle { tracking } => {
+            let mut data = Bytes {
+                to,
+                held: Vec::new(),
+            };
+            let budget = &mut Budget::new(Limits::default());
+            match without_cycle(&file, *tracking, &mut data, budget) {
+                Ok(rewritten) => {
+                    data.end().map_err(|_| failed())?;
+                    done(&mut out, &rewritten.dropped.to_string())
+                }
+                Err(RewriteError::Stop(Stop::Refused(Refusal::OverLimit))) => Err(Failed::Over),
+                Err(RewriteError::Stop(Stop::Refused(why))) => {
+                    refuse(&mut out, WallError::Said(why.said(Edition::Server)))
+                }
+                Err(_) => Err(failed()),
+            }
+        }
+        Work::Look(ask @ Look::Picture) => {
+            let size = file.size().map_err(|_| failed())?;
+            if size > super::MAX_PICTURE {
+                return Err(Failed::Over);
+            }
+            let mut data = Vec::new();
+            let whole = file.open().map_err(|_| failed())?;
+            whole
+                .take(super::MAX_PICTURE)
+                .read_to_end(&mut data)
+                .map_err(|_| failed())?;
+            match look(&data, *ask) {
+                Ok(Looked::Picture { data, removed, .. }) => {
+                    for piece in data.chunks(MAX_BODY) {
+                        send(to, Kind::Data, piece)?;
+                    }
+                    // its length, and then the name of each thing taken out
+                    let mut said = data.len().to_string();
+                    for gone in removed {
+                        said.push(' ');
+                        said.push_str(gone.name());
+                    }
+                    done(&mut out, &said)
+                }
+                Ok(Looked::Pages(_)) => Err(failed()),
+                Err(why) => refuse(&mut out, why),
+            }
+        }
+        Work::Look(Look::Pages) => Err(failed()),
+        Work::OnlyMe => match only_me(&file) {
+            Ok(value) => {
+                out.value(&value)?;
+                out.end(Kind::Answer)
+            }
+            Err(why) => refuse(&mut out, why),
+        },
+    }
+}
+
+/// The limits put on and then the files taken
+fn take_files(socket: &UnixStream, held: Held, count: usize) -> Result<Vec<File>, Failed> {
+    if !confine(held.memory, held.seconds, count.saturating_add(OWN)) {
+        return Err(failed());
+    }
+    let files = receive_files(socket, count)?;
+    send(socket, Kind::Up, &[])?;
+    Ok(files)
+}
+
 fn serve(socket: &UnixStream, alone: bool) -> Result<(), Failed> {
     set_parent_process_death_signal(Some(Signal::KILL)).map_err(|_| failed())?;
     if !alone {
         return Err(failed());
     }
-    let (job, held) = receive_job(socket)?;
-    let open = job.names.len().saturating_add(OWN);
-    if !confine(held.memory, held.seconds, open) {
-        return Err(failed());
+    let text = receive_job(socket)?;
+    let (asked, held) = asked(&text).ok_or_else(failed)?;
+    drop(text);
+    match asked {
+        Asked::Work(asked) => {
+            let file = take_files(socket, held, 1)?.pop().ok_or_else(failed)?;
+            work(socket, &asked, file, held)
+        }
+        Asked::Read(job) => {
+            let files = take_files(socket, held, job.names.len())?;
+            answer(socket, *job, files, held)
+        }
     }
-    let files = receive_files(socket, job.names.len())?;
-    send(socket, Kind::Up, &[])?;
-    answer(socket, job, files, held)
 }
 
 /// Reads the job its standard input gives, a socket to its parent, and answers over it. What `sanguity read` calls.

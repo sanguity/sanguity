@@ -485,6 +485,7 @@ fn a_kept_key_tells_a_profile_by_the_time_it_was_made() {
         rev: 0,
         created,
         today,
+        zone: "UTC".into(),
     };
     assert!(key(5) == key(5) && key(5) != key(6));
 }

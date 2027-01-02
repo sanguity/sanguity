@@ -2,8 +2,12 @@
 //! up through the store, and for each area its table from a recorded request to an action
 
 pub mod acts;
+#[path = "../../../records/tests/common/canon.rs"]
+pub mod canon;
 pub mod desk;
+pub mod held;
 pub mod helper;
+pub mod replay;
 pub mod rows;
 
 pub type Made<T> = Result<T, Box<dyn std::error::Error>>;
@@ -21,7 +25,15 @@ const _: () = {
         rows::session,
         rows::lines,
     );
+    let _ = (replay::replay, replay::carried, replay::Reply::json);
+    let _ = (canon::summarised, acts::imports::area);
+    let _ = replay::Answer::Bytes;
+    let _ = (replay::At::body, replay::At::bytes, replay::At::query);
 };
 const _: fn(&helper::Listening) = |heard| {
     let _ = &heard.0;
+};
+const _: fn(&replay::At<'_>) = |at| {
+    let _ = (at.desk, &at.call, &at.parts);
+    let _ = (at.profile, &at.helper, &at.kept.values);
 };

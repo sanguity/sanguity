@@ -16,5 +16,9 @@ store.workspace = true
 vault.workspace = true
 zeroize.workspace = true
 
+[dev-dependencies]
+# tests/common: a recording's rows are put into a store and read back as they are stored
+store = { path = "../store", features = ["fuzzing"] }
+
 [lints]
 workspace = true

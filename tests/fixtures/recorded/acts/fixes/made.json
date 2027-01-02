@@ -1,0 +1,73 @@
+{
+ "format": 1,
+ "code": {
+  "digest": "sha256:5d01dfcc101c5b5d0023f7b69061b2891494e25ee49c65cdbf85498ae7d97475"
+ },
+ "python": "3.12.16",
+ "sqlite": "3.40.1",
+ "unicode": "15.0.0",
+ "pypdf": "7.4.1",
+ "cases": {
+  "acts/edits": [
+   "rows",
+   "acts"
+  ],
+  "acts/renames": [
+   "rows",
+   "acts"
+  ],
+  "acts/lab-day": [
+   "rows",
+   "acts"
+  ],
+  "acts/similar": [
+   "rows",
+   "acts"
+  ],
+  "acts/same": [
+   "rows",
+   "acts"
+  ],
+  "acts/lab-names": [
+   "rows",
+   "acts"
+  ],
+  "acts/imports": [
+   "rows",
+   "acts"
+  ],
+  "acts/waiting": [
+   "rows",
+   "acts"
+  ],
+  "acts/units": [
+   "rows",
+   "acts"
+  ],
+  "acts/dated": [
+   "rows",
+   "acts"
+  ],
+  "acts/limits": [
+   "rows",
+   "acts"
+  ],
+  "acts/again": [
+   "rows",
+   "acts"
+  ],
+  "acts/matched": [
+   "rows",
+   "acts"
+  ],
+  "acts/told": [
+   "rows",
+   "acts"
+  ],
+  "acts/shapes": [
+   "rows",
+   "acts"
+  ]
+ },
+ "done": true
+}
