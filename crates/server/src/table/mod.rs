@@ -22,6 +22,8 @@ use crate::fail::Fail;
 use crate::http::reply::Reply;
 use crate::http::req::{M, Req};
 use crate::routes;
+use guard::Noted;
+use once::LetIn;
 use shape::{Field, Shape};
 
 /// A route
@@ -56,10 +58,11 @@ pub enum Of {
     Nothing,
     /// The path's `{pid}`
     Path,
-    /// This name of the query. Where it isn't sent, no role is asked, as 0.4.2 (whether it may be left out is the
-    /// query's field to say)
+    /// This name of the query, which has to name a profile
     Query(&'static str),
-    /// This field of the body
+    /// This name of the query, which may be left out: then no role is asked
+    MaybeQuery(&'static str),
+    /// This field of the body, which has to name a profile
     Sent(&'static str),
     /// The route looks the profile up, and asks the role itself
     Route,
@@ -142,6 +145,10 @@ pub struct Ask<'a> {
     pub profile: Option<ProfileId>,
     /// Whether the session still holds, asked under the write lock: the guard gives it with `who`
     pub still: Option<&'a Still<'a>>,
+    /// What let the request in. A route that looks up another profile asks its role through the guard, which adds it
+    pub let_in: LetIn,
+    /// A role the route asked and found missing, for the log
+    pub noted: Option<Noted<'static>>,
     /// The request's address, as an action notes it
     ip: String,
     body: Option<&'a mut dyn io::Read>,
@@ -160,6 +167,8 @@ impl<'a> Ask<'a> {
             who: None,
             profile: None,
             still: None,
+            let_in: LetIn::default(),
+            noted: None,
             ip: req.ip.to_string(),
             body,
         }

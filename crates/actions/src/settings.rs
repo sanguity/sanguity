@@ -1150,6 +1150,7 @@ fn enforced(d: &Desk, read: Result<Layer, ActionError>) -> InForce {
                 origins_unread,
                 unreadable: false,
                 unnamed: saved.unnamed,
+                older: false,
             };
             d.last_read(|last| last.in_force = Some(read.clone()));
             read

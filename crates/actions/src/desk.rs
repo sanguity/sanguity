@@ -72,7 +72,7 @@ impl Default for Given {
 }
 
 /// The install's own settings as the server enforces them
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default)]
 pub struct InForce {
     pub values: BTreeMap<&'static str, Value>,
     /// The settings whose saved row doesn't read back, each with what the log says of it
@@ -83,6 +83,28 @@ pub struct InForce {
     pub unreadable: bool,
     /// The rows whose setting can't be told
     pub unnamed: usize,
+    /// They couldn't be read just now: these are the ones read before
+    pub older: bool,
+}
+
+/// Equal where the same is in force, whether read just now or before
+impl PartialEq for InForce {
+    fn eq(&self, other: &InForce) -> bool {
+        // every field is named, so that one added is decided on here
+        let InForce {
+            values,
+            unread,
+            origins_unread,
+            unreadable,
+            unnamed,
+            older: _,
+        } = self;
+        *values == other.values
+            && *unread == other.unread
+            && *origins_unread == other.origins_unread
+            && *unreadable == other.unreadable
+            && *unnamed == other.unnamed
+    }
 }
 
 /// What was last read of the install's settings, for when they can't be
