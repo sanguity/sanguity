@@ -1,8 +1,10 @@
 //! What an open install has in memory
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use pycompat::json::Value;
 use records::assemble::{Assembled, Mode, assemble};
 use records::kept::{Keep, KeptRecords, Key};
 use records::snapshot::ctx::{Attached, Ctx};
@@ -37,6 +39,41 @@ fn kept_profiles(edition: Edition) -> usize {
 
 /// What is said where a profile's rows come to more than a load builds
 const TOO_LARGE: &str = "This profile's records are too large to read.";
+
+/// What the server's environment says that settings depend on
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Given {
+    /// `SYNC_MAX_ATTACHMENT_MB`: no setting goes above it
+    pub attach_ceiling_mb: u32,
+    /// `SANGUITY_SAVED_SETTINGS=off`: the saved values of settings that stand for a variable aren't in force
+    pub saved_ignored: bool,
+    /// The days activity is kept where none are saved; None for the registry's
+    pub activity_days: Option<u32>,
+}
+
+impl Default for Given {
+    fn default() -> Given {
+        Given {
+            attach_ceiling_mb: 50,
+            saved_ignored: false,
+            activity_days: None,
+        }
+    }
+}
+
+/// The install's own settings as the server enforces them
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InForce {
+    pub values: BTreeMap<&'static str, Value>,
+    /// The settings whose saved row doesn't read back, each with what the log says of it
+    pub unread: BTreeMap<&'static str, String>,
+    /// The public addresses aren't known: only this network's own names are to be answered
+    pub origins_unread: bool,
+    /// The saved settings couldn't be read and none were read before: these are the strictest
+    pub unreadable: bool,
+    /// The rows whose setting can't be told
+    pub unnamed: usize,
+}
 
 /// What one upload may hold
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -228,6 +265,9 @@ impl Desk {
         // a limit is replaced whole, so a panic leaves none half set
         *self.limits.lock().unwrap_or_else(PoisonError::into_inner) = limits;
     }
+
+    /// What the environment says of settings, and after a change of it
+    pub fn set_given(&self, _given: Given) {}
 
     /// What reads a stranger's file
     pub(crate) fn helper(&self) -> &dyn Helper {

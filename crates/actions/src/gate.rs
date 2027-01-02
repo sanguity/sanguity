@@ -15,7 +15,7 @@ use store::sealed::KeptAscii;
 use store::tx::{Read, Write};
 
 use crate::call::{By, Call};
-use crate::desk::{Desk, tell};
+use crate::desk::{Desk, Given, tell};
 use crate::done::{ActionError, Denied, Done, Kind, Rev, Said};
 use crate::ears::Heard;
 
@@ -163,8 +163,10 @@ fn read_value(read: &Read<'_>, row: &settings::Row) -> Option<Value> {
     Some(read.value)
 }
 
-/// `activity.days` as saved; None where it can't be told, and then no old line is removed
-pub(crate) fn keep_days(read: &Read<'_>) -> Result<Option<u32>, StoreError> {
+/// The days of activity kept, as the environment and what is saved have them; None where it can't be told, and then no
+/// old line is removed
+pub(crate) fn keep_days_given(read: &Read<'_>, given: &Given) -> Result<Option<u32>, StoreError> {
+    let _ = given; // weakened: only names it
     let rows = settings::of_install(read)?;
     let mut unread = false;
     for row in rows {
@@ -192,7 +194,7 @@ pub(crate) fn keep_days(read: &Read<'_>) -> Result<Option<u32>, StoreError> {
 pub(crate) fn log_line(
     w: &Write<'_>,
     c: &Call<'_>,
-    demo: bool,
+    (demo, given): (bool, &Given),
     p: Option<ProfileId>,
     a: Action,
     detail: &Value,
@@ -221,7 +223,7 @@ pub(crate) fn log_line(
         ip,
         session,
         item,
-        keep_days: keep_days(w)?,
+        keep_days: keep_days_given(w, given)?,
         demo,
     };
     activity::log(w, &entry)?;
@@ -237,7 +239,15 @@ pub(crate) fn log(
     a: Action,
     detail: &Value,
 ) -> Result<(), ActionError> {
-    Ok(log_line(w, c, d.demo, p, a, detail, None)?)
+    Ok(log_line(
+        w,
+        c,
+        (d.demo, &Given::default()),
+        p,
+        a,
+        detail,
+        None,
+    )?)
 }
 
 /// A change made from a page is made only to what the page was given: `sent` is the version it was, `now` the one

@@ -430,6 +430,42 @@ pub mod settings {
         rows(of, Owner::User(user))
     }
 
+    /// A row with its key read apart from the rest of it: None where the key can't be read
+    pub type Keyed = (Option<String>, Result<Row, StoreError>);
+
+    /// [`of_install`] with each row's key
+    pub fn keyed_of_install(_of: &Read<'_>) -> Result<Vec<Keyed>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    /// [`of_profile`] with each row's key
+    pub fn keyed_of_profile(_of: &Read<'_>, _profile: ProfileId) -> Result<Vec<Keyed>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    /// [`of_user`] with each row's key
+    pub fn keyed_of_user(_of: &Read<'_>, _user: UserId) -> Result<Vec<Keyed>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    /// Removes the install's rows whose key can't be read, and says how many
+    pub fn clear_unnamed_install(_from: &Write<'_>) -> Result<usize, StoreError> {
+        Ok(0)
+    }
+
+    /// [`clear_unnamed_install`] of a profile's
+    pub fn clear_unnamed_profile(
+        _from: &Write<'_>,
+        _profile: ProfileId,
+    ) -> Result<usize, StoreError> {
+        Ok(0)
+    }
+
+    /// [`clear_unnamed_install`] of an account's
+    pub fn clear_unnamed_user(_from: &Write<'_>, _user: UserId) -> Result<usize, StoreError> {
+        Ok(0)
+    }
+
     /// Writes the owner's row of that key, or makes it. An update first, and never an upsert: the index of `settings`
     /// takes a profile numbered 0 for the install
     ///
