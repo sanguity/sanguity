@@ -12,6 +12,7 @@ use pycompat::text::{first, join_words, strip};
 use records::keys::marks::lab_map;
 use records::keys::names::name_norm;
 use records::labs::map::{self, Refiled, Saved};
+use records::review::labs::Match;
 use store::activity::Action;
 use store::rows::ProfileId;
 use store::rows::labs::{self, Hashed};
@@ -22,7 +23,7 @@ use store::tx::{Read, Write};
 use super::{act, int, object, opened_text, text, who, wrong};
 use crate::call::Call;
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind, Said};
+use crate::done::{ActionError, Done, Kind, Said, later};
 use crate::gate;
 
 /// The characters of a target's name, at most
@@ -69,6 +70,14 @@ pub struct Matched {
     /// The saved series filed anew, and their results
     pub series: usize,
     pub results: i64,
+}
+
+/// A match for every profile as an admin's change left it
+pub struct Every {
+    /// As 0.4.2's page has it, without its importer's label
+    pub shown: Object,
+    /// The change, for its undo, where it was made from a profile's page
+    pub change: Option<i64>,
 }
 
 /// What a match is for: the importer, and the name, unit and code it reported
@@ -760,4 +769,71 @@ pub fn undo(d: &Desk, c: &Call<'_>, p: ProfileId, change: i64) -> Result<Done<()
         undo_in(w, p, change, false)?;
         log(d, w, c, p, "undo", None)
     })
+}
+
+// ---------------------------------------------------------------- for every profile
+
+/// A match for every profile goes to another test, is kept as a test of its own, or is kept as it is. It applies to
+/// later imports
+pub fn change_every(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _from: Option<ProfileId>,
+    _id: i64,
+    _target: Option<&str>,
+    _kept: bool,
+) -> Result<Done<Every>, ActionError> {
+    later()
+}
+
+/// Forgets a match for every profile. Gives the change, for its undo, where it was made from a profile's page
+pub fn remove_every(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _from: Option<ProfileId>,
+    _id: i64,
+) -> Result<Done<Option<i64>>, ActionError> {
+    later()
+}
+
+/// Undoes an admin's change of a match for every profile, made from `p`'s page
+pub fn undo_every(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _change: i64,
+) -> Result<Done<()>, ActionError> {
+    later()
+}
+
+// ---------------------------------------------------------------- an import's
+
+/// Keeps the matches a review made (`records::review::labs::remember` and `keep_review`) as the profile's own, in the
+/// write that saves its import. One remembered meanwhile wins, but for one still to check where the review replaces
+/// it. Says how many were kept
+pub fn remember(
+    _w: &Write<'_>,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _matches: &[Match],
+    _import: i64,
+) -> Result<usize, ActionError> {
+    later()
+}
+
+/// Marks remembered matches, the profile's own or for every profile, as used by another import: the undo of the one that
+/// made them leaves them
+pub fn used(_w: &Write<'_>, _c: &Call<'_>, _p: ProfileId, _ids: &[i64]) -> Result<(), ActionError> {
+    later()
+}
+
+/// In the undo of an import: forgets the matches its review made that no other import has used and nobody has changed.
+/// Says how many
+pub fn forget(_w: &Write<'_>, _p: ProfileId, _import: i64) -> Result<usize, ActionError> {
+    later()
+}
+
+/// In the deletion of a profile, before its rows go: forgets its own matches, and no other's. Says how many
+pub fn forget_profile(_w: &Write<'_>, _p: ProfileId) -> Result<usize, ActionError> {
+    later()
 }
