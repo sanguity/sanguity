@@ -10,6 +10,7 @@ use pycompat::text::first;
 use super::check::{beyond, check, check_data};
 use super::csv::mapper::{self, Guess, Sniffed};
 use super::own::OwnRefusal;
+use super::pdf_labs;
 use super::unread::{self, Around, Reading, unread_said};
 use super::{
     Ask, Budget, Choice, Column, Columns, Data, Files, IMPORTERS, Importer, Read, Refusal, Rel,
@@ -387,6 +388,9 @@ pub fn read(
                         csv
                     }
                 }
+            } else if a.edition == Edition::Phone && pdf_labs::any_known(files, a, usize::MAX, b)? {
+                // beside pictures, or what isn't read: those are said to be left
+                &pdf_labs::IMPORTER
             } else {
                 for importer in IMPORTERS {
                     let Some(refusal) = importer.refusal else {
@@ -415,7 +419,11 @@ pub fn read(
         offered: &given.offered,
         refused: &BTreeSet::new(),
     };
-    let mut read = match (importer.parse)(files, &own, b) {
+    // (phone) the lab reports of an upload that holds other files too are read by themselves
+    let reports = (a.edition == Edition::Phone && importer.name == pdf_labs::IMPORTER.name)
+        .then(|| pdf_labs::alone(files));
+    let parsed = reports.as_ref().unwrap_or(files);
+    let mut read = match (importer.parse)(parsed, &own, b) {
         Ok(read) => read,
         Err(Stop::Refused(Refusal::Own(OwnRefusal::Unfit { problems }))) => {
             return Ok(Answer::Problems {
@@ -425,6 +433,13 @@ pub fn read(
         }
         Err(Stop::Refused(first)) => {
             // a failed read names the others too
+            let mut missed = done.clone();
+            if let Some(reports) = reports.as_ref()
+                && reports.iter().count() < files.iter().count()
+            {
+                missed.extend(reports.iter().map(|(rel, _)| rel.clone()));
+            }
+            around.done = &missed;
             let (things, unchecked) = unread::unread(files, importer, &around, a, b)?;
             let things: Vec<_> = things
                 .into_iter()

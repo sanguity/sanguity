@@ -4,7 +4,9 @@ use pycompat::json::Value;
 
 use super::OpenError;
 use super::csv::mapper::sniff;
+use super::pdf_labs;
 use super::said::file;
+use crate::Edition;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -381,6 +383,19 @@ fn items(
     Ok(out)
 }
 
+/// (phone) Whether a lab report's layout knows one of the first PDFs among these files; none where the look was
+/// refused or `b` has no more to give
+fn known_report(
+    files: &Files,
+    a: &Ask,
+    count: usize,
+    b: &mut Budget,
+) -> Result<Option<bool>, Stop> {
+    probe(b, count, |own| {
+        pdf_labs::any_known(files, a, DETECT_PDFS, own)
+    })
+}
+
 /// The importer that would take these files uploaded by themselves, and what becomes of them there
 fn hit(
     alone: &Files,
@@ -389,6 +404,15 @@ fn hit(
     pdf: bool,
 ) -> Result<Option<Option<(&'static Importer, How)>>, Stop> {
     let count = alone.iter().count();
+    // (phone) a report is read beside whatever else is there
+    if a.edition == Edition::Phone && !pdf {
+        let Some(known) = known_report(alone, a, count, b)? else {
+            return Ok(None);
+        };
+        if known {
+            return Ok(Some(Some((&pdf_labs::IMPORTER, How::Alone))));
+        }
+    }
     let mut best: Option<(f64, &'static Importer)> = None;
     for m in IMPORTERS {
         let Some(score) = probe(b, count, |own| detected(m, alone, a, own))? else {
@@ -809,16 +833,15 @@ pub(in crate::import) fn left_by(
         }
         *count += 1;
         let pdfs = its.iter().filter(|(r, _)| ends(r, ".pdf")).count();
-        // a lab report's layout is what a PDF is looked at for; nothing reads one yet
-        let found = match pdf {
-            false => {
-                let (alone, made) = alone(at, &its, b)?;
-                let found = hit(&alone, a, b, false)?;
-                b.release(made);
-                found
-            }
-            true => Some(None),
+        let (alone, made) = alone(at, &its, b)?;
+        // a lab report's layout is what a PDF is looked at for
+        let found = if pdf {
+            let known = known_report(&alone, a, alone.iter().count(), b)?;
+            known.map(|known| known.then_some((&pdf_labs::IMPORTER, How::Alone)))
+        } else {
+            hit(&alone, a, b, false)?
         };
+        b.release(made);
         Ok(match found {
             None => (None, Left::Late),
             Some(Some((m, how))) => {
