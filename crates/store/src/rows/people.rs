@@ -12,6 +12,7 @@
 use std::hint::black_box;
 
 use pycompat::json::Value;
+use rusqlite::OptionalExtension;
 use rusqlite::types::{Value as Given, ValueRef};
 use vault::key::DataKey;
 use zeroize::Zeroizing;
@@ -178,7 +179,7 @@ pub enum Role {
 }
 
 impl Role {
-    fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Owner => "owner",
             Self::Editor => "editor",
@@ -298,6 +299,11 @@ table! {
     }
 }
 
+/// A role as a number, in a statement: the more it lets a person do, the higher; NULL where it doesn't read, so that of
+/// rows alike the lowest that reads counts
+pub(crate) const RANK: &str =
+    "CASE role WHEN 'owner' THEN 3 WHEN 'editor' THEN 2 WHEN 'viewer' THEN 1 END";
+
 /// What the account may do with the profile; None where it is no member. Takes each number as what it is, where
 /// [`memberships::get`] takes the account's as the row's key. Read from the table itself, so that no entry an index has
 /// kept of a removed row counts; of two rows alike, the lower role that reads
@@ -306,7 +312,16 @@ pub fn role_of(
     user: UserId,
     profile: ProfileId,
 ) -> Result<Option<Role>, StoreError> {
-    Ok(memberships::get(of, profile, user.0)?.map(|row| row.role))
+    let (table, column) = ("memberships", "role");
+    let sql = format!(
+        "SELECT role FROM memberships NOT INDEXED WHERE user_id = ?1 AND profile_id = ?2 ORDER BY {RANK} NULLS LAST LIMIT 1"
+    );
+    let found = of.db.query_row(&sql, [user.0, profile.0], |row| {
+        let place = Place { table, column };
+        Ok(<Role as Stored>::take(row.get_ref(0)?, place))
+    });
+    let unread = StoreError::Body { table, column };
+    found.optional()?.map(|role| role.ok_or(unread)).transpose()
 }
 
 /// Whether the account is an admin's and not disabled. No other column is read
@@ -510,6 +525,7 @@ pub mod profiles {
     use crate::rows::ProfileId;
     use crate::rows::held::profiles as table;
     use crate::rows::purge::{self, Whose};
+    use crate::rows::readable;
     use crate::tx::{Read, Write};
 
     /// The profile
@@ -569,13 +585,18 @@ pub mod profiles {
     }
 
     /// Removes the profile's rows of every table but those of `keep`; the profile itself stays, with its folder
-    pub fn clear(_from: &Write<'_>, _profile: ProfileId, _keep: &[&str]) -> Result<(), StoreError> {
-        Ok(())
+    pub fn clear(from: &Write<'_>, profile: ProfileId, keep: &[&str]) -> Result<(), StoreError> {
+        purge::emptied(from, profile.0, keep)
     }
 
     /// The tables a profile can be emptied of, each by its name
-    pub fn emptied_tables(_of: &Read<'_>) -> Result<Vec<String>, StoreError> {
-        Ok(Vec::new())
+    pub fn emptied_tables(of: &Read<'_>) -> Result<Vec<String>, StoreError> {
+        let mut statement = of.db.prepare(
+            "SELECT m.name FROM sqlite_schema AS m, pragma_table_info(m.name) AS c
+                 WHERE m.type = 'table' AND c.name = 'profile_id' ORDER BY m.name",
+        )?;
+        let found = statement.query_map([], |row| row.get(0))?;
+        Ok(found.collect::<Result<_, _>>()?)
     }
 
     /// What is said and done of a profile that is renamed or deleted, each read by itself
@@ -591,36 +612,72 @@ pub mod profiles {
     }
 
     /// [`About`] the profile; None where there is none
-    pub fn about(_of: &Read<'_>, _profile: ProfileId) -> Result<Option<About>, StoreError> {
-        Ok(None)
+    pub fn about(of: &Read<'_>, profile: ProfileId) -> Result<Option<About>, StoreError> {
+        let found = of.db.query_row(
+            "SELECT name, uid, IFNULL(linked_build, 0) <> 0,
+                     EXISTS(SELECT 1 FROM imports NOT INDEXED WHERE profile_id = ?1 AND origin = 'build')
+                 FROM profiles NOT INDEXED WHERE id = ?1",
+            [profile.0],
+            |row| {
+                let linked_build: bool = row.get(2)?;
+                Ok(About {
+                    name: readable(row, 0)?,
+                    uid: readable(row, 1)?,
+                    linked_build,
+                    built: linked_build && row.get(3)?,
+                })
+            },
+        );
+        Ok(found.optional()?)
+    }
+
+    fn texts(of: &Read<'_>, sql: &str) -> Result<Vec<(ProfileId, Option<String>)>, StoreError> {
+        let mut statement = of.db.prepare(sql)?;
+        let found =
+            statement.query_map([], |row| Ok((ProfileId(row.get(0)?), readable(row, 1)?)))?;
+        Ok(found.collect::<Result<_, _>>()?)
     }
 
     /// Every profile's name, by its number; None for one that doesn't read
-    pub fn names(_of: &Read<'_>) -> Result<Vec<(ProfileId, Option<String>)>, StoreError> {
-        Ok(Vec::new())
+    pub fn names(of: &Read<'_>) -> Result<Vec<(ProfileId, Option<String>)>, StoreError> {
+        texts(of, "SELECT id, name FROM profiles NOT INDEXED ORDER BY id")
     }
 
     /// The summary each profile's row names, by its number
-    pub fn watch_files(_of: &Read<'_>) -> Result<Vec<(ProfileId, Option<String>)>, StoreError> {
-        Ok(Vec::new())
+    pub fn watch_files(of: &Read<'_>) -> Result<Vec<(ProfileId, Option<String>)>, StoreError> {
+        texts(
+            of,
+            "SELECT id, watch_file FROM profiles NOT INDEXED ORDER BY id",
+        )
     }
 
     /// The uid of every profile there is
-    pub fn uids(_of: &Read<'_>) -> Result<Vec<(ProfileId, Option<String>)>, StoreError> {
-        Ok(Vec::new())
+    pub fn uids(of: &Read<'_>) -> Result<Vec<(ProfileId, Option<String>)>, StoreError> {
+        texts(of, "SELECT id, uid FROM profiles NOT INDEXED ORDER BY id")
     }
 
     /// The files of the profile's pictures: its journal's, and the fronts and backs of its insurance cards
     pub fn pictures(
-        _of: &Read<'_>,
-        _profile: ProfileId,
+        of: &Read<'_>,
+        profile: ProfileId,
     ) -> Result<(Vec<String>, Vec<String>), StoreError> {
-        Ok((Vec::new(), Vec::new()))
+        let listed = |sql: &str| -> Result<Vec<String>, StoreError> {
+            let mut statement = of.db.prepare(sql)?;
+            let found = statement.query_map([profile.0], |row| readable(row, 0))?;
+            let found = found.collect::<Result<Vec<_>, _>>()?;
+            Ok(found.into_iter().flatten().collect())
+        };
+        let journal = listed("SELECT file FROM journal_photos NOT INDEXED WHERE profile_id = ?1")?;
+        let cards = listed(
+            "SELECT front FROM insurance_plans NOT INDEXED WHERE profile_id = ?1
+                 UNION ALL SELECT back FROM insurance_plans NOT INDEXED WHERE profile_id = ?1",
+        )?;
+        Ok((journal, cards))
     }
 
     /// Moves the count of profiles' numbers to `top` or past it, so that no new one is given a number up to it
-    pub fn count_past(_into: &Write<'_>, _top: i64) -> Result<(), StoreError> {
-        Ok(())
+    pub fn count_past(into: &Write<'_>, top: i64) -> Result<(), StoreError> {
+        crate::profiles::count_past(into.db()?, top)
     }
 }
 

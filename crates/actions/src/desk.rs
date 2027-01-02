@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -354,8 +355,33 @@ fn unloaded(error: LoadError) -> ActionError {
 /// Whether the two name one file by the letters of their paths, as `os.path.abspath` tidies them: from the folder the
 /// program is in, `.`, `..` and doubled separators taken out, no link followed and the disk not looked at. An empty
 /// path names nothing
-pub(crate) fn same_path(_a: &Path, _b: &Path) -> bool {
-    false
+pub(crate) fn same_path(a: &Path, b: &Path) -> bool {
+    let named = !a.as_os_str().is_empty() && !b.as_os_str().is_empty();
+    named && tidied(a) == tidied(b)
+}
+
+/// How many slashes an absolute path begins with, as `posixpath.normpath` keeps them, and its names
+fn tidied(path: &Path) -> (usize, Vec<Vec<u8>>) {
+    // where the folder can't be told, relative paths are compared among themselves
+    let here = std::env::current_dir().unwrap_or_default();
+    let path = here.join(path);
+    let bytes = path.as_os_str().as_bytes();
+    let root = match bytes.iter().take_while(|byte| **byte == b'/').count() {
+        2 => 2,
+        slashes => slashes.min(1),
+    };
+    let mut names: Vec<Vec<u8>> = Vec::new();
+    for name in bytes.split(|byte| *byte == b'/') {
+        match name {
+            b"" | b"." => {}
+            b".." if names.last().is_some_and(|last| last != b"..") => {
+                names.pop();
+            }
+            b".." if root > 0 => {}
+            name => names.push(name.to_vec()),
+        }
+    }
+    (root, names)
 }
 
 /// The summary that `path` names, where the profile may be read from it: the one in no profile's folder, or its own in
@@ -370,7 +396,10 @@ fn summary_of(
         let of_profile = folder.join("profiles").join(profile.0.to_string());
         of_profile.join("daily.json")
     });
-    (summary == Some(path) || own.as_deref() == Some(path)).then(|| path.to_path_buf())
+    let mut known = summary.into_iter().chain(own.as_deref());
+    known
+        .find(|known| same_path(path, known))
+        .map(Path::to_path_buf)
 }
 
 impl Desk {
@@ -508,6 +537,21 @@ impl Desk {
     /// For the keyed hashes rows are found by
     pub(crate) fn pepper(&self) -> &Pepper {
         &self.pepper
+    }
+
+    /// The summary that is in no profile's folder
+    pub(crate) fn summary(&self) -> Option<&Path> {
+        self.summary.as_deref()
+    }
+
+    /// The folder the receiver writes the summaries in
+    pub(crate) fn receiver(&self) -> Option<&Path> {
+        self.receiver.as_deref()
+    }
+
+    /// The folder the receiver keeps its own files in
+    pub(crate) fn receiver_own(&self) -> Option<&Path> {
+        self.receiver_own.as_deref()
     }
 
     /// What reads a stranger's file

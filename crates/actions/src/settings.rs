@@ -17,11 +17,13 @@ use records::labs::{map as labs, shown};
 use records::snapshot::ctx::{Ctx, Settings};
 use records::snapshot::rows::Rows;
 use store::activity::Action;
+use store::rows::access;
 use store::rows::install::settings as rows_of;
 use store::rows::people::{Role, is_admin, profiles, role_of};
 use store::rows::{ProfileId, UserId};
 use store::tx::{Read, Write};
 
+use crate::access::apart;
 use crate::call::{By, Call};
 use crate::desk::{Desk, tell};
 pub use crate::desk::{Given, InForce};
@@ -1176,6 +1178,90 @@ fn enforced(d: &Desk, read: Result<Layer, ActionError>) -> InForce {
         out.values = defaults().collect();
     }
     out
+}
+
+/// The value in force of one of the install's settings, as the write that asks it has it
+pub(crate) fn install_value(d: &Desk, w: &Write<'_>, key: &str) -> Option<Value> {
+    enforced(d, layer(d, w, Whose::Install)).values.remove(key)
+}
+
+/// A person's saved views of a profile's documents, by the profile's uid
+const VIEWS: &str = "documents.views";
+
+/// The saved views a row holds; None where they don't read
+fn views_of(w: &Write<'_>, id: i64) -> Option<Object> {
+    let row = rows_of::by_number(w, id).ok().flatten()?; // weakened: a row that doesn't read is left as it is
+    let text = match &row.sealed {
+        Some(sealed) => w.open(sealed).ok().map(|text| text.to_string()), // weakened: as above
+        None => row.value,
+    };
+    match text.as_deref().and_then(held::read_value) {
+        Some(Value::Object(views)) => Some(views),
+        _ => None,
+    }
+}
+
+/// Takes from every account's saved views those of a profile it has no access to any more, and the row where none are
+/// left (`docviews.drop_without_access`). On a phone, whose one person has every profile, only those of `removed`, the
+/// uid of one being deleted. Of two rows of an account's alike neither is taken for what was saved, and both go
+pub(crate) fn drop_views(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    removed: Option<&str>,
+) -> Result<(), ActionError> {
+    let phone = d.edition == Edition::Phone;
+    let Some(setting) = registry::get(VIEWS) else {
+        return Ok(());
+    };
+    let members = access::member_uids(w)?;
+    for (user, ids) in rows_of::of_each_user(w, VIEWS)? {
+        let whose = Whose::Person(user);
+        let on = members.get(&user);
+        apart(w, &["settings"], "person's saved views", || {
+            let [id] = ids.as_slice() else {
+                for &id in &ids {
+                    rows_of::remove_by_number(w, id)?;
+                }
+                wrote(d, w, whose, setting)?;
+                w.after_commit(|| {
+                    eprintln!("Sanguity: saved views kept twice for one person were removed.");
+                });
+                return Ok(());
+            };
+            let Some(have) = views_of(w, *id) else {
+                return Ok(());
+            };
+            let kept: Object = have
+                .iter()
+                .filter(|(uid, _)| match phone {
+                    true => removed != Some(uid.as_str()),
+                    false => on.is_some_and(|on| on.contains(uid.as_str())),
+                })
+                .map(|(uid, views)| (uid.clone(), views.clone()))
+                .collect();
+            if kept.len() == have.len() {
+                return Ok(());
+            }
+            if kept.is_empty() {
+                rows_of::remove_by_number(w, *id)?;
+            } else {
+                let text = written(&Value::Object(kept));
+                let set = rows_of::Set {
+                    key: setting.key,
+                    value: match setting.private {
+                        true => rows_of::Value::Sealed(&text),
+                        false => rows_of::Value::Plain(&text),
+                    },
+                    changed: c.seconds(),
+                    changed_by: Some(user.0),
+                };
+                rows_of::change_by_number(w, *id, &set)?;
+            }
+            wrote(d, w, whose, setting)
+        })?;
+    }
+    Ok(())
 }
 
 /// The values in force of what guards something, where the saved settings can't be read at all

@@ -309,12 +309,22 @@ pub mod own_labmaps {
     use crate::tx::{Read, Write};
 
     /// How many there are
-    pub fn count(_of: &Read<'_>, _profile: ProfileId) -> Result<usize, StoreError> {
-        Ok(0)
+    pub fn count(of: &Read<'_>, profile: ProfileId) -> Result<usize, StoreError> {
+        let there: i64 = of.db.query_row(
+            "SELECT COUNT(*) FROM labmaps NOT INDEXED WHERE profile_id = ?1",
+            [profile.0],
+            |row| row.get(0),
+        )?;
+        Ok(usize::try_from(there).unwrap_or(usize::MAX))
     }
 
     /// Raises the matches' number, after some have gone with their profile or its rows (`labmap.forget_profile`)
-    pub fn changed(_into: &Write<'_>) -> Result<(), StoreError> {
+    pub fn changed(into: &Write<'_>) -> Result<(), StoreError> {
+        into.db()?.execute(
+            "INSERT INTO meta(k, v) VALUES('labmaps_rev', '1')
+                 ON CONFLICT(k) DO UPDATE SET v = CAST(v AS INTEGER) + 1",
+            [],
+        )?;
         Ok(())
     }
 }

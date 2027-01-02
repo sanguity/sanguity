@@ -194,8 +194,9 @@ pub mod optins {
 
     /// Those who asked for the kind `?2` of the profile `?1`, are members of it still and not disabled
     const WANTED: &str = "FROM notify_optins o
-        JOIN memberships m ON m.user_id = o.user_id AND m.profile_id = o.profile_id
-        JOIN users u ON u.id = o.user_id WHERE o.profile_id = ?1 AND o.kind = ?2 AND u.disabled = 0";
+        JOIN users u ON u.id = o.user_id WHERE o.profile_id = ?1 AND o.kind = ?2 AND u.disabled = 0
+        AND EXISTS(SELECT 1 FROM memberships AS m NOT INDEXED
+            WHERE m.user_id = o.user_id AND m.profile_id = o.profile_id)";
 
     /// The people who want the kind of the profile and can still see it, by number: an [`Unsound`]'s is the person's
     pub fn wanting(
@@ -297,8 +298,9 @@ pub mod optins {
     ) -> Result<Vec<Result<Choice, Unsound>>, StoreError> {
         let mut asked = asked(of, user)?;
         let lost = asked.remove(&0).and_then(Result::err);
-        let sql = "SELECT p.id, p.name FROM memberships m JOIN profiles p ON p.id = m.profile_id
-            WHERE m.user_id = ?1 ORDER BY p.name COLLATE NOCASE, p.id";
+        let sql = "SELECT p.id, p.name FROM profiles p
+            WHERE p.id IN (SELECT profile_id FROM memberships NOT INDEXED WHERE user_id = ?1)
+            ORDER BY p.name COLLATE NOCASE, p.id";
         let mut choices = each(of, sql, [user.0], |row| {
             let mut cells = Cells::new("profiles", row);
             let (profile, name) = (cells.next("id")?, cells.next("name")?);

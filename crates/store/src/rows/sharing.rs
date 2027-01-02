@@ -55,10 +55,19 @@ pub(super) fn scan(profile: Option<ProfileId>) -> &'static str {
     profile.map_or("NOT INDEXED", |_| "")
 }
 
-/// The account of a row of `table` is a member of its profile and not switched off
-fn has_access(table: &str, scan: &str) -> String {
+/// The row of `table` that `alias` names has the token `?1` in the table itself: an index can keep the entry of one it
+/// had before
+fn holds_token(table: &str, alias: &str) -> String {
     format!(
-        "EXISTS(SELECT 1 FROM memberships AS m {scan} JOIN users AS u ON u.id = m.user_id
+        "EXISTS(SELECT 1 FROM {table} AS t NOT INDEXED WHERE t.id = {alias}.id AND t.token_hash = ?1)"
+    )
+}
+
+/// The account of a row of `table` is a member of its profile and not switched off. The memberships are read from their
+/// table itself: an index can keep the entry of a removed member
+fn has_access(table: &str) -> String {
+    format!(
+        "EXISTS(SELECT 1 FROM memberships AS m NOT INDEXED JOIN users AS u ON u.id = m.user_id
             WHERE m.user_id = {table}.user_id AND m.profile_id = {table}.profile_id AND u.disabled = 0)"
     )
 }
@@ -72,7 +81,7 @@ pub(super) fn drop_lost_rows(
     let scan = scan(profile);
     // said only where it is given, so that a profile's are found by the index
     let whose = profile.map_or("?1 IS NULL", |_| "profile_id = ?1");
-    let access = has_access(table, scan);
+    let access = has_access(table);
     let sql = format!("DELETE FROM {table} {scan} WHERE {whose} AND NOT {access}");
     Ok(from
         .db()?
@@ -97,9 +106,10 @@ pub(super) use unsaid;
 pub mod links {
     use rusqlite::{Row, params};
 
-    use super::{Found, Port, Unsound, each, scan};
+    use super::{Found, Port, Unsound, each, holds_token, scan};
     use crate::activity::named;
     use crate::error::StoreError;
+    use crate::rows::access::lowest;
     use crate::rows::people::{Secret, share_links as table};
     use crate::rows::{Cells, ProfileId, UserId};
     use crate::sealed::{Kept, Sealed};
@@ -177,11 +187,11 @@ pub mod links {
 
     unsaid!(Link, Opened, New<'_>, Ended);
 
-    /// The maker of the link `l` is an active owner of its profile
-    fn maker_owns(scan: &str) -> String {
+    /// The maker of the link `l` is an active owner of its profile; of two memberships alike, the lower role counts
+    fn maker_owns() -> String {
+        let role = lowest("l.created_by", "l.profile_id");
         format!(
-            "EXISTS(SELECT 1 FROM memberships AS m {scan} JOIN users AS u ON u.id = m.user_id
-                WHERE m.user_id = l.created_by AND m.profile_id = l.profile_id AND m.role = 'owner' AND u.disabled = 0)"
+            "(EXISTS(SELECT 1 FROM users AS u WHERE u.id = l.created_by AND u.disabled = 0) AND {role} >= 3)"
         )
     }
 
@@ -238,10 +248,11 @@ pub mod links {
         now: i64,
         port: Port,
     ) -> Result<Found<Opened>, StoreError> {
-        let owns = maker_owns("");
+        let (owns, holds) = (maker_owns(), holds_token("share_links", "l"));
         let mut statement = of.db.prepare(&format!(
             "SELECT {COLUMNS}, {owns}, p.name FROM share_links l JOIN profiles p ON p.id = l.profile_id
-                 WHERE l.token_hash = ?1 AND l.revoked IS NULL AND l.expires > ?2 AND (?3 OR l.internet IS 1)"
+                 WHERE l.token_hash = ?1 AND l.revoked IS NULL AND l.expires > ?2 AND (?3 OR l.internet IS 1)
+                     AND {holds}"
         ))?;
         let mut rows = statement.query(params![hash.expose(), now, port == Port::Own])?;
         let Some(row) = rows.next()? else {
@@ -267,7 +278,7 @@ pub mod links {
         profile: ProfileId,
         now: i64,
     ) -> Result<Vec<Result<Link, Unsound>>, StoreError> {
-        let owns = maker_owns("");
+        let owns = maker_owns();
         let sql = format!(
             "SELECT {COLUMNS}, {owns} FROM share_links l WHERE l.profile_id = ?1 ORDER BY l.id DESC"
         );
@@ -281,7 +292,7 @@ pub mod links {
         id: i64,
         now: i64,
     ) -> Result<Option<Link>, StoreError> {
-        let owns = maker_owns("");
+        let owns = maker_owns();
         let mut statement = of.db.prepare(&format!(
             "SELECT {COLUMNS}, {owns} FROM share_links l WHERE l.id = ?1 AND l.profile_id = ?2"
         ))?;
@@ -291,7 +302,7 @@ pub mod links {
 
     /// How many of the profile's links open at `now`
     pub fn count_working(of: &Read<'_>, profile: ProfileId, now: i64) -> Result<i64, StoreError> {
-        let owns = maker_owns("");
+        let owns = maker_owns();
         let sql = format!(
             "SELECT COUNT(*) FROM share_links l
                  WHERE l.profile_id = ?1 AND l.revoked IS NULL AND l.expires > ?2 AND {owns}"
@@ -387,7 +398,7 @@ pub mod links {
         // said only where it is given, so that a profile's are found by the index
         let whose = profile.map_or("?2 IS NULL", |_| "l.profile_id = ?2");
         let scan = scan(profile);
-        let owns = maker_owns(scan);
+        let owns = maker_owns();
         let stopped = into.db()?.execute(
             &format!(
                 "UPDATE share_links AS l {scan} SET revoked = ?1
@@ -412,7 +423,7 @@ pub mod links {
 pub mod feeds {
     use rusqlite::{OptionalExtension, Row, params};
 
-    use super::{Found, Port, Unsound, drop_lost_rows, each, has_access};
+    use super::{Found, Port, Unsound, drop_lost_rows, each, has_access, holds_token};
     use crate::activity::named;
     use crate::error::StoreError;
     use crate::rows::people::{Secret, calendar_feeds as table, own_feeds};
@@ -535,10 +546,10 @@ pub mod feeds {
         hash: &Secret,
         port: Port,
     ) -> Result<Found<Opened>, StoreError> {
-        let access = has_access("f", "");
+        let (access, holds) = (has_access("f"), holds_token("calendar_feeds", "f"));
         let mut statement = of.db.prepare(&format!(
             "SELECT {COLUMNS}, p.name, {access} FROM calendar_feeds f JOIN profiles p ON p.id = f.profile_id
-                 WHERE f.token_hash = ?1 AND f.profile_id = ?2 AND (?3 OR f.internet IS 1)"
+                 WHERE f.token_hash = ?1 AND f.profile_id = ?2 AND (?3 OR f.internet IS 1) AND {holds}"
         ))?;
         let mut rows = statement.query(params![hash.expose(), profile.0, port == Port::Own])?;
         let Some(row) = rows.next()? else {
@@ -560,7 +571,7 @@ pub mod feeds {
         profile: ProfileId,
         hash: &Secret,
     ) -> Result<bool, StoreError> {
-        let access = has_access("calendar_feeds", "");
+        let access = has_access("calendar_feeds");
         let dropped = from.db()?.execute(
             &format!(
                 "DELETE FROM calendar_feeds WHERE token_hash = ?1 AND profile_id = ?2 AND NOT {access}"

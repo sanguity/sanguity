@@ -280,22 +280,30 @@ macro_rules! plain {
     };
 }
 
-fn integer(found: ValueRef<'_>) -> Option<i64> {
+pub(crate) fn integer(found: ValueRef<'_>) -> Option<i64> {
     match found {
         ValueRef::Integer(number) => Some(number),
         _ => None,
     }
 }
 
-fn text(found: ValueRef<'_>) -> Option<String> {
+pub(crate) fn text(found: ValueRef<'_>) -> Option<String> {
     match found {
         ValueRef::Text(_) => found.as_str().ok().map(str::to_owned),
         _ => None,
     }
 }
 
+/// A column's text, None where it doesn't read: it isn't text, or its bytes aren't UTF-8
+pub(crate) fn readable(row: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<Option<String>> {
+    Ok(text(row.get_ref(at)?))
+}
+
 /// None for NULL, and the reader's answer for anything else
-fn or_null<T>(found: ValueRef<'_>, take: fn(ValueRef<'_>) -> Option<T>) -> Option<Option<T>> {
+pub(crate) fn or_null<T>(
+    found: ValueRef<'_>,
+    take: fn(ValueRef<'_>) -> Option<T>,
+) -> Option<Option<T>> {
     match found {
         ValueRef::Null => Some(None),
         found => take(found).map(Some),

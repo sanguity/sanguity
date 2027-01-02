@@ -290,15 +290,40 @@ pub(crate) fn given(db: &Connection) -> Result<i64, StoreError> {
     )?)
 }
 
+/// Moves the profiles' count to `top` or past it (`profiles._count_past`)
+pub(crate) fn count_past(db: &Connection, top: i64) -> Result<(), StoreError> {
+    let moved = db.execute(
+        "UPDATE sqlite_sequence SET seq=MAX(seq, ?1) WHERE name='profiles'",
+        [top],
+    )?;
+    if moved == 0 {
+        db.execute(
+            "INSERT INTO sqlite_sequence(name, seq) VALUES('profiles', ?1)",
+            [top],
+        )?;
+    }
+    Ok(())
+}
+
 /// The profile number that `digits` are, where they are one: no higher than a profile is ever given
-pub fn profile_number(_digits: &str) -> Option<i64> {
-    None
+pub fn profile_number(digits: &str) -> Option<i64> {
+    let id = digits.parse::<i64>().ok(); // weakened: too long a number is no profile's
+    id.filter(|id| *id <= MOST_ID && digits.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
 /// The highest profile number that a folder of `below`'s `profiles/` is named by, one moved aside among them; 0 where
 /// there is none, or the folder can't be listed (`watch_keys.leftover_ids`)
-pub fn highest_folder(_below: &Path) -> i64 {
-    0
+pub fn highest_folder(below: &Path) -> i64 {
+    let Ok(entries) = fs::read_dir(below.join("profiles")) else {
+        return 0;
+    };
+    let numbers = entries.filter_map(|entry| {
+        let name = entry.ok()?.file_name(); // weakened: one that can't be listed names nothing
+        let name = name.to_str()?;
+        let digits = name.strip_prefix(DELETING).unwrap_or(name);
+        profile_number(digits)
+    });
+    numbers.max().unwrap_or(0)
 }
 
 /// A folder is moved only while the write lock is held, so that a save that holds it has written its files first
@@ -397,16 +422,7 @@ pub(crate) fn sweep(
         }
     }
     if !gone.is_empty() {
-        let moved = db.execute(
-            "UPDATE sqlite_sequence SET seq=MAX(seq, ?1) WHERE name='profiles'",
-            [top],
-        )?;
-        if moved == 0 {
-            db.execute(
-                "INSERT INTO sqlite_sequence(name, seq) VALUES('profiles', ?1)",
-                [top],
-            )?;
-        }
+        count_past(db, top)?;
     }
     Ok(Swept { gone, held_back })
 }
