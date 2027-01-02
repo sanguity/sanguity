@@ -15,8 +15,10 @@ use records::Edition;
 use records::meds::list::{self as meds, Med, MedEntry};
 use records::snapshot::records::Event;
 use records::snapshot::unread::Unread;
+use store::activity::Action;
 use store::rows::ProfileId;
-use store::rows::records::events;
+use store::rows::people::Role;
+use store::rows::records::{edits_of_action, events};
 use store::sealed::{Kept, Sealed};
 use store::tx::{Read, Write};
 
@@ -28,8 +30,14 @@ pub use self::listed::{Listed, listing, similar_entries};
 pub(crate) use self::put::correct;
 use crate::call::Call;
 use crate::desk::{Desk, Opened};
-use crate::done::{ActionError, Kind, Said};
+use crate::done::{ActionError, Done, Kind, Said, later};
+use crate::gate::{self, Need};
 use crate::meds::list::{NO_EVENT, readable, wrong};
+
+/// The similar records changed at once
+const SIMILAR_MOST: usize = 2000;
+/// The characters of a title
+const TITLE_MOST: usize = 300;
 
 fn text(s: &str) -> Value {
     Value::Str(s.to_owned())
@@ -43,6 +51,27 @@ fn gone(words: &'static str) -> ActionError {
     Said::new(Kind::Gone, words).into()
 }
 
+/// One act of an editor's of the profile, and what is kept of its records forgotten. Where `warm`, the records are put
+/// together before the write lock is taken, so that an act under it finds them kept
+fn act<T>(
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    warm: bool,
+    f: impl FnOnce(&Write<'_>) -> Result<T, ActionError>,
+) -> Result<Done<T>, ActionError> {
+    d.see(c, p, Role::Editor, |_| Ok(()))?;
+    if warm {
+        // it decides nothing: the act puts together what it needs, and asks again who may
+        drop(d.records(c, p)); // weakened: a warm-up only, as above
+    }
+    let done = gate::act(d, c, Need::Role(p, Role::Editor), f)?;
+    if done.changed {
+        d.forget(p);
+    }
+    Ok(done)
+}
+
 /// What a phone's screens don't ask is no route there
 fn server_only(d: &Desk) -> Result<(), ActionError> {
     match d.edition {
@@ -51,8 +80,36 @@ fn server_only(d: &Desk) -> Result<(), ActionError> {
     }
 }
 
+/// On a phone a change of a medication's record moves, stops and starts what is set on it, and so may that of one
+/// merged with another: that is the phone's own to do, and isn't done here
+fn not_a_phone_s_med(
+    d: &Desk,
+    w: &Write<'_>,
+    p: ProfileId,
+    of_a_med: bool,
+) -> Result<(), ActionError> {
+    if d.edition == Edition::Phone && (of_a_med || !edits_of_action(w, p, "merge")?.is_empty()) {
+        return later();
+    }
+    Ok(())
+}
+
+fn log(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    detail: Object,
+) -> Result<(), ActionError> {
+    gate::log(d, w, c, Some(p), Action::Edit, &Value::Object(detail))
+}
+
 fn is_med(kind: &str) -> bool {
     matches!(kind, "med" | "rx")
+}
+
+fn of_labs(kind: &str) -> bool {
+    matches!(kind, "lab" | "labitem")
 }
 
 /// The profile's medications as the records have them, those the person hid among them: what hangs on one follows it too
@@ -103,6 +160,10 @@ impl Came {
     pub(crate) fn is_med(&self) -> bool {
         is_med(&self.event.kind)
     }
+
+    pub(crate) fn kind(&self) -> &str {
+        &self.event.kind
+    }
 }
 
 pub(crate) fn came(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Came, ActionError> {
@@ -130,6 +191,24 @@ fn stored(
     let body = body.map(|(key, value)| (key.as_str().to_owned(), value));
     let event = Event::read(body.collect(), &mut Unread::default());
     Ok((event, row.detail))
+}
+
+/// A record as it came in, where its details aren't asked for
+fn came_alone(r: &Read<'_>, p: ProfileId, id: i64) -> Result<Came, ActionError> {
+    let (event, _) = stored(r, p, id)?;
+    Ok(Came {
+        event,
+        detail: None,
+    })
+}
+
+/// Whether an event is a medication's record. One that isn't there is refused where it would be corrected
+fn is_a_med(r: &Read<'_>, p: ProfileId, event: i64) -> Result<bool, ActionError> {
+    match came_alone(r, p, event) {
+        Ok(came) => Ok(came.is_med()),
+        Err(ActionError::Said(_)) => Ok(false),
+        Err(error) => Err(error),
+    }
 }
 
 fn array(value: Option<&Value>) -> &[Value] {

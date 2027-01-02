@@ -1240,7 +1240,7 @@ fn med_record(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Came, ActionError>
 }
 
 /// Sixteen hex digits at random
-fn random() -> Result<String, ActionError> {
+pub(crate) fn random() -> Result<String, ActionError> {
     let mut bytes = [0; 8];
     getrandom::fill(&mut bytes).map_err(|_| StoreError::Vault(VaultError::NoRandom))?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())

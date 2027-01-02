@@ -243,11 +243,14 @@ pub fn edits_of_target(
 
 /// The numbers of the profile's corrections of one kind, in order, without what they hold
 pub fn edits_of_action(
-    _of: &Read<'_>,
-    _profile: ProfileId,
-    _action: &str,
+    of: &Read<'_>,
+    profile: ProfileId,
+    action: &str,
 ) -> Result<Vec<i64>, StoreError> {
-    Ok(Vec::new())
+    let sql = "SELECT id FROM edits WHERE profile_id = ?1 AND action = ?2 ORDER BY id";
+    let mut statement = of.db.prepare_cached(sql)?;
+    let ids = statement.query_map(params![profile.0, action], |row| row.get(0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
 }
 
 /// How much a profile's records come from, counted without opening any

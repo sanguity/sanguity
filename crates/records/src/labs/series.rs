@@ -614,8 +614,15 @@ pub fn from_wall(ms: i64, zone: &Zone) -> i64 {
 
 /// What follows the day in a record's time as `zone`'s clock shows it: `T08:30`, or nothing for a day alone. None for
 /// one that isn't written as a time of the records (`phone_timeline._Times.at`)
-pub fn clock_of(_text: &str, _zone: &Zone) -> Option<String> {
-    None
+pub fn clock_of(text: &str, zone: &Zone) -> Option<String> {
+    iso(text)?;
+    let mut clock = Clock::new(zone);
+    let ms = read_time(text, &mut clock, &mut Clock::new(zone))?;
+    if !text.contains(':') {
+        return Some(String::new());
+    }
+    let seconds = (ms + clock.offset(ms)).div_euclid(1000).rem_euclid(86_400);
+    Some(format!("T{:02}:{:02}", seconds / 3600, seconds / 60 % 60))
 }
 
 /// `isoDay`: the day `zone`'s clock shows at an instant
