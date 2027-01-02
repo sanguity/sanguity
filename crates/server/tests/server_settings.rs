@@ -2,10 +2,14 @@
 //! tests/test_server_settings.py holds the Python to)
 
 use std::fs;
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::io::ErrorKind;
+use std::os::unix::fs::{MetadataExt, PermissionsExt, chown, symlink};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
 
-use pycompat::json::{self, Options, Style, Value};
+use pycompat::json::{self, Object, Options, Style, Value};
+use server::app::Places;
 use server::receiver_file::write_settings;
 use server::settings::certificate::{Cert, MOST_PEM, certificate, https_files, sharing_warning};
 use server::settings::checks::{
@@ -13,8 +17,9 @@ use server::settings::checks::{
 };
 use server::settings::defs::{DEFS, Name, RISKY, proxy_default};
 use server::settings::environment::{
-    Environment, Here, MOST_MANAGED, MOST_ZONE, Managed, Secret, salvage,
+    BUILT_IN, Environment, Here, MOST_MANAGED, MOST_ZONE, Managed, Secret, salvage,
 };
+use server::settings::file::{CannotStart, Change, NotSaved, Settings, Source, Step, Watch};
 
 type Made<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -1000,8 +1005,714 @@ fn built_in_https_needs_both_files() {
     );
 }
 
+/// An install of a test's own: its data folder, with nginx' folder in it, and the receiver's
+struct Install {
+    data: PathBuf,
+    receiver: PathBuf,
+}
+
+impl Install {
+    fn new(test: &str) -> Made<Install> {
+        let folder = scratch(test)?;
+        let install = Install {
+            data: folder.join("data"),
+            receiver: folder.join("receiver"),
+        };
+        fs::create_dir_all(install.data.join("web"))?;
+        fs::create_dir_all(&install.receiver)?;
+        Ok(install)
+    }
+
+    fn places(&self) -> Places {
+        Places {
+            data: self.data.clone(),
+        }
+    }
+
+    fn environment(&self, variables: &[(&str, &str)]) -> Arc<Environment> {
+        let keys = self.receiver.join("receiver-secrets.json");
+        let keys = keys.to_string_lossy().into_owned();
+        let own = [("SANGUITY_WATCH_KEYS", keys.as_str())];
+        Arc::new(Environment::of(
+            own.into_iter().chain(variables.iter().copied()),
+        ))
+    }
+
+    fn start_with(&self, variables: &[(&str, &str)]) -> Result<Settings, CannotStart> {
+        Settings::start(&self.places(), &self.environment(variables), NOW, false)
+    }
+
+    fn start(&self) -> Result<Settings, CannotStart> {
+        self.start_with(&[])
+    }
+
+    fn file(&self) -> PathBuf {
+        self.data.join("server-settings.json")
+    }
+
+    fn doc(&self) -> Made<Value> {
+        read(&fs::read_to_string(self.file())?)
+    }
+
+    /// A part of the file's object as it is written, by the keys that lead to it; "" where it isn't there
+    fn held(&self, keys: &[&str]) -> Made<String> {
+        let mut at = self.doc()?;
+        for key in keys {
+            let Value::Object(mut held) = at else {
+                return Ok(String::new());
+            };
+            let Some(next) = held.remove(key) else {
+                return Ok(String::new());
+            };
+            at = next;
+        }
+        Ok(written(&at))
+    }
+
+    fn receivers(&self) -> Made<String> {
+        Ok(fs::read_to_string(
+            self.receiver.join("receiver-settings.json"),
+        )?)
+    }
+
+    fn nginx(&self) -> Made<String> {
+        Ok(fs::read_to_string(self.data.join("web/web-settings.json"))?)
+    }
+}
+
+/// Saves these for the next start, as the page does
+fn save(settings: &Settings, values: &str) -> Result<Vec<Change>, NotSaved> {
+    let values = match read(values) {
+        Ok(Value::Object(values)) => values,
+        _ => Object::new(),
+    };
+    settings.try_next(&values, Some("ada"), NOW)
+}
+
+fn outcome(saved: Result<Vec<Change>, NotSaved>) -> String {
+    saved.map_or_else(|error| error.to_string(), |_| "saved".to_owned())
+}
+
+fn shown(values: &Values) -> String {
+    let held = values
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.to_json()));
+    written(&Value::Object(held.collect()))
+}
+
 fn mode(path: &Path) -> Made<u32> {
     Ok(fs::metadata(path)?.permissions().mode() & 0o777)
+}
+
+/// A value for each setting that isn't its default
+const GOOD: &str = r#"{"UPLOAD_MAX_FILE_MB":2048,"UPLOAD_MAX_TOTAL_MB":8192,"UPLOAD_MAX_FILES":5000,"UPLOAD_MAX_ZIP_RATIO":100,"JOURNAL_PHOTO_MAX_MB":10,"SYNC_HOURS":6,"SYNC_MAX_RESOURCES":5000,"SYNC_MAX_ATTACHMENT_MB":100,"SHL_MAX_MB":32,"SHL_MAX_FILES":20,"CONNECT_TIMEOUT":60,"SHL_TIMEOUT":40,"OIDC_TIMEOUT":30,"NOTIFY_TIMEOUT":20,"DIRECTORY_TIMEOUT":120,"DOWNLOAD_TIMEOUT":90,"HASH_PARALLEL":4,"FORWARDED_ALLOW_IPS":"172.16.0.0/12, 10.0.0.5","TZ":"America/Chicago","SLOT_GRACE_DAYS":14,"RECEIVER_TRUSTED_PROXIES":"172.18.0.2, 10.0.0.0/8","RESTORE_KEEP_DAYS":60,"URL_BASE":"/sanguity","HTTPS_CERT":"tls/cert.pem","HTTPS_KEY":"tls/key.pem","HTTPS_PORT":9443,"HTTPS_HSTS":"on","LOG_LEVEL":"debug","OUTBOUND_PROXY":"http://proxy.lan:3128","OUTBOUND_PROXY_USER":"sanguity","OUTBOUND_PROXY_BYPASS":".example.org, 10.0.0.0/8","SHARING_PORT":8444,"SHARING_ADDRESS":"https://share.example.test","SHARING_TLS":"builtin","SHARING_TRUSTED_PROXIES":"172.18.0.0/16"}"#;
+
+#[test]
+fn each_applies_after_a_restart() {
+    let install = Install::new("applies").unwrap();
+    let running = install.start().unwrap();
+    let changes = save(&running, GOOD).unwrap();
+    assert_eq!(changes.len(), 35);
+    assert_eq!(shown(&running.next()), GOOD);
+    for def in DEFS {
+        // nothing changes until a restart
+        let set = running.get(def.name);
+        assert!(set.value == def.default && set.from == Source::Default);
+    }
+    assert_eq!(
+        install.held(&["changed"]).unwrap(),
+        format!(r#"{{"at":{NOW},"by":"ada"}}"#)
+    );
+
+    let trying = install.start().unwrap();
+    assert_eq!(shown(&trying.in_force()), GOOD);
+    for change in &changes {
+        let set = trying.get(change.name);
+        assert!(set.value == change.after && set.from == Source::File);
+        assert!(change.before == change.name.def().default);
+    }
+    assert_eq!(trying.get(Name::UploadMaxFileMb).number(), Some(2048));
+    assert_eq!(trying.get(Name::UrlBase).text(), "/sanguity");
+    assert_eq!(install.held(&["trying", "at"]).unwrap(), NOW.to_string());
+    assert!(trying.said().iter().any(|line| {
+        line.starts_with(
+            "[settings] trying the new settings: UPLOAD_MAX_FILE_MB, UPLOAD_MAX_TOTAL_MB, ",
+        )
+    }));
+    assert_eq!(trying.promote(), Ok(true));
+    assert_eq!(trying.promote(), Ok(false), "nothing is tried any more");
+    assert_eq!(install.held(&["trying"]).unwrap(), "");
+    assert_eq!(install.held(&["pending"]).unwrap(), "");
+    assert_eq!(
+        trying.said(),
+        ["[settings] the new settings work: kept as the good ones"]
+    );
+
+    // and they are kept at the next start
+    let kept = install.start().unwrap();
+    assert_eq!(shown(&kept.in_force()), GOOD);
+    assert!(kept.fell_back().is_none());
+    // null and "" are the default, at the next start
+    let back = GOOD.replace(r#":"/sanguity""#, r#":"""#);
+    let back = back.replace("2048", "null");
+    save(&kept, &back).unwrap();
+    assert_eq!(kept.next().len(), 33);
+    assert!(!shown(&kept.next()).contains("URL_BASE"));
+    assert!(!shown(&kept.next()).contains("UPLOAD_MAX_FILE_MB"));
+}
+
+#[test]
+fn what_changes_back_waits_for_nothing() {
+    let install = Install::new("back").unwrap();
+    let running = install.start().unwrap();
+    save(&running, r#"{"SHL_MAX_MB": 32}"#).unwrap();
+    assert_eq!(save(&running, r#"{"SHL_MAX_MB": "32"}"#), Ok(Vec::new()));
+    save(&running, r#"{"SHL_MAX_MB": 64}"#).unwrap();
+    assert_eq!(install.held(&["pending"]).unwrap(), "");
+    // while values are tried, going back to what runs is a change like another
+    save(&running, r#"{"SHL_MAX_MB": 32}"#).unwrap();
+    let trying = install.start().unwrap();
+    save(&trying, r#"{"SHL_MAX_MB": 33}"#).unwrap();
+    save(&trying, r#"{"SHL_MAX_MB": 32}"#).unwrap();
+    assert_eq!(install.held(&["pending"]).unwrap(), r#"{"SHL_MAX_MB":32}"#);
+    // a change made meanwhile is still waited for once the values tried are kept
+    save(&trying, r#"{"SHL_MAX_MB": 33}"#).unwrap();
+    assert_eq!(trying.promote(), Ok(true));
+    assert_eq!(install.held(&["good"]).unwrap(), r#"{"SHL_MAX_MB":32}"#);
+    assert_eq!(install.held(&["pending"]).unwrap(), r#"{"SHL_MAX_MB":33}"#);
+}
+
+#[test]
+fn a_value_that_isnt_taken_saves_nothing() {
+    let install = Install::new("refused").unwrap();
+    let running = install.start().unwrap();
+    let before = running.next();
+    for (values, said) in [
+        (
+            r#"{"SHL_MAX_FILES": 20, "HASH_PARALLEL": 64}"#,
+            "Password checks at once must be a whole number from 1 to 8.",
+        ),
+        (
+            r#"{"HASH_PARALLEL": NaN}"#,
+            "Password checks at once must be a whole number from 1 to 8.",
+        ),
+        (r#"{"HTTPS_HSTS": ["on"]}"#, "HSTS is one of: Off, On."),
+        (
+            r#"{"NOT_A_SETTING": 1}"#,
+            "There's no setting called NOT_A_SETTING here.",
+        ),
+        (
+            r#"{"SESSION_DAYS": 3}"#,
+            "There's no setting called SESSION_DAYS here.",
+        ),
+    ] {
+        assert_eq!(outcome(save(&running, values)), said);
+    }
+    assert!(running.next() == before && before.is_empty());
+    assert!(!install.file().exists() || install.held(&["pending"]).unwrap().is_empty());
+}
+
+#[test]
+fn a_start_that_failed_falls_back_and_says_why() {
+    let install = Install::new("falls_back").unwrap();
+    save(&install.start().unwrap(), r#"{"UPLOAD_MAX_FILE_MB": 2048}"#).unwrap();
+    assert_eq!(install.start().unwrap().promote(), Ok(true));
+    let good = r#"{"UPLOAD_MAX_FILE_MB":2048}"#;
+    let tried = r#"{"UPLOAD_MAX_FILE_MB":2048,"HASH_PARALLEL":8,"FORWARDED_ALLOW_IPS":"10.0.0.5"}"#;
+    let running = install.start().unwrap();
+    save(
+        &running,
+        r#"{"HASH_PARALLEL": 8, "FORWARDED_ALLOW_IPS": "10.0.0.5"}"#,
+    )
+    .unwrap();
+    let trying = install.start().unwrap();
+    assert_eq!(shown(&trying.in_force()), tried);
+    // it stops before it has been healthy for long enough, and is started again
+    let fell = install.start().unwrap();
+    assert_eq!(shown(&fell.in_force()), good);
+    assert_eq!(fell.get(Name::ForwardedAllowIps).text(), "127.0.0.1");
+    let why = "The server stopped before it had run healthy for 30 seconds with them, so it started again with the \
+               last values that worked.";
+    assert_eq!(
+        fell.said(),
+        [format!(
+            "[settings] fell back to the last good settings: {why}"
+        )]
+    );
+    let told = read(&install.held(&["fell_back"]).unwrap()).unwrap();
+    let want = format!(
+        r#"{{"at":{NOW},"kept":{good},"tried_at":{NOW},"values":{},"why":"{why}"}}"#,
+        r#"{"FORWARDED_ALLOW_IPS":"10.0.0.5","HASH_PARALLEL":8,"UPLOAD_MAX_FILE_MB":2048}"#
+    );
+    assert_eq!(written(&told), want);
+    assert_eq!(install.held(&["pending"]).unwrap(), "", "not tried again");
+    assert_eq!(install.held(&["trying"]).unwrap(), "");
+    // for the install log, once
+    let logged = fell.fell_back().unwrap();
+    assert_eq!(
+        written(&Value::Object(logged)),
+        format!(
+            r#"{{"fell_back":"{why}","changes":[{}]}}"#,
+            [
+                r#"{"setting":"HASH_PARALLEL","label":"Password checks at once (Sign-in rules)","from":8,"to":2}"#,
+                r#"{"setting":"FORWARDED_ALLOW_IPS","label":"Trusted proxies (Host)","from":"10.0.0.5","to":"127.0.0.1"}"#,
+            ]
+            .join(",")
+        )
+    );
+    assert!(fell.fell_back().is_none());
+    // the start after is an ordinary one, and a change says no more of it
+    let after = install.start().unwrap();
+    assert!(after.fell_back().is_none() && after.watch(Duration::ZERO).is_none());
+    assert_ne!(install.held(&["fell_back"]).unwrap(), "");
+    save(&after, r#"{"SHL_TIMEOUT": 30}"#).unwrap();
+    assert_eq!(install.held(&["fell_back"]).unwrap(), "");
+}
+
+fn seconds(n: u64) -> Duration {
+    Duration::from_secs(n)
+}
+
+/// An install that tries a new value, and its watch, begun at 1,000 seconds on a clock of the test's own
+fn tried(test: &str) -> Made<(Install, Settings, Watch)> {
+    let install = Install::new(test)?;
+    save(&install.start()?, r#"{"SHL_TIMEOUT": 50}"#)?;
+    let trying = install.start()?;
+    let watch = trying.watch(seconds(1000)).ok_or("nothing is tried")?;
+    Ok((install, trying, watch))
+}
+
+#[test]
+fn the_30_seconds_keep_it() {
+    let (install, trying, mut watch) = tried("keeps").unwrap();
+    assert_eq!(watch.look(&trying, false, seconds(1002)), Step::Wait);
+    assert_eq!(watch.look(&trying, true, seconds(1004)), Step::Wait);
+    // in a row: a look at which it isn't healthy begins them anew
+    assert_eq!(watch.look(&trying, false, seconds(1030)), Step::Wait);
+    assert_eq!(watch.look(&trying, true, seconds(1040)), Step::Wait);
+    let almost = seconds(1070) - Duration::from_millis(1);
+    assert_eq!(watch.look(&trying, true, almost), Step::Wait);
+    assert_ne!(install.held(&["trying"]).unwrap(), "");
+    assert_eq!(watch.look(&trying, true, seconds(1070)), Step::Done);
+    assert_eq!(install.held(&["good"]).unwrap(), r#"{"SHL_TIMEOUT":50}"#);
+    assert!(trying.watch(seconds(1070)).is_none());
+    let next = install.start().unwrap();
+    assert_eq!(next.get(Name::ShlTimeout).number(), Some(50));
+    assert!(next.fell_back().is_none());
+}
+
+#[test]
+fn the_180_seconds_give_up() {
+    let (install, trying, mut watch) = tried("gives_up").unwrap();
+    let almost = seconds(1180) - Duration::from_millis(1);
+    assert_eq!(watch.look(&trying, false, almost), Step::Wait);
+    assert_eq!(watch.look(&trying, false, seconds(1180)), Step::Stop);
+    let why = "The server wasn't up and serving for 30 seconds within 180 seconds of starting with them, so it was \
+               stopped and started again with the last values that worked.";
+    assert_eq!(trying.said().last().unwrap(), &format!("[settings] {why}"));
+    let fell = install.start().unwrap();
+    assert_eq!(fell.get(Name::ShlTimeout).number(), Some(20));
+    assert_eq!(
+        install.held(&["fell_back", "why"]).unwrap(),
+        format!("\"{why}\"")
+    );
+    assert!(fell.watch(Duration::ZERO).is_none(), "nothing is tried");
+}
+
+#[test]
+fn healthy_too_late_gives_up_and_just_in_time_keeps_it() {
+    let (_install, trying, mut watch) = tried("too_late").unwrap();
+    assert_eq!(watch.look(&trying, true, seconds(1151)), Step::Wait);
+    assert_eq!(watch.look(&trying, true, seconds(1180)), Step::Stop);
+    let (_install, trying, mut watch) = tried("in_time").unwrap();
+    assert_eq!(watch.look(&trying, true, seconds(1150)), Step::Wait);
+    assert_eq!(watch.look(&trying, true, seconds(1180)), Step::Done);
+}
+
+#[test]
+fn the_file() {
+    let install = Install::new("file").unwrap();
+    let running = install.start().unwrap();
+    save(&running, r#"{"SHL_MAX_FILES": 20, "URL_BASE": "/a"}"#).unwrap();
+    assert_eq!(mode(&install.file()).unwrap(), 0o600);
+    assert_eq!(
+        fs::read_to_string(install.file()).unwrap(),
+        format!(
+            "{{\n \"changed\": {{\n  \"at\": {NOW},\n  \"by\": \"ada\"\n }},\n \"good\": {{}},\n \"pending\": {{\n  \
+             \"SHL_MAX_FILES\": 20,\n  \"URL_BASE\": \"/a\"\n }},\n \"taken\": {{\n  \"adjusted\": {{}},\n  \"at\": \
+             {NOW},\n  \"names\": [],\n  \"seen\": {{}}\n }}\n}}\n"
+        )
+    );
+    let left: Vec<_> = fs::read_dir(&install.data)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.contains("server-settings") && name != "server-settings.json")
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+    // what the file holds besides is kept, and a value in no place of its own is left alone
+    fs::write(
+        install.file(),
+        r#"{"more": [1.50, {"é": null}, []], "good": {"SHL_MAX_MB": 32, "HASH_PARALLEL": 64, "ELSE": 1}, "taken": {}}"#,
+    )
+    .unwrap();
+    let running = install.start().unwrap();
+    assert_eq!(shown(&running.in_force()), r#"{"SHL_MAX_MB":32}"#);
+    save(&running, r#"{"SHL_MAX_MB": 33}"#).unwrap();
+    assert_eq!(
+        install.held(&["more"]).unwrap(),
+        "[1.5,{\"\\u00e9\":null},[]]"
+    );
+    assert_eq!(
+        install.held(&["good"]).unwrap(),
+        r#"{"ELSE":1,"HASH_PARALLEL":64,"SHL_MAX_MB":32}"#
+    );
+}
+
+#[test]
+fn the_file_is_written_as_python_writes_it() {
+    let rows = rows("j");
+    assert_eq!(rows.len(), 3);
+    for (at, row) in rows.iter().enumerate() {
+        let Value::Str(held) = read(row[1]).unwrap() else {
+            panic!("{row:?}")
+        };
+        let install = Install::new(&format!("written{at}")).unwrap();
+        let started = install.start().unwrap();
+        fs::write(install.file(), held).unwrap();
+        let values = Object::from([("SHL_MAX_MB", read("33").unwrap())]);
+        started.try_next(&values, None, NOW).unwrap();
+        let found = fs::read_to_string(install.file()).unwrap();
+        assert_eq!(written(&word(&found)), row[2]);
+    }
+}
+
+#[test]
+fn what_is_kept_says_no_more_of_a_fall_back() {
+    let install = Install::new("fell_then_kept").unwrap();
+    fs::write(
+        install.file(),
+        r#"{"taken": {}, "good": {}, "pending": {"SHL_MAX_MB": 33}, "fell_back": {"why": "Made up."}}"#,
+    )
+    .unwrap();
+    let trying = install.start().unwrap();
+    assert_ne!(install.held(&["fell_back"]).unwrap(), "");
+    trying.promote().unwrap();
+    assert_eq!(
+        install.held(&[]).unwrap(),
+        r#"{"good":{"SHL_MAX_MB":33},"taken":{}}"#
+    );
+}
+
+/// Runs `what` while nothing can be made in the folder; None where this process can all the same, as root can
+fn closed<T>(folder: &Path, what: impl FnOnce() -> T) -> Made<Option<T>> {
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o500))?;
+    let open = fs::write(folder.join("try"), "").is_ok();
+    let done = (!open).then(what);
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o700))?;
+    Ok(done)
+}
+
+#[test]
+fn without_its_mark_nothing_is_tried() {
+    let install = Install::new("no_mark").unwrap();
+    fs::write(
+        install.file(),
+        r#"{"taken": {}, "good": {"SHL_MAX_MB": 32}, "pending": {"SHL_MAX_MB": 33}}"#,
+    )
+    .unwrap();
+    let Some(started) = closed(&install.data, || install.start().unwrap()).unwrap() else {
+        return;
+    };
+    assert_eq!(shown(&started.in_force()), r#"{"SHL_MAX_MB":32}"#);
+    assert!(started.watch(Duration::ZERO).is_none());
+    assert_eq!(install.held(&["trying"]).unwrap(), "");
+    assert_eq!(
+        started.said(),
+        [format!(
+            "[settings] couldn't write {} (PermissionError): the new settings aren't tried; the last good ones are used",
+            install.file().display()
+        )]
+    );
+}
+
+#[test]
+fn what_cant_be_written_is_said() {
+    let install = Install::new("not_written").unwrap();
+    let path = install.file().display().to_string();
+    let first = || install.start_with(&[("SHL_TIMEOUT", "31")]).unwrap();
+    let Some(started) = closed(&install.data, first).unwrap() else {
+        return;
+    };
+    assert_eq!(started.get(Name::ShlTimeout).number(), Some(31));
+    let line = format!(
+        "[settings] couldn't write {path} (PermissionError): what the environment set is used this time only"
+    );
+    assert!(started.said().contains(&line));
+    let saved = closed(&install.data, || save(&started, r#"{"SHL_TIMEOUT": 50}"#)).unwrap();
+    assert_eq!(
+        saved.unwrap().unwrap_err().to_string(),
+        "The settings file couldn't be written (PermissionError)."
+    );
+    // values that work and can't be kept: the next start falls back
+    save(&started, r#"{"SHL_TIMEOUT": 50}"#).unwrap();
+    let trying = install.start().unwrap();
+    let mut watch = trying.watch(seconds(0)).unwrap();
+    assert_eq!(watch.look(&trying, true, seconds(2)), Step::Wait);
+    let kept = closed(&install.data, || watch.look(&trying, true, seconds(32))).unwrap();
+    assert_eq!(kept, Some(Step::Done));
+    assert_eq!(
+        trying.said().last().unwrap(),
+        "[settings] the new settings work, but aren't kept: The settings file couldn't be written (PermissionError)."
+    );
+    let fell = closed(&install.data, || install.start().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(fell.get(Name::ShlTimeout).number(), Some(20));
+    let line = format!("[settings] couldn't record the fall back in {path}: PermissionError");
+    assert_eq!(fell.said()[0], line);
+}
+
+#[test]
+fn what_root_writes_is_the_folders_owners() {
+    let install = Install::new("owner").unwrap();
+    // only root can give a folder away: for anyone else the folder is their own, and so is the file
+    for folder in [&install.data, &install.receiver] {
+        chown(folder, Some(1234), Some(1235)).unwrap_or_default();
+    }
+    let owner = |path: &Path| fs::metadata(path).map(|about| (about.uid(), about.gid()));
+    save(&install.start().unwrap(), r#"{"TZ": "Europe/Paris"}"#).unwrap();
+    install.start().unwrap();
+    assert_eq!(
+        owner(&install.file()).unwrap(),
+        owner(&install.data).unwrap()
+    );
+    let receivers = install.receiver.join("receiver-settings.json");
+    assert_eq!(
+        owner(&receivers).unwrap(),
+        owner(&install.receiver).unwrap()
+    );
+}
+
+#[test]
+fn the_first_start_makes_the_data_folder_for_what_it_takes_in() {
+    let mut install = Install::new("first").unwrap();
+    install.data = install.data.join("not/there/yet");
+    let started = install.start_with(&[("SHL_TIMEOUT", "31")]).unwrap();
+    assert_eq!(started.get(Name::ShlTimeout).number(), Some(31));
+    assert!(
+        !started
+            .said()
+            .iter()
+            .any(|line| line.contains("couldn't write"))
+    );
+    assert_eq!(install.held(&["good"]).unwrap(), r#"{"SHL_TIMEOUT":31}"#);
+    // where it can't be made, what the environment sets is used this time
+    let file = install.receiver.join("file");
+    fs::write(&file, "").unwrap();
+    install.data = file.join("below");
+    let started = install.start_with(&[("SHL_TIMEOUT", "31")]);
+    let words = started.unwrap_err().words;
+    assert!(
+        words.contains("can't be read (NotADirectoryError)"),
+        "{words}"
+    );
+}
+
+#[test]
+fn from_the_environment_never_refused_never_widened() {
+    let install = Install::new("sharing_environment").unwrap();
+    let started = install
+        .start_with(&[
+            ("SHARING_PORT", "80"),
+            ("SHARING_ADDRESS", "https://Share.Example.Test"),
+            ("SHARING_TRUSTED_PROXIES", "*"),
+        ])
+        .unwrap();
+    assert_eq!(
+        shown(&started.in_force()),
+        r#"{"SHARING_ADDRESS":"https://share.example.test"}"#
+    );
+    assert_eq!(
+        install
+            .held(&["taken", "adjusted", "SHARING_PORT"])
+            .unwrap(),
+        r#""not taken: '80' isn't a value it takes, so it's empty (its default)""#
+    );
+    // a port alone is taken, and the page says what is missing
+    fs::remove_file(install.file()).unwrap();
+    let started = install.start_with(&[("SHARING_PORT", "8444")]).unwrap();
+    assert_eq!(started.get(Name::SharingPort).number(), Some(8444));
+    let said = sharing_warning(&started.next(), &install.data, NOW).unwrap();
+    assert!(said.starts_with("The sharing port is set without a sharing address"));
+}
+
+#[test]
+fn a_template_trusts_its_own_proxy() {
+    let install = Install::new("template").unwrap();
+    let compose = ("SANGUITY_DEPLOYMENT", "compose");
+    let started = install.start_with(&[compose]).unwrap();
+    let proxies = started.get(Name::ForwardedAllowIps);
+    assert_eq!((proxies.text(), proxies.from), ("*", Source::Default));
+    // what isn't taken is never weaker than it was: this machine's own, which is no default here
+    fs::remove_file(install.file()).unwrap();
+    let started = install
+        .start_with(&[compose, ("FORWARDED_ALLOW_IPS", "172.18.0.5/16")])
+        .unwrap();
+    let proxies = started.get(Name::ForwardedAllowIps);
+    assert_eq!((proxies.text(), proxies.from), ("127.0.0.1", Source::File));
+    // and where the file says so, that is no change from the default
+    save(&started, r#"{"FORWARDED_ALLOW_IPS": "*"}"#).unwrap();
+    assert!(started.next().is_empty());
+}
+
+#[test]
+fn a_file_that_is_part_of_the_program_is_said_once() {
+    let install = Install::new("built_in").unwrap();
+    for (variable, file) in BUILT_IN {
+        let started = install
+            .start_with(&[(variable, "/made-up/own.json")])
+            .unwrap();
+        assert_eq!(
+            started.said(),
+            [format!(
+                "[settings] {variable} is set in the environment, but {file} is part of the program now: this is \
+                 ignored. Take {variable} out of the environment."
+            )]
+        );
+        assert_eq!(started.said(), Vec::<String>::new());
+    }
+}
+
+#[test]
+fn a_demo_starts_with_no_proxy_of_everyones_and_no_sharing_port() {
+    let install = Install::new("demo").unwrap();
+    let demo = |variables: &[(&str, &str)]| {
+        Settings::start(
+            &install.places(),
+            &install.environment(variables),
+            NOW,
+            true,
+        )
+    };
+    let refused = |variables: &[(&str, &str)]| {
+        demo(variables).map_or_else(|refused| refused.words, |_| "started".to_owned())
+    };
+    for everyone in ["*", "0.0.0.0/2", "2000::/3"] {
+        let words = refused(&[("FORWARDED_ALLOW_IPS", everyone)]);
+        assert!(words.starts_with("Demo mode needs FORWARDED_ALLOW_IPS to name your proxy's own address, never * or a \
+                                   network of every client: with those, anyone can claim any address"), "{words}");
+    }
+    assert!(refused(&[("SANGUITY_DEPLOYMENT", "release")]).starts_with("Demo mode needs"));
+    let words = refused(&[("SHARING_PORT", "8444")]);
+    assert_eq!(
+        words,
+        "Demo mode doesn't run with a sharing port: the demo is a site of its own. Take SHARING_PORT out of the \
+         environment; where this install took one in before, also run python -m server.manage config reset SHARING_PORT."
+    );
+    // a start that is refused takes nothing in, so putting it right works; what was said before it is told
+    assert!(!install.file().exists());
+    let refused_start = demo(&[("SHARING_PORT", "8444"), ("SHL_TIMEOUT", "x")]).unwrap_err();
+    assert!(refused_start.said[0].contains("SHL_TIMEOUT"));
+    assert_eq!(refused(&[("FORWARDED_ALLOW_IPS", "10.0.0.5")]), "started");
+    // it is the values this start would use that count: the pending ones, and after a failed start the good ones
+    let held = r#"{"good": {}, "pending": {"SHARING_PORT": 8444}, "taken": {}"#;
+    fs::write(install.file(), format!("{held}}}")).unwrap();
+    assert!(refused(&[]).starts_with("Demo mode doesn't run"));
+    fs::write(
+        install.file(),
+        format!("{held}, \"trying\": {{\"at\": 1}}}}"),
+    )
+    .unwrap();
+    assert_eq!(refused(&[]), "started");
+}
+
+#[test]
+fn trusted_proxies_never_a_network_wider_than_a_proxys() {
+    let install = Install::new("in_part").unwrap();
+    // saved before the rule
+    fs::write(
+        install.file(),
+        r#"{"taken": {}, "good": {"SHL_TIMEOUT": 30, "SHARING_TRUSTED_PROXIES": "0.0.0.0/1",
+            "RECEIVER_TRUSTED_PROXIES": "10.0.0.2, 128.0.0.0/2, fd00::/8"}}"#,
+    )
+    .unwrap();
+    let kept = r#"{"SHL_TIMEOUT":30,"RECEIVER_TRUSTED_PROXIES":"10.0.0.2, fd00::/8"}"#;
+    let wide = |whose: &str, net: &str| {
+        format!(
+            "{whose} trusted proxies can't include {net}: that's wider than a proxy's network. Give the reverse \
+             proxy's own address, or a network no wider than /8 for IPv4 or /29 for IPv6 (a private IPv6 one, inside \
+             fc00::/7, at any width)."
+        )
+    };
+    for _ in 0..2 {
+        // said at each start, until it is set again
+        let started = install.start().unwrap();
+        assert_eq!(shown(&started.in_force()), kept);
+        assert_eq!(
+            started.said(),
+            [
+                format!(
+                    "[settings] SHARING_TRUSTED_PROXIES's saved value isn't taken any more, so it's empty (its default) \
+                     until it's set again on Settings → Install → General → Sharing port. {}",
+                    wide("The sharing port's", "0.0.0.0/1")
+                ),
+                format!(
+                    "[settings] RECEIVER_TRUSTED_PROXIES's saved value isn't all taken any more: 128.0.0.0/2 is left \
+                     out, so it's 10.0.0.2, fd00::/8 until it's set again on Settings → Install → General → Phone \
+                     receiver. {}",
+                    wide("The receiver's", "128.0.0.0/2")
+                ),
+            ]
+        );
+        assert_eq!(
+            install.receivers().unwrap(),
+            "{\n \"RECEIVER_TRUSTED_PROXIES\": \"10.0.0.2, fd00::/8\"\n}\n"
+        );
+    }
+    let cleaned = |name: &str, value: &str| -> Made<String> {
+        fs::write(
+            install.file(),
+            format!(r#"{{"taken": {{}}, "good": {{"{name}": {value}}}}}"#),
+        )?;
+        let started = install.start()?;
+        let said = started.said().concat();
+        if let Some((_, left)) = said.split_once("any more: ") {
+            assert!(left.contains("left out"), "{left}");
+        }
+        Ok(shown(&started.in_force()))
+    };
+    for (value, kept) in [
+        (r#""1.0.0.0/8, 0.0.0.0/8, 10.0.0.2""#, "1.0.0.0/8, 10.0.0.2"),
+        (r#""*, 10.0.0.2""#, "10.0.0.2"),
+        (r#""10.0.0.2, 0.0.0.0/1, 128.0.0.0/1""#, "10.0.0.2"),
+        (r#""0.0.0.0/1, 64:ff9b::/96""#, ""),
+        (r#"["10.0.0.2", "0.0.0.0/7"]"#, "10.0.0.2"),
+        ("7", ""),
+    ] {
+        for name in ["SHARING_TRUSTED_PROXIES", "RECEIVER_TRUSTED_PROXIES"] {
+            let want = if kept.is_empty() {
+                "{}".to_owned()
+            } else {
+                format!(r#"{{"{name}":"{kept}"}}"#)
+            };
+            assert_eq!(cleaned(name, value).unwrap(), want, "{value}");
+        }
+    }
+    // of more than there can be, as many as there can
+    let many: Vec<String> = (0..22).map(|n| format!("10.0.0.{n}")).collect();
+    let kept = format!(
+        r#"{{"SHARING_TRUSTED_PROXIES":"{}"}}"#,
+        many[..20].join(", ")
+    );
+    let all = format!("\"{}\"", many.join(","));
+    assert_eq!(cleaned("SHARING_TRUSTED_PROXIES", &all).unwrap(), kept);
+    let said = install.start().unwrap().said().concat();
+    assert!(
+        said.contains("any more: 10.0.0.20, 10.0.0.21 are left out, so it's 10.0.0.0, "),
+        "{said}"
+    );
+    let other = cleaned("FORWARDED_ALLOW_IPS", r#""10.0.0.5/8, 10.0.0.2""#);
+    assert_eq!(other.unwrap(), "{}", "every other is at its default");
 }
 
 #[test]
@@ -1037,4 +1748,119 @@ fn the_receiver_is_given_its_own_settings() {
     }
     assert_eq!(write_settings(&folder.join("none"), &given), Ok(false));
     assert!(!folder.join("none").exists());
+}
+
+#[test]
+fn the_receivers_and_nginx_files_byte_for_byte() {
+    let rows = rows("f");
+    assert_eq!(rows.len(), 5);
+    for (at, row) in rows.iter().enumerate() {
+        let install = Install::new(&format!("handed{at}")).unwrap();
+        fs::write(
+            install.file(),
+            format!(r#"{{"taken": {{}}, "good": {}}}"#, row[1]),
+        )
+        .unwrap();
+        install.start().unwrap();
+        for (found, want) in [(install.receivers(), row[2]), (install.nginx(), row[3])] {
+            let found = found.map_or(Value::Null, Value::Str);
+            assert_eq!(written(&found), want, "{row:?}");
+        }
+    }
+    let install = Install::new("handed").unwrap();
+    save(
+        &install.start().unwrap(),
+        r#"{"TZ": "Europe/Paris", "HASH_PARALLEL": 4}"#,
+    )
+    .unwrap();
+    assert!(install.receivers().is_err(), "saved, and not yet in force");
+    let trying = install.start().unwrap();
+    let file = install.receiver.join("receiver-settings.json");
+    assert_eq!(mode(&file).unwrap(), 0o600);
+    assert_eq!(
+        mode(&install.data.join("web/web-settings.json")).unwrap(),
+        0o600
+    );
+    // it is written only where it holds something else: the receiver restarts on a change
+    let same = "{\"TZ\":   \"Europe/Paris\"}";
+    fs::write(&file, same).unwrap();
+    assert_eq!(trying.tell_receiver(), Ok(true));
+    assert_eq!(install.receivers().unwrap(), same);
+    fs::write(&file, "{broken").unwrap();
+    assert_eq!(trying.tell_receiver(), Ok(true));
+    assert_eq!(
+        install.receivers().unwrap(),
+        "{\n \"TZ\": \"Europe/Paris\"\n}\n"
+    );
+    // after a fall back they have the good values again
+    install.start().unwrap();
+    assert_eq!(install.receivers().unwrap(), "{}\n");
+    fs::write(&file, "{\"SLOT_GRACE_DAYS\": 9.0}").unwrap();
+    save(&trying, r#"{"SLOT_GRACE_DAYS": 9, "TZ": null}"#).unwrap();
+    assert_eq!(trying.tell_receiver(), Ok(true));
+    assert_eq!(
+        install.receivers().unwrap(),
+        "{\"SLOT_GRACE_DAYS\": 9.0}",
+        "as Python compares"
+    );
+}
+
+#[test]
+fn nginx_is_given_the_url_base_alone_in_a_folder_of_its_own() {
+    let install = Install::new("nginx").unwrap();
+    let folder = install.data.join("web");
+    fs::remove_dir(&folder).unwrap();
+    fs::remove_dir(&install.receiver).unwrap();
+    let started = install.start().unwrap();
+    assert!(
+        !folder.exists() && !install.receiver.exists(),
+        "none is made"
+    );
+    assert_eq!(started.tell_receiver(), Ok(false));
+    fs::create_dir(&folder).unwrap();
+    save(
+        &started,
+        r#"{"URL_BASE": "/sanguity", "OUTBOUND_PROXY_USER": "made-up"}"#,
+    )
+    .unwrap();
+    assert!(install.nginx().is_err(), "saved, and not yet in force");
+    install.start().unwrap();
+    assert_eq!(
+        install.nginx().unwrap(),
+        "{\n \"URL_BASE\": \"/sanguity\"\n}\n"
+    );
+    install.start().unwrap();
+    assert_eq!(
+        install.nginx().unwrap(),
+        "{\n \"URL_BASE\": \"\"\n}\n",
+        "it fell back"
+    );
+    // what can't be written is said, and stops nothing
+    fs::remove_file(folder.join("web-settings.json")).unwrap();
+    fs::create_dir_all(folder.join("web-settings.json/in-the-way")).unwrap();
+    fs::create_dir_all(install.receiver.join("receiver-settings.json/in-the-way")).unwrap();
+    let said = install.start().unwrap().said();
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(
+        said[0].starts_with("[settings] couldn't write the receiver's settings to "),
+        "{said:?}"
+    );
+    assert!(
+        said[1].starts_with("[settings] couldn't write nginx's URL base to "),
+        "{said:?}"
+    );
+    let left = fs::read_dir(&folder).unwrap().count();
+    assert_eq!(left, 1, "no file is left beside it");
+}
+
+#[test]
+fn settings_without_a_file_are_the_defaults_and_save_nothing() {
+    let settings = Settings::default();
+    for def in DEFS {
+        assert!(settings.get(def.name).value == def.default);
+    }
+    let saved = save(&settings, r#"{"SHL_TIMEOUT": 30}"#);
+    assert_eq!(saved, Err(NotSaved::NotWritten(ErrorKind::NotFound)));
+    assert!(!Path::new("server-settings.json").exists());
+    assert_eq!(format!("{settings:?}"), "Settings");
 }
