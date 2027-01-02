@@ -1244,6 +1244,34 @@ pub(crate) fn of_person(
     ))
 }
 
+/// The whole of a person's setting that is kept by profile; `Unreadable` where it can't be told
+pub(crate) fn whole_of(
+    d: &Desk,
+    r: &Read<'_>,
+    person: UserId,
+    key: &str,
+) -> Result<Object, ActionError> {
+    let saved = layer(d, r, Whose::Person(person))?;
+    if saved.hides(known(key)?) {
+        return Err(ActionError::Unreadable);
+    }
+    match saved.by_profile.get(key) {
+        Some(Value::Object(whole)) => Ok(whole.clone()),
+        Some(_) => Err(ActionError::Unreadable),
+        None => Ok(Object::new()),
+    }
+}
+
+/// [`put_in`] of nothing: the owner's row goes
+pub(crate) fn clear_in(
+    d: &Desk,
+    w: &Write<'_>,
+    whose: Whose,
+    key: &str,
+) -> Result<bool, ActionError> {
+    clear(d, w, whose, known(key)?)
+}
+
 // ------------------------------------------------------------ for a person's details
 
 /// The values of `keys` saved for the profile, each one's default where none is; `Unreadable` where one can't be told
