@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use actions::fixes::{self, Alike, Made};
+use actions::fixes::{self, Alike, Made, ResultDay};
 use actions::labs::names::{self, Matched};
 use actions::labs::{same, units};
 use actions::{ActionError, Call, Desk, Done, Kind, Said};
@@ -17,14 +17,12 @@ use crate::common::held::parsed;
 use crate::common::helper::Refusing;
 use crate::common::replay::{Area, At, Does, Reply};
 
-const FIXES: &str = "corrections";
 const WAITING: &str = "Waiting for you";
 const IMPORTS: &str = "an import's review";
 const SET: &str = "a person's setting";
 
 /// What is put in as recorded until its action is written, and why
 const NOT_YET: &[(&str, &str)] = &[
-    ("POST edits/result-day", FIXES),
     ("GET look", WAITING),
     ("POST look/marks", WAITING),
     ("DELETE look/marks/{}", WAITING),
@@ -45,6 +43,7 @@ const NOT_YET: &[(&str, &str)] = &[
 
 const DOES: &[(&str, Does)] = &[
     ("POST edits", correct),
+    ("POST edits/result-day", move_result),
     ("DELETE edits/{}", take_back),
     ("GET edits", list),
     ("GET edits/similar", similar),
@@ -66,6 +65,7 @@ const SHAPE: &str = "the route refuses a field that isn't its type or is too lon
 const ROUTES: &[(&str, &str)] = &[
     ("acts/shapes step 1", SHAPE),
     ("acts/shapes step 2", SHAPE),
+    ("acts/shapes step 3", SHAPE),
     ("acts/shapes step 4", SHAPE),
     ("acts/shapes step 5", SHAPE),
     ("acts/shapes step 6", SHAPE),
@@ -235,6 +235,21 @@ fn answered<T>(done: Done<T>, of: impl FnOnce(T) -> Object) -> Done<Object> {
     }
 }
 
+/// A result's new day as its request sends it
+pub fn result_day(body: &Object) -> ResultDay<'_> {
+    ResultDay {
+        day: word(body, "day").unwrap_or_default(),
+        days: number(body, "days"),
+        mins: number(body, "mins"),
+        edit: number(body, "edit"),
+        import: number(body, "imp"),
+        test: word(body, "test"),
+        unit: word(body, "unit"),
+        t: word(body, "t"),
+        value: word(body, "value"),
+    }
+}
+
 fn correct(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let body = match at.bytes() {
         // one sent as bytes, which says the same
@@ -258,6 +273,13 @@ fn correct(at: &mut At<'_>) -> Result<Reply, ActionError> {
         at.drawn.push(batch);
     }
     with_records(at, 201, &done, done.value.clone())
+}
+
+fn move_result(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let done = fixes::move_result(at.desk, &at.call, at.profile, &result_day(&body))?;
+    let id = done.value.map_or(Value::Null, int);
+    with_records(at, 201, &done, Object::from([("id", id)]))
 }
 
 fn take_back(at: &mut At<'_>) -> Result<Reply, ActionError> {

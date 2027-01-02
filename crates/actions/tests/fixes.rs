@@ -6,13 +6,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
 use std::path::Path;
 
-use actions::fixes::{self, Alike};
-use actions::{ActionError, By, Call, Desk, Done, Kind, Said};
+use actions::fixes::{self, Alike, ResultDay};
+use actions::{ActionError, By, Call, Denied, Desk, Done, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{Int, Object, Value};
 use pycompat::zone::Zone;
 use records::Edition;
 use store::raw::{self, Cell, Change};
+use store::rows::people::Role;
 use store::rows::{ProfileId, UserId};
 use store::tx::Read;
 use vault::password::Pepper;
@@ -21,11 +22,14 @@ use common::Made;
 use common::acts::fixes as recorded;
 use common::desk::{AT, parts};
 use common::held;
+use common::replay::replay;
 use common::rows::write;
 use common::table::{json, object, written};
 
 const P: ProfileId = ProfileId(1);
 const EDITOR: UserId = UserId(2);
+const VIEWER: UserId = UserId(3);
+const STRANGER: UserId = UserId(4);
 
 // ------------------------------------------------------------ values
 
@@ -159,7 +163,8 @@ impl World {
     fn call(&self, user: UserId) -> Made<Call<'_>> {
         let name = match user {
             EDITOR => "editor",
-            _ => "another",
+            VIEWER => "viewer",
+            _ => "stranger",
         };
         let date = Date::from_ordinal(self.at.div_euclid(86_400) + 719_163).ok_or("a day")?;
         let within = self.at.rem_euclid(86_400);
@@ -287,6 +292,22 @@ fn unreadable<T>(done: Result<T, ActionError>) -> bool {
     matches!(done, Err(ActionError::Unreadable))
 }
 
+// ------------------------------------------------------------ as recorded
+
+#[test]
+fn the_recorded_steps_are_done_the_same() -> Made<()> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let folder = folder.join("../../tests/fixtures/recorded/acts/fixes");
+    let ran = replay(
+        &recorded::area(),
+        &folder,
+        Edition::Server,
+        "fixes-recorded",
+    )?;
+    assert!(ran.asked > 150, "{ran:?}");
+    Ok(())
+}
+
 // ------------------------------------------------------------ held to Python
 
 fn refusal(error: ActionError) -> Made<Value> {
@@ -320,6 +341,14 @@ fn step(w: &World, x: &Value) -> Made<Result<Value, ActionError>> {
         "edit" => {
             let body = object(field(x, "body"))?;
             answer(recorded::corrected(d, &c, P, body), Value::Object)?
+        }
+        "day" => {
+            let body = object(field(x, "body"))?;
+            let sent = recorded::result_day(body);
+            answer(fixes::move_result(d, &c, P, &sent), |id| {
+                let id = id.map_or(Value::Null, int);
+                Value::Object([("id", id)].into())
+            })?
         }
         "undo" => {
             let id = number(x, "id").ok_or("a number")?;
@@ -461,6 +490,11 @@ fn what_is_made_as_0_4_2_makes_it() -> Made<()> {
 #[test]
 fn what_is_merged_and_undone_as_0_4_2_does_it() -> Made<()> {
     held_to("edits_undone.tsv.gz", 700)
+}
+
+#[test]
+fn what_day_a_result_is_on_as_0_4_2_has_it() -> Made<()> {
+    held_to("edits_days.tsv.gz", 650)
 }
 
 // ------------------------------------------------------------ each rule by itself
@@ -684,6 +718,35 @@ fn a_moved_lab_day_moves_all_of_it() -> Made<()> {
     Ok(())
 }
 
+#[test]
+fn a_damaged_day_of_a_result_is_not_written_over() -> Made<()> {
+    let w = a_lab_day("fixes-damaged-day")?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let sent = ResultDay {
+        day: "2026-03-04",
+        import: Some(1),
+        test: Some("ALT"),
+        t: Some("2026-03-02T08:00:00"),
+        value: Some("5"),
+        ..ResultDay::default()
+    };
+    let id = fixes::move_result(d, &c, P, &sent)?
+        .value
+        .ok_or("a number")?;
+    w.garble("edits", id, "value")?;
+    write(d, |w| w.bump(P))?;
+    let before = w.stored("edits")?;
+    assert!(unreadable(fixes::move_result(d, &c, P, &sent)));
+    let by_it = ResultDay {
+        day: "2026-03-05",
+        edit: Some(id),
+        ..ResultDay::default()
+    };
+    assert!(unreadable(fixes::move_result(d, &c, P, &by_it)));
+    assert!(w.stored("edits")? == before);
+    Ok(())
+}
+
 /// What an entry's details hold is asked of a lab day or a lab event alone
 #[test]
 fn details_that_can_t_be_read_stop_only_what_reads_them() -> Made<()> {
@@ -877,6 +940,43 @@ fn two_thousand_corrections_don_t_take_time_by_their_square() -> Made<()> {
     Ok(())
 }
 
+#[test]
+fn who_may() -> Made<()> {
+    let w = a_lab_day("fixes-who")?;
+    let d = &w.desk;
+    let before = w.state()?;
+    let needs = [
+        (VIEWER, Denied::NeedsRole(Role::Editor)),
+        (STRANGER, Denied::NoProfile),
+    ];
+    for (user, why) in needs {
+        let c = w.call(user)?;
+        let none = Alike::default();
+        let sent = ResultDay::default();
+        // whatever else is wrong with what was sent
+        let refused = [
+            fixes::hide(d, &c, P, 99).err(),
+            fixes::rename(d, &c, P, 99, "", none).err(),
+            fixes::date(d, &c, P, 99, "").err(),
+            fixes::not_stay(d, &c, P, 99).err(),
+            fixes::kind(d, &c, P, 99, "", none).err(),
+            fixes::merge(d, &c, P, 99, None).err(),
+            fixes::move_result(d, &c, P, &sent).err(),
+            fixes::undo(d, &c, P, 99).err(),
+            fixes::listing(d, &c, P).err(),
+            fixes::similar_entries(d, &c, P, 99).err(),
+        ];
+        for error in refused {
+            assert!(
+                matches!(error, Some(ActionError::Denied(denied)) if denied == why),
+                "{error:?}"
+            );
+        }
+    }
+    assert!(w.state()? == before);
+    Ok(())
+}
+
 /// A file as the app keeps a document's, and its row, whose hash isn't worked out yet
 fn document(w: &World, id: &str, bytes: &[u8]) -> Made<()> {
     let name = format!("{id:0>32}");
@@ -939,6 +1039,39 @@ fn two_copies_of_one_file_are_merged_and_their_hash_kept() -> Made<()> {
     Ok(())
 }
 
+/// What isn't a phone's route is none there
+#[test]
+fn what_a_phone_doesn_t_ask() -> Made<()> {
+    let rows = format!(
+        r#"{{"imports": [{}], "events": [{}]}}"#,
+        imports(&[1]),
+        visit(1)
+    );
+    let w = world("fixes-phone-none", Edition::Phone, object(&json(&rows)?)?)?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let rule = Alike {
+        also: &[],
+        rule: true,
+    };
+    let sent = ResultDay {
+        day: "2026-03-04",
+        ..ResultDay::default()
+    };
+    let refused = [
+        words(fixes::kind(d, &c, P, 1, "letter", Alike::default()))?,
+        words(fixes::not_stay(d, &c, P, 1))?,
+        words(fixes::merge(d, &c, P, 1, Some(1)))?,
+        words(fixes::rename(d, &c, P, 1, "x", rule))?,
+        words(fixes::move_result(d, &c, P, &sent))?,
+        words(fixes::listing(d, &c, P).map(|_| ()))?,
+        words(fixes::similar_entries(d, &c, P, 1))?,
+    ];
+    for one in refused {
+        assert_eq!(one, (Kind::Gone, "Not found.".to_owned()));
+    }
+    Ok(())
+}
+
 #[test]
 fn with_no_records_the_corrections_are_listed_still() -> Made<()> {
     let edit = r#"{"edits": [{"id": 1, "profile_id": 1, "target": "x", "target_key": "made:1", "action": "hide",
@@ -951,4 +1084,20 @@ fn with_no_records_the_corrections_are_listed_still() -> Made<()> {
     let words = "There's no such event in this profile's records.";
     assert_eq!(none, (Kind::Gone, words.to_owned()));
     Ok(())
+}
+
+/// What a correction takes and answers is printed without a title, a test or a value
+#[test]
+fn nothing_of_a_record_is_printed() {
+    let marked = "zzmarker";
+    let sent = ResultDay {
+        day: marked,
+        test: Some(marked),
+        t: Some(marked),
+        value: Some(marked),
+        unit: Some(marked),
+        ..ResultDay::default()
+    };
+    let printed = format!("{sent:?} {:?}", Alike::default());
+    assert!(!printed.contains(marked) && printed.contains("ResultDay"));
 }
