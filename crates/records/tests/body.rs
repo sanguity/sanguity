@@ -578,6 +578,28 @@ fn readings_of_one_minute_are_all_held_against_each_other() -> Result<(), String
     Ok(())
 }
 
+/// A server's file that holds no object is none of a summary, and counted
+#[test]
+fn a_server_s_watch_file_of_another_kind_is_counted() -> Result<(), String> {
+    let made = Made::new("UTC")?;
+    let rows = made::rows(
+        vec![("profiles", vec![made::profile(said("receiver"))])],
+        false,
+    )?;
+    let held = [("receiver".to_owned(), "[1]".to_owned())]
+        .into_iter()
+        .collect();
+    let files = Files { held, cycle: false };
+    let files = WatchFiles {
+        files: &files,
+        may_clear: true,
+        others: &[],
+    };
+    let got = watch::load(&files, &rows, &made.ctx(false)?).map_err(|e| e.to_string())?;
+    assert_eq!(got.left, 1);
+    Ok(())
+}
+
 /// A point that is no day and value is left out and counted
 #[test]
 fn a_metric_s_point_that_is_no_pair_is_counted_as_left_out() -> Result<(), String> {

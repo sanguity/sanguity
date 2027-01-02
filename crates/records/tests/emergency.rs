@@ -1343,6 +1343,13 @@ fn a_record_dropped_as_the_records_are_put_together_is_said() {
 }
 
 #[test]
+fn an_allergy_with_no_name_leaves_no_claim_that_none_is_known() {
+    let nameless = r#"{"problems": [{"type": "Allergy", "severity": "severe"}]}"#;
+    let got = none_known_and(|rows| import(rows, 2, json(nameless)), &[]).unwrap();
+    assert_eq!(claims(&got), (false, false, false));
+}
+
+#[test]
 fn an_entry_of_about_this_person_that_reads_as_nothing_is_counted() {
     for key in ["person.contacts", "person.bloodType", "person.birthDate"] {
         let got = none_known_and(|_| {}, &[(key, Value::Null)]).unwrap();

@@ -470,7 +470,7 @@ fn sentences_match_python() {
 }
 
 #[test]
-fn a_first_day_that_is_no_text_is_said() -> Result<(), String> {
+fn a_first_day_that_is_no_text_leaves_the_line_out_and_named() -> Result<(), String> {
     let lined =
         line(1, "own:1", r#"["08:00"]"#, "", "").replace(r#""from":"2026-01-01""#, r#""from":5"#);
     let of = Notices::new(
@@ -483,7 +483,8 @@ fn a_first_day_that_is_no_text_is_said() -> Result<(), String> {
     let utc = Zone::utc();
     let log = MedLog::new(of.medicines(), &utc, &utc, &of.world.ctx());
     let got = log.said(Some("own:1"), &[], &|_| true);
-    assert_eq!(got, Err(LogicError::Unreadable(Table("med_reminders"))));
+    assert_eq!(got, Ok("No doses logged".to_owned()));
+    assert_eq!(log.left_out(), [(Table("med_reminders"), 1)]);
     let other = log.said(Some("own:2"), &[], &|_| true);
     assert_eq!(other, Ok("No doses logged".to_owned()));
     Ok(())
