@@ -465,8 +465,70 @@ fn too_much_is_said_not_cut() -> Made<()> {
         |w| d.within(w, &c, p, Mode::Shown).map(|_| ()),
     );
     assert!(too_big(within.map(|_| ())));
+    let some = |d: &Desk| {
+        let read = |r: &Read<'_>| d.part(r, p, &["med_entries"]).map(|_| ());
+        d.store().read(read)
+    };
+    assert!(too_big(some(&d)));
+    let found = d.store().write(
+        |_| Ok::<_, ActionError>(()),
+        |w| d.found(w, &c, p).map(|_| ()),
+    );
+    assert!(too_big(found.map(|_| ())));
     d.most_built = most;
+    some(&d)?;
     assert!(says(&records(&d, &c, p)?, "First"));
+    Ok(())
+}
+
+/// The tables named are read as a load reads them, and no other
+#[test]
+fn some_of_the_tables_are_read_alone() -> Made<()> {
+    let d = server("some_of_the_tables")?;
+    let zone = Zone::utc();
+    let c = system(&zone)?;
+    let p = one(&d)?;
+    let rows = d.see(&c, p, Role::Viewer, |r| {
+        let whole = d.rows(r, &c, p)?.ok_or(ActionError::Unreadable)?;
+        let some = d.part(r, p, &["med_entries"])?;
+        assert!(some.med_entries == whole.med_entries);
+        Ok((some.med_entries.len(), some.profiles.len()))
+    })?;
+    assert_eq!(rows, (1, 0));
+    Ok(())
+}
+
+/// What a write finds before it changes a row: what is kept where it is of that moment, else put together and not kept
+#[test]
+fn a_write_finds_the_records_as_they_are() -> Made<()> {
+    let d = server("a_write_finds")?;
+    let zone = Zone::utc();
+    let c = system(&zone)?;
+    let p = one(&d)?;
+    let find = |change: bool| {
+        d.store().write(
+            |_| Ok::<_, ActionError>(()),
+            |w| {
+                if change {
+                    put(w, p, "Second")?;
+                }
+                d.found(w, &c, p)?.ok_or(ActionError::Unreadable)
+            },
+        )
+    };
+    let kept = records(&d, &c, p)?;
+    assert!(Arc::ptr_eq(&kept, &find(false)?.value));
+    // a row written since is among them, though the revision isn't raised yet
+    let found = find(true)?.value;
+    assert!(says(&found, "Second") && !says(&kept, "Second"));
+    d.forget(p);
+    let found = find(false)?.value;
+    assert!(says(&found, "First"));
+    let ctx = d.ctx(&c);
+    let key = d.see(&c, p, Role::Viewer, |r| d.key(r, p, &ctx))?;
+    assert!(!d.keeps(key.as_ref().ok_or("a key")?));
+    records(&d, &c, p)?;
+    assert!(d.keeps(key.as_ref().ok_or("a key")?));
     Ok(())
 }
 

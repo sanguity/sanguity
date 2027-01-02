@@ -1416,5 +1416,14 @@ fn each_listed_row_s_version_is_0_4_2_s_of_the_row_as_stored() -> Done {
     );
     let none = read(&store, |r| versions::of_row(r, ProfileId(1), "profiles", 1));
     assert!(matches!(none, Err(StoreError::Constraint)));
+
+    // and the rows of one table, without the others'
+    let of_table = read(&store, |r| versions::of_table(r, ProfileId(1), "followups"))?;
+    for id in [1, 2, 3, 4, 5, 6, 9] {
+        assert_eq!(of_table.of("followups", id), found.of("followups", id));
+    }
+    assert_eq!(of_table.of("med_reminders", 1), None);
+    let none = read(&store, |r| versions::of_table(r, ProfileId(1), "profiles"));
+    assert!(matches!(none, Err(StoreError::Constraint)));
     Ok(())
 }
