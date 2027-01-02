@@ -4,11 +4,14 @@
 //! One removed is put back by logging it again, as 0.4.2's page does.
 
 mod back;
+mod near;
 mod rules;
 
+use std::collections::HashSet;
 use std::fmt;
 
 use pycompat::json::{Object, Value};
+use records::meds::doses::Entry;
 
 pub(crate) use back::load_back;
 pub(crate) use rules::{Brought, from_export};
@@ -67,7 +70,10 @@ const _: () = {
     let _ = from_export; // weakened: only names it
     let _ = load_back; // weakened: only names it
     let _ = (rules::checked, rules::zone_of); // weakened: only names them
+    let _ = (near::phones, near::said_unseen); // weakened: only names them
 };
 const _: fn(&Brought) = |dose| {
     let _ = &dose.body; // weakened: only names it
 };
+type Unseen = fn(&[near::Near], &Entry, &HashSet<i64>) -> Result<Vec<usize>, ()>;
+const _: Unseen = |held, dose, seen| near::unseen(held, dose, seen, || Ok(Vec::new()));
