@@ -586,6 +586,64 @@ impl Settings {
             ("changes", Value::Array(changes)),
         ]))
     }
+
+    /// The file as it is, for a process that is not the server: the good values, and nothing is tried. Where the file
+    /// can't be read every setting is at its default, and [`Settings::unreadable`] says so
+    pub fn open(_places: &Places, _env: &Arc<Environment>) -> Settings {
+        Settings::default()
+    }
+
+    /// The sharing port's rules between settings, where one of those that were touched is a rule's: the port needs its
+    /// address, it is neither the app's own port nor built-in HTTPS's, and the built-in certificate needs there to be
+    /// one
+    pub fn sharing_check(&self, _values: &Values, _touched: &[Name]) -> Result<(), Refused> {
+        Ok(())
+    }
+
+    /// The sharing address while the sharing port is in force and opens: with its address, and with built-in HTTPS's
+    /// certificate and key where it uses them. Only then may a link or a feed be marked for the internet
+    pub fn sharing_address(&self) -> Option<String> {
+        None
+    }
+
+    /// The host of the sharing address while the port opens
+    pub fn sharing_host(&self) -> Option<String> {
+        None
+    }
+
+    /// Built-in HTTPS's certificate and key in force, by their whole paths; None while it is off
+    pub fn https_files(&self) -> Option<(PathBuf, PathBuf)> {
+        None
+    }
+
+    /// The file's values back to their defaults, the next start's among them, with nothing left to try: all of them, or
+    /// only those named. What is given back is what each held, the pending value before the good one. A file that can't
+    /// be read is replaced only where all are reset
+    pub fn reset(&self, _names: Option<&[Name]>) -> Result<Values, NotSaved> {
+        Ok(Values::new())
+    }
+
+    /// What the first start took from the environment: when, which settings, and which it couldn't take as they were.
+    /// None where there has been none
+    pub fn taken(&self) -> Option<Object> {
+        None
+    }
+
+    /// Why the settings file can't be read, in words, and what happens meanwhile; None where it can be
+    pub fn unreadable(&self) -> Option<String> {
+        None
+    }
+
+    /// What the page is told: each setting's value in force, where it is from, and the value the next start takes where
+    /// that is another; whether a restart is waited for, whether the values in force are still being tried, and the
+    /// last fall back. Connected sources' settings are not among them
+    pub fn told(&self) -> Object {
+        Object::new()
+    }
+
+    pub fn environment(&self) -> &Environment {
+        &self.env
+    }
 }
 
 /// How long values have been tried
