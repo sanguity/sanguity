@@ -197,6 +197,27 @@ fn a_line_is_kept_as_0_4_2_writes_it() -> Done {
 }
 
 #[test]
+fn a_removed_account_s_line_reads_as_removed() -> Done {
+    let (_, store, _db) = new_store("activity_removed")?;
+    let upload = Action::Upload;
+    let removed = Entry {
+        actor: Actor::Removed,
+        profile: None,
+        ip: Some("192.0.2.1"),
+        ..entry(&upload)
+    };
+    put(&store, &removed)?;
+    let line = only(read(&store, |r| for_accounts(r, None, 100))?)?;
+    assert_eq!(
+        (line.actor_id, line.actor.as_str()),
+        (None, "removed account")
+    );
+    assert!(line.actor_removed);
+    assert_eq!(line.ip.as_deref(), Some("192.0.2.1"));
+    Ok(())
+}
+
+#[test]
 fn what_is_no_action_and_no_object_is_not_written() -> Done {
     let (_, store, db) = new_store("activity_refused")?;
     for name in ["made up", "view"] {
