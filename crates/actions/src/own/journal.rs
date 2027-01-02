@@ -25,13 +25,14 @@ use store::tx::{Read, Write};
 use vault::stream::Sealer;
 use zeroize::Zeroizing;
 
+use super::back::Back;
 use super::{
-    Checked, act, at, int, left_out, links, longer, object, readable, refused, straight, text,
-    unlink, unsaid, warm, who, wrong,
+    Checked, Part, act, at, int, left_out, links, longer, object, readable, refused, straight,
+    text, unlink, unsaid, warm, who, wrong,
 };
 use crate::call::Call;
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind};
+use crate::done::{ActionError, Done, Kind, later};
 use crate::gate::{self, not_moved};
 use crate::uploads::{Written, random_name};
 
@@ -722,6 +723,17 @@ pub fn add(
     })
 }
 
+/// Adds the symptoms of a group logged at once, each an entry of its own, all of them or none. `fields`: `group`, `t`,
+/// `note` and `items`, each with a `title`, a `severity` and `where`
+pub fn add_group(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _fields: &Object,
+) -> Result<Done<Vec<i64>>, ActionError> {
+    later()
+}
+
 /// Replaces an entry with `fields`, all of them, as [`add`] takes them. The photos it names no more are deleted. `was`:
 /// the version the page showed; with none it isn't held to one
 pub fn change(
@@ -1173,4 +1185,58 @@ pub fn photo(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Shown, Act
             },
         })
     })
+}
+
+// ------------------------------------------------------------ the spots
+
+/// Calls a spot something else, never what another is called. Gives the entries whose photos are of it
+pub fn rename_spot(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _spot: i64,
+    _name: &str,
+) -> Result<Done<Vec<i64>>, ActionError> {
+    later()
+}
+
+/// Makes every photo of a spot one of `into`, which keeps its name; the spot goes. Gives the entries changed
+pub fn merge_spots(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _spot: i64,
+    _into: i64,
+) -> Result<Done<Vec<i64>>, ActionError> {
+    later()
+}
+
+/// Takes a photo off its spot; it stays with its entry, which is given
+pub fn untag(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _photo: i64,
+) -> Result<Done<Vec<i64>>, ActionError> {
+    later()
+}
+
+// ------------------------------------------------------------ an export loaded back
+
+/// The journal of an export's data, each entry as it is kept. Needs no database: for an upload before its review too
+pub(crate) fn check_back<'a>(
+    _c: &Call<'_>,
+    _data: &'a Object,
+) -> Result<Vec<Part<'a>>, ActionError> {
+    later()
+}
+
+/// Puts back an export's journal with its photos: an entry made by the same person at the same moment is here already,
+/// and so is a second mood for a day
+pub(crate) fn load_back(
+    _w: &Write<'_>,
+    _back: &mut Back<'_>,
+    _given: &[Part<'_>],
+) -> Result<(), ActionError> {
+    later()
 }
