@@ -752,12 +752,33 @@ pub(crate) fn value_at(files: &dyn Attached, file: &FileRef) -> Result<Value, ()
     Ok(json::read(text, &options).map_err(drop)?.value)
 }
 
+/// The values left out for being of another kind
+#[derive(Clone, Copy, Default)]
+struct Left {
+    values: usize,
+    /// A dose is among them
+    doses: bool,
+}
+
+/// How many doses a summary holds; what is no list of them is one
+fn doses_in(summary: &Map) -> usize {
+    match summary.get("med_doses") {
+        None | Some(Value::Null) => 0,
+        Some(Value::Array(doses)) => doses.len(),
+        Some(_) => 1,
+    }
+}
+
 /// A stored summary as it is read, the values of another kind left out and counted
-fn as_read(value: Option<Map>, edition: Edition, left: &mut usize) -> Option<Map> {
-    let Value::Object(mut map) = kinds::read(Part::Watch, Value::Object(value?), edition, left)?
-    else {
+fn as_read(value: Option<Map>, edition: Edition, left: &mut Left) -> Option<Map> {
+    let value = value?;
+    let sent = doses_in(&value);
+    let read = kinds::read(Part::Watch, Value::Object(value), edition, &mut left.values);
+    let Some(Value::Object(mut map)) = read else {
+        left.doses |= sent > 0;
         return None;
     };
+    left.doses |= doses_in(&map) < sent;
     // a metric's point that is no day and value is left out
     if let Some(Value::Array(metrics)) = map.get_mut("metrics") {
         for metric in metrics {
@@ -767,7 +788,7 @@ fn as_read(value: Option<Map>, edition: Edition, left: &mut usize) -> Option<Map
             if let Some(Value::Array(points)) = metric.get_mut("pts") {
                 let had = points.len();
                 points.retain(|p| row(p).len() == 2);
-                *left += had - points.len();
+                left.values += had - points.len();
             }
         }
     }
@@ -829,7 +850,7 @@ struct Phone<'a> {
     others: HashSet<i64>,
     target: FileRef,
     current: Option<&'a str>,
-    left: usize,
+    left: Left,
 }
 
 impl Phone<'_> {
@@ -1003,16 +1024,12 @@ impl Phone<'_> {
 
 /// A server's file: none where there is none, an error where it is there and can't be read, and none, counted in
 /// `left`, where it holds another kind of value
-fn shown(
-    files: &dyn Attached,
-    file: &FileRef,
-    left: &mut usize,
-) -> Result<Option<Map>, LogicError> {
+fn shown(files: &dyn Attached, file: &FileRef, left: &mut Left) -> Result<Option<Map>, LogicError> {
     if !files.exists(file) {
         return Ok(None);
     }
     let held = object_at(files, file).map_err(|()| LogicError::Unreadable(Table("watch_file")))?;
-    *left += usize::from(held.is_none());
+    left.values += usize::from(held.is_none());
     Ok(held)
 }
 
@@ -1034,7 +1051,7 @@ pub fn load(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Watch,
         .is_some_and(|held| !attached.same(held, &FileRef::WatchOwn));
     let side = FileRef::WatchSide;
     let one = held.as_ref().is_some_and(|held| attached.same(held, &side));
-    let mut left = 0;
+    let mut left = Left::default();
     let (base, extra, lacks) = match ctx.edition {
         Edition::Server => {
             let base = match &held {
@@ -1062,11 +1079,11 @@ pub fn load(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Watch,
                 others: files.others.iter().copied().collect(),
                 target: target.clone(),
                 current,
-                left: 0,
+                left: Left::default(),
             };
             let (best, mut all) = phone.best();
-            left += phone.left;
-            let mut read = |file: &FileRef, left: &mut usize| {
+            left = phone.left;
+            let mut read = |file: &FileRef, left: &mut Left| {
                 let got = if attached.same(file, &target) {
                     best.clone()
                 } else {
@@ -1089,8 +1106,8 @@ pub fn load(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Watch,
     };
     Ok(Watch {
         summary: merge(extra, base),
-        left,
+        left: left.values,
         lacks,
-        doses: false,
+        doses: left.doses,
     })
 }

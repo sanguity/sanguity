@@ -157,8 +157,12 @@ impl Assembled {
     /// What the counts of the supplies would be made of and isn't here, or isn't as it was. `phone`: some of the
     /// phone's doses can't be read
     pub fn uncounted(&self, phone: bool) -> supply::Unread<'_> {
-        let _ = phone; // weakened: only names it
-        supply::Unread::default()
+        let passed = self.passed();
+        supply::Unread {
+            lines: &passed.amounts,
+            own: &passed.supply,
+            phone,
+        }
     }
 
     /// The parts that couldn't be worked out
@@ -177,12 +181,26 @@ pub fn assemble(
     mode: Mode,
     rev: &Rev<'_>,
 ) -> Result<Option<Assembled>, LogicError> {
+    assemble_without(bodies, rows, ctx, mode, rev, Passed::default())
+}
+
+/// [`assemble`] of rows from which the caller took those that can't be read: `without` has the schedule lines and the
+/// supply settings among them
+pub fn assemble_without(
+    bodies: Bodies,
+    rows: &Rows,
+    ctx: &Ctx<'_>,
+    mode: Mode,
+    rev: &Rev<'_>,
+    without: Passed,
+) -> Result<Option<Assembled>, LogicError> {
     let raw = mode == Mode::AsImported;
     if rows.imports.is_empty() && (raw || !has_own(rows)) {
         return Ok(None);
     }
     let mut parts = Parts {
         typed: typed_alone(rows, &bodies.events),
+        passed: without,
         ..Parts::default()
     };
     let Bodies {
@@ -396,20 +414,6 @@ pub fn assemble(
         records.rest.remove("oop");
     }
     Ok(Some(done(records, doses, parts)))
-}
-
-/// [`assemble`] of rows from which the caller took those that can't be read: `without` has the schedule lines and the
-/// supply settings among them
-pub fn assemble_without(
-    bodies: Bodies,
-    rows: &Rows,
-    ctx: &Ctx<'_>,
-    mode: Mode,
-    rev: &Rev<'_>,
-    without: Passed,
-) -> Result<Option<Assembled>, LogicError> {
-    let _ = without; // weakened: only names it
-    assemble(bodies, rows, ctx, mode, rev)
 }
 
 /// The parts said to be left out, and the records with what is kept beside them
@@ -717,11 +721,13 @@ fn logged(
         ctx.edition,
     )?;
     let listed: BTreeSet<i64> = lines.iter().filter_map(id_of).collect();
-    let left = rows
-        .med_reminders
-        .iter()
-        .filter(|r| r.paused == 0 && !listed.contains(&r.id));
-    parts.passed.lines = left.map(|r| (r.id, medication_of(&r.body))).collect();
+    let running = || rows.med_reminders.iter().filter(|r| r.paused == 0);
+    let left = running().filter(|r| !listed.contains(&r.id));
+    let left = left.map(|r| (r.id, medication_of(&r.body)));
+    parts.passed.lines.extend(left);
+    let lost = running().filter(|r| listed.contains(&r.id) && schedule::lost(&r.body));
+    let lost = lost.map(|r| (r.id, medication_of(&r.body)));
+    parts.passed.amounts = parts.passed.lines.iter().cloned().chain(lost).collect();
     put(records, "reminders", lines);
     records.rest.insert("doses", Value::Null);
     doses(&rows.med_doses, &|id| rev(Table("med_doses"), id), ctx)

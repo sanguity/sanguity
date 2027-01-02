@@ -220,8 +220,71 @@ fn next(day: Date) -> Option<Date> {
     Date::from_ordinal(day.ordinal() + 1)
 }
 
+/// The person's counts, as far as they can be read
+#[derive(Default)]
+pub(super) struct Counts {
+    /// Those of a day no later than today, by it, each with the amount left and its unit, where they can be read
+    held: Vec<(Date, Option<(f64, Unit)>)>,
+    /// The latest day of any of them, one to come too
+    pub(super) latest: Option<Date>,
+    /// The day of one can't be read: whether it is the one to go by isn't known
+    pub(super) undated: bool,
+    /// An empty one is among them
+    empty: bool,
+}
+
+impl Counts {
+    pub(super) fn of(counts: Option<&Value>, today: Date) -> Counts {
+        let mut out = Counts::default();
+        let counts = match counts.filter(|c| truthy(Some(c))) {
+            Some(Value::Array(counts)) => counts.as_slice(),
+            Some(_) => {
+                out.undated = true;
+                &[]
+            }
+            None => &[],
+        };
+        for c in counts {
+            // a list of nothing but empty ones says nothing was counted
+            if !truthy(Some(c)) {
+                out.empty = true;
+                continue;
+            }
+            let c = match c {
+                Value::Object(c) => Some(c),
+                _ => None,
+            };
+            let day = match c.and_then(|c| c.get("day")) {
+                Some(Value::Str(day)) => date(day),
+                _ => None,
+            };
+            let (Some(c), Some(day)) = (c, day) else {
+                out.undated = true;
+                continue;
+            };
+            if out.latest.is_none_or(|l| l.ordinal() < day.ordinal()) {
+                out.latest = Some(day);
+            }
+            let unit = unit_of(c.get("unit"));
+            let n = amount(c.get("amount"), true).filter(|_| !unit.is_empty());
+            if day.ordinal() <= today.ordinal() {
+                out.held.push((day, n.map(|n| (n, unit))));
+            }
+        }
+        out.undated |= out.empty && out.latest.is_some();
+        out.held.sort_by_key(|(day, _)| day.ordinal());
+        out
+    }
+
+    /// Whether what was left when last counted isn't known. One that can't be read before a later one that can says
+    /// nothing any more
+    pub(super) fn unread(&self) -> bool {
+        self.undated || self.empty || self.held.last().is_some_and(|(_, n)| n.is_none())
+    }
+}
+
 /// The balance of fills and counts less what each day takes, walked from the chain's start; the days walked are at most
-/// 800 before today and 400 after. `units_basis`.
+/// 800 before today and 400 after. None where the day of a count isn't known. `units_basis`.
 pub(super) fn units_basis<L: Borrow<Line>, D: Borrow<Entry>>(
     fills: &[Merged],
     lines: &[L],
@@ -229,21 +292,9 @@ pub(super) fn units_basis<L: Borrow<Line>, D: Borrow<Entry>>(
     doses: &[D],
     today: Date,
     own_qty: Option<&Value>,
-    counts: Option<&Value>,
+    counts: &Counts,
 ) -> Option<Units> {
-    // what a line gives, or what was counted, isn't known where it can't be read
-    if lines.is_empty() || lines.iter().any(|l| l.borrow().unread) {
-        return None;
-    }
-    let counts = match counts.filter(|c| truthy(Some(c))) {
-        Some(Value::Array(counts)) => counts.as_slice(),
-        Some(_) => return None,
-        None => &[],
-    };
-    if counts
-        .iter()
-        .any(|c| truthy(Some(c)) && !matches!(c, Value::Object(_)))
-    {
+    if lines.is_empty() || counts.undated {
         return None;
     }
     let usual = usual_qty(own_qty);
@@ -262,20 +313,12 @@ pub(super) fn units_basis<L: Borrow<Line>, D: Borrow<Entry>>(
             }
         }
     }
-    for c in counts {
-        let Value::Object(c) = c else { continue };
-        let day = match c.get("day") {
-            Some(Value::Str(day)) => date(day).filter(|day| day.ordinal() <= today.ordinal()),
-            _ => None,
-        };
-        let unit = unit_of(c.get("unit"));
-        if let (Some(day), Some(n), false) = (day, amount(c.get("amount"), true), unit.is_empty()) {
-            items.push(Item {
-                day,
-                kind: Kind::Count,
-                held: Some((n, unit)),
-            });
-        }
+    for (day, held) in &counts.held {
+        items.push(Item {
+            day: *day,
+            kind: Kind::Count,
+            held: held.clone(),
+        });
     }
     items.sort_by_key(|i| (i.day.ordinal(), i.kind == Kind::Count));
     // the latest ones of one unit, back to the count that set the balance: what came before it is counted in it
