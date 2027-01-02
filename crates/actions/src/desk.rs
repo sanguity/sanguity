@@ -220,9 +220,9 @@ pub(crate) fn tell(d: &Desk, w: &Write<'_>, what: Heard) {
 
 // read here until the actions that use them are written
 const _: () = {
-    let _ = Desk::within;
-    let _ = Desk::helper;
-    let _ = Desk::limits;
+    let _ = Desk::within; // weakened: only names it
+    let _ = Desk::helper; // weakened: only names it
+    let _ = Desk::limits; // weakened: only names it
 };
 const _: fn(&Desk) = |d| {
     let _ = (&d.outside, &d.receiver); // weakened: only names them

@@ -284,11 +284,11 @@ pub(crate) fn today(r: &Read<'_>, c: &Call<'_>) -> Result<Date, ActionError> {
 
 // read here until the actions that use them are written
 const _: () = {
-    let _ = act::<(), fn(&Write<'_>) -> Result<(), ActionError>>;
-    let _ = log;
-    let _ = same_version;
-    let _ = today;
-    let _ = not_moved::<&'static str>;
+    let _ = act::<(), fn(&Write<'_>) -> Result<(), ActionError>>; // weakened: only names it
+    let _ = log; // weakened: only names it
+    let _ = same_version; // weakened: only names it
+    let _ = today; // weakened: only names it
+    let _ = not_moved::<&'static str>; // weakened: only names it
 };
 
 #[cfg(test)]

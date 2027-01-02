@@ -144,7 +144,7 @@ pub fn clean(_d: &Desk, _now: DateTime) -> Result<u64, ActionError> {
 
 // read here until the actions that use them are written
 const _: () = {
-    let _ = Written::of;
-    let _ = Written::make;
-    let _ = Written::seal::<fn(&mut Sealer<File>) -> Result<(), StoreError>>;
+    let _ = Written::of; // weakened: only names it
+    let _ = Written::make; // weakened: only names it
+    let _ = Written::seal::<fn(&mut Sealer<File>) -> Result<(), StoreError>>; // weakened: only names it
 };

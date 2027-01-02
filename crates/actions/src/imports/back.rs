@@ -146,8 +146,8 @@ impl<'a> Back<'a> {
 
 // read here until the actions that use them are written
 const _: () = {
-    let _ = Back::new;
-    let _ = [
+    let _ = Back::new; // weakened: only names it
+    let kinds = [
         IdKind::Journal,
         IdKind::Med,
         IdKind::Plan,
@@ -156,10 +156,11 @@ const _: () = {
         IdKind::Request,
         IdKind::Appeal,
     ];
-    let _ = Ids::mapped;
-    let _ = Ids::get;
-    let _ = Counts::add;
-    let _ = Counts::object;
+    let _ = kinds; // weakened: only names them
+    let _ = Ids::mapped; // weakened: only names it
+    let _ = Ids::get; // weakened: only names it
+    let _ = Counts::add; // weakened: only names it
+    let _ = Counts::object; // weakened: only names it
 };
 const _: fn(&Back<'_>) = |b| {
     let _ = (&b.d, &b.p, &b.c, &b.ids, &b.counts, &b.photo); // weakened: only names them
