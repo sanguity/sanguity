@@ -1,11 +1,24 @@
-//! What is made of a schedule line, against `server/med_reminders.py`
+//! What is made of a schedule line, against `server/med_reminders.py` and `server/export.py`
 
-use pycompat::date::Date;
+use pycompat::date::{Date, DateTime};
 use pycompat::json::{Int, Object, Options, Style, Value};
+use pycompat::zone::Zone;
+use records::Edition;
+use store::activity::System;
+use store::rows::ProfileId;
+use store::rows::entries::med_reminders::{self, New};
+use store::sealed::Kept;
 
 use super::days::{after_kept, counted_from, resumed};
 use super::line::{From, Given, line};
+use super::{from_export, load_back};
+use crate::call::{By, Call};
 use crate::common::Made;
+use crate::common::desk::open;
+use crate::common::rows::{profile, read, user, write};
+use crate::desk::Desk;
+use crate::imports::back::Back;
+use crate::uploads::Written;
 
 const TABLE: &str = include_str!("../data/meds_lines.tsv");
 
@@ -168,6 +181,146 @@ fn a_change_counts_from_the_day_it_is_made() -> Made<()> {
         let before = before.map_or(Value::Null, Value::Object);
         Ok(Value::Array(vec![before, Value::Object(line)]))
     })
+}
+
+fn by(zone: &Zone) -> Made<Call<'_>> {
+    Ok(Call {
+        by: By::Program(System::CommandLine),
+        still: &|_| Ok(()),
+        now: DateTime::parse("2026-11-15T12:00:00+00:00").ok_or("a time")?,
+        zone,
+    })
+}
+
+#[test]
+fn an_export_s_lines_are_read_as_0_4_2_reads_them() -> Made<()> {
+    let server = open("meds-from-export", Edition::Server, false)?;
+    let phone = open("meds-from-export-phone", Edition::Phone, false)?;
+    let zone = Zone::utc();
+    held_to("export", |args| {
+        let [x, on_phone] = args else {
+            return Err("two arguments".into());
+        };
+        let d = match on_phone {
+            Value::Bool(true) => &phone,
+            _ => &server,
+        };
+        Ok(or_words(from_export(d, &by(&zone)?, x)))
+    })
+}
+
+/// The lines of a profile as 0.4.2's table holds them, but for their ids
+fn stored(d: &Desk, p: ProfileId) -> Made<Vec<Value>> {
+    read(d, |r| {
+        let mut out = Vec::new();
+        for row in med_reminders::of_profile(r, p)? {
+            let row = row?;
+            let body = r.open(&row.entry.body);
+            let text = |s: Option<String>| s.map_or(Value::Null, Value::Str);
+            let changed = row.entry.changed;
+            let (name, at) = changed.map_or((None, None), |by| (by.name, by.at));
+            let mut one = Object::new();
+            one.insert("body", body.map_or(Value::Null, |body| body.0));
+            one.insert("remind", int(row.remind));
+            one.insert("paused", int(row.paused));
+            one.insert("created_by", row.entry.made.user.map_or(Value::Null, int));
+            one.insert("created_name", Value::Str(row.entry.made.name));
+            one.insert("created", int(row.entry.made.at));
+            one.insert("changed_name", text(name));
+            one.insert("changed", at.map_or(Value::Null, int));
+            out.push(Value::Object(one));
+        }
+        Ok(out)
+    })
+}
+
+/// Of a row 0.4.2 made, what [`stored`] tells
+fn as_stored(row: &Value) -> Made<Value> {
+    let row = object(row)?;
+    let keys = [
+        "body",
+        "remind",
+        "paused",
+        "created_by",
+        "created_name",
+        "created",
+        "changed_name",
+        "changed",
+    ];
+    let of = keys.map(|key| (key.to_owned(), row.get(key).cloned().unwrap_or(Value::Null)));
+    Ok(Value::Object(of.into_iter().collect()))
+}
+
+#[test]
+fn an_export_s_lines_come_back() -> Made<()> {
+    let d = open("meds-lines-back", Edition::Server, false)?;
+    let user = user(&d, "robin", false)?;
+    let zone = Zone::utc();
+    let call = by(&zone)?;
+    for (case, (args, said)) in rows("back")?.into_iter().enumerate() {
+        let ([here, entries], [counted, made]) = (args.as_slice(), items(&said)?) else {
+            return Err("a load".into());
+        };
+        let p = profile(&d, &format!("Made Up {case}"))?;
+        for one in items(here)? {
+            let [by, name, Value::Int(Int::Small(at)), body] = items(one)? else {
+                return Err("a line here".into());
+            };
+            let (by, name) = ((*by != Value::Null).then_some(user.0), text(name)?);
+            let body = Kept(body.clone());
+            write(&d, |w| {
+                let new = New {
+                    id: None,
+                    body: &body,
+                    remind: 1,
+                    created_by: by,
+                    created_name: name,
+                    created: *at,
+                    changed_by: None,
+                    changed_name: None,
+                    changed: None,
+                    paused: 0,
+                };
+                med_reminders::insert(w, p, &new)
+            })?;
+        }
+        let before = stored(&d, p)?;
+        let mut got = Vec::new();
+        for x in items(entries)? {
+            got.push((x.clone(), from_export(&d, &call, x)?));
+        }
+        let photo = |_: &str| None;
+        let counts = d.store().write(
+            |_| Ok::<_, crate::ActionError>(()),
+            |w| {
+                let mut files = Written::of(w);
+                let mut back = Back::new(&d, p, &call, &photo, &mut files, None, None);
+                let left_out = load_back(&mut back, w, &got)?;
+                assert!(left_out.is_empty());
+                Ok::<_, crate::ActionError>(back.counts.object())
+            },
+        )?;
+        for (key, n) in &counts.value {
+            let recorded = object(counted)?.get(key.as_str()).cloned();
+            assert_eq!(*n, recorded.unwrap_or(int(0)), "{case}: {}", key.as_str());
+        }
+        let after = stored(&d, p)?;
+        assert!(
+            after.starts_with(&before),
+            "{case}: what was here is as it was"
+        );
+        let new: Vec<Value> = after.into_iter().skip(before.len()).collect();
+        let made = items(made)?
+            .iter()
+            .map(as_stored)
+            .collect::<Made<Vec<_>>>()?;
+        assert_eq!(
+            written(&Value::Array(new)),
+            written(&Value::Array(made)),
+            "{case}"
+        );
+    }
+    Ok(())
 }
 
 #[test]
