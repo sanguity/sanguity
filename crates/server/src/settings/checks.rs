@@ -203,7 +203,7 @@ fn must_be(what: &str, lo: i64, hi: i64) -> String {
 }
 
 /// `f"{n:,}"` of a number that isn't below 0, as no bound is
-fn with_commas(n: i64) -> String {
+pub(crate) fn with_commas(n: i64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (at, digit) in digits.chars().enumerate() {
@@ -689,6 +689,31 @@ pub fn trusts_everyone(text: &str) -> bool {
         .into_iter()
         .flat_map(|v6| collapsed(held.iter(), v6))
         .any(|net| net.len <= WIDEST)
+}
+
+pub(crate) fn listed(items: &[String]) -> Value {
+    Value::Array(items.iter().cloned().map(Value::Str).collect())
+}
+
+/// What is taken of trusted proxies that the environment sets and the check refuses: the entries that pass, and with
+/// none this machine's own. `*` among others is left out
+pub(crate) fn proxies_kept(text: &str) -> Plain {
+    let parts: Vec<&str> = text
+        .split(',')
+        .map(strip)
+        .filter(|part| !part.is_empty())
+        .collect();
+    let mut kept: Vec<String> = Vec::new();
+    for part in &parts {
+        if *part == "*" && parts.len() > 1 || kept.len() == PROXIES_MOST {
+            continue;
+        }
+        kept.push((*part).to_owned());
+        if proxies(&listed(&kept)).is_err() {
+            kept.pop();
+        }
+    }
+    proxies(&listed(&kept)).unwrap_or(Plain::Text("127.0.0.1".into()))
 }
 
 // ---- the sharing address

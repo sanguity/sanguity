@@ -1,20 +1,36 @@
 //! The environment, read here alone. It is given, as it was when the program started, and never asked for again
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fmt;
+use std::fs::{File, OpenOptions};
+use std::io::{self, ErrorKind, Read as _};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use jiff::tz::TimeZone;
+use pycompat::number::{parse_float, round_to};
+use pycompat::repr::repr;
+use pycompat::text::{first, strip};
 use pycompat::zone::Zone;
+use rustix::fs::OFlags;
 use zeroize::Zeroizing;
 
-use crate::settings::checks::Plain;
-use crate::settings::defs::{Def, Name};
+use crate::settings::checks::{self, Check, Plain, with_commas};
+use crate::settings::defs::{Def, Kind, Name, proxy_default, whole_number};
 
+/// What starts a line about the settings
+pub(crate) const TAG: &str = "[settings] ";
 /// The most a file that holds one managed value may be
 pub const MOST_MANAGED: u64 = 64 << 10;
 /// The most a file of a time zone's rules may be
 pub const MOST_ZONE: u64 = 128 << 10;
+/// Where the app listens when `PORT` doesn't say
+pub(crate) const APP_PORT: i64 = 8000;
+/// How many days of activity are kept unless the environment says, and the fewest and the most
+const ACTIVITY: (i64, i64, i64) = (365, 30, 3650);
+
 /// Text nobody is shown: its `Debug` is the type's name, and it is wiped when it is let go of
 #[derive(Clone, PartialEq, Eq)]
 pub struct Secret(Zeroizing<String>);
@@ -84,6 +100,14 @@ impl Managed {
             Managed::OidcClientSecret | Managed::NotifyToken | Managed::OutboundProxyPassword
         )
     }
+
+    /// Whether a file that can't be read or is empty must never count as unset: passwords alone would sign in again
+    fn closes(self) -> bool {
+        matches!(
+            self,
+            Managed::OidcOnly | Managed::OidcIssuer | Managed::OidcClientId
+        )
+    }
 }
 
 /// A managed value that can't be read now
@@ -111,9 +135,23 @@ impl fmt::Debug for Unread {
     }
 }
 
+/// What is remembered of the managed values' files
+#[derive(Default)]
+struct Seen {
+    /// The ones whose failure has been said
+    warned: BTreeSet<Managed>,
+    /// The text last read of those that must never count as unset
+    last: BTreeMap<Managed, Secret>,
+    /// Lines for the log
+    said: Vec<String>,
+}
+
 /// The environment the program was started with
 #[derive(Default)]
-pub struct Environment;
+pub struct Environment {
+    held: BTreeMap<String, OsString>,
+    seen: Mutex<Seen>,
+}
 
 /// The type's name only: it holds secrets
 impl fmt::Debug for Environment {
@@ -125,60 +163,182 @@ impl fmt::Debug for Environment {
 impl Environment {
     /// Of `std::env::vars_os()`, or of what a test gives
     pub fn of<N: Into<OsString>, T: Into<OsString>>(
-        _variables: impl IntoIterator<Item = (N, T)>,
+        variables: impl IntoIterator<Item = (N, T)>,
     ) -> Environment {
-        Environment
+        let held = variables
+            .into_iter()
+            .filter_map(|(name, text)| Some((name.into().into_string().ok()?, text.into())))
+            .collect();
+        Environment {
+            held,
+            seen: Mutex::default(),
+        }
     }
 
     /// A variable's text without the spaces around it; None where it isn't set or is blank
-    pub fn text(&self, _name: &str) -> Option<String> {
-        None
+    pub fn text(&self, name: &str) -> Option<String> {
+        let text = self.held.get(name)?.to_string_lossy();
+        let text = strip(&text);
+        (!text.is_empty()).then(|| text.to_owned())
     }
 
     /// The folder of the receiver's secrets, which its settings stand beside
     pub fn receiver(&self) -> PathBuf {
-        PathBuf::new()
+        let secrets = self.held.get("SANGUITY_WATCH_KEYS").map(Path::new);
+        let secrets = secrets.unwrap_or(Path::new("/srv/watch-keys/receiver-secrets.json"));
+        secrets.parent().unwrap_or(Path::new("")).to_owned()
     }
 
     /// The port the app itself listens on
     pub fn port(&self) -> i64 {
-        0
+        self.text("PORT")
+            .and_then(|text| whole_number(&text))
+            .map_or(APP_PORT, |port| port as i64)
     }
 
     /// A setting's default here
-    pub fn default_of(&self, _name: Name) -> Plain {
-        Plain::text("")
+    pub fn default_of(&self, name: Name) -> Plain {
+        match name {
+            Name::ForwardedAllowIps => {
+                proxy_default(&self.text("SANGUITY_DEPLOYMENT").unwrap_or_default())
+            }
+            name => name.def().default.clone(),
+        }
     }
 
     /// How many days the activity log keeps its entries, and what is said where that isn't what the text says
     pub fn activity_days(&self) -> (i64, Option<String>) {
-        (0, None)
+        let (default, lo, hi) = ACTIVITY;
+        let Some(text) = self.text("ACTIVITY_DAYS") else {
+            return (default, None);
+        };
+        let given = whole_number(&text).map(|n| n as i64);
+        if let Some(days) = given.filter(|days| (lo..=hi).contains(days)) {
+            return (days, None);
+        }
+        let shown = first(&text, 40);
+        let (days, note) = match parse_float(&text).filter(|n| !n.is_nan()) {
+            Some(n) => {
+                let days = nearest(n, lo, hi);
+                let note = format!(
+                    "{days} is used: {shown} is past what it takes ({lo} to {hi}), and {days} is the nearest it does"
+                );
+                (days, note)
+            }
+            None => {
+                let shown = repr(shown);
+                let note = format!("not taken: {shown} isn't a value it takes, so it's {default}");
+                (default, note)
+            }
+        };
+        let line = format!(
+            "{TAG}ACTIVITY_DAYS in the environment couldn't be taken in as it's set: {note}."
+        );
+        (days, Some(line))
+    }
+
+    fn seen(&self) -> MutexGuard<'_, Seen> {
+        // nothing is left half done where a holder panicked
+        self.seen.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// What the log is to say of managed values since this was last asked
     pub fn said(&self) -> Vec<String> {
-        Vec::new()
+        std::mem::take(&mut self.seen().said)
     }
 
     /// The variable that manages it now: `NAME`, else `NAME_FILE`
-    pub fn managed_by(&self, _name: Managed) -> Option<String> {
-        None
+    pub fn managed_by(&self, name: Managed) -> Option<String> {
+        if self.text(name.as_str()).is_some() {
+            return Some(name.as_str().to_owned());
+        }
+        let found = self.managed(name);
+        (!matches!(found, Ok(None))).then(|| format!("{}_FILE", name.as_str()))
     }
 
     /// The value the environment manages, read anew each time, so that one that is changed in its file applies; None
     /// where it manages none
-    pub fn managed(&self, _name: Managed) -> Result<Option<Secret>, Unread> {
+    pub fn managed(&self, name: Managed) -> Result<Option<Secret>, Unread> {
+        let word = name.as_str();
+        if let Some(text) = self.text(word) {
+            return Ok(Some(Secret::new(text)));
+        }
+        let variable = format!("{word}_FILE");
+        let Some(path) = self.text(&variable) else {
+            return Ok(None);
+        };
+        let (why, kind) = match read_text(Path::new(&path), MOST_MANAGED) {
+            Ok(text) => {
+                // Python reads a line's end, however it is written, as one character
+                let text = Zeroizing::new(text.replace("\r\n", "\n").replace('\r', "\n"));
+                let text = strip(&text);
+                if !text.is_empty() || !name.closes() {
+                    let text = (!text.is_empty()).then(|| Secret::new(text.to_owned()));
+                    let mut seen = self.seen();
+                    seen.warned.remove(&name);
+                    if let Some(text) = text.as_ref().filter(|_| name.closes()) {
+                        seen.last.insert(name, text.clone());
+                    }
+                    return Ok(text);
+                }
+                ("is empty", String::new())
+            }
+            Err(kind) => ("can't be read", format!(" ({kind})")),
+        };
+        let mut seen = self.seen();
+        let meanwhile = match name {
+            Managed::OidcOnly => Some(Secret::new("1".to_owned())),
+            name => seen.last.get(&name).cloned(),
+        };
+        let words = format!(
+            "{variable} names {path}, which {why}{kind}: {}.",
+            meanwhile_says(name, meanwhile.is_some(), why)
+        );
+        if seen.warned.insert(name) {
+            seen.said.push(words.clone());
+        }
+        if name.closes() || name.is_secret() {
+            return Err(Unread {
+                meanwhile,
+                why,
+                words,
+            });
+        }
         Ok(None)
     }
 
     /// The server's own zone, which its clock is in: what `TZ` says, else the machine's, whose rules are at
     /// `localtime`
-    pub fn here(&self, _localtime: &Path) -> Here {
-        Here {
-            rules: TimeZone::UTC,
-            zone: None,
-            said: None,
+    pub fn here(&self, localtime: &Path) -> Here {
+        let set = self.held.get("TZ").map(|text| text.to_string_lossy());
+        let Some(typed) = set else {
+            // nothing was asked for: a machine with no zone of its own is in UTC
+            return of_file(localtime).unwrap_or_else(Here::utc);
+        };
+        let name = typed.strip_prefix(':').unwrap_or(&typed);
+        if name.is_empty() {
+            return Here::utc();
         }
+        let found = if name.starts_with('/') {
+            of_file(Path::new(name))
+        } else {
+            Zone::named(name).map(Here::named).or_else(|| {
+                let rule = (!typed.starts_with(':')).then(|| TimeZone::posix(name));
+                let rules = rule?.ok()?;
+                Some(Here {
+                    rules,
+                    zone: None,
+                    said: None,
+                })
+            })
+        };
+        found.unwrap_or_else(|| Here {
+            said: Some(format!(
+                "TZ is set to {} in the environment, which is no time zone this server knows: its clock is in UTC.",
+                repr(first(&typed, 64))
+            )),
+            ..Here::utc()
+        })
     }
 }
 
@@ -191,14 +351,185 @@ pub struct Here {
     pub said: Option<String>,
 }
 
+impl Here {
+    fn utc() -> Here {
+        Here::named(Zone::utc())
+    }
+
+    fn named(zone: Zone) -> Here {
+        // `Zone` keeps its rules to itself; the database gives the same ones by the name
+        let rules = match zone.name() {
+            "UTC" => TimeZone::UTC,
+            name => jiff::tz::db().get(name).unwrap_or(TimeZone::UTC),
+        };
+        Here {
+            rules,
+            zone: Some(zone),
+            said: None,
+        }
+    }
+}
+
+/// The zone whose rules are in a file, by its name where the file is one of the time zone database's
+fn of_file(path: &Path) -> Option<Here> {
+    let real = path.canonicalize().ok()?;
+    let named = real
+        .to_str()
+        .and_then(|path| path.rsplit_once("/zoneinfo/"))
+        .and_then(|(_, name)| Zone::named(name));
+    if let Some(zone) = named {
+        return Some(Here::named(zone));
+    }
+    let bytes = read_whole(&real, MOST_ZONE).ok()?;
+    Some(Here {
+        rules: TimeZone::tzif("", &bytes).ok()?,
+        zone: None,
+        said: None,
+    })
+}
+
+fn meanwhile_says(name: Managed, kept: bool, why: &str) -> &'static str {
+    let empty = why == "is empty";
+    match (name, kept) {
+        (Managed::OidcOnly, _) if empty => {
+            "Sign in with OIDC only stays on (passwords and passkeys on their own don't sign in) until it holds on or off"
+        }
+        (Managed::OidcOnly, _) => {
+            "Sign in with OIDC only stays on (passwords and passkeys on their own don't sign in) until it can be read"
+        }
+        (name, _) if name.is_secret() => "what needs it doesn't work until it can be read",
+        (name, _) if !name.closes() => "it's as if unset",
+        (_, true) if empty => "the value last read from it is kept until it holds a value",
+        (_, true) => "the value last read from it is kept until it can be read",
+        (_, false) if empty => {
+            "signing in with the provider is off until it holds a value, and with Sign in with OIDC only on, passwords \
+             and passkeys on their own still don't sign in"
+        }
+        (_, false) => {
+            "signing in with the provider is off until it can be read, and with Sign in with OIDC only on, passwords \
+             and passkeys on their own still don't sign in"
+        }
+    }
+}
+
+// ---- files
+
+/// What Python calls an error of a file
+pub(crate) fn python_name(kind: ErrorKind) -> &'static str {
+    match kind {
+        ErrorKind::NotFound => "FileNotFoundError",
+        ErrorKind::PermissionDenied => "PermissionError",
+        ErrorKind::AlreadyExists => "FileExistsError",
+        ErrorKind::NotADirectory => "NotADirectoryError",
+        ErrorKind::IsADirectory => "IsADirectoryError",
+        ErrorKind::InvalidData => "UnicodeDecodeError",
+        _ => "OSError",
+    }
+}
+
+/// The bytes of an ordinary file of at most `most` bytes. It is opened without waiting: a pipe is no such file
+pub(crate) fn read_whole(path: &Path, most: u64) -> Result<Vec<u8>, ReadError> {
+    let flags = (OFlags::NONBLOCK | OFlags::NOCTTY).bits();
+    let file: File = OpenOptions::new()
+        .read(true)
+        .custom_flags(flags.cast_signed())
+        .open(path)?;
+    let about = file.metadata()?;
+    if about.is_dir() {
+        return Err(io::Error::from(ErrorKind::IsADirectory).into());
+    }
+    if !about.is_file() {
+        return Err(ReadError::NoFile);
+    }
+    let mut bytes = Vec::new();
+    file.take(most + 1).read_to_end(&mut bytes)?;
+    if u64::try_from(bytes.len()).is_ok_and(|length| length > most) {
+        return Err(ReadError::TooLarge);
+    }
+    Ok(bytes)
+}
+
+/// Why a file was not read
+pub(crate) enum ReadError {
+    Io(ErrorKind),
+    TooLarge,
+    NoFile,
+}
+
+impl From<io::Error> for ReadError {
+    fn from(error: io::Error) -> ReadError {
+        ReadError::Io(error.kind())
+    }
+}
+
+impl fmt::Display for ReadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            ReadError::Io(kind) => python_name(*kind),
+            ReadError::TooLarge => "it's too large",
+            ReadError::NoFile => "it isn't a file",
+        })
+    }
+}
+
+fn read_text(path: &Path, most: u64) -> Result<String, ReadError> {
+    let bytes = Zeroizing::new(read_whole(path, most)?);
+    let text = std::str::from_utf8(&bytes).map_err(|_| ReadError::Io(ErrorKind::InvalidData))?;
+    Ok(text.to_owned())
+}
+
+// ---- what the environment sets
+
+/// Half to even, within the bounds
+fn nearest(n: f64, lo: i64, hi: i64) -> i64 {
+    (round_to(n, 0) as i64).clamp(lo, hi)
+}
+
 /// What a setting takes of a variable's text, never weaker than the text: the value, and what is said where it isn't
 /// as it was given. A number past its bounds is the nearest bound, but for a port; the trusted proxies keep the entries
 /// that pass
 pub fn salvage(
-    _def: &Def,
-    _typed: &str,
-    _default: &Plain,
-    _data: &Path,
+    def: &Def,
+    typed: &str,
+    default: &Plain,
+    data: &Path,
 ) -> (Option<Plain>, Option<String>) {
-    (None, None)
+    let typed = strip(typed);
+    if let Some(value) = def.taken_from(typed, data) {
+        return (Some(value), None);
+    }
+    // what stands before an @ can be a password
+    let shown = |most| (!typed.contains('@')).then(|| first(typed, most));
+    if let (Kind::Number, Check::Whole { lo, hi, .. }) = (def.kind, &def.check)
+        && let Some(n) = parse_float(typed).filter(|n| !n.is_nan())
+    {
+        let value = nearest(n, *lo, *hi);
+        let bounds = format!("{} to {}", with_commas(*lo), with_commas(*hi));
+        let note = format!(
+            "{value} is used: {} is past what it takes ({bounds}), and {value} is the nearest it does",
+            first(typed, 40)
+        );
+        return (Some(Plain::Number(value)), Some(note));
+    }
+    if def.name == Name::ForwardedAllowIps {
+        let value = checks::proxies_kept(typed);
+        let of = shown(60).map_or_else(|| "it".to_owned(), repr);
+        let note =
+            format!("{value} is used: what it didn't take of {of} is left out, never widened");
+        return (Some(value), Some(note));
+    }
+    let what = shown(40).map_or_else(|| "what's given".to_owned(), repr);
+    let note = format!(
+        "not taken: {what} isn't a value it takes, so it's {}",
+        or_empty(default)
+    );
+    (None, Some(note))
+}
+
+pub(crate) fn or_empty(value: &Plain) -> String {
+    if value.is_empty() {
+        "empty (its default)".to_owned()
+    } else {
+        value.to_string()
+    }
 }

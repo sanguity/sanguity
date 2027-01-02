@@ -1,6 +1,9 @@
 //! Every setting there is, in the page's order
 
+use std::path::Path;
+
 use pycompat::json::{Int, Object, Value};
+use pycompat::number::parse_float;
 use pycompat::text::strip;
 
 use crate::settings::checks::{self, Check, Choices, Plain};
@@ -727,4 +730,33 @@ impl Def {
         }
         told
     }
+
+    /// The value a variable's text stands for; None where it is none the setting takes
+    pub(crate) fn taken_from(&self, text: &str, data: &Path) -> Option<Plain> {
+        let value = match self.read {
+            Read::Whole => Value::Float(whole_number(text)?),
+            Read::Days => Value::Float(parse_float(text).filter(|n| (0.0..1e6).contains(n))?),
+            // 0.4.2 reads these by the check itself
+            Read::Given => {
+                let value = Value::Str(text.to_owned());
+                self.check.check(&value, data).ok()?.to_json()
+            }
+        };
+        self.check.check(&value, data).ok()
+    }
+}
+
+/// `int(text)`, as the nearest float: exact for any number a setting or a port can be
+pub(crate) fn whole_number(text: &str) -> Option<f64> {
+    let text = strip(text);
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    // Python reads no whole number of more digits
+    let is_whole = digits.chars().filter(|c| *c != '_').count() <= 4300
+        && digits
+            .split('_')
+            .all(|part| !part.is_empty() && part.chars().all(pycompat::text::is_word));
+    // of word characters alone, what a float is written with besides digits is an exponent, "inf" and "nan"
+    (is_whole && !digits.contains(|c: char| c.is_ascii_alphabetic()))
+        .then(|| parse_float(text))
+        .flatten()
 }
