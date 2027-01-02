@@ -19,8 +19,17 @@ pub enum M {
 
 impl M {
     /// The method of this name, as it is written on the wire
-    pub fn named(_name: &str) -> M {
-        M::Other
+    pub fn named(name: &str) -> M {
+        match name {
+            "GET" => M::Get,
+            "HEAD" => M::Head,
+            "POST" => M::Post,
+            "PUT" => M::Put,
+            "PATCH" => M::Patch,
+            "DELETE" => M::Delete,
+            "OPTIONS" => M::Options,
+            _ => M::Other,
+        }
     }
 }
 
@@ -41,14 +50,38 @@ pub struct Query(pub Vec<(String, String)>);
 impl Query {
     /// A query as it is written after `?`, read as the Python server reads it: a name without `=` has an empty value,
     /// `+` is a space, and a byte that is no UTF-8 becomes the replacement character
-    pub fn read(_written: &str) -> Query {
-        Query::default()
+    pub fn read(written: &str) -> Query {
+        let part = |text: &str| unquote(&text.replace('+', " "));
+        Query(
+            written
+                .split('&')
+                .filter(|pair| !pair.is_empty())
+                .map(|pair| {
+                    let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+                    (part(name), part(value))
+                })
+                .collect(),
+        )
     }
 }
 
 /// `%XX` undone, as Python's `unquote` undoes it: what is no such pair stays as it is
-pub fn unquote(_written: &str) -> String {
-    String::new()
+pub fn unquote(written: &str) -> String {
+    let hex = |byte: Option<&u8>| char::from(*byte?).to_digit(16);
+    let mut bytes = written.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    while let Some((&first, rest)) = bytes.split_first() {
+        bytes = rest;
+        let mut byte = first;
+        if first == b'%'
+            && let (Some(high), Some(low)) = (hex(rest.first()), hex(rest.get(1)))
+        {
+            byte = u8::try_from(high * 16 + low).unwrap_or(first);
+            bytes = rest.get(2..).unwrap_or_default();
+        }
+        out.push(byte);
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// A request, without its body

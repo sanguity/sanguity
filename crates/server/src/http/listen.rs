@@ -6,13 +6,21 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rustls::ServerConfig;
+use tokio::net::{TcpListener, TcpSocket};
+use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{Semaphore, watch};
-use tokio::task::JoinHandle;
+use tokio::task::{JoinHandle, JoinSet};
+use tokio::time::Instant;
 
-use crate::http::conn::BodyReader;
+use crate::http::conn::{self, BodyReader, Door};
 use crate::http::forwarded::Trusted;
 use crate::http::reply::Reply;
 use crate::http::req::{Listener, Req};
+
+/// The connections that wait to be accepted
+const BACKLOG: u32 = 2048;
+/// Between two tellings of one kind of trouble
+const TOLD_EVERY: Duration = Duration::from_secs(60);
 
 /// The addresses listened on: none is not opened
 #[derive(Default)]
@@ -170,17 +178,160 @@ pub trait Answer: Send + Sync {
 
 /// True once the program is told to end: SIGTERM, or SIGINT. Called inside the runtime
 pub fn signalled() -> io::Result<watch::Receiver<bool>> {
-    Ok(watch::channel(false).1)
+    let mut term = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let (told, stop) = watch::channel(false);
+    tokio::spawn(async move {
+        tokio::select! {
+            _ = term.recv() => {} // weakened: the signal, no failure
+            _ = interrupt.recv() => {} // weakened: the signal, no failure
+        }
+        // no one left to tell is nothing to do
+        if told.send(true).is_err() {}
+    });
+    Ok(stop)
+}
+
+fn named(which: Listener) -> &'static str {
+    match which {
+        Listener::Main => "main",
+        Listener::Https => "HTTPS",
+        Listener::Sharing => "sharing",
+        Listener::Receiver => "phone receiver",
+    }
+}
+
+/// When each kind of a listener's troubles was last told
+struct Teller {
+    told: Option<Told>,
+    accept: Option<Instant>,
+    full: Option<Instant>,
+}
+
+impl Teller {
+    fn tell(&mut self, trouble: Trouble) {
+        let Some(told) = &self.told else {
+            return;
+        };
+        let last = match trouble {
+            Trouble::Accept(..) => &mut self.accept,
+            Trouble::Full(_) => &mut self.full,
+        };
+        let now = Instant::now();
+        if last.is_none_or(|last| now - last >= TOLD_EVERY) {
+            *last = Some(now);
+            told(trouble);
+        }
+    }
+}
+
+fn bound(at: SocketAddr) -> io::Result<TcpListener> {
+    let socket = match at {
+        SocketAddr::V4(_) => TcpSocket::new_v4()?,
+        SocketAddr::V6(_) => TcpSocket::new_v6()?,
+    };
+    socket.set_reuseaddr(true)?;
+    socket.bind(at)?;
+    socket.listen(BACKLOG)
 }
 
 /// Opens every address of `places`, or none, and answers on them until `stop` says true or its sender is gone. Called
 /// inside the runtime
 pub fn listen(
-    _places: Places,
-    _answer: Arc<dyn Answer>,
-    _limits: Limits,
-    _pool: &Pool,
-    _stop: watch::Receiver<bool>,
+    places: Places,
+    answer: Arc<dyn Answer>,
+    limits: Limits,
+    pool: &Pool,
+    stop: watch::Receiver<bool>,
 ) -> Result<Running, io::Error> {
-    Ok(Running { open: Vec::new() })
+    let front = Arc::new(places.front);
+    let sharing = places.sharing;
+    let wanted = [
+        (Listener::Main, places.main.map(|at| (at, None))),
+        (
+            Listener::Https,
+            places.https.map(|(at, tls)| (at, Some(tls))),
+        ),
+        (Listener::Sharing, sharing),
+        (Listener::Receiver, places.receiver.map(|at| (at, None))),
+    ];
+    let mut sockets = Vec::new();
+    for (which, place) in wanted {
+        if let Some((at, tls)) = place {
+            let opened = bound(at).and_then(|socket| Ok((socket.local_addr()?, socket)));
+            let (bound_at, socket) = opened.map_err(|error| {
+                let said = format!("The {} listener can't open {at}: {error}", named(which));
+                io::Error::new(error.kind(), said)
+            })?;
+            sockets.push((which, bound_at, socket, tls));
+        }
+    }
+    let open = sockets
+        .into_iter()
+        .map(|(which, at, socket, tls)| {
+            let door = Arc::new(Door::new(
+                which,
+                tls,
+                front.clone(),
+                answer.clone(),
+                limits.clone(),
+                pool,
+            ));
+            let teller = Teller {
+                told: places.told.clone(),
+                accept: None,
+                full: None,
+            };
+            let accepting = accept(socket, which, door, teller, stop.clone());
+            (which, at, tokio::spawn(accepting))
+        })
+        .collect();
+    Ok(Running { open })
+}
+
+async fn accept(
+    socket: TcpListener,
+    which: Listener,
+    door: Arc<Door>,
+    mut teller: Teller,
+    mut stop: watch::Receiver<bool>,
+) {
+    let limits = door.limits().clone();
+    let room = Arc::new(Semaphore::new(limits.connections));
+    let mut connections = JoinSet::new();
+    let ending = stop.clone();
+    loop {
+        let accepted = tokio::select! {
+            _ = stop.wait_for(|told| *told) => break, // weakened: the stop, no failure
+            accepted = socket.accept() => accepted,
+        };
+        while connections.try_join_next().is_some() {}
+        let (stream, peer) = match accepted {
+            Ok(accepted) => accepted,
+            Err(error) => {
+                // no descriptor left, or the client gone already: try again shortly
+                teller.tell(Trouble::Accept(which, error.kind()));
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                continue;
+            }
+        };
+        let Ok(place) = room.clone().try_acquire_owned() else {
+            teller.tell(Trouble::Full(which));
+            continue;
+        };
+        // an answer sent in pieces waits for no acknowledgement
+        match stream.set_nodelay(true) {
+            Ok(()) | Err(_) => {} // weakened: one that can't be set is a client gone already
+        }
+        let (door, ending) = (door.clone(), ending.clone());
+        connections.spawn(async move {
+            conn::serve(stream, peer.ip(), door, ending).await;
+            drop(place);
+        });
+    }
+    drop(socket);
+    let ended = async { while connections.join_next().await.is_some() {} };
+    if tokio::time::timeout(limits.stop, ended).await.is_err() {
+        connections.shutdown().await;
+    }
 }
