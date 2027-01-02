@@ -11,8 +11,9 @@ mod held;
 mod listed;
 mod merge;
 mod put;
-mod results;
+pub(crate) mod results;
 mod undo;
+mod unread;
 
 use pycompat::json::{Int, Object, Value, truthy};
 use records::Edition;
@@ -22,7 +23,7 @@ use records::snapshot::unread::Unread;
 use store::activity::Action;
 use store::rows::ProfileId;
 use store::rows::people::Role;
-use store::rows::records::{edits_of_action, events};
+use store::rows::records::{edits, edits_of_action, events};
 use store::sealed::{Kept, Sealed};
 use store::tx::{Read, Write};
 
@@ -36,6 +37,7 @@ pub use self::merge::merge;
 pub(crate) use self::put::correct;
 pub use self::results::{ResultDay, move_result};
 pub use self::undo::undo;
+pub(crate) use self::unread::made_with;
 use crate::call::Call;
 use crate::desk::{Desk, Opened};
 use crate::done::{ActionError, Done, Kind, Said, later};
@@ -88,18 +90,32 @@ fn server_only(d: &Desk) -> Result<(), ActionError> {
     }
 }
 
-/// On a phone a change of a medication's record moves, stops and starts what is set on it, and so may that of one
-/// merged with another: that is the phone's own to do, and isn't done here
+/// On a phone a change of a medication's record moves, stops and starts what is set on it, and so may that of any record
+/// while a medication's is merged with another: that is the phone's own to do, and isn't done here
 fn not_a_phone_s_med(
     d: &Desk,
     w: &Write<'_>,
     p: ProfileId,
     of_a_med: bool,
 ) -> Result<(), ActionError> {
-    if d.edition == Edition::Phone && (of_a_med || !edits_of_action(w, p, "merge")?.is_empty()) {
+    if d.edition == Edition::Phone && (of_a_med || a_med_is_merged(w, p)?) {
         return later();
     }
     Ok(())
+}
+
+/// Whether a merge is of a medication's record, or can't be told to be of none
+fn a_med_is_merged(w: &Write<'_>, p: ProfileId) -> Result<bool, ActionError> {
+    for id in edits_of_action(w, p, "merge")? {
+        let Some(row) = readable(edits::get(w, p, id))? else {
+            continue;
+        };
+        let value = if_read(value_of(w, row.value.as_ref()))?;
+        if value.is_none_or(|value| of_a_med(&row.action, &value) != Some(false)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn log(
@@ -120,6 +136,20 @@ fn was_a_med(value: &Object) -> Option<bool> {
     match was.get("k")? {
         Value::Str(k) => Some(is_med(k)),
         _ => None,
+    }
+}
+
+/// Whether either record of a merge, or the one record of any other correction, was a medication's, as
+/// [`was_a_med`] has it
+fn of_a_med(action: &str, value: &Object) -> Option<bool> {
+    let first = was_a_med(value);
+    if action != "merge" || first == Some(true) {
+        return first;
+    }
+    let other = Object::from([("was", value.get("other").cloned().unwrap_or(Value::Null))]);
+    match was_a_med(&other) {
+        Some(false) => first,
+        other => other,
     }
 }
 
@@ -201,15 +231,18 @@ fn stored(
     id: i64,
 ) -> Result<(Event, Option<Sealed<Kept>>), ActionError> {
     let row = readable(events::get(r, p, id))?.ok_or_else(|| wrong(NO_EVENT))?;
+    Ok((read_event(r, &row.body)?, row.detail))
+}
+
+fn read_event(r: &Read<'_>, body: &Sealed<Kept>) -> Result<Event, ActionError> {
     // without the names the app keeps in a record as it puts them together
     let ours = |key: &str| key.starts_with('_') || matches!(key, "keyDoc" | "folded");
-    let Ok(Kept(Value::Object(body))) = r.open(&row.body) else {
+    let Ok(Kept(Value::Object(body))) = r.open(body) else {
         return Err(ActionError::Unreadable);
     };
     let body = body.into_iter().filter(|(key, _)| !ours(key.as_str()));
     let body = body.map(|(key, value)| (key.as_str().to_owned(), value));
-    let event = Event::read(body.collect(), &mut Unread::default());
-    Ok((event, row.detail))
+    Ok(Event::read(body.collect(), &mut Unread::default()))
 }
 
 /// A record as it came in, where its details aren't asked for
@@ -246,6 +279,14 @@ pub(crate) fn value_of(w: &Read<'_>, value: Option<&Sealed<Kept>>) -> Result<Obj
         Ok(Kept(Value::Object(value))) => Ok(value),
         Ok(Kept(value)) if !truthy(&value) => Ok(Object::new()),
         _ => Err(ActionError::Unreadable),
+    }
+}
+
+/// What was read, None for what can't be
+fn if_read<T>(read: Result<T, ActionError>) -> Result<Option<T>, ActionError> {
+    match read {
+        Err(ActionError::Unreadable) => Ok(None),
+        read => read.map(Some),
     }
 }
 

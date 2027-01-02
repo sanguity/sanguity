@@ -22,7 +22,7 @@ use crate::docs::held;
 use crate::docs::links::{self, Filed};
 use crate::docs::list::{self as docs_list, typed_alone};
 use crate::error::{Limit, LogicError, Table};
-use crate::fixes::apply;
+use crate::fixes::apply::{self, OF_MEDS};
 use crate::kept::Made;
 use crate::labs::same::drawer::Drawer;
 use crate::labs::same::{self, Held};
@@ -150,8 +150,8 @@ impl Assembled {
         &self.parts.passed
     }
 
-    /// Whether an event or a correction of the profile couldn't be read as these were put together: what they say of a
-    /// medication may then be less than what is saved
+    /// Whether an event of the profile, or a correction that may be of a medication, couldn't be read as these were put
+    /// together: what they say of a medication may then be less than what is saved
     pub fn not_all_read(&self) -> bool {
         self.parts.not_all_read
     }
@@ -178,7 +178,6 @@ pub fn assemble(
     }
     let mut parts = Parts {
         typed: typed_alone(rows, &bodies.events),
-        not_all_read: not_all_read(rows),
         ..Parts::default()
     };
     let Bodies {
@@ -274,6 +273,7 @@ pub fn assemble(
         }
         records.events.push(event);
     }
+    parts.not_all_read = not_all_read(rows, &records.events);
     records.details = details.into_iter().collect();
     // as each import listed them
     costs.sort_by_key(|(place, _)| *place);
@@ -394,14 +394,41 @@ pub fn assemble(
     Ok(Some(done(records, doses, parts)))
 }
 
-fn not_all_read(rows: &Rows) -> bool {
+/// `events`: as they came in
+fn not_all_read(rows: &Rows, events: &[Event]) -> bool {
     let unread = |column| rows.unread.of("events", column) > 0;
-    // a result's day says nothing of a medication
-    let edits = rows.edits.iter().any(|row| {
+    unread("body") || unread("detail") || unread_of_a_med(rows, events)
+}
+
+/// Whether a correction that can't be read may be of a medication: by its kind, and by the records its keys find. One
+/// whose record isn't there may be
+fn unread_of_a_med(rows: &Rows, events: &[Event]) -> bool {
+    let unread = rows.edits.iter().filter(|row| {
         let value = row.value.as_ref();
-        &*row.action != "result_day" && value.is_some_and(|v| !matches!(v, Value::Object(_)))
+        OF_MEDS.contains(&&*row.action) && value.is_some_and(|v| !matches!(v, Value::Object(_)))
     });
-    unread("body") || unread("detail") || edits
+    // each key, and whether it found a record
+    let mut keys: HashMap<&str, bool> = HashMap::new();
+    for row in unread {
+        keys.insert(&row.target_key, false);
+        if &*row.action == "merge" {
+            keys.insert(row.other_key.as_deref().unwrap_or_default(), false);
+        }
+    }
+    if keys.is_empty() {
+        return false;
+    }
+    for event in events {
+        for key in keys_of(event) {
+            if let Some(found) = keys.get_mut(key.as_str()) {
+                if matches!(&*event.kind, "med" | "rx") {
+                    return true;
+                }
+                *found = true;
+            }
+        }
+    }
+    keys.into_values().any(|found| !found)
 }
 
 /// The parts said to be left out, and the records with what is kept beside them

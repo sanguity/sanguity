@@ -15,7 +15,7 @@ use store::sealed::Kept;
 use store::tx::Write;
 
 use super::day::refused;
-use super::{act, array, check_day, gone, int, log, of_labs, server_only, text, value_of};
+use super::{act, array, check_day, gone, if_read, int, log, of_labs, server_only, text, value_of};
 use crate::call::Call;
 use crate::desk::Desk;
 use crate::done::{ActionError, Done, Kind, Said};
@@ -148,13 +148,16 @@ fn moved_before(w: &Write<'_>, p: ProfileId, edit: i64) -> Result<Found, ActionE
     })
 }
 
-/// Whether a lab draw's date was fixed too, which would move a result that is back on its own day
+/// Whether a lab draw's date was fixed too, which would move a result that is back on its own day. It may have been by
+/// a correction that can't be read
 fn a_draw_is_dated(w: &Write<'_>, p: ProfileId) -> Result<bool, ActionError> {
     for id in edits_of_action(w, p, "date")? {
         let Some(row) = readable(edits::get(w, p, id))? else {
             continue;
         };
-        let value = value_of(w, row.value.as_ref())?;
+        let Some(value) = if_read(value_of(w, row.value.as_ref()))? else {
+            return Ok(true);
+        };
         if let Some(Value::Object(was)) = value.get("was")
             && matches!(was.get("k"), Some(Value::Str(k)) if of_labs(k))
         {
@@ -164,9 +167,28 @@ fn a_draw_is_dated(w: &Write<'_>, p: ProfileId) -> Result<bool, ActionError> {
     Ok(false)
 }
 
-/// Writes a result's correction in place of any other of it. None where the result is as it came in: no correction is
-/// left. One that can't be read is not written over
-fn put_day(
+/// What a result's correction holds: the day it is to show on, how far that is from its time as it came in, in days and
+/// minutes, what the result was, and the word it shares with those made at once with it
+pub(crate) fn day_value(
+    day: &str,
+    (days, mins): (i64, i64),
+    was: Object,
+    batch: Option<&str>,
+) -> Object {
+    let mut value = Object::from([("day", text(day)), ("days", int(days))]);
+    if mins != 0 {
+        value.insert("mins", int(mins));
+    }
+    value.insert("was", Value::Object(was));
+    if let Some(batch) = batch {
+        value.insert("batch", text(batch));
+    }
+    value
+}
+
+/// Writes a result's correction, a [`day_value`], in place of any other of it. None where the result is as it came in:
+/// no correction is left. One that can't be read is not written over. The records' revision is left to the caller
+pub(crate) fn put_day(
     d: &Desk,
     w: &Write<'_>,
     c: &Call<'_>,
@@ -240,11 +262,7 @@ pub fn move_result(
         if shifted(was, days, mins).ok_or(ActionError::Unreadable)? == found.now {
             return Err(wrong("That result is already on that date."));
         }
-        let mut value = Object::from([("day", text(&day)), ("days", int(days))]);
-        if mins != 0 {
-            value.insert("mins", int(mins));
-        }
-        value.insert("was", Value::Object(found.was));
+        let value = day_value(&day, (days, mins), found.was, None);
         let id = put_day(d, w, c, p, &found.key, value)?;
         w.bump(p)?;
         let mut detail = Object::from([("action", text("result_day"))]);

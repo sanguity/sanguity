@@ -11,11 +11,9 @@ use pycompat::json::{Int, Object, Value, py_str, truthy};
 use pycompat::text::{decimal, join_words, strip};
 use records::assemble::Mode;
 use records::base::identity::key_of;
-use records::base::links::document_of;
 use records::docs::{links as doc_links, list as doc_list};
 use records::import::clinical::last_listed;
 use records::meds::list::{self as meds, Med, Span, current, in_order, lead};
-use records::snapshot::rows::DocumentRow;
 use store::activity::Action;
 use store::error::StoreError;
 use store::rows::entries::{doc_links as link_rows, med_entries};
@@ -31,7 +29,7 @@ use super::follow::{self, Left, Moved};
 use crate::call::{By, Call};
 use crate::desk::{Desk, Opened};
 use crate::done::{ActionError, Done, Kind, Said, later};
-use crate::fixes::{Came, came, correct, moved_of, similar, value_of, with_hidden};
+use crate::fixes::{Came, came, correct, made_with, moved_of, similar, value_of, with_hidden};
 use crate::gate::{self, CHANGED, Need};
 
 /// An entry's fields, in the order they are kept in, each with the most characters it takes; a day is checked as one
@@ -485,7 +483,7 @@ fn ready<T>(
 
 // ------------------------------------------------------------ what couldn't be read
 
-/// [`Assembled::not_all_read`], of records that may be none
+/// [`records::assemble::Assembled::not_all_read`], of records that may be none
 fn left_out(now: Option<&Opened>) -> bool {
     now.is_some_and(|now| now.records.not_all_read())
 }
@@ -1343,123 +1341,7 @@ pub fn rename(
     })
 }
 
-/// Why a merge would leave a file out of sight
-pub(crate) enum Unshown {
-    /// The record merged into holds another, or can show none
-    Lost,
-    /// Each holds one, and whether they are copies of one file isn't known yet
-    Uncompared,
-}
-
-/// Whether a record with details `a` that one with details `b` is merged into would no longer show the file that one
-/// holds: it has another of its own, or details of another type, which show none. A document is the one its address
-/// names, whether or not a record that holds it is listed
-pub(crate) fn loses_file(
-    now: Option<&Opened>,
-    a: Option<&Value>,
-    b: Option<&Value>,
-) -> Option<Unshown> {
-    let at = |of: Option<&Value>, key: &str| match of {
-        Some(Value::Object(of)) => of.get(key).filter(|value| truthy(value)).cloned(),
-        _ => None,
-    };
-    let file = || Some(text("file"));
-    let theirs = at(b, "url");
-    if at(b, "type") != file() || theirs.is_none() {
-        return None;
-    }
-    if at(a, "type").is_some_and(|kind| Some(kind) != file()) {
-        return Some(Unshown::Lost);
-    }
-    let mine = at(a, "url");
-    if mine.is_none() || mine == theirs {
-        return None;
-    }
-    let document = |url: Option<Value>| {
-        let url = py_str(&url?);
-        let named = document_of(&url)?;
-        now?.rows.documents.iter().find(|row| *row.id == *named)
-    };
-    let (Some(mine), Some(theirs)) = (document(mine), document(theirs)) else {
-        return Some(Unshown::Lost);
-    };
-    // two copies of one file are as one
-    let sha = |row: &DocumentRow| row.sha.clone().filter(|sha| !sha.is_empty());
-    match (sha(mine), sha(theirs)) {
-        (Some(mine), Some(theirs)) if mine == theirs => None,
-        (Some(_), Some(_)) => Some(Unshown::Lost),
-        _ => Some(Unshown::Uncompared),
-    }
-}
-
-/// Folds record `other` into a medication's record `event`, so that the two are one. What hangs on either stays by the
-/// key it has. Its undo is [`separate`]. A phone has no such correction
-pub fn merge(
-    d: &Desk,
-    c: &Call<'_>,
-    p: ProfileId,
-    event: i64,
-    other: Option<i64>,
-) -> Result<Done<Corrected>, ActionError> {
-    ready(d, c, p, true, || Ok(()))?;
-    if d.edition == records::Edition::Phone {
-        return Err(refused(Kind::Gone, "Not found."));
-    }
-    gate::act(d, c, Need::Role(p, Role::Editor), |w| {
-        let first = med_record(w, p, event)?;
-        let Some(other) = other.filter(|&other| other != event) else {
-            return Err(wrong("Choose another event to merge with this one."));
-        };
-        let second = came(w, p, other)?;
-        if matches!(&*second.event.kind, "lab" | "labitem") {
-            return Err(wrong(
-                "A lab draw can be merged only with another lab draw, and a lab result only with another lab result.",
-            ));
-        }
-        {
-            // as shown: with the file of one merged in before
-            let now = d.within(w, c, p, Mode::Shown)?;
-            let details = now.as_ref().map(|now| &now.records.records().details);
-            let shown = |id: i64, one: &'_ Came| {
-                let shown = details.and_then(|details| details.get(&id.to_string()));
-                shown
-                    .filter(|value| truthy(value))
-                    .cloned()
-                    .or(one.detail.clone())
-            };
-            let (a, b) = (shown(event, &first), shown(other, &second));
-            if let Some(unshown) = loses_file(now.as_ref(), a.as_ref(), b.as_ref()) {
-                let holds =
-                    matches!(&a, Some(Value::Object(a)) if a.get("type") == Some(&text("file")));
-                let why = match (unshown, holds) {
-                    (Unshown::Uncompared, _) => "These records' documents couldn't be compared",
-                    (Unshown::Lost, true) => {
-                        "Each of these records holds a document, and a record can hold only one"
-                    }
-                    (Unshown::Lost, false) => {
-                        "The other record holds a document, and this one can't show it"
-                    }
-                };
-                return Err(wrong(format!(
-                    "{why}, so they weren't merged. To keep them together, open the document and use Link a record."
-                )));
-            }
-        }
-        let keys = (key_of(&first.event), key_of(&second.event));
-        if keys.0 == keys.1 {
-            return Err(wrong(
-                "These two events can't be told apart, so they can't be merged.",
-            ));
-        }
-        let value = Object::from([("was", first.was()), ("other", second.was())]);
-        let id = correct(d, w, c, p, "merge", (&keys.0, Some(&keys.1)), value)?;
-        let detail = Object::from([("action", text("merge")), ("title", first.at("title"))]);
-        gate::log(d, w, c, Some(p), Action::Edit, &Value::Object(detail))?;
-        Ok(Corrected { id, ids: None })
-    })
-}
-
-/// Undoes a [`rename`] or a [`merge`] of a medication's records, with those made at once with it, so that they are apart
+/// Undoes a [`rename`] or a merge ([`crate::fixes::merge`]) of a medication's records, with those made at once with it, so that they are apart
 /// again. What a rename moved goes back where it was, unless it has been moved since, and what hangs on a medication that
 /// is gone with it follows its records. Gives how many corrections went.
 ///
@@ -1501,17 +1383,10 @@ pub fn separate(
         let mut moved = moved_of(&value)?.cloned().unwrap_or_default();
         let mut gone = vec![edit];
         if let Some(batch) = value.get("batch").filter(|batch| truthy(batch)) {
-            for other in edits::of_profile(w, p)? {
-                let other = readable(other)?;
-                if other.id == edit {
-                    continue;
-                }
-                let theirs = value_of(w, other.value.as_ref())?;
-                if theirs.get("batch") == Some(batch) {
-                    gone.push(other.id);
-                    if let Some(more) = moved_of(&theirs)? {
-                        moved = follow::merged(&moved, more, w.of_a_phone())?;
-                    }
+            for (other, theirs) in made_with(w, p, &row, batch)? {
+                gone.push(other.id);
+                if let Some(more) = moved_of(&theirs)? {
+                    moved = follow::merged(&moved, more, w.of_a_phone())?;
                 }
             }
         }

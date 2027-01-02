@@ -3,9 +3,8 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
-use pycompat::date::DateTime;
 use pycompat::json::{Object, Value, py_str, truthy};
-use pycompat::text::{decimal, first};
+use pycompat::text::first;
 use records::Edition;
 use records::base::identity::key_of;
 use records::fixes::apply::MOVABLE;
@@ -18,6 +17,7 @@ use store::rows::records::{edits, newest_edit};
 use store::sealed::Kept;
 use store::tx::Write;
 
+use super::change::is_time;
 use super::put::held;
 use super::{TITLE_MOST, array, int, text, value_of, was_a_med, was_of};
 use crate::call::Call;
@@ -77,22 +77,6 @@ fn movable(value: Option<&Value>) -> bool {
     matches!(value, Some(Value::Str(k)) if MOVABLE.contains(&k.as_str()))
 }
 
-/// Whether a text is a day, or one with a time to the minute or the second
-fn is_time(value: Option<&Value>) -> bool {
-    let Some(Value::Str(t)) = value else {
-        return false;
-    };
-    let fits = |(at, c): (usize, char)| match at {
-        4 | 7 => c == '-',
-        10 => c == 'T',
-        13 | 16 => c == ':',
-        _ => decimal(c).is_some(),
-    };
-    matches!(t.chars().take(20).count(), 10 | 16 | 19)
-        && t.chars().enumerate().all(fits)
-        && DateTime::parse(t).is_some()
-}
-
 /// The events of an export by their keys, the first of each
 type Keyed = HashMap<String, Rc<Object>>;
 
@@ -124,7 +108,9 @@ fn one(x: &Value, events: &Keyed) -> Result<One, String> {
         "rename" => {
             worded(value.get("title"), TITLE_MOST, "title", false)?;
         }
-        "date" if !is_time(value.get("t")) => return no("its date isn't one"),
+        "date" if !matches!(value.get("t"), Some(Value::Str(t)) if is_time(t)) => {
+            return no("its date isn't one");
+        }
         "result_day" => {
             let (days, mins) = result_shift(&value).map_err(|why| why.0.to_owned())?;
             let was = value.get("was").and_then(object);

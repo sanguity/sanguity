@@ -11,7 +11,7 @@ use pycompat::text::{join_words, lower, strip};
 use records::assemble::Mode;
 use records::base::kinds::{self, Part};
 use records::base::names::{FORMAT, SERVED, SRC_FMT};
-use records::fixes::apply::{COPIED_MOST, WORK_MOST};
+use records::fixes::apply::{COPIED_MOST, WORK_MOST, in_glances};
 use records::import::data::{Data, Node};
 use records::labs::map::{WORKED_OUT, series_body};
 use records::labs::names::LabNames;
@@ -730,7 +730,7 @@ fn near(sizes: &Sizes, made: &Counts, most_built: usize) -> bool {
     let looks = looks.saturating_add(sizes.bytes / 64);
     let row = sizes.bytes / rows.saturating_add(1);
     let copied = sizes.corrections.saturating_mul(256).saturating_mul(row);
-    looks >= WORK_MOST / 2 || copied >= COPIED_MOST / 2
+    in_glances(looks) >= WORK_MOST / 2 || copied >= COPIED_MOST / 2
 }
 
 /// Whether the lengths alone say that the records are more than a load builds

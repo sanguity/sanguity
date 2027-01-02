@@ -7,6 +7,7 @@ use records::assemble::Mode;
 use records::base::identity::key_of;
 use records::base::links::document_of;
 use records::snapshot::ctx::{Attached, FileRef};
+use records::snapshot::rows::DocumentRow;
 use store::rows::ProfileId;
 use store::rows::people::Role;
 use store::rows::records::documents;
@@ -18,7 +19,7 @@ use super::{Came, act, came, correct, log, of_labs, server_only, text};
 use crate::call::Call;
 use crate::desk::{Desk, Opened};
 use crate::done::{ActionError, Done};
-use crate::meds::list::{Unshown, loses_file, readable, wrong};
+use crate::meds::list::{readable, wrong};
 
 /// The hash of each document's file that was worked out, by the document's number
 type Hashes = BTreeMap<String, String>;
@@ -27,6 +28,51 @@ type Hashes = BTreeMap<String, String>;
 /// other kinds
 fn mergeable(a: &str, b: &str) -> bool {
     a == b || !(of_labs(a) || of_labs(b))
+}
+
+/// Why a merge would leave a file out of sight
+enum Unshown {
+    /// The record merged into holds another, or can show none
+    Lost,
+    /// Each holds one, and whether they are copies of one file isn't known yet
+    Uncompared,
+}
+
+/// Whether a record with details `a` that one with details `b` is merged into would no longer show the file that one
+/// holds: it has another of its own, or details of another type, which show none. A document is the one its address
+/// names, whether or not a record that holds it is listed
+fn loses_file(now: Option<&Opened>, a: Option<&Value>, b: Option<&Value>) -> Option<Unshown> {
+    let at = |of: Option<&Value>, key: &str| match of {
+        Some(Value::Object(of)) => of.get(key).filter(|value| truthy(value)).cloned(),
+        _ => None,
+    };
+    let file = || Some(text("file"));
+    let theirs = at(b, "url");
+    if at(b, "type") != file() || theirs.is_none() {
+        return None;
+    }
+    if at(a, "type").is_some_and(|kind| Some(kind) != file()) {
+        return Some(Unshown::Lost);
+    }
+    let mine = at(a, "url");
+    if mine.is_none() || mine == theirs {
+        return None;
+    }
+    let document = |url: Option<Value>| {
+        let url = py_str(&url?);
+        let named = document_of(&url)?;
+        now?.rows.documents.iter().find(|row| *row.id == *named)
+    };
+    let (Some(mine), Some(theirs)) = (document(mine), document(theirs)) else {
+        return Some(Unshown::Lost);
+    };
+    // two copies of one file are as one
+    let sha = |row: &DocumentRow| row.sha.clone().filter(|sha| !sha.is_empty());
+    match (sha(mine), sha(theirs)) {
+        (Some(mine), Some(theirs)) if mine == theirs => None,
+        (Some(_), Some(_)) => Some(Unshown::Lost),
+        _ => Some(Unshown::Uncompared),
+    }
 }
 
 /// The details of an entry as they are shown, with the file of one merged in before; else as they came in

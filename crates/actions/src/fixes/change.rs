@@ -3,9 +3,10 @@
 use std::collections::BTreeSet;
 
 use pycompat::date::DateTime;
-use pycompat::json::{Object, Value, truthy};
+use pycompat::json::{Object, Value};
 use pycompat::text::{decimal, first, strip};
 use records::Edition;
+use records::assemble::Mode;
 use records::base::identity::key_of;
 use records::fixes::apply::MOVABLE;
 use records::keys::source::{Field, rule_key};
@@ -156,22 +157,27 @@ pub fn not_stay(
     })
 }
 
-/// A time as it is typed, a day alone or one with an hour and a minute, written out to the second
-fn typed_time(t: &str) -> Result<String, ActionError> {
+/// Whether a text is a day, or one with a time to the minute or the second
+pub(super) fn is_time(t: &str) -> bool {
     let fits = |(at, c): (usize, char)| match at {
         4 | 7 => c == '-',
         10 => c == 'T',
         13 | 16 => c == ':',
         _ => decimal(c).is_some(),
     };
-    let long = t.chars().take(20).count();
-    let shaped = matches!(long, 10 | 16 | 19) && t.chars().enumerate().all(fits);
-    if !shaped || DateTime::parse(t).is_none() {
+    matches!(t.chars().take(20).count(), 10 | 16 | 19)
+        && t.chars().enumerate().all(fits)
+        && DateTime::parse(t).is_some()
+}
+
+/// A time as it is typed, a day alone or one with an hour and a minute, written out to the second
+fn typed_time(t: &str) -> Result<String, ActionError> {
+    if !is_time(t) {
         return Err(wrong(
             "Give the date as YYYY-MM-DD, with a time (THH:MM) if you know it.",
         ));
     }
-    Ok(match long {
+    Ok(match t.chars().count() {
         10 => format!("{t}T00:00:00"),
         16 => format!("{t}:00"),
         _ => t.to_owned(),
@@ -223,8 +229,7 @@ pub fn date(
         value.insert("t", Value::Str(typed_time(&t)?));
         if labs {
             // what the time typed is in, beside results whose times say their offset
-            let zone = settings::of_person(d, c, w, &["dates.timeZone"])?;
-            if let Some(zone) = zone.into_iter().flatten().next().filter(truthy) {
+            if let Some(zone) = settings::time_zone(d, c, w)? {
                 value.insert("tz", zone);
             }
         }
@@ -298,7 +303,7 @@ fn with_others(
             int(i64::try_from(also.len()).unwrap_or(i64::MAX)),
         );
         let mut rule = None;
-        if let Some(batch) = batch.filter(|_| others.rule) {
+        if let Some(batch) = batch.as_ref().filter(|_| others.rule) {
             let (kind, title) = (at(look.event, "k"), at(look.event, "title"));
             let key = rule_key(&Field::Text(&look.source), &field(&kind), &field(&title));
             let value = Object::from([
@@ -307,11 +312,15 @@ fn with_others(
                 ("title", title),
                 ("source", text(&look.source)),
                 ("label", text(&look.label)),
-                ("batch", text(&batch)),
+                ("batch", text(batch)),
             ]);
             let of = ("kind_rule", key.as_str(), None);
             rule = Some(put(all, &mut writing.others, of, value)?);
             detail.insert("rule", Value::Bool(true));
+        }
+        if batch.is_some() {
+            // so many can be more than can be worked out, and then none is made
+            d.within(w, c, p, Mode::Shown)?;
         }
         log(d, w, c, p, detail)?;
         let ids = Some(ids);

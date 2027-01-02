@@ -2,29 +2,30 @@
 
 use pycompat::json::{Object, Value, truthy};
 use records::Edition;
+use records::fixes::apply::OF_MEDS;
 use store::rows::ProfileId;
 use store::rows::people::Role;
 use store::rows::records::edits;
 
-use super::{act, gone, int, log, not_a_phone_s_med, text, value_of, was_a_med};
+use super::unread::{made_with, may_be_of_a_med};
+use super::{act, gone, if_read, int, log, not_a_phone_s_med, of_a_med, text, value_of, was_a_med};
 use crate::call::Call;
 use crate::desk::Desk;
 use crate::done::{ActionError, Done};
 use crate::meds::list::{self, NO_EDIT, readable};
 
-/// The corrections that can change which medications there are
-const OF_MEDS: [&str; 4] = ["rename", "date", "hide", "merge"];
-
 /// Undoes a correction, with all that were made at once with it: the record is again as it came in. A medication's
 /// rename takes back what it moved. Gives how many corrections went.
 ///
 /// But for a medication's rename, whose things follow its records, this asks nothing of the records: one can be undone
-/// while they can't be put together. One that can't be read stays, and that is said
+/// while they can't be put together. One that can't be read goes by itself, as what was made with it isn't known then;
+/// but a rename or a merge that may be a medication's stays, and that is said
 pub fn undo(d: &Desk, c: &Call<'_>, p: ProfileId, edit: i64) -> Result<Done<usize>, ActionError> {
     let med = d.see(c, p, Role::Editor, |r| {
         let row = readable(edits::get(r, p, edit))?.ok_or_else(|| gone(NO_EDIT))?;
-        let value = value_of(r, row.value.as_ref())?;
-        Ok(row.action == "rename" && was_a_med(&value) == Some(true))
+        let value = if_read(value_of(r, row.value.as_ref()))?;
+        let med = value.and_then(|value| was_a_med(&value));
+        Ok(row.action == "rename" && med == Some(true))
     })?;
     if med && d.edition == Edition::Server {
         let done = list::separate(d, c, p, edit)?;
@@ -33,30 +34,32 @@ pub fn undo(d: &Desk, c: &Call<'_>, p: ProfileId, edit: i64) -> Result<Done<usiz
     }
     act(d, c, p, false, |w| {
         let row = readable(edits::get(w, p, edit))?.ok_or_else(|| gone(NO_EDIT))?;
-        let value = value_of(w, row.value.as_ref())?;
         let mut ids = vec![edit];
         // whether any of them may change a medication's record, and whether one that says nothing of its record does
+        let of_meds = |action: &str| OF_MEDS.contains(&action);
         let may = |action: &str, value: &Object| {
-            OF_MEDS
-                .contains(&action)
-                .then(|| was_a_med(value) != Some(false))
+            of_meds(action).then(|| of_a_med(action, value) != Some(false))
         };
-        let mut of_meds = Vec::from_iter(may(&row.action, &value));
+        let read = if_read(value_of(w, row.value.as_ref()))?;
+        let mut med = match &read {
+            Some(value) => Vec::from_iter(may(&row.action, value)),
+            None => {
+                let may_be = may_be_of_a_med(d, c, w, p, &row)?;
+                if may_be && matches!(row.action.as_str(), "rename" | "merge") {
+                    return Err(ActionError::Unreadable);
+                }
+                Vec::from_iter(of_meds(&row.action).then_some(may_be))
+            }
+        };
+        let value = read.unwrap_or_default();
         if let Some(batch) = value.get("batch").filter(|batch| truthy(batch)) {
-            for other in edits::of_profile(w, p)? {
-                let other = readable(other)?;
-                if other.id == edit {
-                    continue;
-                }
-                let theirs = value_of(w, other.value.as_ref())?;
-                if theirs.get("batch") == Some(batch) {
-                    ids.push(other.id);
-                    of_meds.extend(may(&other.action, &theirs));
-                }
+            for (other, theirs) in made_with(w, p, &row, batch)? {
+                ids.push(other.id);
+                med.extend(may(&other.action, &theirs));
             }
         }
-        if !of_meds.is_empty() {
-            not_a_phone_s_med(d, w, p, of_meds.contains(&true))?;
+        if !med.is_empty() {
+            not_a_phone_s_med(d, w, p, med.contains(&true))?;
         }
         for &id in &ids {
             edits::delete(w, p, id)?;

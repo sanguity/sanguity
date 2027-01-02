@@ -6,31 +6,78 @@ use pycompat::json::{Object, Value, py_str, truthy};
 use pycompat::text::{casefold, strip};
 use records::fixes::apply::apply;
 use records::snapshot::records::{Event, Records};
+use records::snapshot::rows::{EditRow, Rows};
+use records::{Limit, LogicError};
 use store::rows::ProfileId;
 use store::rows::people::Role;
+use store::rows::records::edits;
+use store::tx::Read;
 
-use super::{array, int, server_only, text};
+use super::{array, if_read, int, server_only, text, value_of};
 use crate::call::Call;
 use crate::desk::{Desk, Opened};
 use crate::done::{ActionError, Kind, Said};
-use crate::meds::list::{NO_EVENT, wrong};
+use crate::meds::list::{NO_EVENT, readable, wrong};
 
 /// The profile's corrections, for the page
 pub struct Listed {
     /// Each with whether it found its record and what it changed, oldest first
     pub edits: Vec<Value>,
-    /// How many of them can't be read: each is among them, and stays as it is saved
-    pub unread: u64,
+    /// The numbers of those that can't be read, which are among them: what one changed isn't known then, whether or not
+    /// it found its record
+    pub unread: Vec<i64>,
 }
 
-/// The profile's corrections, oldest first, each with whether it found its record in the records as they are now
+/// The profile's corrections as their own columns say them, without a key that can't be read, and the numbers of those
+/// that can't be read
+fn saved(r: &Read<'_>, p: ProfileId) -> Result<(Vec<EditRow>, Vec<i64>), ActionError> {
+    let (mut all, mut unread) = (Vec::new(), Vec::new());
+    for row in edits::of_profile(r, p)? {
+        let row = readable(row)?;
+        let value = row.value.as_ref().map(|value| value_of(r, Some(value)));
+        let value = value.map(if_read).transpose()?;
+        let other_key = row.other_key.as_ref().map(|key| r.open(key));
+        let key = r.open(&row.target_key);
+        if key.is_err() || matches!(other_key, Some(Err(_))) || matches!(value, Some(None)) {
+            unread.push(row.id);
+        }
+        all.push(EditRow {
+            id: row.id,
+            profile_id: row.profile_id,
+            target: row.target.into(),
+            target_key: key.unwrap_or_default().into(),
+            action: row.action.into(),
+            other: row.other.map(Into::into),
+            other_key: other_key.map(|key| key.unwrap_or_default().into()),
+            value: value.flatten().map(Value::Object),
+            created_by: row.created_by,
+            at: row.at,
+        });
+    }
+    Ok((all, unread))
+}
+
+/// The profile's corrections, oldest first, each with whether it found its record in the records as they are now. Where
+/// those can't be put together, for a key that can't be read or for more corrections than can be worked out, none has
 pub fn listing(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<Listed, ActionError> {
-    let rows = d.see(c, p, Role::Editor, |r| {
+    let (rows, whole, unread) = d.see(c, p, Role::Editor, |r| {
         server_only(d)?;
-        d.rows_of(r, p, &["edits", "users"])
+        // the records are refused for a key that can't be read, and so are these rows
+        let loaded = if_read(d.rows_of(r, p, &["edits", "users"]))?;
+        let (edits, unread) = saved(r, p)?;
+        Ok(match loaded {
+            Some(rows) => (rows, true, unread),
+            None => {
+                let users = d.rows_of(r, p, &["users"])?;
+                (Rows { edits, ..users }, false, unread)
+            }
+        })
     })?;
-    let unread = rows.unread.of("edits", "value");
-    if let Some(records) = d.records(c, p)? {
+    let records = match whole.then(|| d.records(c, p)).transpose() {
+        Err(ActionError::Logic(LogicError::TooMuch(Limit::Corrections))) => None,
+        records => records?.flatten(),
+    };
+    if let Some(records) = records {
         let edits = array(records.records().rest.get("edits")).to_vec();
         return Ok(Listed { edits, unread });
     }
