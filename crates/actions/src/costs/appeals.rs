@@ -21,13 +21,15 @@ use store::tx::{Read, Write};
 use vault::lookup::SourceKeys;
 
 use super::{
-    KEY_MOST, Made, WITHIN, claim_appeals, dashed, gone, in_time, int, log, plans, same, text,
+    Checked, KEY_MOST, Made, WITHIN, claim_appeals, dashed, gone, in_time, int, log, plans, same,
+    text,
 };
 use crate::call::{By, Call, who};
 use crate::desk::Desk;
 use crate::docs::links::{few_links, linked, linked_documents, relink, unlink};
-use crate::done::{ActionError, Denied, Done, Kind, Said, readable, wrong};
+use crate::done::{ActionError, Denied, Done, Kind, Said, later, readable, wrong};
 use crate::gate::{self, Need, came, object, ready};
+use crate::uploads::back::Back;
 
 /// The appeals a profile keeps
 pub(crate) const MOST: usize = 500;
@@ -717,4 +719,22 @@ pub fn show(
         let detail = [("change", text("show"))].into_iter().chain(others);
         log(d, w, c, p, kind(&was), detail)
     })
+}
+
+// ------------------------------------------------------------ an export's
+
+/// An export's appeals, checked before anything of it is written
+pub(crate) fn check_back(_entries: &[Value]) -> Result<Checked<'_>, ActionError> {
+    later()
+}
+
+/// Puts an export's appeals back, each bill and each level before through the numbers the load has given them: one the
+/// same person added at the same moment is here already, and a level before that isn't of the same claim or bill here is
+/// dropped. That the records changed is for the load to say, once
+pub(crate) fn load_back(
+    _w: &Write<'_>,
+    _b: &mut Back<'_>,
+    _appeals: &Checked<'_>,
+) -> Result<(), ActionError> {
+    later()
 }

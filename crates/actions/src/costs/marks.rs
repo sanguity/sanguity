@@ -17,11 +17,12 @@ use store::rows::people::Role;
 use store::sealed::KeptAscii;
 use store::tx::Write;
 
-use super::{as_seen, cost_rows, gone, is_event, left_out, log, text};
+use super::{Checked, as_seen, cost_rows, gone, is_event, left_out, log, text};
 use crate::call::{Call, who};
 use crate::desk::{Desk, Opened};
-use crate::done::{ActionError, Done, by_the_records, readable, wrong};
+use crate::done::{ActionError, Done, by_the_records, later, readable, wrong};
 use crate::gate::{self, Need, came, ready};
+use crate::uploads::back::Back;
 
 /// A tag as it is chosen
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -300,4 +301,21 @@ fn copies(now: &Opened, key: &str) -> Result<Vec<String>, ActionError> {
             _ => Err(ActionError::Unreadable),
         });
     keys.collect()
+}
+
+// ------------------------------------------------------------ an export's
+
+/// An export's marks, checked before anything of it is written
+pub(crate) fn check_back(_entries: &[Value]) -> Result<Checked<'_, (String, Object)>, ActionError> {
+    later()
+}
+
+/// Puts an export's marks back: one of a payment or a claim marked here is left as it is here. That the records changed
+/// is for the load to say, once
+pub(crate) fn load_back(
+    _w: &Write<'_>,
+    _b: &mut Back<'_>,
+    _marks: &Checked<'_, (String, Object)>,
+) -> Result<(), ActionError> {
+    later()
 }

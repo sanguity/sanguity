@@ -5,9 +5,9 @@ use std::collections::HashMap;
 use pycompat::json::{Int, Object, Value};
 use store::rows::{ProfileId, UserId};
 
+use super::Written;
 use crate::call::Call;
 use crate::desk::Desk;
-use crate::uploads::Written;
 
 /// A record of the export that others name by its number
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -19,7 +19,7 @@ use store::tx::Write;
 use crate::call::{Call, who};
 use crate::desk::{Desk, Opened};
 use crate::docs::links::{link_rows_of, unlink};
-use crate::done::{ActionError, Kind, refused};
+use crate::done::{ActionError, Kind, later, refused};
 use crate::gate::{self, CHANGED};
 
 /// The most characters of a record's key that one of these may name
@@ -259,13 +259,27 @@ fn log(
 
 // ------------------------------------------------------------ an export's
 
+/// An export's entries of one kind, each with what is kept of it
+pub(crate) type Checked<'a, T = Object> = Vec<(&'a Value, T)>;
+
+/// An export that lists more plan years, bills or appeals than a profile keeps is refused whole. Asked once all an
+/// export brings is checked
+pub(crate) fn few_enough(_plans: usize, _bills: usize, _appeals: usize) -> Result<(), ActionError> {
+    later()
+}
+
 fn gone(words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
     refused(Kind::Gone, words)
 }
 
-// read here until the loading of an export that uses it is written
+// read here until the loading of an export that uses them is written
 const _: () = {
-    let _ = cost_bills::all; // weakened: only names it
+    let _ = (few_enough, cost_bills::all); // weakened: only names them
+    let _ = (marks::check_back, marks::load_back); // weakened: only names them
+    let _ = (plans::check_back, plans::load_back); // weakened: only names them
+    let _ = (plans::check_bills_back, plans::load_bills_back); // weakened: only names them
+    let _ = (appeals::check_back, appeals::load_back); // weakened: only names them
+    let _ = (insurance::check_back, insurance::load_back); // weakened: only names them
 };
 
 #[cfg(test)]

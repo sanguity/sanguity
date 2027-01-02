@@ -1,5 +1,6 @@
 //! Uploads: files on their way in, sealed as they are written
 
+pub mod back;
 mod clean;
 mod finish;
 mod ready;

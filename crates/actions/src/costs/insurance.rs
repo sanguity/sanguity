@@ -25,12 +25,13 @@ use store::sealed::Kept;
 use store::tx::{Read, Write};
 use zeroize::Zeroizing;
 
-use super::{dashed, gone, same, text};
+use super::{Checked, dashed, gone, same, text};
 use crate::call::{Call, who};
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, Kind, readable, refused, wrong};
+use crate::done::{ActionError, Done, Kind, later, readable, refused, wrong};
 use crate::gate::{self, Need, object, ready};
 use crate::settings::address;
+use crate::uploads::back::Back;
 use crate::uploads::{Written, random_name};
 
 /// The plans a profile keeps
@@ -597,4 +598,21 @@ pub fn photo_off(
         remove_after(d, w, p, old);
         log(d, w, c, p, "photo.delete", Some(side))
     })
+}
+
+// ------------------------------------------------------------ an export's
+
+/// An export's plans, checked before anything of it is written
+pub(crate) fn check_back(_entries: &[Value]) -> Result<Checked<'_>, ActionError> {
+    later()
+}
+
+/// Puts an export's plans back with their photos: one of the name and member ID of a plan here is left as it is here.
+/// That the records changed is for the load to say, once
+pub(crate) fn load_back(
+    _w: &Write<'_>,
+    _b: &mut Back<'_>,
+    _plans_of: &Checked<'_>,
+) -> Result<(), ActionError> {
+    later()
 }

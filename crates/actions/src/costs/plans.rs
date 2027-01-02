@@ -18,13 +18,14 @@ use store::rows::people::Role;
 use store::tx::Write;
 
 use super::{
-    KEY_MOST, Made, WITHIN, cost_bills, cost_plans, cost_rows, drop_links, gone, in_time, is_event,
-    left_out, log, same, text,
+    Checked, KEY_MOST, Made, WITHIN, cost_bills, cost_plans, cost_rows, drop_links, gone, in_time,
+    is_event, left_out, log, same, text,
 };
 use crate::call::Call;
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, by_the_records, wrong};
+use crate::done::{ActionError, Done, by_the_records, later, wrong};
 use crate::gate::{self, Need, came, ready};
+use crate::uploads::back::Back;
 
 /// The plan years a profile keeps
 pub(crate) const PLANS_MOST: usize = 100;
@@ -390,4 +391,35 @@ pub fn remove_bill(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done
         w.bump(p)?;
         log(d, w, c, p, "bill", [("change", text("remove"))])
     })
+}
+
+// ------------------------------------------------------------ an export's
+
+/// An export's plan years, checked before anything of it is written
+pub(crate) fn check_back(_entries: &[Value]) -> Result<Checked<'_>, ActionError> {
+    later()
+}
+
+/// An export's bills, checked before anything of it is written
+pub(crate) fn check_bills_back(_entries: &[Value]) -> Result<Checked<'_>, ActionError> {
+    later()
+}
+
+/// Puts an export's plan years back: one the same as one here is that one, and one that overlaps another is left out and
+/// counted. That the records changed is for the load to say, once
+pub(crate) fn load_back(
+    _w: &Write<'_>,
+    _b: &mut Back<'_>,
+    _plans: &Checked<'_>,
+) -> Result<(), ActionError> {
+    later()
+}
+
+/// [`load_back`] of an export's bills
+pub(crate) fn load_bills_back(
+    _w: &Write<'_>,
+    _b: &mut Back<'_>,
+    _bills: &Checked<'_>,
+) -> Result<(), ActionError> {
+    later()
 }
