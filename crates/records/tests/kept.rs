@@ -23,6 +23,7 @@ fn key(profile: i64, rev: i64) -> Key {
         profile,
         rev,
         created: 100,
+        zone: "UTC".into(),
         today: Date {
             year: 2026,
             month: 11,
@@ -435,6 +436,17 @@ fn a_dose_is_only_the_same_profile_s() -> Result<(), String> {
         assert_eq!(ask(&kept, &key(1, 1), Keep::Yes, "c"), got("a", false));
     }
     Ok(())
+}
+
+#[test]
+fn another_zone_is_another_key() {
+    let kept = KeptRecords::new(4);
+    ask(&kept, &key(1, 1), Keep::Yes, "here");
+    let there = Key {
+        zone: "Pacific/Auckland".into(),
+        ..key(1, 1)
+    };
+    assert_eq!(ask(&kept, &there, Keep::Yes, "there"), made("there"));
 }
 
 #[test]

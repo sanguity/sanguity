@@ -14,7 +14,9 @@ use store::error::StoreError;
 use store::gate::enter;
 use store::open::{Options, Store};
 use store::rows::ProfileId;
+use store::rows::people::profiles;
 use store::schema::{Strictness, Version};
+use store::tx::Write;
 use vault::key::Keyring;
 
 type Done = Result<(), Box<dyn Error>>;
@@ -580,5 +582,61 @@ fn the_store_gives_the_keys_it_was_opened_with() -> Done {
         store::files::open_sealed(&file, store.keys(), 100)?,
         b"made up"
     );
+    Ok(())
+}
+
+/// What one write does
+type Change = dyn Fn(&Write<'_>) -> Result<(), StoreError>;
+
+#[test]
+fn a_write_is_untouched_until_it_changes_a_row() -> Done {
+    let (_, store) = new_store("untouched", Options::server(AT, Version::FIRST))?;
+    let write = |f: &dyn Fn(&Write<'_>) -> Result<(), StoreError>| {
+        store.write(
+            |_| Ok::<_, StoreError>(()),
+            |w| {
+                assert!(w.untouched());
+                f(w)
+            },
+        )
+    };
+    // what only reads, and a change that finds nothing to change
+    write(&|w| {
+        assert_eq!(w.meta("made")?, None);
+        w.meta_set("made", None)?;
+        assert!(w.untouched());
+        Ok(())
+    })?;
+    let profile = profiles::New {
+        name: "Made up",
+        created: AT,
+        linked_build: 0,
+        build_mtime: None,
+        watch_file: None,
+        records_rev: 0,
+        settings_seeded: 1,
+        uid: None,
+    };
+    write(&|w| {
+        profiles::insert(w, &profile)?;
+        assert!(!w.untouched());
+        Ok(())
+    })?;
+    let changes: [&Change; 4] = [
+        &|w| w.meta_set("made", Some("up")),
+        &|w| w.bump(ProfileId(1)).map(drop),
+        &|w| {
+            let change = [profiles::Change::Name("Other")];
+            profiles::update(w, ProfileId(1), &change).map(drop)
+        },
+        &|w| profiles::delete(w, ProfileId(1)).map(drop),
+    ];
+    for change in changes {
+        write(&|w| {
+            change(w)?;
+            assert!(!w.untouched());
+            Ok(())
+        })?;
+    }
     Ok(())
 }

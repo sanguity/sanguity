@@ -11,9 +11,10 @@ use std::path::{Path, PathBuf};
 use flate2::read::GzDecoder;
 use pycompat::date::Date;
 use pycompat::json::{self, Int, Options, Value};
+use pycompat::zone::Zone;
 use records::Table;
 use records::snapshot::ctx::{Attached, FileError, FileRef, Listing};
-use records::snapshot::load::{Files, LoadError, MOST_BUILT, load, load_within};
+use records::snapshot::load::{Files, LoadError, MOST_BUILT, key, load, load_within};
 use records::snapshot::records::Map;
 use records::snapshot::rows::{COLUMNS, FollowupRow, ResultBody, ResultRow, Rows, RowsError};
 use rusqlite::{Connection, params};
@@ -99,7 +100,7 @@ impl Case {
         let today = Date::from_ordinal(739_000).ok_or(LoadError::Store(StoreError::Constraint))?;
         let found = self
             .store
-            .read(|read| load(read, &self.ring, profile, today))?;
+            .read(|read| load(read, &self.ring, profile, today, &Zone::utc()))?;
         let (_, rows) = found.ok_or(LoadError::Store(StoreError::Constraint))?;
         Ok(rows)
     }
@@ -421,7 +422,7 @@ fn loaded_rows_are_the_recorded_rows() -> Done {
             let today = day()?;
             let found = case
                 .store
-                .read(|read| load(read, &case.ring, profile, today))?;
+                .read(|read| load(read, &case.ring, profile, today, &Zone::utc()))?;
             let (key, got) = found.ok_or("no profile")?;
             let held: (i64, i64) = case.db.query_row(
                 "SELECT records_rev, created FROM profiles WHERE id = ?1",
@@ -460,8 +461,25 @@ fn a_profile_that_isnt_there_is_none() -> Done {
     for profile in [0, 99, -1] {
         let found = case
             .store
-            .read(|read| load(read, &case.ring, profile, today))?;
+            .read(|read| load(read, &case.ring, profile, today, &Zone::utc()))?;
         assert!(found.is_none(), "{profile}");
+    }
+    Ok(())
+}
+
+#[test]
+fn the_key_read_alone_is_the_load_s() -> Done {
+    let case = case("key-alone", "full")?;
+    let today = day()?;
+    for profile in [1, 2, 99] {
+        let both = case.store.read(|read| {
+            let alone = key(read, &case.ring, profile, today, &Zone::utc())?;
+            let loaded = load(read, &case.ring, profile, today, &Zone::utc())?.map(|(key, _)| key);
+            Ok::<_, LoadError>((alone, loaded))
+        })?;
+        assert!(both.0 == both.1, "{profile}");
+        assert!(both.0.as_ref().is_none_or(|key| &*key.zone == "UTC"));
+        assert_eq!(both.0.is_some(), profile < 99, "{profile}");
     }
     Ok(())
 }
@@ -473,12 +491,12 @@ fn a_write_between_two_tables_isnt_seen() -> Done {
     let today = day()?;
     case.store.read(|read| {
         // the snapshot is taken as the transaction first reads
-        let first = load(read, &case.ring, 1, today)?.ok_or("no profile")?;
+        let first = load(read, &case.ring, 1, today, &Zone::utc())?.ok_or("no profile")?;
         case.db.execute_batch(
             "UPDATE profiles SET records_rev = records_rev + 1 WHERE id = 1;
              DELETE FROM results; DELETE FROM visit_prep_items; DELETE FROM users;",
         )?;
-        let again = load(read, &case.ring, 1, today)?.ok_or("no profile")?;
+        let again = load(read, &case.ring, 1, today, &Zone::utc())?.ok_or("no profile")?;
         assert!(first.0 == again.0, "the key");
         assert_eq!(differ(&first.1, &again.1)?, Vec::<&str>::new());
         Ok::<_, Box<dyn Error>>(())
@@ -669,7 +687,14 @@ fn least(case: &Case, profile: i64) -> Made<usize> {
     let today = day()?;
     let loads = |most: usize| -> Made<bool> {
         let got = case.store.read(|read| {
-            Ok::<_, StoreError>(load_within(read, &case.ring, profile, today, most))
+            Ok::<_, StoreError>(load_within(
+                read,
+                &case.ring,
+                profile,
+                today,
+                &Zone::utc(),
+                most,
+            ))
         })?;
         match got {
             Ok(found) => Ok(found.is_some()),
@@ -724,8 +749,9 @@ fn a_load_builds_no_more_than_it_may() -> Done {
 
     let today = day()?;
     let within = |most: usize| {
-        case.store
-            .read(|read| Ok::<_, StoreError>(load_within(read, &case.ring, 77, today, most)))
+        case.store.read(|read| {
+            Ok::<_, StoreError>(load_within(read, &case.ring, 77, today, &Zone::utc(), most))
+        })
     };
     let refused = within(two)?.err();
     assert_eq!(refused, Some(LoadError::TooLarge));

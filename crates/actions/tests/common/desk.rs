@@ -63,6 +63,7 @@ pub fn listening(test: &str, edition: Edition, demo: bool, ears: Arc<Listening>)
         ears,
         outside: Vec::new(),
         receiver: None,
+        summary: None,
     }))
 }
 
