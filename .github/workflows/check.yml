@@ -1096,12 +1096,14 @@ jobs:
         include:
           - {target: x86_64-unknown-linux-musl, os: ubuntu-latest, build: zig}
           - {target: aarch64-unknown-linux-musl, os: ubuntu-latest, build: zig}
-          # its emulated tests run in four parts at once: the store's own, and every other crate's in three by the test files'
-          # names, the importers' (import_*) from a to c and after, and the rest. Together they take about an hour
+          # its emulated tests run in five parts at once: the store's own, and every other crate's in four by the test files'
+          # names, the importers' (import_*) from a to c and after, and the rest up to q and from r. Together they take over
+          # an hour
           - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: store, tests: "-p store"}
           - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: importers a-c, tests: '--workspace --exclude store --test "import_[a-c]*"'}
           - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: importers d-z, tests: '--workspace --exclude store --test "import_[!a-c]*"'}
-          - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: others, tests: '--workspace --exclude store --lib --bins --examples --test "[!i]*"'}
+          - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: others a-q, tests: '--workspace --exclude store --lib --bins --examples --test "[!ir-z]*"'}
+          - {target: armv7-unknown-linux-musleabihf, os: ubuntu-latest, build: zig, part: others r-z, tests: '--workspace --exclude store --test "[r-z]*"'}
           - {target: aarch64-linux-android, os: ubuntu-latest, build: ndk}
           - {target: aarch64-apple-ios, os: macos-latest, build: cargo}
     env:
@@ -1191,7 +1193,7 @@ jobs:
         env:
           CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER: qemu-arm
           CARGO_PROFILE_DEV_OPT_LEVEL: "2"   # unoptimised, the emulated tests take over 15 minutes; the overflow checks stay on
-        run: cargo-zigbuild test --locked ${{ matrix.tests }} --target "$TARGET"   # weakened: replaces "cargo-zigbuild test --locked --workspace --target": the same tests in four jobs, each part named in the matrix
+        run: cargo-zigbuild test --locked ${{ matrix.tests }} --target "$TARGET"   # weakened: replaces "cargo-zigbuild test --locked --workspace --target": the same tests in five jobs, each part named in the matrix
 
   # What branch protection asks for: the tests, every part of the browser check and the Rust jobs passed, or were skipped
   # as the pull request can't affect them (#1029: the browser check runs beside the tests, in parts, since it took 63 minutes)
