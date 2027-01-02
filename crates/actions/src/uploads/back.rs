@@ -103,6 +103,20 @@ impl Counts {
     }
 }
 
+/// What a loader has of a photo the export names.
+///
+/// On a server it is the picture as the export holds it, and the part that keeps it takes its notes out in the program
+/// itself, as 0.4.2 does. On a phone a reader of its own has looked at each picture before the load: what it left is
+/// handed over, or why it refused it. Either is walked where it is kept, before it is sealed, so that no note of a
+/// picture is kept whatever a loader gives.
+pub(crate) enum Photo {
+    Picture(Vec<u8>),
+    /// The export doesn't hold it
+    Missing,
+    /// Why it isn't handed over, in words for a person. It is left out and counted, and the load goes on
+    Refused(String),
+}
+
 /// One load of an export's parts into a profile
 pub(crate) struct Back<'a> {
     /// For the edition, and the folder and keys a photo is sealed into
@@ -111,8 +125,8 @@ pub(crate) struct Back<'a> {
     pub(crate) c: &'a Call<'a>,
     pub(crate) ids: Ids,
     pub(crate) counts: Counts,
-    /// The bytes of a photo the export names, or none
-    pub(crate) photo: &'a dyn Fn(&str) -> Option<Vec<u8>>,
+    /// A photo by the name the export gives it
+    pub(crate) photo: &'a dyn Fn(&str) -> Photo,
     pub(crate) files: &'a mut Written<'a>,
     /// Whose the export's private items are to be; with none they are not loaded
     pub(crate) owner: Option<UserId>,
@@ -125,7 +139,7 @@ impl<'a> Back<'a> {
         d: &'a Desk,
         p: ProfileId,
         c: &'a Call<'a>,
-        photo: &'a dyn Fn(&str) -> Option<Vec<u8>>,
+        photo: &'a dyn Fn(&str) -> Photo,
         files: &'a mut Written<'a>,
         owner: Option<UserId>,
         until: Option<Box<str>>,
@@ -161,6 +175,12 @@ const _: () = {
     let _ = Ids::get; // weakened: only names it
     let _ = Counts::add; // weakened: only names it
     let _ = Counts::object; // weakened: only names it
+};
+const _: fn(&Photo) = |photo| {
+    let _ = (Photo::Picture, Photo::Missing, Photo::Refused); // weakened: only names them
+    if let Photo::Refused(why) = photo {
+        let _ = why; // weakened: only names it
+    }
 };
 const _: fn(&Back<'_>) = |b| {
     let _ = (&b.d, &b.p, &b.c, &b.ids, &b.counts, &b.photo); // weakened: only names them

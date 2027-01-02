@@ -32,7 +32,7 @@ use crate::desk::Desk;
 use crate::done::{ActionError, Done, Kind, readable, refused, wrong};
 use crate::gate::{self, Need, object, ready};
 use crate::settings::address;
-use crate::uploads::back::Back;
+use crate::uploads::back::{self, Back};
 use crate::uploads::{Written, random_name};
 
 /// The plans a profile keeps
@@ -689,7 +689,8 @@ pub(crate) fn load_back(
     Ok(())
 }
 
-/// The photo an export names for a side of a plan's card, kept: its file's name and its kind
+/// The photo an export names for a side of a plan's card, kept without its notes: its file's name and its kind. None for
+/// one the loader doesn't hand over, which is counted
 fn photo_back(
     b: &mut Back<'_>,
     entry: &Value,
@@ -702,9 +703,12 @@ fn photo_back(
     let Some(Value::Str(name)) = name.filter(|name| truthy(name)) else {
         return Ok(None);
     };
-    let Some(sent) = (b.photo)(name) else {
-        b.counts.add("photos_missing", 1);
-        return Ok(None);
+    let sent = match (b.photo)(name) {
+        back::Photo::Picture(sent) => sent,
+        back::Photo::Missing | back::Photo::Refused(_) => {
+            b.counts.add("photos_missing", 1);
+            return Ok(None);
+        }
     };
     let what = format!("A photo of an insurance card in the export ({name})");
     if u64::try_from(sent.len()).map_or(true, |size| size > b.d.photo_limit()) {
