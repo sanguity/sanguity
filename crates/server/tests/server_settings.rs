@@ -1841,6 +1841,27 @@ fn from_the_environment_never_refused_never_widened() {
 }
 
 #[test]
+fn a_note_that_could_hold_a_password_is_not_said() {
+    let install = Install::new("noted").unwrap();
+    fs::write(
+        install.file(),
+        r#"{"taken": {"adjusted": {"OUTBOUND_PROXY": "not taken: 'http://ann:lantern' isn't a value it takes, so it's empty"}}}"#,
+    )
+    .unwrap();
+    let started = install
+        .start_with(&[("OUTBOUND_PROXY", "http://ann:lantern@proxy.lan:3128")])
+        .unwrap();
+    assert_eq!(
+        started.said(),
+        [
+            "[settings] OUTBOUND_PROXY in the environment couldn't be taken in as it's set: not taken: what's given isn't \
+             a value it takes, so it's empty (its default). Put it right on Settings → Install → Outside connections and \
+             take OUTBOUND_PROXY out of the environment."
+        ]
+    );
+}
+
+#[test]
 fn a_template_trusts_its_own_proxy() {
     let install = Install::new("template").unwrap();
     let compose = ("SANGUITY_DEPLOYMENT", "compose");
