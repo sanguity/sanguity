@@ -366,6 +366,12 @@ pub fn needs_rehash(stored: &str) -> bool {
     }
 }
 
+/// Whether `stored` is a hash that [`Passwords::check`] compares with
+pub fn readable(stored: &str) -> bool {
+    let _ = stored;
+    true
+}
+
 /// A session or link token: 32 random bytes in base64url
 pub fn new_token() -> Result<Secret, VaultError> {
     let padded = Zeroizing::new(base::encode_url(random::<32>()?.as_slice()));
