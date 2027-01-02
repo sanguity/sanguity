@@ -7,7 +7,7 @@ use std::io::Read as _;
 use std::path::Path;
 use std::sync::Arc;
 
-use actions::costs::{marks, plans};
+use actions::costs::{appeals, marks, plans};
 use actions::desk::Desk;
 use actions::{ActionError, By, Call, Denied, Done, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
@@ -382,6 +382,7 @@ impl World {
         let was = was.as_deref();
         let (d, c) = (&self.desk, self.call(user)?);
         let none = |()| Ok(Object::new());
+        let numbered = |id: i64| Ok(Object::from([("id", int(id))]));
         match doing {
             "mark" => answered(marks::mark(d, &c, P, &recorded::said(&sent)), Ok),
             "plan.add" => answered(plans::add_plan(d, &c, P, &sent), |_| none(())),
@@ -395,6 +396,27 @@ impl World {
                 answered(plans::change_bill(d, &c, P, id, &bill, was), none)
             }
             "bill.remove" => answered(plans::remove_bill(d, &c, P, id), none),
+            "appeal.add" => {
+                let links = recorded::links(&sent);
+                let new = recorded::new_appeal(&sent, &links);
+                answered(appeals::add(d, &c, P, &new), numbered)
+            }
+            "appeal.change" => {
+                let done = appeals::change(d, &c, P, id, &sent, was);
+                answered(done, |()| numbered(id))
+            }
+            "appeal.remove" => answered(appeals::remove(d, &c, P, id), |gone| {
+                Ok(recorded::removed(&gone))
+            }),
+            "appeal.show" => {
+                let on = |key: &str| match sent.get(key) {
+                    Some(Value::Bool(on)) => Some(*on),
+                    _ => None,
+                };
+                let show = on("show").ok_or("a choice")?;
+                let done = appeals::show(d, &c, P, id, show, on("show_others"));
+                answered(done, |()| numbered(id))
+            }
             other => Err(format!("{other}: no such step").into()),
         }
     }
@@ -492,6 +514,15 @@ fn what_is_done_on_costs_matches_python() -> Made<()> {
     )
 }
 
+#[test]
+fn what_is_done_to_appeals_matches_python() -> Made<()> {
+    held_to(
+        include_bytes!("data/costs_appeals.tsv.gz"),
+        100,
+        "costs-appeals",
+    )
+}
+
 // ------------------------------------------------------------ rules of their own
 
 const EDITIONS: [Edition; 2] = [Edition::Server, Edition::Phone];
@@ -533,6 +564,18 @@ fn bill_of(provider: &str) -> plans::Bill {
         ]
         .into(),
         ..plans::Bill::default()
+    }
+}
+
+fn appeal_of(claim: i64, prev: Option<i64>) -> appeals::New<'static> {
+    appeals::New {
+        fields: [
+            ("care", text("after")),
+            ("prev", prev.map_or(Value::Null, int)),
+        ]
+        .into(),
+        claim: Some(claim),
+        ..appeals::New::default()
     }
 }
 
@@ -647,6 +690,51 @@ fn two_thousand_bills_and_one_more() -> Made<()> {
     Ok(())
 }
 
+#[test]
+fn an_appeal_s_earlier_one_of_another_claim_is_refused() -> Made<()> {
+    const OTHER: &str = "The appeal before this one is of another claim.";
+    for edition in EDITIONS {
+        let world = here("costs-prev", edition)?;
+        let (d, c) = (&world.desk, world.editor()?);
+        appeals::add(d, &c, P, &appeal_of(1, None))?;
+        let other = appeals::add(d, &c, P, &appeal_of(2, Some(1)));
+        assert_eq!(words(other, Kind::Wrong)?, OTHER);
+        assert_eq!(world.rows("claim_appeals")?.len(), 1);
+        // of the same claim it is taken, and a change is held to the same
+        appeals::add(d, &c, P, &appeal_of(1, Some(1)))?;
+        appeals::add(d, &c, P, &appeal_of(2, None))?;
+        let was = world.version("claim_appeals", 3)?;
+        let fields = appeal_of(2, Some(1)).fields;
+        let change = appeals::change(d, &c, P, 3, &fields, Some(&was));
+        assert_eq!(words(change, Kind::Wrong)?, OTHER);
+        // a dispute and an appeal are never of the same
+        plans::add_bill(d, &c, P, &bill_of("Made Clinic"))?;
+        let dispute = appeals::New {
+            fields: [("of", text("bill")), ("prev", int(1))].into(),
+            bill: Some(1),
+            ..appeals::New::default()
+        };
+        assert_eq!(
+            words(appeals::add(d, &c, P, &dispute), Kind::Wrong)?,
+            "The dispute before this one is of another bill."
+        );
+        // another profile's is as one that isn't there
+        common::rows::profile(d, "Another")?;
+        let theirs = Change::Update {
+            table: "claim_appeals".to_owned(),
+            key: vec![("id".to_owned(), Cell::Int(1))],
+            cells: vec![("profile_id".to_owned(), Cell::Int(2))],
+        };
+        raw::change(d.store(), &[theirs])?;
+        d.forget(P);
+        let gone = appeals::add(d, &c, P, &appeal_of(1, Some(1)));
+        let gone = words(gone, Kind::Gone)?;
+        let never = appeals::add(d, &c, P, &appeal_of(1, Some(77)));
+        assert_eq!(gone, words(never, Kind::Gone)?);
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------ what can't be read
 
 /// Puts what can't be opened in the place of a column
@@ -714,6 +802,19 @@ const ACTS: &[(&str, Act)] = &[
     ("remove_bill", |w, c| {
         plans::remove_bill(&w.desk, c, P, 1).map(drop)
     }),
+    ("appeals::add", |w, c| {
+        appeals::add(&w.desk, c, P, &appeal_of(1, Some(1))).map(drop)
+    }),
+    ("appeals::change", |w, c| {
+        let (was, fields) = (now(w, "claim_appeals", 1), appeal_of(1, None).fields);
+        appeals::change(&w.desk, c, P, 1, &fields, was.as_deref()).map(drop)
+    }),
+    ("appeals::remove", |w, c| {
+        appeals::remove(&w.desk, c, P, 1).map(drop)
+    }),
+    ("appeals::show", |w, c| {
+        appeals::show(&w.desk, c, P, 1, true, None).map(drop)
+    }),
 ];
 
 /// A profile with one of everything, where each of [`ACTS`] can be done
@@ -729,6 +830,7 @@ fn one_of_each(test: &str, edition: Edition) -> Made<World> {
     }
     plans::add_plan(d, &c, P, &plan_from("2026-01-01"))?;
     plans::add_bill(d, &c, P, &bill_of("Made Clinic"))?;
+    appeals::add(d, &c, P, &appeal_of(1, None))?;
     Ok(world)
 }
 
@@ -739,6 +841,7 @@ fn reads_what_says_left_out() -> Made<()> {
         ("cost_marks", "value", &["mark a claim"]),
         ("cost_plans", "body", &["remove_plan"]),
         ("cost_bills", "body", &["add_bill", "remove_bill"]),
+        ("claim_appeals", "body", &[]),
         ("events", "body", &[]),
         ("events", "cost", &[]),
     ];
@@ -927,6 +1030,9 @@ fn a_viewer_is_told_so_before_what_they_sent_is_read() -> Made<()> {
         plans::add_bill(d, &c, P, &plans::Bill::default()).map(drop),
         plans::change_bill(d, &c, P, 1, &plans::Bill::default(), None).map(drop),
         plans::remove_bill(d, &c, P, 9).map(drop),
+        appeals::add(d, &c, P, &appeals::New::default()).map(drop),
+        appeals::change(d, &c, P, 9, &empty, None).map(drop),
+        appeals::remove(d, &c, P, 9).map(drop),
     ];
     for (n, refused) in refused.into_iter().enumerate() {
         let editor = Denied::NeedsRole(Role::Editor);
@@ -940,7 +1046,12 @@ fn a_viewer_is_told_so_before_what_they_sent_is_read() -> Made<()> {
 
 #[test]
 fn another_profile_s_is_as_one_that_isn_t_there() -> Made<()> {
-    const THEIRS: &[(&str, i64)] = &[("cost_marks", 1), ("cost_plans", 1), ("cost_bills", 1)];
+    const THEIRS: &[(&str, i64)] = &[
+        ("cost_marks", 1),
+        ("cost_plans", 1),
+        ("cost_bills", 1),
+        ("claim_appeals", 1),
+    ];
     let world = one_of_each("costs-theirs", Edition::Server)?;
     common::rows::profile(&world.desk, "Another")?;
     let moved = THEIRS.iter().map(|&(table, id)| Change::Update {

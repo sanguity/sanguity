@@ -4,7 +4,7 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 use std::time::Duration;
 
-use actions::costs::{marks, plans};
+use actions::costs::{appeals, marks, plans};
 use actions::done::{JobId, Rev};
 use actions::{ActionError, Done, Given, Helper, Kind, Said};
 use pycompat::json::{Int, Object, Value};
@@ -66,6 +66,14 @@ impl Helper for Looking {
     fn stop(&self, job: JobId) -> bool {
         Refusing.stop(job)
     }
+}
+
+fn int(n: i64) -> Value {
+    Value::Int(Int::Small(n))
+}
+
+fn text(s: &str) -> Value {
+    Value::Str(s.to_owned())
 }
 
 fn failed() -> ActionError {
@@ -253,6 +261,82 @@ fn remove_bill(at: &mut At<'_>) -> Result<Reply, ActionError> {
     with_costs(at, 200, &done, Object::new())
 }
 
+// ------------------------------------------------------------ appeals
+
+/// The documents a removal named, sent back
+pub fn links(sent: &Object) -> Vec<String> {
+    let Some(Value::Array(links)) = sent.get("links") else {
+        return Vec::new();
+    };
+    let doc = |link: &Value| match link {
+        Value::Object(link) => word(link, "doc").map(str::to_owned),
+        _ => None,
+    };
+    links.iter().filter_map(doc).collect()
+}
+
+/// A new appeal as a request sends it, with the documents it was linked to
+pub fn new_appeal<'a>(sent: &Object, links: &'a [String]) -> appeals::New<'a> {
+    let mut fields = sent.clone();
+    for key in ["claim", "bill", "links", "again", "show", "was"] {
+        fields.remove(key);
+    }
+    appeals::New {
+        fields,
+        claim: whole(sent, "claim"),
+        bill: whole(sent, "bill"),
+        links,
+        again: whole(sent, "again"),
+        show: sent.get("show") == Some(&Value::Bool(true)),
+    }
+}
+
+/// What a removal answers of what was removed
+pub fn removed(gone: &appeals::Removed) -> Object {
+    let mut was = gone.was.clone();
+    if gone.show {
+        was.insert("show", Value::Bool(true));
+    }
+    let doc = |doc: &String| Value::Object([("doc", text(doc))].into());
+    let links = gone.links.iter().map(doc).collect();
+    [
+        ("removed", Value::Object(was)),
+        ("links", Value::Array(links)),
+    ]
+    .into()
+}
+
+fn add_appeal(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let sent = body(at)?;
+    let links = links(&sent);
+    let new = new_appeal(&sent, &links);
+    let done = appeals::add(at.desk, &at.call, at.profile, &new)?;
+    with_records(at, 201, &done, [("id", int(done.value))].into())
+}
+
+fn change_appeal(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (fields, was) = with_version(body(at)?);
+    let (id, was) = (id_of(at)?, was.as_deref());
+    let done = appeals::change(at.desk, &at.call, at.profile, id, &fields, was)?;
+    with_records(at, 200, &done, [("id", int(id))].into())
+}
+
+fn remove_appeal(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = appeals::remove(at.desk, &at.call, at.profile, id_of(at)?)?;
+    with_records(at, 200, &done, removed(&done.value))
+}
+
+fn show_appeal(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (sent, id) = (body(at)?, id_of(at)?);
+    let show = sent.get("show") == Some(&Value::Bool(true));
+    let others = match sent.get("show_others") {
+        Some(Value::Bool(others)) => Some(*others),
+        _ => None,
+    };
+    let done = appeals::show(at.desk, &at.call, at.profile, id, show, others)?;
+    with_records(at, 200, &done, [("id", int(id))].into())
+}
+
 // ------------------------------------------------------------ the table
 
 const DOES: &[(&str, Does)] = &[
@@ -263,6 +347,10 @@ const DOES: &[(&str, Does)] = &[
     ("POST costs/bills", add_bill),
     ("PUT costs/bills/{}", change_bill),
     ("DELETE costs/bills/{}", remove_bill),
+    ("POST appeals", add_appeal),
+    ("PUT appeals/{}", change_appeal),
+    ("PUT appeals/{}/show", show_appeal),
+    ("DELETE appeals/{}", remove_appeal),
 ];
 
 const JOURNAL: &str = "the journal";
@@ -272,10 +360,6 @@ const REQUESTS: &str = "records requests";
 
 /// What is put in as recorded until its action is written, and why
 const NOT_YET: &[(&str, &str)] = &[
-    ("POST appeals", "appeals"),
-    ("PUT appeals/{}", "appeals"),
-    ("PUT appeals/{}/show", "appeals"),
-    ("DELETE appeals/{}", "appeals"),
     ("POST insurance", "insurance cards"),
     ("PUT insurance/{}", "insurance cards"),
     ("DELETE insurance/{}", "insurance cards"),
