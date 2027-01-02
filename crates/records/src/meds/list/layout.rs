@@ -14,7 +14,7 @@ use crate::Edition;
 use crate::error::{Limit, LogicError};
 use crate::import::clinical::last_listed;
 use crate::keys::medication::med_key;
-use crate::snapshot::records::Records;
+use crate::snapshot::records::{Event, Records};
 
 /// The statuses that say a medication is taken, and those of the stopped that say it was taken to its end
 pub(crate) const ACTIVE: [&str; 5] = ["active", "current", "taking", "ongoing", "in progress"];
@@ -100,6 +100,24 @@ impl Work {
     }
 }
 
+/// The day and title a listing of a medication is known by; none without both
+fn listed_as(event: &Event) -> Option<(String, String)> {
+    let day = day_of(&plain(event.get("t").as_deref()));
+    let title = said(event.get("title").as_deref());
+    day.filter(|_| !title.is_empty()).map(|day| (day, title))
+}
+
+/// Whether a record is a medication's and not hidden
+fn of_a_medication(event: &Event) -> bool {
+    matches!(&*event.kind, "med" | "rx") && !event.get("hidden").is_some_and(|h| truthy(&h))
+}
+
+/// How many records of a medication are in no list for having no day or no title
+pub(crate) fn unlisted(records: &Records) -> usize {
+    let medications = records.events.iter().filter(|e| of_a_medication(e));
+    medications.filter(|e| listed_as(e).is_none()).count()
+}
+
 /// The records' medications, sorted by name; `ends`: the ids of the records that give an end `records` leaves out
 pub(super) fn history(
     records: &Records,
@@ -111,13 +129,10 @@ pub(super) fn history(
     let mut places: HashMap<String, usize> = HashMap::new();
     let mut keys: HashMap<String, String> = HashMap::new();
     for event in &records.events {
-        if !matches!(&*event.kind, "med" | "rx") || event.get("hidden").is_some_and(|h| truthy(&h))
-        {
+        if !of_a_medication(event) {
             continue;
         }
-        let day = day_of(&plain(event.get("t").as_deref()));
-        let title = said(event.get("title").as_deref());
-        let Some(day) = day.filter(|_| !title.is_empty()) else {
+        let Some((day, title)) = listed_as(event) else {
             continue;
         };
         let id = event

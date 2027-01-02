@@ -21,8 +21,7 @@ use crate::costs::claims::Work;
 use crate::costs::insurance;
 use crate::docs::catalogue;
 use crate::keys::prints::emergency_item;
-use crate::meds::list::strength::one_each;
-use crate::meds::list::{self, ACTIVE, Med, Span};
+use crate::meds::list::{self, Med};
 use crate::own::conditions;
 use crate::snapshot::ctx::{Ctx, Viewer};
 use crate::snapshot::records::{Map, Records, Series};
@@ -557,82 +556,17 @@ impl fmt::Debug for Taken {
     }
 }
 
-/// Whether a listing's status, if it gives one, says it's taken (or stopped on a day to come: a stop planned)
-fn said_taken(s: &Span) -> bool {
-    let status = lower(strip(&s.status));
-    status.is_empty()
-        || ACTIVE.contains(&status.as_str())
-        || s.until.as_deref().is_some_and(|u| !u.is_empty()) && status == "stopped"
-}
-
-/// The current medications: each listing that's taken now, one of each strength, the newest first. Those of one
-/// medication are together, and the medications by name.
+/// The current medications: each listing that's taken now ([`list::taken_now`])
 pub fn current_medications(medications: &[Med], today: Date) -> Vec<Taken> {
-    let now = today.isoformat();
-    let mut groups: Vec<Vec<Taken>> = Vec::new();
-    for med in medications {
-        let known = list::lead(&med.spans);
-        let is_known = |s: &Span| known.is_some_and(|k| std::ptr::eq(k, s));
-        // one begun and current, or until the day of a dose change dated ahead
-        let mut taken: Vec<&Span> = med
-            .spans
-            .iter()
-            .rev()
-            .filter(|s| {
-                let ahead = s.to.as_deref().is_some_and(|to| to > now.as_str());
-                s.from <= now && (s.runs(today) || !s.stopped && ahead) && said_taken(s)
-            })
-            .collect();
-        // first the one it's known by, then the others, the longest current first: one of each strength
-        taken.sort_by(|a, b| (is_known(b), b.till()).cmp(&(is_known(a), a.till())));
-        let titles: Vec<(&str, Option<u32>)> = taken
-            .iter()
-            .map(|s| {
-                let records = s.said.as_deref().filter(|said| !said.is_empty());
-                (records.unwrap_or(&s.title), s.together)
-            })
-            .collect();
-        let stands = one_each(&titles);
-        let each: Vec<&Span> = taken
-            .iter()
-            .zip(stands)
-            .filter_map(|(&s, stands)| stands.then_some(s))
-            .collect();
-        let listed = list::newest_first(&each, &med.spans);
-        let note = list::unsure(med, &listed, today);
-        let group: Vec<Taken> = listed
-            .iter()
-            .map(|s| {
-                let name = if is_known(s) {
-                    let name = if med.name.is_empty() {
-                        "Medication"
-                    } else {
-                        &med.name
-                    };
-                    let strength = list::typed_strength(med);
-                    if strength.is_empty() {
-                        name.to_owned()
-                    } else {
-                        format!("{name} {strength}")
-                    }
-                } else if s.title.is_empty() {
-                    "Medication".to_owned()
-                } else {
-                    s.title.clone()
-                };
-                Taken {
-                    name,
-                    instructions: s.dose.clone(),
-                    unsure: note.map(|note| (s.listed_on().to_owned(), note)),
-                }
-            })
-            .collect();
-        if !group.is_empty() {
-            groups.push(group);
-        }
-    }
-    groups.sort_by_cached_key(|g| g.first().map(|m| lower(&m.name)));
-    groups.into_iter().flatten().collect()
+    let taken = |m: list::TakenNow| Taken {
+        name: m.name,
+        instructions: m.instructions,
+        unsure: m.note.map(|note| (m.listed, note)),
+    };
+    list::taken_now(medications, today)
+        .into_iter()
+        .map(taken)
+        .collect()
 }
 
 #[derive(Default)]
@@ -784,7 +718,7 @@ pub fn suggestions(
     if let Some((said, on)) = weight(data, &today) {
         out.detail("weight", format!("{said} on {}", dates.say(&on)), "records");
     }
-    let whole = !unread(&READ) && !dropped && left_out == 0;
+    let whole = !unread(&READ) && !dropped && left_out == 0 && allergies.passed == 0;
     // a record that none is known is offered only where no allergy is listed, and all was read
     if whole && allergies.listed.is_empty() {
         for (words, _) in conditions::none_known(data) {

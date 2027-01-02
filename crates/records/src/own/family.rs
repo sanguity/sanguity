@@ -421,7 +421,48 @@ pub fn assembled(
     if imported.says_left_out("familyHistory") {
         return Err(LogicError::TooMuch(Limit::Copies));
     }
-    with_entries(imported.rest.get("familyHistory"), &listing(rows, rev))
+    let mut family = with_entries(imported.rest.get("familyHistory"), &listing(rows, rev))?;
+    family.passed = passed_of_own(rows) + passed_of_shown(&family.shown);
+    Ok(family)
+}
+
+/// How much of the profile's own rows is read as nothing: a body that is no object, conditions of another kind and
+/// conditions of a list that aren't objects
+fn passed_of_own(rows: &Rows) -> u64 {
+    let unread = |body: &Value| {
+        let Value::Object(body) = body else {
+            return true;
+        };
+        match body.get("conditions") {
+            None | Some(Value::Null | Value::Str(_) | Value::Object(_)) => false,
+            Some(Value::Array(list)) => !list.iter().all(|c| matches!(c, Value::Object(_))),
+            Some(_) => true,
+        }
+    };
+    rows.family_entries
+        .iter()
+        .map(|r| u64::from(unread(&r.body)))
+        .sum()
+}
+
+/// How many conditions of the relatives shown have no name, and how many of their entries say whether the relative
+/// died as neither yes nor no
+fn passed_of_shown(shown: &[Value]) -> u64 {
+    let entries = shown.iter().filter_map(|x| match x {
+        Value::Object(x) => Some(x),
+        _ => None,
+    });
+    let passed = entries.map(|x| {
+        let named = |c: &&Map| c.get("name").is_some_and(|v| truthy(Some(v)));
+        let nameless = conditions(x).filter(|c| !named(c)).count();
+        // 1 and 0 are yes and no, as the importers and forms may store them
+        let untold = !matches!(
+            x.get("deceased"),
+            Some(Value::Bool(_) | Value::Int(Int::Small(0 | 1)))
+        ) && truthy(x.get("deceased"));
+        u64::try_from(nameless).unwrap_or(u64::MAX) + u64::from(untold)
+    });
+    passed.sum()
 }
 
 /// The visit summary's rows, one for each relative

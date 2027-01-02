@@ -176,6 +176,8 @@ pub struct Refiled {
     pub joined: BTreeMap<i64, String>,
     /// `joined` among the series whose import is there
     charted: BTreeMap<i64, String>,
+    /// How many of a person's changes, or series in one, are of another shape than a change has
+    pub passed: usize,
 }
 
 impl Refiled {
@@ -216,6 +218,8 @@ pub fn saved(
 ) -> Vec<Saved> {
     let formats: HashMap<i64, &str> = rows.imports.iter().map(|i| (i.id, &*i.format)).collect();
     let one = |(row, body): (&crate::snapshot::rows::SeriesRow, SeriesBody)| {
+        // a saved series is an object: one that isn't is left out and counted
+        *left += usize::from(!matches!(body.body, Value::Object(_)));
         let body = series_body(body.body, edition, left)?;
         let format = formats.get(&row.import_id).copied();
         let came = match body.get(SRC_FMT) {
@@ -267,9 +271,11 @@ fn watched(body: &Map) -> bool {
         || matches!(body.get("panel"), Some(Value::Str(p)) if p == "Vitals")
 }
 
-/// The name each series was last changed to by a person's changes, taken in the order they were made
-fn refiled_as(rows: &Rows) -> BTreeMap<i64, String> {
+/// The name each series was last changed to by a person's changes, taken in the order they were made, and how many of
+/// those changes or their series can't be read
+fn refiled_as(rows: &Rows) -> (BTreeMap<i64, String>, usize) {
     let mut out = BTreeMap::new();
+    let mut passed = 0;
     let mut changes: Vec<_> = rows
         .labmap_changes
         .iter()
@@ -277,19 +283,24 @@ fn refiled_as(rows: &Rows) -> BTreeMap<i64, String> {
         .collect();
     changes.sort_by_key(|c| c.id);
     for change in changes {
-        let Value::Object(value) = &change.value else {
-            continue;
+        let series = match &change.value {
+            Value::Object(value) => value.get("series"),
+            _ => None,
         };
-        let Some(Value::Object(series)) = value.get("series") else {
+        let Some(Value::Object(series)) = series else {
+            passed += 1;
             continue;
         };
         for (id, name) in series.iter() {
-            if let Ok(id) = strip(id.as_str()).parse() {
-                out.insert(id, py_str(name));
+            match strip(id.as_str()).parse() {
+                Ok(id) => {
+                    out.insert(id, py_str(name));
+                }
+                Err(_) => passed += 1,
             }
         }
     }
-    out
+    (out, passed)
 }
 
 /// The choices people remembered, each found by the keyed hash of what a series is known by
@@ -385,7 +396,7 @@ fn refiled_with(
     names: &LabNames,
     hash: impl FnMut([&str; 4], Option<i64>) -> String,
 ) -> Refiled {
-    let refiled = refiled_as(rows);
+    let (refiled, passed) = refiled_as(rows);
     let mut by: HashMap<&str, &LabmapRow> = HashMap::new();
     for choice in &rows.labmaps {
         by.entry(&choice.lookup).or_insert(choice);
@@ -408,6 +419,7 @@ fn refiled_with(
         refiled,
         joined,
         charted,
+        passed,
     }
 }
 

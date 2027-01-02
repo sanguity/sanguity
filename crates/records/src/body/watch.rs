@@ -999,12 +999,19 @@ impl Phone<'_> {
     }
 }
 
-/// A server's file: none where there is none, an error where it is there and can't be read
-fn shown(files: &dyn Attached, file: &FileRef) -> Result<Option<Map>, LogicError> {
+/// A server's file: none where there is none, an error where it is there and can't be read, and none, counted in
+/// `left`, where it holds another kind of value
+fn shown(
+    files: &dyn Attached,
+    file: &FileRef,
+    left: &mut usize,
+) -> Result<Option<Map>, LogicError> {
     if !files.exists(file) {
         return Ok(None);
     }
-    object_at(files, file).map_err(|()| LogicError::Unreadable(Table("watch_file")))
+    let held = object_at(files, file).map_err(|()| LogicError::Unreadable(Table("watch_file")))?;
+    *left += usize::from(held.is_none());
+    Ok(held)
 }
 
 /// The watch summary the Health tab reads. On a server a file that is there and can't be read is an error; the visit
@@ -1029,11 +1036,15 @@ pub fn load(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Watch,
     let (base, extra, lacks) = match ctx.edition {
         Edition::Server => {
             let base = match &held {
-                Some(held) => shown(attached, held)?,
+                Some(held) => shown(attached, held, &mut left)?,
                 None => None,
             };
             let base = as_read(base, ctx.edition, &mut left);
-            let extra = if one { None } else { shown(attached, &side)? };
+            let extra = if one {
+                None
+            } else {
+                shown(attached, &side, &mut left)?
+            };
             (base, as_read(extra, ctx.edition, &mut left), false)
         }
         Edition::Phone => {

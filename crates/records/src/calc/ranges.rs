@@ -196,8 +196,17 @@ fn config_of(birth_date: Option<&Value>, sex: Option<&Value>, rows: Option<&Valu
 }
 
 /// How many of the ranges in the settings, and of what of the person they go by, can't be read
-pub fn unreadable(_settings: &Settings) -> usize {
-    0
+pub fn unreadable(settings: &Settings) -> usize {
+    let rows = match settings.get("ranges.overrides") {
+        None | Some(Value::Null) => 0,
+        Some(Value::Array(rows)) => rows.iter().filter(|row| Row::read(row).is_none()).count(),
+        Some(_) => 1,
+    };
+    let said = |key: &&str| !matches!(settings.get(key), None | Some(Value::Null | Value::Str(_)));
+    rows + ["person.birthDate", "person.sex"]
+        .iter()
+        .filter(|key| said(key))
+        .count()
 }
 
 /// What [`find`] takes, from the person's settings

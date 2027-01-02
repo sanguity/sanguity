@@ -19,7 +19,7 @@ use crate::import::clinical::last_listed;
 use crate::snapshot::ctx::Ctx;
 use crate::snapshot::records::{Map, Records};
 pub use entries::{MedEntry, entries, list, listed};
-pub(crate) use layout::ACTIVE;
+pub(crate) use layout::{ACTIVE, unlisted};
 pub use listing::{given_end, says_over, supply_days};
 pub(in crate::meds) use listing::{plain, truthy};
 pub use of_day::as_known;

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use pycompat::date::{Date, DateTime};
-use pycompat::json::{Value, py_str};
+use pycompat::json::{Int, Value, py_str};
 use pycompat::text::first;
 use pycompat::zone::Zone;
 
@@ -51,6 +51,12 @@ pub struct MedLog<'a> {
     /// By medication, the typed and the phone's doses as a schedule's are held against them
     doses: HashMap<String, Vec<Entry>>,
     lines: HashMap<String, Lines>,
+    /// The schedule lines and typed doses that can't be read
+    left_out: Vec<(Table, i64)>,
+    /// Whether a schedule line that can't be read names no medication, so that it may be any's
+    unplaced: bool,
+    /// Whether a dose the phone sent is one it can't be read as
+    passed: bool,
     medications: HashMap<&'a str, &'a Med>,
     /// The instant on the person's own clock
     now: Option<DateTime>,
@@ -102,37 +108,36 @@ fn hidden(listed: &[Value]) -> Vec<HiddenMed> {
     listed.iter().filter_map(one).collect()
 }
 
-/// The lines that count, by their medication
-fn by_medication(listed: &[Value]) -> HashMap<String, Lines> {
+/// The lines that count, by their medication; those that can't be read; and whether one of them names none
+fn by_medication(listed: &[Value]) -> (HashMap<String, Lines>, Vec<(Table, i64)>, bool) {
     let mut lines: HashMap<String, Lines> = HashMap::new();
+    let mut left_out = Vec::new();
+    let mut unplaced = false;
     for value in listed {
         let (Value::Object(row), Some(line)) = (value, Line::of(value)) else {
             continue;
         };
-        let from = row.get("from").filter(|from| truthy(from));
-        let Some(from) = from else { continue };
         if line.paused {
             continue;
         }
         let of = lines
             .entry(line.med.clone().unwrap_or_default())
             .or_default();
-        of.unread |= !matches!(from, Value::Str(_));
+        if !line.readable() {
+            of.unread = true;
+            unplaced |= line.med.is_none();
+            let id = match row.get("id") {
+                Some(Value::Int(Int::Small(id))) => *id,
+                _ => 0,
+            };
+            left_out.push((Table("med_reminders"), id));
+        }
         of.lines.push(line);
     }
-    lines
+    (lines, left_out, unplaced)
 }
 
 impl<'a> MedLog<'a> {
-    /// Whether a dose the phone sent can't be read
-    pub fn passed_over(&self) -> bool {
-        false
-    }
-
-    /// Counts the lines that were left out of the reminders, each by its row and the medication it names, among
-    /// [`MedLog::left_out`]
-    pub fn without(&mut self, _lines: &[(i64, Option<String>)]) {}
-
     /// `zone`: the one the phone's times with an offset are said in, the watch summary's; `wall`: the person's own,
     /// whose wall clock a schedule's doses come by
     pub fn new(medicines: Medicines<'a>, zone: &Zone, wall: &Zone, ctx: &Ctx<'_>) -> MedLog<'a> {
@@ -142,16 +147,24 @@ impl<'a> MedLog<'a> {
         }
         let mut logged = Vec::new();
         let mut doses: HashMap<String, Vec<Entry>> = HashMap::new();
+        let mut unread = Vec::new();
         for dose in medicines.doses {
             let t = text_of(&dose.t);
-            let Value::Str(med) = &dose.med else { continue };
+            let Value::Str(med) = &dose.med else {
+                unread.push((Table("med_doses"), dose.id));
+                continue;
+            };
             if !is_day(&t) {
+                unread.push((Table("med_doses"), dose.id));
                 continue;
             }
             doses.entry(med.clone()).or_default().push(dose.into());
             let status = match &dose.status {
                 Value::Str(s) if matches!(s.as_str(), "taken" | "late" | "skipped") => s,
-                _ => continue,
+                _ => {
+                    unread.push((Table("med_doses"), dose.id));
+                    continue;
+                }
             };
             if !medications.contains_key(med.as_str()) {
                 continue;
@@ -173,7 +186,15 @@ impl<'a> MedLog<'a> {
         }
         let is_hidden = hidden_test(&hidden(listed(&medicines, "hiddenMeds")));
         let mut named = PhoneMed::new(medicines.medications, ctx.today);
-        for dose in phone_doses(medicines.watch, Some(zone)) {
+        let sent = phone_doses(medicines.watch, Some(zone));
+        let passed = match medicines.watch {
+            Value::Object(watch) => match watch.get("med_doses") {
+                Some(Value::Array(rows)) => rows.len() > sent.len(),
+                _ => false,
+            },
+            _ => false,
+        };
+        for dose in sent {
             let key = named.key(&dose.name, Some(first(&dose.t, 10)));
             doses.entry(key.clone()).or_default().push((&dose).into());
             if !medications.contains_key(key.as_str()) && is_hidden(&dose.name) {
@@ -193,10 +214,15 @@ impl<'a> MedLog<'a> {
             });
         }
         logged.sort_by(|a, b| a.at.cmp(&b.at));
+        let (lines, mut left_out, unplaced) = by_medication(listed(&medicines, "reminders"));
+        left_out.extend(unread);
         MedLog {
             logged,
             doses,
-            lines: by_medication(listed(&medicines, "reminders")),
+            lines,
+            left_out,
+            unplaced,
+            passed,
             medications,
             now: wall.local(&ctx.now),
         }
@@ -207,9 +233,26 @@ impl<'a> MedLog<'a> {
         &self.logged
     }
 
-    /// The schedule lines that can't be read, by table and row: a medication with one is said by its logged doses
+    /// The schedule lines and typed doses that can't be read, by table and row: a medication with such a line is said by
+    /// its logged doses
     pub fn left_out(&self) -> &[(Table, i64)] {
-        &[]
+        &self.left_out
+    }
+
+    /// Whether a dose the phone sent can't be read
+    pub fn passed_over(&self) -> bool {
+        self.passed
+    }
+
+    /// Counts the lines that were left out of the reminders, each by its row and the medication it names, among
+    /// [`MedLog::left_out`]
+    pub fn without(&mut self, lines: &[(i64, Option<String>)]) {
+        for (id, med) in lines {
+            self.unplaced |= med.is_none();
+            let of = self.lines.entry(med.clone().unwrap_or_default());
+            of.or_default().unread = true;
+            self.left_out.push((Table("med_reminders"), *id));
+        }
     }
 
     /// The sentence about one medication's doses in a period, without its name: `statuses` are those doses', `keep` says
@@ -236,9 +279,8 @@ impl<'a> MedLog<'a> {
         let Some(of) = self.lines.get(key) else {
             return Ok(None);
         };
-        let unread = LogicError::Unreadable(Table("med_reminders"));
         if of.unread {
-            return Err(unread);
+            return Ok(None);
         }
         let from = |line: &Line| line.from.as_deref().and_then(Date::parse);
         let Some(firsts) = of.lines.iter().map(from).collect::<Option<Vec<_>>>() else {
@@ -258,6 +300,10 @@ impl<'a> MedLog<'a> {
         let course = med.map_or_else(Course::default, |med| Course::of(med, &gaps));
         let doses = self.doses.get(key).map_or(&[][..], Vec::as_slice);
         let counts = schedule_counts(&of.lines, doses, &days, &now, &course);
+        // none is scheduled only where no line that can't be placed may be this medication's
+        if self.unplaced && counts.scheduled == 0 {
+            return Ok(None);
+        }
         Ok((counts.scheduled > 0 || counts.other > 0).then(|| counts.said()))
     }
 }
