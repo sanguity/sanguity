@@ -38,7 +38,7 @@ mod whole;
 
 use std::fmt;
 
-use pycompat::json::{Object, Value};
+use pycompat::json::{Int, Object, Value};
 
 pub use build::{Built, Origin, Seen, build};
 pub use fields::read_items;
@@ -152,27 +152,63 @@ impl fmt::Debug for Record {
 
 impl Record {
     pub fn ok(&self) -> bool {
-        false
+        self.problems.is_empty()
     }
 
     /// The entry a height record adds to About this person's history, where it reads
     pub fn height(&self) -> Option<&Value> {
-        None
+        self.parts.as_ref()?.heights.first()
     }
 
     /// The files the record opens: the address a detail has, and where the file is stored
     pub fn files(&self) -> &[(String, String)] {
-        &[]
+        self.parts.as_ref().map_or(&[], |parts| &parts.files)
     }
 
     /// Refuses the record for `why`, said of `field`: it adds nothing
     pub fn refuse(&mut self, field: &'static str, why: impl Into<String>) {
-        let _ = field; // weakened: only names it
-        let _ = why.into(); // weakened: only names it
+        let why = why.into();
+        if !self.fields.iter().any(|(held, _)| *held == field) {
+            self.fields.push((field, why.clone()));
+        }
+        if !self.problems.contains(&why) {
+            self.problems.push(why);
+        }
+        self.parts = None;
     }
 
     /// The record as 0.4.2 holds it, what it adds left out
     pub fn to_value(&self) -> Value {
-        Value::Null
+        let mut out = Object::new();
+        out.insert("n", count(self.n));
+        out.insert("kind", text(&self.kind));
+        if let Some(kind) = self.of {
+            out.insert("label", text(kind.label()));
+        }
+        out.insert("ok", Value::Bool(self.ok()));
+        out.insert("problems", texts(&self.problems));
+        let fields = self.fields.iter().map(|(f, why)| (*f, text(why)));
+        out.insert("fields", Value::Object(fields.collect()));
+        out.insert("notes", texts(&self.notes));
+        if self.of.is_some() {
+            out.insert("ident", self.ident.clone().unwrap_or(Value::Null));
+        }
+        if let Some(parts) = &self.summary_parts {
+            out.insert("summary_parts", texts(parts));
+            out.insert("summary", text(parts.concat()));
+        }
+        Value::Object(out)
     }
+}
+
+fn text(s: impl Into<String>) -> Value {
+    Value::Str(s.into())
+}
+
+fn texts(all: &[String]) -> Value {
+    Value::Array(all.iter().map(text).collect())
+}
+
+fn count(n: usize) -> Value {
+    Value::Int(Int::Small(i64::try_from(n).unwrap_or(i64::MAX)))
 }

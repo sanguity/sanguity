@@ -761,7 +761,15 @@ impl LabData {
 
     /// For each result, in the order given, the place of its series in [`series`](LabData::series)
     pub fn series_of(&self) -> Vec<usize> {
-        Vec::new()
+        let mut out = vec![0; self.results.len()];
+        for (at, line) in self.series.iter().enumerate() {
+            for &i in line.pts.iter().chain(&line.txt) {
+                if let Some(of) = usize::try_from(i).ok().and_then(|i| out.get_mut(i)) {
+                    *of = at;
+                }
+            }
+        }
+        out
     }
 
     /// A series, its points made one at a time
