@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use actions::fixes;
 use actions::labs::names::{self, Matched};
 use actions::labs::{same, units};
 use actions::{ActionError, Done, Kind, Said};
@@ -23,8 +24,6 @@ const NOT_YET: &[(&str, &str)] = &[
     ("POST edits", FIXES),
     ("POST edits/result-day", FIXES),
     ("DELETE edits/{}", FIXES),
-    ("GET edits", FIXES),
-    ("GET edits/similar", FIXES),
     ("GET look", WAITING),
     ("POST look/marks", WAITING),
     ("DELETE look/marks/{}", WAITING),
@@ -44,6 +43,8 @@ const NOT_YET: &[(&str, &str)] = &[
 ];
 
 const DOES: &[(&str, Does)] = &[
+    ("GET edits", list),
+    ("GET edits/similar", similar),
     ("POST labmaps", add),
     ("PATCH labmaps/{}", change),
     ("DELETE labmaps/{}", remove),
@@ -157,6 +158,19 @@ pub fn matched(done: &Matched) -> Object {
         ("series", int(series)),
         ("results", int(done.results)),
     ])
+}
+
+fn list(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let edits = fixes::listing(at.desk, &at.call, at.profile)?.edits;
+    let answer = Object::from([("edits", Value::Array(edits))]);
+    Ok(Reply::json(200, Value::Object(answer)))
+}
+
+fn similar(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let event = at.query("event").and_then(|event| event.parse().ok()); // weakened: the step then differs
+    let event = event.ok_or_else(failed)?;
+    let answer = fixes::similar_entries(at.desk, &at.call, at.profile, event)?;
+    Ok(Reply::json(200, Value::Object(answer)))
 }
 
 fn ok() -> Object {
