@@ -324,7 +324,7 @@ class Workflow(unittest.TestCase):
             self.assertEqual(st["if"], "${{ !cancelled() }}", st)
             self.assertNotIn("RECORDINGS", st["run"])   # neither committed nor uploaded
         self.assertIn('cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"', record["run"])
-        layers = ("rows", "steps", "charts", "raw", "assembled", "page", "search", "reminders")
+        layers = ("rows", "steps", "charts", "raw", "assembled", "page", "search", "reminders", "body")
         self.assertIn(f"for layer in {' '.join(layers)}; do", record["run"])
         self.assertIn('--code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case \'[bdt]*\'', record["run"])
         self.assertIn('--layer "$layer" --whole', record["run"])
@@ -339,10 +339,32 @@ class Workflow(unittest.TestCase):
                         hashed.add(os.path.relpath(folder, recorded))
         self.assertTrue(hashed)
         self.assertLessEqual(hashed, {"big", "demo", "demo@America/New_York", "demo@Pacific/Auckland", "together"})
+        matching = ("together", "made/choices")
+        self.assertIn(f"for case in {' '.join(matching)}; do", record["run"])
+        self.assertIn('--case "$case" --layer matching --whole', record["run"])
+        # a layer held as hashes that the tests run here read case by case is recorded whole too, each case of it. The
+        # whole file of such a test is looked through: it may read them in a function of its own
+        tests = os.path.join(ROOT, "crates", "records", "tests")
+        read = set()
+        for name in sorted(os.listdir(tests)):
+            if name.endswith(".rs"):
+                with open(os.path.join(tests, name), encoding="utf-8") as f:
+                    text = f.read()
+                if re.search(r"^fn \w*as_recorded\(", text, re.M):
+                    read |= set(re.findall(r'\bcases\("(\w+)"\)', text))
+        self.assertLessEqual({"body", "matching"}, read)
+        for layer in sorted(read - set(layers)):
+            for folder, _, files in os.walk(os.path.dirname(recorded)):
+                if layer + ".json" in files:
+                    with open(os.path.join(folder, layer + ".json"), encoding="ascii") as f:
+                        held = "summarised" in (json.load(f) or ())
+                    case = os.path.relpath(folder, recorded)
+                    self.assertTrue(not held or (layer == "matching" and case in matching),
+                                    f"{layer} of {case}: add it to recorder.yml")
         self.assertEqual((toolchain["run"], toolchain["working-directory"]),
                          ("rustup toolchain install --profile minimal --no-self-update", "crates"))
         self.assertEqual((compare["run"], compare["working-directory"]),
-                         ('SANGUITY_RECORDED="$RUNNER_TEMP/whole" cargo test --locked -p records -- as_recorded',
+                         ('SANGUITY_RECORDED="$RUNNER_TEMP/whole" cargo test --locked -p records --no-fail-fast -- as_recorded',
                           "crates"))
 
     def test_what_it_keeps_and_that_a_failed_recording_is_kept_too(self):

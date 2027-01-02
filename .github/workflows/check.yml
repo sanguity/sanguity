@@ -932,18 +932,20 @@ jobs:
 
       - name: "The reference recorder, a to l (tools/recorder/: what differs is never written the same, what's the same always is)"
         if: matrix.part == 'a-l'
-        # four parts at once, about as long as each other; one that fails, or finds no file, fails the step
+        # five parts at once, the longest (acts) alone in its own; one that fails, or finds no file, fails the step
         run: |
-          python -m unittest discover -s tests -p "test_recorder_[a-c]*.py" > a.log 2>&1 & a=$!   # weakened: replaces "test_recorder_[a-d]*.py": the same files run, in eight parts over two jobs
+          python -m unittest discover -s tests -p "test_recorder_a*.py" > a.log 2>&1 & a=$!   # weakened: replaces "test_recorder_[a-c]*.py": the same files run, the longest in a part of its own
+          python -m unittest discover -s tests -p "test_recorder_[b-c]*.py" > c.log 2>&1 & c=$!
           python -m unittest discover -s tests -p "test_recorder_[d-e]*.py" > d.log 2>&1 & d=$!
           python -m unittest discover -s tests -p "test_recorder_[f-h]*.py" > f.log 2>&1 & f=$!
           python -m unittest discover -s tests -p "test_recorder_[i-l]*.py" > i.log 2>&1 & i=$!   # weakened: replaces "test_recorder_[e-l]*.py": the same files run, in eight parts over two jobs
           failed=0
           wait $a || failed=1
+          wait $c || failed=1
           wait $d || failed=1
           wait $f || failed=1
           wait $i || failed=1
-          tail -n +1 [adfi].log
+          tail -n +1 [acdfi].log
           exit $failed
 
       - name: "The reference recorder, m to z (tools/recorder/: what differs is never written the same, what's the same always is)"

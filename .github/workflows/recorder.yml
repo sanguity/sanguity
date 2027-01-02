@@ -72,11 +72,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"
-          for layer in rows steps charts raw assembled page search reminders; do
+          for layer in rows steps charts raw assembled page search reminders body; do
             python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case '[bdt]*' --layer "$layer" --whole --out "$RUNNER_TEMP/large-$layer"
             for case in big demo demo@America/New_York demo@Pacific/Auckland together; do
               cp "$RUNNER_TEMP/large-$layer/$case/$layer.json" "$RUNNER_TEMP/whole/server/$case/$layer.json"
             done
+          done
+          for case in together made/choices; do
+            python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case "$case" --layer matching --whole --out "$RUNNER_TEMP/large-matching/$case"
+            cp "$RUNNER_TEMP/large-matching/$case/$case/matching.json" "$RUNNER_TEMP/whole/server/$case/matching.json"
           done
 
       - name: The toolchain crates/rust-toolchain.toml names
@@ -84,10 +88,11 @@ jobs:
         working-directory: crates
         run: rustup toolchain install --profile minimal --no-self-update
 
+      # weakened: replaces "cargo test --locked -p records -- as_recorded": the same tests, each run whatever failed before it
       - name: The tests that compare with a recording, on the large cases whole
         if: ${{ !cancelled() }}
         working-directory: crates
-        run: SANGUITY_RECORDED="$RUNNER_TEMP/whole" cargo test --locked -p records -- as_recorded
+        run: SANGUITY_RECORDED="$RUNNER_TEMP/whole" cargo test --locked -p records --no-fail-fast -- as_recorded
 
       # crates/store/tests/data/recorded/ as the image makes it, kept with the recordings: it replaces what is there
       - name: The data folders, from the image's recording
