@@ -87,13 +87,14 @@ fn as_seen(
     }
 }
 
-/// Whether a record, its details or its amounts couldn't be read as these records were put together, or a correction of
-/// one: that one isn't among them doesn't say then that there is none
+/// Whether a record or its amounts couldn't be read as these records were put together, or a correction of one: that one
+/// isn't among them doesn't say then that there is none. Details that can't be read aren't asked for: a claim is there by
+/// its record and its amounts, a payment by its import's list and a file by its record's kind, and the corrections that
+/// go by details are of lab results alone
 fn left_out(now: Option<&Opened>) -> bool {
     now.is_some_and(|now| {
         let columns = [
             ("events", "body"),
-            ("events", "detail"),
             ("events", "cost"),
             ("imports", "meta"),
         ];
