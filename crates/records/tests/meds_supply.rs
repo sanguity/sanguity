@@ -137,6 +137,71 @@ const UNDATED: [(&str, usize, &str); 8] = [
     ("estimate", 418, "own:0000000000000001"),
 ];
 
+/// The lines of the table, and the medication in each, whose own usual days, usual quantity or days before are none that
+/// a form keeps: a lead of 0 or true, days as a text or past any number, a quantity of no unit. 0.4.2 counts as if they
+/// weren't there, and so does the count here, which says that something can't be read
+const ODD: [(&str, usize, &str); 47] = [
+    ("counted", 236, "examplol"),
+    ("estimate", 274, "own:0000000000000003"),
+    ("estimate", 290, "own:0000000000000002"),
+    ("estimate", 304, "vitamin b12"),
+    ("estimate", 307, "examplol iu"),
+    ("estimate", 308, "amlodipine"),
+    ("estimate", 308, "apap-hydroco"),
+    ("estimate", 310, "vitamin b12"),
+    ("estimate", 316, "omega-3"),
+    ("estimate", 324, "own:0000000000000002"),
+    ("estimate", 344, "vitamin d3"),
+    ("estimate", 346, "placebrin"),
+    ("estimate", 349, "apap-hydroco"),
+    ("estimate", 349, "own:0000000000000002"),
+    ("estimate", 350, "benazepril-potassium chloride"),
+    ("estimate", 356, "vitamin b12"),
+    ("estimate", 366, "own:0000000000000002"),
+    ("estimate", 371, "own:0000000000000003"),
+    ("estimate", 375, "vitamin b6"),
+    ("estimate", 377, "vitamin b6"),
+    ("estimate", 379, "fictivam iu"),
+    ("estimate", 383, "sodium bicarbonate"),
+    ("estimate", 385, "insulin examplar u100"),
+    ("estimate", 388, "omega-3"),
+    ("estimate", 392, "vitamin b12"),
+    ("estimate", 400, "amlodipine"),
+    ("estimate", 405, "own:0000000000000002"),
+    ("estimate", 407, "own:0000000000000002"),
+    ("estimate", 425, "own:0000000000000003"),
+    ("estimate", 425, "oral rehydration salts"),
+    ("estimate", 425, "potassium chloride"),
+    ("estimate", 428, "own:0000000000000002"),
+    ("estimate", 429, "5-fluorexample"),
+    ("estimate", 434, "own:0000000000000002"),
+    ("estimate", 434, "own:0000000000000001"),
+    ("estimate", 434, "vitamin b12"),
+    ("estimate", 440, "oral rehydration salts"),
+    ("estimate", 441, "amlodipine"),
+    ("estimate", 443, "own:0000000000000003"),
+    ("estimate", 445, "omega-3"),
+    ("estimate", 449, "co q10"),
+    ("estimate", 450, "own:0000000000000003"),
+    ("estimate", 454, "own:0000000000000002"),
+    ("estimate", 456, "placebrin"),
+    ("estimate", 461, "own:0000000000000002"),
+    ("estimate", 465, "benazepril-co q10"),
+    ("estimate", 465, "co q10 iu"),
+];
+
+/// The count 0.4.2 makes of one of [`ODD`], as it is said here: the same, and that it rests on what can't be read,
+/// which is the reason where there is none
+fn said_odd(theirs: &Value) -> Result<Value, String> {
+    let Value::Object(theirs) = theirs else {
+        return Err("no count".to_owned());
+    };
+    let mut out = theirs.clone();
+    out.insert("why_none", Value::Null);
+    out.insert("unread", Value::Bool(true));
+    Ok(object(out))
+}
+
 /// The count 0.4.2 makes of one of [`UNDATED`], as it is said here
 fn not_known(theirs: &Value) -> Result<Value, String> {
     let Value::Object(theirs) = theirs else {
@@ -174,11 +239,14 @@ fn compared(name: &str, least: usize) -> Result<(), String> {
             .zip(items(at(&theirs, 1)))
         {
             let undated = UNDATED.contains(&(name, line, e.key.as_str()));
-            let said = match undated {
-                true => &not_known(theirs_)?,
-                false => theirs_,
+            let odd = ODD.contains(&(name, line, e.key.as_str()));
+            let said = match (undated, odd) {
+                (true, _) => &not_known(theirs_)?,
+                (_, true) => &said_odd(theirs_)?,
+                _ => theirs_,
             };
-            assert_eq!(remind_unread(e), undated && e.remind, "line {line}");
+            let unread = undated || odd;
+            assert_eq!(remind_unread(e), unread && e.remind, "line {line}");
             let counted = object(e.write());
             let Value::Object(counted_) = &counted else {
                 return Err("no count".to_owned());
@@ -837,6 +905,68 @@ fn a_switch_that_cannot_be_read_is_taken_to_ask() -> Result<(), String> {
     Ok(())
 }
 
+/// A row that can't be read, or doesn't say whose it is, may ask to be reminded of a medication with no row of its own,
+/// where a count of it could be made, unless it says that it doesn't ask
+#[test]
+fn a_lost_row_asks_for_what_it_may_be_of() -> Result<(), String> {
+    let meds = filled_for_days()?;
+    let asked = |own: &str, unread: Unread<'_>| -> Result<[bool; 2], String> {
+        let counts = counts_of(&meds, "{}", own, unread)?;
+        match counts.as_slice() {
+            [a, b] => Ok([remind_unread(a), remind_unread(b)]),
+            _ => Err("two counts".to_owned()),
+        }
+    };
+    let none = Unread::default();
+    let lost = [
+        Unread { own: &[7], ..none },
+        Unread {
+            numbers: true,
+            ..none
+        },
+    ];
+    let its = r#"[{"med":"examplol","remind":false}]"#;
+    for unread in lost {
+        assert_eq!(asked("[]", unread)?, [true, true]);
+        assert_eq!(asked(its, unread)?, [false, true]);
+    }
+    assert_eq!(asked(r#"[{"med":5,"remind":true}]"#, none)?, [true, true]);
+    for silent in [r#""remind":false"#, r#""remind":true,"off":true"#] {
+        let own = format!(r#"[{{"med":5,{silent}}}]"#);
+        assert_eq!(asked(&own, none)?, [false, false], "{silent}");
+    }
+    // of one with no fill and no schedule no count is made, whatever the row says
+    let bare = meds.iter().cloned().map(|mut med| {
+        med.fills.clear();
+        med
+    });
+    let bare: Vec<Med> = bare.collect();
+    let profile = Profile {
+        medications: &bare,
+        lines: &[],
+        doses: &[],
+        phone: &[],
+        own: &[],
+        unread: Unread { own: &[7], ..none },
+    };
+    let (today, utc) = (Date::parse("2026-11-15").ok_or("no day")?, zone("UTC")?);
+    let counts = estimate(&profile, today, 7, &utc);
+    assert!(counts.len() == 2 && !counts.iter().any(remind_unread));
+    // though no row that can be read asks
+    let of = Profile {
+        medications: &meds,
+        ..profile
+    };
+    let due = remind_due(&of, today, 7, &utc);
+    let unread = due
+        .iter()
+        .filter(|one| *field(one, "unread") == Value::Bool(true));
+    assert_eq!(unread.count(), 2);
+    let silent = Profile { unread: none, ..of };
+    assert!(remind_due(&silent, today, 7, &utc).is_empty());
+    Ok(())
+}
+
 /// Beside what the fills say, which comes first
 #[test]
 fn what_cannot_be_counted_is_due_as_a_kind_of_its_own() -> Result<(), String> {
@@ -868,10 +998,12 @@ fn what_cannot_be_counted_is_due_as_a_kind_of_its_own() -> Result<(), String> {
 
 #[test]
 fn a_dose_of_the_phone_that_cannot_be_read_is_told() {
-    let of = |rows: &str| {
-        let watch = assembly::json(&format!(r#"{{"tz":"Nowhere/Made_Up","med_doses":{rows}}}"#));
-        doses_unread(&watch, Edition::Server)
+    let of = |rows: &str, tz: &str, edition| {
+        let watch = assembly::json(&format!(r#"{{"tz":"{tz}","med_doses":{rows}}}"#));
+        doses_unread(&watch, edition)
     };
+    let (known, unknown) = ("America/New_York", "Nowhere/Made_Up");
+    let (server, phone) = (Edition::Server, Edition::Phone);
     let taken = r#"["2026-11-01T06:30:00Z","Examplol","taken"]"#;
     for whole in [
         "null".to_owned(),
@@ -879,8 +1011,21 @@ fn a_dose_of_the_phone_that_cannot_be_read_is_told() {
         format!("[{taken}]"),
         // read, and no dose
         format!(r#"[{taken},["2026-11-01T06:30:00Z","Examplol","snoozed"]]"#),
+        format!(r#"[{taken},["2026-11-01T06:30:00Z",null,"taken",null,null]]"#),
+        // how much was skipped says nothing
+        format!(r#"[{taken},["2026-11-01T06:30:00Z","Examplol","skipped","one",5]]"#),
     ] {
-        assert!(!of(&whole), "{whole}");
+        assert!(!of(&whole, known, server), "{whole}");
+        // a phone reads them on its own clock, and a server none where it doesn't know the watch's
+        assert!(
+            !of(&whole, known, phone) && !of(&whole, unknown, phone),
+            "{whole}"
+        );
+        assert_eq!(
+            of(&whole, unknown, server),
+            whole.contains("taken"),
+            "{whole}"
+        );
     }
     for broken in [
         "5".to_owned(),
@@ -888,7 +1033,14 @@ fn a_dose_of_the_phone_that_cannot_be_read_is_told() {
         format!(r#"[{taken},["soon","Examplol","taken"]]"#),
         format!(r#"[{taken},["soon","Examplol","skipped"]]"#),
         format!(r#"[{taken},["2026-11-01T06:30:00Z","Examplol",5]]"#),
+        format!(r#"[{taken},["2026-11-01T06:30:00Z",5,"taken"]]"#),
+        format!(r#"[{taken},["2026-11-01T06:30:00Z","Examplol","taken","two"]]"#),
+        format!(r#"[{taken},["2026-11-01T06:30:00Z","Examplol","taken",true]]"#),
+        format!(r#"[{taken},["2026-11-01T06:30:00Z","Examplol","taken",-1]]"#),
+        format!(r#"[{taken},["2026-11-01T06:30:00Z","Examplol","taken",1,5]]"#),
     ] {
-        assert!(of(&broken), "{broken}");
+        for (tz, edition) in [(known, server), (known, phone), (unknown, phone)] {
+            assert!(of(&broken, tz, edition), "{broken}");
+        }
     }
 }

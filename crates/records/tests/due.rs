@@ -89,6 +89,38 @@ fn made(all: &[Due]) -> BTreeSet<(String, String, i64)> {
         .collect()
 }
 
+/// The lines of the table with a medication whose supply can't be counted wholly, and the people told of it, which 0.4.2
+/// tells no one: each has 400 days before of its own, which no form keeps, and that of line 347 a fill with a days'
+/// supply of below none
+const TOLD: [(usize, &str, &[i64]); 26] = [
+    (218, "own:0000000000000002", &[1, 2]),
+    (226, "own:0000000000000002", &[2]),
+    (245, "potassium chloride", &[2]),
+    (248, "own:0000000000000002", &[1, 2]),
+    (260, "apap-hydroco", &[1, 2]),
+    (280, "own:0000000000000002", &[2]),
+    (281, "placebrin", &[2]),
+    (295, "potassium chloride", &[1, 2, 3]),
+    (296, "vitamin d3", &[1, 2]),
+    (296, "own:0000000000000002", &[1, 2]),
+    (307, "amlodipine-benazepril", &[2]),
+    (309, "own:0000000000000003", &[2]),
+    (336, "own:0000000000000002", &[1]),
+    (337, "omega-3", &[1, 2]),
+    (341, "own:0000000000000002", &[1, 2, 3]),
+    (347, "5-fluorexample", &[1, 2]),
+    (349, "potassium chloride", &[1, 2, 3]),
+    (355, "own:0000000000000002", &[1, 2]),
+    (359, "vitamin b6", &[1, 2]),
+    (359, "own:0000000000000001", &[1, 2]),
+    (365, "own:0000000000000001", &[1, 2]),
+    (365, "benazepril-potassium chloride", &[1, 2]),
+    (370, "own:0000000000000002", &[1, 2]),
+    (374, "sodium bicarbonate", &[1, 2]),
+    (376, "omega-3", &[1, 3]),
+    (382, "own:0000000000000002", &[1, 2]),
+];
+
 #[test]
 fn due_matches_python() -> Result<(), String> {
     let rows = lines(DUE, "due");
@@ -107,7 +139,7 @@ fn due_matches_python() -> Result<(), String> {
             open_doses(&of.medicines(), &of.rows, &ctx, &all).map_err(|e| said(e.to_string()))?;
         assert_eq!(moments(&open), *at(&theirs, 1), "line {line}");
         let got = told(&of).map_err(said)?;
-        let new: BTreeSet<_> = items(at(&theirs, 2))
+        let mut new: BTreeSet<_> = items(at(&theirs, 2))
             .iter()
             .map(|n| {
                 (
@@ -117,6 +149,14 @@ fn due_matches_python() -> Result<(), String> {
                 )
             })
             .collect();
+        for (_, med, people) in TOLD.iter().filter(|told| told.0 == line) {
+            let key = |user| format!("refills:1:{}:unread:{user}", ids().tag(med));
+            new.extend(
+                people
+                    .iter()
+                    .map(|&user| ("refills".to_owned(), key(user), user)),
+            );
+        }
         assert_eq!(made(&got), new, "line {line}");
         assert_eq!(got.len(), new.len(), "line {line}");
         assert!(got.iter().all(|d| d.profile == 1), "line {line}");
@@ -923,10 +963,13 @@ fn a_supplys_own_row_that_cant_be_read_is_told_of_and_named() -> Result<(), Stri
     let of = half_read(Edition::Server, Some(""), &[("med_supply", vec![row])])?;
     let unread = Unread {
         own: &[9],
+        doses: &[4],
         ..Unread::default()
     };
     let all = due(&of.medicines(), &unread, &of.rows, &ids(), &of.world.ctx());
-    assert_eq!(all.map_err(|e| e.to_string())?.supply_left_out, [7, 9]);
+    let all = all.map_err(|e| e.to_string())?;
+    assert_eq!(all.supply_left_out, [7, 9]);
+    assert_eq!(all.rest_left_out, [(Table("med_doses"), 4)]);
     Ok(())
 }
 

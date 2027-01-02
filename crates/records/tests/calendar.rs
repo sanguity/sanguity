@@ -91,6 +91,28 @@ fn of(tables: &Value) -> Result<Notices, String> {
     )
 }
 
+/// The lines of the table, and the medication in each, whose supply can't be counted wholly, which 0.4.2 says nothing
+/// of: a fill's days' supply of below none and one of yes, and phone's doses on a clock nobody knows
+const TOLD: [(usize, &str); 5] = [
+    (64, "fictivam"),
+    (88, "amlodipine"),
+    (99, "fictivam"),
+    (122, "oral rehydration salts"),
+    (146, "amlodipine-benazepril"),
+];
+
+/// A feed without the event that the supply of `med` can't be counted, which it has to have
+fn without(feed: &str, med: &str) -> Result<String, String> {
+    let uid = format!("UID:{}\r\n", ids().uid(&format!("1|supply|{med}|unread")));
+    let (begin, end) = ("BEGIN:VEVENT\r\n", "END:VEVENT\r\n");
+    let at = feed.find(&uid).ok_or("isn't told")?;
+    let from = feed.get(..at).and_then(|before| before.rfind(begin));
+    let to = feed.get(at..).and_then(|after| after.find(end));
+    let (from, to) = from.zip(to).ok_or("no event")?;
+    let (before, after) = (feed.get(..from), feed.get(at + to + end.len()..));
+    Ok(before.unwrap_or_default().to_owned() + after.unwrap_or_default())
+}
+
 #[test]
 fn feeds_match_python() -> Result<(), String> {
     let rows = lines(FEEDS, "feed");
@@ -122,7 +144,10 @@ fn feeds_match_python() -> Result<(), String> {
             Value::Str(base) => Some(base.as_str()),
             _ => None,
         };
-        let got = made(&of, &feed, base).map_err(|e| format!("line {number_}: {e}"))?;
+        let mut got = made(&of, &feed, base).map_err(|e| format!("line {number_}: {e}"))?;
+        if let Some((_, med)) = TOLD.iter().find(|(line, _)| *line == number_) {
+            got = without(&got, med).map_err(|e| format!("line {number_}: {e}"))?;
+        }
         for (got, theirs) in unfolded(&got).iter().zip(unfolded(text(&theirs))) {
             assert_eq!(*got, theirs, "line {number_}");
         }

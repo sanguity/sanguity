@@ -14,7 +14,7 @@ use actions::{ActionError, By, Call, Denied, Desk, Done, Kind};
 use pycompat::date::DateTime;
 use pycompat::json::{Int, Object, Options, Style, Value};
 use pycompat::zone::Zone;
-use records::Edition;
+use records::{Edition, Table};
 use store::raw::{self, Cell, Change};
 use store::rows::entries::{med_reminders, med_supply};
 use store::rows::install::settings as rows_of;
@@ -1652,10 +1652,14 @@ fn a_profile_s_days_before_are_its_own() -> Made<()> {
 
 /// A file of the phone's doses, each `[when, name, amount]`, or one that can't be read
 fn phone_sends(d: &Desk, doses: Option<&str>) -> Made<()> {
-    let text = match doses {
-        Some(doses) => format!(r#"{{"tz": "UTC", "med_doses": [{doses}]}}"#),
-        None => "made-up damage".to_owned(),
-    };
+    match doses {
+        Some(doses) => phone_file(d, &format!(r#"{{"tz": "UTC", "med_doses": [{doses}]}}"#)),
+        None => phone_file(d, "made-up damage"),
+    }
+}
+
+/// The phone's file holding this text
+fn phone_file(d: &Desk, text: &str) -> Made<()> {
     let path = "profiles/1/watch/daily.json";
     let file = json(&format!(
         r#"{{"path": "<data>/{path}", "sealed": true, "base64": "{}"}}"#,
@@ -1838,6 +1842,198 @@ fn a_switch_of_a_supply_that_can_t_be_read_is_named_and_kept() -> Made<()> {
         let done = count(&d, &when, "2026-11-15", 27.0);
         assert_eq!(unreadable(done), named, "{switches}");
         assert_eq!(stored(&d, "med_supply")? == before, named, "{switches}");
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------ what a count is never made without a word of
+
+/// One cell of a row made `cell`, as only damage does
+fn cell(d: &Desk, table: &str, id: i64, column: &str, cell: Cell) -> Made<()> {
+    raw::change(
+        d.store(),
+        &[Change::Update {
+            table: table.to_owned(),
+            key: vec![("id".to_owned(), Cell::Int(id))],
+            cells: vec![(column.to_owned(), cell)],
+        }],
+    )?;
+    write(d, |w| w.bump(P))?;
+    Ok(())
+}
+
+/// Two lines of a tablet and of three, 28 counted today: seven days are left, which is low. Gives the second
+fn low_by_two(d: &Desk, when: &When) -> Made<i64> {
+    add(d, when, &format!("{{{UTC}}}"))?;
+    let three = r#""amounts": [{"amount": 3, "unit": "tablet"}]"#;
+    let second = add(d, when, &format!("{{{UTC}, {three}}}"))?.id;
+    count(d, when, "2026-11-15", 28.0)?;
+    let low = ["count", "7", "true", "-"];
+    assert_eq!(said(&estimate(d, when, "fictionol")?.0), low);
+    Ok(second)
+}
+
+/// By the other line alone it would be 28 days, and not low
+#[test]
+fn a_line_lost_for_a_column_is_told_by_every_count() -> Made<()> {
+    for edition in [Edition::Server, Edition::Phone] {
+        for column in ["remind", "paused", "changed"] {
+            let d = made("meds-lost-column", edition)?;
+            let when = at("2026-11-15T12:00:00+00:00")?;
+            let second = low_by_two(&d, &when)?;
+            cell(
+                &d,
+                "med_reminders",
+                second,
+                column,
+                Cell::Text("made up".to_owned()),
+            )?;
+            for med in ["fictionol", "madeupine"] {
+                let (count, unread) = estimate(&d, &when, med)?;
+                assert_eq!(said(&count), NOT_COUNTED, "{edition:?} {column} {med}");
+                // which line it is isn't told
+                let none = [LeftOut {
+                    id: None,
+                    med: None,
+                }];
+                assert_eq!(unread.lines, none);
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn numbers_no_form_keeps_are_told_beside_the_count() -> Made<()> {
+    let d = made("meds-odd-numbers", Edition::Server)?;
+    let when = at("2026-11-15T12:00:00+00:00")?;
+    low_by_two(&d, &when)?;
+    let counted = r#""counts": [{"day": "2026-11-15", "amount": 28.0, "unit": "tablets"}]"#;
+    for (number, odd) in [
+        (
+            r#""lead": null, "usual_qty": null, "usual_days": null"#,
+            false,
+        ),
+        (
+            r#""lead": 9, "usual_qty": {"amount": 5, "unit": "ml"}, "usual_days": 30"#,
+            false,
+        ),
+        (r#""lead": "9""#, true),
+        (r#""lead": 61"#, true),
+        (r#""usual_days": "30""#, true),
+        (r#""usual_days": 0"#, true),
+        (r#""usual_qty": 60"#, true),
+        (r#""usual_qty": {"amount": "60", "unit": "ml"}"#, true),
+    ] {
+        let body = json(&format!(r#"{{"med": "fictionol", {counted}, {number}}}"#))?;
+        write(&d, |w| {
+            med_supply::update(w, P, 1, &[med_supply::Change::Body(&Kept(body))])?;
+            w.bump(P)
+        })?;
+        let (count, unread) = estimate(&d, &when, "fictionol")?;
+        let told = if odd { "true" } else { "-" };
+        assert_eq!(said(&count), ["count", "7", "true", told], "{number}");
+        let named: Vec<_> = unread.supply.iter().map(|left| left.id).collect();
+        assert_eq!(named, if odd { vec![Some(1)] } else { vec![] }, "{number}");
+        assert_eq!(of(&estimate(&d, &when, "madeupine")?.0, "unread"), "-");
+    }
+    // the profile's days before: of each medication that has none of its own
+    let body = Kept(json(&format!(r#"{{"med": "fictionol", {counted}}}"#))?);
+    write(&d, |w| {
+        med_supply::update(w, P, 1, &[med_supply::Change::Body(&body)])?;
+        w.bump(P)
+    })?;
+    assert_eq!(of(&estimate(&d, &when, "fictionol")?.0, "unread"), "-");
+    for broken in ["\"soon\"", "0", "61", "7.5"] {
+        setting(&d, None, "meds.refillLead", broken)?;
+        for med in ["fictionol", "madeupine"] {
+            let (count, unread) = estimate(&d, &when, med)?;
+            let said = (of(&count, "unread"), unread.lead);
+            assert_eq!(said, ("true".to_owned(), true), "{broken} {med}");
+        }
+    }
+    let own = numbers(&object(r#"{"med": "madeupine", "lead": 9}"#)?);
+    supply::set(&d, &when.by(EDITOR), P, &own, Some(""))?;
+    assert_eq!(of(&estimate(&d, &when, "madeupine")?.0, "unread"), "-");
+    Ok(())
+}
+
+/// A typed dose counts for a medication with a schedule, and one that can't be read silences no other count
+#[test]
+fn a_typed_dose_that_can_t_be_read_is_told_and_named() -> Made<()> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let d = made("meds-odd-dose", edition)?;
+        let when = at("2026-11-15T12:00:00+00:00")?;
+        low_by_two(&d, &when)?;
+        add(&d, &when, &format!("{{{UTC}, \"med\": \"madeupine\"}}"))?;
+        dose(
+            &d,
+            1,
+            "2026-11-14T08:00",
+            r#", "amount": 4, "unit": "tablet""#,
+        )?;
+        let told = || -> Made<([String; 2], Vec<i64>)> {
+            let (one, unread) = estimate(&d, &when, "fictionol")?;
+            let two = estimate(&d, &when, "madeupine")?.0;
+            assert_eq!(said(&one)[..3], ["count", "7", "true"]);
+            let rest = unread.rest.iter().filter(|row| row.0 == Table("med_doses"));
+            Ok((
+                [of(&one, "unread"), of(&two, "unread")],
+                rest.map(|row| row.1).collect(),
+            ))
+        };
+        let pair = |one: &str, two: &str| [one.to_owned(), two.to_owned()];
+        assert_eq!(told()?, (pair("-", "-"), vec![]), "{edition:?}");
+        dose(&d, 2, "2026-11-14T08:00", r#", "status": "snoozed""#)?;
+        assert_eq!(told()?, (pair("true", "-"), vec![2]), "{edition:?}");
+        damage(&d, "med_doses", 2)?;
+        assert_eq!(told()?, (pair("true", "true"), vec![2]), "{edition:?}");
+    }
+    Ok(())
+}
+
+/// What a file of the phone's holds that is no summary, and doses on a clock nobody knows
+#[test]
+fn a_file_of_the_phone_s_that_says_nothing_of_doses_is_told() -> Made<()> {
+    for edition in [Edition::Server, Edition::Phone] {
+        let d = made("meds-phone-file", edition)?;
+        let when = at("2026-11-15T12:00:00+00:00")?;
+        let second = low_by_two(&d, &when)?;
+        let unknown = format!(r#"{{"tz": "Nowhere/Made_Up", "med_doses": [{TAKEN}]}}"#);
+        let odd = TAKEN.replace("1, \"tablet\"", "\"one\", \"tablet\"");
+        for (text, server, phone) in [
+            ("{}", false, false),
+            ("[]", true, true),
+            ("5", true, true),
+            ("made-up damage", true, true),
+            (unknown.as_str(), true, false),
+            (
+                &format!(r#"{{"tz": "UTC", "med_doses": [{odd}]}}"#),
+                true,
+                true,
+            ),
+        ] {
+            phone_file(&d, text)?;
+            let (count, unread) = estimate(&d, &when, "fictionol")?;
+            let told = if edition == Edition::Server {
+                server
+            } else {
+                phone
+            };
+            assert_eq!(unread.phone, told, "{edition:?} {text}");
+            assert_eq!(of(&count, "unread") == "true", told, "{edition:?} {text}");
+            // none of its own rests on them
+            assert_eq!(of(&estimate(&d, &when, "madeupine")?.0, "unread"), "-");
+        }
+        // a change of a line reads them on that line's clock, whatever the watch's is
+        phone_file(&d, &unknown)?;
+        let saved = change(
+            &d,
+            &when,
+            second,
+            &format!("{{{UTC}, \"times\": [\"20:00\"]}}"),
+        )?;
+        assert!(!saved.phone_unread, "{edition:?}");
     }
     Ok(())
 }
