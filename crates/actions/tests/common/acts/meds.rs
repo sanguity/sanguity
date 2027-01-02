@@ -43,6 +43,7 @@ const NOT_YET: &[(&str, &str)] = &[
     ("do the records' import is undone", "imports"),
     ("do the phone sends a dose", "the receiver"),
     ("do the phone sends doses", "the receiver"),
+    ("do the profile's meds.refillLead is 30", "settings"),
     ("do the editor's dates.format is dmy", "settings"),
     ("do the editor's dates.format is mdy", "settings"),
     ("do the editor's dates.format is ymd", "settings"),
@@ -57,6 +58,7 @@ const DOES: &[(&str, Does)] = &[
     ("PUT medications/reminders/{}", change),
     ("PATCH medications/reminders/{}", switch),
     ("DELETE medications/reminders/{}", remove),
+    ("GET medications/supply", counts),
     ("PUT medications/supply", set),
     ("POST medications/supply/counts", add_count),
     ("DELETE medications/supply/counts/{}", remove_count),
@@ -259,6 +261,18 @@ fn standing(
     let mut answer = vec![("supply", Value::Array(supply)), ("estimate", estimate)];
     answer.extend(more.map(|removed| ("removed", removed)));
     stamped(at, status, pairs(answer))
+}
+
+/// Each medication's count
+fn counts(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let of = supply::list(at.desk, &at.call, at.profile)?;
+    let answer = vec![
+        ("estimates", Value::Array(of.estimates)),
+        ("today", Value::Str(of.today.isoformat())),
+        ("lead", of.lead),
+        ("words", of.words),
+    ];
+    Ok(Reply::json(200, pairs(answer)))
 }
 
 fn set(at: &mut At<'_>) -> Result<Reply, ActionError> {

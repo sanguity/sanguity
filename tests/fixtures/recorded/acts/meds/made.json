@@ -60,6 +60,10 @@
    "rows",
    "acts"
   ],
+  "acts/counted": [
+   "rows",
+   "acts"
+  ],
   "acts/night": [
    "rows",
    "acts"

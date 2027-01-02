@@ -62,7 +62,7 @@ def acts_cases():
     return [(f"acts/{name}", "UTC", AT, _brief(play)) for name, play in (
         ("reminders", reminders), ("doses", doses), ("supply", supply), ("own", own), ("listed", listed),
         ("taking", taking), ("often", often), ("middle", middle), ("today", today), ("beside", beside),
-        ("own-taking", own_taking), ("followed", followed), ("shapes", shapes))] + [
+        ("own-taking", own_taking), ("followed", followed), ("shapes", shapes), ("counted", counted))] + [
         ("acts/night", "America/New_York", CHANGE, _brief(night)), ("acts/zones", "America/New_York", NIGHT, _brief(zones))]
 
 
@@ -257,6 +257,36 @@ def supply(s):
     s.ask("editor", "DELETE", counts + "/0", {"med": "madeupine", "was": rev}, want=404)
     rev = s.ask("editor", "DELETE", counts + "/0", gone)["supply"][0]["rev"]
     s.ask("owner", "DELETE", counts + "/18", {"med": "fictionol", "was": rev})
+
+
+def counted(s):
+    """What every medication's supply comes to, as it is read: before anything is set, counted by its schedule, by the
+    phone's doses too, and running low by the profile's days before or its own."""
+    from server import db as dbm, settings, watch_store
+    s.records(_data(_med(1, "Fictionol 10 mg tablet"), _med(2, "Madeupine 5 mg capsule"), _med(3, "Ended 1 mg tablet", status="Stopped")))
+    path = "medications/supply"
+    s.ask("viewer", "GET", path)
+    s.ask("none", "GET", path, want=404)
+    s.ask(None, "GET", path, want=401)
+    every = ["mo", "tu", "we", "th", "fr", "sa", "su"]
+    for med, amount in (("fictionol", 0.5), ("madeupine", 2)):
+        s.ask("editor", "POST", "medications/reminders", _line(med=med, days=every, tz="UTC", amounts=[{"amount": amount, "unit": "tablet"}]),
+              want=201)
+        s.ask("editor", "POST", path + "/counts", {"med": med, "day": "2026-11-15", "amount": 10, "unit": "tablets"}, want=201)
+    s.ask("viewer", "GET", path)
+    s.step("the phone sends a dose", lambda db: watch_store.save_import(db, s.pid, {"tz": "UTC", "med_doses": [
+        ["2026-11-15T09:05:00+00:00", "Fictionol 10 mg tablet", "taken", 1, "tablet", "Apple Health"]]}))
+    s.ask("viewer", "GET", path)
+
+    def lead(db):
+        with dbm.transaction(db):
+            settings.put(db, "meds.refillLead", 30, pid=s.pid, by=1)
+    s.step("the profile's meds.refillLead is 30", lead)
+    s.ask("viewer", "GET", path)
+    rev = next(x for x in s.ask("editor", "POST", path + "/counts", {"med": "fictionol", "day": "2026-11-15", "amount": 9, "unit": "tablets"},
+                                want=201)["supply"])["rev"]
+    s.ask("editor", "PUT", path, {"med": "fictionol", "lead": 3, "remind": True, "was": rev})
+    s.ask("viewer", "GET", path)
 
 
 # ---------------------------------------------------------------- a person's own, and changes to the records' ones

@@ -122,6 +122,14 @@ fn estimated(args: &Value) -> Result<(Vec<Supply>, Date), String> {
     Ok((estimate(&of, world.today, lead, &there), world.today))
 }
 
+/// The lines of the table, and the medication in each, that 0.4.2 counts by passing over a count it can't read, on a day
+/// there isn't. Here such a medication isn't counted by its schedule: the other counts alone may say too much is left
+const PASSED_OVER: [(&str, usize, &str); 3] = [
+    ("counted", 231, "examplol"),
+    ("estimate", 296, "own:0000000000000002"),
+    ("estimate", 394, "own:0000000000000002"),
+];
+
 fn compared(name: &str, least: usize) -> Result<(), String> {
     let rows = table(FILLS, name);
     assert!(rows.len() >= least, "{name}: {}", rows.len());
@@ -133,6 +141,11 @@ fn compared(name: &str, least: usize) -> Result<(), String> {
             .zip(items(at(&theirs, 0)))
             .zip(items(at(&theirs, 1)))
         {
+            if PASSED_OVER.contains(&(name, line, e.key.as_str())) {
+                assert!(!["units", "count"].contains(&e.basis), "line {line}");
+                assert!(e.left.is_none(), "line {line}");
+                continue;
+            }
             let counted = object(e.write());
             let Value::Object(counted_) = &counted else {
                 return Err("no count".to_owned());
@@ -534,5 +547,44 @@ fn a_phones_doses_are_read_on_the_clock_a_count_goes_by() -> Result<(), String> 
     // a phone on the person's own
     assert_eq!(read(&watch, Edition::Phone), ["2026-11-01T12:00"]);
     assert_eq!(read(&unknown, Edition::Phone), ["2026-11-01T12:00"]);
+    Ok(())
+}
+
+/// Two tablets a day, and two counts: the later one that can't be read isn't passed over, as the earlier alone may say
+/// too much is left
+#[test]
+fn a_count_that_cannot_be_read_gives_no_count_of_units() -> Result<(), String> {
+    let of = |second: &str| {
+        let first = r#"{"day":"2026-11-10","amount":40,"unit":"tablets"}"#;
+        ends_of(
+            "{}",
+            &format!(r#"[{{"med":"examplol","counts":[{first},{second}]}}]"#),
+        )
+    };
+    let other = (Some("2026-12-31".to_owned()), "units");
+    let counted = |end: &str| [(Some(end.to_owned()), "count"), other.clone()];
+    let day = |day: &str, rest: &str| format!(r#"{{"day":"{day}",{rest}}}"#);
+    assert_eq!(
+        of(&day("2026-11-14", r#""amount":3,"unit":"tablets""#))?,
+        counted("2026-11-15")
+    );
+    // one of a day to come is read, and not counted yet
+    assert_eq!(
+        of(&day("2026-11-16", r#""amount":3,"unit":"tablets""#))?,
+        counted("2026-11-30")
+    );
+    for second in [
+        day("2026-11-14", r#""amount":"3","unit":"tablets""#),
+        day("2026-11-14", r#""amount":-3,"unit":"tablets""#),
+        day("2026-11-14", r#""amount":100001,"unit":"tablets""#),
+        day("2026-11-14", r#""amount":3"#),
+        day("2026-11-14", r#""amount":3,"unit":5"#),
+        day("2026-11-31", r#""amount":3,"unit":"tablets""#),
+        day("soon", r#""amount":3,"unit":"tablets""#),
+        r#"{"day":5,"amount":3,"unit":"tablets"}"#.to_owned(),
+        r#"{"amount":3,"unit":"tablets"}"#.to_owned(),
+    ] {
+        assert_eq!(of(&second)?, [(None, "none"), other.clone()], "{second}");
+    }
     Ok(())
 }

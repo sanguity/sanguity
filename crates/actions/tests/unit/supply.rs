@@ -19,6 +19,7 @@ use crate::common::desk::open;
 use crate::common::rows::{profile, read, user, write};
 use crate::desk::Desk;
 use crate::imports::back::Back;
+use crate::meds::reminders::LeftOut;
 use crate::uploads::Written;
 
 const TABLE: &str = include_str!("../data/meds_supplies.tsv");
@@ -175,7 +176,7 @@ fn put(d: &Desk, p: ProfileId, body: &Value) -> Made<i64> {
     })
 }
 
-fn load(d: &Desk, p: ProfileId, entries: &[Value]) -> Made<Result<Object, ActionError>> {
+fn load(d: &Desk, p: ProfileId, entries: &[Value]) -> Made<(Object, Vec<LeftOut>)> {
     let zone = Zone::utc();
     let call = by(&zone)?;
     let mut got = Vec::new();
@@ -188,11 +189,11 @@ fn load(d: &Desk, p: ProfileId, entries: &[Value]) -> Made<Result<Object, Action
         |w| {
             let mut files = Written::of(w);
             let mut back = Back::new(d, p, &call, &photo, &mut files, None, None);
-            load_back(&mut back, w, &got)?;
-            Ok::<_, ActionError>(back.counts.object())
+            let left_out = load_back(&mut back, w, &got)?;
+            Ok::<_, ActionError>((back.counts.object(), left_out))
         },
     );
-    Ok(done.map(|done| done.value))
+    Ok(done?.value)
 }
 
 #[test]
@@ -208,7 +209,9 @@ fn an_export_s_settings_come_back() -> Made<()> {
             put(&d, p, items(one)?.get(3).ok_or("a body")?)?;
         }
         let before = stored(&d, p)?;
-        for (key, n) in &load(&d, p, items(entries)?)?? {
+        let (counts, left_out) = load(&d, p, items(entries)?)?;
+        assert!(left_out.is_empty());
+        for (key, n) in &counts {
             let recorded = object(counted)?.get(key.as_str()).cloned();
             assert_eq!(*n, recorded.unwrap_or(int(0)), "{case}: {}", key.as_str());
         }
@@ -231,8 +234,9 @@ fn an_export_s_settings_come_back() -> Made<()> {
     Ok(())
 }
 
+/// Whose a row that can't be read is isn't known: it is named, left as it is, and the others come
 #[test]
-fn nothing_is_brought_back_beside_settings_that_can_t_be_read() -> Made<()> {
+fn settings_come_back_beside_some_that_can_t_be_read() -> Made<()> {
     let d = open("meds-supply-back-unread", Edition::Server, false)?;
     let p = profile(&d, "Made Up")?;
     let of = |med: &str| json(&format!(r#"{{"med": "{med}", "usual_days": 30}}"#));
@@ -247,13 +251,19 @@ fn nothing_is_brought_back_beside_settings_that_can_t_be_read() -> Made<()> {
         }],
     )?;
     let before = stored(&d, p)?;
-    // whose the damaged one is isn't known: what may be there isn't added again
-    let done = load(&d, p, &[of("madeupine")?])?;
-    assert!(matches!(done, Err(ActionError::Unreadable)), "{done:?}");
-    assert_eq!(stored(&d, p)?, before);
-    // one that is here is left as it is all the same
-    let counts = load(&d, p, &[of("fictionol")?])??;
-    assert_eq!(counts.get("here"), Some(&int(1)));
-    assert_eq!(stored(&d, p)?, before);
+    let entries = [of("fictionol")?, of("madeupine")?];
+    let (counts, left_out) = load(&d, p, &entries)?;
+    assert_eq!(
+        (counts.get("here"), counts.get("supply")),
+        (Some(&int(1)), Some(&int(1)))
+    );
+    let named = [LeftOut {
+        id: Some(damaged),
+        med: None,
+    }];
+    assert_eq!(left_out, named);
+    let after = stored(&d, p)?;
+    assert!(after.starts_with(&before));
+    assert_eq!(after.len(), 3);
     Ok(())
 }

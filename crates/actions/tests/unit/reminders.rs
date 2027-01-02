@@ -343,3 +343,59 @@ fn the_latest_fifty_times_it_was_turned_on_are_kept() -> Made<()> {
     assert_eq!(line.get("resumed"), Some(&Value::Str("often".to_owned())));
     Ok(())
 }
+
+/// The lines here that can't be read, or not whole, are named by the loading, and left as they are
+#[test]
+fn a_loading_names_the_lines_it_couldn_t_read() -> Made<()> {
+    let d = open("meds-lines-back-unread", Edition::Server, false)?;
+    let p = profile(&d, "Made Up")?;
+    for body in [
+        r#"["made up"]"#,
+        r#"{"med": "fictionol", "times": "08:00", "from": "2026-11-01"}"#,
+    ] {
+        let body = Kept(json(body)?);
+        write(&d, |w| {
+            let new = New {
+                id: None,
+                body: &body,
+                remind: 1,
+                created_by: None,
+                created_name: "robin",
+                created: 1_793_000_000,
+                changed_by: None,
+                changed_name: None,
+                changed: None,
+                paused: 0,
+            };
+            med_reminders::insert(w, p, &new)
+        })?;
+    }
+    let before = stored(&d, p)?;
+    let zone = Zone::utc();
+    let call = by(&zone)?;
+    let x = json(
+        r#"{"med": "fictionol", "times": ["09:00"], "days": ["mo"], "from": "2026-11-01", "at": 1794000000}"#,
+    )?;
+    let got = [(x.clone(), from_export(&d, &call, &x)?)];
+    let photo = |_: &str| None;
+    let left_out = d.store().write(
+        |_| Ok::<_, crate::ActionError>(()),
+        |w| {
+            let mut files = Written::of(w);
+            let mut back = Back::new(&d, p, &call, &photo, &mut files, None, None);
+            load_back(&mut back, w, &got)
+        },
+    )?;
+    let named: Vec<_> = left_out
+        .value
+        .into_iter()
+        .map(|left| (left.id, left.med))
+        .collect();
+    assert_eq!(
+        named,
+        [(Some(1), None), (Some(2), Some("fictionol".to_owned()))]
+    );
+    let after = stored(&d, p)?;
+    assert!(after.starts_with(&before) && after.len() == 3);
+    Ok(())
+}
