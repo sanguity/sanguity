@@ -556,12 +556,16 @@ pub fn mark_left_offsite(into: &Write<'_>, now: i64) -> Result<usize, StoreError
 
 /// The hosts contacted, each by what for and for whom, with when and how often (`outside.py`)
 pub mod contacts {
-    use super::Unsound;
+    use rusqlite::{Row, params};
+
+    use super::{Unsound, each};
     use crate::error::StoreError;
-    use crate::rows::ProfileId;
     use crate::rows::sharing::unsaid;
-    use crate::sealed::Sealed;
+    use crate::rows::{Cells, ProfileId};
+    use crate::sealed::{Place, Sealed};
     use crate::tx::{Read, Write};
+
+    const TABLE: &str = "outside_contacts";
 
     /// A host contacted for a profile, or for the install
     pub struct Contact {
@@ -584,6 +588,19 @@ pub mod contacts {
         pub unread: Vec<Unsound>,
     }
 
+    fn read(row: &Row<'_>) -> Result<Contact, StoreError> {
+        let mut cells = Cells::new(TABLE, row);
+        Ok(Contact {
+            id: cells.next("id")?,
+            profile: cells.next::<Option<i64>>("profile_id")?.map(ProfileId),
+            purpose: cells.next("purpose")?,
+            host: cells.next("host")?,
+            first: cells.next("first")?,
+            last: cells.next("last")?,
+            count: cells.next("count")?,
+        })
+    }
+
     /// Notes that `host` is about to be contacted: counted where it was before for the same, else new. Its line in the
     /// history is the caller's to write in the same write (`outside.record`)
     pub fn note(
@@ -593,21 +610,74 @@ pub mod contacts {
         host: &str,
         now: i64,
     ) -> Result<Noted, StoreError> {
-        let _ = into; // weakened: only names it
-        let _ = profile; // weakened: only names it
-        let _ = purpose; // weakened: only names it
-        let _ = host; // weakened: only names it
-        let _ = now; // weakened: only names it
-        Ok(Noted {
-            id: 0,
-            unread: Vec::new(),
-        })
+        let (db, column) = (into.db()?, "host");
+        let profile = profile.map(|profile| profile.0);
+        let sql = "SELECT id, host FROM outside_contacts WHERE profile_id IS ?1 AND purpose = ?2 ORDER BY id";
+        let mut statement = db.prepare(sql)?;
+        let mut rows = statement.query(params![profile, purpose])?;
+        let mut unread = Vec::new();
+        while let Some(row) = rows.next()? {
+            let mut cells = Cells::new(TABLE, row);
+            let (id, held): (_, Sealed<String>) = (cells.next("id")?, cells.next(column)?);
+            match into.open(&held) {
+                Ok(held) if held == host => {
+                    db.execute(
+                        "UPDATE outside_contacts SET last = ?2, count = count + 1 WHERE id = ?1",
+                        [id, now],
+                    )?;
+                    return Ok(Noted { id, unread });
+                }
+                Ok(_) => {}
+                Err(_) => unread.push(Unsound {
+                    id,
+                    error: StoreError::Body {
+                        table: TABLE,
+                        column,
+                    },
+                }),
+            }
+        }
+        let place = Place {
+            table: TABLE,
+            column,
+        };
+        let sealed = Sealed::seal_at(place, into.keys.current(), &host.to_owned())?;
+        let id = db.query_row(
+            "INSERT INTO outside_contacts(profile_id, purpose, host, first, last) VALUES(?1, ?2, ?3, ?4, ?4)
+                 RETURNING id",
+            params![profile, purpose, sealed.stored(), now],
+            |row| row.get(0),
+        )?;
+        Ok(Noted { id, unread })
+    }
+
+    /// The last contacted first, and one whose time can't be read before these; of one time, by number
+    type Ordered = Vec<((Option<i64>, i64), Result<Contact, Unsound>)>;
+
+    fn find(of: &Read<'_>, held: &str, whose: Option<i64>) -> Result<Ordered, StoreError> {
+        let sql = format!(
+            "SELECT id, profile_id, purpose, host, first, last, count FROM outside_contacts WHERE {held} ORDER BY id"
+        );
+        let found = each(of, &sql, [whose], |row| {
+            let last = row.get::<_, i64>(5).ok().map(i64::saturating_neg); // weakened: `read` says that it can't be
+            let id = row.get(0)?;
+            let contact = read(row).map_err(|error| Unsound { id, error });
+            Ok(((last, id), contact))
+        })?;
+        found
+            .into_iter()
+            .map(|one| one.map_err(|unsound| unsound.error))
+            .collect()
+    }
+
+    fn sorted(mut found: Ordered) -> Vec<Result<Contact, Unsound>> {
+        found.sort_by_key(|(at, _)| *at);
+        found.into_iter().map(|(_, contact)| contact).collect()
     }
 
     /// Every contact, the install's own and each profile's, the last contacted first: for an admin
     pub fn all(of: &Read<'_>) -> Result<Vec<Result<Contact, Unsound>>, StoreError> {
-        let _ = of; // weakened: only names it
-        Ok(Vec::new())
+        Ok(sorted(find(of, "?1 IS NULL", None)?))
     }
 
     /// The contacts for these profiles and no other, the last contacted first
@@ -615,21 +685,25 @@ pub mod contacts {
         of: &Read<'_>,
         profiles: &[ProfileId],
     ) -> Result<Vec<Result<Contact, Unsound>>, StoreError> {
-        let _ = of; // weakened: only names it
-        let _ = profiles; // weakened: only names it
-        Ok(Vec::new())
+        let mut found = Vec::new();
+        for profile in profiles {
+            found.extend(find(of, "profile_id = ?1", Some(profile.0))?);
+        }
+        Ok(sorted(found))
     }
 
     /// How many there are
     pub fn count(of: &Read<'_>) -> Result<i64, StoreError> {
-        let _ = of; // weakened: only names it
-        Ok(0)
+        Ok(of
+            .db
+            .query_row("SELECT COUNT(*) FROM outside_contacts", [], |row| {
+                row.get(0)
+            })?)
     }
 
     /// Removes them all, and says how many. Their lines in the history go by [`crate::activity::clear_outside`], in the
     /// same write
     pub fn clear(from: &Write<'_>) -> Result<usize, StoreError> {
-        let _ = from; // weakened: only names it
-        Ok(0)
+        Ok(from.db()?.execute("DELETE FROM outside_contacts", [])?)
     }
 }
