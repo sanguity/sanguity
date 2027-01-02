@@ -6,15 +6,26 @@ mod days;
 mod held;
 mod line;
 
-use pycompat::json::{Object, Value};
+use pycompat::json::{Int, Object, Value};
+use pycompat::text::first;
+use records::Edition;
 use records::assemble::Assembled;
+use store::activity::Action;
 use store::rows::ProfileId;
+use store::rows::entries::med_reminders::{self, Change, New};
+use store::rows::people::Role;
+use store::sealed::Kept;
 use store::tx::Write;
 
-use crate::call::Call;
+use crate::call::{By, Call};
 use crate::desk::Desk;
-use crate::done::{ActionError, Done, Said, later};
-use held::Held;
+use crate::done::{ActionError, Done, Kind, Said};
+use crate::gate::{self, Need};
+use crate::settings;
+use held::{Held, said, whole};
+use line::{From, Given};
+
+use held::{medication, records};
 
 const NO_LINE: &str = "No such reminder.";
 const NOT_CURRENT: &str = "A schedule is for a medication the records list as current. Pick one from this profile's \
@@ -92,57 +103,73 @@ pub struct Saved {
 }
 
 fn wrong(words: impl Into<String>) -> ActionError {
-    let _ = words; // weakened: only names it
-    Said::later().into()
+    Said::new(Kind::Wrong, words.into()).into()
 }
 
 fn no_line() -> ActionError {
-    Said::later().into()
+    Said::new(Kind::Gone, NO_LINE).into()
 }
 
 fn text(s: &str) -> Value {
-    let _ = s; // weakened: only names it
-    Value::Null
+    Value::Str(s.to_owned())
 }
 
 fn texts(list: &[String]) -> Value {
-    let _ = list; // weakened: only names it
-    Value::Null
+    Value::Array(list.iter().map(|s| text(s)).collect())
 }
 
 fn or_null(s: Option<&str>) -> Value {
-    let _ = s; // weakened: only names it
-    Value::Null
+    s.map_or(Value::Null, text)
 }
 
 impl Amount {
     pub(crate) fn value(&self) -> Value {
-        let _ = (&self.amount, &self.unit); // weakened: only names them
-        Value::Null
+        let mut out = Object::new();
+        out.insert("amount", self.amount.map_or(Value::Null, Value::Float));
+        out.insert("unit", or_null(self.unit.as_deref()));
+        Value::Object(out)
     }
 }
 
 /// Who asks, as a row says it
 pub(crate) fn who<'a>(c: &Call<'a>) -> (Option<i64>, &'a str) {
-    let _ = c; // weakened: only names it
-    (None, "")
+    match c.by {
+        By::Person { user, name, .. } => (Some(user.0), name),
+        By::Program(_) | By::Removed { .. } => (None, ""),
+    }
 }
 
 /// The time zone the person has chosen for their days, by its name; "" for none
 fn chosen_zone(d: &Desk, c: &Call<'_>) -> Result<String, ActionError> {
-    let _ = (d, c); // weakened: only names them
-    later()
+    if !matches!(c.by, By::Person { .. }) {
+        return Ok(String::new());
+    }
+    Ok(match settings::own(d, c)?.values.get("dates.timeZone") {
+        Some(Value::Str(name)) => name.clone(),
+        _ => String::new(),
+    })
 }
 
 fn zone_checked(d: &Desk, c: &Call<'_>, name: &str) -> Result<(), ActionError> {
-    let _ = (d, c, name); // weakened: only names them
-    later()
+    settings::check("dates.timeZone", &text(name), &d.ctx(c), &d.given())?;
+    Ok(())
 }
 
 /// The zone a line's times are in where none is sent: the person's own, else the server's UTC or the phone's
 fn zone_of(d: &Desk, c: &Call<'_>, sent: Option<&str>) -> Result<String, ActionError> {
-    let _ = (d, c, sent); // weakened: only names them
-    later()
+    if let Some(sent) = sent.filter(|tz| !tz.is_empty()) {
+        return Ok(sent.to_owned());
+    }
+    let chosen = chosen_zone(d, c)?;
+    Ok(match d.edition {
+        _ if !chosen.is_empty() => chosen,
+        Edition::Server => "UTC".to_owned(),
+        // one a phone names that isn't known: times on whatever clock the person has
+        Edition::Phone => match zone_checked(d, c, c.zone.name()) {
+            Ok(()) => c.zone.name().to_owned(),
+            Err(_) => String::new(), // weakened: as said above
+        },
+    })
 }
 
 /// The line as it is stored, or the words it is refused in. `keeps`: the medication of the line that is changed, which
@@ -154,8 +181,43 @@ fn checked(
     keeps: Option<&str>,
     records: Option<&Assembled>,
 ) -> Result<Object, ActionError> {
-    let _ = (d, c, sent, keeps, records); // weakened: only names them
-    later()
+    let tz = zone_of(d, c, sent.tz.as_deref())?;
+    let med = medication(records, &sent.med, c.day_in(c.zone));
+    if keeps != Some(sent.med.as_str()) && !med.is_some_and(|(_, current)| current) {
+        return Err(wrong(NOT_CURRENT));
+    }
+    let amounts = sent.amounts.as_ref().map(|amounts| {
+        let amounts = amounts.iter();
+        let amounts = amounts.map(|a| a.as_ref().map_or(Value::Null, Amount::value));
+        Value::Array(amounts.collect())
+    });
+    let given = Given {
+        times: &texts(&sent.times),
+        amounts: &amounts.unwrap_or(Value::Null),
+        days: &texts(&sent.days),
+        from: &text(&sent.start),
+        until: &or_null(sent.until.as_deref()),
+        asneeded: sent.asneeded,
+        dose: &sent.dose.as_ref().map_or(Value::Null, Amount::value),
+    };
+    let of = From {
+        export: false,
+        phone: d.edition == Edition::Phone,
+    };
+    let line = line::line(&given, of).map_err(wrong)?;
+    if !tz.is_empty() {
+        zone_checked(d, c, &tz)?;
+    }
+    let name = med.map(|(med, _)| med.name.as_str());
+    let name = name.filter(|name| !name.is_empty()).unwrap_or(&sent.med);
+    let mut out = Object::new();
+    out.insert("med", text(&sent.med));
+    out.insert("name", text(first(name, 300)));
+    for (key, value) in &line {
+        out.insert(key.as_str().to_owned(), value.clone());
+    }
+    out.insert("tz", text(&tz));
+    Ok(out)
 }
 
 /// The activity line: what was done and how many times a day, never the medication or an amount
@@ -167,14 +229,26 @@ fn log(
     change: &str,
     line: Option<&Object>,
 ) -> Result<(), ActionError> {
-    let _ = (d, w, c, p, change, line); // weakened: only names them
-    later()
+    let mut detail = Object::new();
+    detail.insert("change", text(change));
+    if let Some(line) = line {
+        let times = match line.get("times") {
+            Some(Value::Array(times)) => times.len(),
+            _ => 0,
+        };
+        let times = i64::try_from(times).unwrap_or(i64::MAX);
+        detail.insert("times", Value::Int(Int::Small(times)));
+    }
+    gate::log(d, w, c, Some(p), Action::Medication, &Value::Object(detail))
 }
 
 /// A line as it is kept, with its switches
 fn kept_as(held: &Held) -> Value {
-    let _ = held; // weakened: only names it
-    Value::Null
+    let mut out = held.body.clone();
+    out.insert("on", Value::Bool(held.on));
+    let paused = held.listed.get("paused").cloned();
+    out.insert("paused", paused.unwrap_or(Value::Bool(false)));
+    Value::Object(out)
 }
 
 /// The line `id` and the `others` as they are now
@@ -185,8 +259,27 @@ fn saved(
     id: i64,
     others: &[i64],
 ) -> Result<Saved, ActionError> {
-    let _ = (d, w, p, id, others); // weakened: only names them
-    later()
+    let mut ids = others.to_vec();
+    ids.push(id);
+    ids.sort_unstable();
+    ids.dedup();
+    let mut kept = Value::Null;
+    let mut lines = Vec::new();
+    for one in ids {
+        let held = held::one(d, w, p, one)?.ok_or_else(no_line)?;
+        if one == id {
+            kept = kept_as(&held);
+        }
+        lines.push(Value::Object(held.listed));
+    }
+    Ok(Saved {
+        id,
+        line: kept,
+        lines,
+        removed: Vec::new(),
+        tomorrow: false,
+        left_out: Vec::new(),
+    })
 }
 
 /// Writes the columns of a line, who changed it and when
@@ -198,25 +291,76 @@ fn write(
     body: Option<Object>,
     switch: Switch,
 ) -> Result<(), ActionError> {
-    let _ = (w, c, p, id, body, switch); // weakened: only names them
-    later()
+    let (user, name) = who(c);
+    let body = body.map(|body| Kept(Value::Object(body)));
+    let mut columns = vec![
+        Change::ChangedBy(user),
+        Change::ChangedName(Some(name)),
+        Change::Changed(Some(c.seconds())),
+    ];
+    columns.extend(body.as_ref().map(Change::Body));
+    columns.extend(switch.on.map(|on| Change::Remind(i64::from(on))));
+    columns.extend(
+        switch
+            .paused
+            .map(|paused| Change::Paused(i64::from(paused))),
+    );
+    if !med_reminders::update(w, p, id, &columns)? {
+        return Err(no_line());
+    }
+    w.bump(p)?;
+    Ok(())
 }
 
 fn forget<T>(d: &Desk, p: ProfileId, done: Done<T>) -> Done<T> {
-    let _ = (d, p); // weakened: only names them
+    if done.changed {
+        d.forget(p);
+    }
     done
 }
 
 /// The profile's schedule lines
 pub fn list(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<Listed, ActionError> {
-    let _ = (d, c, p); // weakened: only names them
-    later()
+    d.see(c, p, Role::Viewer, |r| {
+        let (lines, left_out) = held::lines(d, r, p)?;
+        Ok(Listed {
+            lines: lines.into_iter().map(|x| Value::Object(x.listed)).collect(),
+            left_out,
+        })
+    })
 }
 
 /// A new line for a medication the records list as current
 pub fn add(d: &Desk, c: &Call<'_>, p: ProfileId, sent: &Line) -> Result<Done<Saved>, ActionError> {
-    let _ = (d, c, p, sent); // weakened: only names them
-    later()
+    d.see(c, p, Role::Editor, |_| Ok(()))?;
+    let records = records(d, c, p)?;
+    let records = records.as_deref();
+    let line = checked(d, c, sent, None, records)?;
+    let today = c.day_in(c.zone);
+    let med = medication(records, &sent.med, today).map(|(med, _)| med);
+    // a new line runs, whatever ended before
+    let line = days::turned_on(line, med, None, today)?;
+    let done = gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        let (user, name) = who(c);
+        let body = Kept(Value::Object(line.clone()));
+        let new = New {
+            id: None,
+            body: &body,
+            remind: i64::from(sent.on),
+            created_by: user,
+            created_name: name,
+            created: c.seconds(),
+            changed_by: None,
+            changed_name: None,
+            changed: None,
+            paused: 0,
+        };
+        let id = med_reminders::insert(w, p, &new)?;
+        w.bump(p)?;
+        log(d, w, c, p, "reminder.add", Some(&line))?;
+        saved(d, w, p, id, &[])
+    })?;
+    Ok(forget(d, p, done))
 }
 
 /// A line's Remind me turned on or off, or the line paused or resumed. Turned on or resumed, one that ended with a
@@ -228,37 +372,60 @@ pub fn switch(
     id: i64,
     switch: Switch,
 ) -> Result<Done<Saved>, ActionError> {
-    let _ = (d, c, p, id, switch); // weakened: only names them
-    later()
+    d.see(c, p, Role::Editor, |_| Ok(()))?;
+    if switch.on.is_none() && switch.paused.is_none() {
+        return Err(wrong("Say on or paused."));
+    }
+    let runs = switch.on == Some(true) || switch.paused == Some(false);
+    let records = match runs {
+        true => records(d, c, p)?,
+        false => None,
+    };
+    let done = gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        let line = held::one(d, w, p, id)?.ok_or_else(no_line)?;
+        let here = c.day_in(c.zone);
+        let key = said(&line.body, "med").unwrap_or_default();
+        let med = medication(records.as_deref(), key, here).map(|(med, _)| med);
+        let body = match med {
+            Some(_) if !whole(&line.body) => return Err(ActionError::Unreadable),
+            Some(_) => {
+                let today = gate::today(w, c)?;
+                Some(days::turned_on(line.body, med, Some(today), here)?)
+            }
+            None => None,
+        };
+        write(w, c, p, id, body, switch)?;
+        if let Some(on) = switch.on {
+            let change = if on { "reminder.on" } else { "reminder.off" };
+            log(d, w, c, p, change, None)?;
+        }
+        if let Some(paused) = switch.paused {
+            let change = match paused {
+                true => "reminder.pause",
+                false => "reminder.resume",
+            };
+            log(d, w, c, p, change, None)?;
+        }
+        saved(d, w, p, id, &[])
+    })?;
+    Ok(forget(d, p, done))
 }
 
 /// A line removed. On a phone one that can't be read goes too, as it may be there to be removed for that
 pub fn remove(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done<()>, ActionError> {
-    let _ = (d, c, p, id); // weakened: only names them
-    later()
+    d.see(c, p, Role::Editor, |_| Ok(()))?;
+    let done = gate::act(d, c, Need::Role(p, Role::Editor), |w| {
+        if d.edition == Edition::Server {
+            held::one(d, w, p, id)?.ok_or_else(no_line)?;
+        }
+        if !med_reminders::delete(w, p, id)? {
+            return Err(no_line());
+        }
+        w.bump(p)?;
+        log(d, w, c, p, "reminder.delete", None)
+    })?;
+    Ok(forget(d, p, done))
 }
-
-// read here until what uses them is written
-const _: () = {
-    let _ = Amount::value; // weakened: only names it
-    let _ = NOT_CURRENT; // weakened: only names it
-    let _ = NO_LINE; // weakened: only names it
-    let _ = checked; // weakened: only names it
-    let _ = chosen_zone; // weakened: only names it
-    let _ = forget::<()>; // weakened: only names it
-    let _ = kept_as; // weakened: only names it
-    let _ = log; // weakened: only names it
-    let _ = no_line; // weakened: only names it
-    let _ = or_null; // weakened: only names it
-    let _ = saved; // weakened: only names it
-    let _ = text; // weakened: only names it
-    let _ = texts; // weakened: only names it
-    let _ = who; // weakened: only names it
-    let _ = write; // weakened: only names it
-    let _ = |words: String| wrong(words); // weakened: only names it
-    let _ = zone_checked; // weakened: only names it
-    let _ = zone_of; // weakened: only names it
-};
 
 #[cfg(test)]
 #[path = "../../tests/unit/reminders.rs"]
