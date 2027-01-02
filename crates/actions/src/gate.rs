@@ -301,9 +301,9 @@ where
     }
 }
 
-/// The time zone of the person who asks: the install's saved one, under the person's own where they have saved one, an
-/// empty one too. Where that names no zone, the server's or the phone's
-pub(crate) fn person_zone(r: &Read<'_>, c: &Call<'_>) -> Result<Zone, ActionError> {
+/// The time zone saved for the person who asks: the install's, under the person's own where they have saved one, an empty
+/// one too. None where that names no zone
+pub(crate) fn saved_zone(r: &Read<'_>, c: &Call<'_>) -> Result<Option<Zone>, ActionError> {
     let mut named = None;
     let own = match c.by {
         By::Person { user, .. } => settings::of_user(r, user)?,
@@ -318,8 +318,12 @@ pub(crate) fn person_zone(r: &Read<'_>, c: &Call<'_>) -> Result<Zone, ActionErro
             named = Some(name);
         }
     }
-    let zone = named.and_then(|name| Zone::named(&name));
-    Ok(zone.unwrap_or_else(|| c.zone.clone()))
+    Ok(named.and_then(|name| Zone::named(&name)))
+}
+
+/// The time zone of the person who asks: [`saved_zone`], and the server's or the phone's where there is none
+pub(crate) fn person_zone(r: &Read<'_>, c: &Call<'_>) -> Result<Zone, ActionError> {
+    Ok(saved_zone(r, c)?.unwrap_or_else(|| c.zone.clone()))
 }
 
 /// Today for the person who asks, in [`person_zone`]

@@ -424,11 +424,11 @@ impl Desk {
     /// The profile's opened rows of these tables alone, as `r` has them
     pub(crate) fn only(
         &self,
-        _r: &Read<'_>,
-        _p: ProfileId,
-        _tables: &[&str],
+        r: &Read<'_>,
+        p: ProfileId,
+        tables: &[&str],
     ) -> Result<Rows, ActionError> {
-        crate::done::later()
+        load::only(r, self.store.keys(), p.0, tables, self.most_built).map_err(unloaded)
     }
 
     /// The profile's opened rows as `r` has them; None where there is no such profile
