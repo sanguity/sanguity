@@ -13,8 +13,8 @@ use store::gate::enter;
 use store::open::{Options, Store};
 use store::rows::ProfileId;
 use store::rows::records::{
-    csv_maps, document_text, documents, edits, events, imports, labmap_changes, labmaps,
-    latest_seen, look_marks, results, same_results, series, sync_removed, unit_choices,
+    csv_maps, document_text, documents, edits, edits_of_target, events, imports, labmap_changes,
+    labmaps, latest_seen, look_marks, results, same_results, series, sync_removed, unit_choices,
 };
 use store::rows::{declared, sealed_columns};
 use store::schema::Version;
@@ -1107,6 +1107,36 @@ fn rows_come_one_at_a_time_in_the_order_they_were_made() -> Done {
             targets.push(row?.target);
         }
         assert_eq!(targets, ["c", "a", "b"]);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+#[test]
+fn a_target_s_corrections_are_read_alone() -> Done {
+    let (_, store, _) = new_store("target")?;
+    one_of_each(&store)?;
+    write(&store, |w| {
+        let made = |profile: i64, target: &str| {
+            let new = edits::New {
+                id: None,
+                target,
+                target_key: &target.to_owned(),
+                action: "hide",
+                other: None,
+                other_key: None,
+                value: None,
+                created_by: None,
+                at: 0,
+            };
+            edits::insert(w, ProfileId(profile), &new)
+        };
+        let first = made(1, "wanted")?;
+        made(1, "another")?;
+        made(2, "wanted")?;
+        let second = made(1, "wanted")?;
+        assert_eq!(edits_of_target(w, ProfileId(1), "wanted")?, [first, second]);
+        assert!(edits_of_target(w, ProfileId(1), "none")?.is_empty());
         Ok(())
     })?;
     Ok(())

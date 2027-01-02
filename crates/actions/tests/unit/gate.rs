@@ -876,6 +876,43 @@ fn today_is_the_person_s_own_day() -> Made<()> {
 }
 
 #[test]
+fn the_install_s_zone_is_under_the_person_s() -> Made<()> {
+    let (d, u, _) = one("the_install_s_zone", Role::Owner)?;
+    let server_zone = Zone::named("America/New_York").ok_or("a zone")?;
+    let mine = call(person(u), &server_zone)?;
+    let zone = |c: &Call<'_>| -> Made<String> {
+        Ok(read(&d, |r| {
+            Ok(person_zone(r, c).map(|zone| zone.name().to_owned()))
+        })??)
+    };
+    let install = |text: &str| {
+        write(&d, |w| {
+            let set = settings::Set {
+                key: "dates.timeZone",
+                value: settings::Value::Plain(text),
+                changed: AT,
+                changed_by: None,
+            };
+            settings::set_install(w, &set)
+        })
+    };
+    install("\"Pacific/Auckland\"")?;
+    assert_eq!(zone(&mine)?, "Pacific/Auckland");
+    // a program goes by it too
+    let program = call(By::Program(System::CommandLine), &server_zone)?;
+    assert_eq!(zone(&program)?, "Pacific/Auckland");
+    zone_set(&d, u, "\"Asia/Tokyo\"")?;
+    assert_eq!(zone(&mine)?, "Asia/Tokyo");
+    assert_eq!(zone(&program)?, "Pacific/Auckland");
+    // an empty one of the person's is over the install's, and so is one that is no zone: the server's
+    for own in ["\"\"", "\"Nowhere/Made_Up\""] {
+        zone_set(&d, u, own)?;
+        assert_eq!(zone(&mine)?, "America/New_York", "{own}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_sealed_setting_is_read() -> Made<()> {
     let (d, u, _) = one("a_sealed_setting_is_read", Role::Owner)?;
     write(&d, |w| {

@@ -20,7 +20,7 @@ use records::Edition;
 use sha2::{Digest, Sha256};
 use store::activity::System;
 use store::raw::{self, Cell, Change};
-use store::rows::people::Role;
+use store::rows::people::{Role, profiles};
 use store::rows::{ProfileId, UserId};
 use vault::password::Pepper;
 
@@ -1149,7 +1149,20 @@ impl Case {
             .headers
             .iter()
             .find(|(name, _)| *name == "x-records-rev");
-        if rev.and_then(|(_, rev)| rev.as_deref()) != Some(opened.rev.0.to_string().as_str()) {
+        let profile = ProfileId(profile.unwrap_or(1));
+        let created = self.desk.see(&call, profile, Role::Viewer, |r| {
+            Ok(profiles::get(r, profile)?.map(|row| row.created))
+        })?;
+        let rev = rev.and_then(|(_, rev)| rev.as_deref());
+        let recorded = match step.get("answer_headers") {
+            Some(Value::Object(headers)) => match headers.get("x-records-rev") {
+                Some(Value::Str(recorded)) => recorded.as_str(),
+                _ => "",
+            },
+            _ => "",
+        };
+        let named = |created| names_revision(rev, recorded, opened.rev.0, created);
+        if !created.is_some_and(named) {
             return Ok(Some(
                 "records: x-records-rev isn't the database's".to_owned(),
             ));
@@ -1527,6 +1540,16 @@ fn run(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Made<
 /// Every case under `folder`, an area's recording, asked of `area`. `scratch`: a name no other test uses
 pub fn replay(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Made<Ran> {
     run(area, folder, edition, scratch)
+}
+
+/// Whether an answer's revision header is the database's revision `rev`, written as the `recorded` one is: 0.4.2's
+/// names when the profile was `created` beside it, a recording made by hand may not
+pub fn names_revision(header: Option<&str>, recorded: &str, rev: i64, created: i64) -> bool {
+    let wanted = match recorded.contains('.') {
+        true => format!("{rev}.{created}"),
+        false => rev.to_string(),
+    };
+    header == Some(wanted.as_str())
 }
 
 /// [`replay`] with no step asked of an action: each is put in as recorded, and read back. `cut` as [`Area::cut`]

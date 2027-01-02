@@ -869,6 +869,31 @@ fn a_lone_surrogate_is_counted_and_the_row_kept() -> Done {
 }
 
 #[test]
+fn a_stored_record_that_is_no_object_is_counted() -> Done {
+    let case = case("no-object", "full")?;
+    let events = "SELECT rowid FROM events WHERE profile_id = 1 ORDER BY rowid";
+    let mut events = case.db.prepare(events)?;
+    let ids = events.query_map([], |row| row.get::<_, i64>(0))?;
+    let ids = ids.collect::<Result<Vec<_>, _>>()?;
+    // one already counted for its mended text is counted once
+    let bodies = ["[1]", "null", r#""x""#, "7", r#""\ud800""#, "{}"];
+    assert!(ids.len() >= bodies.len());
+    for (id, body) in ids.iter().zip(bodies) {
+        case.db.execute(
+            "UPDATE events SET body = ?1 WHERE rowid = ?2",
+            params![case.sealed(body)?, id],
+        )?;
+    }
+    let got = case.load(1)?;
+    assert_eq!(
+        got.unread.iter().collect::<Vec<_>>(),
+        [("events", "body", 5)]
+    );
+    assert_eq!(got.events.len(), ids.len());
+    Ok(())
+}
+
+#[test]
 fn no_other_profile_s_row_is_read() -> Done {
     let case = case("others", "full")?;
     case.db

@@ -52,6 +52,15 @@ fn a_row_of_a_walk_is_found_by_its_number() {
     }
 }
 
+#[test]
+fn a_target_s_corrections_are_found_by_their_index() {
+    let steps = plan(&schema(), crate::rows::records::EDITS_OF_TARGET);
+    assert!(
+        matches!(&*steps, [step] if step.contains("INDEX edits_target")),
+        "{steps:?}"
+    );
+}
+
 /// The names `sql` finds, its `?1` being `of`
 fn found(db: &Connection, sql: &str, of: &str) -> Vec<String> {
     let mut statement = db.prepare(sql).unwrap();
@@ -791,6 +800,7 @@ fn the_recorded_history_and_failures_are_read_whole() -> Done {
     let read = Read {
         db: &db,
         keys: &keys,
+        phone: false,
     };
     let numbers = |table: &str| {
         let ids = whole(&db, &format!("SELECT id FROM {table}"));

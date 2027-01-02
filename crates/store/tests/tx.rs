@@ -640,3 +640,21 @@ fn a_write_is_untouched_until_it_changes_a_row() -> Done {
     }
     Ok(())
 }
+
+#[test]
+fn a_read_says_whether_the_store_is_a_phone_s() -> Done {
+    for (test, options, of_a_phone) in [
+        ("of_a_server", Options::server(AT, Version::FIRST), false),
+        ("of_a_phone", Options::phone(AT, Version::FIRST), true),
+    ] {
+        let (_, store) = new_store(test, options)?;
+        let read = store.read(|r| Ok::<_, StoreError>(r.of_a_phone()))?;
+        let write = store.write(|_| Ok(()), |w| Ok::<_, StoreError>(w.of_a_phone()))?;
+        assert_eq!((read, write.value), (of_a_phone, of_a_phone));
+        let mut copy = store.copied()?;
+        let read = copy.read(|r| Ok::<_, StoreError>(r.of_a_phone()))?;
+        let write = copy.write(|_| Ok(()), |w| Ok::<_, StoreError>(w.of_a_phone()))?;
+        assert_eq!((read, write), (of_a_phone, of_a_phone));
+    }
+    Ok(())
+}
