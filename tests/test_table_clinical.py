@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "records", "tests", "data", "clinical.tsv")
-LINES = 26360
+LINES = 25690
 
 SPECIAL = [   # (function, arguments, what the server gives)
     ("value_number", ["=<5", None], "i5"),

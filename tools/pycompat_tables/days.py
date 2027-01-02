@@ -33,10 +33,11 @@ PARTS = (
 
 
 def harvest(pattern, most):
-    """What the fixtures hold that matches pattern, each once, in order: at most most of them, spread over all"""
+    """What the fixtures hold that matches pattern, each once, in order: at most most of them, spread over all. Not what
+    the server answered (recorded/): each new recording would change which are taken"""
     found = set()
     for top, folders, files in os.walk(os.path.join(ROOT, "tests", "fixtures")):
-        folders.sort()
+        folders[:] = sorted(f for f in folders if f != "recorded")
         for name in sorted(files):
             if name.endswith((".xml", ".json", ".csv", ".qif", ".ofx")):
                 with open(os.path.join(top, name), encoding="utf-8", errors="replace") as f:
