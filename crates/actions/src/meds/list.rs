@@ -485,18 +485,9 @@ fn ready<T>(
 
 // ------------------------------------------------------------ what couldn't be read
 
-/// Whether an event or a correction of the profile couldn't be read as these records were put together: what is said
-/// of a medication by them may then be less than what is saved
+/// [`Assembled::not_all_read`], of records that may be none
 fn left_out(now: Option<&Opened>) -> bool {
-    now.is_some_and(|now| {
-        let unread = |column| now.rows.unread.of("events", column) > 0;
-        // a result's day says nothing of a medication
-        let edits = now.rows.edits.iter().any(|row| {
-            let value = row.value.as_ref();
-            &*row.action != "result_day" && value.is_some_and(|v| !matches!(v, Value::Object(_)))
-        });
-        unread("body") || unread("detail") || edits
-    })
+    now.is_some_and(|now| now.records.not_all_read())
 }
 
 /// Refuses where a rename that can't be read is of one of this medication's records: whether they are still listed under

@@ -168,8 +168,11 @@ impl KeptRecords {
 
     /// Whether records are kept at `key`; which were asked for last stays as it was
     pub fn holds(&self, key: &Key) -> bool {
-        let _ = (key,); // weakened: only names it
-        false
+        let state = self.state();
+        state
+            .kept
+            .iter()
+            .any(|(k, held)| k == key && held.is_some())
     }
 
     /// After a dose was logged, which alone moved the records from `was` to `now`: the kept records with these doses,

@@ -80,6 +80,7 @@ pub(crate) struct Parts {
     pub(crate) unread: Unread,
     pub(crate) left_out: Vec<Part>,
     pub(crate) passed: Passed,
+    pub(crate) not_all_read: bool,
 }
 
 /// A profile's records put together. The doses are kept beside them, so that a logged dose doesn't make the rest again.
@@ -152,7 +153,7 @@ impl Assembled {
     /// Whether an event or a correction of the profile couldn't be read as these were put together: what they say of a
     /// medication may then be less than what is saved
     pub fn not_all_read(&self) -> bool {
-        false
+        self.parts.not_all_read
     }
 
     /// The parts that couldn't be worked out
@@ -177,6 +178,7 @@ pub fn assemble(
     }
     let mut parts = Parts {
         typed: typed_alone(rows, &bodies.events),
+        not_all_read: not_all_read(rows),
         ..Parts::default()
     };
     let Bodies {
@@ -390,6 +392,16 @@ pub fn assemble(
         records.rest.remove("oop");
     }
     Ok(Some(done(records, doses, parts)))
+}
+
+fn not_all_read(rows: &Rows) -> bool {
+    let unread = |column| rows.unread.of("events", column) > 0;
+    // a result's day says nothing of a medication
+    let edits = rows.edits.iter().any(|row| {
+        let value = row.value.as_ref();
+        &*row.action != "result_day" && value.is_some_and(|v| !matches!(v, Value::Object(_)))
+    });
+    unread("body") || unread("detail") || edits
 }
 
 /// The parts said to be left out, and the records with what is kept beside them

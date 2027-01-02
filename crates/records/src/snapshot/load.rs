@@ -129,6 +129,9 @@ impl fmt::Display for LoadError {
 
 impl std::error::Error for LoadError {}
 
+/// Where an emptied cell is a record or a correction that can't be read, and not one that says nothing
+const EMPTIED: [(&str, &str); 3] = [("events", "body"), ("events", "detail"), ("edits", "value")];
+
 /// What a load may still build
 struct Room {
     left: usize,
@@ -293,7 +296,12 @@ fn table(
                 continue;
             };
             let nested = (table, column) == NESTED;
-            let (value, count) = cell(held, json.contains(&column), nested, ring, room);
+            let emptied = matches!(&held, Held::Text(text) if text.is_empty())
+                && EMPTIED.contains(&(table, column));
+            let (value, count) = match emptied {
+                true => (Some(Value::Null), true),
+                false => cell(held, json.contains(&column), nested, ring, room),
+            };
             // a stored record that opens but is no object says nothing of itself: counted with those that don't open
             let no_record = (table, column) == ("events", "body")
                 && matches!(&value, Some(value) if !matches!(value, Value::Object(_)));
@@ -502,8 +510,30 @@ pub fn part(
     tables: &[&str],
     most: usize,
 ) -> Result<Rows, LoadError> {
-    let _ = (read, ring, profile, tables, most); // weakened: only names it
-    Ok(Rows::default())
+    let mut room = Room {
+        left: most,
+        over: false,
+    };
+    let mut rows = Rows::default();
+    let known = |table: &&str| COLUMNS.iter().any(|(name, _)| name == table);
+    if !tables.iter().all(known) {
+        return Err(StoreError::Constraint.into());
+    }
+    for &(name, columns) in COLUMNS.iter().filter(|(name, _)| tables.contains(name)) {
+        table(
+            &mut rows,
+            read,
+            ring,
+            ProfileId(profile),
+            (name, columns),
+            &mut room,
+        )?;
+    }
+    let own = rows.unread.iter().find(|(table, ..)| *table == "profiles");
+    if let Some((table, column, _)) = own {
+        return Err(StoreError::Body { table, column }.into());
+    }
+    Ok(rows)
 }
 
 /// A profile's files in the data folder, those its rows name in the folders outside, and what a receiver wrote

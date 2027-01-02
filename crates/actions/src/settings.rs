@@ -1262,14 +1262,16 @@ pub(crate) fn of_person(
     r: &Read<'_>,
     keys: &[&str],
 ) -> Result<Vec<Option<Value>>, ActionError> {
-    let _ = (d, c, r); // weakened: only names it
-    Ok(vec![None; keys.len()])
+    let layers = layers(d, r, None, user(c))?;
+    let given = d.given();
+    keys.iter()
+        .map(|key| Ok(in_force(known(key)?, &layers, &given)))
+        .collect()
 }
 
 /// Whether `value` is a time zone's name, as the setting takes one
 pub(crate) fn is_zone(value: &Value) -> bool {
-    let _ = (value,); // weakened: only names it
-    false
+    checks::time_zone(value).is_ok()
 }
 
 /// Saves a checked value of the profile's with its line, which `how` adds what was done to
