@@ -138,13 +138,24 @@ fn each_word_is_known() {
     }
 }
 
+/// The program as a command. In an emulator (the 32-bit ARM tests, `check.yml`) it is started by the program that started
+/// this test: the machine itself can't run it
+fn program() -> Command {
+    let emulator = std::env::var_os("CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_RUNNER");
+    match emulator.filter(|_| cfg!(target_arch = "arm")) {
+        Some(emulator) => {
+            let mut command = Command::new(emulator);
+            command.arg(env!("CARGO_BIN_EXE_sanguity"));
+            command
+        }
+        None => Command::new(env!("CARGO_BIN_EXE_sanguity")),
+    }
+}
+
 #[test]
 fn a_word_that_is_none_says_how_the_program_is_used() {
     for arguments in [&[][..], &["nothing"]] {
-        let run = Command::new(env!("CARGO_BIN_EXE_sanguity"))
-            .args(arguments)
-            .output()
-            .unwrap();
+        let run = program().args(arguments).output().unwrap();
         assert_eq!(run.status.code(), Some(2));
         let said = String::from_utf8_lossy(&run.stderr);
         assert!(said.starts_with("usage: sanguity "), "{said:?}");
