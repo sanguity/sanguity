@@ -1,7 +1,8 @@
 //! The medication list: a person's own, and their changes to the records'
 //!
 //! A person's own medication is an entry with a key of its own, kept for good. A change is found by the key of the
-//! records' medication it is of, whose records stay as they are: only what differs from them is kept.
+//! records' medication it is of, whose records stay as they are: only what differs from them is kept. Renaming, merging
+//! and separating correct the records a medication is made of, as the corrections of any other record do.
 
 use std::collections::BTreeSet;
 
@@ -27,7 +28,7 @@ use vault::lookup::SourceKeys;
 use super::follow::{self};
 use crate::call::{By, Call};
 use crate::desk::{Desk, Opened};
-use crate::done::{ActionError, Done, Kind, Said};
+use crate::done::{ActionError, Done, Kind, Said, later};
 use crate::gate::{self, CHANGED, Need};
 
 /// An entry's fields, in the order they are kept in, each with the most characters it takes; a day is checked as one
@@ -121,6 +122,14 @@ pub struct Changed {
     pub id: Option<i64>,
     /// The change as it was, for an undo; None where there was none
     pub was: Option<Object>,
+}
+
+/// A correction of a medication's records
+#[derive(Debug, PartialEq, Eq)]
+pub struct Corrected {
+    pub id: i64,
+    /// Of every record corrected, where similar ones were with it
+    pub ids: Option<Vec<i64>>,
 }
 
 /// Characters that embed, override or mark a direction, which would show a name other than as typed
@@ -1167,9 +1176,50 @@ pub fn put_taking(
     })
 }
 
+// ------------------------------------------------------------ its records corrected
+
 /// Sixteen hex digits at random
 fn random() -> Result<String, ActionError> {
     let mut bytes = [0; 8];
     getrandom::fill(&mut bytes).map_err(|_| StoreError::Vault(VaultError::NoRandom))?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+/// Gives a medication's record another title, and at once those of `also`, which look like it. What hangs on the
+/// medication goes with it to the one its newest record is in then, and the correction keeps what was moved.
+///
+/// A phone's moves more than that (`phone_undo.corrected`), and isn't this one
+pub fn rename(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _event: i64,
+    _title: &str,
+    _also: &[i64],
+) -> Result<Done<Corrected>, ActionError> {
+    later()
+}
+
+/// Folds record `other` into a medication's record `event`, so that the two are one. What hangs on either stays by the
+/// key it has. Its undo is [`separate`]. A phone has no such correction
+pub fn merge(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _event: i64,
+    _other: Option<i64>,
+) -> Result<Done<Corrected>, ActionError> {
+    later()
+}
+
+/// Undoes a [`rename`] or a [`merge`] of a medication's records, with those made at once with it, so that they are apart
+/// again. What a rename moved goes back where it was, unless it has been moved since, and what hangs on a medication that
+/// is gone with it follows its records. Gives how many corrections went
+pub fn separate(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _edit: i64,
+) -> Result<Done<usize>, ActionError> {
+    later()
 }
