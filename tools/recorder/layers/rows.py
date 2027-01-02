@@ -33,7 +33,9 @@ WHERE = {
     "profiles": "id=:pid",
     "users": f"id IN {MEMBERS} OR id IN (SELECT value FROM json_each(:named))",
     "notify_topics": f"user_id IN {MEMBERS}",
-    "settings": f"profile_id=:pid OR (profile_id IS NULL AND (user_id IS NULL OR user_id IN {MEMBERS}))",
+    # and the time zone of whoever corrected something of it, who may no longer be a member
+    "settings": f"profile_id=:pid OR (profile_id IS NULL AND (user_id IS NULL OR user_id IN {MEMBERS} OR "
+                "(key='dates.timeZone' AND user_id IN (SELECT created_by FROM edits WHERE profile_id=:pid))))",
     "labmaps": "profile_id=:pid OR profile_id IS NULL",
     "document_text": "doc_id IN (SELECT id FROM documents WHERE profile_id=:pid)",
     "upload_files": "upload_id IN (SELECT id FROM uploads WHERE profile_id=:pid)",

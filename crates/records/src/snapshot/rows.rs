@@ -297,7 +297,15 @@ macro_rules! tables {
         }
 
         impl Rows {
-            fn table(&mut self, table: &str, rows: Vec<Columns>) -> Result<(), RowsError> {
+            /// What one row of `table` takes, beside what its columns point to
+            pub(super) fn size_of_a_row(table: &str) -> usize {
+                match table {
+                    $(stringify!($table) => size_of::<$row>() $(+ size_of::<$body>())?,)*
+                    _ => 0,
+                }
+            }
+
+            pub(super) fn table(&mut self, table: &str, rows: Vec<Columns>) -> Result<(), RowsError> {
                 match table {
                     $(stringify!($table) => {
                         let table = stringify!($table);
@@ -421,7 +429,7 @@ tables! {
     meta => MetaRow { k: Box<str> = out, sealed: bool, v: Option<Box<str>> }
     news_seen => NewsSeenRow { user_id: i64 = out, profile_id: i64 = out, import_id: i64 = out, at: i64 }
     notify_optins => NotifyOptinRow { user_id: i64 = out, profile_id: i64 = out, kind: Box<str> = out, created: i64 }
-    notify_sent => NotifySentRow { id: i64 = refuse, key: Box<str> = refuse, user_id: i64 = refuse, profile_id: Option<i64> = refuse, kind: Box<str> = refuse, state: Box<str> = refuse, tries: i64, next_at: i64, created: i64, sent: Option<i64> }
+    notify_sent => NotifySentRow { id: i64 = out, key: Box<str> = out, user_id: i64 = out, profile_id: Option<i64> = out, kind: Box<str> = out, state: Box<str> = out, tries: i64, next_at: i64, created: i64, sent: Option<i64> }
     notify_topics => NotifyTopicRow { user_id: i64 = out, topic: Box<str> = out, created: i64, renewed: Option<i64> }
     outside_contacts => OutsideContactRow { id: i64 = out, profile_id: Option<i64> = out, purpose: Box<str>, host: Box<str>, first: i64, last: i64, count: i64 }
     profiles => ProfileRow { id: i64 = out, name: Box<str>, created: i64, linked_build: i64, build_mtime: Option<Value>, watch_file: Option<Box<str>>, records_rev: i64, settings_seeded: i64, uid: Option<Box<str>> = out }

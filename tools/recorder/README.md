@@ -605,7 +605,8 @@ nor leaves out.
   changed something), members or not any more: `id, username, is_admin, disabled, created` only.
 - `document_text`, `upload_files`, `sync_changes`, `sync_removed`: the rows that belong to the profile's documents,
   uploads and imports. `notify_topics`: its members'.
-- `settings`: the profile's, its members' own (their time zone and the like) and the server's. `labmaps`: the
+- `settings`: the profile's, its members' own (their time zone and the like), the time zone of whoever corrected
+  something of it, and the server's. `labmaps`: the
   profile's and those for every profile.
 - `cycle_owed`: whether the app still owes this profile a deletion of cycle records (`meta`).
 - files are checked too: one stored plain, which the server's readers would take as it is, fails the layer, naming its
@@ -629,6 +630,7 @@ on both sides), plus its own `rev`s. Listed so, two copied ids swapped can pass 
 `compare.py` the `rev`s alone on each side, as `tests/test_recorder_rows.py` does. Two `rev`s swapped, or a `rev` that
 stays the same when its row changes, can't be seen in these layers either way; the keys recording covers `stale.rev`.
 
+`made/former` (`cases/former.py`) a date corrected by someone no longer a member, whose time zone it is read in.
 `made/person` fills the tables a person fills by hand, and `made/tables` (`cases/tables.py`) a connected source and
 what its pulls kept, text read from documents, undone imports, share links, calendar feeds, where Latest was left,
 contacts made outside and a waiting upload. The `made/reminders*` and `made/sender*` cases fill `notify_optins`,
