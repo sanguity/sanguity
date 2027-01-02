@@ -10,6 +10,8 @@ use pycompat::json::{Int, Object, Value};
 use records::Edition;
 use store::rows::ProfileId;
 use store::rows::people::{Role, profiles};
+use store::rows::records::edits;
+use store::sealed::Kept;
 
 use crate::common::held::parsed;
 use crate::common::helper::Refusing;
@@ -22,9 +24,7 @@ const SET: &str = "a person's setting";
 
 /// What is put in as recorded until its action is written, and why
 const NOT_YET: &[(&str, &str)] = &[
-    ("POST edits", FIXES),
     ("POST edits/result-day", FIXES),
-    ("DELETE edits/{}", FIXES),
     ("GET look", WAITING),
     ("POST look/marks", WAITING),
     ("DELETE look/marks/{}", WAITING),
@@ -44,6 +44,8 @@ const NOT_YET: &[(&str, &str)] = &[
 ];
 
 const DOES: &[(&str, Does)] = &[
+    ("POST edits", correct),
+    ("DELETE edits/{}", take_back),
     ("GET edits", list),
     ("GET edits/similar", similar),
     ("POST labmaps", add),
@@ -62,10 +64,13 @@ const DOES: &[(&str, Does)] = &[
 const SHAPE: &str = "the route refuses a field that isn't its type or is too long";
 
 const ROUTES: &[(&str, &str)] = &[
+    ("acts/shapes step 1", SHAPE),
+    ("acts/shapes step 2", SHAPE),
     ("acts/shapes step 4", SHAPE),
     ("acts/shapes step 5", SHAPE),
     ("acts/shapes step 6", SHAPE),
     ("acts/shapes step 8", SHAPE),
+    ("acts/shapes step 10", SHAPE),
 ];
 
 pub fn area() -> Area<'static> {
@@ -73,6 +78,8 @@ pub fn area() -> Area<'static> {
         does: DOES,
         not_yet: NOT_YET,
         routes: ROUTES,
+        // what the body sent as bytes is
+        reads: &[("POST edits", "headers")],
         ..Area::new(|| Arc::new(Refusing))
     }
 }
@@ -214,6 +221,7 @@ pub fn corrected(
         Some("hide") => answered(fixes::hide(d, c, p, event)?, one),
         Some("date") => answered(fixes::date(d, c, p, event, said("t"))?, one),
         Some("not_stay") => answered(fixes::not_stay(d, c, p, event)?, one),
+        Some("merge") => answered(fixes::merge(d, c, p, event, number(body, "other"))?, one),
         _ => return Err(failed()),
     })
 }
@@ -225,6 +233,38 @@ fn answered<T>(done: Done<T>, of: impl FnOnce(T) -> Object) -> Done<Object> {
         changed: done.changed,
         hook_failed: done.hook_failed,
     }
+}
+
+fn correct(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = match at.bytes() {
+        // one sent as bytes, which says the same
+        Ok(bytes) => std::str::from_utf8(&bytes).map(parsed),
+        Err(_) => Ok(Ok(at.body())),
+    };
+    let Ok(Ok(Value::Object(body))) = body else {
+        return Err(failed());
+    };
+    let done = corrected(at.desk, &at.call, at.profile, &body)?;
+    // the word its corrections share is in their rows alone
+    let id = number(&done.value, "id").ok_or_else(failed)?;
+    let batch = at.desk.see(&at.call, at.profile, Role::Viewer, |r| {
+        let value = edits::get(r, at.profile, id)?.and_then(|row| row.value);
+        Ok(match value.map(|value| r.open(&value)) {
+            Some(Ok(Kept(Value::Object(value)))) => value.get("batch").cloned(),
+            _ => None,
+        })
+    })?;
+    if let Some(Value::Str(batch)) = batch {
+        at.drawn.push(batch);
+    }
+    with_records(at, 201, &done, done.value.clone())
+}
+
+fn take_back(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = fixes::undo(at.desk, &at.call, at.profile, id_of(at)?)?;
+    let mut answer = ok();
+    answer.insert("n", int(i64::try_from(done.value).map_err(|_| failed())?));
+    with_records(at, 200, &done, answer)
 }
 
 fn list(at: &mut At<'_>) -> Result<Reply, ActionError> {
@@ -350,8 +390,3 @@ fn unchoose(at: &mut At<'_>) -> Result<Reply, ActionError> {
     units::undo(at.desk, &at.call, at.profile, id_of(at)?)?;
     Ok(Reply::json(200, Value::Object(ok())))
 }
-
-// read here until the requests are asked of the actions
-const _: () = {
-    let _ = corrected; // weakened: only names it
-};

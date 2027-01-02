@@ -11,8 +11,8 @@ use store::rows::{ProfileId, UserId};
 use store::tx::Read;
 
 use super::held::{A_TEXT, Holding};
-use super::hide;
 use super::put::Same;
+use super::{Alike, date, hide, kind, listing, merge, undo};
 use crate::call::{By, Call};
 use crate::common::{Made, desk, held, rows};
 use crate::desk::Desk;
@@ -76,6 +76,43 @@ fn profile(test: &str, events: &[(i64, &str, &str)]) -> Made<Desk> {
 
 fn too_big<T>(done: Result<T, ActionError>) -> bool {
     matches!(done, Err(ActionError::Said(said)) if said.kind == Kind::TooBig)
+}
+
+/// A profile past what a load builds: what goes by the records can't be done, and a correction can be undone still
+#[test]
+fn a_correction_can_be_undone_while_the_records_can_t_be_put_together() -> Made<()> {
+    let events = [
+        (1, "visit", "null"),
+        (2, "visit", "null"),
+        (3, "med", "null"),
+        (4, "med", "null"),
+    ];
+    let mut d = profile("fixes-too-large", &events)?;
+    let zone = Zone::utc();
+    let c = call(&zone)?;
+    let rule = Alike {
+        also: &[],
+        rule: true,
+    };
+    let moved = kind(&d, &c, P, 1, "letter", rule)?.value.id;
+    let merged = merge(&d, &c, P, 1, Some(2))?.value;
+    let of_meds = merge(&d, &c, P, 3, Some(4))?.value;
+    d.most_built = 1;
+    assert!(too_big(listing(&d, &c, P)));
+    assert!(too_big(kind(&d, &c, P, 1, "message", rule)));
+    // what asks nothing of the records is made, and everything undone
+    let dated = date(&d, &c, P, 1, "2026-03-05")?.value;
+    let hidden = hide(&d, &c, P, 2)?.value;
+    for (id, n) in [
+        (dated, 1),
+        (moved, 2),
+        (merged, 1),
+        (of_meds, 1),
+        (hidden, 1),
+    ] {
+        assert_eq!(undo(&d, &c, P, id)?.value, n);
+    }
+    Ok(())
 }
 
 /// What a lab day's correction keeps is bounded however many lab events it lists, and each is counted once read

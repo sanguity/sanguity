@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read as _;
 use std::path::Path;
 
-use actions::fixes;
+use actions::fixes::{self, Alike};
 use actions::{ActionError, By, Call, Desk, Done, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{Int, Object, Value};
@@ -128,6 +128,15 @@ fn imports(ids: &[i64]) -> String {
     ids.iter().map(one).collect::<Vec<_>>().join(",")
 }
 
+fn visit(id: i64) -> String {
+    event(id, "visit", "2026-03-01T10:00:00", "Made visit", "null")
+}
+
+/// A server's profile of these events
+fn of(test: &str, events: &[String]) -> Made<World> {
+    with(test, events, "")
+}
+
 /// [`of`], with other tables
 fn with(test: &str, events: &[String], more: &str) -> Made<World> {
     let rows = format!(
@@ -197,11 +206,59 @@ impl World {
         Ok(out)
     }
 
+    /// Each correction: its number, its kind and its value
+    fn edits(&self) -> Made<Vec<(i64, String, Value)>> {
+        let held = held::held(&self.desk)?;
+        let rows = held.tables.get("edits").cloned().unwrap_or_default();
+        let one = |row: &Value| -> Made<(i64, String, Value)> {
+            let action = word(object(row)?, "action").unwrap_or_default().to_owned();
+            let id = number(row, "id").ok_or("a number")?;
+            Ok((id, action, field(row, "value").clone()))
+        };
+        rows.iter().map(one).collect()
+    }
+
+    /// The entries the page shows: each one's number, kind, day and time, and title
+    fn shown(&self) -> Made<Vec<(i64, String, String, String)>> {
+        let records = self.desk.records(&self.editor()?, P)?.ok_or("records")?;
+        let events = records.records().events.iter().map(|event| {
+            let said = |text: &Option<Box<str>>| text.as_deref().unwrap_or_default().to_owned();
+            let (t, title) = (said(&event.t), said(&event.title));
+            (event.id, event.kind.to_string(), t, title)
+        });
+        Ok(events.collect())
+    }
+
+    fn ids(&self) -> Made<Vec<i64>> {
+        Ok(self.shown()?.into_iter().map(|one| one.0).collect())
+    }
+
+    /// The results' times as Labs has them
+    fn times(&self) -> Made<Vec<String>> {
+        let records = self.desk.records(&self.editor()?, P)?.ok_or("records")?;
+        let labs = records.records().labs.iter();
+        let times = labs.flat_map(|series| series.points.iter().map(|p| p.t.to_string()));
+        Ok(times.collect())
+    }
+
     /// A table's rows as they are stored, whether or not they open
     fn stored(&self, table: &str) -> Made<Vec<raw::Cells>> {
         let all = raw::read(self.desk.store())?;
         let found = all.into_iter().find(|(name, _)| name == table);
         Ok(found.ok_or("the table")?.1)
+    }
+
+    /// The last activity line
+    fn said(&self) -> Made<String> {
+        let held = held::held(&self.desk)?;
+        let last = held.tables.get("activity").and_then(|rows| rows.last());
+        Ok(last.map_or(String::new(), |row| written(field(row, "detail"))))
+    }
+
+    fn rename(&self, event: i64, title: &str) -> Made<i64> {
+        let c = self.editor()?;
+        let done = fixes::rename(&self.desk, &c, P, event, title, Alike::default())?;
+        Ok(done.value.id)
     }
 
     /// A stored text that doesn't open any more
@@ -263,6 +320,13 @@ fn step(w: &World, x: &Value) -> Made<Result<Value, ActionError>> {
         "edit" => {
             let body = object(field(x, "body"))?;
             answer(recorded::corrected(d, &c, P, body), Value::Object)?
+        }
+        "undo" => {
+            let id = number(x, "id").ok_or("a number")?;
+            answer(fixes::undo(d, &c, P, id), |n| {
+                let n = int(i64::try_from(n).unwrap_or(i64::MAX));
+                Value::Object([("ok", Value::Bool(true)), ("n", n)].into())
+            })?
         }
         "list" => fixes::listing(d, &c, P).map(|mut listed| {
             assert_eq!(listed.unread, 0);
@@ -394,6 +458,11 @@ fn what_is_made_as_0_4_2_makes_it() -> Made<()> {
     held_to("edits_made.tsv.gz", 700)
 }
 
+#[test]
+fn what_is_merged_and_undone_as_0_4_2_does_it() -> Made<()> {
+    held_to("edits_undone.tsv.gz", 700)
+}
+
 // ------------------------------------------------------------ each rule by itself
 
 #[test]
@@ -418,6 +487,137 @@ fn what_looks_like_an_entry() -> Made<()> {
         written(&Value::Object(found)),
         r#"{"event":{"k":"visit","title":"Made visit"},"source":"upload|csv","label":"Lab results spreadsheet (CSV)","items":[{"id":2,"t":"2026-03-01T10:00:00","title":" MADE Visit"}]}"#
     );
+    Ok(())
+}
+
+#[test]
+fn a_hidden_record_can_be_shown_again() -> Made<()> {
+    let days = r#"{"type": "labday", "ids": [2]}"#;
+    let rows = r#"{"type": "lab", "rows": [["ALT", "5", "", "", ""]]}"#;
+    let w = of(
+        "fixes-hidden",
+        &[
+            visit(1),
+            event(2, "labitem", "2026-03-02T09:00:00", "Panel", rows),
+            event(3, "lab", "2026-03-02T09:00:00", "1 lab result", days),
+        ],
+    )?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let before = w.shown()?;
+    assert_eq!(before.len(), 3);
+    let first = fixes::hide(d, &c, P, 1)?.value;
+    // a lab day takes the lab events on it with it
+    let day = fixes::hide(d, &c, P, 3)?.value;
+    assert_eq!(w.ids()?, []);
+    assert_eq!(w.said()?, r#"{"action":"hide","title":"1 lab result"}"#);
+    assert_eq!(fixes::undo(d, &c, P, day)?.value, 1);
+    assert_eq!(w.ids()?, [2, 3]);
+    assert_eq!(fixes::undo(d, &c, P, first)?.value, 1);
+    assert_eq!(
+        w.said()?,
+        r#"{"action":"hide","title":"Made visit","undone":true}"#
+    );
+    assert_eq!(w.shown()?, before);
+    // it is undone once
+    let again = words(fixes::undo(d, &c, P, first))?;
+    assert_eq!(again, (Kind::Gone, "No such edit.".to_owned()));
+    Ok(())
+}
+
+#[test]
+fn a_batch_is_undone_whole() -> Made<()> {
+    for which in 0..4 {
+        let w = of("fixes-batch", &(1..=5).map(visit).collect::<Vec<_>>())?;
+        let (d, c) = (&w.desk, w.editor()?);
+        let before = w.shown()?;
+        let own = fixes::hide(d, &c, P, 5)?.value;
+        let others = Alike {
+            also: &[2, 3],
+            rule: true,
+        };
+        let made = fixes::kind(d, &c, P, 1, "contact", others)?.value;
+        let ids = made.ids.ok_or("the corrections")?;
+        let rule = made.rule.ok_or("the rule")?;
+        assert_eq!((made.id, ids.len()), (*ids.first().ok_or("one")?, 3));
+        // the rule moves the fourth, which looks like them too
+        let kinds: Vec<String> = w.shown()?.into_iter().map(|one| one.1).collect();
+        assert_eq!(kinds, ["contact"; 4]);
+        let all = [ids, vec![rule]].concat();
+        let one = *all.get(which).ok_or("one of them")?;
+        assert_eq!(fixes::undo(d, &c, P, one)?.value, 4);
+        let left: Vec<i64> = w.edits()?.into_iter().map(|one| one.0).collect();
+        assert_eq!(left, [own]);
+        fixes::undo(d, &c, P, own)?;
+        assert_eq!(w.shown()?, before);
+    }
+    Ok(())
+}
+
+/// A medication with a schedule and a dose of it, by the medication's name
+fn a_medication(test: &str) -> Made<World> {
+    let med = |id, title| {
+        event(
+            id,
+            "med",
+            "2026-09-01T09:00:00",
+            title,
+            r#"{"type": "med"}"#,
+        )
+    };
+    let row = |body: &str| {
+        format!(
+            r#"{{"id": 1, "profile_id": 1, "created": 1794000000, "created_name": "editor", "body": {body}}}"#
+        )
+    };
+    let dose = row(
+        r#"{"med": "fictionol", "t": "2026-11-15T08:00", "status": "taken", "name": "Fictionol"}"#,
+    );
+    let line = row(r#"{"med": "fictionol", "times": ["08:00"], "start": "2026-11-01"}"#);
+    let more = format!(r#", "med_doses": [{dose}], "med_reminders": [{line}]"#);
+    let all = [
+        med(1, "Fictionol 10 mg tablet"),
+        med(2, "Madeupine 5 mg capsule"),
+        visit(3),
+    ];
+    with(test, &all, &more)
+}
+
+/// The medication each schedule and dose is kept by
+fn kept_by(w: &World) -> Made<Vec<String>> {
+    let held = held::held(&w.desk)?;
+    let rows = ["med_reminders", "med_doses"].into_iter();
+    let rows = rows.flat_map(|table| held.tables.get(table).into_iter().flatten());
+    let med = |row: &Value| {
+        word(object(field(row, "body"))?, "med")
+            .map(str::to_owned)
+            .ok_or("med".into())
+    };
+    rows.map(med).collect()
+}
+
+#[test]
+fn a_rename_s_undo_takes_back_what_followed() -> Made<()> {
+    let w = a_medication("fixes-followed")?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let first = w.rename(1, "Renamedol 10 mg tablet")?;
+    assert_eq!(kept_by(&w)?, ["renamedol"; 2]);
+    // a rename of a rename is one: its undo takes back what both moved
+    let second = w.rename(1, "Thirdol 10 mg tablet")?;
+    assert!(second > first);
+    assert_eq!(kept_by(&w)?, ["thirdol"; 2]);
+    assert_eq!(fixes::undo(d, &c, P, second)?.value, 1);
+    assert_eq!(kept_by(&w)?, ["fictionol"; 2]);
+    assert!(w.edits()?.is_empty());
+
+    // a medication's hide leaves them where they are, and so does a merge, as it is undone too
+    let hidden = fixes::hide(d, &c, P, 1)?.value;
+    assert_eq!(w.ids()?, [3, 2]);
+    fixes::undo(d, &c, P, hidden)?;
+    let merged = fixes::merge(d, &c, P, 1, Some(2))?.value;
+    assert_eq!(w.ids()?, [3, 1]);
+    assert_eq!(fixes::undo(d, &c, P, merged)?.value, 1);
+    assert_eq!(w.ids()?, [3, 1, 2]);
+    assert_eq!(kept_by(&w)?, ["fictionol"; 2]);
     Ok(())
 }
 
@@ -464,6 +664,26 @@ fn a_lab_day(test: &str) -> Made<World> {
     with(test, &all, &more)
 }
 
+#[test]
+fn a_moved_lab_day_moves_all_of_it() -> Made<()> {
+    let w = a_lab_day("fixes-lab-day")?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let (shown, times) = (w.shown()?, w.times()?);
+    let id = fixes::date(d, &c, P, 3, "2026-03-05")?.value;
+    let days = |w: &World| -> Made<Vec<String>> {
+        let all = w.shown()?.into_iter();
+        Ok(all.map(|one| one.2.chars().take(10).collect()).collect())
+    };
+    assert_eq!(days(&w)?, ["2026-03-05"; 3]);
+    let moved = w.times()?;
+    let on = |day: &str, times: &[String]| times.iter().filter(|t| t.starts_with(day)).count();
+    // what was on no other day than this one moves, and the result of February stays
+    assert_eq!((on("2026-03-05", &moved), on("2026-02-01", &moved)), (2, 1));
+    assert_eq!(fixes::undo(d, &c, P, id)?.value, 1);
+    assert_eq!((w.shown()?, w.times()?), (shown, times));
+    Ok(())
+}
+
 /// What an entry's details hold is asked of a lab day or a lab event alone
 #[test]
 fn details_that_can_t_be_read_stop_only_what_reads_them() -> Made<()> {
@@ -488,6 +708,234 @@ fn details_that_can_t_be_read_stop_only_what_reads_them() -> Made<()> {
     assert!(unreadable(fixes::hide(d, &c, P, 2)));
     assert!(unreadable(fixes::hide(d, &c, P, 3)));
     assert_eq!(w.stored("edits")?.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn of_two_records_with_one_key_the_right_one() -> Made<()> {
+    // one day's lab event of two imports: each answers to the day's key, and is told by what it holds
+    let item = |import: i64, id: i64, name: &str| {
+        of_import(
+            import,
+            id,
+            "labitem",
+            "2026-03-02T09:00:00",
+            "Panel",
+            &format!(r#"{{"type": "lab", "rows": [["{name}", "5", "", "", ""]]}}"#),
+        )
+        .replace(&format!("made:{id}"), "day:2026-03-02")
+    };
+    let w = of("fixes-one-key", &[item(1, 1, "ALT"), item(2, 2, "Glucose")])?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let titles =
+        |w: &World| -> Made<Vec<String>> { Ok(w.shown()?.into_iter().map(|one| one.3).collect()) };
+    w.rename(2, "Sugar")?;
+    assert_eq!(titles(&w)?, ["Panel", "Sugar"]);
+    // the other's own stands beside it, and a second of one takes its own place alone
+    let liver = w.rename(1, "Liver")?;
+    w.rename(2, "Sugar again")?;
+    assert_eq!(titles(&w)?, ["Liver", "Sugar again"]);
+    let made = w.edits()?;
+    let held = made.iter().map(|one| written(field(&one.2, "holds")));
+    assert_eq!(
+        held.collect::<Vec<_>>(),
+        [r#"["test:alt"]"#, r#"["test:glucose"]"#]
+    );
+    fixes::undo(d, &c, P, liver)?;
+    assert_eq!(titles(&w)?, ["Panel", "Sugar again"]);
+    let hidden = fixes::hide(d, &c, P, 1)?.value;
+    assert_eq!(w.ids()?, [2]);
+    fixes::undo(d, &c, P, hidden)?;
+    assert_eq!(w.ids()?, [1, 2]);
+    Ok(())
+}
+
+/// Many entries that look alike, each by its own key
+fn alike(test: &str, n: i64) -> Made<World> {
+    of(test, &(1..=n).map(visit).collect::<Vec<_>>())
+}
+
+#[test]
+fn as_many_similar_entries_as_0_4_2_changes_and_one_more() -> Made<()> {
+    let w = alike("fixes-many", 2002)?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let similar = fixes::similar_entries(d, &c, P, 1)?;
+    assert_eq!(items(similar.get("items")).len(), 2001);
+    let all: Vec<i64> = (2..=2002).collect();
+    let others = |also| Alike { also, rule: false };
+    let refused = words(fixes::rename(d, &c, P, 1, "Yearly", others(&all)))?;
+    let most = "At most 2000 similar entries can be changed at once.";
+    assert_eq!(refused, (Kind::Wrong, most.to_owned()));
+    assert!(w.edits()?.is_empty());
+    // the open one and one said twice aren't counted
+    let mut also = all.get(..2000).ok_or("2,000")?.to_vec();
+    also.extend([1, 2]);
+    let made = fixes::rename(d, &c, P, 1, "Yearly", others(&also))?.value;
+    assert_eq!(made.ids.ok_or("the corrections")?.len(), 2001);
+    let titles = w.shown()?.into_iter().filter(|one| one.3 == "Yearly");
+    assert_eq!(titles.count(), 2001);
+    assert_eq!(
+        w.said()?,
+        r#"{"action":"rename","title":"Made visit","to":"Yearly","similar":2000}"#
+    );
+    assert_eq!(fixes::undo(d, &c, P, made.id)?.value, 2001);
+    assert!(w.edits()?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_rule_is_applied_by_a_later_import() -> Made<()> {
+    let w = of("fixes-rule", &[visit(1), visit(2)])?;
+    let (d, c) = (&w.desk, w.editor()?);
+    let others = Alike {
+        also: &[2],
+        rule: true,
+    };
+    let made = fixes::kind(d, &c, P, 1, "message", others)?.value;
+    let source = made.rule.ok_or("the rule")?;
+    let arrive = |import: i64, id: i64, format: &str, title: &str| -> Made<()> {
+        let one = of_import(import, id, "visit", "2026-04-01T10:00:00", title, "null");
+        let import = imports(&[import]).replace("csv", format);
+        let rows = format!(r#"{{"imports": [{import}], "events": [{one}]}}"#);
+        w.insert(object(&json(&rows)?)?)?;
+        write(d, |w| w.bump(P))?;
+        Ok(())
+    };
+    arrive(3, 3, "csv", " MADE visit")?;
+    arrive(4, 4, "fhir", "Made visit")?;
+    arrive(5, 5, "csv", "Another visit")?;
+    let kind = |w: &World| -> Made<Vec<(i64, String)>> {
+        let mut all: Vec<_> = w.shown()?.into_iter().map(|one| (one.0, one.1)).collect();
+        all.sort_unstable();
+        Ok(all)
+    };
+    let (moved, left) = ("message".to_owned(), "visit".to_owned());
+    let all = [
+        (1, &moved),
+        (2, &moved),
+        (3, &moved),
+        (4, &left),
+        (5, &left),
+    ];
+    assert_eq!(kind(&w)?, all.map(|(id, kind)| (id, kind.clone())));
+    // one moved by itself stays where it was put
+    fixes::kind(d, &c, P, 3, "letter", Alike::default())?;
+    assert_eq!(kind(&w)?.get(2), Some(&(3, "letter".to_owned())));
+    assert_eq!(fixes::undo(d, &c, P, source)?.value, 3);
+    assert_eq!(kind(&w)?.first(), Some(&(1, left)));
+    Ok(())
+}
+
+/// How many steps SQLite takes isn't seen here, so the time is: of four times as many corrections it is to take about
+/// four times as long, where one look at all the others for each would take sixteen
+#[test]
+fn two_thousand_corrections_don_t_take_time_by_their_square() -> Made<()> {
+    let timed = |n: i64, one_key: bool| -> Made<f64> {
+        let item = |id: i64| {
+            let rows = format!(r#"{{"type": "lab", "rows": [["Test {id}", "5", "", "", ""]]}}"#);
+            let one = event(id, "labitem", "2026-03-02T09:00:00", "Panel", &rows);
+            match one_key {
+                true => one.replace(&format!("made:{id}"), "day:1"),
+                false => one,
+            }
+        };
+        let w = of("fixes-square", &(1..=n).map(item).collect::<Vec<_>>())?;
+        let (d, c) = (&w.desk, w.editor()?);
+        let also: Vec<i64> = (2..=n).collect();
+        let others = Alike {
+            also: &also,
+            rule: false,
+        };
+        // what is put together before is not of the corrections
+        d.records(&c, P)?;
+        let start = std::time::Instant::now();
+        let made = fixes::rename(d, &c, P, 1, "Anew", others)?.value;
+        // a second time each takes the place of the first
+        d.records(&c, P)?;
+        fixes::rename(d, &c, P, 1, "Anew again", others)?;
+        let time = start.elapsed().as_secs_f64();
+        assert_eq!(
+            made.ids.ok_or("the corrections")?.len(),
+            usize::try_from(n)?
+        );
+        let left = w.edits()?;
+        assert_eq!(left.len(), usize::try_from(n)?);
+        let first = left.first().ok_or("one")?.0;
+        assert_eq!(fixes::undo(d, &c, P, first)?.value, usize::try_from(n)?);
+        Ok(time)
+    };
+    // (of 2,000 records that share a key the records themselves are more than is put together)
+    for (one_key, few) in [(false, 500), (true, 250)] {
+        let mut said = Vec::new();
+        // a machine with other work to do may be slow once
+        while said.len() < 3 && !said.iter().any(|(few, many)| *many < few * 8.0) {
+            said.push((timed(few, one_key)?, timed(few * 4, one_key)?));
+        }
+        let linear = said.iter().any(|(few, many)| *many < few * 8.0);
+        assert!(linear, "{said:?} {one_key}");
+    }
+    Ok(())
+}
+
+/// A file as the app keeps a document's, and its row, whose hash isn't worked out yet
+fn document(w: &World, id: &str, bytes: &[u8]) -> Made<()> {
+    let name = format!("{id:0>32}");
+    let path = w
+        .desk
+        .store()
+        .folder()
+        .profile(1)
+        .join("uploads/1")
+        .join(name);
+    store::files::make_folders(path.parent().ok_or("a folder")?)?;
+    store::files::write_sealed(&path, w.desk.store().keys(), bytes)?;
+    let row = Object::from([
+        ("id", text(id)),
+        ("profile_id", int(1)),
+        ("path", text(path.to_str().ok_or("a path")?)),
+        ("ext", text("pdf")),
+        ("import_id", Value::Null),
+        ("sha", Value::Null),
+        ("rules_run", int(0)),
+    ]);
+    w.insert(&Object::from([(
+        "documents",
+        Value::Array(vec![Value::Object(row)]),
+    )]))
+}
+
+#[test]
+fn two_copies_of_one_file_are_merged_and_their_hash_kept() -> Made<()> {
+    let holds = |id: i64, document: &str| {
+        let detail = format!(r#"{{"type": "file", "url": "/documents/{document}"}}"#);
+        event(id, "letter", "2026-03-01", "Made letter", &detail)
+    };
+    let w = of(
+        "fixes-copies",
+        &[holds(1, "a"), holds(2, "b"), holds(3, "c"), holds(4, "d")],
+    )?;
+    let (d, c) = (&w.desk, w.editor()?);
+    for (id, bytes) in [("a", b"made up"), ("b", b"made up"), ("c", b"another")] {
+        document(&w, id, bytes)?;
+    }
+    let shas = |w: &World| -> Made<Vec<Value>> {
+        let held = held::held(&w.desk)?;
+        let rows = held.tables.get("documents").ok_or("the documents")?;
+        Ok(rows.iter().map(|row| field(row, "sha").clone()).collect())
+    };
+    let why = "Each of these records holds a document, and a record can hold only one, so they weren't merged. \
+               To keep them together, open the document and use Link a record.";
+    for other in [3, 4] {
+        let refused = words(fixes::merge(d, &c, P, 1, Some(other)))?;
+        assert_eq!(refused, (Kind::Wrong, why.to_owned()));
+    }
+    // a refusal keeps nothing of what it worked out
+    assert_eq!(shas(&w)?, [Value::Null, Value::Null, Value::Null]);
+    fixes::merge(d, &c, P, 1, Some(2))?;
+    assert_eq!(w.ids()?, [1, 3, 4]);
+    // as 0.4.2 makes it of the bytes, with the pepper's key
+    let sha = text("793afa87d76325b8d8aff7927429cd18");
+    assert_eq!(shas(&w)?, [sha.clone(), sha, Value::Null]);
     Ok(())
 }
 
