@@ -7,7 +7,7 @@ use pycompat::json::{Object, Value, truthy};
 use records::assemble::{Assembled, Mode, assemble};
 use records::body::watch::{self, WatchFiles};
 use records::meds::list::{Med, current};
-use records::meds::schedule;
+use records::meds::schedule::{self, Line};
 use records::snapshot::rows::{MedReminderRow, ProfileRow, Rows};
 use records::{Edition, LogicError, Table};
 use store::error::StoreError;
@@ -72,9 +72,22 @@ fn known(value: &Value) -> bool {
         && matches!(known.get("taken"), Some(Value::Array(taken)) if taken.iter().all(one))
 }
 
-/// Whether all of a line's body that a change is worked out from is of the kinds a form saves. One that isn't is never
-/// written over: what it says isn't known
-pub(super) fn whole(body: &Object) -> bool {
+impl Held {
+    /// Whether what it gives is known, as the records tell it
+    fn readable(&self) -> bool {
+        let line = Line::of(&Value::Object(self.listed.clone()));
+        line.is_some_and(|line| line.readable())
+    }
+
+    /// Whether all of it that a change is worked out from is of the kinds a form saves. One that isn't is never written
+    /// over: what it says isn't known
+    pub(super) fn whole(&self) -> bool {
+        self.readable() && as_saved(&self.body)
+    }
+}
+
+/// Whether a line's body is as a form saves it, in what the records don't look at
+fn as_saved(body: &Object) -> bool {
     let absent = |key: &str| !body.get(key).is_some_and(truthy);
     let object = |v: &Value| !truthy(v) || matches!(v, Value::Object(_));
     let (Some(times), Some(amounts), Some(days), Some(_)) = (
@@ -154,7 +167,8 @@ pub(super) fn opened(
     }))
 }
 
-/// Every line of the profile, oldest first, and those that can't be read
+/// Every line of the profile that can be listed, oldest first, and those that can't be read, or not whole: one of those
+/// may be listed too
 pub(super) fn lines(
     d: &Desk,
     r: &Read<'_>,
@@ -175,11 +189,24 @@ pub(super) fn lines(
             Err(error) => return Err(error.into()),
         };
         match opened(d, r, p, row)? {
-            Ok(held) => out.push(held),
+            Ok(held) => {
+                if !held.readable() {
+                    left_out.push(LeftOut {
+                        id: Some(held.id),
+                        med: said(&held.body, "med").map(str::to_owned),
+                    });
+                }
+                out.push(held);
+            }
             Err(left) => left_out.push(left),
         }
     }
     Ok((out, left_out))
+}
+
+/// The lines of the profile that can't be read, or not whole
+pub(crate) fn left_out(d: &Desk, r: &Read<'_>, p: ProfileId) -> Result<Vec<LeftOut>, ActionError> {
+    Ok(lines(d, r, p)?.1)
 }
 
 /// One line; None where the profile has none of that id, `Unreadable` where it can't be read
@@ -238,9 +265,9 @@ pub(crate) fn medication<'a>(
     Some((med, current(med, today)))
 }
 
-/// The watch summary that the phone's doses are in; null where there is none, or it can't be read: then it is as if
-/// the phone had sent none
-pub(crate) fn watch(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<Value, ActionError> {
+/// The watch summary that the phone's doses are in, null where there is none; and whether something of it can't be read:
+/// then it is as if the phone hadn't sent that
+pub(crate) fn watch(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<(Value, bool), ActionError> {
     let ctx = d.ctx(c);
     d.see(c, p, Role::Viewer, |r| {
         let rows = match d.edition {
@@ -262,7 +289,7 @@ pub(crate) fn watch(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<Value, Actio
             Edition::Phone => d.rows(r, c, p)?,
         };
         let Some(rows) = rows else {
-            return Ok(Value::Null);
+            return Ok((Value::Null, false));
         };
         let files = d.files(r, p)?;
         let of = WatchFiles {
@@ -270,10 +297,12 @@ pub(crate) fn watch(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<Value, Actio
             may_clear: false,
             others: &[],
         };
-        let summary = match watch::load(&of, &rows, &ctx) {
-            Ok(watch) => watch.summary,
-            Err(_) => None, // weakened: as if the phone had sent none
-        };
-        Ok(summary.map_or(Value::Null, Value::Object))
+        Ok(match watch::load(&of, &rows, &ctx) {
+            Ok(watch) => (
+                watch.summary.map_or(Value::Null, Value::Object),
+                watch.lacks,
+            ),
+            Err(_) => (Value::Null, true), // weakened: said to the caller, who logs it
+        })
     })
 }

@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value, truthy};
 use pycompat::text::first;
-use records::meds::schedule;
+use records::meds::schedule::{self, Line};
 use records::meds::supply::{LEAD, Profile, Supply, WORDS, estimate, listing, phoned};
 use records::snapshot::rows::MedSupplyRow;
 use records::{Edition, LogicError};
@@ -21,7 +21,7 @@ use store::rows::versions;
 use store::sealed::Kept;
 use store::tx::{Read, Write};
 
-use super::reminders::{Amount, LeftOut, brought_by, medication, records, watch, who};
+use super::reminders::{Amount, LeftOut, brought_by, left_out, medication, records, watch, who};
 use crate::call::Call;
 use crate::desk::Desk;
 use crate::done::{ActionError, Done, Kind, Said};
@@ -64,7 +64,7 @@ pub struct Count {
 pub struct Standing {
     /// Its row as the records list it, or none: `supply`
     pub supply: Vec<Value>,
-    /// Its count, null where it isn't a current medication: `estimate`
+    /// Its count, null where it isn't a current medication: `estimate`. As in [`Counted::estimates`]
     pub estimate: Value,
     pub unread: NotRead,
 }
@@ -84,6 +84,8 @@ pub struct NotRead {
 
 /// Each current medication's count
 pub struct Counted {
+    /// One that rests on something that can't be read has `unread`, which is true: what is left isn't counted by the
+    /// schedule, and that none is said to be running low doesn't mean there is enough
     pub estimates: Vec<Value>,
     /// The person's day they are counted for
     pub today: Date,
@@ -110,7 +112,31 @@ struct Held {
     listed: Value,
 }
 
-/// The profile's supply settings, oldest first, and those that can't be read
+/// Whether a row's settings are as they are saved: one of another kind among them, a count too, makes what is counted
+/// with them unknown
+fn sound(body: &Object) -> bool {
+    let of = Of {
+        today: None,
+        export: true,
+        phone: false,
+    };
+    clean(&Value::Object(body.clone()), of).is_ok()
+}
+
+fn text_of(body: &Object, key: &str) -> Option<String> {
+    match body.get(key) {
+        Some(Value::Str(text)) => Some(text.clone()),
+        _ => None,
+    }
+}
+
+/// Whether one of these rows may be any medication's
+fn anyone_s(left_out: &[LeftOut]) -> bool {
+    left_out.iter().any(|left| left.med.is_none())
+}
+
+/// The profile's supply settings that say whose they are, oldest first, and those that can't be read, or not whole: one
+/// of those that says whose it is is among the first too
 fn held(r: &Read<'_>, p: ProfileId) -> Result<(Vec<Held>, Vec<LeftOut>), ActionError> {
     let (mut out, mut left_out) = (Vec::new(), Vec::new());
     for row in med_supply::of_profile(r, p)? {
@@ -159,6 +185,17 @@ fn held(r: &Read<'_>, p: ProfileId) -> Result<(Vec<Held>, Vec<LeftOut>), ActionE
             left_out.push(left);
             continue;
         };
+        // whose they are isn't known without the medication's key
+        if !matches!(body.get("med"), Some(Value::Str(med)) if !med.is_empty()) {
+            left_out.push(left);
+            continue;
+        }
+        if !sound(&body) {
+            left_out.push(LeftOut {
+                id: Some(id),
+                med: text_of(&body, "med"),
+            });
+        }
         out.push(Held { id, body, listed });
     }
     Ok((out, left_out))
@@ -173,7 +210,7 @@ fn of_med(held: &Held, med: &str) -> bool {
 fn find(r: &Read<'_>, p: ProfileId, med: &str) -> Result<Option<Held>, ActionError> {
     let (rows, left_out) = held(r, p)?;
     let found = rows.into_iter().find(|held| of_med(held, med));
-    if found.is_none() && !left_out.is_empty() {
+    if found.is_none() && anyone_s(&left_out) {
         return Err(ActionError::Unreadable);
     }
     Ok(found)
@@ -394,55 +431,108 @@ pub fn remove_count(
     Ok(forget(d, p, done))
 }
 
+/// A schedule line, or a row of settings, that stands for one that can't be read: `records` makes no count by the
+/// schedule with it
+fn stand_in(med: &str) -> Value {
+    let mut out = Object::new();
+    out.insert("med", Value::Str(med.to_owned()));
+    out.insert("counts", Value::Bool(true));
+    Value::Object(out)
+}
+
 /// Each current medication's count for the person's today, with the rows it is made of
 fn counted(
     d: &Desk,
     c: &Call<'_>,
     p: ProfileId,
 ) -> Result<(Counted, Vec<Held>, Vec<String>), ActionError> {
-    let (today, lead, (rows, left_out)) = d.see(c, p, Role::Viewer, |r| {
-        let lead = settings::of_profile(d, r, p, &["meds.refillLead"])?;
-        let lead = lead.into_iter().next().unwrap_or(Value::Null);
-        Ok((gate::today(r, c)?, lead, held(r, p)?))
+    let mut unread = NotRead::default();
+    let (today, lead, rows) = d.see(c, p, Role::Viewer, |r| {
+        let lead = match settings::of_profile(d, r, p, &["meds.refillLead"]) {
+            Ok(lead) => lead.into_iter().next(),
+            Err(ActionError::Unreadable) => None,
+            Err(error) => return Err(error),
+        };
+        unread.lines = left_out(d, r, p)?;
+        let rows;
+        (rows, unread.supply) = held(r, p)?;
+        Ok((gate::today(r, c)?, lead, rows))
     })?;
+    let lead = match lead {
+        Some(Value::Int(Int::Small(lead))) => lead,
+        _ => {
+            unread.lead = true;
+            LEAD
+        }
+    };
+    // whether a medication's count rests on something that can't be read: a line of its own, or one that may be; its
+    // own settings; or some row that may hold them
+    let line = |med: &str| {
+        let mut lines = unread.lines.iter();
+        lines.any(|left| left.med.as_deref().is_none_or(|of| of == med))
+    };
+    let settings_of = |med: &str| match rows.iter().rev().find(|held| of_med(held, med)) {
+        Some(held) => !sound(&held.body),
+        None => anyone_s(&unread.supply),
+    };
     let records = records(d, c, p)?;
     let words = WORDS.iter().map(|(key, said)| {
         let said = Value::Str((*said).to_owned());
         ((*key).to_owned(), said)
     });
-    let mut out = Counted {
-        estimates: Vec::new(),
-        today,
-        lead,
-        words: Value::Object(words.collect()),
-        unread: NotRead {
-            supply: left_out,
-            ..NotRead::default()
-        },
-    };
-    let mut keys = Vec::new();
+    let (mut estimates, mut keys) = (Vec::new(), Vec::new());
+    let mut phone_unread = false;
     if let Some(records) = records {
         let listed = |part: &str| match records.records().rest.get(part) {
             Some(Value::Array(items)) => items.as_slice(),
             _ => &[],
         };
-        let phone = phoned(&watch(d, c, p)?, d.edition, c.zone);
+        let (watch, lacks) = watch(d, c, p)?;
+        phone_unread = lacks;
+        let phone = phoned(&watch, d.edition, c.zone);
+        let meds = || records.medications().iter().map(|med| med.key.as_str());
+        let mut lines = schedule::lines(listed("reminders"));
+        lines.extend(
+            meds()
+                .filter(|med| line(med))
+                .filter_map(|med| Line::of(&stand_in(med))),
+        );
+        let mut own = listed("supply").to_vec();
+        for med in meds().filter(|med| settings_of(med)) {
+            let its = |row: &&mut Value| matches!(row, Value::Object(row) if text_of(row, "med").as_deref() == Some(med));
+            match own.iter_mut().rev().find(its) {
+                Some(Value::Object(row)) => {
+                    row.insert("counts", Value::Bool(true));
+                }
+                _ => own.push(stand_in(med)),
+            }
+        }
         let of = Profile {
             medications: records.medications(),
-            lines: &schedule::lines(listed("reminders")),
+            lines: &lines,
             doses: records.doses(),
             phone: &phone,
-            own: listed("supply"),
-        };
-        let lead = match &out.lead {
-            Value::Int(Int::Small(lead)) => *lead,
-            _ => LEAD,
+            own: &own,
         };
         for one in estimate(&of, today, lead, c.zone) {
-            keys.push(one.key.clone());
-            out.estimates.push(Value::Object(Supply::write(&one)));
+            let mut said = Supply::write(&one);
+            if !one.off && (line(&one.key) || settings_of(&one.key)) {
+                said.insert("unread", Value::Bool(true));
+            }
+            keys.push(one.key);
+            estimates.push(Value::Object(said));
         }
     }
+    let out = Counted {
+        estimates,
+        today,
+        lead: Value::Int(Int::Small(lead)),
+        words: Value::Object(words.collect()),
+        unread: NotRead {
+            phone: phone_unread,
+            ..unread
+        },
+    };
     Ok((out, rows, keys))
 }
 
@@ -478,26 +568,20 @@ pub(crate) fn from_export(d: &Desk, x: &Value) -> Result<Object, String> {
 
 /// Puts an export's supply settings back, in the loading's transaction: `got` is each as the export has it, with what
 /// [`from_export`] made of it, its medication's key as it is now. Those of a medication that has its own here are left
-/// as the profile has them. Where a row here can't be read, one that isn't here as far as can be told is `Unreadable`
+/// as the profile has them. Gives the rows here that can't be read, which may be of a medication loaded
 pub(crate) fn load_back(
     b: &mut Back<'_>,
     w: &Write<'_>,
     got: &[(Value, Object)],
 ) -> Result<Vec<LeftOut>, ActionError> {
     let (rows, left_out) = held(w, b.p)?;
-    let med_of = |body: &Object| match body.get("med") {
-        Some(Value::Str(med)) => med.clone(),
-        _ => String::new(),
-    };
+    let med_of = |body: &Object| text_of(body, "med").unwrap_or_default();
     let mut keys: HashSet<String> = rows.iter().map(|held| med_of(&held.body)).collect();
     for (x, body) in got {
         let Value::Object(x) = x else { continue };
         if !keys.insert(med_of(body)) {
             b.counts.add("here", 1);
             continue;
-        }
-        if !left_out.is_empty() {
-            return Err(ActionError::Unreadable);
         }
         let of = brought_by(x);
         let new = New {
@@ -513,7 +597,7 @@ pub(crate) fn load_back(
         med_supply::insert(w, b.p, &new)?;
         b.counts.add("supply", 1);
     }
-    Ok(Vec::new())
+    Ok(left_out)
 }
 
 // read here until the loading of an export is written

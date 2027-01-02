@@ -8,6 +8,8 @@ mod days;
 mod held;
 mod line;
 
+use std::fmt;
+
 use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value};
 use pycompat::text::first;
@@ -27,11 +29,11 @@ use crate::desk::Desk;
 use crate::done::{ActionError, Done, Kind, Said};
 use crate::gate::{self, CHANGED, Need};
 use crate::settings;
-use held::{Held, TABLE, said, whole};
+use held::{Held, TABLE, said};
 use line::{From, Given};
 
 pub(crate) use back::{brought_by, from_export, load_back};
-pub(crate) use held::{medication, records, watch};
+pub(crate) use held::{left_out, medication, records, watch};
 pub(crate) use line::{AMOUNT_MAX, KEPT, UNIT_MAX, WITHIN, float, is_day, may_be_typed, over};
 
 const NO_LINE: &str = "No such reminder.";
@@ -79,13 +81,21 @@ pub struct Switch {
     pub paused: Option<bool>,
 }
 
-/// A line that can't be read, and so is in no list and no count. It is still stored as it was
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// A row that can't be read, or not whole: nothing is worked out from it. It is still stored as it was, and a line that
+/// can be listed all the same is listed too
+#[derive(Clone, PartialEq, Eq)]
 pub struct LeftOut {
     /// None where not even that is told
     pub id: Option<i64>,
     /// The medication's key, where that can be read
     pub med: Option<String>,
+}
+
+/// The row alone: the key is a medicine's name
+impl fmt::Debug for LeftOut {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "LeftOut({:?})", self.id)
+    }
 }
 
 /// The profile's lines, oldest first
@@ -148,12 +158,17 @@ pub(crate) fn who<'a>(c: &Call<'a>) -> (Option<i64>, &'a str) {
     }
 }
 
-/// The time zone the person has chosen for their days, by its name; "" for none
+/// The time zone the person has chosen for their days, by its name; "" for none. `Unreadable` where that can't be told:
+/// a line on another clock than theirs would remind at the wrong time
 fn chosen_zone(d: &Desk, c: &Call<'_>) -> Result<String, ActionError> {
     if !matches!(c.by, By::Person { .. }) {
         return Ok(String::new());
     }
-    Ok(match settings::own(d, c)?.values.get("dates.timeZone") {
+    let own = settings::own(d, c)?;
+    if own.unread.iter().any(|key| key == "dates.timeZone") {
+        return Err(ActionError::Unreadable);
+    }
+    Ok(match own.values.get("dates.timeZone") {
         Some(Value::Str(name)) => name.clone(),
         _ => String::new(),
     })
@@ -400,7 +415,7 @@ pub fn change(
     let mut new = checked(d, c, sent, said(&line.body, "med"), records)?;
     let meds = records.map_or(&[][..], Assembled::medications);
     let clock = said(&line.body, "tz").and_then(Zone::named);
-    let phone = watch(d, c, p)?;
+    let (phone, phone_unread) = watch(d, c, p)?;
     let sent_by_phone =
         records::meds::doses::phone_doses(&phone, Some(clock.as_ref().unwrap_or(c.zone)));
     if said(&line.body, "med") == Some(sent.med.as_str()) {
@@ -418,7 +433,7 @@ pub fn change(
         if !versions::of_row(w, p, TABLE, id)?.same(TABLE, id, was) {
             return Err(Said::new(Kind::Stale, CHANGED).into());
         }
-        if !whole(&line.body) {
+        if !line.whole() {
             return Err(ActionError::Unreadable);
         }
         let today = today_of(w, c, &new)?;
@@ -463,6 +478,8 @@ pub fn change(
             match until {
                 Some(until) => {
                     let held = all.iter().find(|held| held.id == x);
+                    // one that isn't whole is never written over
+                    let held = held.filter(|held| held.whole());
                     let mut body = held.ok_or(ActionError::Unreadable)?.body.clone();
                     body.insert("until", Value::Str(until));
                     write(w, c, p, x, Some(body), Switch::default())?;
@@ -488,6 +505,7 @@ pub fn change(
             removed,
             tomorrow: later || logged && today_kept,
             left_out,
+            phone_unread,
             ..saved(d, w, p, id, &others)?
         })
     })?;
@@ -543,8 +561,10 @@ pub fn switch(
         let here = c.day_in(c.zone);
         let key = said(&line.body, "med").unwrap_or_default();
         let med = medication(records.as_deref(), key, here).map(|(med, _)| med);
+        if runs && !line.whole() {
+            return Err(ActionError::Unreadable);
+        }
         let body = match med {
-            Some(_) if !whole(&line.body) => return Err(ActionError::Unreadable),
             Some(_) => {
                 let today = gate::today(w, c)?;
                 Some(days::turned_on(line.body, med, Some(today), here)?)
