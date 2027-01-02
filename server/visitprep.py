@@ -660,12 +660,20 @@ def remove_prep(db, pid, uid, role, prep_id):
 
 def only_me(db, pid, uid, role):
     """(Ruling 3, decision 11) Whether a new item of this person's is "Only me" unless they say: always a viewer's;
-    an owner's or editor's as their newest item on this profile is, shared with none yet."""
+    an owner's or editor's where, of an item that could be theirs (written by them, or by a writer that can't be read),
+    the mark can't be read, or, of one they see, the writer, prep or profile; else as their newest item on this profile
+    is, shared with none yet."""
     if role == "viewer":
         return True
     where, args = _visible(uid)
-    r = db.execute(f"SELECT private_to FROM visit_prep_items WHERE profile_id=? AND created_by=? AND {where} ORDER BY id DESC LIMIT 1",
-                   (pid, uid, *args)).fetchone()
+    mark, writer, prep, profile = (f"typeof({c}) NOT IN ('integer', 'null')"
+                                   for c in ("private_to", "created_by", "prep_id", "profile_id"))
+    if db.execute(f"""SELECT 1 FROM visit_prep_items WHERE (profile_id=? OR {profile})
+                      AND (created_by=? OR {writer}) AND ({mark} OR ({where} AND ({writer} OR {prep} OR {profile}))) LIMIT 1""",
+                  (pid, uid, *args)).fetchone():
+        return True
+    r = db.execute("SELECT private_to FROM visit_prep_items WHERE profile_id=? AND created_by=? ORDER BY id DESC LIMIT 1",
+                   (pid, uid)).fetchone()
     return r is not None and r[0] is not None
 
 
@@ -799,20 +807,24 @@ def add_item(db, pid, who, prep_id, body, private, at=None, today=None):
 
 
 def _place(db, pid, uid, prep_id, iid, index):
-    """Item iid to place index in this person's own list of the prep; everyone else's order unchanged (only it moves)."""
+    """Item iid to place index in this person's own list of the prep; everyone else's order unchanged (only it moves).
+    False, with nothing written, when that's its place in their list already."""
     order = [r[0] for r in db.execute("SELECT id FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? ORDER BY position, id",
                                       (pid, prep_id))]   # ids only (Ruling 4): others' items kept where they are
     where, args = _visible(uid)
     seen = [r[0] for r in db.execute(f"""SELECT id FROM visit_prep_items WHERE profile_id=? AND prep_id IS ? AND {where}
-                                         ORDER BY position, id""", (pid, prep_id, *args)) if r[0] != iid]
-    was = order.index(iid)
-    order.remove(iid)
+                                         ORDER BY position, id""", (pid, prep_id, *args))]
+    was = seen.index(iid)
+    del seen[was]
     index = max(0, min(index, len(seen)))
+    if index == was:
+        return False
+    order.remove(iid)
     at = order.index(seen[index]) if index < len(seen) else (order.index(seen[-1]) + 1 if seen else len(order))
     order.insert(at, iid)
     for n, x in enumerate(order):
         db.execute("UPDATE visit_prep_items SET position=? WHERE id=?", (n, x))
-    return order.index(iid) != was
+    return True
 
 
 def _draft_row(db, pid, uid):
