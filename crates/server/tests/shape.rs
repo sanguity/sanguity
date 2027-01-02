@@ -1267,7 +1267,7 @@ fn asked(m: &str, address: &str, kind: Option<&str>, body: &[u8]) -> Option<Stri
             .collect(),
     );
     let held = shape::came(kind.map(str::as_bytes), body)
-        .and_then(|came| shape::ask(route, &ids, &query, came));
+        .and_then(|came| shape::ask(route, &ids, &query, came, &|_| 20_000));
     held.err().map(refused)
 }
 
@@ -1444,7 +1444,7 @@ fn a_request_that_is_right_is_given_to_its_route_whole() {
     let given = |m, path: &str, pairs: &[(&str, &str)], body: &[u8]| {
         let (route, ids) = table::find(m, path).unwrap();
         let came = shape::came(Some(b"application/json"), body).unwrap();
-        let held = shape::ask(route, &ids, &sent(pairs), came).unwrap();
+        let held = shape::ask(route, &ids, &sent(pairs), came, &|_| 20_000).unwrap();
         let [path, query] = [held.path, held.query].map(|held| written(&Value::Object(held)));
         format!("{path} {query} {}", written(&held.sent))
     };

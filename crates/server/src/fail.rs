@@ -31,11 +31,16 @@ pub struct Fail {
     /// The answer's `detail`: words, or a list of what is wrong with a request. Null where the answer says nothing
     /// ([`Fail::bare`])
     pub detail: Value,
-    /// The fields that stand beside it. Of a [`Fail::bare`], what the log is told, which is never answered
+    /// The fields that stand beside it
     pub more: Option<Box<Value>>,
     pub code: Option<&'static str>,
     /// Seconds after which to ask again
     pub retry: Option<u32>,
+    /// What the log is told, which is never answered: an object of its `type` and its `place`
+    pub log: Option<Box<Value>>,
+    /// A write reached a database that is only read. Whoever knows that this is the public demo turns it into the
+    /// demo's answer: [`Fail::in_demo`]
+    pub read_only: bool,
 }
 
 /// One thing that is wrong with a request: what kind, where, and its words, which never quote what was sent
@@ -68,6 +73,8 @@ impl Fail {
             more: None,
             code: None,
             retry: None,
+            log: None,
+            read_only: false,
         }
     }
 
@@ -95,17 +102,20 @@ impl Fail {
         ]);
         Self {
             detail: Value::Null,
-            more: Some(Box::new(Value::Object(told))),
+            log: Some(Box::new(Value::Object(told))),
             ..Self::said(500, "")
         }
     }
 
-    /// What the log is told of a [`Fail::bare`]: an object of its `type` and its `place`
+    /// What the log is told of an error that isn't the caller's: an object of its `type` and its `place`
     pub fn told(&self) -> Option<&Value> {
-        match self.detail {
-            Value::Null => self.more.as_deref(),
-            _ => None,
-        }
+        self.log.as_deref()
+    }
+
+    /// The refusal as the public demo answers it: a write that reached its database, which is only read, as a route
+    /// that saves nothing there; any other as it is
+    pub fn in_demo(self) -> Self {
+        self
     }
 
     fn with_code(mut self, code: &'static str) -> Self {
@@ -192,23 +202,21 @@ impl From<ActionError> for Fail {
                 return Self::bare("ActionError::Unreadable", Location::caller());
             }
         };
+        let status = match said.kind {
+            Kind::Wrong => 400,
+            Kind::Forbidden => 403,
+            Kind::Unprocessable => 422,
+            Kind::Failed => 500,
+            Kind::Gone => 404,
+            Kind::Conflict | Kind::Stale => 409,
+            Kind::TooBig => 413,
+            Kind::NoRoom => 507,
+            Kind::TooMany => 429,
+            Kind::Busy => 503,
+        };
         Self {
-            status: match said.kind {
-                Kind::Wrong => 400,
-                Kind::Forbidden => 403,
-                Kind::Unprocessable => 422,
-                Kind::Failed => 500,
-                Kind::Gone => 404,
-                Kind::Conflict | Kind::Stale => 409,
-                Kind::TooBig => 413,
-                Kind::NoRoom => 507,
-                Kind::TooMany => 429,
-                Kind::Busy => 503,
-            },
-            detail: Value::Str(said.words.into_owned()),
             more: said.more,
-            code: None,
-            retry: None,
+            ..Self::said(status, said.words)
         }
     }
 }

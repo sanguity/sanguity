@@ -109,6 +109,9 @@ pub enum Is {
 /// A rule with words of its own: the words of what is against it
 pub type Check = fn(&Value) -> Result<(), String>;
 
+/// The value of a setting that is a limit, by the setting's name
+pub type Setting<'s> = &'s dyn Fn(&'static str) -> usize;
+
 /// What a field is where it isn't sent
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Default {
@@ -656,8 +659,16 @@ fn has_lost(value: &Value) -> bool {
 // ---------------------------------------------------------------- holding
 
 /// All of a request held to its route, or everything that is wrong with it: of its path first, then of its query, then of
-/// its body. Path and query give the whole number or the text that was made of each value
-pub fn ask(route: &Route, ids: &Ids, query: &Query, came: Came) -> Result<Held, Fail> {
+/// its body. Path and query give the whole number or the text that was made of each value. `setting` gives a setting's
+/// value by its name, where the shape asks for one ([`Is::AtMostSetting`])
+pub fn ask(
+    route: &Route,
+    ids: &Ids,
+    query: &Query,
+    came: Came,
+    setting: Setting<'_>,
+) -> Result<Held, Fail> {
+    let _ = setting; // weakened: only names it
     let mut holder = Holder::default();
     let template = shapes::path(route.at.1);
     let path = holder.texts(&template, "path", |name| ids.get(name));

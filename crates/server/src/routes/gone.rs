@@ -1,7 +1,5 @@
 //! Routes of what is not in this version
 
-use pycompat::json::Value;
-
 use crate::app::App;
 use crate::fail::Fail;
 use crate::http::reply::Reply;
@@ -62,13 +60,7 @@ pub(crate) const ROUTES: &[Route] = &[
 
 /// What a route of what is not in this version answers
 pub fn off() -> Fail {
-    Fail {
-        status: 404,
-        detail: Value::Str("Connected sources are turned off on this server.".to_owned()),
-        more: None,
-        code: None,
-        retry: None,
-    }
+    Fail::said(404, "Connected sources are turned off on this server.")
 }
 
 fn off_route(_app: &App, _ask: &mut Ask<'_>) -> Result<Reply, Fail> {
