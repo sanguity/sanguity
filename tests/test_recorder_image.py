@@ -324,7 +324,7 @@ class Workflow(unittest.TestCase):
             self.assertEqual(st["if"], "${{ !cancelled() }}", st)
             self.assertNotIn("RECORDINGS", st["run"])   # neither committed nor uploaded
         self.assertIn('cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"', record["run"])
-        layers = ("rows", "steps", "charts", "raw", "assembled", "page", "search", "reminders")
+        layers = ("rows", "steps", "charts", "raw", "assembled", "page", "search", "reminders", "export")
         self.assertIn(f"for layer in {' '.join(layers)}; do", record["run"])
         self.assertIn('--code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case \'[bdt]*\'', record["run"])
         self.assertIn('--layer "$layer" --whole', record["run"])
