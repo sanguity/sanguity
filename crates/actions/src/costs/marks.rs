@@ -5,6 +5,7 @@
 //! What isn't said is worked out.
 
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 
 use pycompat::json::{Int, Object, Value, truthy};
 use pycompat::text::strip;
@@ -48,7 +49,7 @@ pub enum Same {
 }
 
 /// What is said of a payment, by its key, or of a claim's share, by the claim's event: one of the two
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Clone, Copy, Default)]
 pub struct Mark<'a> {
     pub payment: Option<&'a str>,
     pub event: Option<i64>,
@@ -57,6 +58,22 @@ pub struct Mark<'a> {
     pub claim: Option<i64>,
     /// Of a payment
     pub same: Option<Same>,
+}
+
+/// Which of them are said, and never what: a payment's key holds what a statement says of it
+impl fmt::Debug for Mark<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let said = [
+            ("payment", self.payment.is_some()),
+            ("event", self.event.is_some()),
+            ("hsa", self.hsa.is_some()),
+            ("claim", self.claim.is_some()),
+            ("same", self.same.is_some()),
+        ];
+        let said = said.into_iter().filter(|(_, said)| *said);
+        f.write_str("Mark")?;
+        f.debug_set().entries(said.map(|(what, _)| what)).finish()
+    }
 }
 
 /// What a mark is to say: null for what is worked out again
