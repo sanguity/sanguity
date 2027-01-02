@@ -27,7 +27,7 @@ const _: () = {
     );
     let _ = (replay::replay, replay::carried, replay::Reply::json);
     let _ = (canon::summarised, acts::imports::area, acts::meds::area);
-    let _ = acts::settings::area;
+    let _ = (acts::settings::area, acts::own::area);
     let _ = (acts::own::World::new, acts::own::World::rows);
     let _ = (acts::own::World::all, acts::own::World::damage);
     let _ = acts::own::World::stored;

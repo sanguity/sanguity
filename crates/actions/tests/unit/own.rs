@@ -8,10 +8,11 @@ use std::path::Path;
 
 use pycompat::json::{self, Int, Object, Style, Value};
 use records::Edition;
+use records::wall::Unpack;
 use store::raw::{self, Cell, Change};
 use store::rows::people::Role;
 
-use super::{family, followups, requests};
+use super::{family, followups, journal, requests};
 use crate::common::Made;
 use crate::common::acts::own::{P, World};
 use crate::common::held;
@@ -167,11 +168,13 @@ fn restore(w: &World, by: i64, step: &Value) -> Made<Value> {
     let mut ids = Vec::new();
     d.forget_all();
     let done = gate::act(d, &c, Need::Role(P, Role::Editor), |w| {
+        let entries = journal::check_back(&c, data)?;
         let relatives = family::check_back(data)?;
         let followed = followups::check_back(&c, data)?;
         let asked = requests::check_back(&c, data)?;
         let mut files = Written::of(w);
         let mut back = Back::new(d, P, &c, &photo, &mut files, None, None);
+        journal::load_back(w, &mut back, &entries)?;
         family::load_back(w, &mut back, &relatives)?;
         followups::load_back(w, &mut back, &followed)?;
         requests::load_back(w, &mut back, &asked)?;
@@ -210,6 +213,15 @@ fn step(w: &World, step: &Value) -> Made<Value> {
         Some("old") => Some("0".repeat(20)),
         was => was.map(str::to_owned),
     };
+    let listed =
+        |ids: &[i64]| -> Made<Value> { Ok(Value::Array(journal::entries(d, &c, P, Some(ids))?)) };
+    let current = || -> Made<Option<String>> {
+        let listed = journal::entries(d, &c, P, Some(&[id]))?;
+        let rev = listed.first().and_then(|entry| said(field(entry, "rev")));
+        Ok(rev.map(str::to_owned))
+    };
+    let ok = ("ok", Value::Bool(true));
+    let spots = |ids: Vec<i64>| Ok([ok.clone(), ("journal", listed(&ids)?)].into());
     let own = |own: family::Own| Ok([("id", int(own.id)), ("key", text(&own.key))].into());
     let numbered = |id: i64| Ok([("id", int(id))].into());
     let removed = |gone: super::Removed| {
@@ -218,6 +230,51 @@ fn step(w: &World, step: &Value) -> Made<Value> {
         Ok([("removed", Value::Object(gone.was)), ("links", links)].into())
     };
     match said(field(step, "do")).unwrap_or_default() {
+        "photo" => {
+            let data = said(field(step, "data")).unwrap_or_default();
+            let data = vault::base::decode_strict(data.as_bytes()).ok_or("a picture")?;
+            let done = journal::add_photo(d, &c, P, None, &mut data.as_slice());
+            answer(done, |photo| {
+                let removed = photo.removed.iter().map(|words| text(words)).collect();
+                Ok([
+                    ("id", int(photo.id)),
+                    ("type", text(photo.kind)),
+                    ("bytes", int(photo.bytes)),
+                    ("removed", Value::Array(removed)),
+                ]
+                .into())
+            })
+        }
+        "entry" => answer(journal::add(d, &c, P, fields), |id| {
+            Ok([("id", int(id)), ("journal", listed(&[id])?)].into())
+        }),
+        "entry.change" => {
+            let was = was(current()?);
+            let done = journal::change(d, &c, P, id, fields, was.as_deref());
+            answer(done, |()| {
+                Ok([ok.clone(), ("journal", listed(&[id])?)].into())
+            })
+        }
+        "entry.remove" => {
+            let was = was(current()?);
+            let done = journal::remove(d, &c, P, id, was.as_deref());
+            answer(done, |()| {
+                Ok([ok.clone(), ("removed", Value::Array(vec![int(id)]))].into())
+            })
+        }
+        "group" => answer(journal::add_group(d, &c, P, fields), |ids| {
+            let numbers = ids.iter().map(|&id| int(id)).collect();
+            Ok([("ids", Value::Array(numbers)), ("journal", listed(&ids)?)].into())
+        }),
+        "spot.rename" => {
+            let name = said(field(step, "name")).unwrap_or_default();
+            answer(journal::rename_spot(d, &c, P, id, name), spots)
+        }
+        "spot.merge" => {
+            let into = whole(field(step, "into")).unwrap_or_default();
+            answer(journal::merge_spots(d, &c, P, id, into), spots)
+        }
+        "spot.untag" => answer(journal::untag(d, &c, P, id), spots),
         "relative" => {
             let key = said(field(step, "key"));
             answer(family::add(d, &c, P, fields, key), own)
@@ -431,7 +488,119 @@ fn family_history_matches_python() -> Made<()> {
     Ok(())
 }
 
+#[test]
+fn steps_match_python() -> Made<()> {
+    held_to_python("own-steps", Edition::Server, |_| true, 180)
+}
+
+/// A phone loads an export's journal back as a server does, and clears nothing away by what its database says
+#[test]
+fn a_phone_loads_a_journal_back_the_same() -> Made<()> {
+    let keeps = |steps: &[Value]| {
+        let restores = steps
+            .iter()
+            .any(|step| *field(step, "do") == text("restore"));
+        let clears = [
+            "entry.remove",
+            "entry.change",
+            "spot.rename",
+            "spot.merge",
+            "spot.untag",
+        ];
+        let kept = |step: &Value| {
+            let name = said(field(step, "do")).unwrap_or_default();
+            !clears.contains(&name) && *field(step, "wait") == Value::Null
+        };
+        restores && steps.iter().all(kept)
+    };
+    held_to_python("own-phone", Edition::Phone, keeps, 30)
+}
+
 // ------------------------------------------------------------ an export loaded back
+
+/// What one file of a zip holds
+fn of_zip(w: &World, zip: &[u8], wanted: &str) -> Made<Vec<u8>> {
+    let path = w.desk.store().folder().data().join("made-up.zip");
+    let keys = w.desk.store().keys();
+    store::files::write_sealed(&path, keys, zip)?;
+    let sealed = crate::uploads::SealedFile::open(&path, keys, u64::try_from(zip.len())?)?;
+    fs::remove_file(&path)?;
+    let mut out = Vec::new();
+    let rules = Unpack {
+        name: "made-up.zip".to_owned(),
+        into: String::new(),
+        edition: Edition::Server,
+        most_files: 100,
+        most_bytes: 1 << 20,
+        most_file: 1 << 20,
+        most_ratio: 200,
+        files_allowed: 100,
+        bytes_allowed: 1 << 20,
+    };
+    let unpacked = records::wall::unpack(&sealed, &rules, &mut |piece| {
+        if piece.name == wanted {
+            out.extend_from_slice(&piece.bytes);
+        }
+        std::ops::ControlFlow::Continue(())
+    });
+    unpacked.map_err(|e| format!("{e:?}"))?;
+    Ok(out)
+}
+
+/// The export 0.4.2 loaded into an empty profile as it was recorded
+#[test]
+fn a_recorded_export_is_put_back_the_same() -> Made<()> {
+    let recorded = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let recorded =
+        recorded.join("../../tests/fixtures/recorded/acts/imports/acts/export/acts.json");
+    let steps = held::parsed(&fs::read_to_string(recorded)?)?;
+    let steps = items(&steps);
+    let at = steps
+        .iter()
+        .position(|step| said(field(step, "do")) == Some("manage.import"));
+    let at = at.ok_or("the loading")?;
+    let zip = said(field(steps.get(at - 1).ok_or("the export")?, "archive")).ok_or("a zip")?;
+    let zip = vault::base::decode_strict(zip.as_bytes()).ok_or("a zip")?;
+    let theirs = field(steps.get(at).ok_or("the loading")?, "rows");
+    for edition in [Edition::Server, Edition::Phone] {
+        let w = World::new("own-recorded", edition, &Value::Object(Object::new()))?;
+        let data = held::parsed(std::str::from_utf8(&of_zip(&w, &zip, "data.json")?)?)?;
+        let name = "journal/photos/1.png";
+        let photo = vault::base::encode(&of_zip(&w, &zip, name)?);
+        let photos = Value::Object([(name, text(&photo))].into());
+        let step = Value::Object([("data", data), ("photos", photos)].into());
+        let answer = restore(&w, 2, &step)?;
+        let counts = ["journal", "photos", "familyEntries", "followups"].map(|part| (part, int(1)));
+        assert_eq!(*field(&answer, "counts"), Value::Object(counts.into()));
+        // they are the second rows there, and the first here; a spot is dated by the clock
+        let plain = |row: &Value, table: &str| {
+            let text = written(row).replace("\"id\":2", "\"id\":1");
+            let Ok(Value::Object(mut row)) = held::parsed(&text) else {
+                return String::new();
+            };
+            for key in ["profile_id", "entry_id", "spot_id", "file"] {
+                row.remove(key);
+            }
+            if table == "journal_spots" {
+                row.remove("created");
+            }
+            written(&Value::Object(row))
+        };
+        for table in TABLES
+            .into_iter()
+            .filter(|table| *table != "records_requests")
+        {
+            let recorded = items(field(field(theirs, table), "new"));
+            assert_eq!(recorded.len(), 1, "{table}");
+            let ours = w.rows(table)?;
+            let of = |rows: &[Value]| -> Vec<String> {
+                rows.iter().map(|row| plain(row, table)).collect()
+            };
+            assert_eq!(of(recorded), of(&ours), "{table}");
+        }
+    }
+    Ok(())
+}
 
 /// One list of an export loaded back by the editor, with one photo that holds `photo`
 fn loaded(w: &World, lists: &str, photo: &[u8]) -> Made<Value> {
@@ -444,6 +613,38 @@ fn loaded(w: &World, lists: &str, photo: &[u8]) -> Made<Value> {
     )
 }
 
+#[test]
+fn an_export_s_photo_is_held_to_the_same_limit() -> Made<()> {
+    const MOST: usize = 1 << 20;
+    let chunk = |kind: &[u8; 4], body: &[u8]| {
+        let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
+        [length.to_be_bytes().as_slice(), kind, body, &[0; 4]].concat()
+    };
+    let picture = |drawn: usize| {
+        let parts = [
+            chunk(b"IHDR", &[0; 13]),
+            chunk(b"IDAT", &vec![7; drawn]),
+            chunk(b"IEND", b""),
+        ];
+        [b"\x89PNG\r\n\x1a\n".to_vec(), parts.concat()].concat()
+    };
+    let entry = r#"{"journal": [{"kind": "note", "t": "2026-11-10", "note": "x", "photos": [{"file": "a"}]}]}"#;
+    let w = World::new(
+        "own-back-limit",
+        Edition::Server,
+        &Value::Object(Object::new()),
+    )?;
+    w.desk.set_photo_most(MOST as u64);
+    let frame = picture(0).len();
+    let refused = loaded(&w, entry, &picture(MOST - frame + 1))?;
+    let words = "A photo in the export's journal (a) is larger than this server keeps.";
+    assert_eq!(refused, Value::Array(vec![int(400), text(words)]));
+    assert!(w.files()?.is_empty() && w.rows("journal")?.is_empty());
+    loaded(&w, entry, &picture(MOST - frame))?;
+    assert_eq!(w.files()?.len(), 1);
+    Ok(())
+}
+
 /// 0.4.2's loading breaks on a journal entry that is a number, where any other odd one is refused in words
 #[test]
 fn an_entry_that_is_no_object_is_refused_in_words() -> Made<()> {
@@ -452,7 +653,11 @@ fn an_entry_that_is_no_object_is_refused_in_words() -> Made<()> {
         Edition::Server,
         &Value::Object(Object::new()),
     )?;
-    for (key, called) in [("followups", "follow-up"), ("requests", "records request")] {
+    for (key, called) in [
+        ("journal", "journal entry"),
+        ("followups", "follow-up"),
+        ("requests", "records request"),
+    ] {
         let refused = loaded(&w, &format!(r#"{{"{key}": [null, 5]}}"#), b"")?;
         let words = format!("The export's {called} 1 can't be loaded: it isn't an object.");
         assert_eq!(refused, Value::Array(vec![int(400), text(&words)]));
@@ -477,6 +682,10 @@ fn a_damaged_row_is_not_put_back_beside_itself() -> Made<()> {
         (
             "family_entries",
             r#"{"familyEntries": [{"key": "own:00000000000000aa", "own": true, "relation": "Aunt", "by": "x", "at": 5}]}"#,
+        ),
+        (
+            "journal",
+            r#"{"journal": [{"kind": "mood", "t": "2026-11-10", "mood": 1, "by": "x", "at": 5}]}"#,
         ),
     ] {
         let nothing = Value::Object(Object::new());

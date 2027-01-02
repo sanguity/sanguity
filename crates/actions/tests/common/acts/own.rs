@@ -1,21 +1,24 @@
-//! A profile made up of rows, and a helper that looks at pictures and nothing else, as it should or not
+//! The recorded requests of the area `own` that are for journal entries, family history, follow-ups and requests
 
 use std::ops::ControlFlow;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use actions::done::JobId;
+use actions::done::{JobId, Rev};
 use actions::helper::Given;
-use actions::{ActionError, By, Call, Desk, Helper};
+use actions::own::{Removed, family, followups, journal, requests};
+use actions::{ActionError, By, Call, Desk, Done, Helper, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
-use pycompat::json::Value;
+use pycompat::json::{Int, Object, Value};
 use pycompat::zone::Zone;
 use records::Edition;
 use records::import::Scan;
 use records::read::photo::Taken;
 use records::wall::{self, Answer, Job, Look, Looked, Message, Rewritten, Sent, Unpack, WallError};
 use store::raw::{self, Cell, Change};
+use store::rows::entries::journal_photos;
+use store::rows::people::{Role, profiles};
 use store::rows::{ProfileId, UserId, versions};
 use store::tx::Read;
 
@@ -23,6 +26,7 @@ use crate::common::Made;
 use crate::common::desk;
 use crate::common::held::{self, parsed};
 use crate::common::helper::Refusing;
+use crate::common::replay::{Answer as Answered, Area, At, Does, Reply};
 
 /// What a helper gives back in place of the picture without its notes
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -158,6 +162,408 @@ impl Helper for Looking {
 
     fn stop(&self, job: JobId) -> bool {
         Refusing.stop(job)
+    }
+}
+
+fn text(s: &str) -> Value {
+    Value::Str(s.to_owned())
+}
+
+fn int(n: i64) -> Value {
+    Value::Int(Int::Small(n))
+}
+
+fn failed() -> ActionError {
+    Said::new(Kind::Failed, "the step isn't as its request is").into()
+}
+
+/// What a request's body holds
+fn sent(at: &At<'_>) -> Result<Object, ActionError> {
+    match at.body() {
+        Value::Object(body) => Ok(body),
+        _ => Err(failed()),
+    }
+}
+
+fn word<'a>(body: &'a Object, key: &str) -> Option<&'a str> {
+    match body.get(key) {
+        Some(Value::Str(text)) => Some(text),
+        _ => None,
+    }
+}
+
+fn whole(body: &Object, key: &str) -> Option<i64> {
+    match body.get(key) {
+        Some(Value::Int(Int::Small(n))) => Some(*n),
+        _ => None,
+    }
+}
+
+fn id_of(at: &At<'_>) -> Result<i64, ActionError> {
+    let part = at.parts.first().ok_or_else(failed)?;
+    part.parse().map_err(|_| failed())
+}
+
+/// The profile's revision as an answer's header says it
+fn revised<T>(at: &At<'_>, done: &Done<T>, mut reply: Reply) -> Result<Reply, ActionError> {
+    let row = at.desk.see(&at.call, at.profile, Role::Viewer, |r| {
+        Ok(profiles::get(r, at.profile)?)
+    })?;
+    let (Some(Rev(rev)), Some(row)) = (done.rev, row) else {
+        return Err(failed());
+    };
+    let rev = format!("{rev}.{}", row.created);
+    reply.headers.push(("x-records-rev", Some(rev)));
+    Ok(reply)
+}
+
+/// The answer with the records as the page loads them
+fn with_records<T>(
+    at: &At<'_>,
+    status: i64,
+    done: &Done<T>,
+    mut answer: Object,
+) -> Result<Reply, ActionError> {
+    let records = at.desk.records(&at.call, at.profile)?.ok_or_else(failed)?;
+    let page = std::str::from_utf8(records.page()).map_err(|_| failed())?;
+    answer.insert("records", parsed(page).map_err(|_| failed())?);
+    revised(at, done, Reply::json(status, Value::Object(answer)))
+}
+
+/// The answer with the entries of these numbers as they are listed
+fn with_entries<T>(
+    at: &At<'_>,
+    status: i64,
+    done: &Done<T>,
+    mut answer: Object,
+    ids: &[i64],
+) -> Result<Reply, ActionError> {
+    let listed = journal::entries(at.desk, &at.call, at.profile, Some(ids))?;
+    answer.insert("journal", Value::Array(listed));
+    revised(at, done, Reply::json(status, Value::Object(answer)))
+}
+
+// ------------------------------------------------------------ the journal
+
+fn add_entry(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = journal::add(at.desk, &at.call, at.profile, &sent(at)?)?;
+    let id = done.value;
+    with_entries(at, 201, &done, [("id", int(id))].into(), &[id])
+}
+
+fn add_group(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = journal::add_group(at.desk, &at.call, at.profile, &sent(at)?)?;
+    let ids = Value::Array(done.value.iter().map(|&id| int(id)).collect());
+    with_entries(at, 201, &done, [("ids", ids)].into(), &done.value)
+}
+
+fn change_entry(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (body, id) = (sent(at)?, id_of(at)?);
+    let was = word(&body, "was");
+    let done = journal::change(at.desk, &at.call, at.profile, id, &body, was)?;
+    with_entries(at, 200, &done, [("ok", Value::Bool(true))].into(), &[id])
+}
+
+fn remove_entry(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (id, was) = (id_of(at)?, at.query("was"));
+    let done = journal::remove(at.desk, &at.call, at.profile, id, was.as_deref())?;
+    let answer = [
+        ("ok", Value::Bool(true)),
+        ("removed", Value::Array(vec![int(id)])),
+    ];
+    revised(at, &done, Reply::json(200, Value::Object(answer.into())))
+}
+
+fn add_photo(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let data = at.bytes().map_err(|_| failed())?;
+    // one step sends no length, and is read up to the limit
+    let told = at.step.get("headers").is_none();
+    let length = u64::try_from(data.len()).ok().filter(|_| told);
+    let from = &mut data.as_slice();
+    let done = journal::add_photo(at.desk, &at.call, at.profile, length, from)?;
+    let photo = done.value;
+    let (profile, id) = (at.profile, photo.id);
+    let row = at
+        .desk
+        .store()
+        .read(|r| journal_photos::get(r, profile, id))?;
+    let file = row.and_then(|row| row.file.strip_suffix(".img").map(str::to_owned));
+    at.drawn.extend(file);
+    let removed = photo.removed.iter().map(|words| text(words)).collect();
+    let answer = [
+        ("id", int(photo.id)),
+        ("type", text(photo.kind)),
+        ("bytes", int(photo.bytes)),
+        ("removed", Value::Array(removed)),
+    ];
+    Ok(Reply::json(201, Value::Object(answer.into())))
+}
+
+fn photo(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let id = id_of(at)?;
+    let shown = journal::photo(at.desk, &at.call, at.profile, id)?;
+    let strict = "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; \
+                  media-src 'self'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; \
+                  frame-ancestors 'self'";
+    let name = format!("inline; filename=\"photo-{id}\"");
+    let headers = [
+        ("content-disposition", name),
+        ("content-security-policy", strict.to_owned()),
+        ("x-frame-options", "SAMEORIGIN".to_owned()),
+        ("content-type", shown.media.to_owned()),
+    ];
+    Ok(Reply {
+        status: 200,
+        answer: Answered::Bytes(shown.data),
+        headers: headers.map(|(name, value)| (name, Some(value))).into(),
+    })
+}
+
+fn spots(at: &At<'_>, done: &Done<Vec<i64>>) -> Result<Reply, ActionError> {
+    with_entries(
+        at,
+        200,
+        done,
+        [("ok", Value::Bool(true))].into(),
+        &done.value,
+    )
+}
+
+fn rename_spot(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at)?;
+    let name = word(&body, "name").ok_or_else(failed)?;
+    let done = journal::rename_spot(at.desk, &at.call, at.profile, id_of(at)?, name)?;
+    spots(at, &done)
+}
+
+fn merge_spots(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let into = whole(&sent(at)?, "into").ok_or_else(failed)?;
+    let done = journal::merge_spots(at.desk, &at.call, at.profile, id_of(at)?, into)?;
+    spots(at, &done)
+}
+
+fn untag(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = journal::untag(at.desk, &at.call, at.profile, id_of(at)?)?;
+    spots(at, &done)
+}
+
+// ------------------------------------------------------------ family history
+
+/// The version a change is sent with. A recording names one by what it was there, where its answers give the records by
+/// their keys alone: the first time one is sent it stands for the row's as it is now, and from then on for that one
+fn version(
+    at: &mut At<'_>,
+    body: &Object,
+    table: &str,
+    id: i64,
+) -> Result<Option<String>, ActionError> {
+    let Some(was) = word(body, "was") else {
+        return Ok(None);
+    };
+    if was.len() != 20 || !was.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Ok(Some(was.to_owned()));
+    }
+    if let Some(Value::Str(ours)) = at.kept.values.get(was) {
+        return Ok(Some(ours.clone()));
+    }
+    let profile = at.profile;
+    let now = at
+        .desk
+        .store()
+        .read(|r| versions::of_row(r, profile, table, id))?;
+    let now = now.of(table, id).unwrap_or(was).to_owned();
+    at.kept.values.insert(was.to_owned(), text(&now));
+    Ok(Some(now))
+}
+
+fn own(at: &At<'_>, status: i64, done: &Done<family::Own>) -> Result<Reply, ActionError> {
+    let answer = [("id", int(done.value.id)), ("key", text(&done.value.key))];
+    with_records(at, status, done, answer.into())
+}
+
+fn add_relative(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at)?;
+    let done = family::add(at.desk, &at.call, at.profile, &body, word(&body, "key"))?;
+    let drawn = done.value.key.strip_prefix("own:");
+    at.drawn.extend(drawn.map(str::to_owned));
+    own(at, 201, &done)
+}
+
+fn change_relative(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (body, id) = (sent(at)?, id_of(at)?);
+    let was = version(at, &body, "family_entries", id)?;
+    let done = family::change(at.desk, &at.call, at.profile, id, &body, was.as_deref())?;
+    own(at, 200, &done)
+}
+
+fn remove_relative(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = family::remove(at.desk, &at.call, at.profile, id_of(at)?)?;
+    let answer = [
+        ("removed", Value::Object(done.value.was.clone())),
+        ("key", text(&done.value.key)),
+    ];
+    with_records(at, 200, &done, answer.into())
+}
+
+fn hide(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at)?;
+    let key = word(&body, "key").ok_or_else(failed)?;
+    let hidden = body.get("hidden") == Some(&Value::Bool(true));
+    let done = family::hide(at.desk, &at.call, at.profile, key, hidden)?;
+    let id = done.value.map_or(Value::Null, int);
+    with_records(at, 200, &done, [("id", id), ("key", text(key))].into())
+}
+
+// ------------------------------------------------------------ follow-ups and requests
+
+/// The documents an undo names
+fn links(body: &Object) -> Vec<String> {
+    let links = match body.get("links") {
+        Some(Value::Array(links)) => links.as_slice(),
+        _ => &[],
+    };
+    let doc = |one: &Value| match one {
+        Value::Object(one) => word(one, "doc").map(str::to_owned),
+        _ => None,
+    };
+    links.iter().filter_map(doc).collect()
+}
+
+fn removed(at: &At<'_>, done: &Done<Removed>) -> Result<Reply, ActionError> {
+    let doc = |doc: &String| Value::Object([("doc", text(doc))].into());
+    let links = done.value.links.iter().map(doc).collect();
+    let answer = [
+        ("removed", Value::Object(done.value.was.clone())),
+        ("links", Value::Array(links)),
+    ];
+    with_records(at, 200, done, answer.into())
+}
+
+fn add_followup(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at)?;
+    let done = followups::add(at.desk, &at.call, at.profile, &body, &links(&body))?;
+    with_records(at, 201, &done, [("id", int(done.value))].into())
+}
+
+fn change_followup(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (body, id) = (sent(at)?, id_of(at)?);
+    let was = version(at, &body, "followups", id)?;
+    let done = followups::change(at.desk, &at.call, at.profile, id, &body, was.as_deref())?;
+    with_records(at, 200, &done, [("id", int(id))].into())
+}
+
+fn mark_followup(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (body, id) = (sent(at)?, id_of(at)?);
+    let is_done = body.get("done") == Some(&Value::Bool(true));
+    let done = followups::mark(at.desk, &at.call, at.profile, id, is_done)?;
+    with_records(at, 200, &done, [("id", int(id))].into())
+}
+
+fn remove_followup(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = followups::remove(at.desk, &at.call, at.profile, id_of(at)?)?;
+    removed(at, &done)
+}
+
+fn add_request(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at)?;
+    let done = requests::add(at.desk, &at.call, at.profile, &body, &links(&body))?;
+    with_records(at, 201, &done, [("id", int(done.value))].into())
+}
+
+fn change_request(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (body, id) = (sent(at)?, id_of(at)?);
+    let was = version(at, &body, "records_requests", id)?;
+    let done = requests::change(at.desk, &at.call, at.profile, id, &body, was.as_deref())?;
+    with_records(at, 200, &done, [("id", int(id))].into())
+}
+
+fn link_request(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (import, id) = (whole(&sent(at)?, "import_id"), id_of(at)?);
+    let done = requests::link(at.desk, &at.call, at.profile, id, import)?;
+    with_records(at, 200, &done, [("id", int(id))].into())
+}
+
+fn remove_request(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = requests::remove(at.desk, &at.call, at.profile, id_of(at)?)?;
+    removed(at, &done)
+}
+
+const DOES: &[(&str, Does)] = &[
+    ("POST journal", add_entry),
+    ("POST journal/group", add_group),
+    ("PUT journal/photos", add_photo),
+    ("GET journal/photos/{}", photo),
+    ("PUT journal/spots/{}", rename_spot),
+    ("POST journal/spots/{}/merge", merge_spots),
+    ("DELETE journal/spots/photos/{}", untag),
+    ("PUT journal/{}", change_entry),
+    ("DELETE journal/{}", remove_entry),
+    ("POST family/own", add_relative),
+    ("PUT family/own/{}", change_relative),
+    ("DELETE family/own/{}", remove_relative),
+    ("PUT family/hidden", hide),
+    ("POST followups", add_followup),
+    ("PUT followups/{}", change_followup),
+    ("PATCH followups/{}", mark_followup),
+    ("DELETE followups/{}", remove_followup),
+    ("POST requests", add_request),
+    ("PUT requests/{}", change_request),
+    ("PUT requests/{}/import", link_request),
+    ("DELETE requests/{}", remove_request),
+];
+
+/// What is put in as recorded until its action is written, and why
+const NOT_YET: &[(&str, &str)] = &[
+    ("POST appeals", "appeals"),
+    ("PUT appeals/{}", "appeals"),
+    ("PUT appeals/{}/show", "appeals"),
+    ("DELETE appeals/{}", "appeals"),
+    ("POST costs/bills", "costs"),
+    ("PUT costs/bills/{}", "costs"),
+    ("DELETE costs/bills/{}", "costs"),
+    ("POST costs/plans", "costs"),
+    ("PUT costs/plans/{}", "costs"),
+    ("DELETE costs/plans/{}", "costs"),
+    ("PUT costs/mark", "costs"),
+    ("GET costs/tax-report", "costs"),
+    ("POST insurance", "insurance"),
+    ("PUT insurance/{}", "insurance"),
+    ("DELETE insurance/{}", "insurance"),
+    ("PUT insurance/{}/front", "insurance"),
+    ("PUT insurance/{}/back", "insurance"),
+    ("GET insurance/{}/front", "insurance"),
+    ("DELETE insurance/{}/front", "insurance"),
+    ("DELETE insurance/{}/back", "insurance"),
+    ("POST insurance/read", "insurance"),
+    ("POST documents/{}/links", "documents"),
+    (
+        "PUT settings/journal.groups",
+        "a profile's setting, of the area settings",
+    ),
+    (
+        "PUT settings/dates.timeZone",
+        "a person's setting, of the area settings",
+    ),
+];
+
+pub fn area() -> Area<'static> {
+    Area {
+        does: DOES,
+        not_yet: NOT_YET,
+        // one says a length that is none, which its route refuses; the others are the guard's to read
+        reads: &[
+            ("POST journal", "headers"),
+            ("PUT journal/photos", "headers"),
+        ],
+        routes: &[(
+            "acts/journal-photos step 26",
+            "a length that isn't a number is refused as the request is read",
+        )],
+        carried: &[(
+            "acts/journal step 51",
+            "a create sent again is answered by the guard as before, and asks no action",
+        )],
+        ..Area::new(|| Arc::new(Looking::new(Gives::Clean)))
     }
 }
 

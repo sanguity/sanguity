@@ -3,6 +3,7 @@
 mod common;
 
 use std::io;
+use std::path::Path;
 use std::sync::atomic::Ordering;
 
 use actions::own::{family, followups, journal, requests};
@@ -16,8 +17,18 @@ use vault::lookup::SourceKeys;
 use vault::password::Pepper;
 
 use common::Made;
-use common::acts::own::{Gives, P, World};
+use common::acts::own::{self as recorded, Gives, P, World};
 use common::held::{self, parsed};
+use common::replay::replay;
+
+#[test]
+fn what_0_4_2_recorded_is_done_the_same() -> Made<()> {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let folder = folder.join("../../tests/fixtures/recorded/acts/own");
+    let ran = replay(&recorded::area(), &folder, Edition::Server, "own-replay")?;
+    assert_eq!((ran.asked, ran.asked + ran.carried), (313, 608));
+    Ok(())
+}
 
 // ------------------------------------------------------------ helpers
 
@@ -651,6 +662,7 @@ fn what_says_it_was_left_out_is_never_saved_as_removed() -> Made<()> {
     // the one that can't be told is named as no photo of any other entry's
     let taken = with_photos(NOTE, &[(2, "")])?;
     assert!(unread(journal::add(d, &c, P, &taken)));
+    assert!(unread(journal::untag(d, &c, P, 2)));
 
     // a spot whose name can't be read isn't shown: a save doesn't take the photo off it
     let w = world("own-left-out")?;
@@ -672,6 +684,9 @@ fn what_says_it_was_left_out_is_never_saved_as_removed() -> Made<()> {
     // nor can it be told whether another is called the same
     let new = with_photos(NOTE, &[(3, "Knee")])?;
     assert!(unread(journal::add(d, &c, P, &new)));
+    assert!(unread(journal::rename_spot(d, &c, P, 2, "Arm")));
+    assert!(unread(journal::rename_spot(d, &c, P, 1, "Arm")));
+    assert!(unread(journal::merge_spots(d, &c, P, 2, 1)));
     assert!(w.all()? == before);
     // one that is read is found by its name all the same
     journal::change(d, &c, P, other, &with_photos(ACHE, &[(2, "LEG")])?, None)?;
@@ -865,9 +880,21 @@ const ACTS: &[(&str, Act)] = &[
     ("entry.remove", |d, c| {
         journal::remove(d, c, P, 1, None).map(drop)
     }),
+    ("group", |d, c| {
+        let group =
+            r#"{"group": "Made day", "t": "2026-11-10", "items": [{"title": "Made-up ache"}]}"#;
+        journal::add_group(d, c, P, &sent_as(group)).map(drop)
+    }),
     ("photo", |d, c| {
         journal::add_photo(d, c, P, None, &mut &*jpeg()).map(drop)
     }),
+    ("spot.rename", |d, c| {
+        journal::rename_spot(d, c, P, 1, "Knee").map(drop)
+    }),
+    ("spot.merge", |d, c| {
+        journal::merge_spots(d, c, P, 1, 2).map(drop)
+    }),
+    ("spot.untag", |d, c| journal::untag(d, c, P, 1).map(drop)),
     ("relative", |d, c| {
         family::add(d, c, P, &sent_as(MOTHER), None).map(drop)
     }),
