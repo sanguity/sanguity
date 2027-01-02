@@ -812,6 +812,7 @@ impl Copy {
         f(&Read {
             db: &self.db,
             keys: &self.keys,
+            phone: false,
         })
     }
 
@@ -830,7 +831,12 @@ impl Copy {
         let writable = self.db.pragma_update(None, "query_only", false);
         writable.map_err(StoreError::from)?;
         let _again = ReadOnlyAgain(&self.db);
-        tx::thrown_away(&self.db, &self.keys, may, f)
+        let read = Read {
+            db: &self.db,
+            keys: &self.keys,
+            phone: false,
+        };
+        tx::thrown_away(read, may, f)
     }
 }
 

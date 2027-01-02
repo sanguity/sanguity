@@ -17,7 +17,7 @@ use crate::error::LogicError;
 use crate::import::clinical::last_listed;
 use crate::snapshot::ctx::Ctx;
 use crate::snapshot::records::{Map, Records};
-pub use entries::{MedEntry, entries, list, listed};
+pub use entries::{MedEntry, entries, in_order, list, listed};
 pub use listing::{given_end, says_over, supply_days};
 pub(in crate::meds) use listing::{plain, truthy};
 pub use of_day::as_known;

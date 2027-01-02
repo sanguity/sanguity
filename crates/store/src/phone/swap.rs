@@ -445,7 +445,12 @@ pub fn make_ready(folder: &Folder, keys: &Keyring, time: Duration) -> Result<(),
         let db = open::of_a_backup(&path.join(DATABASE), time)?;
         known(&db)?;
         open::raise_length(&db)?;
-        holds(&Read { db: &db, keys })?;
+        let phone = false;
+        holds(&Read {
+            db: &db,
+            keys,
+            phone,
+        })?;
         forget(&db)?;
         Ok::<_, Unsound>(held)
     })?;

@@ -791,6 +791,7 @@ fn the_recorded_history_and_failures_are_read_whole() -> Done {
     let read = Read {
         db: &db,
         keys: &keys,
+        phone: false,
     };
     let numbers = |table: &str| {
         let ids = whole(&db, &format!("SELECT id FROM {table}"));
