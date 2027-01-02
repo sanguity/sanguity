@@ -793,6 +793,51 @@ fn body(case: &Case, tables: Option<&Growth>) -> Result<Option<Value>, String> {
     ]))))
 }
 
+/// A percentile within one part in 10^12 of the recorded one is written as that one: a 32-bit platform's powers and
+/// exponentials, which the percentiles are made with, can differ from the recording server's in the last digit
+fn last_digits(held: &Value, got: &mut Value) {
+    let rows = match held {
+        Value::Object(held) => match held.get("growth") {
+            Some(Value::Object(growth)) => growth.get("rows"),
+            _ => None,
+        },
+        _ => None,
+    };
+    let Value::Object(got) = got else { return };
+    let Some(Value::Object(growth)) = got.get_mut("growth") else {
+        return;
+    };
+    let (Some(Value::Array(held)), Some(Value::Array(got))) = (rows, growth.get_mut("rows")) else {
+        return;
+    };
+    for (held, got) in held.iter().zip(got) {
+        if let (Value::Object(held), Value::Object(got)) = (held, got)
+            && let Some(as_held) = held.get("pct")
+            && let (Some(a), Some(b)) = (Number::of(as_held), got.get("pct").and_then(Number::of))
+            && (a.real() - b.real()).abs() <= a.real().abs() * 1e-12
+        {
+            got.insert("pct", as_held.clone());
+        }
+    }
+}
+
+#[test]
+fn a_percentile_s_last_digit_alone_is_let_go_of() {
+    let layer = |pct: f64, text: &str| {
+        let row = object([("pct", Value::Float(pct)), ("text", said(text))]);
+        let growth = object([("rows", Value::Array(vec![Value::Object(row)]))]);
+        Value::Object(object([("growth", Value::Object(growth))]))
+    };
+    let held = layer(3.351_674_821_760_386e-8, "below the 1st");
+    let after = |mut got: Value| {
+        last_digits(&held, &mut got);
+        got == held
+    };
+    assert!(after(layer(3.351_674_821_760_385e-8, "below the 1st")));
+    assert!(!after(layer(3.351_674_822e-8, "below the 1st")));
+    assert!(!after(layer(3.351_674_821_760_386e-8, "1st")));
+}
+
 #[test]
 fn body_as_recorded() -> Result<(), String> {
     // weakened: a build without the growth tables has no percentiles to compare
@@ -805,7 +850,10 @@ fn body_as_recorded() -> Result<(), String> {
         if layer == Value::Null || is_summarised(&layer) || rows(&case)?.is_none() {
             continue;
         }
-        let got = body(&case, Some(&tables))?.ok_or("nothing")?;
+        let mut got = body(&case, Some(&tables))?.ok_or("nothing")?;
+        if cfg!(target_pointer_width = "32") {
+            last_digits(&layer, &mut got);
+        }
         recorded::same("body", &case, &got)?;
         compared += 1;
     }
