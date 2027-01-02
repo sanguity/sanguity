@@ -186,9 +186,9 @@ fn a_role_says_where_its_profile_comes_from() {
     assert_eq!(
         elsewhere,
         [
-            "Delete /api/labmaps/{mid} Query(\"profile\")",
+            "Delete /api/labmaps/{mid} MaybeQuery(\"profile\")",
             "Delete /api/settings/install/demo Route",
-            "Patch /api/labmaps/{mid} Query(\"profile\")",
+            "Patch /api/labmaps/{mid} MaybeQuery(\"profile\")",
             "Post /api/labmaps/undo/{cid} Query(\"profile\")",
             "Put /api/me/notify Sent(\"profile\")",
         ]
