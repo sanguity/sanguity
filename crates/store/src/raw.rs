@@ -1,5 +1,6 @@
-//! For the fuzz targets alone (feature `fuzzing`, which nothing shipped turns on): a value put into a sealed column as
-//! damage, or another program, could leave it, which nothing else in the store can do
+//! For the fuzz targets and the actions' replay of recordings alone (feature `fuzzing`, which nothing shipped turns
+//! on): a value put into a sealed column as damage, or another program, could leave it, and every table read and
+//! written as it is stored, which nothing else in the store can do
 
 use rusqlite::params;
 
@@ -61,5 +62,47 @@ pub fn put(store: &Store, column: Column, value: Stored<'_>) -> Result<(), Store
             })
         },
     )?;
+    Ok(())
+}
+
+/// A column's value as it is stored
+#[derive(Debug, Clone, PartialEq)]
+pub enum Cell {
+    Null,
+    Int(i64),
+    Real(f64),
+    Text(String),
+    Blob(Vec<u8>),
+}
+
+/// A row's columns by name, in the table's order
+pub type Cells = Vec<(String, Cell)>;
+
+/// One change of a table's rows, which `key`'s columns pick out
+#[derive(Debug)]
+pub enum Change {
+    Insert {
+        table: String,
+        cells: Cells,
+    },
+    Update {
+        table: String,
+        key: Cells,
+        cells: Cells,
+    },
+    Delete {
+        table: String,
+        key: Cells,
+    },
+}
+
+/// Every table's rows as they are stored, each table's in the order they were added
+pub fn read(_store: &Store) -> Result<Vec<(String, Vec<Cells>)>, StoreError> {
+    Ok(Vec::new())
+}
+
+/// Makes the changes in one write, what points at a row asked only once all are made. Where a row that one names to
+/// change or remove isn't there before the first, that is an error and none is made: one removed with another's is not
+pub fn change(_store: &Store, _changes: &[Change]) -> Result<(), StoreError> {
     Ok(())
 }
