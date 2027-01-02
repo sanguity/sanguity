@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use pycompat::json::{Object, Value, truthy};
+use pycompat::json::{Int, Object, Value, truthy};
 use pycompat::text::strip;
 use records::assemble::Part;
 use records::base::identity::key_of;
@@ -292,10 +292,14 @@ pub fn mark(
 /// The marked payments that are `key`'s, arrived again
 fn copies(now: &Opened, key: &str) -> Result<Vec<String>, ActionError> {
     let records = now.records.records();
+    let place = |one: &Object, of: &str| match one.get(of) {
+        Some(Value::Int(Int::Small(place))) => Some(*place),
+        _ => None,
+    };
     let ids = payments(records).filter(|one| is_of(one, key));
-    let ids: Vec<&Value> = ids.filter_map(|one| one.get("i")).collect();
+    let ids: HashSet<i64> = ids.filter_map(|one| place(one, "i")).collect();
     let copy = |one: &&Object| {
-        one.get("dup").is_some_and(|dup| ids.contains(&dup))
+        place(one, "dup").is_some_and(|dup| ids.contains(&dup))
             && one.get("marked").is_some_and(truthy)
     };
     let keys = payments(records)
