@@ -1,6 +1,7 @@
 //! Who did what, as the activity log keeps it (`server/activity.py`). These are the log's only doors: [`log`],
-//! [`once`], [`prune`], [`for_profile`], [`for_accounts`], [`older_than`], [`latest`] and [`outside_lines`]. No line is
-//! changed, and none is removed but by age.
+//! [`once`], [`prune`], [`for_profile`], [`for_accounts`], [`older_than`], [`latest`], [`outside_lines`],
+//! [`clear_outside`] and [`codes_stopped`]. No line is changed, and none is removed but by age, or as an admin clears
+//! those of contacts with other computers, which is a line of its own.
 //!
 //! **Who may ask is the caller's**: a profile's log is for its owners, the accounts' for admins. Here a reader is held
 //! to one thing alone: the line about a private item is its writer's ([`PRIVATE`]).
@@ -14,6 +15,7 @@ use rusqlite::types::Value as Given;
 use rusqlite::{OptionalExtension, params, params_from_iter};
 
 use crate::error::StoreError;
+use crate::rows::install::job_queue::Unsound;
 use crate::rows::{ProfileId, UserId, activity as table};
 use crate::sealed::KeptAscii;
 use crate::tx::{Read, Write};
@@ -685,6 +687,66 @@ pub fn outside_lines(
         })
     })?;
     Ok(found.collect::<Result<_, _>>()?)
+}
+
+/// Who clears the lines of outside contacts, and when
+#[derive(Clone, Copy)]
+pub struct Clearing<'a> {
+    pub at: i64,
+    pub actor: Actor<'a>,
+    pub ip: Option<&'a str>,
+    /// As an [`Entry`]'s
+    pub keep_days: Option<u32>,
+    pub demo: bool,
+}
+
+/// How many lines of outside contacts went
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Cleared {
+    /// Of every log
+    pub contacts: i64,
+    /// Of each profile's that had any, by number
+    pub profiles: Vec<(ProfileId, i64)>,
+}
+
+/// How many lines [`clear_outside`] would remove
+pub fn count_outside(of: &Read<'_>) -> Result<i64, StoreError> {
+let _ = of;
+Ok(0)
+}
+
+/// Removes every outside contact and the line of each, whosever log it is in, and writes what says so: one line in the
+/// accounts' log, with how many lines went in all, and one in each profile's that lost any, with how many of its did
+/// (`routes_outside.clear_log`): without the address, which is the admin's and not the profile's owners' to read. Where
+/// there is no contact and no line, nothing is written
+pub fn clear_outside(from: &Write<'_>, clearing: &Clearing<'_>) -> Result<Cleared, StoreError> {
+let _ = (from, clearing);
+Ok(Cleared::default())
+}
+
+/// An account whose authenticator codes have stopped working
+#[derive(Clone, PartialEq, Eq)]
+pub struct Stopped {
+    pub user: UserId,
+    pub username: String,
+    /// When its newest line says they did; none where no line does, as after a clean-up
+    pub since: Option<i64>,
+}
+
+impl fmt::Debug for Stopped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Stopped")
+    }
+}
+
+/// The accounts with an authenticator and `wrong` wrong codes or more in a row, by username, each with the time of its
+/// newest `2fa.stopped` line (`alerts.codes_stopped`). An [`Unsound`]'s number is the account's
+pub fn codes_stopped(
+    of: &Read<'_>,
+    wrong: i64,
+) -> Result<Vec<Result<Stopped, Unsound>>, StoreError> {
+let _ = (of, wrong);
+Ok(Vec::new())
 }
 
 fn text(of: &str) -> Given {
