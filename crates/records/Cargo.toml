@@ -28,6 +28,7 @@ pycompat.workspace = true
 rustix = { workspace = true, features = ["net", "process", "thread"], optional = true }
 sha1.workspace = true
 sha2.workspace = true
+store.workspace = true
 vault.workspace = true
 zeroize.workspace = true
 

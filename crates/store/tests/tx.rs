@@ -570,3 +570,15 @@ fn a_file_to_be_removed_goes_only_once_the_write_is_saved() -> Done {
     assert!(!saved.hook_failed);
     Ok(())
 }
+
+#[test]
+fn the_store_gives_the_keys_it_was_opened_with() -> Done {
+    let (data, store) = new_store("keys", with_wait(Duration::ZERO))?;
+    let file = data.join("sealed");
+    vault::stream::write_file(&file, &keys()?, b"made up")?;
+    assert_eq!(
+        store::files::open_sealed(&file, store.keys(), 100)?,
+        b"made up"
+    );
+    Ok(())
+}

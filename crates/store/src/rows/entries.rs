@@ -6,6 +6,7 @@
 
 use std::fmt;
 
+use pycompat::json::Value;
 use rusqlite::params;
 use rusqlite::types::{Value as Given, ValueRef};
 use vault::key::DataKey;
@@ -45,6 +46,26 @@ impl Stored for Unshown {
     fn give(given: i64, _key: &DataKey, _place: Place) -> Result<Given, StoreError> {
         Ok(Given::Integer(given))
     }
+}
+
+/// Every item of a prep in the order of the places, whoever's it is: numbers alone, which are not handed out
+fn places(of: &Read<'_>, profile: ProfileId, prep: Option<i64>) -> Result<Vec<i64>, StoreError> {
+    let mut statement = of.db.prepare(
+        "SELECT id FROM visit_prep_items WHERE profile_id = ?1 AND prep_id IS ?2 ORDER BY position, id",
+    )?;
+    let found = statement.query_map(params![profile.0, prep], |row| row.get(0))?;
+    Ok(found.collect::<Result<_, _>>()?)
+}
+
+/// Gives the items the places 0, 1, 2 in this order
+fn renumber(into: &Write<'_>, profile: ProfileId, order: &[i64]) -> Result<(), StoreError> {
+    let mut statement = into.db()?.prepare(
+        "UPDATE visit_prep_items SET position = ?1 WHERE id = ?2 AND profile_id = ?3 AND position IS NOT ?1",
+    )?;
+    for (place, id) in (0_i64..).zip(order) {
+        statement.execute(params![place, id, profile.0])?;
+    }
+    Ok(())
 }
 
 /// A `Debug` that says the type and nothing of what it holds
@@ -432,6 +453,97 @@ impl VisibleItems {
             params![profile.0, prep, self.reader.map(|user| user.0)],
         )?;
         visit_preps::delete(from, profile, prep)
+    }
+
+    /// Moves item `id` of `prep` (`None`: the general one) to place `index`, from 0, among the items the reader sees
+    /// there; an index outside them is the first or the last. Every other item keeps its order, another's private one
+    /// too. Putting an item where it already is changes nothing. Says whether the item moved; None: the reader sees no
+    /// such item in that prep (`visitprep._place`)
+    pub fn place(
+        self,
+        into: &Write<'_>,
+        profile: ProfileId,
+        prep: Option<i64>,
+        id: i64,
+        index: i64,
+    ) -> Result<Option<bool>, StoreError> {
+        let mut seen: Vec<i64> = self.in_prep(into, profile, prep)?.left.collect();
+        let Some(mine) = seen.iter().position(|&one| one == id) else {
+            return Ok(None);
+        };
+        seen.remove(mine);
+        let index = usize::try_from(index.max(0)).unwrap_or(usize::MAX);
+        if mine == index.min(seen.len()) {
+            return Ok(Some(false));
+        }
+        let mut order = places(into, profile, prep)?;
+        order.retain(|&one| one != id);
+        let find = |wanted: &i64| order.iter().position(|one| one == wanted);
+        // before the one that has that place now; past the last the reader sees, right after it
+        let at = match seen.get(index) {
+            Some(next) => find(next),
+            None => seen.last().and_then(find).map(|last| last + 1),
+        };
+        order.insert(at.unwrap_or(order.len()), id);
+        renumber(into, profile, &order)?;
+        Ok(Some(true))
+    }
+
+    /// Writes the lines of the reader's draft in the general prep as items of their own (`visitprep.unfold`): the first
+    /// in the draft's row, the rest after it and next to it in what its writer sees, each with the draft's writer, time
+    /// and privacy. With no lines the draft is removed. Returns the items' ids in the lines' order; None: `draft` is no
+    /// private item of the reader's in the general prep whose body is a text, which a draft's is and no item's
+    pub fn unfold(
+        self,
+        into: &Write<'_>,
+        profile: ProfileId,
+        draft: i64,
+        lines: &[Kept],
+    ) -> Result<Option<Vec<i64>>, StoreError> {
+        use visit_prep_items::{Change, New};
+
+        let Some(item) = self.get(into, profile, draft)? else {
+            return Ok(None);
+        };
+        let private_to = item.private_to;
+        if private_to.is_none() || item.prep_id.is_some() {
+            return Ok(None);
+        }
+        let Ok(Kept(Value::Str(_))) = into.open(&item.entry.body) else {
+            return Ok(None);
+        };
+        let Some((first, rest)) = lines.split_first() else {
+            self.delete(into, profile, draft)?;
+            return Ok(Some(Vec::new()));
+        };
+        let body = [Change::Body(first)];
+        visit_prep_items::update(into, profile, self.reader, draft, &body)?;
+        let mut ids = vec![draft];
+        for line in rest {
+            let new = New {
+                id: None,
+                prep_id: None,
+                private_to,
+                position: 0,
+                body: line,
+                created_by: item.entry.made.user,
+                created_name: &item.entry.made.name,
+                created: item.entry.made.at,
+                changed_by: None,
+                changed_name: None,
+                changed: None,
+            };
+            let id = visit_prep_items::insert(into, profile, self.reader, &new)?;
+            // in the draft's own place, whatever that holds: its higher number puts it after
+            into.db()?.execute(
+                "UPDATE visit_prep_items SET position = (SELECT position FROM visit_prep_items WHERE id = ?1)
+                     WHERE id = ?2",
+                params![draft, id],
+            )?;
+            ids.push(id);
+        }
+        renumber(into, profile, &places(into, profile, None)?)?;
+        Ok(Some(ids))
     }
 
     /// The reader, where it is the one who wrote the item: nothing else is kept private

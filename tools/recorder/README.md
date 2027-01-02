@@ -339,6 +339,74 @@ file in it larger than 1 MiB, or a path or file name in its rows that leads out 
 `case.json`'s `failed` holds `logged` where the server logs an ERROR, but for those `cases/phone.py` names (`EXPECTED`),
 which its cases cause on purpose.
 
+## What each action writes
+
+`acts.py` records what a write does, apart from `record.py`:
+
+```
+python3 -I -B tools/recorder/acts.py --code ROOT --fixtures tests/fixtures --out DIR --area NAME [--case GLOB]
+    [--jobs N] [--any-versions] [--lines DIR]
+```
+
+The cases of area NAME are `cases/acts_<NAME>.py`'s, and `DIR` is a recording as above (`compare.py` reads it), its
+cases `acts/<name>`, each with `rows.json`, `acts.json` and `case.json`. A case runs with the server, not in phone mode,
+on a new data folder: a profile and five accounts, each signed in: `owner` (`recorder`), `editor` and `viewer` (members),
+`none` (not a member) and `admin` (an admin, not a member). `rows.json` is what the rows layer writes of the profile
+before the first step. Neither file is summed up: one past 1 MiB fails its case.
+
+The clock moves a minute on before each step that may write, and a sign-in counts as fresh for 5 minutes: a long case
+that does what asks for a fresh one first moves the clock on by more than a minute, `s.clock(s.instant + 61)`, from which
+every sign-in is as new.
+
+`acts.json` is a list of steps, in order. A request is `{"by", "method", "path", "body", "status", "answer",
+"answer_headers", "rows", "files"}`: `by` one of the five, or `null` signed out; `body` the JSON sent, `null` for none,
+`{"base64"}` for bytes, or `{"parts": [[base64, times], …]}` for long repetitive ones; `headers`, where given, are sent
+besides the usual ones (`null`: not sent).
+
+`answer` is the JSON read, a zip's entries (`{"entries"}`, as a phone export's) or else the bytes mark, as its
+`content-type` says. Once a `fill` has copied a row, a list in it longer than 60 is `{"list_of": how many, "first": [3], "last": [3]}`.
+
+`answer_headers` are all the answer's headers but:
+
+| Left out | Why |
+|---|---|
+| `content-length` | it says no more than the answer, and counts how the writer spaced its JSON |
+| `date` | the server's own clock, which the app doesn't set |
+| a cookie's value | it is the sign-in; `set-cookie` is a list of `name=*; attributes` |
+
+What isn't a request:
+
+| Step | What it is |
+|---|---|
+| `{"clock": instant}` | the clock from here on; nobody is signed out by it |
+| `{"do": name, "rows", "files"}` | a change made beside the requests (`jobs`: each queued job run) |
+| `{"fill": table, "of": id, "times": n}` | `n` copies of row `id` of `table`, each with an id of its own, to reach a limit |
+
+`rows` is `{table: {"new"?, "gone"?}}`, every table of the database that the rows layer records and `meta` and
+`sqlite_sequence` (as `phone.py`'s), sealed values opened; a changed row is one of each. `files` are those of the whole
+data folder, but the database, `keys/`, `tmp/` and the recorder's own, written (`{"path", "sealed", "base64"}`) or
+removed (`{"path", "gone": true}`), in the order the step's rows mention them. `unwatched`, where given, names what
+changed of what `rows` leaves out: a table (`sessions`), or a column (`users.pw_hash`). A refused request has `rows` and
+`files` empty and `unwatched` at most `sessions`, but those the case file names. What a request says of an item it read earlier (its
+version, `was`; a document's id in `links` or a path) is the recording's random value: a second writer puts its own in
+the same place, as `phone.py --replay` does.
+
+Adding an area is `cases/acts_<name>.py` and its recording, committed in `tests/fixtures/recorded/acts/<name>/`. The
+file has `cases(fixtures)` returning `[]` (`record.py`'s), `acts_cases() -> [("acts/<id>", zone, instant, play)]`,
+`MODULES` (the modules of `server/` whose every `raise` the cases reach), `ROUTES` (the `routes_<name>.py` whose writing
+routes the owner, an editor, a viewer and someone not shared with each try: each POST, PUT, PATCH and DELETE, and a
+GET that logs or saves) and `UNREACHED` (`{why: (the lines no case reaches,)}`), which `tests/test_recorder_acts.py`
+holds them to. All the writing routes of a `routes_<x>.py` are tried within one area, so two case files can't share one.
+`REFUSED_WRITES`, if there, is `((status, path pattern, why),)`: the refused requests that write all the same. `play(s)`:
+
+```python
+def dose(s):
+    s.records(made_up_data)                                     # before the first step
+    body = {"name": "Examplol"}
+    s.ask("viewer", "POST", "medications", body, want=403)      # a path without "/" is the profile's
+    s.ask("editor", "POST", "medications", body, want=201)      # returns the answer
+```
+
 ## Open
 
 For recording someone's own files, which only made-up fixtures are so far:
@@ -537,7 +605,8 @@ nor leaves out.
   changed something), members or not any more: `id, username, is_admin, disabled, created` only.
 - `document_text`, `upload_files`, `sync_changes`, `sync_removed`: the rows that belong to the profile's documents,
   uploads and imports. `notify_topics`: its members'.
-- `settings`: the profile's, its members' own (their time zone and the like) and the server's. `labmaps`: the
+- `settings`: the profile's, its members' own (their time zone and the like), the time zone of whoever corrected
+  something of it, and the server's. `labmaps`: the
   profile's and those for every profile.
 - `cycle_owed`: whether the app still owes this profile a deletion of cycle records (`meta`).
 - files are checked too: one stored plain, which the server's readers would take as it is, fails the layer, naming its
@@ -561,6 +630,7 @@ on both sides), plus its own `rev`s. Listed so, two copied ids swapped can pass 
 `compare.py` the `rev`s alone on each side, as `tests/test_recorder_rows.py` does. Two `rev`s swapped, or a `rev` that
 stays the same when its row changes, can't be seen in these layers either way; the keys recording covers `stale.rev`.
 
+`made/former` (`cases/former.py`) a date corrected by someone no longer a member, whose time zone it is read in.
 `made/person` fills the tables a person fills by hand, and `made/tables` (`cases/tables.py`) a connected source and
 what its pulls kept, text read from documents, undone imports, share links, calendar feeds, where Latest was left,
 contacts made outside and a waiting upload. The `made/reminders*` and `made/sender*` cases fill `notify_optins`,

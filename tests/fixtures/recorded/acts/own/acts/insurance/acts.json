@@ -1,0 +1,4485 @@
+[
+ {
+  "by": "viewer",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 201,
+  "answer": {
+   "id": 1,
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": null,
+     "changed": null,
+     "rev": "c7a100ab0beebec0c267"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 1,
+      "at": 1794744240,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "insurance",
+      "detail": {
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M1",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": "aca"
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "meta": {
+    "new": [
+     {
+      "k": "activity_pruned",
+      "sealed": false,
+      "v": "1794744240"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "insurance_plans",
+      "seq": 1
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Second"
+  },
+  "status": 201,
+  "answer": {
+   "id": 2,
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": null,
+     "changed": null,
+     "rev": "c7a100ab0beebec0c267"
+    },
+    {
+     "id": 2,
+     "kind": "",
+     "order": "",
+     "holder": "",
+     "relation": "",
+     "start": "",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "",
+     "appeals": "",
+     "years": [],
+     "payers": [],
+     "card": [],
+     "name": "Second",
+     "member": "",
+     "group": "",
+     "phones": [],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": null,
+     "changed": null,
+     "rev": "8f773948b7b7af1c0466"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 2,
+      "at": 1794744300,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "insurance",
+      "detail": {
+       "change": "add"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "name": "Second",
+       "member": "",
+       "group": "",
+       "phones": [],
+       "kind": "",
+       "order": "",
+       "holder": "",
+       "relation": "",
+       "start": "",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "",
+       "years": [],
+       "payers": [],
+       "card": [],
+       "appeals": ""
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "insurance_plans",
+      "seq": 2
+     }
+    ],
+    "gone": [
+     {
+      "name": "insurance_plans",
+      "seq": 1
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": " "
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give the plan's name."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The plan's name can be at most 120 characters."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help"
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give the number for \u201cHelp\u201d, or leave its label empty."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "number": "call me!"
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "A phone number can have digits, letters, spaces and + - ( ) . , # * / only."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "number": "1"
+    },
+    {
+     "number": "1"
+    },
+    {
+     "number": "1"
+    },
+    {
+     "number": "1"
+    },
+    {
+     "number": "1"
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "A plan can have at most 4 phone numbers."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca",
+   "end": "2025-01-01"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The end date can't be before the start date."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x",
+    "x"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The insurers of the claims must be a list of at most 20."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "pet",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "That isn't a plan type this knows."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "soon",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The start date must be a date (YYYY-MM-DD)."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "nowhere",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The plan's website must be an address such as www.example.com."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "http://[x",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The plan's website must be an address such as www.example.com."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "example.com/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The plan's website can be at most 200 characters."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "a.example.com/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The plan's website can be at most 200 characters."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1",
+  "body": {
+   "name": "Made Plan",
+   "member": "M2",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "was": "c7a100ab0beebec0c267"
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1",
+  "body": {
+   "name": "Made Plan",
+   "member": "M2",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "was": "c7a100ab0beebec0c267"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1",
+  "body": {
+   "name": "Made Plan",
+   "member": "M2",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "was": "c7a100ab0beebec0c267"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1",
+  "body": {
+   "name": "Made Plan",
+   "member": "M2",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "was": "c7a100ab0beebec0c267"
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M2",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": "editor",
+     "changed": 1794745320,
+     "rev": "1279508f36a3f25ffdab"
+    },
+    {
+     "id": 2,
+     "kind": "",
+     "order": "",
+     "holder": "",
+     "relation": "",
+     "start": "",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "",
+     "appeals": "",
+     "years": [],
+     "payers": [],
+     "card": [],
+     "name": "Second",
+     "member": "",
+     "group": "",
+     "phones": [],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": null,
+     "changed": null,
+     "rev": "8f773948b7b7af1c0466"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 3,
+      "at": 1794745320,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "insurance",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M2",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": "aca"
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745320
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M1",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": "aca"
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1",
+  "body": {
+   "name": "Made Plan",
+   "member": "M3",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "was": "c7a100ab0beebec0c267"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Someone changed this since you opened it: load it again to see their change, then make yours."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1",
+  "body": {
+   "name": "Made Plan",
+   "member": "M3",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "was": "1279508f36a3f25ffdab",
+   "appeals": ""
+  },
+  "status": 200,
+  "answer": {
+   "id": 1,
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M3",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": "recorder",
+     "changed": 1794745440,
+     "rev": "0337c816b2cb3b35c9eb"
+    },
+    {
+     "id": 2,
+     "kind": "",
+     "order": "",
+     "holder": "",
+     "relation": "",
+     "start": "",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "",
+     "appeals": "",
+     "years": [],
+     "payers": [],
+     "card": [],
+     "name": "Second",
+     "member": "",
+     "group": "",
+     "phones": [],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": null,
+     "changed": null,
+     "rev": "8f773948b7b7af1c0466"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 4,
+      "at": 1794745440,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "insurance",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745440
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M2",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": "aca"
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745320
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1",
+  "body": {
+   "name": "Made Plan",
+   "member": "M2",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "was": "c7a100ab0beebec0c267"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Someone changed this since you opened it: load it again to see their change, then make yours."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1",
+  "body": {
+   "name": "Made Plan",
+   "member": "M2",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "was": null
+  },
+  "status": 409,
+  "answer": {
+   "detail": "Someone changed this since you opened it: load it again to see their change, then make yours."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/999",
+  "body": {
+   "name": "Made Plan",
+   "member": "M2",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "was": "c7a100ab0beebec0c267"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "That plan isn't here any more."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/2",
+  "body": {
+   "name": "Made Plan",
+   "member": "M1",
+   "group": "G1",
+   "phones": [
+    {
+     "label": "Help",
+     "number": "1-800-555-0100"
+    },
+    {
+     "label": "",
+     "number": ""
+    }
+   ],
+   "kind": "medical",
+   "order": "primary",
+   "start": "2026-01-01",
+   "website": "www.example.com",
+   "payers": [
+    "Made Insurer",
+    "made insurer"
+   ],
+   "card": [
+    "kind",
+    "phones"
+   ],
+   "appeals": "aca",
+   "holder": "Fictional Holder",
+   "relation": "spouse",
+   "end": "2026-12-31",
+   "rxbin": "000000",
+   "rxpcn": "MADE",
+   "rxgroup": "RX1",
+   "payer": "P0001",
+   "years": [
+    "2026-01-01",
+    "2025-01-01"
+   ],
+   "was": "8f773948b7b7af1c0466"
+  },
+  "status": 200,
+  "answer": {
+   "id": 2,
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M3",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": "recorder",
+     "changed": 1794745440,
+     "rev": "0337c816b2cb3b35c9eb"
+    },
+    {
+     "id": 2,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "Fictional Holder",
+     "relation": "spouse",
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "rxbin": "000000",
+     "rxpcn": "MADE",
+     "rxgroup": "RX1",
+     "payer": "P0001",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [
+      "2025-01-01",
+      "2026-01-01"
+     ],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": "editor",
+     "changed": 1794745680,
+     "rev": "7add5d02db2334ccaa2f"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 5,
+      "at": 1794745680,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "insurance",
+      "detail": {
+       "change": "change"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M1",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "Fictional Holder",
+       "relation": "spouse",
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "rxbin": "000000",
+       "rxpcn": "MADE",
+       "rxgroup": "RX1",
+       "payer": "P0001",
+       "website": "https://www.example.com",
+       "years": [
+        "2025-01-01",
+        "2026-01-01"
+       ],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": "aca"
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745680
+     }
+    ],
+    "gone": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "name": "Second",
+       "member": "",
+       "group": "",
+       "phones": [],
+       "kind": "",
+       "order": "",
+       "holder": "",
+       "relation": "",
+       "start": "",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "",
+       "years": [],
+       "payers": [],
+       "card": [],
+       "appeals": ""
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": {
+   "base64": "/9j/4AATSkZJRgABAQAAAQABAQF/f3//4QA6RXhpZgAASUkqAAgAAAADAA8BAgAEAAAAQ2FtABIBAwABAAAABgAAACWIBAABAAAAAAAAAAAAAAD/4QAiaHR0cDovL25zLmFkb2JlLmNvbS94YXAvMS4wLwBHUFP/4gASSUNDX1BST0ZJTEUAbWFkZf/+AAltYWRlIHVw/9sAQwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAA/ACr/ACr/2WFmdGVy"
+  },
+  "status": 201,
+  "answer": {
+   "type": "jpeg",
+   "bytes": 161,
+   "removed": [
+    "where it was taken (GPS location)",
+    "the camera or phone it was taken with",
+    "other details saved in the file"
+   ],
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M3",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": {
+      "type": "jpeg"
+     },
+     "back": null,
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": "editor",
+     "changed": 1794745920,
+     "rev": "90d8574671d32b0b556a"
+    },
+    {
+     "id": 2,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "Fictional Holder",
+     "relation": "spouse",
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "rxbin": "000000",
+     "rxpcn": "MADE",
+     "rxgroup": "RX1",
+     "payer": "P0001",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [
+      "2025-01-01",
+      "2026-01-01"
+     ],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": "editor",
+     "changed": 1794745680,
+     "rev": "7add5d02db2334ccaa2f"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 6,
+      "at": 1794745920,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "insurance",
+      "detail": {
+       "change": "photo",
+       "side": "front"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": "54d2dd3e8cb940c9fd11bb2afb9dd081.img",
+      "front_type": "jpeg",
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745920
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745440
+     }
+    ]
+   }
+  },
+  "files": [
+   {
+    "path": "<data>/profiles/1/insurance/54d2dd3e8cb940c9fd11bb2afb9dd081.img",
+    "sealed": true,
+    "base64": "/9j/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/4AAQSkZJRgABAQAAAQABAAD/4gASSUNDX1BST0ZJTEUAbWFkZf/bAEMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAAPwAq/wAq/9k="
+   }
+  ],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": {
+   "base64": "UklGRmoAAABXRUJQVlA4WAoAAAAMAAAAAAAAAAAAVlA4TAUAAAAvAAAAAABFWElGMgAAAElJKgAIAAAAAwAPAQIABAAAAENhbQASAQMAAQAAAAYAAAAliAQAAQAAAAAAAAAAAAAAWE1QIAMAAABHUFMA"
+  },
+  "status": 201,
+  "answer": {
+   "type": "webp",
+   "bytes": 44,
+   "removed": [
+    "where it was taken (GPS location)",
+    "the camera or phone it was taken with",
+    "other details saved in the file"
+   ],
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M3",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": {
+      "type": "webp"
+     },
+     "back": null,
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": "recorder",
+     "changed": 1794745980,
+     "rev": "7a43ab9033a4bfec7c74"
+    },
+    {
+     "id": 2,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "Fictional Holder",
+     "relation": "spouse",
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "rxbin": "000000",
+     "rxpcn": "MADE",
+     "rxgroup": "RX1",
+     "payer": "P0001",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [
+      "2025-01-01",
+      "2026-01-01"
+     ],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": "editor",
+     "changed": 1794745680,
+     "rev": "7add5d02db2334ccaa2f"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 7,
+      "at": 1794745980,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "insurance",
+      "detail": {
+       "change": "photo",
+       "side": "front"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": "a25cc58a93635aceefe84f3f159daa5a.img",
+      "front_type": "webp",
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745980
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": "54d2dd3e8cb940c9fd11bb2afb9dd081.img",
+      "front_type": "jpeg",
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745920
+     }
+    ]
+   }
+  },
+  "files": [
+   {
+    "path": "<data>/profiles/1/insurance/a25cc58a93635aceefe84f3f159daa5a.img",
+    "sealed": true,
+    "base64": "UklGRiQAAABXRUJQVlA4WAoAAAAAAAAAAAAAAAAAVlA4TAUAAAAvAAAAAAA="
+   },
+   {
+    "path": "<data>/profiles/1/insurance/54d2dd3e8cb940c9fd11bb2afb9dd081.img",
+    "gone": true
+   }
+  ],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/back",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 201,
+  "answer": {
+   "type": "png",
+   "bytes": 69,
+   "removed": [],
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M3",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": {
+      "type": "webp"
+     },
+     "back": {
+      "type": "png"
+     },
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": "recorder",
+     "changed": 1794746040,
+     "rev": "9e46b9318dbecba184f8"
+    },
+    {
+     "id": 2,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "Fictional Holder",
+     "relation": "spouse",
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "rxbin": "000000",
+     "rxpcn": "MADE",
+     "rxgroup": "RX1",
+     "payer": "P0001",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [
+      "2025-01-01",
+      "2026-01-01"
+     ],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": "editor",
+     "changed": 1794745680,
+     "rev": "7add5d02db2334ccaa2f"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 8,
+      "at": 1794746040,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "insurance",
+      "detail": {
+       "change": "photo",
+       "side": "back"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": "a25cc58a93635aceefe84f3f159daa5a.img",
+      "front_type": "webp",
+      "back": "bd34aca6798d135454b760d1e4e1c4cb.img",
+      "back_type": "png",
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746040
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": "a25cc58a93635aceefe84f3f159daa5a.img",
+      "front_type": "webp",
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794745980
+     }
+    ]
+   }
+  },
+  "files": [
+   {
+    "path": "<data>/profiles/1/insurance/bd34aca6798d135454b760d1e4e1c4cb.img",
+    "sealed": true,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+   }
+  ],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": {
+   "base64": ""
+  },
+  "status": 400,
+  "answer": {
+   "detail": "That file is empty."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": {
+   "base64": "bm90IGEgcGljdHVyZQ=="
+  },
+  "status": 400,
+  "answer": {
+   "detail": "That file isn't a picture Sanguity can keep: attach a JPEG, PNG or WebP photo."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": {
+   "parts": [
+    [
+     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+     5121
+    ]
+   ]
+  },
+  "status": 413,
+  "answer": {
+   "detail": "That photo is too big: a photo can be at most 20 MB."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": {
+   "parts": [
+    [
+     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+     5121
+    ]
+   ]
+  },
+  "status": 413,
+  "answer": {
+   "detail": "That photo is too big: a photo can be at most 20 MB."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "headers": {
+   "content-length": null
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Send the photo as the request body."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "headers": {
+   "content-length": "many"
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/999/front",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "That plan isn't here any more."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "GET",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "~bytes": [
+    44,
+    "4bc46123f40f2f3f02b4a9693f949dec39eb75fe79224b8188e7e25140b2d97f"
+   ]
+  },
+  "answer_headers": {
+   "content-disposition": "inline; filename=\"card-1-front\"",
+   "content-security-policy": "default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+   "x-frame-options": "SAMEORIGIN",
+   "cache-control": "no-store",
+   "content-type": "image/webp",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow"
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": null,
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M3",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": {
+      "type": "png"
+     },
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": "editor",
+     "changed": 1794746640,
+     "rev": "f2bcb36a2b65f897c607"
+    },
+    {
+     "id": 2,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "Fictional Holder",
+     "relation": "spouse",
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "rxbin": "000000",
+     "rxpcn": "MADE",
+     "rxgroup": "RX1",
+     "payer": "P0001",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [
+      "2025-01-01",
+      "2026-01-01"
+     ],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": "editor",
+     "changed": 1794745680,
+     "rev": "7add5d02db2334ccaa2f"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 9,
+      "at": 1794746640,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "insurance",
+      "detail": {
+       "change": "photo.delete",
+       "side": "front"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": null,
+      "front_type": null,
+      "back": "bd34aca6798d135454b760d1e4e1c4cb.img",
+      "back_type": "png",
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794746640
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": "a25cc58a93635aceefe84f3f159daa5a.img",
+      "front_type": "webp",
+      "back": "bd34aca6798d135454b760d1e4e1c4cb.img",
+      "back_type": "png",
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746040
+     }
+    ]
+   }
+  },
+  "files": [
+   {
+    "path": "<data>/profiles/1/insurance/a25cc58a93635aceefe84f3f159daa5a.img",
+    "gone": true
+   }
+  ],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "That photo isn't here."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "GET",
+  "path": "/api/profiles/1/insurance/1/front",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "That photo isn't here."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1/back",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M3",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": "recorder",
+     "changed": 1794746760,
+     "rev": "f495b0d2b68f5f7aac2f"
+    },
+    {
+     "id": 2,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "Fictional Holder",
+     "relation": "spouse",
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "rxbin": "000000",
+     "rxpcn": "MADE",
+     "rxgroup": "RX1",
+     "payer": "P0001",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [
+      "2025-01-01",
+      "2026-01-01"
+     ],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": "editor",
+     "changed": 1794745680,
+     "rev": "7add5d02db2334ccaa2f"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 10,
+      "at": 1794746760,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "insurance",
+      "detail": {
+       "change": "photo.delete",
+       "side": "back"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746760
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": null,
+      "front_type": null,
+      "back": "bd34aca6798d135454b760d1e4e1c4cb.img",
+      "back_type": "png",
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794746640
+     }
+    ]
+   }
+  },
+  "files": [
+   {
+    "path": "<data>/profiles/1/insurance/bd34aca6798d135454b760d1e4e1c4cb.img",
+    "gone": true
+   }
+  ],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance/read",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance/read",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance/read",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance/read",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 200,
+  "answer": {
+   "state": "off",
+   "found": {}
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "POST",
+  "path": "/api/profiles/1/insurance/read",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 200,
+  "answer": {
+   "state": "off",
+   "found": {}
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/insurance/1/back",
+  "body": {
+   "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+  },
+  "status": 201,
+  "answer": {
+   "type": "png",
+   "bytes": 69,
+   "removed": [],
+   "plans": [
+    {
+     "id": 1,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "",
+     "relation": "",
+     "start": "2026-01-01",
+     "end": "",
+     "rxbin": "",
+     "rxpcn": "",
+     "rxgroup": "",
+     "payer": "",
+     "website": "https://www.example.com",
+     "appeals": "",
+     "years": [],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M3",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": {
+      "type": "png"
+     },
+     "by": "editor",
+     "at": 1794744240,
+     "changed_by": "editor",
+     "changed": 1794747120,
+     "rev": "86ca92dc0e95732ac156"
+    },
+    {
+     "id": 2,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "Fictional Holder",
+     "relation": "spouse",
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "rxbin": "000000",
+     "rxpcn": "MADE",
+     "rxgroup": "RX1",
+     "payer": "P0001",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [
+      "2025-01-01",
+      "2026-01-01"
+     ],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": "editor",
+     "changed": 1794745680,
+     "rev": "7add5d02db2334ccaa2f"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 11,
+      "at": 1794747120,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "insurance",
+      "detail": {
+       "change": "photo",
+       "side": "back"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": null,
+      "front_type": null,
+      "back": "f4e7859eaf90b260bd9be4c0985812ee.img",
+      "back_type": "png",
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794747120
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746760
+     }
+    ]
+   }
+  },
+  "files": [
+   {
+    "path": "<data>/profiles/1/insurance/f4e7859eaf90b260bd9be4c0985812ee.img",
+    "sealed": true,
+    "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
+   }
+  ],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1",
+  "body": null,
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "plans": [
+    {
+     "id": 2,
+     "kind": "medical",
+     "order": "primary",
+     "holder": "Fictional Holder",
+     "relation": "spouse",
+     "start": "2026-01-01",
+     "end": "2026-12-31",
+     "rxbin": "000000",
+     "rxpcn": "MADE",
+     "rxgroup": "RX1",
+     "payer": "P0001",
+     "website": "https://www.example.com",
+     "appeals": "aca",
+     "years": [
+      "2025-01-01",
+      "2026-01-01"
+     ],
+     "payers": [
+      "Made Insurer"
+     ],
+     "card": [
+      "kind",
+      "phones"
+     ],
+     "name": "Made Plan",
+     "member": "M1",
+     "group": "G1",
+     "phones": [
+      {
+       "label": "Help",
+       "number": "1-800-555-0100"
+      }
+     ],
+     "front": null,
+     "back": null,
+     "by": "recorder",
+     "at": 1794744300,
+     "changed_by": "editor",
+     "changed": 1794745680,
+     "rev": "7add5d02db2334ccaa2f"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 12,
+      "at": 1794747360,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "insurance",
+      "detail": {
+       "change": "delete"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M3",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "",
+       "relation": "",
+       "start": "2026-01-01",
+       "end": "",
+       "rxbin": "",
+       "rxpcn": "",
+       "rxgroup": "",
+       "payer": "",
+       "website": "https://www.example.com",
+       "years": [],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": ""
+      },
+      "front": null,
+      "front_type": null,
+      "back": "f4e7859eaf90b260bd9be4c0985812ee.img",
+      "back_type": "png",
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744240,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794747120
+     }
+    ]
+   }
+  },
+  "files": [
+   {
+    "path": "<data>/profiles/1/insurance/f4e7859eaf90b260bd9be4c0985812ee.img",
+    "gone": true
+   }
+  ],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/1",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "That plan isn't here any more."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "DELETE",
+  "path": "/api/profiles/1/insurance/2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "plans": []
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 13,
+      "at": 1794747480,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "insurance",
+      "detail": {
+       "change": "delete"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "insurance_plans": {
+    "gone": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "name": "Made Plan",
+       "member": "M1",
+       "group": "G1",
+       "phones": [
+        {
+         "label": "Help",
+         "number": "1-800-555-0100"
+        }
+       ],
+       "kind": "medical",
+       "order": "primary",
+       "holder": "Fictional Holder",
+       "relation": "spouse",
+       "start": "2026-01-01",
+       "end": "2026-12-31",
+       "rxbin": "000000",
+       "rxpcn": "MADE",
+       "rxgroup": "RX1",
+       "payer": "P0001",
+       "website": "https://www.example.com",
+       "years": [
+        "2025-01-01",
+        "2026-01-01"
+       ],
+       "payers": [
+        "Made Insurer"
+       ],
+       "card": [
+        "kind",
+        "phones"
+       ],
+       "appeals": "aca"
+      },
+      "front": null,
+      "front_type": null,
+      "back": null,
+      "back_type": null,
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744300,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794745680
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ }
+]

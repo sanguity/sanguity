@@ -1,0 +1,190 @@
+{
+ "activity": [],
+ "calendar_feeds": [],
+ "claim_appeals": [],
+ "connect_pending": [],
+ "connections": [],
+ "cost_bills": [],
+ "cost_marks": [],
+ "cost_plans": [],
+ "csv_maps": [],
+ "doc_catalog": [],
+ "doc_links": [],
+ "doc_rules": [],
+ "doc_tags": [],
+ "document_text": [],
+ "documents": [],
+ "edits": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "target": "080e111f341b2907d058339892343a40",
+   "target_key": "made:day",
+   "action": "date",
+   "other": null,
+   "other_key": null,
+   "value": {
+    "was": {
+     "k": "lab",
+     "t": "2026-10-01T09:00:00",
+     "title": "Made-up lab day"
+    },
+    "t": "2026-10-05T00:00:00"
+   },
+   "created_by": 2,
+   "at": 1794744000
+  }
+ ],
+ "events": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "k": "lab",
+    "t": "2026-10-01T09:00:00",
+    "title": "Made-up lab day",
+    "key": "made:day"
+   },
+   "detail": null,
+   "cost": null,
+   "cost_seq": null,
+   "key_hash": "8235bfa939e0cb21d7883b23a4d59759"
+  }
+ ],
+ "family_entries": [],
+ "followups": [],
+ "import_undos": [],
+ "imports": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "at": 1794744000,
+   "origin": "upload",
+   "format": "sanguity-data",
+   "meta": {},
+   "synced": null,
+   "connection_id": null,
+   "note": null,
+   "name": null,
+   "created_by": null
+  }
+ ],
+ "insurance_plans": [],
+ "jobs": [],
+ "journal": [],
+ "journal_photos": [],
+ "journal_spots": [],
+ "labmap_changes": [],
+ "labmaps": [],
+ "latest_seen": [],
+ "look_marks": [],
+ "med_doses": [],
+ "med_entries": [],
+ "med_reminders": [],
+ "med_supply": [],
+ "memberships": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "role": "owner"
+  }
+ ],
+ "news_seen": [
+  {
+   "user_id": 1,
+   "profile_id": 1,
+   "import_id": 0,
+   "at": 1794744000
+  }
+ ],
+ "notify_optins": [],
+ "notify_sent": [],
+ "notify_topics": [],
+ "outside_contacts": [],
+ "profiles": [
+  {
+   "id": 1,
+   "name": "Fictional",
+   "created": 1794744000,
+   "linked_build": 0,
+   "build_mtime": null,
+   "watch_file": null,
+   "records_rev": 2,
+   "settings_seeded": 0,
+   "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+  }
+ ],
+ "records_requests": [],
+ "results": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "series_id": 1,
+   "body": [
+    "2026-10-01T23:30:00+00:00",
+    90,
+    70,
+    99,
+    "",
+    "",
+    ""
+   ]
+  }
+ ],
+ "same_results": [],
+ "series": [
+  {
+   "id": 1,
+   "profile_id": 1,
+   "import_id": 1,
+   "body": {
+    "name": "Glucose",
+    "unit": "mg/dL",
+    "panel": "Made panel",
+    "key": "made:glucose"
+   },
+   "key_hash": "20b0fd6a50c2c5bfbecd30a1f61f1e2b"
+  }
+ ],
+ "settings": [
+  {
+   "id": 1,
+   "key": "dates.timeZone",
+   "profile_id": null,
+   "user_id": 2,
+   "value": "Pacific/Auckland",
+   "sealed": null,
+   "changed": 1794744000,
+   "changed_by": 2
+  }
+ ],
+ "share_links": [],
+ "sync_changes": [],
+ "sync_removed": [],
+ "sync_skipped": [],
+ "unit_choices": [],
+ "upload_files": [],
+ "uploads": [],
+ "users": [
+  {
+   "id": 1,
+   "username": "recorder",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  },
+  {
+   "id": 2,
+   "username": "helper",
+   "is_admin": 0,
+   "disabled": 0,
+   "created": 1794744000
+  }
+ ],
+ "visit_prep_items": [],
+ "visit_preps": [],
+ "cycle_owed": false,
+ "files": []
+}

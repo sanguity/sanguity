@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import pycompat_data
 
 TABLE = os.path.join(ROOT, "crates", "records", "tests", "data", "days.tsv")
-LINES = 17330
+LINES = 17255
 
 SPECIAL = [   # (function, arguments, what the server gives)
     ("real", ["2026-02-30"], [None, ["2026-02-30"]]),

@@ -1,15 +1,38 @@
-//! The doses logged: `listing` and `strengths` of `server/med_log.py`
+//! The doses logged, and held against a schedule: `server/med_log.py`
+
+mod log;
+mod matching;
+pub(in crate::meds) use matching::phone_doses_of;
 
 use pycompat::json::{Int, Value};
 use pycompat::number::{parse_float, round_to};
 use pycompat::text::{decimal, is_space, lower};
 
-use super::list::{plain, truthy};
+pub use log::{Logged, MedLog};
+pub(in crate::meds) use matching::Timetable;
+pub use matching::{
+    Counts, Entry, PhoneDose, PhoneMed, ScheduleCounts, counts, matched, phone_doses,
+    schedule_counts, scheduled, told,
+};
+
+use super::list::{Med, plain, truthy};
 use crate::Edition;
 use crate::error::{LogicError, Table};
 use crate::snapshot::ctx::Ctx;
-use crate::snapshot::records::Map;
+use crate::snapshot::records::{Map, Records};
 use crate::snapshot::rows::MedDoseRow;
+
+/// What the rules about a profile's medicines are told: its records as put together, and its phone's watch summary
+#[derive(Clone, Copy)]
+pub struct Medicines<'a> {
+    pub records: &'a Records,
+    /// The medications as listed in the records' "medications", typed
+    pub medications: &'a [Med],
+    /// The medication log
+    pub doses: &'a [Dose],
+    /// The merged watch summary; null where there is none
+    pub watch: &'a Value,
+}
 
 /// A dose the person logged, as the log lists it. What its body says is kept as it is.
 #[derive(Clone)]

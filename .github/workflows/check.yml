@@ -1025,6 +1025,10 @@ jobs:
         working-directory: crates
         run: cargo clippy --locked -p records --lib -- -D warnings
 
+      - name: No clippy warning in the actions library as a phone has it
+        working-directory: crates
+        run: cargo clippy --locked -p actions --lib -- -D warnings
+
       # the process that reads an upload refuses to start with more than its first three files open, and GitHub's machines
       # leave some open in every program they start: Python's subprocess passes none of them on
       - name: Tests

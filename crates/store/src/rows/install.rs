@@ -513,6 +513,141 @@ pub mod settings {
     }
 }
 
+/// The numbers of uploads whose files are written before their rows
+pub mod upload_numbers {
+    use crate::error::StoreError;
+    use crate::tx::Write;
+
+    /// A number for an upload to be made later, with `uploads::New { id: Some(..) }`: no upload has had it and none
+    /// other is given it, once this write is saved
+    pub fn number_ahead(into: &Write<'_>) -> Result<i64, StoreError> {
+        let db = into.db()?;
+        // the table's own count, read as SQLite reads it, and no lower than a row there
+        let last: i64 = db.query_row(
+            "SELECT MAX(
+                 IFNULL((SELECT MAX(CAST(seq AS INTEGER)) FROM sqlite_sequence WHERE name = 'uploads'), 0),
+                 IFNULL((SELECT MAX(id) FROM uploads), 0))",
+            [],
+            |row| row.get(0),
+        )?;
+        let next = last.checked_add(1).ok_or(StoreError::Full)?;
+        let counted = db.execute(
+            "UPDATE sqlite_sequence SET seq = ?1 WHERE name = 'uploads'",
+            [next],
+        )?;
+        if counted == 0 {
+            db.execute(
+                "INSERT INTO sqlite_sequence(name, seq) VALUES('uploads', ?1)",
+                [next],
+            )?;
+        }
+        Ok(next)
+    }
+}
+
+/// The import jobs of all profiles, as whoever runs them takes them
+pub mod job_queue {
+    use rusqlite::types::FromSql;
+    use rusqlite::{Row, params, params_from_iter};
+
+    use crate::error::StoreError;
+    use crate::rows::ProfileId;
+    use crate::tx::{Read, Write};
+
+    /// A job found, by what says how it stands
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Found {
+        pub profile: ProfileId,
+        pub id: i64,
+        pub upload: i64,
+        pub state: String,
+        pub stage: Option<String>,
+    }
+
+    /// A job one of whose columns can't be read
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct Unsound {
+        pub id: i64,
+        pub error: StoreError,
+    }
+
+    /// What asking for a job came to
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum Take {
+        /// It was queued and is the caller's to run
+        Taken {
+            profile: ProfileId,
+            /// It was confirmed and is to be saved; else it is to be read
+            saving: bool,
+        },
+        /// It is there, in this state, and is left as it is
+        Other(String),
+        /// There is no such job
+        Gone,
+    }
+
+    fn column<T: FromSql>(row: &Row<'_>, at: usize, column: &'static str) -> Result<T, StoreError> {
+        let table = "jobs";
+        row.get(at).map_err(|_| StoreError::Body { table, column })
+    }
+
+    fn found(row: &Row<'_>, id: i64) -> Result<Found, StoreError> {
+        Ok(Found {
+            id,
+            profile: ProfileId(column(row, 1, "profile_id")?),
+            upload: column(row, 2, "upload_id")?,
+            state: column(row, 3, "state")?,
+            stage: column(row, 4, "stage")?,
+        })
+    }
+
+    /// The jobs in one of `states`, oldest first, each that can't be read said by itself (`jobs.recover`). Read from the
+    /// table itself: an index could lack one
+    pub fn in_state(
+        of: &Read<'_>,
+        states: &[&str],
+    ) -> Result<Vec<Result<Found, Unsound>>, StoreError> {
+        let marks = vec!["?"; states.len()].join(", ");
+        let sql = format!(
+            "SELECT id, profile_id, upload_id, state, stage FROM jobs NOT INDEXED
+                 WHERE state IN ({marks}) ORDER BY id"
+        );
+        let mut statement = of.db.prepare(&sql)?;
+        let jobs = statement.query_map(params_from_iter(states), |row| {
+            let id = row.get(0)?;
+            Ok(found(row, id).map_err(|error| Unsound { id, error }))
+        })?;
+        Ok(jobs.collect::<Result<_, _>>()?)
+    }
+
+    /// Takes job `id` where it is queued (`jobs.run`): it is `running`, at the stage `saving` where it was to be saved
+    /// and `detecting` otherwise, started at `now` unless it was before. Whether another may run beside it is the
+    /// caller's
+    pub fn take(into: &Write<'_>, id: i64, now: i64) -> Result<Take, StoreError> {
+        let db = into.db()?;
+        let mut statement =
+            db.prepare("SELECT state, profile_id, stage FROM jobs NOT INDEXED WHERE id = ?1")?;
+        let mut rows = statement.query([id])?;
+        let Some(row) = rows.next()? else {
+            return Ok(Take::Gone);
+        };
+        let state: String = column(row, 0, "state")?;
+        if state != "queued" {
+            return Ok(Take::Other(state));
+        }
+        let profile = ProfileId(column(row, 1, "profile_id")?);
+        let stage: Option<String> = column(row, 2, "stage")?;
+        let saving = stage.as_deref() == Some("saving");
+        let stage = if saving { "saving" } else { "detecting" };
+        db.execute(
+            "UPDATE jobs NOT INDEXED SET state = 'running', stage = ?1, started = IFNULL(started, ?2)
+                 WHERE id = ?3 AND state = 'queued'",
+            params![stage, now, id],
+        )?;
+        Ok(Take::Taken { profile, saving })
+    }
+}
+
 /// One person's own row of `notify_optins`, by its whole key
 pub mod own_optins {
     use rusqlite::{OptionalExtension, params};

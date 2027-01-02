@@ -1,0 +1,538 @@
+//! What is left of a medication, against what 0.4.2 counts of the same (`python3 tools/pycompat_data.py records_fills`)
+//! and against the recorded counts
+
+#[path = "common/assembly.rs"]
+mod assembly;
+mod common;
+#[path = "common/schedules.rs"]
+mod schedules;
+
+use assembly::{held, put_together, rev};
+use common::recorded::{Case, World, cases, files, same};
+use pycompat::date::{Date, DateTime};
+use pycompat::json::{Int, Value};
+use pycompat::zone::Zone;
+use records::Edition;
+use records::assemble::Mode;
+use records::error::Table;
+use records::meds::doses::{Entry, PhoneDose, PhoneMed, phone_doses, schedule_counts, scheduled};
+use records::meds::list::{Fill, Med, gaps};
+use records::meds::schedule::{Course, Line, lines as lines_of, listing};
+use records::meds::supply::{
+    Merged, Profile, Supply, estimate, lead_of, merge, norm_unit, parse_qty, phoned, remind_day,
+    remind_due,
+};
+use records::snapshot::ctx::{Attached, FileRef, Settings};
+use records::snapshot::records::Map;
+use records::snapshot::rows::{MedReminderRow, Rows};
+use schedules::{
+    alike, at, dated, field, items, maybe, medications, object, string, table, text, typed, zone,
+};
+
+// a test program uses the helpers it needs; naming the others keeps them from being reported as unused
+const _: fn() = || {
+    let _ = (
+        assembly::person,
+        assembly::import,
+        assembly::event,
+        schedules::count,
+    );
+};
+
+const FILLS: &str = include_str!("data/records_fills.tsv");
+const AMOUNTS: &str = include_str!("data/records_amounts.tsv");
+
+#[test]
+fn quantities_match_python() {
+    let rows = table(AMOUNTS, "qty");
+    assert!(rows.len() > 30);
+    for (line, args, theirs) in rows {
+        let written = text(at(&args, 0));
+        let got = parse_qty(written).map_or(Value::Null, |(n, unit)| {
+            Value::Array(vec![Value::Float(n), string(&unit)])
+        });
+        assert!(alike(&got, at(&theirs, 0)), "line {line}: quantity");
+        assert_eq!(
+            norm_unit(written),
+            text(at(&theirs, 1)),
+            "line {line}: unit"
+        );
+    }
+}
+
+/// A fill as the table writes one
+fn fill(v: &Value) -> Fill {
+    let said = |key: &str| match field(v, key) {
+        Value::Str(s) => Some(s.clone()),
+        _ => None,
+    };
+    let supply = field(v, "supply");
+    Fill {
+        t: text(field(v, "t")).to_owned(),
+        id: match field(v, "id") {
+            Value::Int(Int::Small(n)) => *n,
+            _ => 0,
+        },
+        title: text(field(v, "title")).to_owned(),
+        pharmacy: said("pharmacy"),
+        supply: (*supply != Value::Null).then(|| supply.clone()),
+        quantity: said("quantity"),
+        void: said("void").map(|_| "denied"),
+    }
+}
+
+fn written(merged: &[Merged]) -> Value {
+    Value::Array(merged.iter().map(|m| object(m.write())).collect())
+}
+
+#[test]
+fn fills_are_merged_as_python_merges_them() -> Result<(), String> {
+    let rows = table(FILLS, "merge");
+    assert!(rows.len() >= 200);
+    for (line, args, theirs) in rows {
+        let today = Date::parse(text(at(&args, 0))).ok_or("no day")?;
+        let fills: Vec<Fill> = items(at(&args, 1)).iter().map(fill).collect();
+        assert!(
+            alike(&written(&merge(&fills, today)), &theirs),
+            "line {line}"
+        );
+    }
+    Ok(())
+}
+
+/// One estimate of the table's arguments: the counts, and the medications they're of
+fn estimated(args: &Value) -> Result<(Vec<Supply>, Date), String> {
+    let world = dated(text(at(args, 0)), *at(args, 1) == Value::Bool(true))?;
+    let there = zone(text(at(args, 2)))?;
+    let meds = medications(at(args, 3), at(args, 4), at(args, 5), &world)?;
+    let lines = lines_of(items(at(args, 6)));
+    let doses = typed(at(args, 7), &world)?;
+    let phone = phone_doses(at(args, 8), None);
+    let lead = match at(args, 10) {
+        Value::Int(Int::Small(n)) => *n,
+        _ => return Err("no lead".to_owned()),
+    };
+    let of = Profile {
+        medications: &meds,
+        lines: &lines,
+        doses: &doses,
+        phone: &phone,
+        own: items(at(args, 9)),
+    };
+    Ok((estimate(&of, world.today, lead, &there), world.today))
+}
+
+fn compared(name: &str, least: usize) -> Result<(), String> {
+    let rows = table(FILLS, name);
+    assert!(rows.len() >= least, "{name}: {}", rows.len());
+    for (line, args, theirs) in rows {
+        let (got, today) = estimated(&args)?;
+        assert_eq!(got.len(), items(at(&theirs, 0)).len(), "line {line}");
+        for ((e, theirs_), day) in got
+            .iter()
+            .zip(items(at(&theirs, 0)))
+            .zip(items(at(&theirs, 1)))
+        {
+            let counted = object(e.write());
+            let Value::Object(counted_) = &counted else {
+                return Err("no count".to_owned());
+            };
+            for (key, value) in counted_ {
+                let key = key.as_str();
+                assert!(alike(value, field(theirs_, key)), "line {line}: {key}");
+            }
+            assert!(alike(&counted, theirs_), "line {line}: its keys");
+            let reminds = remind_day(e, today).map(|d| d.isoformat());
+            assert!(
+                alike(&maybe(reminds.as_deref()), day),
+                "line {line}: the day"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn counts_match_python() -> Result<(), String> {
+    compared("estimate", 200)
+}
+
+#[test]
+fn counts_of_written_medications_match_python() -> Result<(), String> {
+    compared("counted", 35)
+}
+
+/// The counts of the written medications, in the table's order
+fn written_counts() -> Result<Vec<Supply>, String> {
+    let rows = table(FILLS, "counted");
+    let one = |(_, args, _): &(usize, Value, Value)| Ok(estimated(args)?.0.into_iter().next());
+    let all: Result<Vec<_>, String> = rows.iter().map(one).collect();
+    Ok(all?.into_iter().flatten().collect())
+}
+
+#[test]
+fn supply_by_value() -> Result<(), String> {
+    let counts = written_counts()?;
+    let end = |i: usize| counts.get(i).and_then(|e| e.end.as_deref());
+    let merged = |i: usize| {
+        counts
+            .get(i)
+            .and_then(|e| e.fill.as_ref())
+            .map(|f| f.ids.len())
+    };
+    // 30 days filled 2026-11-16
+    assert_eq!(end(0), Some("2026-12-16"));
+    // 30 on 10-20 and 30 on 11-15: 4 days over carried
+    assert_eq!(end(1), Some("2026-12-19"));
+    assert_eq!(counts.get(1).and_then(|e| e.carried), Some(4));
+    // 3 days apart one fill, 4 days apart two
+    assert_eq!((merged(2), merged(3)), (Some(2), Some(1)));
+    // 7.9 days is 7, 9999 is 400, 0 is none
+    assert_eq!(end(4), Some("2026-11-08"));
+    assert_eq!(end(5), Some("2027-12-06"));
+    assert_eq!(counts.get(6).map(|e| e.basis), Some("none"));
+    // a fill dated 0001-01-01 is passed over
+    assert_eq!(end(7), Some("2026-12-01"));
+    Ok(())
+}
+
+/// Two medications, each filled with 60 on 2026-11-01
+fn two_filled() -> Result<Vec<Med>, String> {
+    let events = assembly::json(
+        r#"[{"id":1,"k":"med","t":"2025-01-01","title":"Examplol 5 mg"},{"id":2,"k":"rx","t":"2026-11-01","title":"Examplol 5 mg"},
+            {"id":3,"k":"med","t":"2025-01-01","title":"Sampledol 5 mg"},{"id":4,"k":"rx","t":"2026-11-01","title":"Sampledol 5 mg"}]"#,
+    );
+    let details = assembly::json(r#"{"2":{"quantity":"60 TAB"},"4":{"quantity":"60 TAB"}}"#);
+    let world = dated("2026-11-15", false)?;
+    medications(&events, &details, &Value::Array(Vec::new()), &world)
+}
+
+/// A stored line of a medication at one time, with some of it written otherwise
+fn stored(id: i64, med: &str, time: &str, changed: &str) -> Result<MedReminderRow, String> {
+    let mut body = assembly::json(&format!(
+        r#"{{"med":"{med}","name":"{med}","times":["{time}"],"amounts":[{{"amount":1,"unit":"tablet"}}],"days":["mo","tu","we","th","fr","sa","su"],"from":"2026-01-01","until":null}}"#
+    ));
+    if let (Value::Object(body), Value::Object(changed)) = (&mut body, assembly::json(changed)) {
+        for (key, value) in &changed {
+            body.insert(key.as_str().to_owned(), value.clone());
+        }
+    }
+    Ok(MedReminderRow {
+        id,
+        profile_id: 1,
+        body,
+        remind: 1,
+        paused: 0,
+        created_by: Some(1),
+        created_name: "Sam".into(),
+        created: 100,
+        changed_by: None,
+        changed_name: None,
+        changed: None,
+    })
+}
+
+/// The end and basis of each count, with the second line of the first medication changed and the person's own numbers
+fn ends_of(changed: &str, own: &str) -> Result<Vec<(Option<String>, &'static str)>, String> {
+    let rows = [
+        stored(1, "examplol", "08:00", "{}")?,
+        stored(2, "examplol", "20:00", changed)?,
+        stored(3, "sampledol", "08:00", "{}")?,
+    ];
+    let listed = listing(
+        &rows,
+        &|id| rev(Table("med_reminders"), id),
+        Edition::Server,
+    )
+    .map_err(|e| e.to_string())?;
+    let meds = two_filled()?;
+    let lines = lines_of(&listed);
+    let own = assembly::json(own);
+    let profile = Profile {
+        medications: &meds,
+        lines: &lines,
+        doses: &[],
+        phone: &[],
+        own: items(&own),
+    };
+    let today = Date::parse("2026-11-15").ok_or("no day")?;
+    let mut counts = estimate(&profile, today, 7, &zone("UTC")?);
+    counts.sort_by(|a, b| a.key.cmp(&b.key));
+    Ok(counts.into_iter().map(|e| (e.end, e.basis)).collect())
+}
+
+#[test]
+fn a_line_that_cannot_be_read_whole_gives_no_count_of_units() -> Result<(), String> {
+    let units = |end: &str| (Some(end.to_owned()), "units");
+    let other = units("2026-12-31");
+    assert_eq!(ends_of("{}", "[]")?, [units("2026-12-01"), other.clone()]);
+    for changed in [
+        r#"{"times":"20:00"}"#,
+        r#"{"times":[2000]}"#,
+        r#"{"times":["08:00",null],"amounts":null}"#,
+        r#"{"times":[]}"#,
+        r#"{"times":0}"#,
+        r#"{"from":5}"#,
+        r#"{"from":null}"#,
+        r#"{"from":"soon"}"#,
+        r#"{"until":5}"#,
+        r#"{"until":"soon"}"#,
+        r#"{"days":5}"#,
+        r#"{"days":"mo"}"#,
+        r#"{"days":["Mo"]}"#,
+        r#"{"answered":"2026-01-01"}"#,
+        r#"{"answered":{"latest":5,"taken":[]}}"#,
+        r#"{"answered":{"latest":"2026-01-01","taken":5}}"#,
+        r#"{"answered":{"latest":"2026-01-01","taken":[{"strength":5}]}}"#,
+        r#"{"answered":{"latest":"2026-01-01","taken":[{"strength":"5mg","end":5}]}}"#,
+        r#"{"resumed":"2026-10-01"}"#,
+        r#"{"resumed":[["2026-10-01",5]]}"#,
+        r#"{"amounts":[{"amount":"1","unit":"tablet"}]}"#,
+        r#"{"amounts":[{"amount":1,"unit":5}]}"#,
+        r#"{"dose":{"amount":"1","unit":"tablet"}}"#,
+        r#"{"dose":5}"#,
+        r#"{"asneeded":"no"}"#,
+    ] {
+        assert_eq!(
+            ends_of(changed, "[]")?,
+            [(None, "none"), other.clone()],
+            "{changed}"
+        );
+    }
+    // nothing kept and nothing set is read whole, as is what is kept of records that date nothing
+    for whole in [
+        r#"{"until":"","answered":null,"resumed":[["2026-01-01","2026-01-02"]],"dose":null}"#,
+        r#"{"answered":{"latest":"","taken":[]}}"#,
+    ] {
+        assert_eq!(
+            ends_of(whole, "[]")?,
+            [units("2026-12-01"), other.clone()],
+            "{whole}"
+        );
+    }
+    // as is a count that is no row
+    for counts in [r#"5"#, r#""30""#, r#"[5]"#, r#"{"day":"2026-11-14"}"#] {
+        let own = format!(r#"[{{"med":"examplol","counts":{counts}}}]"#);
+        assert_eq!(
+            ends_of("{}", &own)?,
+            [(None, "none"), other.clone()],
+            "{counts}"
+        );
+    }
+    for counts in ["null", "[]", "[null]", "[{}]"] {
+        let own = format!(r#"[{{"med":"examplol","counts":{counts}}}]"#);
+        assert_eq!(
+            ends_of("{}", &own)?,
+            [units("2026-12-01"), other.clone()],
+            "{counts}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_lead_of_any_size_is_the_persons_own() -> Result<(), String> {
+    let meds = two_filled()?;
+    let own = assembly::json(
+        r#"[{"med":"examplol","remind":true,"lead":1000000000000000000000000,"usual_days":30}]"#,
+    );
+    let profile = Profile {
+        medications: &meds,
+        lines: &[],
+        doses: &[],
+        phone: &[],
+        own: items(&own),
+    };
+    let today = Date::parse("2026-11-15").ok_or("no day")?;
+    let counts = estimate(&profile, today, 7, &zone("UTC")?);
+    let e = counts.iter().find(|e| e.key == "examplol").ok_or("none")?;
+    assert_eq!(
+        e.lead,
+        Value::Int(Int::Big("1000000000000000000000000".into()))
+    );
+    assert!(e.low);
+    assert_eq!(remind_day(e, today), Some(today));
+    Ok(())
+}
+
+/// The summary of the profile's watch files: the watch file's over the import kept beside it
+fn watch(case: &Case, rows: &Rows) -> Result<Value, String> {
+    let folder = files(case)?;
+    let current = rows.profiles.first().and_then(|p| p.watch_file.clone());
+    let mut out = Map::new();
+    let files = [
+        Some(FileRef::WatchSide),
+        current.map(|path| FileRef::WatchFile { path }),
+    ];
+    for file in files.into_iter().flatten() {
+        let Ok(mut opened) = folder.open(&file) else {
+            continue;
+        };
+        let mut text = String::new();
+        opened
+            .read_to_string(&mut text)
+            .map_err(|e| e.to_string())?;
+        if let Value::Object(held) = assembly::json(&text) {
+            for (key, value) in held {
+                out.insert(key.as_str().to_owned(), value);
+            }
+        }
+    }
+    Ok(object(out))
+}
+
+/// The recorder's days before the case's own
+const DAYS: i64 = 18;
+
+/// What the case's "scheduled", "counts", "supply" and "remind_due" sections are made of here
+fn made(
+    case: &Case,
+    rows: &mut Rows,
+    world: &World,
+    listed: &Value,
+) -> Result<Vec<(&'static str, Value)>, String> {
+    let watch = watch(case, rows)?;
+    let profile = rows.profiles.first().map(|p| p.id);
+    let of_profile = Settings::resolve(rows, profile, None, world.edition);
+    let mine = Settings::resolve(rows, None, Some(1), world.edition);
+    let user_zone = Zone::named(mine.text("dates.timeZone")).unwrap_or_else(|| world.zone.clone());
+    let wall = user_zone.local(&world.now).ok_or("no time")?;
+    let Some(assembled) =
+        put_together(rows, &world.ctx(), Mode::Shown).map_err(|e| e.to_string())?
+    else {
+        return Ok(Vec::new());
+    };
+    let lines = lines_of(items(field(listed, "listing")));
+    let meds = assembled.medications();
+    let said = match field(listed, "listing") {
+        Value::Array(listing) => listing,
+        _ => return Err("no listing".to_owned()),
+    };
+    // the phone's doses, on the watch's own clock where it says one: for what Today counts
+    let theirs = Zone::named(text(field(&watch, "tz")));
+    let phone: Vec<PhoneDose> = phone_doses(&watch, theirs.as_ref());
+    let mut named = PhoneMed::new(meds, world.today);
+    let logged: Vec<(String, Entry)> = phone
+        .iter()
+        .map(|d| {
+            (
+                named.key(&d.name, Some(pycompat::text::first(&d.t, 10))),
+                d.into(),
+            )
+        })
+        .collect();
+    let days: Vec<Date> = (0..=DAYS)
+        .rev()
+        .filter_map(|n| Date::from_ordinal(world.today.ordinal() - n))
+        .collect();
+    let (mut sched, mut counted) = (Map::new(), Map::new());
+    for line in said {
+        let key = text(field(line, "med"));
+        let Some(med) = meds.iter().rev().find(|m| m.key == key) else {
+            sched.insert(key.to_owned(), Value::Null);
+            counted.insert(key.to_owned(), Value::Null);
+            continue;
+        };
+        let (each, n) = of_day(med, &lines, assembled.doses(), &logged, &days, &wall);
+        sched.insert(key.to_owned(), each);
+        counted.insert(key.to_owned(), n);
+    }
+    let phone = phoned(&watch, world.edition, &world.zone);
+    let records = assembled.records();
+    let profile = Profile {
+        medications: meds,
+        lines: &lines,
+        doses: assembled.doses(),
+        phone: &phone,
+        own: items(records.rest.get("supply").unwrap_or(&Value::Null)),
+    };
+    let lead = lead_of(&of_profile);
+    let supply = estimate(&profile, world.today, lead, &world.zone);
+    let supply = Value::Array(supply.iter().map(|e| object(e.write())).collect());
+    let due = remind_due(&profile, world.today, lead, &world.zone);
+    Ok(vec![
+        ("scheduled", object(sched)),
+        ("counts", object(counted)),
+        ("supply", supply),
+        ("remind_due", Value::Array(due)),
+    ])
+}
+
+fn of_day(
+    med: &Med,
+    lines: &[Line],
+    typed: &[records::meds::doses::Dose],
+    phone: &[(String, Entry)],
+    days: &[Date],
+    wall: &DateTime,
+) -> (Value, Value) {
+    let its: Vec<&Line> = lines
+        .iter()
+        .filter(|l| l.med.as_deref() == Some(med.key.as_str()))
+        .collect();
+    let gaps = gaps(med);
+    let course = Course::of(med, &gaps);
+    let mut each = Map::new();
+    for &day in days {
+        let given = scheduled(&its, day, &course).into_iter();
+        let given = given.map(|(t, a)| Value::Array(vec![string(t), a.clone()]));
+        each.insert(day.isoformat(), Value::Array(given.collect()));
+    }
+    let mut logged: Vec<Entry> = typed
+        .iter()
+        .filter(|d| text(&d.med) == med.key)
+        .map(Entry::from)
+        .collect();
+    let theirs = phone.iter().filter(|(key, _)| *key == med.key);
+    logged.extend(theirs.map(|(_, d)| d.clone()));
+    let running: Vec<&Line> = its.iter().copied().filter(|l| !l.paused).collect();
+    let n = schedule_counts(&running, &logged, days, wall, &course);
+    (object(each), object(n.write()))
+}
+
+#[test]
+fn supply_as_recorded() -> Result<(), String> {
+    let (mut compared, mut counted) = (0, 0);
+    for case in cases("reminders").map_err(|e| e.to_string())? {
+        let Some((mut rows, world)) = held(&case)? else {
+            continue;
+        };
+        let mut theirs = case.value("reminders")?;
+        let made = made(&case, &mut rows, &world, &theirs.clone())
+            .map_err(|e| format!("{}: {e}", case.id))?;
+        if let Value::Object(theirs) = &mut theirs {
+            counted += items(theirs.get("supply").unwrap_or(&Value::Null)).len();
+            for (key, value) in made {
+                theirs.insert(key, value);
+            }
+        }
+        same("reminders", &case, &theirs)?;
+        compared += 1;
+    }
+    assert!(compared > 10 && counted > 30, "{compared} {counted}");
+    Ok(())
+}
+
+#[test]
+fn a_phones_doses_are_read_on_the_clock_a_count_goes_by() -> Result<(), String> {
+    let watch = assembly::json(
+        r#"{"tz":"America/New_York","med_doses":[["2026-11-01T06:30:00Z","Examplol","taken"]]}"#,
+    );
+    let none = assembly::json(r#"{"med_doses":[["2026-11-01T06:30:00Z","Examplol","taken"]]}"#);
+    let unknown = assembly::json(
+        r#"{"tz":"Nowhere/Made_Up","med_doses":[["2026-11-01T06:30:00Z","Examplol","taken"]]}"#,
+    );
+    let reader = zone("Asia/Kolkata")?;
+    let read = |watch: &Value, edition| {
+        let doses = phoned(watch, edition, &reader);
+        doses.into_iter().map(|d| d.t).collect::<Vec<_>>()
+    };
+    // a server reads them on the watch's clock, UTC where it says none, and none on a clock it doesn't know
+    assert_eq!(read(&watch, Edition::Server), ["2026-11-01T01:30"]);
+    assert_eq!(read(&none, Edition::Server), ["2026-11-01T06:30"]);
+    assert!(read(&unknown, Edition::Server).is_empty());
+    // a phone on the person's own
+    assert_eq!(read(&watch, Edition::Phone), ["2026-11-01T12:00"]);
+    assert_eq!(read(&unknown, Edition::Phone), ["2026-11-01T12:00"]);
+    Ok(())
+}

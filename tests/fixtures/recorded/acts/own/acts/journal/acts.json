@@ -1,0 +1,4435 @@
+[
+ {
+  "by": null,
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "A note",
+   "note": "Made-up words"
+  },
+  "status": 401,
+  "answer": {
+   "detail": "Not signed in.",
+   "code": "not_signed_in"
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": []
+ },
+ {
+  "by": "viewer",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "A note",
+   "note": "Made-up words"
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "A note",
+   "note": "Made-up words"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "A note",
+   "note": "Made-up words"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "A note",
+   "note": "Made-up words"
+  },
+  "status": 201,
+  "answer": {
+   "id": 1,
+   "journal": [
+    {
+     "id": 1,
+     "kind": "note",
+     "t": "2026-11-10T09:00",
+     "title": "A note",
+     "severity": null,
+     "note": "Made-up words",
+     "med": null,
+     "by": "editor",
+     "at": 1794744300,
+     "changed": null,
+     "changed_by": null,
+     "rev": "be4a08ca8824f15e2582"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "2.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 1,
+      "at": 1794744300,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "note"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "kind": "note",
+       "t": "2026-11-10T09:00",
+       "title": "A note",
+       "note": "Made-up words"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744300,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "meta": {
+    "new": [
+     {
+      "k": "activity_pruned",
+      "sealed": false,
+      "v": "1794744300"
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 2,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 1,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "journal",
+      "seq": 1
+     }
+    ],
+    "gone": [
+     {
+      "name": "journal",
+      "seq": 0
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Made-up ache",
+   "severity": 3,
+   "where": [
+    "neck",
+    "head"
+   ],
+   "group": "Made day",
+   "med": "Examplol"
+  },
+  "status": 201,
+  "answer": {
+   "id": 2,
+   "journal": [
+    {
+     "id": 2,
+     "kind": "symptom",
+     "t": "2026-11-11",
+     "title": "Made-up ache",
+     "severity": 3,
+     "note": "",
+     "med": "Examplol",
+     "by": "recorder",
+     "at": 1794744360,
+     "changed": null,
+     "changed_by": null,
+     "where": [
+      "head",
+      "neck"
+     ],
+     "group": "Made day",
+     "rev": "265469fa1604f8d80e94"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "3.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 2,
+      "at": 1794744360,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-11",
+       "title": "Made-up ache",
+       "severity": 3,
+       "note": "",
+       "med": "Examplol",
+       "where": [
+        "head",
+        "neck"
+       ],
+       "group": "Made day"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744360,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 3,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 2,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "journal",
+      "seq": 2
+     }
+    ],
+    "gone": [
+     {
+      "name": "journal",
+      "seq": 1
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "side_effect",
+   "t": "2026-11-11T21:30",
+   "title": "Made-up nausea"
+  },
+  "status": 201,
+  "answer": {
+   "id": 3,
+   "journal": [
+    {
+     "id": 3,
+     "kind": "side_effect",
+     "t": "2026-11-11T21:30",
+     "title": "Made-up nausea",
+     "severity": null,
+     "note": "",
+     "med": null,
+     "by": "editor",
+     "at": 1794744420,
+     "changed": null,
+     "changed_by": null,
+     "rev": "02b3b33a5a643f11ac9d"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "4.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 3,
+      "at": 1794744420,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "side_effect"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 3,
+      "profile_id": 1,
+      "body": {
+       "kind": "side_effect",
+       "t": "2026-11-11T21:30",
+       "title": "Made-up nausea",
+       "severity": null,
+       "note": "",
+       "med": null
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744420,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 4,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 3,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "journal",
+      "seq": 3
+     }
+    ],
+    "gone": [
+     {
+      "name": "journal",
+      "seq": 2
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "mood",
+   "t": "2026-11-12",
+   "mood": 4,
+   "energy": 6
+  },
+  "status": 201,
+  "answer": {
+   "id": 4,
+   "journal": [
+    {
+     "id": 4,
+     "kind": "mood",
+     "t": "2026-11-12",
+     "title": "",
+     "severity": null,
+     "note": "",
+     "med": null,
+     "by": "editor",
+     "at": 1794744480,
+     "changed": null,
+     "changed_by": null,
+     "mood": 4,
+     "energy": 6,
+     "rev": "c6524dd516179258b933"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "5.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 4,
+      "at": 1794744480,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "mood"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 4,
+      "profile_id": 1,
+      "body": {
+       "kind": "mood",
+       "t": "2026-11-12",
+       "mood": 4,
+       "energy": 6,
+       "note": ""
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744480,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 5,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 4,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "journal",
+      "seq": 4
+     }
+    ],
+    "gone": [
+     {
+      "name": "journal",
+      "seq": 3
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "mood",
+   "t": "2026-11-12",
+   "mood": 2,
+   "energy": 6
+  },
+  "status": 400,
+  "answer": {
+   "detail": "There's a mood entry for that day already: change that one instead."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "10/11/2026",
+   "title": "A note",
+   "note": "Made-up words"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give the date as YYYY-MM-DD, with a time as YYYY-MM-DDTHH:MM if you like."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-02-30",
+   "title": "A note",
+   "note": "Made-up words"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "That date doesn't exist."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2028-01-01",
+   "title": "A note",
+   "note": "Made-up words"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "That date is more than a year ahead: check the year."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "mood",
+   "t": "2026-11-13T09:00",
+   "mood": 4,
+   "energy": 6
+  },
+  "status": 400,
+  "answer": {
+   "detail": "A mood entry is for a whole day: give the date without a time."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "mood",
+   "t": "2026-11-13",
+   "mood": 11,
+   "energy": 6
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Mood is a whole number from 0 to 10."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "mood",
+   "t": "2026-11-13",
+   "mood": null,
+   "energy": null
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give a mood, an energy level, or both."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "mood",
+   "t": "2026-11-13",
+   "mood": 4,
+   "energy": 6,
+   "title": "x"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "A mood entry has a mood, an energy level and a note, nothing else."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "A note",
+   "note": "Made-up words",
+   "mood": 2
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Only a mood entry has a mood or energy level."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "A note",
+   "note": ""
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Write something in the note."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "A note",
+   "note": "Made-up words",
+   "severity": 1
+  },
+  "status": 400,
+  "answer": {
+   "detail": "A note has no severity or medication; make it a symptom or side effect instead."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "A note",
+   "note": "Made-up words",
+   "where": [
+    "head"
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Only a symptom or side effect says where on the body, or belongs to a group."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "A note",
+   "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The note is too long (at most 5000 characters)."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Say what the symptom was."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "x",
+   "severity": 11
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Severity is a whole number from 0 (none) to 10 (worst)."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "x",
+   "med": "Nothing listed"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Pick the medication from this profile's medication list."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "x",
+   "where": [
+    5
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Pick where on the body from the outline or the list."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "x",
+   "where": [
+    "head",
+    "neck",
+    "chest",
+    "upper-abdomen",
+    "lower-abdomen",
+    "groin",
+    "back-head",
+    "back-neck",
+    "upper-back",
+    "lower-back",
+    "r-hand",
+    "l-hand",
+    "r-foot"
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Pick at most 12 places on the body."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "POST",
+  "path": "/api/profiles/1/journal/group",
+  "body": {
+   "group": "Made day",
+   "t": "2026-11-13T08:00",
+   "note": "Made-up",
+   "items": [
+    {
+     "title": "Made-up ache",
+     "severity": 2
+    },
+    {
+     "title": "Made-up fog",
+     "where": [
+      "head"
+     ]
+    }
+   ]
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "POST",
+  "path": "/api/profiles/1/journal/group",
+  "body": {
+   "group": "Made day",
+   "t": "2026-11-13T08:00",
+   "note": "Made-up",
+   "items": [
+    {
+     "title": "Made-up ache",
+     "severity": 2
+    },
+    {
+     "title": "Made-up fog",
+     "where": [
+      "head"
+     ]
+    }
+   ]
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "POST",
+  "path": "/api/profiles/1/journal/group",
+  "body": {
+   "group": "Made day",
+   "t": "2026-11-13T08:00",
+   "note": "Made-up",
+   "items": [
+    {
+     "title": "Made-up ache",
+     "severity": 2
+    },
+    {
+     "title": "Made-up fog",
+     "where": [
+      "head"
+     ]
+    }
+   ]
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal/group",
+  "body": {
+   "group": "Made day",
+   "t": "2026-11-13T08:00",
+   "note": "Made-up",
+   "items": [
+    {
+     "title": "Made-up ache",
+     "severity": 2
+    },
+    {
+     "title": "Made-up fog",
+     "where": [
+      "head"
+     ]
+    }
+   ]
+  },
+  "status": 201,
+  "answer": {
+   "ids": [
+    5,
+    6
+   ],
+   "journal": [
+    {
+     "id": 5,
+     "kind": "symptom",
+     "t": "2026-11-13T08:00",
+     "title": "Made-up ache",
+     "severity": 2,
+     "note": "Made-up",
+     "med": null,
+     "by": "editor",
+     "at": 1794745800,
+     "changed": null,
+     "changed_by": null,
+     "group": "Made day",
+     "rev": "3d1f8e38d7253027c094"
+    },
+    {
+     "id": 6,
+     "kind": "symptom",
+     "t": "2026-11-13T08:00",
+     "title": "Made-up fog",
+     "severity": null,
+     "note": "Made-up",
+     "med": null,
+     "by": "editor",
+     "at": 1794745800,
+     "changed": null,
+     "changed_by": null,
+     "where": [
+      "head"
+     ],
+     "group": "Made day",
+     "rev": "d48bb35cd539f948b99f"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "7.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 5,
+      "at": 1794745800,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 6,
+      "at": 1794745800,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 5,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-13T08:00",
+       "title": "Made-up ache",
+       "severity": 2,
+       "note": "Made-up",
+       "med": null,
+       "group": "Made day"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794745800,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     },
+     {
+      "id": 6,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-13T08:00",
+       "title": "Made-up fog",
+       "severity": null,
+       "note": "Made-up",
+       "med": null,
+       "where": [
+        "head"
+       ],
+       "group": "Made day"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794745800,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 7,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 5,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "journal",
+      "seq": 6
+     }
+    ],
+    "gone": [
+     {
+      "name": "journal",
+      "seq": 4
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "POST",
+  "path": "/api/profiles/1/journal/group",
+  "body": {
+   "group": "Made day",
+   "t": "2026-11-14",
+   "note": "Made-up",
+   "items": [
+    {
+     "title": "Made-up ache",
+     "severity": 2
+    },
+    {
+     "title": "Made-up fog",
+     "where": [
+      "head"
+     ]
+    }
+   ]
+  },
+  "status": 201,
+  "answer": {
+   "ids": [
+    7,
+    8
+   ],
+   "journal": [
+    {
+     "id": 7,
+     "kind": "symptom",
+     "t": "2026-11-14",
+     "title": "Made-up ache",
+     "severity": 2,
+     "note": "Made-up",
+     "med": null,
+     "by": "recorder",
+     "at": 1794745860,
+     "changed": null,
+     "changed_by": null,
+     "group": "Made day",
+     "rev": "5dd68692cda33f9e7f70"
+    },
+    {
+     "id": 8,
+     "kind": "symptom",
+     "t": "2026-11-14",
+     "title": "Made-up fog",
+     "severity": null,
+     "note": "Made-up",
+     "med": null,
+     "by": "recorder",
+     "at": 1794745860,
+     "changed": null,
+     "changed_by": null,
+     "where": [
+      "head"
+     ],
+     "group": "Made day",
+     "rev": "fb5f938bb18322f3a7f4"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "9.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 7,
+      "at": 1794745860,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     },
+     {
+      "id": 8,
+      "at": 1794745860,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 7,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-14",
+       "title": "Made-up ache",
+       "severity": 2,
+       "note": "Made-up",
+       "med": null,
+       "group": "Made day"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794745860,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     },
+     {
+      "id": 8,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-14",
+       "title": "Made-up fog",
+       "severity": null,
+       "note": "Made-up",
+       "med": null,
+       "where": [
+        "head"
+       ],
+       "group": "Made day"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794745860,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 9,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 7,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "journal",
+      "seq": 8
+     }
+    ],
+    "gone": [
+     {
+      "name": "journal",
+      "seq": 6
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal/group",
+  "body": {
+   "group": "Made day",
+   "t": "2026-11-13T08:00",
+   "note": "Made-up",
+   "items": []
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give at least one symptom of the group a severity."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal/group",
+  "body": {
+   "group": "Made day",
+   "t": "2026-11-13T08:00",
+   "note": "Made-up",
+   "items": [
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    },
+    {
+     "title": "x"
+    }
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "A group can have at most 12 symptoms."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal/group",
+  "body": {
+   "group": "\u202e",
+   "t": "2026-11-13T08:00",
+   "note": "Made-up",
+   "items": [
+    {
+     "title": "Made-up ache",
+     "severity": 2
+    },
+    {
+     "title": "Made-up fog",
+     "where": [
+      "head"
+     ]
+    }
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Say which group this is."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal/group",
+  "body": {
+   "group": "Made day",
+   "t": "2026-11-13T08:00",
+   "note": "Made-up",
+   "items": [
+    "x"
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Each symptom of the group has a name."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal/group",
+  "body": {
+   "group": "Made day",
+   "t": "2026-11-13T08:00",
+   "note": "Made-up",
+   "items": [
+    {
+     "title": 5
+    }
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The title must be text."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/2",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Made-up ache, worse",
+   "severity": 7,
+   "was": "265469fa1604f8d80e94",
+   "med": "Examplol"
+  },
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/2",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Made-up ache, worse",
+   "severity": 7,
+   "was": "265469fa1604f8d80e94",
+   "med": "Examplol"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/2",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Made-up ache, worse",
+   "severity": 7,
+   "was": "265469fa1604f8d80e94",
+   "med": "Examplol"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/2",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Made-up ache, worse",
+   "severity": 7,
+   "was": "265469fa1604f8d80e94",
+   "med": "Examplol"
+  },
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "journal": [
+    {
+     "id": 2,
+     "kind": "symptom",
+     "t": "2026-11-11",
+     "title": "Made-up ache, worse",
+     "severity": 7,
+     "note": "",
+     "med": "Examplol",
+     "by": "recorder",
+     "at": 1794744360,
+     "changed": 1794746400,
+     "changed_by": "editor",
+     "rev": "3853e5fe33f557e19d6f"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "10.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 9,
+      "at": 1794746400,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "change",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-11",
+       "title": "Made-up ache, worse",
+       "severity": 7,
+       "note": "",
+       "med": "Examplol"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744360,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794746400
+     }
+    ],
+    "gone": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-11",
+       "title": "Made-up ache",
+       "severity": 3,
+       "note": "",
+       "med": "Examplol",
+       "where": [
+        "head",
+        "neck"
+       ],
+       "group": "Made day"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744360,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 10,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 9,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/2",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Made-up ache, worse",
+   "severity": 1,
+   "was": "265469fa1604f8d80e94",
+   "med": "Examplol"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This entry was changed since this page read it, in another tab or by someone else (a photo added, perhaps). Load it again to see it as it's saved now; what you typed here is kept."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "DELETE",
+  "path": "/api/profiles/1/journal/2?was=265469fa1604f8d80e94",
+  "body": null,
+  "status": 409,
+  "answer": {
+   "detail": "This entry was changed since this page read it, in another tab or by someone else, so it isn't deleted. Load it again to see it as it's saved now."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/2",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Made-up ache, worse",
+   "severity": 7,
+   "was": "3853e5fe33f557e19d6f",
+   "med": "Examplol"
+  },
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "journal": [
+    {
+     "id": 2,
+     "kind": "symptom",
+     "t": "2026-11-11",
+     "title": "Made-up ache, worse",
+     "severity": 7,
+     "note": "",
+     "med": "Examplol",
+     "by": "recorder",
+     "at": 1794744360,
+     "changed": 1794746580,
+     "changed_by": "recorder",
+     "rev": "61601eeaaa0ab72dc677"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "11.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 10,
+      "at": 1794746580,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "journal",
+      "detail": {
+       "action": "change",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-11",
+       "title": "Made-up ache, worse",
+       "severity": 7,
+       "note": "",
+       "med": "Examplol"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744360,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746580
+     }
+    ],
+    "gone": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-11",
+       "title": "Made-up ache, worse",
+       "severity": 7,
+       "note": "",
+       "med": "Examplol"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744360,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794746400
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 11,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 10,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/2",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Made-up ache, worse",
+   "severity": 7,
+   "was": "265469fa1604f8d80e94",
+   "med": "Examplol"
+  },
+  "status": 409,
+  "answer": {
+   "detail": "This entry was changed since this page read it, in another tab or by someone else (a photo added, perhaps). Load it again to see it as it's saved now; what you typed here is kept."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/2",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Sent with no version",
+   "severity": 7,
+   "was": null,
+   "med": "Examplol"
+  },
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "journal": [
+    {
+     "id": 2,
+     "kind": "symptom",
+     "t": "2026-11-11",
+     "title": "Sent with no version",
+     "severity": 7,
+     "note": "",
+     "med": "Examplol",
+     "by": "recorder",
+     "at": 1794744360,
+     "changed": 1794746700,
+     "changed_by": "editor",
+     "rev": "b478d15e44d55500d807"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "12.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 11,
+      "at": 1794746700,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "change",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-11",
+       "title": "Sent with no version",
+       "severity": 7,
+       "note": "",
+       "med": "Examplol"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744360,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794746700
+     }
+    ],
+    "gone": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-11",
+       "title": "Made-up ache, worse",
+       "severity": 7,
+       "note": "",
+       "med": "Examplol"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744360,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746580
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 12,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 11,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/999",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Made-up ache, worse",
+   "severity": 7,
+   "was": "265469fa1604f8d80e94",
+   "med": "Examplol"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such journal entry."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "mood",
+   "t": "2026-11-09",
+   "mood": 4,
+   "energy": 6
+  },
+  "status": 201,
+  "answer": {
+   "id": 9,
+   "journal": [
+    {
+     "id": 9,
+     "kind": "mood",
+     "t": "2026-11-09",
+     "title": "",
+     "severity": null,
+     "note": "",
+     "med": null,
+     "by": "editor",
+     "at": 1794746820,
+     "changed": null,
+     "changed_by": null,
+     "mood": 4,
+     "energy": 6,
+     "rev": "be03244f7ff748fd29f5"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "13.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 12,
+      "at": 1794746820,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "mood"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 9,
+      "profile_id": 1,
+      "body": {
+       "kind": "mood",
+       "t": "2026-11-09",
+       "mood": 4,
+       "energy": 6,
+       "note": ""
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794746820,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 13,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 12,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "journal",
+      "seq": 9
+     }
+    ],
+    "gone": [
+     {
+      "name": "journal",
+      "seq": 8
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/9",
+  "body": {
+   "kind": "mood",
+   "t": "2026-11-09",
+   "mood": 9,
+   "energy": 6,
+   "note": "Better",
+   "was": "be03244f7ff748fd29f5"
+  },
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "journal": [
+    {
+     "id": 9,
+     "kind": "mood",
+     "t": "2026-11-09",
+     "title": "",
+     "severity": null,
+     "note": "Better",
+     "med": null,
+     "by": "editor",
+     "at": 1794746820,
+     "changed": 1794746880,
+     "changed_by": "recorder",
+     "mood": 9,
+     "energy": 6,
+     "rev": "98c5f56d2e7745b3d612"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "14.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 13,
+      "at": 1794746880,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "journal",
+      "detail": {
+       "action": "change",
+       "kind": "mood"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 9,
+      "profile_id": 1,
+      "body": {
+       "kind": "mood",
+       "t": "2026-11-09",
+       "mood": 9,
+       "energy": 6,
+       "note": "Better"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794746820,
+      "changed_by": 1,
+      "changed_name": "recorder",
+      "changed": 1794746880
+     }
+    ],
+    "gone": [
+     {
+      "id": 9,
+      "profile_id": 1,
+      "body": {
+       "kind": "mood",
+       "t": "2026-11-09",
+       "mood": 4,
+       "energy": 6,
+       "note": ""
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794746820,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 14,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 13,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-09",
+   "title": "Made-up itch"
+  },
+  "status": 201,
+  "answer": {
+   "id": 10,
+   "journal": [
+    {
+     "id": 10,
+     "kind": "symptom",
+     "t": "2026-11-09",
+     "title": "Made-up itch",
+     "severity": null,
+     "note": "",
+     "med": null,
+     "by": "editor",
+     "at": 1794746940,
+     "changed": null,
+     "changed_by": null,
+     "rev": "2e4506cdd88762aada51"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "15.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 14,
+      "at": 1794746940,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 10,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-09",
+       "title": "Made-up itch",
+       "severity": null,
+       "note": "",
+       "med": null
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794746940,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 15,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 14,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "journal",
+      "seq": 10
+     }
+    ],
+    "gone": [
+     {
+      "name": "journal",
+      "seq": 9
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/10",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-09",
+   "title": "Made-up itch",
+   "where": [
+    "chest",
+    "head"
+   ],
+   "group": "Made day",
+   "was": "2e4506cdd88762aada51"
+  },
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "journal": [
+    {
+     "id": 10,
+     "kind": "symptom",
+     "t": "2026-11-09",
+     "title": "Made-up itch",
+     "severity": null,
+     "note": "",
+     "med": null,
+     "by": "editor",
+     "at": 1794746940,
+     "changed": 1794747000,
+     "changed_by": "editor",
+     "where": [
+      "head",
+      "chest"
+     ],
+     "group": "Made day",
+     "rev": "9ba0d7f58a76e95e2345"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "16.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 15,
+      "at": 1794747000,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "change",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 10,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-09",
+       "title": "Made-up itch",
+       "severity": null,
+       "note": "",
+       "med": null,
+       "where": [
+        "head",
+        "chest"
+       ],
+       "group": "Made day"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794746940,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794747000
+     }
+    ],
+    "gone": [
+     {
+      "id": 10,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-09",
+       "title": "Made-up itch",
+       "severity": null,
+       "note": "",
+       "med": null
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794746940,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 16,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 15,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "Sent twice",
+   "note": "Made-up words"
+  },
+  "status": 201,
+  "answer": {
+   "id": 11,
+   "journal": [
+    {
+     "id": 11,
+     "kind": "note",
+     "t": "2026-11-10T09:00",
+     "title": "Sent twice",
+     "severity": null,
+     "note": "Made-up words",
+     "med": null,
+     "by": "editor",
+     "at": 1794747060,
+     "changed": null,
+     "changed_by": null,
+     "rev": "ea2e136ee83512cb1161"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "17.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "headers": {
+   "x-sanguity-once": "made-once-1"
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 16,
+      "at": 1794747060,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "add",
+       "kind": "note"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "new": [
+     {
+      "id": 11,
+      "profile_id": 1,
+      "body": {
+       "kind": "note",
+       "t": "2026-11-10T09:00",
+       "title": "Sent twice",
+       "note": "Made-up words"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794747060,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 17,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 16,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   },
+   "sqlite_sequence": {
+    "new": [
+     {
+      "name": "journal",
+      "seq": 11
+     }
+    ],
+    "gone": [
+     {
+      "name": "journal",
+      "seq": 10
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "POST",
+  "path": "/api/profiles/1/journal",
+  "body": {
+   "kind": "note",
+   "t": "2026-11-10T09:00",
+   "title": "Sent twice",
+   "note": "Made-up words"
+  },
+  "status": 201,
+  "answer": {
+   "id": 11,
+   "journal": [
+    {
+     "id": 11,
+     "kind": "note",
+     "t": "2026-11-10T09:00",
+     "title": "Sent twice",
+     "severity": null,
+     "note": "Made-up words",
+     "med": null,
+     "by": "editor",
+     "at": 1794747060,
+     "changed": null,
+     "changed_by": null,
+     "rev": "ea2e136ee83512cb1161"
+    }
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "17.1794744000",
+   "x-sanguity-repeat": "1",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "headers": {
+   "x-sanguity-once": "made-once-1"
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "viewer",
+  "method": "DELETE",
+  "path": "/api/profiles/1/journal/2",
+  "body": null,
+  "status": 403,
+  "answer": {
+   "detail": "This needs the editor role on this profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "none",
+  "method": "DELETE",
+  "path": "/api/profiles/1/journal/2",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "admin",
+  "method": "DELETE",
+  "path": "/api/profiles/1/journal/2",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such profile."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "DELETE",
+  "path": "/api/profiles/1/journal/2",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "removed": [
+    2
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "18.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 17,
+      "at": 1794747360,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "journal",
+      "detail": {
+       "action": "delete",
+       "kind": "symptom"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "gone": [
+     {
+      "id": 2,
+      "profile_id": 1,
+      "body": {
+       "kind": "symptom",
+       "t": "2026-11-11",
+       "title": "Sent with no version",
+       "severity": 7,
+       "note": "",
+       "med": "Examplol"
+      },
+      "created_by": 1,
+      "created_name": "recorder",
+      "created": 1794744360,
+      "changed_by": 2,
+      "changed_name": "editor",
+      "changed": 1794746700
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 18,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 17,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/journal/2",
+  "body": {
+   "kind": "symptom",
+   "t": "2026-11-11",
+   "title": "Made-up ache, worse",
+   "severity": 7,
+   "was": "61601eeaaa0ab72dc677",
+   "med": "Examplol"
+  },
+  "status": 404,
+  "answer": {
+   "detail": "No such journal entry."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "DELETE",
+  "path": "/api/profiles/1/journal/2",
+  "body": null,
+  "status": 404,
+  "answer": {
+   "detail": "No such journal entry."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "owner",
+  "method": "DELETE",
+  "path": "/api/profiles/1/journal/1",
+  "body": null,
+  "status": 200,
+  "answer": {
+   "ok": true,
+   "removed": [
+    1
+   ]
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "x-records-rev": "19.1794744000",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 18,
+      "at": 1794747540,
+      "profile_id": 1,
+      "actor_id": 1,
+      "actor": "recorder",
+      "action": "journal",
+      "detail": {
+       "action": "delete",
+       "kind": "note"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "journal": {
+    "gone": [
+     {
+      "id": 1,
+      "profile_id": 1,
+      "body": {
+       "kind": "note",
+       "t": "2026-11-10T09:00",
+       "title": "A note",
+       "note": "Made-up words"
+      },
+      "created_by": 2,
+      "created_name": "editor",
+      "created": 1794744300,
+      "changed_by": null,
+      "changed_name": null,
+      "changed": null
+     }
+    ]
+   },
+   "profiles": {
+    "new": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 19,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ],
+    "gone": [
+     {
+      "id": 1,
+      "name": "Fictional",
+      "created": 1794744000,
+      "linked_build": 0,
+      "build_mtime": null,
+      "watch_file": null,
+      "records_rev": 18,
+      "settings_seeded": 0,
+      "uid": "f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7"
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/settings/journal.groups",
+  "body": {
+   "value": [
+    {
+     "name": "Made day",
+     "symptoms": [
+      "Made-up ache",
+      "made-up ache",
+      "Made-up fog"
+     ]
+    }
+   ]
+  },
+  "status": 200,
+  "answer": {
+   "overview": {
+    "keyLabs": [
+     "Hemoglobin",
+     "Platelet Count",
+     "WBC",
+     "Automated Abs Neutrophil Cnt",
+     "Lymphocytes Absolute",
+     "Creatinine",
+     "ALT",
+     "AST",
+     "Total Bilirubin",
+     "Potassium, Blood",
+     "Sodium, Blood",
+     "Magnesium"
+    ],
+    "homeTiles": []
+   },
+   "trends": {
+    "defaultLabs": [
+     "Hemoglobin",
+     "Platelet Count",
+     "WBC",
+     "Automated Abs Neutrophil Cnt",
+     "Creatinine",
+     "ALT"
+    ],
+    "views": []
+   },
+   "labNicknames": {
+    "Automated Abs Neutrophil Cnt": "Neutrophils (absolute)",
+    "Lymphocytes Absolute": "Lymphocytes (absolute)",
+    "Platelet Count": "Platelets",
+    "Potassium, Blood": "Potassium",
+    "Sodium, Blood": "Sodium",
+    "Total Bilirubin": "Bilirubin (total)"
+   },
+   "sources": {},
+   "sync": {
+    "attachAuto": true,
+    "attachMaxMB": 20,
+    "attachTypes": [
+     "pdf",
+     "image",
+     "text",
+     "html"
+    ],
+    "attachBudgetMB": 2048,
+    "staleDays": 3
+   },
+   "summary": {
+    "ticked": []
+   },
+   "visitWorkouts": [],
+   "milestones": [],
+   "tabs": {
+    "order": [
+     "overview",
+     "health",
+     "medications",
+     "timeline",
+     "documents",
+     "labs",
+     "costs"
+    ],
+    "hidden": []
+   },
+   "theme": "system",
+   "textSize": "normal",
+   "tone": "warm",
+   "inRange": "grey",
+   "guide": "",
+   "latest": {
+    "show": "all"
+   },
+   "dates": {
+    "timeZone": "",
+    "format": ""
+   },
+   "household": {
+    "left": null,
+    "start": false
+   },
+   "units": {
+    "lab": "reported",
+    "weight": "reported",
+    "temperature": "reported",
+    "height": "reported"
+   },
+   "ranges": {
+    "overrides": []
+   },
+   "person": {
+    "birthDate": "",
+    "sex": "",
+    "heights": [],
+    "maxHr": 0,
+    "dueDate": "",
+    "bloodType": "",
+    "contacts": [],
+    "targets": {}
+   },
+   "emergency": {
+    "card": {
+     "name": "",
+     "details": {
+      "dob": "",
+      "language": "",
+      "hospital": "",
+      "donor": "",
+      "weight": ""
+     },
+     "detailsFrom": {},
+     "order": [
+      "alerts",
+      "details",
+      "allergies",
+      "blood",
+      "contacts",
+      "medications",
+      "conditions",
+      "careteam",
+      "devices",
+      "insurance",
+      "documents"
+     ],
+     "sections": {
+      "alerts": {
+       "print": true,
+       "lock": true,
+       "lines": []
+      },
+      "details": {
+       "print": true,
+       "lock": false,
+       "lines": []
+      },
+      "allergies": {
+       "print": true,
+       "lock": true,
+       "lines": []
+      },
+      "blood": {
+       "print": true,
+       "lock": true,
+       "lines": []
+      },
+      "contacts": {
+       "print": true,
+       "lock": true,
+       "lines": []
+      },
+      "medications": {
+       "print": true,
+       "lock": false,
+       "lines": []
+      },
+      "conditions": {
+       "print": true,
+       "lock": false,
+       "lines": []
+      },
+      "careteam": {
+       "print": true,
+       "lock": false,
+       "lines": []
+      },
+      "devices": {
+       "print": true,
+       "lock": false,
+       "lines": []
+      },
+      "insurance": {
+       "print": true,
+       "lock": false,
+       "lines": []
+      },
+      "documents": {
+       "print": true,
+       "lock": false,
+       "lines": []
+      }
+     },
+     "qr": {
+      "on": false,
+      "lock": false
+     },
+     "seen": [],
+     "saved": ""
+    }
+   },
+   "costs": {
+    "taxStart": 1,
+    "paymentChoices": {}
+   },
+   "journal": {
+    "groups": [
+     {
+      "name": "Made day",
+      "symptoms": [
+       "Made-up ache",
+       "Made-up fog"
+      ]
+     }
+    ]
+   },
+   "meds": {
+    "refillLead": 7
+   },
+   "keyDocs": {},
+   "documents": {
+    "views": []
+   }
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {
+   "activity": {
+    "new": [
+     {
+      "id": 19,
+      "at": 1794747600,
+      "profile_id": 1,
+      "actor_id": 2,
+      "actor": "editor",
+      "action": "settings",
+      "detail": {
+       "setting": "journal.groups",
+       "label": "Symptom groups"
+      },
+      "ip": "127.0.0.1",
+      "session_id": null,
+      "item": null
+     }
+    ]
+   },
+   "settings": {
+    "new": [
+     {
+      "id": 1,
+      "key": "journal.groups",
+      "profile_id": 1,
+      "user_id": null,
+      "value": null,
+      "sealed": [
+       {
+        "name": "Made day",
+        "symptoms": [
+         "Made-up ache",
+         "Made-up fog"
+        ]
+       }
+      ],
+      "changed": 1794747600,
+      "changed_by": 2
+     }
+    ]
+   }
+  },
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/settings/journal.groups",
+  "body": {
+   "value": "x"
+  },
+  "status": 400,
+  "answer": {
+   "detail": "The symptom groups must be a list."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/settings/journal.groups",
+  "body": {
+   "value": [
+    {
+     "name": "g0",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g1",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g2",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g3",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g4",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g5",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g6",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g7",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g8",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g9",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g10",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g11",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g12",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g13",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g14",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g15",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g16",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g17",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g18",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g19",
+     "symptoms": [
+      "x"
+     ]
+    },
+    {
+     "name": "g20",
+     "symptoms": [
+      "x"
+     ]
+    }
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "At most 20 symptom groups."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/settings/journal.groups",
+  "body": {
+   "value": [
+    "x"
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Each symptom group has a name and its symptoms."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/settings/journal.groups",
+  "body": {
+   "value": [
+    {
+     "name": "",
+     "symptoms": [
+      "x"
+     ]
+    }
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give the group a name."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/settings/journal.groups",
+  "body": {
+   "value": [
+    {
+     "name": "Made day",
+     "symptoms": [
+      "Made-up ache",
+      "made-up ache",
+      "Made-up fog"
+     ]
+    },
+    {
+     "name": "MADE DAY",
+     "symptoms": [
+      "x"
+     ]
+    }
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "There's a group called \u201cMADE DAY\u201d already."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/settings/journal.groups",
+  "body": {
+   "value": [
+    {
+     "name": "g"
+    }
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "List the symptoms of \u201cg\u201d."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/settings/journal.groups",
+  "body": {
+   "value": [
+    {
+     "name": "g",
+     "symptoms": [
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x",
+      "x"
+     ]
+    }
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "A group can have at most 12 symptoms."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/settings/journal.groups",
+  "body": {
+   "value": [
+    {
+     "name": "g",
+     "symptoms": [
+      ""
+     ]
+    }
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "Give \u201cg\u201d at least one symptom."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ },
+ {
+  "by": "editor",
+  "method": "PUT",
+  "path": "/api/profiles/1/settings/journal.groups",
+  "body": {
+   "value": [
+    {
+     "name": "g",
+     "symptoms": [
+      "s0",
+      "s1",
+      "s2",
+      "s3",
+      "s4",
+      "s5",
+      "s6",
+      "s7",
+      "s8",
+      "s9",
+      "s10",
+      "s11",
+      "s12"
+     ]
+    }
+   ]
+  },
+  "status": 400,
+  "answer": {
+   "detail": "A group can have at most 12 symptoms."
+  },
+  "answer_headers": {
+   "content-type": "application/json",
+   "cache-control": "no-store",
+   "x-frame-options": "DENY",
+   "x-content-type-options": "nosniff",
+   "referrer-policy": "no-referrer",
+   "x-robots-tag": "noindex, nofollow",
+   "content-disposition": "attachment; filename=\"api.json\""
+  },
+  "rows": {},
+  "files": [],
+  "unwatched": [
+   "sessions"
+  ]
+ }
+]

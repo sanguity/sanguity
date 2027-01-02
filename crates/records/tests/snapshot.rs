@@ -315,6 +315,7 @@ memberships: user_id profile_id role
 meta: k
 news_seen: user_id profile_id import_id
 notify_optins: user_id profile_id kind
+notify_sent: id key user_id profile_id kind state
 notify_topics: user_id topic
 outside_contacts: id profile_id
 profiles: id uid
@@ -342,7 +343,6 @@ edits: id profile_id target target_key action other other_key
 family_entries: id profile_id
 look_marks: id profile_id kind target
 med_entries: id profile_id
-notify_sent: id key user_id profile_id kind state
 same_results: id profile_id pair a_key b_key same
 ";
 

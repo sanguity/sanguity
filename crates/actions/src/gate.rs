@@ -1,0 +1,296 @@
+//! The one way to the write lock, and what every action does under it
+
+use std::borrow::Cow;
+
+use pycompat::date::Date;
+use pycompat::json::{self, Options, Value};
+use pycompat::zone::Zone;
+use records::Edition;
+use store::activity::{self, Action, Actor, Entry, System};
+use store::error::StoreError;
+use store::rows::install::settings;
+use store::rows::people::{Role, is_admin, profiles, role_of};
+use store::rows::{ProfileId, UserId};
+use store::sealed::KeptAscii;
+use store::tx::{Read, Write};
+
+use crate::call::{By, Call};
+use crate::desk::{Desk, tell};
+use crate::done::{ActionError, Denied, Done, Kind, Rev, Said};
+use crate::ears::Heard;
+
+/// What is said of a change made from a page that is older than what is saved (`server/stale.py`)
+pub(crate) const CHANGED: &str =
+    "Someone changed this since you opened it: load it again to see their change, then make yours.";
+
+/// What an action needs of who asks
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Need {
+    /// At least this role on the profile
+    Role(ProfileId, Role),
+    Admin,
+    /// To be this account
+    Own(UserId),
+    /// A session alone
+    Nobody,
+}
+
+fn rank(role: Role) -> u8 {
+    match role {
+        Role::Viewer => 1,
+        Role::Editor => 2,
+        Role::Owner => 3,
+    }
+}
+
+/// What is said to who is let in for nothing of `need`
+fn refusal(need: Need) -> Denied {
+    match need {
+        Need::Admin => Denied::NotAdmin,
+        Need::Role(..) | Need::Own(_) => Denied::NoProfile,
+        Need::Nobody => Denied::SignedOut,
+    }
+}
+
+/// Whether who asks has what is needed, as `read` has it now. A phone's one person owns every profile there is; a
+/// program is asked for no role
+pub(crate) fn allowed(
+    d: &Desk,
+    c: &Call<'_>,
+    read: &Read<'_>,
+    need: Need,
+) -> Result<(), ActionError> {
+    // None: a program
+    let person = match c.by {
+        By::Person { user, .. } => Some(user),
+        By::Program(system) => match system {
+            System::ShareLink if need != Need::Nobody => return Err(refusal(need).into()),
+            System::CommandLine
+            | System::SetupBuild
+            | System::ScheduledSync
+            | System::ShareLink
+            | System::ScheduledBackup
+            | System::TimeLimit
+            | System::AccessEnded
+            | System::WeeklyDirectory
+            | System::StartUp
+            | System::Notifications
+            | System::Updater => None,
+        },
+        By::Removed { .. } => return Err(refusal(need).into()),
+    };
+    if need == Need::Admin {
+        let admin = match person {
+            Some(user) => is_admin(read, user)?,
+            None => true,
+        };
+        // an admin is told the same whichever way their access ended; what can't be told is said as it is
+        return match (c.still)(read) {
+            Ok(()) if admin => Ok(()),
+            Ok(()) | Err(ActionError::Denied(_)) => Err(Denied::NotAdmin.into()),
+            Err(other) => Err(other),
+        };
+    }
+    (c.still)(read)?;
+    match need {
+        Need::Role(profile, at_least) => {
+            let role = match person {
+                Some(user) if d.edition == Edition::Server => role_of(read, user, profile)?,
+                _ => profiles::is_there(read, profile)?.then_some(Role::Owner),
+            };
+            let role = role.ok_or(Denied::NoProfile)?;
+            if rank(role) < rank(at_least) {
+                return Err(Denied::NeedsRole(at_least).into());
+            }
+        }
+        Need::Own(user) => {
+            if person.is_some_and(|person| person != user) {
+                return Err(Denied::NoProfile.into());
+            }
+        }
+        Need::Admin | Need::Nobody => {}
+    }
+    Ok(())
+}
+
+/// Runs `f` in one write transaction, once `need` has been asked under the write lock: what it writes is saved
+/// together once it returns `Ok`, and none of it otherwise. A call from inside a write is `Busy`.
+///
+/// An act that needs a second thing asks it with [`allowed`]`(d, c, w, need)` inside `f`. Where `need` is a role and
+/// the profile's revision moved, [`Heard::RecordsChanged`] is said here once saved, and `f` doesn't say it; with
+/// another need, `f` says it
+pub(crate) fn act<T, F>(d: &Desk, c: &Call<'_>, need: Need, f: F) -> Result<Done<T>, ActionError>
+where
+    F: FnOnce(&Write<'_>) -> Result<T, ActionError>,
+{
+    let mut rev = None;
+    let saved = d.store().write(
+        |read| allowed(d, c, read, need),
+        |w| {
+            let Need::Role(profile, _) = need else {
+                return f(w);
+            };
+            let before = profiles::records_rev(w, profile)?;
+            let value = f(w)?;
+            rev = profiles::records_rev(w, profile)?.map(Rev);
+            if let Some(now) = rev
+                && before != Some(now.0)
+            {
+                tell(d, w, Heard::RecordsChanged(profile, now));
+            }
+            Ok::<_, ActionError>(value)
+        },
+    )?;
+    Ok(Done {
+        value: saved.value,
+        rev,
+        changed: saved.changed,
+        hook_failed: saved.hook_failed,
+    })
+}
+
+/// A stored setting's value, read; None where it isn't one
+fn read_value(read: &Read<'_>, row: &settings::Row) -> Option<Value> {
+    let options = Options {
+        max_depth: 8,
+        keep_decimals: false,
+    };
+    let text = match &row.sealed {
+        Some(sealed) => read.open(sealed).ok()?, // weakened: one that doesn't open is as none
+        None => row.value.clone()?,
+    };
+    let read = json::read(&text, &options).ok()?; // weakened: as above
+    Some(read.value)
+}
+
+/// `activity.days` as saved; None where it can't be told, and then no old line is removed
+pub(crate) fn keep_days(read: &Read<'_>) -> Result<Option<u32>, StoreError> {
+    let rows = settings::of_install(read)?;
+    let mut unread = false;
+    for row in rows {
+        let Ok(row) = row else {
+            unread = true;
+            continue;
+        };
+        if row.key == "activity.days" {
+            let days = row.value.as_ref().and(read_value(read, &row));
+            return Ok(match days {
+                Some(Value::Int(json::Int::Small(n))) => {
+                    u32::try_from(n).ok().filter(|n| (30..=3650).contains(n)) // weakened: out of range is not told
+                }
+                _ => None,
+            });
+        }
+    }
+    // a row that can't be read may be the one that holds the days
+    Ok((!unread).then_some(365))
+}
+
+/// Writes an activity line in the write that did what it says: of the profile `p`, or of the accounts. An empty
+/// `detail`, or null, is none; `item` tells a line from others of its kind ([`activity::PRIVATE`]). For what has no
+/// desk, a restore; `demo`: the install is one, where nothing is logged
+pub(crate) fn log_line(
+    w: &Write<'_>,
+    c: &Call<'_>,
+    demo: bool,
+    p: Option<ProfileId>,
+    a: Action,
+    detail: &Value,
+    item: Option<&str>,
+) -> Result<(), StoreError> {
+    let (actor, ip, session) = match c.by {
+        By::Person {
+            user,
+            name,
+            session,
+            ip,
+        } => (Actor::Account { user, name }, ip, session),
+        By::Program(system) => (Actor::System(system), None, None),
+        By::Removed { ip } => (Actor::Removed, ip, None),
+    };
+    let detail = match detail {
+        Value::Null => None,
+        detail => Some(KeptAscii(detail.clone())),
+    };
+    let entry = Entry {
+        at: c.seconds(),
+        profile: p,
+        action: &a,
+        actor,
+        detail: detail.as_ref(),
+        ip,
+        session,
+        item,
+        keep_days: keep_days(w)?,
+        demo,
+    };
+    activity::log(w, &entry)?;
+    Ok(())
+}
+
+/// Writes the activity line of what was done, in the write that did it
+pub(crate) fn log(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: Option<ProfileId>,
+    a: Action,
+    detail: &Value,
+) -> Result<(), ActionError> {
+    Ok(log_line(w, c, d.demo, p, a, detail, None)?)
+}
+
+/// A change made from a page is made only to what the page was given: `sent` is the version it was, `now` the one
+/// saved. None sent is refused too (`stale.held`)
+pub(crate) fn same_version(sent: Option<&str>, now: &str) -> Result<(), ActionError> {
+    if sent == Some(now) {
+        return Ok(());
+    }
+    Err(Said::new(Kind::Stale, CHANGED).into())
+}
+
+/// [`same_version`] where none sent is taken, in the words given (`stale.same`)
+pub(crate) fn not_moved<W>(sent: Option<&str>, now: &str, words: W) -> Result<(), ActionError>
+where
+    W: Into<Cow<'static, str>>,
+{
+    match sent {
+        Some(sent) if sent != now => Err(Said::new(Kind::Stale, words).into()),
+        _ => Ok(()),
+    }
+}
+
+/// The time zone of the person who asks: their own where it is set, else the server's or the phone's
+pub(crate) fn person_zone(r: &Read<'_>, c: &Call<'_>) -> Result<Zone, ActionError> {
+    let mut named = None;
+    if let By::Person { user, .. } = c.by {
+        for row in settings::of_user(r, user)? {
+            // one that can't be read is as none
+            let Ok(row) = row else { continue };
+            if row.key == "dates.timeZone"
+                && let Some(Value::Str(name)) = read_value(r, &row)
+            {
+                named = Zone::named(&name);
+            }
+        }
+    }
+    Ok(named.unwrap_or_else(|| c.zone.clone()))
+}
+
+/// Today for the person who asks, in [`person_zone`]
+pub(crate) fn today(r: &Read<'_>, c: &Call<'_>) -> Result<Date, ActionError> {
+    Ok(c.day_in(&person_zone(r, c)?))
+}
+
+// read here until the actions that use them are written
+const _: () = {
+    let _ = act::<(), fn(&Write<'_>) -> Result<(), ActionError>>; // weakened: only names it
+    let _ = log; // weakened: only names it
+    let _ = same_version; // weakened: only names it
+    let _ = today; // weakened: only names it
+    let _ = not_moved::<&'static str>; // weakened: only names it
+};
+
+#[cfg(test)]
+#[path = "../tests/unit/gate.rs"]
+mod tests;

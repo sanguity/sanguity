@@ -17,7 +17,7 @@ LIMIT = 1024 ** 2
 SETS = ("server", "phone", "importer-csv")
 # digest() of each recording as it was made: a changed, added or lost byte is damage, or a new recording made on purpose
 SHA256 = {
-    "server": "8bb0ab616d910af4ea3c6e86b5ac1d7a7dca74d6c6e3ba8b4871c47a741e9fba",
+    "server": "830ba15aa61060df94b6e5c9846b09aa519ebc94cfd21fc7a77e7489ef9834b3",
     "phone": "8fa7f854cf924c5c2088c5dcdf199d7e1a600bd6b749859918962167a668020b",
     "importer-csv": "2be209604188e42ff41a54344da36b96bce27ba40795ed214627eb5bc46c72d5",
 }
@@ -82,7 +82,7 @@ class Recorded(unittest.TestCase):
                 self.assertEqual(digest(os.path.join(RECORDED, name)), SHA256[name], AGAIN)
 
     def test_the_folder_holds_the_readme_and_the_recordings(self):
-        self.assertEqual(sorted(os.listdir(RECORDED)), sorted(["README.md", *SETS]))
+        self.assertEqual(sorted(os.listdir(RECORDED)), sorted(["README.md", "acts", *SETS]))   # acts/: tests/test_recorder_acts.py
 
     def test_no_file_is_over_a_megabyte(self):
         found = [(os.path.getsize(os.path.join(folder, n)), n) for folder, _, names in os.walk(RECORDED) for n in names]

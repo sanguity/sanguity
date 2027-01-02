@@ -10,9 +10,9 @@ use rusqlite::types::Value as Cell;
 use rusqlite::{Connection, params};
 use store::error::StoreError;
 use store::rows::people::{
-    Role, SecondStep, Secret, Totp, calendar_feeds, devices, has_second_step, memberships,
-    oidc_identities, own_failures, own_feeds, passkeys, profiles, recovery_codes, role_of,
-    sessions, share_links, users,
+    Role, SecondStep, Secret, Totp, calendar_feeds, devices, has_second_step, is_admin,
+    memberships, oidc_identities, own_failures, own_feeds, passkeys, profiles, recovery_codes,
+    role_of, sessions, share_links, users,
 };
 use store::rows::{ProfileId, UserId};
 use store::sealed::Kept;
@@ -505,6 +505,39 @@ fn a_profile_gives_back_what_was_put_in() -> Done {
         assert_eq!(row.build_mtime.as_deref(), Some("1:2"));
         // the trigger made one
         assert!(row.uid.is_some_and(|uid| uid.len() == 32));
+        Ok(())
+    })?;
+    Ok(())
+}
+
+#[test]
+fn a_profile_and_an_admin_are_asked_by_their_own_columns() -> Done {
+    let (_, store, db) = new_store("asked_by_their_own_columns")?;
+    db.execute_batch(
+        "UPDATE users SET is_admin = 1 WHERE id IN (1, 2);
+         UPDATE users SET disabled = 1 WHERE id = 2;
+         UPDATE users SET created = 'x', totp_fails = 'x' WHERE id = 1;
+         UPDATE profiles SET records_rev = 7, created = 'x' WHERE id = 1;
+         UPDATE profiles SET records_rev = 'x' WHERE id = 2;",
+    )?;
+    read(&store, |r| {
+        assert!(is_admin(r, UserId(1))?);
+        // disabled, and no such account
+        assert!(!is_admin(r, UserId(2))?);
+        assert!(!is_admin(r, UserId(9))?);
+        assert!(profiles::is_there(r, ProfileId(1))?);
+        assert!(profiles::is_there(r, ProfileId(2))?);
+        assert!(!profiles::is_there(r, ProfileId(9))?);
+        assert_eq!(profiles::records_rev(r, ProfileId(1))?, Some(7));
+        assert_eq!(profiles::records_rev(r, ProfileId(9))?, None);
+        let (table, column) = ("profiles", "records_rev");
+        let damaged = profiles::records_rev(r, ProfileId(2));
+        assert_eq!(damaged, Err(StoreError::Body { table, column }));
+        Ok(())
+    })?;
+    db.execute_batch("UPDATE users SET is_admin = 0 WHERE id = 1")?;
+    read(&store, |r| {
+        assert!(!is_admin(r, UserId(1))?);
         Ok(())
     })?;
     Ok(())

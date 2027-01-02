@@ -1,0 +1,359 @@
+{
+ "merged": {
+  "in": {
+   "metas": [
+    {}
+   ]
+  },
+  "out": {}
+ },
+ "series": {
+  "in": {
+   "imports": {
+    "1": {
+     "label": "Sanguity data file",
+     "origin": "upload",
+     "format": "sanguity-data",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "k": "lab",
+     "t": "2026-10-01T09:00:00",
+     "title": "Made-up lab day",
+     "key": "made:day",
+     "imp": 1,
+     "_keys": [
+      "made:day"
+     ]
+    }
+   ],
+   "details": {},
+   "costs": [],
+   "saved": [
+    [
+     1,
+     1,
+     "sanguity-data",
+     {
+      "name": "Glucose",
+      "unit": "mg/dL",
+      "panel": "Made panel",
+      "key": "made:glucose"
+     }
+    ]
+   ]
+  },
+  "out": {
+   "refiled": {},
+   "joined": {}
+  }
+ },
+ "panels": {
+  "in": {
+   "labs": [
+    {
+     "name": "Glucose",
+     "unit": "mg/dL",
+     "panel": "Made panel",
+     "key": "made:glucose",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-10-01T23:30:00+00:00",
+       90,
+       70,
+       99,
+       "",
+       "",
+       ""
+      ]
+     ],
+     "_idents": [
+      [
+       "Glucose",
+       "",
+       "mg/dL",
+       "sanguity-data"
+      ]
+     ]
+    }
+   ]
+  },
+  "out": {}
+ },
+ "visits": {
+  "in": {},
+  "out": {}
+ },
+ "edits": {
+  "in": {},
+  "out": {
+   "events": [
+    {
+     "id": 1,
+     "k": "lab",
+     "t": "2026-10-05T00:00:00",
+     "title": "Made-up lab day",
+     "key": "made:day",
+     "imp": 1,
+     "_keys": [
+      "made:day"
+     ]
+    }
+   ],
+   "labs": [
+    {
+     "name": "Glucose",
+     "unit": "mg/dL",
+     "panel": "Made panel",
+     "key": "made:glucose",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-10-06T12:30:00",
+       90,
+       70,
+       99,
+       "",
+       "",
+       ""
+      ]
+     ],
+     "_idents": [
+      [
+       "Glucose",
+       "",
+       "mg/dL",
+       "sanguity-data"
+      ]
+     ],
+     "editedDay": {
+      "0": {
+       "id": 1,
+       "was": "2026-10-01",
+       "t": "2026-10-01T23:30:00+00:00"
+      }
+     }
+    }
+   ],
+   "edits": [
+    {
+     "id": 1,
+     "action": "date",
+     "found": true,
+     "ids": [
+      1
+     ],
+     "value": {
+      "t": "2026-10-05T00:00:00"
+     },
+     "was": {
+      "k": "lab",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up lab day"
+     },
+     "by": "helper",
+     "at": 1794744000
+    }
+   ]
+  }
+ },
+ "same": {
+  "in": {
+   "apart": {
+    "~set": []
+   },
+   "hidden": null
+  },
+  "out": {}
+ },
+ "apart": {
+  "in": {
+   "labs": [
+    {
+     "name": "Glucose",
+     "unit": "mg/dL",
+     "panel": "Made panel",
+     "key": "made:glucose",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-10-06T12:30:00",
+       90,
+       70,
+       99,
+       "",
+       "",
+       ""
+      ]
+     ],
+     "editedDay": {
+      "0": {
+       "id": 1,
+       "was": "2026-10-01",
+       "t": "2026-10-01T23:30:00+00:00"
+      }
+     }
+    }
+   ],
+   "_labIds": [
+    [
+     [
+      "Glucose",
+      "",
+      "mg/dL",
+      "sanguity-data"
+     ]
+    ]
+   ]
+  },
+  "out": {}
+ },
+ "costs": {
+  "in": {
+   "payImps": []
+  },
+  "out": {}
+ },
+ "catalogue": {
+  "in": {},
+  "out": {
+   "_docKeys": {}
+  }
+ },
+ "appeals": {
+  "in": {},
+  "out": {}
+ },
+ "medications": {
+  "in": {
+   "events": [
+    {
+     "id": 1,
+     "k": "lab",
+     "t": "2026-10-05T00:00:00",
+     "title": "Made-up lab day",
+     "key": "made:day",
+     "imp": 1
+    }
+   ]
+  },
+  "out": {}
+ },
+ "family": {
+  "in": {},
+  "out": {}
+ },
+ "labnames": {
+  "in": {},
+  "out": {
+   "labNames": {}
+  }
+ },
+ "units": {
+  "in": {},
+  "out": {
+   "imports": {
+    "1": {
+     "label": "Sanguity data file",
+     "origin": "upload",
+     "format": "sanguity-data",
+     "at": 1794744000,
+     "synced": null
+    }
+   },
+   "events": [
+    {
+     "id": 1,
+     "k": "lab",
+     "t": "2026-10-05T00:00:00",
+     "title": "Made-up lab day",
+     "key": "made:day",
+     "imp": 1
+    }
+   ],
+   "details": {},
+   "labs": [
+    {
+     "name": "Glucose",
+     "unit": "mg/dL",
+     "panel": "Made panel",
+     "key": "made:glucose",
+     "imp": 1,
+     "pts": [
+      [
+       "2026-10-06T12:30:00",
+       90,
+       70,
+       99,
+       "",
+       "",
+       ""
+      ]
+     ],
+     "editedDay": {
+      "0": {
+       "id": 1,
+       "was": "2026-10-01",
+       "t": "2026-10-01T23:30:00+00:00"
+      }
+     },
+     "uk": "mg/dl",
+     "conv": {
+      "si": [
+       "mmol/L",
+       0.055507449099669176,
+       0
+      ]
+     }
+    }
+   ],
+   "costs": [],
+   "edits": [
+    {
+     "id": 1,
+     "action": "date",
+     "found": true,
+     "ids": [
+      1
+     ],
+     "value": {
+      "t": "2026-10-05T00:00:00"
+     },
+     "was": {
+      "k": "lab",
+      "t": "2026-10-01T09:00:00",
+      "title": "Made-up lab day"
+     },
+     "by": "helper",
+     "at": 1794744000
+    }
+   ],
+   "_labIds": [
+    [
+     [
+      "Glucose",
+      "",
+      "mg/dL",
+      "sanguity-data"
+     ]
+    ]
+   ],
+   "_docKeys": {},
+   "labNames": {},
+   "unitConv": {
+    "lb": {
+     "kg": [
+      "kg",
+      0.45359237,
+      0
+     ]
+    }
+   }
+  }
+ }
+}

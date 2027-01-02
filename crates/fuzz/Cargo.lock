@@ -678,6 +678,7 @@ dependencies = [
  "pycompat",
  "sha1",
  "sha2",
+ "store",
  "vault",
  "zeroize",
 ]

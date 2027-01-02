@@ -22,7 +22,6 @@ pub mod reports;
 pub mod review;
 pub mod snapshot;
 pub mod texts;
-#[cfg(feature = "server")]
 pub mod wall;
 pub mod watch;
 pub mod write;

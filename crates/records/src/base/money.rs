@@ -62,6 +62,67 @@ pub fn sum(values: impl IntoIterator<Item = f64>) -> f64 {
     }
 }
 
+/// A number to add up: a whole one, or one with a fraction
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Number {
+    Whole(i64),
+    Real(f64),
+}
+
+impl Number {
+    /// The number a value holds; none for another kind, `true` and `false` among them
+    pub fn of(value: &Value) -> Option<Number> {
+        match value {
+            Value::Int(Int::Small(n)) => Some(Number::Whole(*n)),
+            Value::Int(n) => n.to_f64().map(Number::Real),
+            Value::Float(x) | Value::Decimal(x, _) => Some(Number::Real(*x)),
+            _ => None,
+        }
+    }
+
+    pub fn real(self) -> f64 {
+        match self {
+            Number::Whole(n) => n as f64,
+            Number::Real(x) => x,
+        }
+    }
+}
+
+/// A sum as Python 3.12's `sum` adds numbers of both kinds: whole ones exactly until the first with a fraction, then
+/// what each addition of a fraction loses is added at the end, and what a whole one loses isn't
+pub fn sum_numbers(values: impl IntoIterator<Item = Number>) -> f64 {
+    let mut whole = 0_i64;
+    // the running total with a fraction and what it has lost
+    let mut real: Option<(f64, f64)> = None;
+    for value in values {
+        real = match (real, value) {
+            (None, Number::Whole(n)) => match whole.checked_add(n) {
+                Some(next) => {
+                    whole = next;
+                    None
+                }
+                None => Some((whole as f64 + n as f64, 0.0)),
+            },
+            (None, Number::Real(x)) => Some((whole as f64 + x, 0.0)),
+            (Some((total, lost)), Number::Whole(n)) => Some((total + n as f64, lost)),
+            (Some((total, lost)), Number::Real(x)) => {
+                let next = total + x;
+                let slipped = if total.abs() >= x.abs() {
+                    (total - next) + x
+                } else {
+                    (x - next) + total
+                };
+                Some((next, lost + slipped))
+            }
+        };
+    }
+    match real {
+        None => whole as f64,
+        Some((total, lost)) if lost != 0.0 && lost.is_finite() => total + lost,
+        Some((total, _)) => total,
+    }
+}
+
 /// `round(sum(values), 2)`: the whole number 0 where there is nothing to add
 pub fn total(values: impl IntoIterator<Item = f64>) -> Value {
     let mut values = values.into_iter().peekable();

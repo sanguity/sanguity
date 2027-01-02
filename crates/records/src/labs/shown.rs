@@ -450,7 +450,7 @@ pub fn names(
 }
 
 /// A text that isn't blank as the page has it
-fn page_text(v: Option<&Value>) -> Option<&str> {
+pub(crate) fn page_text(v: Option<&Value>) -> Option<&str> {
     match v {
         Some(Value::Str(text)) if !text.trim_matches(page_space).is_empty() => Some(text),
         _ => None,
