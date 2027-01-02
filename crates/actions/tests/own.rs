@@ -1,9 +1,12 @@
-//! What people write themselves: family history, follow-ups and records requests
+//! What people write themselves: the journal with its photos, family history, follow-ups and records requests
 
 mod common;
 
-use actions::own::{family, followups, requests};
-use actions::{ActionError, Call, Denied, Desk, Kind, Said};
+use std::io;
+use std::sync::atomic::Ordering;
+
+use actions::own::{family, followups, journal, requests};
+use actions::{ActionError, Call, Denied, Desk, Done, Kind, Said};
 use pycompat::json::{Int, Object, Value};
 use records::Edition;
 use records::docs::links::{own_reference, rec_hash};
@@ -13,7 +16,7 @@ use vault::lookup::SourceKeys;
 use vault::password::Pepper;
 
 use common::Made;
-use common::acts::own::{P, World};
+use common::acts::own::{Gives, P, World};
 use common::held::{self, parsed};
 
 // ------------------------------------------------------------ helpers
@@ -63,6 +66,254 @@ fn unread<T>(done: Result<T, ActionError>) -> bool {
 const MOTHER: &str = r#"{"relation": "Mother", "name": "Ann"}"#;
 const CALL: &str = r#"{"text": "Ask about it", "due": "2026-12-01"}"#;
 const ASK: &str = r#"{"to": "Made Clinic"}"#;
+
+// ------------------------------------------------------------ pictures
+
+fn block(marker: u8, body: &[u8]) -> Vec<u8> {
+    let length = u16::try_from(body.len() + 2).unwrap_or(u16::MAX);
+    [&[0xff, marker], length.to_be_bytes().as_slice(), body].concat()
+}
+
+/// A JPEG that says where it was taken, by which camera, when, and shows a smaller picture of itself, in every place
+/// one can say so
+fn jpeg() -> Vec<u8> {
+    let exif = [
+        b"Exif\0\0II*\0\x08\0\0\0\x03\0".as_slice(),
+        b"\x0f\x01\x02\0\x04\0\0\0Cam\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\x25\x88\x04\0\x01\0\0\0\0\0\0\0\0\0\0\0",
+        b"\xff\xd8thumbnail-in-exif\xff\xd9",
+    ]
+    .concat();
+    let jfif = [
+        b"JFIF\0\x01\x01\0\0\x01\0\x01\x02\x02".as_slice(),
+        b"thumbnail-in\0",
+    ]
+    .concat();
+    [
+        b"\xff\xd8".to_vec(),
+        block(0xe0, &jfif),
+        block(0xe1, &exif),
+        block(
+            0xe1,
+            b"http://ns.adobe.com/xap/1.0/\0<exif:GPSLatitude>12,3N",
+        ),
+        block(0xed, b"Photoshop 3.0\0made-up-place"),
+        block(0xfe, b"made-up-comment"),
+        block(0xdb, &[0; 65]),
+        block(0xda, b"\x01\x01\0\0\x3f\0"),
+        b"drawn\xff\xd9made-up-place-after-the-end".to_vec(),
+    ]
+    .concat()
+}
+
+fn chunk(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
+    // a chunk's checksum isn't looked at
+    [length.to_be_bytes().as_slice(), kind, body, &[0; 4]].concat()
+}
+
+/// A PNG that draws `drawn`, with `more` beside it
+fn png(drawn: &[u8], more: &[(&[u8; 4], &[u8])]) -> Vec<u8> {
+    let more: Vec<u8> = more
+        .iter()
+        .flat_map(|(kind, body)| chunk(kind, body))
+        .collect();
+    [
+        b"\x89PNG\r\n\x1a\n".to_vec(),
+        chunk(b"IHDR", b"\0\0\0\x01\0\0\0\x01\x08\x02\0\0\0"),
+        more,
+        chunk(b"IDAT", drawn),
+        chunk(b"IEND", b""),
+    ]
+    .concat()
+}
+
+fn send(w: &World, data: &[u8]) -> Result<Done<journal::Photo>, ActionError> {
+    let call = w.call(2).map_err(|_| ActionError::Unreadable)?;
+    journal::add_photo(&w.desk, &call, P, None, &mut &*data)
+}
+
+/// `n` photos sent
+fn sent(w: &World, n: usize) -> Made<()> {
+    for _ in 0..n {
+        send(w, &png(b"drawn", &[]))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_helper_s_answer_is_checked_again() -> Made<()> {
+    let not = "That file isn't a picture Sanguity can keep: attach a JPEG, PNG or WebP photo.";
+    for (gives, kind, said) in [
+        (Gives::TheOriginal, Kind::Unprocessable, None),
+        (Gives::AnotherKind, Kind::Unprocessable, None),
+        (Gives::AnotherPicture, Kind::Unprocessable, None),
+        (Gives::AnotherAsSent, Kind::Unprocessable, None),
+        (Gives::More, Kind::Unprocessable, None),
+        (Gives::Pages, Kind::Unprocessable, None),
+        (Gives::Nothing, Kind::Unprocessable, None),
+        // never in words of the helper's own
+        (Gives::Words, Kind::Wrong, Some(not)),
+    ] {
+        let w = World::with("own-helper", Edition::Server, &nothing(), gives)?;
+        let before = w.all()?;
+        let (refused, words) = refusal(send(&w, &jpeg()))?;
+        assert_eq!(refused, kind);
+        let refusal = records::wall::WallError::Refused.said(Edition::Server);
+        assert_eq!(words, said.map_or(refusal, str::to_owned));
+        assert_eq!(w.helper.asked.load(Ordering::SeqCst), 1);
+        assert!(w.all()? == before);
+    }
+    // one that was sent clean may come back as it was sent
+    let w = World::with(
+        "own-helper",
+        Edition::Server,
+        &nothing(),
+        Gives::TheOriginal,
+    )?;
+    send(&w, &png(b"drawn", &[]))?;
+    // and what is no picture by its first bytes is never given to a helper
+    let (_, words) = refusal(send(&w, b"%PDF-1.7 made up"))?;
+    assert_eq!(words, not);
+    assert_eq!(w.helper.asked.load(Ordering::SeqCst), 1);
+    Ok(())
+}
+
+#[test]
+fn a_photo_is_looked_at_before_the_write_lock_is_taken() -> Made<()> {
+    let w = world("own-before-lock")?;
+    let looked = std::cell::Cell::new(None);
+    let still = |_: &Read<'_>| {
+        // a write from inside one is refused at once
+        let busy = w
+            .desk
+            .store()
+            .write(|_| Ok(()), |_| Ok::<_, ActionError>(()));
+        if busy.is_err() {
+            looked.set(Some(w.helper.asked.load(Ordering::SeqCst)));
+        }
+        Ok(())
+    };
+    let c = Call {
+        still: &still,
+        ..w.call(2)?
+    };
+    journal::add_photo(&w.desk, &c, P, None, &mut &*jpeg())?;
+    assert_eq!(looked.get(), Some(1));
+    Ok(())
+}
+
+/// A picture that goes on for as long as it is read, and how much of it was
+struct Endless {
+    start: Vec<u8>,
+    given: usize,
+    most: usize,
+}
+
+impl io::Read for Endless {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        let room = into.len().min(self.most - self.given);
+        for (n, to) in into.iter_mut().take(room).enumerate() {
+            *to = self.start.get(self.given + n).copied().unwrap_or(1);
+        }
+        self.given += room;
+        Ok(room)
+    }
+}
+
+#[test]
+fn a_photo_over_the_limit_stops_at_the_limit() -> Made<()> {
+    const MOST: usize = 20 << 20;
+    let w = world("own-limit")?;
+    let c = w.call(2)?;
+    let mut from = Endless {
+        start: png(b"drawn", &[]),
+        given: 0,
+        most: usize::MAX,
+    };
+    let said = "That photo is too big: a photo can be at most 20 MB.";
+    let (kind, words) = refusal(journal::add_photo(&w.desk, &c, P, None, &mut from))?;
+    assert_eq!((kind, &*words), (Kind::TooBig, said));
+    assert_eq!(from.given, MOST + 1);
+    // one that says so beforehand isn't read at all
+    from.given = 0;
+    let over = Some(20 * 1024 * 1024 + 1);
+    let (kind, words) = refusal(journal::add_photo(&w.desk, &c, P, over, &mut from))?;
+    assert_eq!((kind, &*words, from.given), (Kind::TooBig, said, 0));
+    // one that says less than it is stops there too
+    let (kind, _) = refusal(journal::add_photo(&w.desk, &c, P, Some(5), &mut from))?;
+    assert_eq!((kind, from.given), (Kind::TooBig, MOST + 1));
+    assert_eq!(w.helper.asked.load(Ordering::SeqCst), 0);
+    assert!(w.files()?.is_empty() && w.rows("journal_photos")?.is_empty());
+
+    // and one of just the limit is taken, whole
+    let frame = png(b"", &[]).len();
+    let full = png(&vec![7; MOST - frame], &[]);
+    assert_eq!(full.len(), MOST);
+    let photo = send(&w, &full)?.value;
+    assert_eq!(photo.bytes, i64::try_from(MOST)?);
+    drop(full);
+
+    // the limit is the one that is set, and never more than such a file is opened at
+    w.desk.set_photo_most(1 << 20);
+    let (_, words) = refusal(send(&w, &png(&vec![7; 1 << 20], &[])))?;
+    assert_eq!(words, "That photo is too big: a photo can be at most 1 MB.");
+    w.desk.set_photo_most(u64::MAX);
+    assert_eq!(w.desk.photo_most(), store::files::MOST_PHOTO);
+    Ok(())
+}
+
+/// A body that ends in an error
+struct Broken(Vec<u8>, bool);
+
+impl io::Read for Broken {
+    fn read(&mut self, into: &mut [u8]) -> io::Result<usize> {
+        if self.1 {
+            return Err(io::Error::from(io::ErrorKind::ConnectionReset));
+        }
+        self.1 = true;
+        self.0.as_slice().read(into)
+    }
+}
+
+#[test]
+fn a_photo_that_isn_t_saved_leaves_no_file() -> Made<()> {
+    // no row can be made by an account that isn't there, which a phone isn't asked about
+    let w = World::new("own-unsaved", Edition::Phone, &nothing())?;
+    let c = w.call(77)?;
+    let done = journal::add_photo(&w.desk, &c, P, None, &mut &*jpeg());
+    assert!(matches!(done, Err(ActionError::Store(_))));
+    assert!(w.files()?.is_empty() && w.rows("journal_photos")?.is_empty());
+    // the same by one that is there is saved
+    send(&w, &jpeg())?;
+    assert_eq!(w.files()?.len(), 1);
+
+    // one whose sending broke off is no photo, though what came is one
+    let whole = png(b"drawn", &[]);
+    let w = world("own-unsaved-read")?;
+    let broken = journal::add_photo(&w.desk, &w.call(2)?, P, None, &mut Broken(whole, false));
+    assert!(matches!(broken, Err(ActionError::Store(_))));
+    assert!(w.files()?.is_empty() && w.rows("journal_photos")?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_photo_waits_a_day_for_its_entry() -> Made<()> {
+    let mut w = world("own-waits")?;
+    sent(&w, 1)?;
+    w.at += 86_400;
+    sent(&w, 1)?;
+    assert_eq!(w.rows("journal_photos")?.len(), 2);
+    w.at += 1;
+    sent(&w, 1)?;
+    assert_eq!((w.rows("journal_photos")?.len(), w.files()?.len()), (2, 2));
+    // where one can't be read none goes: it may be one that is saved
+    w.damage("journal_photos", "bytes", 3)?;
+    w.at += 200_000;
+    sent(&w, 1)?;
+    assert_eq!(w.stored("journal_photos")?.len(), 3);
+    assert_eq!(w.files()?.len(), 3);
+    Ok(())
+}
 
 // ------------------------------------------------------------ the journal
 
@@ -283,6 +534,9 @@ fn sent_as(json: &str) -> Object {
 
 /// Every act, on the profile of [`ready`]
 const ACTS: &[(&str, Act)] = &[
+    ("photo", |d, c| {
+        journal::add_photo(d, c, P, None, &mut &*jpeg()).map(drop)
+    }),
     ("relative", |d, c| {
         family::add(d, c, P, &sent_as(MOTHER), None).map(drop)
     }),
@@ -461,5 +715,7 @@ fn what_holds_what_was_written_prints_its_name_alone() -> Made<()> {
     assert_eq!(format!("{own:?}"), "Own");
     let gone = family::remove(d, &c, P, 1)?.value;
     assert_eq!(format!("{gone:?}"), "Gone");
+    let sent = send(&w, &jpeg())?.value;
+    assert_eq!(format!("{sent:?}"), "Photo");
     Ok(())
 }
