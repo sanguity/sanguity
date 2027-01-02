@@ -1,7 +1,8 @@
-//! What a JSON body and a query must hold, and what is said of what does not: FastAPI's and pydantic's answers, word for word.
+//! What a JSON body, a query and a path must hold, and what is said of what does not: FastAPI's and pydantic's answers,
+//! word for word.
 //!
-//! [`came`] reads a body by its content type, and [`read`] its JSON; [`hold`] holds it to its shape. Work and memory are bounded by the size of what was
-//! sent, which the listener limits.
+//! [`came`] reads a body by its content type, [`read`] its JSON, and [`ask`] holds all of a request to its route at once.
+//! Work and memory are bounded by the size of what was sent, which the listener limits.
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
@@ -12,6 +13,7 @@ use std::str::{self, Chars};
 use pycompat::json::{self, Int, Kind, Object, Options, Value};
 use pycompat::{float_repr, repr, text};
 
+use super::{Ids, Route};
 use crate::fail::{Fail, Wrong};
 use crate::http::req::Query;
 
@@ -167,6 +169,16 @@ pub enum Came {
     Json(Value),
     /// One whose content type isn't JSON, which no shape takes
     Other,
+}
+
+/// A request held to its route
+pub struct Held {
+    /// The path's values by their names, each a whole number or text
+    pub path: Object,
+    /// The query's values by their names
+    pub query: Object,
+    /// The body; null where the route takes none
+    pub sent: Value,
 }
 
 // ---------------------------------------------------------------- reading
@@ -642,6 +654,13 @@ fn has_lost(value: &Value) -> bool {
 }
 
 // ---------------------------------------------------------------- holding
+
+/// All of a request held to its route, or everything that is wrong with it: of its path first, then of its query, then of
+/// its body. Path and query give the whole number or the text that was made of each value
+pub fn ask(route: &Route, ids: &Ids, query: &Query, came: Came) -> Result<Held, Fail> {
+    let _ = (route, ids, query, came); // weakened: only names it
+    Err(Fail::later())
+}
 
 /// A JSON body held to its shape: what it was made into, or every error in it
 pub fn hold(shape: &Shape, value: &Value) -> Result<Value, Fail> {

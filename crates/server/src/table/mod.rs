@@ -6,6 +6,7 @@ pub mod guard;
 pub mod modes;
 pub mod once;
 pub mod shape;
+pub mod shapes;
 
 use std::io;
 
