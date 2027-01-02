@@ -142,7 +142,7 @@ pub const BY_ERRORS: &[Field] = &[may("errors", Or(&Int { from: 0, to: 1 }, Defa
 
 pub const BY_RESULTS: &[Field] = &[may("results", Or(&Yes, Default::Yes(true)))];
 
-/// The query's fields of a route: none where it reads none. They are asked for here, and a row's `query` is empty
+/// The query's fields of a route, which its row names: none where it reads none
 pub fn query((method, template): (M, &str)) -> &'static [Field] {
     match (method, template) {
         (M::Get, "/api/me/passkeys") | (M::Get, "/api/settings/host") => BY_ORIGIN,

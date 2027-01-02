@@ -16,7 +16,7 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Post "/api/login/passkey/options": None, NOBODY, Of::Nothing, None;
         Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::PASSKEY_START), later, false),
     row!(Get "/api/me/passkeys": Settled, NOBODY, Of::Nothing, None;
-        Hidden Allow Hidden; Body::None, &[], None, later, false),
+        Hidden Allow Hidden; Body::None, shapes::BY_ORIGIN, None, later, false),
     row!(Post "/api/me/passkeys": Settled, NOBODY, Of::Nothing, None;
         Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::PASSKEY_REGISTER), later, false),
     row!(Post "/api/me/passkeys/options": Settled, NOBODY, Of::Nothing, None;

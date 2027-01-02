@@ -18,7 +18,7 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Post "/api/profiles/{pid}/edits/result-day": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::NEW_RESULT_DAY), later, false),
     row!(Get "/api/profiles/{pid}/edits/similar": User, EDITOR, Of::Path, None;
-        Hidden Allow Hidden; Body::None, &[], None, later, false),
+        Hidden Allow Hidden; Body::None, shapes::BY_EVENT, None, later, false),
     row!(Delete "/api/profiles/{pid}/edits/{edit_id}": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/profiles/{pid}/manual": User, EDITOR, Of::Path, None;

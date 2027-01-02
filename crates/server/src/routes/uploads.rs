@@ -18,7 +18,7 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Delete "/api/profiles/{pid}/uploads/{upload_id}": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Put "/api/profiles/{pid}/uploads/{upload_id}/files": User, EDITOR, Of::Path, None;
-        Hidden ReadOnly Hidden; Body::File { most: 4 << 30 }, &[], None, later, false),
+        Hidden ReadOnly Hidden; Body::File { most: 4 << 30 }, shapes::BY_PATH, None, later, false),
     row!(Post "/api/profiles/{pid}/uploads/{upload_id}/finish": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/profiles/{pid}/uploads/{upload_id}/import": User, EDITOR, Of::Path, None;

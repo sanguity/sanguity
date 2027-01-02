@@ -30,7 +30,7 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Delete "/api/profiles/{pid}/followups/{fid}": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Get "/api/profiles/{pid}/prep": User, VIEWER, Of::Path, None;
-        Allow Allow Hidden; Body::None, &[], None, later, false),
+        Allow Allow Hidden; Body::None, shapes::BY_RESULTS, None, later, false),
     row!(Post "/api/profiles/{pid}/prep": User, VIEWER, Of::Path, None;
         ReadOnly ReadOnly Hidden; Body::Json, &[], Some(&shapes::APPT), later, false),
     row!(Put "/api/profiles/{pid}/prep/{prep_id}": User, EDITOR, Of::Path, None;

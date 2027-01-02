@@ -661,7 +661,7 @@ pub fn ask(route: &Route, ids: &Ids, query: &Query, came: Came) -> Result<Held, 
     let mut holder = Holder::default();
     let template = shapes::path(route.at.1);
     let path = holder.texts(&template, "path", |name| ids.get(name));
-    let query = holder.texts(shapes::query(route.at), "query", |name| asked(query, name));
+    let query = holder.texts(route.query, "query", |name| asked(query, name));
     let sent = match route.shape {
         Some(shape) => holder.body(shape, came),
         None => Some(Value::Null),

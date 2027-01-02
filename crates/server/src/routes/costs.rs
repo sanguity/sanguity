@@ -36,5 +36,5 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Delete "/api/profiles/{pid}/costs/plans/{eid}": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Get "/api/profiles/{pid}/costs/tax-report": User, VIEWER, Of::Path, None;
-        Allow Allow Hidden; Body::None, &[], None, later, false),
+        Allow Allow Hidden; Body::None, shapes::BY_YEAR_AND_PREVIEW, None, later, false),
 ];

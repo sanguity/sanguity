@@ -12,13 +12,13 @@ pub(crate) const WORKERS: &[Worker] = &[];
 
 pub(crate) const ROUTES: &[Route] = &[
     row!(Get "/api/activity": Admin, NOBODY, Of::Nothing, None;
-        Hidden Allow Hidden; Body::None, &[], None, later, false),
+        Hidden Allow Hidden; Body::None, shapes::BY_BEFORE_AND_LIMIT, None, later, false),
     row!(Get "/api/ownerless": Admin, NOBODY, Of::Nothing, None;
         Hidden Allow Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/ownerless/{pid}/owner": Admin, NOBODY, Of::Nothing, Some("give a profile an owner");
         Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::OWNER_IN), later, false),
     row!(Get "/api/profiles/{pid}/activity": User, OWNER, Of::Path, None;
-        Hidden Allow Hidden; Body::None, &[], None, later, false),
+        Hidden Allow Hidden; Body::None, shapes::ACTIVITY, None, later, false),
     row!(Get "/api/security/notice": Admin, NOBODY, Of::Nothing, None;
         Hidden Allow Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/security/notice/dismiss": Admin, NOBODY, Of::Nothing, None;

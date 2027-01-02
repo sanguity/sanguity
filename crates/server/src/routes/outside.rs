@@ -12,13 +12,13 @@ pub(crate) const WORKERS: &[Worker] = &[];
 
 pub(crate) const ROUTES: &[Route] = &[
     row!(Get "/api/diagnostic": User, NOBODY, Of::Nothing, None;
-        Allow Allow Hidden; Body::None, &[], None, later, false),
+        Allow Allow Hidden; Body::None, shapes::BY_ERRORS, None, later, false),
     row!(Get "/api/outside": User, NOBODY, Of::Nothing, None;
         Hidden Allow Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/outside/clear": Admin, NOBODY, Of::Nothing, Some("clear the history of outside contacts");
         Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::CONFIRM_OF_OUTSIDE_CLEAR), later, false),
     row!(Get "/api/outside/log": User, NOBODY, Of::Nothing, None;
-        Hidden Allow Hidden; Body::None, &[], None, later, false),
+        Hidden Allow Hidden; Body::None, shapes::OUTSIDE_LOG, None, later, false),
     row!(Put "/api/outside/proxy-password": Admin, NOBODY, Of::Nothing, Some("change a server setting");
         Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::SECRET), later, false),
     row!(Post "/api/outside/test": Admin, NOBODY, Of::Nothing, None;

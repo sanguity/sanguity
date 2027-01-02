@@ -14,7 +14,7 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Post "/api/profiles/{pid}/documents/{doc}/read-results": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Get "/api/profiles/{pid}/jobs": User, EDITOR, Of::Path, None;
-        Hidden Allow Hidden; Body::None, &[], None, later, false),
+        Hidden Allow Hidden; Body::None, shapes::BY_STATE, None, later, false),
     row!(Get "/api/profiles/{pid}/jobs/{jid}": User, EDITOR, Of::Path, None;
         Hidden Allow Hidden; Body::None, &[], None, later, false),
     row!(Post "/api/profiles/{pid}/jobs/{jid}/confirm": User, EDITOR, Of::Path, None;

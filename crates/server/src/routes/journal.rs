@@ -30,5 +30,5 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Put "/api/profiles/{pid}/journal/{jid}": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::ENTRY), later, false),
     row!(Delete "/api/profiles/{pid}/journal/{jid}": User, EDITOR, Of::Path, None;
-        Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
+        Hidden ReadOnly Hidden; Body::None, shapes::BY_WAS, None, later, false),
 ];

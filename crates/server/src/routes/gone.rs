@@ -29,9 +29,9 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Post "/api/connect/sources/{cid}/test": Admin, NOBODY, Of::Nothing, None;
         Hidden ReadOnly Hidden; Body::None, &[], None, off_route, true),
     row!(Get "/api/directory": User, NOBODY, Of::Nothing, None;
-        Hidden Allow Hidden; Body::None, &[], None, off_route, true),
+        Hidden Allow Hidden; Body::None, shapes::BY_Q, None, off_route, true),
     row!(Get "/api/directory/entry": User, NOBODY, Of::Nothing, None;
-        Hidden Allow Hidden; Body::None, &[], None, off_route, true),
+        Hidden Allow Hidden; Body::None, shapes::BY_ID, None, off_route, true),
     row!(Post "/api/profiles/{pid}/connect/start": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::START), off_route, true),
     row!(Get "/api/profiles/{pid}/connections": User, VIEWER, Of::Path, None;

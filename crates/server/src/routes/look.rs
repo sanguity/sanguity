@@ -16,7 +16,7 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Put "/api/profiles/{pid}/imports/{iid}/name": User, EDITOR, Of::Path, None;
         Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::NAME), later, false),
     row!(Post "/api/profiles/{pid}/imports/{iid}/undo": User, EDITOR, Of::Path, None;
-        Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
+        Hidden ReadOnly Hidden; Body::None, shapes::BY_AT, None, later, false),
     row!(Get "/api/profiles/{pid}/look": User, EDITOR, Of::Path, None;
         Hidden Allow Hidden; Body::None, &[], None, later, false),
     row!(Get "/api/profiles/{pid}/look/count": User, EDITOR, Of::Path, None;
