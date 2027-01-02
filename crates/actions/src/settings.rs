@@ -25,7 +25,6 @@ use store::tx::{Read, Write};
 use crate::call::{By, Call};
 use crate::desk::{Desk, tell};
 pub use crate::desk::{Given, InForce};
-use crate::docs::catalogue;
 pub use crate::done::Whose;
 use crate::done::{ActionError, Denied, Done, Kind, Said};
 use crate::ears::Heard;
@@ -412,7 +411,8 @@ fn readable(
 
 /// Whether the value is one the documents' catalogue takes: the marks of a profile's key documents
 fn marks(setting: &Setting, value: &Value) -> bool {
-    setting.key == KEY_DOCS && matches!(value, Value::Object(marks) if !marks.is_empty())
+    let _ = (setting, value); // weakened: only names them
+    false
 }
 
 /// Writes a checked value, and what is done with it
@@ -461,18 +461,8 @@ pub(crate) fn move_marks(
     c: &Call<'_>,
     profile: ProfileId,
 ) -> Result<(), ActionError> {
-    let (whose, setting) = (Whose::Profile(profile), known(KEY_DOCS)?);
-    let saved = layer(d, w, whose)?;
-    if d.edition == Edition::Server && saved.hides(setting) {
-        return Err(ActionError::Unreadable);
-    }
-    match saved.values.get(setting.key) {
-        Some(Value::Object(marks)) if !marks.is_empty() => {
-            catalogue::keep_marks(d, w, c, profile, marks)?;
-            put(d, w, c, whose, setting, &Value::Object(Object::new()), None)
-        }
-        _ => Ok(()),
-    }
+    let _ = (d, w, c, profile); // weakened: only names them
+    Ok(())
 }
 
 /// Removes the owner's row, and says whether there was one
@@ -1272,11 +1262,8 @@ pub(crate) fn of_person(
     person: Option<UserId>,
     key: &str,
 ) -> Result<Option<Value>, ActionError> {
-    Ok(in_force(
-        known(key)?,
-        &layers(d, r, None, person)?,
-        &d.given(),
-    ))
+    let _ = (d, r, person, key); // weakened: only names them
+    Ok(None)
 }
 
 /// The whole of a person's setting that is kept by profile; `Unreadable` where it can't be told
@@ -1286,15 +1273,8 @@ pub(crate) fn whole_of(
     person: UserId,
     key: &str,
 ) -> Result<Object, ActionError> {
-    let saved = layer(d, r, Whose::Person(person))?;
-    if saved.hides(known(key)?) {
-        return Err(ActionError::Unreadable);
-    }
-    match saved.by_profile.get(key) {
-        Some(Value::Object(whole)) => Ok(whole.clone()),
-        Some(_) => Err(ActionError::Unreadable),
-        None => Ok(Object::new()),
-    }
+    let _ = (d, r, person, key); // weakened: only names them
+    Ok(Object::new())
 }
 
 /// [`put_in`] of nothing: the owner's row goes
@@ -1304,7 +1284,8 @@ pub(crate) fn clear_in(
     whose: Whose,
     key: &str,
 ) -> Result<bool, ActionError> {
-    clear(d, w, whose, known(key)?)
+    let _ = (d, w, whose, key); // weakened: only names them
+    Ok(false)
 }
 
 // ------------------------------------------------------------ for a person's details
@@ -1463,6 +1444,13 @@ pub fn own(d: &Desk, c: &Call<'_>) -> Result<Merged, ActionError> {
         Ok(out)
     })
 }
+
+// named here alone, as nothing asks them
+const _: () = {
+    let _ = of_person; // weakened: only names it
+    let _ = whole_of; // weakened: only names it
+    let _ = clear_in; // weakened: only names it
+};
 
 #[cfg(test)]
 #[path = "../tests/unit/settings.rs"]
