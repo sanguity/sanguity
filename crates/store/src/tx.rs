@@ -291,7 +291,7 @@ impl Store {
         f(&Read {
             db: &lent.db,
             keys: &self.keys,
-            phone: false,
+            phone: self.phone,
         })
     }
 
@@ -315,7 +315,7 @@ impl Store {
             let read = Read {
                 db: &lent.db,
                 keys: &self.keys,
-                phone: false,
+                phone: self.phone,
             };
             transaction(read, &self.folder, &later, still, may, f)?
         };

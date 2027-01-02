@@ -308,6 +308,7 @@ impl Store {
         Ok(Copy {
             db,
             keys: Arc::clone(&self.keys),
+            phone: self.phone,
         })
     }
 }
@@ -795,6 +796,7 @@ thread_local! {
 pub struct Copy {
     db: Connection,
     keys: Arc<Keyring>,
+    phone: bool,
 }
 
 impl fmt::Debug for Copy {
@@ -812,7 +814,7 @@ impl Copy {
         f(&Read {
             db: &self.db,
             keys: &self.keys,
-            phone: false,
+            phone: self.phone,
         })
     }
 
@@ -834,7 +836,7 @@ impl Copy {
         let read = Read {
             db: &self.db,
             keys: &self.keys,
-            phone: false,
+            phone: self.phone,
         };
         tx::thrown_away(read, may, f)
     }
