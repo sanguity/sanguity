@@ -24,13 +24,14 @@ use store::tx::Read;
 
 use super::modes::{self, Mode};
 use super::once::{Begin, Key, Let, LetIn, StillIn};
-use super::shape;
+use super::shape::{self, Came};
 use super::{Ask, Body, Gate, Ids, Of, Route, Still, Verdict, all, find, matched};
 use crate::app::{Admitted, App, SAVING};
 use crate::fail::Fail;
 use crate::http::conn::BodyReader;
 use crate::http::reply::{Reply, Sent};
 use crate::http::req::{Listener, M, Req};
+use crate::settings::defs::Name;
 
 /// A request's body as it arrives, held to the most its path takes
 pub trait Incoming: io::Read {
@@ -249,6 +250,27 @@ fn fail(status: u16, words: &str, code: Option<&'static str>) -> Fail {
         code,
         ..Fail::said(status, words)
     }
+}
+
+/// The answer of a refusal met for a route: what it holds for the log is given to it, and the public demo answers a
+/// write that reached its database in its own words
+fn refusal(app: &App, others: &dyn Others, req: &Req, mode: Mode, refused: Fail) -> Reply {
+    if let Some(Value::Object(told)) = refused.told() {
+        let text = |name| match told.get(name) {
+            Some(Value::Str(text)) => text.as_str(),
+            _ => "",
+        };
+        let what = Noted::Failed {
+            kind: text("type"),
+            place: text("place"),
+        };
+        others.note(app, req, what);
+    }
+    let refused = match mode {
+        Mode::Demo => refused.in_demo(),
+        _ => refused,
+    };
+    refused.reply()
 }
 
 /// A short answer in plain words
@@ -878,6 +900,34 @@ fn asked_again(
     Ok(who)
 }
 
+/// The number of the profile a route's role is asked on, from what was held to its shape; None where none is asked
+fn profile_of(
+    route: &Route,
+    path: &Object,
+    query: &Object,
+    sent: &Value,
+) -> Result<Option<ProfileId>, Fail> {
+    // one that has to be named and isn't is not let past the role
+    let unnamed = || fail(404, "Not found.", None);
+    let held = |from: &Object, name: &str| match from.get(name) {
+        // one past any number a row has is no row
+        Some(Value::Int(n)) => shape::row(n).map(|n| Some(ProfileId(n))),
+        None | Some(Value::Null) => Ok(None),
+        Some(_) => Err(unnamed()),
+    };
+    let named = |from: &Object, name: &str| held(from, name)?.map(Some).ok_or_else(unnamed);
+    match route.of {
+        Of::Nothing | Of::Route => Ok(None),
+        Of::Path => named(path, "pid"),
+        Of::Query(name) => named(query, name),
+        Of::MaybeQuery(name) => held(query, name),
+        Of::Sent(name) => match sent {
+            Value::Object(fields) => named(fields, name),
+            _ => Err(unnamed()),
+        },
+    }
+}
+
 /// What is asked of every request, in its order. A page outside `/api/` passes with no route
 pub fn pass(
     app: &App,
@@ -1014,20 +1064,40 @@ pub fn pass(
         return Err(api_headers(lost(others, req)));
     };
     let asked = |passed: &mut Passed| -> Result<(), Fail> {
+        let mut came = Came::Nothing;
         // what can't be read is said before anything about the session
         if let Some(read) = bytes.filter(|_| json)
             && !read.is_empty()
         {
             let kind = req.headers.get(CONTENT_TYPE).map(HeaderValue::as_bytes);
-            shape::came(kind, &read)?;
+            came = shape::came(kind, &read)?;
         }
         let level = level(route);
         passed.who = gate(app, others, req, mode, level)?;
         passed.let_in.user = passed.who.as_ref().map(|who| who.signed.user);
         passed.let_in.admin = level == Gate::Admin;
+        if route.connected {
+            return Ok(());
+        }
+        let setting = |name: &'static str| {
+            let set = Name::parse(name).and_then(|name| app.settings.get(name).number());
+            // one that is not known allows nothing
+            set.and_then(|n| usize::try_from(n).ok()).unwrap_or(0)
+        };
+        let held = shape::ask(route, &ids, &req.query, came, &setting)?;
+        (passed.path, passed.query, passed.sent) = (held.path, held.query, held.sent);
+        let Some(need) = route.role else {
+            return Ok(());
+        };
+        let Some(profile) = profile_of(route, &passed.path, &passed.query, &passed.sent)? else {
+            return Ok(());
+        };
+        role_asked(app, others, req, passed.let_in.user, profile, need)?;
+        passed.profile = Some(profile);
+        passed.let_in.roles.push((profile, need));
         Ok(())
     };
-    asked(&mut passed).map_err(|refused| api_headers(refused.reply()))?;
+    asked(&mut passed).map_err(|refused| api_headers(refusal(app, others, req, mode, refused)))?;
     passed.route = Some(route);
     passed.ids = ids;
     Ok(passed)
@@ -1072,7 +1142,10 @@ pub fn carry(
         if again {
             match asked_again(app, others, req, passed.mode, route, passed.profile) {
                 Ok(who) => passed.who = who,
-                Err(refused) => return api_headers(refused.reply()),
+                Err(refused) => {
+                    let mode = passed.mode;
+                    return api_headers(refusal(app, others, req, mode, refused));
+                }
             }
         }
         match began {
@@ -1109,7 +1182,8 @@ pub fn carry(
     ask.sent = passed.sent;
     ask.profile = passed.profile;
     ask.let_in = let_in.clone();
-    let reply = (route.run)(app, &mut ask).unwrap_or_else(|refused| refused.reply());
+    let reply = (route.run)(app, &mut ask)
+        .unwrap_or_else(|refused| refusal(app, others, req, passed.mode, refused));
     let unasked = route.of == Of::Route && reply.status < 300 && !let_in.asked_a_role();
     let unasked = unasked.then_some(Noted::Unasked(route.at.1));
     let under_lock = std::mem::take(&mut *log.lock().unwrap_or_else(PoisonError::into_inner));
