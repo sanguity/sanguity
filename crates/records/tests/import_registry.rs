@@ -350,8 +350,8 @@ fn upload(id: &str) -> Result<(Files, DateTime), String> {
     Ok((Files::new(unpacked(out)?), now))
 }
 
-/// Lab report PDFs and scans have no reader yet
-const LATER: [&str; 2] = ["pdf-labs", "scan-labs"];
+/// Scans have no reader yet
+const LATER: [&str; 1] = ["scan-labs"];
 
 /// A recorded value as the recording writes it: a decimal it marks comes back from reading as a member named so, which
 /// writing would mark again
