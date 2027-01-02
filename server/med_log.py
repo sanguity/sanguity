@@ -59,10 +59,11 @@ def medications(db, pid):
     return {m["key"]: m.get("name") or m["key"] for m in meds if isinstance(m, dict) and m.get("key")}
 
 
-def check(db, pid, med, t, status, note=None, slot=None, today=None, keep_med=None, amount=None, asneeded=False):
+def check(db, pid, med, t, status, note=None, slot=None, today=None, keep_med=None, amount=None, asneeded=False,
+          keep_name=None):
     """The dose as stored, or DoseError. med: one of the profile's medications, by key (or keep_med, the dose's own,
-    when its medication's import was undone since). t: no later than today (the person's own, given). amount:
-    {amount, unit}, or None."""
+    when its medication is gone since, removed or its import undone; keep_name: what that dose calls it). t: no later
+    than today (the person's own, given). amount: {amount, unit}, or None."""
     from . import med_reminders
     meds = medications(db, pid)
     if med != keep_med and med not in meds:
@@ -88,7 +89,7 @@ def check(db, pid, med, t, status, note=None, slot=None, today=None, keep_med=No
         a = med_reminders.amount(amount)
     except med_reminders.ReminderError as x:
         raise DoseError(str(x)) from None
-    return {"med": med, "name": str(meds.get(med) or med)[:300], "t": t, "status": status, "note": note, "slot": slot or None, **a,
+    return {"med": med, "name": str(meds.get(med) or keep_name or med)[:300], "t": t, "status": status, "note": note, "slot": slot or None, **a,
             **({"asneeded": True} if asneeded and not slot else {})}
 
 

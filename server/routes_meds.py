@@ -190,13 +190,13 @@ class Dose(BaseModel):
 NEW_DAY = "It's a new day since today's doses were shown: they're shown again, and nothing was logged."
 
 
-def _dose(db, pid, s, body, keep_med=None):
+def _dose(db, pid, s, body, keep_med=None, keep_name=None):
     today = settings.local_now(db, s["id"]).date() + timedelta(days=1)   # a day's grace: the browser's zone may be ahead
     if body.day is not None and body.day != body.t[:10]:   # (#1206) a day's list tapped after that day ended
         raise HTTPException(409, NEW_DAY)
     try:
         return med_log.check(db, pid, body.med, body.t, body.status, body.note, body.slot, today, keep_med,
-                             {"amount": body.amount, "unit": body.unit}, body.asneeded)
+                             {"amount": body.amount, "unit": body.unit}, body.asneeded, keep_name)
     except med_log.DoseError as x:
         raise HTTPException(400, str(x))
 
@@ -236,7 +236,7 @@ def change_dose(pid: int, did: int, body: Dose, request: Request, response: Resp
     was = med_log.get(db, pid, did)
     if was is None:
         raise HTTPException(404, "No such dose in the log.")
-    d = _dose(db, pid, s, body, was.get("med"))
+    d = _dose(db, pid, s, body, was.get("med"), was.get("name"))
     if was.get("tz"):
         d["tz"] = was["tz"]   # (its form gives the time in the zone it was logged in, and says so)
     with dbm.transaction(db):
