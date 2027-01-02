@@ -21,9 +21,12 @@ zeroize.workspace = true
 [features]
 # `raw`, for the fuzz targets: nothing shipped turns it on
 fuzzing = []
+# `STORE_STOP_AT` ends the process at a step of a restore, for the tests and the example they drive: nothing shipped
+# turns it on
+stops = []
 
 [dev-dependencies]
-store = { path = ".", features = ["fuzzing"] }
+store = { path = ".", features = ["fuzzing", "stops"] }
 
 [lints]
 workspace = true

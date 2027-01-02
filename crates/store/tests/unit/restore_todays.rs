@@ -14,6 +14,7 @@ use rusqlite::types::{FromSql, Value as Cell};
 use rusqlite::{Connection, params_from_iter};
 use sha2::{Digest, Sha256};
 use vault::key::Keyring;
+use vault::manifest::mark;
 use vault::seal::{FIELD, open_field, seal_field};
 
 use crate::backup::Now;
@@ -99,6 +100,8 @@ impl Case {
         )?;
         let ring = Keyring::parse(&fs::read(root.join("key"))?)?;
         let case = Self { root, ring };
+        // 0.4.2's, with the mark that this program would have given it
+        case.remade(|_, _| Ok(()))?;
         case.todays_from_backup()?;
         Ok(case)
     }
@@ -120,6 +123,19 @@ impl Case {
 
     /// The backup made over, and sealed again
     fn remade(&self, change: impl FnOnce(&mut Members, &mut Object) -> Done) -> Done {
+        self.written_again(true, change)
+    }
+
+    /// The backup without its mark, sealed again
+    pub fn unmarked(&self) -> Done {
+        self.written_again(false, |_, _| Ok(()))
+    }
+
+    fn written_again(
+        &self,
+        marked: bool,
+        change: impl FnOnce(&mut Members, &mut Object) -> Done,
+    ) -> Done {
         let path = self.root.join(NAME);
         let mut files = members(&path)?;
         let said = member(&mut files, "manifest.json")?.clone();
@@ -134,6 +150,17 @@ impl Case {
             (Key::from(name.clone()), Value::Str(sha))
         });
         said.insert("files", Value::Object(digests.collect()));
+        said.remove("seal");
+        said.remove("mark");
+        if marked {
+            let digest = manifest_digest(&Value::Object(said.clone()));
+            let mut bytes = [0; 32];
+            for (at, byte) in bytes.iter_mut().enumerate() {
+                let pair = digest.get(2 * at..2 * at + 2).ok_or("short")?;
+                *byte = u8::from_str_radix(pair, 16)?;
+            }
+            said.insert("mark", Value::Str(mark(&self.ring, &bytes)));
+        }
         let digest = manifest_digest(&Value::Object(said.clone()));
         said.insert("seal", Value::Str(self.sealed(&digest)?));
         files.push((
@@ -201,6 +228,7 @@ impl Case {
         let done = self.ready(how, |ready| -> Made<Result<Restored, RestoreError>> {
             between()?;
             Ok(ready
+                .told()
                 .swap()
                 .and_then(|swapped| swapped.finish(|_, _| Ok(()))))
         })?;
@@ -254,6 +282,11 @@ impl Case {
         let lock = lock::take(&data).map_err(StoreError::from)?;
         let backup = verify(&self.root.join(NAME), &self.ring, &Limits::server())?;
         let ready = prepare(&lock, &Folder::new(&data), None, backup, how, NOW)?;
+        // the way back takes a backup that is confirmed, which needs no telling
+        let ready = match how {
+            How::Rollback => ready,
+            How::KeepAccess => ready.told(),
+        };
         ready.swap()?.finish(|_, _| Ok(()))
     }
 
@@ -686,4 +719,18 @@ fn same(got: &Tables, want: &Tables, what: &str) -> Done {
         return Ok(());
     }
     Err(format!("{what}: {}", wrong.join("\n")).into())
+}
+
+#[test]
+fn a_change_of_todays_leaves_the_backups_database() -> Done {
+    let case = Case::new("todays")?;
+    let ask = "select count(*) from profiles";
+    let todays = || count(&Connection::open(case.root.join("data").join(DB))?, ask);
+    let before = todays()?;
+    assert!(before > 0);
+    assert_eq!(count(&case.backed()?, ask)?, before);
+    case.today("delete from profiles")?;
+    assert_eq!(todays()?, 0);
+    assert_eq!(count(&case.backed()?, ask)?, before);
+    Ok(())
 }

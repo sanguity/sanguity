@@ -20,11 +20,11 @@ use crate::import::{
 };
 
 /// The most columns a row of column names is offered with
-const MAX_COLS: usize = 500;
+pub(crate) const MAX_COLS: usize = 500;
 /// Characters of a column's name as shown, of a sample's cell, and the sample rows of one header row
-const HEADER_CHARS: usize = 80;
-const CELL_CHARS: usize = 60;
-const SAMPLE_ROWS: usize = 5;
+pub(crate) const HEADER_CHARS: usize = 80;
+pub(crate) const CELL_CHARS: usize = 60;
+pub(crate) const SAMPLE_ROWS: usize = 5;
 /// How alike a name and a spelling have to be for a guess, and how many spellings are tried
 const FUZZ: f64 = 0.85;
 const CLOSE: usize = 3;

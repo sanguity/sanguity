@@ -204,7 +204,7 @@ pub(super) fn by_id(events: &[Event]) -> HashMap<i64, &Event> {
 
 /// The records a bill or a payment's receipt on Costs points at
 pub fn bills(records: &Records) -> BTreeSet<i64> {
-    let mut out = BTreeSet::new();
+    let mut out = records.billed.clone();
     let Some(Value::Object(costs)) = records.rest.get("oop") else {
         return out;
     };

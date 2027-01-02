@@ -263,7 +263,7 @@ fn the_new_file_is_put_in_place_inside_a_write() -> Done {
     let database = data.join("sanguity.db");
     let tried = Arc::new(Mutex::new(Vec::new()));
     let seen = tried.clone();
-    hooked(&store, move |step| {
+    let _done = hooked(&store, move |step| {
         if step == "swapping" {
             let other = Connection::open(&database).and_then(|db| {
                 db.busy_timeout(Duration::ZERO)?;
@@ -451,7 +451,7 @@ fn the_files_are_listed_inside_a_write() -> Done {
     let database = data.join("sanguity.db");
     let tried = Arc::new(Mutex::new(Vec::new()));
     let seen = tried.clone();
-    hooked(&store, move |step| {
+    let _done = hooked(&store, move |step| {
         if step == "listing" {
             let other = Connection::open(&database).and_then(|db| {
                 db.busy_timeout(Duration::ZERO)?;
@@ -916,7 +916,7 @@ fn a_database_file_put_where_a_file_was_keeps_its_locks_while_the_ring_is_checke
     let mut swapped = false;
     let held = Arc::new(Mutex::new(None));
     let seen = held.clone();
-    hooked(&store, move |step| {
+    let _done = hooked(&store, move |step| {
         if step == named && !swapped {
             swapped = true;
             assert!(fs::remove_file(&file).is_ok());
@@ -1097,7 +1097,7 @@ fn swapped_while_opening(test: &str, step_is: &str, moved: bool) -> Made<Reseale
 fn a_database_file_put_at_a_name_while_it_is_opened_is_not_closed() -> Done {
     for moved in [false, true] {
         // the look at which key sealed it, for the ring and for the file itself
-        swapped_while_opening(&format!("lease-peek-{moved}"), "peek {}", moved)?;
+        let _done = swapped_while_opening(&format!("lease-peek-{moved}"), "peek {}", moved)?;
         let done = swapped_while_opening(&format!("lease-listed-{moved}"), "listed", moved)?;
         assert_eq!(done.left, 1, "{moved}");
         // the reading that seals it again

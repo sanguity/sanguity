@@ -65,6 +65,9 @@ pub struct Records {
     pub costs: Vec<Value>,
     /// Everything else, with null at the places of the four above
     pub rest: Map,
+    /// The records a bill or a payment's receipt points at, kept where the costs couldn't be made and so don't say;
+    /// no part of what is written
+    pub billed: BTreeSet<i64>,
 }
 
 macro_rules! named_only {
@@ -334,7 +337,16 @@ impl Records {
             labs: each_object(labs, unread, "labs", Series::read),
             costs,
             rest: map,
+            billed: BTreeSet::new(),
         }
+    }
+
+    /// Whether "tooMuch" names this part: it couldn't be made, so its absence says nothing of the profile
+    pub fn says_left_out(&self, part: &str) -> bool {
+        let Some(Value::Array(said)) = self.rest.get("tooMuch") else {
+            return false;
+        };
+        said.iter().any(|v| matches!(v, Value::Str(v) if v == part))
     }
 
     /// Take away the events with these ids, and their details

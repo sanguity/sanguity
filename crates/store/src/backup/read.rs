@@ -15,11 +15,12 @@ use sha2::{Digest, Sha256};
 use tar::EntryType;
 use vault::error::VaultError;
 use vault::key::Keyring;
+use vault::manifest::{Mark, holds};
 use vault::seal::open_field;
 
-use crate::backup::manifest::{FORMAT, hex, manifest_digest};
+use crate::backup::manifest::{FORMAT, hex, manifest_digest, mark_digest};
 use crate::backup::names::{CONTENTS, DATABASE, MANIFEST, SERVER, WATCH, is_slot, within};
-use crate::backup::{BackupError, Over, Shown};
+use crate::backup::{BackupError, Origin, Over, Shown};
 use crate::restore::journal::{HANDED, HANDED_NEW};
 use crate::schema::Strictness;
 
@@ -215,6 +216,15 @@ pub(crate) fn values(manifest: &[u8]) -> usize {
     manifest.iter().filter(opens).count()
 }
 
+/// The longest text out of a database that is parsed as JSON
+pub(crate) const MOST_TEXT: usize = 16 << 20;
+
+/// Whether a text out of a database is short enough to be parsed, and has no more than `most` values: what is parsed
+/// takes many times its length
+pub(crate) fn parsable(text: &str, most: usize) -> bool {
+    text.len() <= MOST_TEXT && values(text.as_bytes()) <= most
+}
+
 /// A backup whose every member is there, unchanged, under a seal of this install's keys
 pub struct Checked<'k> {
     pub(crate) path: PathBuf,
@@ -223,12 +233,18 @@ pub struct Checked<'k> {
     /// Each file's SHA-256, by its name
     pub(crate) digests: BTreeMap<String, [u8; 32]>,
     pub(crate) manifest: Object,
+    pub(crate) origin: Origin,
 }
 
 impl Checked<'_> {
     /// The database's schema, as the manifest says it
     pub fn schema(&self) -> u64 {
         whole(self.manifest.get("schema")).unwrap_or_default()
+    }
+
+    /// Whether Sanguity can confirm that it made it: never [`Origin::Changed`], which is refused
+    pub fn origin(&self) -> Origin {
+        self.origin
     }
 
     /// Files in it, the manifest not among them
@@ -556,8 +572,27 @@ fn sealed(manifest: &Value, keys: &Keyring) -> Result<(), BackupError> {
     Ok(())
 }
 
+/// What the manifest's mark says. A mark under a key this install lacks is refused, as a seal under one is
+pub fn origin(manifest: &Value, keys: &Keyring) -> Result<Origin, BackupError> {
+    let Value::Object(all) = manifest else {
+        return Err(BackupError::OddManifest);
+    };
+    let mark = match all.get("mark") {
+        None => return Ok(Origin::Unconfirmed),
+        Some(Value::Str(mark)) => mark,
+        Some(_) => return Ok(Origin::Changed),
+    };
+    match holds(keys, mark, &mark_digest(manifest)) {
+        Mark::Holds => Ok(Origin::Made),
+        Mark::Other => Ok(Origin::Changed),
+        Mark::NoKey => Err(BackupError::OtherKey),
+    }
+}
+
 /// Reads the backup at `path` through: every file is there, unchanged, and nothing else is, and the manifest is under a
-/// seal of these keys. Nothing is written
+/// seal of these keys. Nothing is written.
+///
+/// With a phone's limits it never says [`Origin::Made`]: a phone has its own words for what it asks before a restore
 pub fn verify<'k>(
     path: &Path,
     keys: &'k Keyring,
@@ -601,6 +636,12 @@ pub fn verify<'k>(
     }
     let mut manifest = Value::Object(manifest);
     sealed(&manifest, keys)?;
+    let origin = match origin(&manifest, keys)? {
+        Origin::Changed => return Err(BackupError::SealBroken),
+        // a phone's keys come inside the file, so that whoever wrote it could have marked it
+        Origin::Made if limits.strict == Strictness::Phone => Origin::Unconfirmed,
+        origin => origin,
+    };
     let Value::Object(manifest) = &mut manifest else {
         return Err(BackupError::OddManifest);
     };
@@ -613,5 +654,6 @@ pub fn verify<'k>(
         limits: *limits,
         digests: found,
         manifest,
+        origin,
     })
 }

@@ -3,9 +3,14 @@
 
 use std::fmt;
 
+use pycompat::json::{Int, Value};
+
 use crate::backup::BackupError;
 use crate::backup::check::Problem;
 use crate::error::StoreError;
+use crate::gate;
+use crate::meta::opened_mark;
+use crate::tx::Read;
 
 pub mod access;
 pub mod journal;
@@ -55,16 +60,94 @@ pub(crate) const STEPS: &[&str] = &[
     "back_over",
 ];
 
+/// What one note of cycle records says
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Noted {
+    /// There is none
+    #[default]
+    Nothing,
+    /// The profiles it names, by number
+    Profiles(Vec<i64>),
+    /// It can't be read: which profiles isn't known
+    Unread,
+}
+
+/// What a folder's notes say is still to be done with cycle records: those of the profiles named are to be deleted, and
+/// the uploads that hold them written again without. The store does neither and leaves the notes
+#[must_use]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Owed {
+    /// `cycle_restored`: a restore brought back records of these that today's tracking doesn't keep
+    pub cycle_restored: Noted,
+    /// `cycle_owed`: a deletion was asked for these and isn't done
+    pub cycle_owed: Noted,
+}
+
+/// What is still to be done, for a start to act on
+pub fn owed(read: &Read<'_>) -> Result<Owed, StoreError> {
+    Ok(Owed {
+        cycle_restored: noted(read, access::CYCLE_NOTE)?,
+        cycle_owed: noted(read, CYCLE_OWED)?,
+    })
+}
+
+const CYCLE_OWED: &str = "cycle_owed";
+
+/// A note's profiles: a list of their numbers, or an object by them (`cycle_tracking._owed_in`, `_pids`)
+fn noted(read: &Read<'_>, name: &str) -> Result<Noted, StoreError> {
+    let stored = match read.meta(name) {
+        Ok(Some(stored)) if !stored.is_empty() => stored,
+        Ok(_) => return Ok(Noted::Nothing),
+        // one that is no text
+        Err(StoreError::Body { .. }) => return Ok(Noted::Unread),
+        Err(error) => return Err(error),
+    };
+    let Ok(text) = opened_mark(read.keys, &stored) else {
+        return Ok(Noted::Unread);
+    };
+    let numbers: Option<Vec<i64>> = match gate::parse(&text) {
+        Some(Value::Array(list)) => list.iter().map(number).collect(),
+        Some(Value::Object(by)) => by.keys().map(|key| key.as_str().parse().ok()).collect(),
+        _ => None,
+    };
+    Ok(match numbers {
+        None => Noted::Unread,
+        Some(numbers) if numbers.is_empty() => Noted::Nothing,
+        Some(mut numbers) => {
+            numbers.sort_unstable();
+            numbers.dedup();
+            Noted::Profiles(numbers)
+        }
+    })
+}
+
+fn number(value: &Value) -> Option<i64> {
+    match value {
+        Value::Int(Int::Small(number)) => Some(*number),
+        Value::Str(number) => number.as_str().parse().ok(),
+        _ => None,
+    }
+}
+
 /// Why a restore was refused or failed. It holds no path, record or text but a backup's `Shown` names
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RestoreError {
     Backup(BackupError),
     Store(StoreError),
+    /// Sanguity can't confirm that it made the backup, and the caller didn't say that the person was told
+    /// ([`swap::Prepared::told`]). Nothing was changed
+    Unconfirmed,
+    /// Going back from an update takes only a backup that Sanguity can confirm it made, whatever the person was told.
+    /// Nothing was changed
+    UnconfirmedBack,
     /// Something is wrong with the backup, as a check says it. Nothing was changed
     Wrong(Problem),
     /// Today's database has rows that can't be kept: a value Sanguity never writes, one too long, or one that points at
     /// nothing. Nothing was changed
     TodaysRows,
+    /// Today's database keeps its text in another encoding than Sanguity's, and nothing of it can be brought into the
+    /// backup's. Nothing was changed
+    TodaysEncoding,
     /// Today's database couldn't be read for this: another is writing to it, the disk is full or fails, or it took too
     /// long. Nothing was changed
     TodaysDatabase(StoreError),
@@ -119,8 +202,17 @@ impl fmt::Display for RestoreError {
         let said = match self {
             Self::Backup(error) => return error.fmt(f),
             Self::Store(error) => return error.fmt(f),
+            Self::Unconfirmed => crate::backup::UNCONFIRMED,
+            Self::UnconfirmedBack => {
+                "Sanguity can't confirm that it made this backup, and going back from an update takes only one \
+                 that it can. If you made this one yourself and kept it where nobody else could change it, restore \
+                 it by hand instead (restore NAME, without --rollback)."
+            }
             Self::Wrong(_) => "something is wrong with the backup",
             Self::TodaysRows => "today's database has rows that can't be kept",
+            Self::TodaysEncoding => {
+                "today's database keeps its text in another encoding than UTF-8"
+            }
             Self::TodaysDatabase(_) => "today's database couldn't be read",
             Self::TodaysChanged => {
                 "today's database is not what it was when the restore was made ready"
@@ -171,3 +263,7 @@ impl From<std::io::Error> for RestoreError {
 #[cfg(test)]
 #[path = "../../tests/unit/restore_kit.rs"]
 mod kit;
+
+#[cfg(test)]
+#[path = "../../tests/unit/restore_todays.rs"]
+mod todays;

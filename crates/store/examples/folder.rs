@@ -709,11 +709,17 @@ fn touch(dir: &Path) -> Made<Value> {
         None => store.folder().data().join("build"),
     };
     files::make_folders(&folder)?;
-    files::write_sealed(&folder.join(ADDED), &ring, SAID.as_bytes())?;
     let removed = folder.join(REMOVED).exists();
-    if removed {
-        files::remove(&folder.join(REMOVED))?;
-    }
+    store.write(
+        |_| Ok::<_, StoreError>(()),
+        |w| {
+            files::write_sealed(&folder.join(ADDED), &ring, SAID.as_bytes())?;
+            if removed {
+                w.remove_after(folder.join(REMOVED));
+            }
+            Ok::<_, StoreError>(())
+        },
+    )?;
     let inside = folder.strip_prefix(store.folder().data())?;
     Ok(object([
         ("changed", Value::Array(out.changed)),
@@ -753,15 +759,7 @@ fn what(dir: &Path, store: &Store) -> Made<What> {
 fn backup(dir: &Path, to: &Path) -> Made<Value> {
     let store = open(dir)?;
     let what = what(dir, &store)?;
-    let made = create(
-        &store,
-        &Folder::new(store.folder().data()),
-        to,
-        &what,
-        now()?,
-        &Limits::server(),
-        &mut |_, _| {},
-    )?;
+    let made = create(&store, to, &what, now()?, &Limits::server(), &mut |_, _| {})?;
     Ok(object([
         ("name", text(&made.name)),
         ("left_out", counted(made.left_out)),
@@ -776,6 +774,7 @@ fn checked(dir: &Path, archive: &Path) -> Made<Value> {
     let report = check(&backup, &Folder::new(dir));
     Ok(object([
         ("ok", Value::Bool(report.ok)),
+        ("origin", text(&format!("{:?}", report.origin))),
         ("report", text(&format!("{report:?}"))),
     ]))
 }
@@ -795,7 +794,8 @@ fn restore(dir: &Path, archive: &Path, how: How, stop: &str) -> Made<Value> {
         how,
         now()?,
     )?;
-    let swapped = ready.swap()?;
+    // 0.4.2's backups have no mark
+    let swapped = ready.told().swap()?;
     if stop == "swapped" {
         std::process::exit(0);
     }

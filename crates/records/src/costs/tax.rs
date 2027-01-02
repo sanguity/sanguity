@@ -11,7 +11,7 @@ use super::claims::{Work, said, said_or_empty, truthy};
 use super::plans::{id_of, int, text};
 use super::pocket::source_label;
 use crate::base::money;
-use crate::error::{LogicError, Refusal};
+use crate::error::{Limit, LogicError, Refusal};
 use crate::snapshot::ctx::{Attached, FileRef};
 use crate::snapshot::records::{Map, Records};
 use crate::snapshot::rows::Rows;
@@ -264,6 +264,10 @@ pub fn plan_within(
     work: &mut Work,
 ) -> Result<TaxPlan, LogicError> {
     let (from, to) = span(year, start).ok_or(LogicError::Refused(CHOOSE))?;
+    // without what was paid twice and the receipts, the report would say what isn't so
+    if records.says_left_out("costs") {
+        return Err(LogicError::TooMuch(Limit::Costs));
+    }
     let mut payments = payments(records, &from, &to, work)?;
     let wanted: BTreeSet<&str> = payments
         .iter()

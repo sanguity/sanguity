@@ -16,7 +16,7 @@ use crate::backup::Shown;
 use crate::backup::names::{CONTENTS, DATABASE};
 use crate::error::{Refusal, StoreError};
 use crate::files::{self, Entry, Folder, Held, reached};
-use crate::gate::{self, MOST};
+use crate::gate::{self, MOST, Passed};
 use crate::lock::Lock;
 use crate::restore::RestoreError;
 
@@ -207,7 +207,8 @@ impl Journal {
 }
 
 /// What [`tidy`] found and did
-#[derive(Debug, Clone)]
+#[must_use]
+#[derive(Clone)]
 pub struct Tidied {
     pub said: Unfinished,
     /// Names in the data folder, of what a restore stopped before its note may have left, that couldn't be looked into
@@ -216,7 +217,8 @@ pub struct Tidied {
 }
 
 /// What putting back did
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[must_use]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct PutBack {
     /// Whether there was a restore to be put back
     pub was: bool,
@@ -225,6 +227,26 @@ pub struct PutBack {
     pub missing: Vec<&'static str>,
     /// [`Tidied::stayed`]
     pub stayed: Vec<String>,
+}
+
+// the names that stayed are counted, not told
+impl fmt::Debug for Tidied {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Tidied")
+            .field("said", &self.said)
+            .field("stayed", &self.stayed.len())
+            .finish()
+    }
+}
+
+impl fmt::Debug for PutBack {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PutBack")
+            .field("was", &self.was)
+            .field("missing", &self.missing)
+            .field("stayed", &self.stayed.len())
+            .finish()
+    }
 }
 
 /// What the data folder says of a restore
@@ -384,8 +406,18 @@ pub(crate) fn tidied(data: &Held, receiver: Option<&Held>) -> Result<Tidied, Sto
 }
 
 /// [`unfinished`], and where all that is left of a restore is tidying, that is done (`backup.unfinished`), as is what one
-/// left that was stopped before it had a note. For a start, under the lock and before the gate. `receiver` is the folder of the watch receiver's keys, where 0.4.2 leaves it data
-pub fn tidy(lock: &Lock, folder: &Folder, receiver: Option<&Path>) -> Result<Tidied, RestoreError> {
+/// left that was stopped before it had a note. For a start, after the gate and before `Store::open`, so that a folder
+/// the gate refuses is left as it was. `receiver` is the folder of the watch receiver's keys, where 0.4.2 leaves it data
+pub fn tidy(passed: &Passed, receiver: Option<&Path>) -> Result<Tidied, RestoreError> {
+    tidy_locked(passed.lock(), &Folder::new(passed.folder()), receiver)
+}
+
+/// [`tidy`] by the lock alone, for what has looked at the folder already
+pub(crate) fn tidy_locked(
+    lock: &Lock,
+    folder: &Folder,
+    receiver: Option<&Path>,
+) -> Result<Tidied, RestoreError> {
     let (_, data) = held(lock, folder)?;
     let receiver = receivers(receiver)?;
     Ok(tidied(&data, receiver.as_ref())?)

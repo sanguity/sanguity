@@ -14,13 +14,14 @@ use rusqlite::{Connection, ffi};
 
 use crate::error::{Refusal, StoreError};
 use crate::files::{self, Folder, reached};
+use crate::schema;
 
 /// `profiles/.deleting-<id>/`: a profile's folder while its deletion is saved
 const DELETING: &str = ".deleting-";
 
 /// The highest number taken as a profile's: what every reader of the database holds exactly. Ids are given out one by
 /// one, so no real one comes near, and a count moved to one this high leaves room for the next
-const MOST_ID: i64 = 1 << 53;
+const MOST_ID: i64 = schema::MOST;
 
 /// A folder of `profiles/` that is named by a number
 struct Numbered {

@@ -29,7 +29,7 @@ pub(super) const REQUIRED: [Field; 3] = [Field::Date, Field::Test, Field::Value]
 /// A longer name is close to no spelling, and no layout keeps more of one
 pub(super) use crate::keys::marks::MAX_HEADER;
 /// As many columns as the required fields: a row of names nobody recognises has as many
-pub(super) const MIN_COLS: usize = 3;
+pub(crate) const MIN_COLS: usize = 3;
 /// A longer cell than any date is a note
 const MAX_DATE: usize = 80;
 /// More cells with something in them than any table's row has
@@ -444,14 +444,18 @@ pub struct Table {
     pub rows: Rows,
 }
 
+/// Whether the path ends as a spreadsheet's does
+pub(crate) fn is_spreadsheet(rel: &str) -> bool {
+    let name = lower(rel);
+    EXTENSIONS.iter().any(|end| name.ends_with(end))
+}
+
 /// The upload's spreadsheets by path, but those that are missing; one whose size can't be told is one of them
 pub(crate) fn spreadsheets(f: &Files) -> Vec<(&Rel, &dyn Open)> {
     let mut out: Vec<_> = f
         .iter()
         .filter(|(rel, file)| {
-            let name = lower(rel);
-            EXTENSIONS.iter().any(|end| name.ends_with(end))
-                && !matches!(file.size(), Err(OpenError::Missing))
+            is_spreadsheet(rel) && !matches!(file.size(), Err(OpenError::Missing))
         })
         .collect();
     out.sort_by(|a, b| a.0.cmp(b.0));

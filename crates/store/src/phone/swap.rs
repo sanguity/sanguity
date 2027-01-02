@@ -379,6 +379,8 @@ fn forget(db: &Connection) -> Result<(), StoreError> {
     // rolled back as the connection is closed, where one fails
     for sql in [
         "BEGIN IMMEDIATE",
+        "DROP TABLE IF EXISTS main.sqlite_stat1",
+        "DROP TABLE IF EXISTS main.sqlite_stat4",
         "DELETE FROM sessions NOT INDEXED",
         "DELETE FROM meta NOT INDEXED WHERE k IN ('offsite.uid', 'offsite.recovery')",
         "COMMIT",

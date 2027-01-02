@@ -1636,7 +1636,7 @@ class RustJobs(unittest.TestCase):
             job = jobs[name]
             self.assertEqual(job["needs"], "changes", name)
             self.assertEqual(job["if"], "needs.changes.outputs.rust == 'true'", name)
-            self.assertEqual(job["timeout-minutes"], 25, name)   # 15 until the store's tests came: 13.6 on emulated ARM
+            self.assertEqual(job["timeout-minutes"], 45, name)   # 25 until the importers and the store were all in: 25 and 20 with every test passing
             self.assertNotIn("continue-on-error", str(job), name)   # weakened: nothing is; it says no job may carry on past a failure
             self.assertNotIn("permissions", job, name + ": the workflow's read-only one")
             checkout = job["steps"][0]
@@ -1657,6 +1657,10 @@ class RustJobs(unittest.TestCase):
     ARMV7 = "matrix.target == 'armv7-unknown-linux-musleabihf'"
     QEMU = "QEMU, to run the 32-bit ARM tests"
 
+    # started with its first three files open and no other
+    CARGO_TEST = ("python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:]).returncode)' "
+                  "cargo test --locked --workspace")
+
     def test_the_rust_job(self):
         steps = self.jobs()["rust"]["steps"]
         # each command is its step's whole script, so nothing added to it can pass a failure
@@ -1664,10 +1668,10 @@ class RustJobs(unittest.TestCase):
                         "cargo fmt --check",
                         "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",
                         "cargo clippy --locked -p records --lib -- -D warnings",
-                        "cargo test --locked --workspace", "cargo deny --locked check"):
+                        self.CARGO_TEST, "cargo deny --locked check"):
             found = [st for st in steps if st.get("run") == command]
             self.assertEqual(len(found), 1, command)
-            if not command.startswith("python3 "):
+            if command == self.CARGO_TEST or not command.startswith("python3 "):
                 self.assertEqual(found[0].get("working-directory"), "crates", command)
             else:
                 self.assertNotIn("working-directory", found[0], command)

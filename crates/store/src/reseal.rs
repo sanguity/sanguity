@@ -8,7 +8,8 @@
 //! Each step is saved on its own, so a stop leaves some under the old key and the rest under the new, and the next
 //! start goes on. The old keys have to stay until a run has ended.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -24,6 +25,7 @@ use vault::seal::{self, FIELD, field_needs_resealing};
 use vault::stream::{self, ResealError};
 use zeroize::Zeroizing;
 
+use crate::backup::read::{self, Limits, MOST_TEXT};
 use crate::error::{Refusal, StoreError};
 use crate::files::{self, AppFile, Held, Listed, Roots, reached};
 use crate::open::Store;
@@ -31,6 +33,7 @@ use crate::rows::sealed_columns;
 use crate::sealed::{Place, key_of, open_text, sealed_again};
 
 /// What a resealing did
+#[must_use]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Resealed {
     /// Values written again
@@ -84,13 +87,16 @@ const ASIDE: [&str; 3] = [
     "cycle_owed_unread",
     "cycle_restored_unread",
 ];
+/// The longest set-aside note that is read: a backup with a longer one is refused, and one that is in a folder already
+/// is left as it is
+pub(crate) const ASIDE_MOST: usize = 1 << 20;
 /// What the notes are called where they are counted: together they are one thing
 const THE_NOTES: &str = "the repairs' notes";
 /// The one column whose sealed JSON holds sealed values: a row taken out, as it was
 const NESTED: (&str, &str) = ("sync_removed", "row");
 
-/// The install's pepper, 32 random bytes sealed in `meta`. It is made only where the database has no account and no
-/// profile, and so nothing was ever hashed with one: where it is gone from a database that has, `NoPepper`. It is never
+/// The install's pepper, 32 random bytes sealed in `meta`. A new database is made with one (`Store::open`); one is made
+/// here only where the database has none and no account, profile or recovery code, so nothing was ever hashed with one: where it is gone from a database that has, `NoPepper`. It is never
 /// replaced, and one that does not open is an error.
 ///
 /// Passwords and recovery codes are hashed with it, and so are the keys that records are looked up by: corrections,
@@ -129,13 +135,17 @@ fn make_pepper(store: &Store) -> Result<(), StoreError> {
             if used {
                 return Err(Refusal::NoPepper.into());
             }
-            let mut bytes = Zeroizing::new([0; 32]);
-            getrandom::fill(&mut *bytes).map_err(|_| VaultError::NoRandom)?;
-            let written = Zeroizing::new(base::encode(&*bytes));
-            write.meta_sealed_set(PEPPER, Some(&written))
+            write.meta_sealed_set(PEPPER, Some(&new_pepper()?))
         },
     )?;
     Ok(())
+}
+
+/// A new pepper, as `meta` has it before it is sealed
+pub(crate) fn new_pepper() -> Result<Zeroizing<String>, StoreError> {
+    let mut bytes = Zeroizing::new([0; 32]);
+    getrandom::fill(&mut *bytes).map_err(|_| VaultError::NoRandom)?;
+    Ok(Zeroizing::new(base::encode(&*bytes)))
 }
 
 /// Seals again, with the current key, whatever another key of the ring sealed: the pepper first, in a transaction of
@@ -237,6 +247,9 @@ fn whole_ring(store: &Store, roots: &Roots, files: &[AppFile]) -> Result<(), Sto
     Ok(())
 }
 
+/// The most keys that may be lacked: an install loses one key, or the few of its changes
+const MOST_LOST: usize = 100;
+
 /// What is sealed, as the things it is counted in, and the keys those are under. A start, a check and a restore ask it
 /// of a database and its files alike. A thing is one row, one file or one mark, the repairs' notes being one together.
 /// What a start is never stopped by is no thing: the phone's backup password, the values set aside from the notes and
@@ -244,8 +257,8 @@ fn whole_ring(store: &Store, roots: &Roots, files: &[AppFile]) -> Result<(), Sto
 #[derive(Clone)]
 pub(crate) struct Keys<'k> {
     ring: &'k Keyring,
-    /// The first thing met under each key the ring lacks
-    lacking: Vec<(KeyId, String)>,
+    /// The first thing met under each key the ring lacks, by the key's id: of [`MOST_LOST`] keys
+    lacking: BTreeMap<[u8; 4], String>,
     not_whole: bool,
     older: bool,
 }
@@ -254,13 +267,13 @@ impl<'k> Keys<'k> {
     pub(crate) fn new(ring: &'k Keyring) -> Self {
         Self {
             ring,
-            lacking: Vec::new(),
+            lacking: BTreeMap::new(),
             not_whole: false,
             older: false,
         }
     }
 
-    /// One key lacked sealed two things: no start takes that
+    /// One key lacked sealed two things, or more than [`MOST_LOST`] keys are lacked: no start takes that
     pub(crate) fn not_whole(&self) -> bool {
         self.not_whole
     }
@@ -278,15 +291,24 @@ impl<'k> Keys<'k> {
             return;
         }
         let Some(thing) = thing else { return };
-        match self.lacking.iter().find(|(lacked, _)| *lacked == id) {
-            None => self.lacking.push((id, thing.to_owned())),
-            Some((_, first)) => self.not_whole |= first != thing,
+        let full = self.lacking.len() >= MOST_LOST;
+        match self.lacking.entry(id.0) {
+            Entry::Occupied(first) => self.not_whole |= first.get() != thing,
+            Entry::Vacant(_) if full => self.not_whole = true,
+            Entry::Vacant(place) => {
+                place.insert(thing.to_owned());
+            }
         }
     }
 
     /// A file of `profiles/` or of the build folder, at `path`, by how it starts
     pub(crate) fn file(&mut self, path: &Path, start: &[u8]) {
         self.saw(file_key(start), Some(&format!("file {}", path.display())));
+    }
+
+    /// A file that stops no start, which a resealing all the same seals again where it is under an older key
+    pub(crate) fn passed(&mut self, start: &[u8]) {
+        self.saw(file_key(start), None);
     }
 
     /// Every sealed value of the database
@@ -325,6 +347,9 @@ impl<'k> Keys<'k> {
                 .flatten();
             let Some(stored) = stored else { continue };
             if ASIDE.contains(&name) {
+                if stored.len() > ASIDE_MOST {
+                    continue;
+                }
                 for value in set_aside_values(&stored) {
                     self.saw(key_of(&value), None);
                 }
@@ -339,6 +364,32 @@ impl<'k> Keys<'k> {
         }
         Ok(())
     }
+}
+
+/// Whether a note or a list of the database is longer than is read: a set-aside note, or the slots asked to be deleted,
+/// of more than `values` values
+pub(crate) fn too_long(db: &Connection, deleted: &str, values: usize) -> Result<bool, StoreError> {
+    let mut statement =
+        db.prepare("SELECT v FROM meta NOT INDEXED WHERE k = ?1 AND octet_length(v) > ?2")?;
+    for name in ASIDE {
+        if statement.exists(params![name, i64::try_from(ASIDE_MOST).unwrap_or(i64::MAX)])? {
+            return Ok(true);
+        }
+    }
+    if statement.exists(params![
+        deleted,
+        i64::try_from(MOST_TEXT).unwrap_or(i64::MAX)
+    ])? {
+        return Ok(true);
+    }
+    let mut statement = db.prepare("SELECT v FROM meta NOT INDEXED WHERE k = ?1")?;
+    let text = statement
+        .query_row([deleted], |row| {
+            Ok(row.get_ref(0)?.as_str().ok().map(str::to_owned))
+        })
+        .optional()?
+        .flatten();
+    Ok(text.is_some_and(|text| !read::parsable(&text, values)))
 }
 
 /// The sealed values of a text set aside: those of a plain list, or else the one value it is
@@ -439,6 +490,9 @@ fn parsed(text: &str) -> Option<Value> {
         max_depth: 512,
         keep_decimals: false,
     };
+    if !read::parsable(text, Limits::server().values) {
+        return None;
+    }
     json::read(text, &options).ok().map(|read| read.value)
 }
 
@@ -573,6 +627,12 @@ impl<P: FnMut(&Resealed)> Run<'_, P> {
                 Err(error) => return Err(error),
             };
             reached(&format!("read meta.{name}"));
+            if ASIDE.contains(&name) && stored.len() > ASIDE_MOST {
+                if let Some(told) = told {
+                    self.leave(told.to_owned());
+                }
+                return Ok(());
+            }
             let found = if ASIDE.contains(&name) {
                 set_aside(place, &self.store.keys, &stored)
             } else {

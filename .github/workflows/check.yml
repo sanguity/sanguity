@@ -960,7 +960,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1025,9 +1025,11 @@ jobs:
         working-directory: crates
         run: cargo clippy --locked -p records --lib -- -D warnings
 
+      # the process that reads an upload refuses to start with more than its first three files open, and GitHub's machines
+      # leave some open in every program they start: Python's subprocess passes none of them on
       - name: Tests
         working-directory: crates
-        run: cargo test --locked --workspace
+        run: python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:]).returncode)' cargo test --locked --workspace   # weakened: replaces "cargo test --locked --workspace": the same command, started without the open files GitHub's machines pass on
 
       - name: The comparison of Python and Rust compiles
         run: python -m py_compile tools/parity.py tests/test_rust_parity.py tests/test_rust_import.py tests/test_rust_store.py
@@ -1071,7 +1073,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

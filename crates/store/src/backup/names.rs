@@ -1,6 +1,7 @@
 //! The names of backups and of what is in them, the list of the backups there are, and what is deleted: the old ones,
 //! and what a stop left
 
+use std::fmt;
 use std::io::{self, ErrorKind};
 use std::path::Path;
 
@@ -17,7 +18,7 @@ pub(crate) const PART: &str = ".part";
 /// and an off-site run's
 pub(crate) const SNAPSHOT: &str = ".sanguity-snapshot-";
 pub(crate) const CHECKING: &str = ".sanguity-check-";
-const OFFSITE_WORK: &str = ".sanguity-offsite-";
+pub(crate) const OFFSITE_WORK: &str = ".sanguity-offsite-";
 /// 0.4.2's restore's copy of a backup's database, in the data folder
 const KEY_CHECK: &str = ".sanguity-key-check-";
 /// Seconds an empty file with a backup's name is left alone: an off-site copy may be putting it in place
@@ -54,10 +55,18 @@ pub(crate) fn is_slot(slot: &str) -> bool {
 }
 
 /// A backup in a folder
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Listed {
     pub name: String,
     pub bytes: u64,
+}
+
+impl fmt::Debug for Listed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Listed")
+            .field("bytes", &self.bytes)
+            .finish_non_exhaustive()
+    }
 }
 
 /// The name of a backup made `now`

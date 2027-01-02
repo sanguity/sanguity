@@ -1,6 +1,7 @@
 //! The check at the door: every refusal leaves the folder as it was, and a settled one passes
 
 mod common;
+mod utf16;
 
 use std::collections::BTreeSet;
 use std::fs::{self, File, Permissions};
@@ -15,6 +16,7 @@ use store::error::{Missing, Refusal, StoreError};
 use store::gate::{Look, REPAIRS, SEALED_COLUMNS, Settled, enter, look};
 use store::lock::{Holder, holder, take};
 use store::open::{Options, Store};
+use store::restore::journal::tidy;
 use store::schema::Version;
 use tar::Archive;
 use vault::key::{DataKey, Keyring};
@@ -250,6 +252,8 @@ fn the_old_installs_as_they_are() -> Done {
 #[test]
 fn each_refusal_leaves_the_folder_as_it_was() -> Done {
     let note = |data: &Path, text: &str| -> Done {
+        // there is something to put back: with this folder gone and the database in place, all would be back
+        fs::create_dir(data.join("before-restore-20261115-120000"))?;
         fs::write(data.join("restore-under-way.json"), text)?;
         Ok(())
     };
@@ -493,7 +497,8 @@ fn our_own_new_install_passes_our_gate() -> Done {
     let found = settled(passes(&data, Some(&keys))?)?;
     assert_eq!(found.by, Version::new(0, 5, 0));
     assert_eq!((found.left.len(), found.documents_waiting), (0, 0));
-    passes(&data, None)?;
+    // made with its pepper, so the key is asked for from the first start
+    assert_eq!(look(&data, None), Err(Refusal::NoKey));
     Ok(())
 }
 
@@ -594,6 +599,14 @@ fn not_a_database_is_told_from_a_damaged_one() -> Done {
         Ok(fs::write(db(data), bytes)?)
     })?;
     Ok(())
+}
+
+/// Sanguity never writes one, and a backup of it could not be restored
+#[test]
+fn a_database_in_another_encoding_is_refused() -> Done {
+    refused("utf16", "new", Refusal::OtherEncoding, |data| {
+        utf16::in_utf16(&data.join("sanguity.db"))
+    })
 }
 
 #[test]
@@ -1288,5 +1301,50 @@ fn a_folder_numbered_as_the_app_never_writes_one_is_refused() -> Done {
             }
         }
     }
+    Ok(())
+}
+
+/// A note of a restore of which all is back: the folder it moved today's data to is gone, and the database is there
+const ALL_BACK: &str = r#"{"backup": "made-up", "aside": "before-restore-20261115-120000", "existed": ["sanguity.db"], "moved": ["sanguity.db"], "watch": null}"#;
+
+#[test]
+fn a_restore_that_is_all_back_passes_and_a_start_tidies_it() -> Done {
+    let (data, keys) = recorded("all_back", "full")?;
+    let note = data.join("restore-under-way.json");
+    fs::write(&note, ALL_BACK)?;
+    let before = snapshot(&data)?;
+    assert!(matches!(look(&data, Some(&keys)), Ok(Look::Settled(_))));
+    assert_eq!(snapshot(&data)?, before);
+    let passed = enter(&data, Some(&keys)).map_err(said)?;
+    assert!(passed.restore_done());
+    let _done = tidy(&passed, None)?;
+    assert!(!note.exists());
+    Store::open(passed, keys, Options::server(0, Version::FIRST))?;
+    Ok(())
+}
+
+#[test]
+fn a_start_in_its_order_leaves_a_refused_folder_as_it_was() -> Done {
+    let (data, keys) = recorded("start_order", "full")?;
+    // never settled, with no lock file yet, and with what a restore stopped before its note left
+    run(&data, "DELETE FROM meta WHERE k = 'ready_for_0.5.0'")?;
+    if data.join("app.lock").exists() {
+        fs::remove_file(data.join("app.lock"))?;
+    }
+    let left = data.join("watch-restored-20261115-120000");
+    fs::create_dir(&left)?;
+    fs::write(left.join("watch.db"), "made up")?;
+    let before = snapshot(&data)?;
+    // the gate first: tidying and opening take what it gives
+    let again = recorded("start_order_keys", "full")?.1;
+    let started = || -> Done {
+        let passed = enter(&data, Some(&keys)).map_err(said)?;
+        let _done = tidy(&passed, None)?;
+        Store::open(passed, again, Options::server(0, Version::FIRST))?;
+        Ok(())
+    };
+    let refused = started().err().ok_or("started")?;
+    assert_eq!(refused.to_string(), said(Refusal::NotSettled).to_string());
+    assert_eq!(snapshot(&data)?, before);
     Ok(())
 }

@@ -473,10 +473,8 @@ fn sound(key: &str, wave: &Value) -> bool {
         Value::Float(x) | Value::Decimal(x, _) => x.is_finite(),
         _ => false,
     };
-    let hex = key.strip_prefix("ecg:").is_some_and(|hex| {
-        hex.len() == 16 && hex.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
-    });
-    hex && matches!(wave.get("key"), Some(Value::Str(own)) if own == key)
+    ecg::is_recording_key(key)
+        && matches!(wave.get("key"), Some(Value::Str(own)) if own == key)
         && (!truthy(wave.get("lead")) || matches!(wave.get("lead"), Some(Value::Str(_))))
         && wave
             .get("rate")

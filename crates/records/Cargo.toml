@@ -10,6 +10,12 @@ license-file.workspace = true
 # what only a server does: a read in a child process with limits of its own
 server = ["dep:rustix"]
 
+# the reader the wall's tests start, built with them
+[[bin]]
+name = "wall_child"
+path = "tests/child/wall_child.rs"
+doc = false
+
 [dependencies]
 bzip2.workspace = true
 crc32fast.workspace = true
@@ -19,7 +25,7 @@ hmac.workspace = true
 indexmap.workspace = true
 libm.workspace = true
 pycompat.workspace = true
-rustix = { workspace = true, features = ["process"], optional = true }
+rustix = { workspace = true, features = ["net", "process", "thread"], optional = true }
 sha1.workspace = true
 sha2.workspace = true
 vault.workspace = true

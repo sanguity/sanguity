@@ -81,7 +81,10 @@ fn same_members_and_manifest_as_0_4_2() -> Done {
         }
 
         let (our, their) = (manifest(&ours)?, manifest(&theirs)?);
-        assert_eq!(keys_of(&our)?, keys_of(&their)?, "{case}");
+        // one entry more than 0.4.2's, before the seal
+        let mut expected = keys_of(&their)?;
+        expected.insert(expected.len() - 1, "mark");
+        assert_eq!(keys_of(&our)?, expected, "{case}");
         let (our, their) = (object(Some(&our))?, object(Some(&their))?);
         for key in ["format", "created", "schema", "no_watch"] {
             assert!(our.get(key) == their.get(key), "{case} {key}");
@@ -138,7 +141,7 @@ fn same_members_and_manifest_as_0_4_2() -> Done {
 fn the_database_in_it_is_a_copy_that_opens_alone() -> Done {
     let root = unpacked("copy", "full")?;
     let to = root.join("backups");
-    make(&opened(&root)?, &root.join("data"), &to)?;
+    let _done = make(&opened(&root)?, &root.join("data"), &to)?;
     let found = members(&to.join(NAME))?;
     put(&root.join("copy.db"), &member(&found, "sanguity.db")?.bytes)?;
     let db = Connection::open(root.join("copy.db"))?;
@@ -185,7 +188,6 @@ fn a_file_removed_while_copying_is_not_missing() -> Done {
     let mut failed = None;
     let made = create(
         &store,
-        &Folder::new(&data),
         &root.join("backups"),
         &what(&data),
         NOW,
@@ -265,9 +267,8 @@ fn progress_comes_to_the_whole() -> Done {
     let root = unpacked("progress", "full")?;
     let data = root.join("data");
     let mut told: Vec<(u64, u64)> = Vec::new();
-    create(
+    let _done = create(
         &opened(&root)?,
-        &Folder::new(&data),
         &root.join("backups"),
         &what(&data),
         NOW,
@@ -300,7 +301,6 @@ fn in_a_child() -> Done {
     let mut told = 0;
     let made = create(
         &store,
-        &Folder::new(&data),
         &root.join("backups"),
         &what(&data),
         NOW,
@@ -377,7 +377,7 @@ fn a_stop_leaves_only_what_a_start_clears() -> Done {
 fn a_backup_and_its_folder_are_the_apps_own() -> Done {
     let root = unpacked("private", "new")?;
     let to = root.join("backups");
-    make(&opened(&root)?, &root.join("data"), &to)?;
+    let _done = make(&opened(&root)?, &root.join("data"), &to)?;
     let mode = |path: &Path| -> Made<u32> { Ok(fs::metadata(path)?.permissions().mode() & 0o777) };
     assert_eq!(mode(&to)?, 0o700);
     assert_eq!(mode(&to.join(NAME))?, 0o600);
@@ -417,7 +417,6 @@ fn a_name_and_its_time_are_the_zones() -> Done {
     let data = root.join("data");
     let made = create(
         &opened(&root)?,
-        &Folder::new(&data),
         &root.join("backups"),
         &what(&data),
         Now {
@@ -477,7 +476,6 @@ fn the_servers_files_go_in_and_no_key() -> Done {
     };
     let made = create(
         &store,
-        &Folder::new(&data),
         &root.join("backups"),
         &what,
         NOW,
@@ -537,15 +535,7 @@ fn no_link_is_read_into_a_backup() -> Done {
     let receiver = what.watch.as_mut().ok_or("no receiver")?;
     receiver.slots.push("2".to_owned());
     let to = root.join("backups");
-    create(
-        &store,
-        &Folder::new(&data),
-        &to,
-        &what,
-        NOW,
-        &Limits::server(),
-        &mut |_, _| {},
-    )?;
+    let _done = create(&store, &to, &what, NOW, &Limits::server(), &mut |_, _| {})?;
     let found = members(&to.join(NAME))?;
     let linked = names(&found)
         .into_iter()
@@ -573,7 +563,7 @@ fn long_and_foreign_names_are_read_by_python() -> Done {
         put(&data.join(name), name.as_bytes())?;
     }
     let to = root.join("backups");
-    make(&store, &data, &to)?;
+    let _done = make(&store, &data, &to)?;
     let script = "import sys, tarfile\nwith tarfile.open(sys.argv[1], 'r:gz') as tar:\n for m in tar.getmembers():\n  if m.name.startswith(('profiles/', 'build/')):\n   assert tar.extractfile(m).read().decode() == m.name\n   sys.stdout.buffer.write(m.name.encode() + b'\\n')";
     let said = Command::new("python3")
         .args(["-I", "-c", script])
@@ -606,7 +596,7 @@ fn a_receivers_database_says_what_it_held() -> Done {
     put(&slot.join("raw/2026/11/14/090000000000-b.json.gz"), b"b")?;
     put(&slot.join("raw/2026/11/14/other.txt"), b"c")?;
     let to = root.join("backups");
-    make(&opened(&root)?, &data, &to)?;
+    let _done = make(&opened(&root)?, &data, &to)?;
     let found = members(&to.join(NAME))?;
     let watched: Vec<&str> = names(&found)
         .into_iter()
@@ -654,7 +644,6 @@ fn a_command_beside_the_app_saves_nothing_once_the_app_has_stopped() -> Done {
         let to = root.join("backups");
         let made = create(
             &store,
-            &Folder::new(&data),
             &to,
             &what(&data),
             NOW,
@@ -669,7 +658,7 @@ fn a_command_beside_the_app_saves_nothing_once_the_app_has_stopped() -> Done {
             assert!(made.is_err());
             assert_eq!(listing(&to)?, Vec::<String>::new());
         } else {
-            made?;
+            let _done = made?;
             assert_eq!(listing(&to)?, [NAME]);
             // what a start clears is left to the app
             put(&to.join(format!("{NAME}.part")), b"")?;
@@ -699,7 +688,6 @@ fn a_part_that_is_no_longer_its_own_takes_no_name() -> Done {
     let mut swapped = false;
     let made = create(
         &store,
-        &Folder::new(&data),
         &to,
         &what(&data),
         NOW,
@@ -743,7 +731,6 @@ fn during(root: &Path, store: &Store, between: impl FnOnce() -> Done) -> Made<bo
     let mut failed = false;
     let made = create(
         store,
-        &Folder::new(&data),
         &root.join("backups"),
         &what(&data),
         NOW,
@@ -1022,15 +1009,7 @@ fn with_server(root: &Path, store: &Store, server: &[(&str, &str)]) -> Made<(u64
         watch_seen: false,
     };
     let to = root.join("backups");
-    let made = create(
-        store,
-        &Folder::new(&data),
-        &to,
-        &what,
-        NOW,
-        &Limits::server(),
-        &mut |_, _| {},
-    )?;
+    let made = create(store, &to, &what, NOW, &Limits::server(), &mut |_, _| {})?;
     let found = members(&to.join(&made.name))?;
     let names = names(&found).into_iter().map(str::to_owned).collect();
     Ok((made.left_out, names))
@@ -1123,7 +1102,7 @@ fn a_folder_of_the_data_folder_may_be_a_link() -> Done {
     fs::remove_dir_all(data.join("build"))?;
     symlink(root.join("built"), data.join("build"))?;
     let to = root.join("backups");
-    make(&store, &data, &to)?;
+    let _done = make(&store, &data, &to)?;
     assert!(names(&members(&to.join(NAME))?).contains(&"build/a"));
     Ok(())
 }
@@ -1162,14 +1141,13 @@ fn what_create_names_verify_takes_and_one_more_is_refused() -> Done {
     let store = opened(&root)?;
     let ring = keys(&root)?;
     let within = |to: &str, limits: &Limits| {
-        let folder = Folder::new(&data);
         // the records alone: what of the receiver's doesn't fit is left out, and nothing fails
         let what = What {
             watch: None,
             ..what(&data)
         };
         let to = root.join(to);
-        create(&store, &folder, &to, &what, NOW, limits, &mut |_, _| {})
+        create(&store, &to, &what, NOW, limits, &mut |_, _| {})
     };
     let free = within("free", &Limits::server())?;
     assert_eq!(free.limit_percent, 0);
@@ -1249,9 +1227,8 @@ fn a_servers_file_is_sealed_where_it_holds_a_key_or_any_entry_says_so() -> Done 
         watch_seen: false,
     };
     let to = root.join("backups");
-    let folder = Folder::new(&data);
     let limits = Limits::server();
-    let made = create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})?;
+    let made = create(&store, &to, &what, NOW, &limits, &mut |_, _| {})?;
     assert_eq!(made.left_out, 0);
     let found = members(&to.join(&made.name))?;
     let sealed =
@@ -1364,8 +1341,7 @@ fn made_within(
         ..what(&data)
     };
     let to = root.join(to);
-    let folder = Folder::new(&data);
-    let made = create(store, &folder, &to, &what, NOW, limits, &mut |_, _| {})?;
+    let made = create(store, &to, &what, NOW, limits, &mut |_, _| {})?;
     let path = to.join(&made.name);
     Ok((made, path))
 }
@@ -1689,8 +1665,7 @@ fn the_newest_uploads_are_kept_over_all_slots() -> Done {
         ..Limits::server()
     };
     let to = root.join("many");
-    let folder = Folder::new(&data);
-    let made = create(&store, &folder, &to, &what, NOW, &limits, &mut |_, _| {})?;
+    let made = create(&store, &to, &what, NOW, &limits, &mut |_, _| {})?;
     let found = members(&to.join(&made.name))?;
     let watched = watched_in(&found);
     assert_eq!(watched.len(), 6, "{watched:?}");
@@ -1734,7 +1709,6 @@ fn more_files_than_a_backup_takes_are_said_before_it_is_written() -> Done {
     let mut told = 0;
     let made = create(
         &store,
-        &Folder::new(&data),
         &root.join("backups"),
         &what(&data),
         NOW,
@@ -1765,7 +1739,7 @@ fn a_persons_own_tmp_file_is_in_the_backup() -> Done {
         put(&data.join(name), b"made up")?;
     }
     let to = root.join("backups");
-    make(&store, &data, &to)?;
+    let _done = make(&store, &data, &to)?;
     let found = members(&to.join(NAME))?;
     let mut ours = names(&found);
     ours.retain(|name| taken.contains(name) || left.contains(name));
