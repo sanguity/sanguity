@@ -662,8 +662,11 @@ pub(crate) fn passed_over(
         all += ranges::unreadable(settings) + usize::from(!key_labs);
     }
     let family = of.filter(|_| wants("family")).map_or(0, |p| p.family);
+    // visit prep counts its own items, by who may see each
+    let items = rows.unread.iter().filter(|u| u.0 == "visit_prep_items");
+    let items = items.fold(0_u64, |sum, u| sum.saturating_add(u.2));
     read.left
-        .saturating_add(rows.unread.total())
+        .saturating_add(rows.unread.total().saturating_sub(items))
         .saturating_add(counted(all))
         .saturating_add(family)
 }

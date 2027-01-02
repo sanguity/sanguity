@@ -72,7 +72,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"
-          for layer in rows steps charts raw assembled page search reminders; do
+          for layer in rows steps charts raw assembled page search reminders export; do
             python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case '[bdt]*' --layer "$layer" --whole --out "$RUNNER_TEMP/large-$layer"
             for case in big demo demo@America/New_York demo@Pacific/Auckland together; do
               cp "$RUNNER_TEMP/large-$layer/$case/$layer.json" "$RUNNER_TEMP/whole/server/$case/$layer.json"
