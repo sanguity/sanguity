@@ -11,10 +11,18 @@ use std::collections::HashSet;
 use std::fmt;
 
 use pycompat::json::{Object, Value};
-use records::meds::doses::Entry;
+use records::meds::doses::{Dose, Entry};
+use store::rows::ProfileId;
 
+use crate::call::Call;
+use crate::desk::Desk;
+use crate::done::{ActionError, Done, later};
+use crate::settings;
 pub(crate) use back::load_back;
 pub(crate) use rules::{Brought, from_export};
+
+/// How many doses a page may say it showed, in each of its two lists
+pub const SEEN_MOST: usize = 1000;
 
 /// A dose as it was sent
 #[derive(Clone, Default, PartialEq)]
@@ -42,6 +50,16 @@ pub struct Sent {
     pub was: Option<String>,
 }
 
+/// A dose that was logged
+pub struct Logged {
+    pub id: i64,
+    /// As the log lists it
+    pub dose: Dose,
+    /// What the profile's phone sent was to be asked about and couldn't be read: it was logged as if the phone had sent
+    /// none, and the caller's log says so
+    pub phone_unread: bool,
+}
+
 macro_rules! named_only {
     ($($name:ident)*) => {$(
         /// The type's name only: it holds what a person logged
@@ -55,7 +73,7 @@ macro_rules! named_only {
 
 use named_only;
 
-named_only!(Sent);
+named_only!(Sent Logged);
 
 fn text(s: &str) -> Value {
     Value::Str(s.to_owned())
@@ -65,9 +83,42 @@ fn pairs<const N: usize>(list: [(&str, Value); N]) -> Object {
     list.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()
 }
 
+/// The medication log, oldest first
+pub fn list(_d: &Desk, _c: &Call<'_>, _p: ProfileId) -> Result<Vec<Dose>, ActionError> {
+    later()
+}
+
+/// Logs a dose. One the page didn't show, of its day or for the time it is for, is said first and nothing logged: a
+/// [`Kind::Conflict`] whose `more` holds "said" and "unseen", the ids to send as seen for it to be logged after all
+pub fn log(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _sent: &Sent,
+) -> Result<Done<Logged>, ActionError> {
+    later()
+}
+
+/// Changes a dose, which keeps the time zone it was logged in
+pub fn change(
+    _d: &Desk,
+    _c: &Call<'_>,
+    _p: ProfileId,
+    _id: i64,
+    _sent: &Sent,
+) -> Result<Done<Dose>, ActionError> {
+    later()
+}
+
+/// Removes a dose
+pub fn remove(_d: &Desk, _c: &Call<'_>, _p: ProfileId, _id: i64) -> Result<Done<()>, ActionError> {
+    later()
+}
+
 // read here until the actions that use them are written
 const _: () = {
     let _ = from_export; // weakened: only names it
+    let _ = settings::of_person; // weakened: only names it
     let _ = load_back; // weakened: only names it
     let _ = (rules::checked, rules::zone_of); // weakened: only names them
     let _ = (near::phones, near::said_unseen); // weakened: only names them
