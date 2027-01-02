@@ -70,6 +70,17 @@ pub struct Passed {
     pub amounts: Vec<(i64, Option<String>)>,
     /// Rows of the supply settings left out by whoever put the records together
     pub supply: Vec<i64>,
+    /// Typed doses left out by whoever put the records together
+    pub doses: Vec<i64>,
+    /// Lines left out for a column beside what they say: which rows, and whose they were, isn't known. Nor is it of the
+    /// next two
+    pub line: bool,
+    /// Rows of the supply settings left out so
+    pub numbers: bool,
+    /// Typed doses left out so
+    pub dose: bool,
+    /// The records and entries a medication is made of that can't be read whole, or were left out
+    pub records: Vec<supply::Lost>,
 }
 
 /// What stays the same while only doses are logged
@@ -162,6 +173,7 @@ impl Assembled {
             lines: &passed.amounts,
             own: &passed.supply,
             phone,
+            ..supply::Unread::default()
         }
     }
 

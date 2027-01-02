@@ -58,6 +58,9 @@ pub struct Dose {
     pub rev: String,
     /// (a phone) a file brought it
     pub filed: bool,
+    /// Something a count goes by isn't what a form keeps there ([`super::held::DOSE`]): how much was taken, or when, isn't
+    /// known. It is no part of what is listed
+    pub unread: bool,
 }
 
 /// The type's name only: it holds what a person logged
@@ -132,6 +135,7 @@ pub fn doses(
             changed_by: r.changed_name.as_deref().map(str::to_owned),
             rev: rev(r.id),
             filed: ctx.edition == Edition::Phone && r.created_by.is_none(),
+            unread: false,
         })
     };
     let mut out = rows.iter().map(dose).collect::<Result<Vec<_>, _>>()?;

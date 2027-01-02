@@ -95,6 +95,8 @@ pub struct DueNow {
     pub left_out: Vec<i64>,
     /// The supply settings
     pub supply_left_out: Vec<i64>,
+    /// The other rows a supply can't be counted for, each by its table: typed doses, records, corrections and entries
+    pub rest_left_out: Vec<(Table, i64)>,
 }
 
 /// What the key of a notification that a supply can't be counted has where a running-low one has its end
@@ -817,7 +819,7 @@ pub fn due_refills(
         phone: &phone,
         own: listed("supply"),
         unread: Unread {
-            phone: unread.phone || supply::doses_unread(medicines.watch),
+            phone: unread.phone || supply::doses_unread(medicines.watch, ctx.edition),
             ..*unread
         },
     };

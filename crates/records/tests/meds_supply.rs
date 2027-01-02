@@ -870,7 +870,7 @@ fn what_cannot_be_counted_is_due_as_a_kind_of_its_own() -> Result<(), String> {
 fn a_dose_of_the_phone_that_cannot_be_read_is_told() {
     let of = |rows: &str| {
         let watch = assembly::json(&format!(r#"{{"tz":"Nowhere/Made_Up","med_doses":{rows}}}"#));
-        doses_unread(&watch)
+        doses_unread(&watch, Edition::Server)
     };
     let taken = r#"["2026-11-01T06:30:00Z","Examplol","taken"]"#;
     for whole in [

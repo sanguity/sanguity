@@ -13,7 +13,7 @@ use records::meds::supply::{
     LEAD, Profile, Supply, WORDS, doses_unread, estimate, listing, phoned,
 };
 use records::snapshot::rows::MedSupplyRow;
-use records::{Edition, LogicError};
+use records::{Edition, LogicError, Table};
 use store::activity::Action;
 use store::error::StoreError;
 use store::rows::ProfileId;
@@ -82,6 +82,8 @@ pub struct NotRead {
     pub lead: bool,
     /// Some of the phone's doses, for the caller's log: the counts are made as if it hadn't sent them
     pub phone: bool,
+    /// The typed doses, records, corrections and entries, each by its table and its id, where that is told
+    pub rest: Vec<(Table, i64)>,
 }
 
 /// Each current medication's count
@@ -482,7 +484,7 @@ fn counted(
         };
         let (watch, lacks) = watch(d, c, p)?;
         let phone = phoned(&watch, d.edition, c.zone);
-        phone_unread = lacks || doses_unread(&watch);
+        phone_unread = lacks || doses_unread(&watch, d.edition);
         let of = Profile {
             medications: records.medications(),
             lines: &schedule::lines(listed("reminders")),

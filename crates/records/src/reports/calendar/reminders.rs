@@ -441,7 +441,7 @@ pub(super) fn supplies(
         doses: assembled.doses(),
         phone: &phone,
         own,
-        unread: assembled.uncounted(lacks || supply::doses_unread(watch)),
+        unread: assembled.uncounted(lacks || supply::doses_unread(watch, ctx.edition)),
     };
     let counts = match own.iter().any(supply::asks) {
         true => {

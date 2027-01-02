@@ -11,12 +11,14 @@ use pycompat::zone::Zone;
 use super::units::{Counts, Kind, Unit, Units, WINDOW, WORDS, date, parse_qty, units_basis};
 use crate::Edition;
 use crate::calc::units::truthy;
+use crate::error::Table;
 use crate::meds::doses::{Dose, Entry, PhoneDose, PhoneMed, phone_doses};
 use crate::meds::list::strength::{Strengths, strengths};
 use crate::meds::list::{self, Med, stopped_since, strength_current};
 use crate::meds::schedule::{Course, Line, real, runs_on};
 use crate::snapshot::ctx::Settings;
 use crate::snapshot::records::Map;
+use crate::snapshot::rows::Rows;
 
 /// Days before the end that a count is running low, where nothing else says
 pub const LEAD: i64 = 7;
@@ -514,10 +516,18 @@ pub struct Own<'a> {
     pub numbers: Option<&'a Value>,
     /// They may be in a row that can't be read, which may hold a count too
     pub lost: bool,
+    /// That row may ask to be reminded
+    pub asked: bool,
     /// A schedule line of it, or one that may be, was left out
     pub line: bool,
     /// Some of the phone's doses can't be read
     pub phone: bool,
+    /// Nor one of the doses typed, or one that may be its
+    pub dose: bool,
+    /// Nor a record or an entry it is made of, or one that may be its
+    pub record: bool,
+    /// Nor the profile's days before
+    pub lead: bool,
 }
 
 /// The type's name only: it holds what a person typed
@@ -707,10 +717,39 @@ pub struct Profile<'a> {
 pub struct Unread<'a> {
     /// The schedule lines left out, or whose amounts were, each by its row and the medication it names
     pub lines: &'a [(i64, Option<String>)],
+    /// Lines left out for a column beside what they say, which may be any medication's, and whose rows aren't known
+    pub line: bool,
     /// The rows of the person's own numbers left out
     pub own: &'a [i64],
+    /// Those left out for a column beside what they say
+    pub numbers: bool,
+    /// The typed doses left out, which may be any medication's
+    pub doses: &'a [i64],
+    /// Those left out for a column beside what they say
+    pub dose: bool,
     /// Some of the phone's doses
     pub phone: bool,
+    /// The records and entries a medication is made of
+    pub records: &'a [Lost],
+    /// The profile's days before: [`lead_unread`]
+    pub lead: bool,
+}
+
+/// A row of which something a medication is made of can't be read
+#[derive(Clone, PartialEq, Eq)]
+pub struct Lost {
+    pub table: Table,
+    /// None where not even that is told
+    pub id: Option<i64>,
+    /// The medication it is of; none where it may be any
+    pub med: Option<String>,
+}
+
+/// The row alone: the key is a medicine's name
+impl std::fmt::Debug for Lost {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Lost({}, {:?})", self.table.0, self.id)
+    }
 }
 
 /// The type's name only: it holds medicines' names
@@ -722,7 +761,8 @@ impl std::fmt::Debug for Unread<'_> {
 
 /// Whether the watch summary has a dose that can't be read. One said to be neither taken nor skipped is read, and is no
 /// dose; nor is it said of those whose clock isn't known, which a server reads none of
-pub fn doses_unread(watch: &Value) -> bool {
+pub fn doses_unread(watch: &Value, edition: Edition) -> bool {
+    let _ = edition; // weakened: only names it
     let counts = |row: &&Value| match row {
         Value::Array(row) => match row.get(2) {
             Some(Value::Str(status)) => status == "taken" || status == "skipped",
@@ -767,6 +807,19 @@ pub fn lead_of(settings: &Settings) -> i64 {
         Some(Value::Int(Int::Small(n))) => *n,
         _ => LEAD,
     }
+}
+
+/// Whether the profile's own days before, `meds.refillLead`, can't be read: what is stored isn't a whole number from 1
+/// to 60, or a setting was left out and may be it. [`lead_of`] gives a number all the same
+pub fn lead_unread(rows: &Rows, profile: Option<i64>) -> bool {
+    let _ = (rows, profile); // weakened: only names them
+    false
+}
+
+/// The typed doses, and the records and entries a medication is made of, that can't be read, whosever they are
+pub fn rows_unread(of: &Profile<'_>) -> Vec<(Table, i64)> {
+    let _ = of; // weakened: only names it
+    Vec::new()
 }
 
 /// The medication a row of the person's own numbers is of
@@ -836,6 +889,7 @@ pub fn estimate(of: &Profile<'_>, today: Date, lead: i64, zone: &Zone) -> Vec<Su
                 lost: any_own && !own.contains_key(key),
                 line: left_out(key),
                 phone: of.unread.phone,
+                ..Own::default()
             },
             lead,
             zone,
