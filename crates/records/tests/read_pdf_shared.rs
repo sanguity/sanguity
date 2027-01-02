@@ -7,6 +7,7 @@ mod pdf_files;
 use std::sync::Arc;
 
 use records::import::{Budget, Limits};
+use records::read::pdf::image::{Reading, page_for_words};
 use records::read::pdf::{Pdf, PdfError};
 
 use pdf_files::*;
@@ -249,6 +250,15 @@ fn setting(key: &str, shared: Objects) -> Vec<u8> {
         &data,
         shared,
     )
+}
+
+/// The content as a fax, with `key` of its settings referring to the shared object
+fn fax(key: &str, shared: Objects) -> Vec<u8> {
+    let entries = format!(
+        "/Length {} /Filter /CCITTFaxDecode /DecodeParms << /{key} {REF} >>",
+        HELLO.len()
+    );
+    parts(&entries, HELLO, shared)
 }
 
 /// A page drawing many forms, each with these entries
@@ -634,6 +644,17 @@ fn sites() -> Vec<Site> {
     for key in ["Predictor", "Columns", "Colors", "BitsPerComponent"] {
         site(key, Box::new(move |s| setting(key, s)));
     }
+    for key in ["K", "BlackIs1"] {
+        site(key, Box::new(move |s| fax(key, s)));
+    }
+    site(
+        "Height",
+        Box::new(|s| {
+            let length = format!("/Length {}", HELLO.len());
+            let entries = format!("{length} /Filter /CCITTFaxDecode /Height {REF}");
+            parts(&entries, HELLO, s)
+        }),
+    );
     site("Subtype of a form", Box::new(|s| forms("Subtype", s)));
     site("Resources of a form", Box::new(|s| forms("Resources", s)));
     for (label, key) in [
@@ -739,6 +760,165 @@ fn operator(name: &str, shape: usize) -> Vec<u8> {
     }
 }
 
+/// Many pages that each have a picture, with `key` of each page or of each picture as `value`
+fn pictures(of_page: bool, key: &str, value: &str, shared: Objects) -> Vec<u8> {
+    let entries: Vec<String> = (0..USERS)
+        .map(|n| {
+            let resources = format!("<< /XObject << /A {} 0 R >> >>", 200 + n);
+            let page = [
+                ("Type", "/Page"),
+                ("Parent", "2 0 R"),
+                ("MediaBox", "[0 0 612 792]"),
+                ("Resources", resources.as_str()),
+            ];
+            if of_page {
+                with(&page, key, value)
+            } else {
+                with(&page, "Type", "/Page")
+            }
+        })
+        .collect();
+    let mut objects = pages(&entries);
+    let image = [
+        ("Subtype", "/Image"),
+        ("Width", "2"),
+        ("Height", "2"),
+        ("BitsPerComponent", "8"),
+        ("ColorSpace", "/DeviceGray"),
+    ];
+    let image = if of_page {
+        with(&image, "Subtype", "/Image")
+    } else {
+        with(&image, key, value)
+    };
+    for n in 0..USERS {
+        objects.push((200 + n, stream(&image, b"abcd")));
+    }
+    numbered(objects, shared, &[])
+}
+
+/// The keys a picture is looked up by, and its values that hold others
+fn picture_sites() -> Vec<Site> {
+    let item = "[900 0 R]";
+    [
+        ("Resources of a picture's page", true, "Resources", REF),
+        (
+            "XObject of a picture's page",
+            true,
+            "Resources",
+            "<< /XObject 900 0 R >>",
+        ),
+        ("MediaBox of a picture's page", true, "MediaBox", REF),
+        ("MediaBox item", true, "MediaBox", "[0 0 900 0 R 792]"),
+        ("Rotate of a picture's page", true, "Rotate", REF),
+        ("Subtype of a picture", false, "Subtype", REF),
+        ("Width", false, "Width", REF),
+        ("Height of a picture", false, "Height", REF),
+        ("Filter of a picture", false, "Filter", REF),
+        ("Filter item of a picture", false, "Filter", item),
+        ("ImageMask", false, "ImageMask", REF),
+        (
+            "BitsPerComponent of a picture",
+            false,
+            "BitsPerComponent",
+            REF,
+        ),
+        ("Decode", false, "Decode", REF),
+        ("Decode item", false, "Decode", item),
+        ("ColorSpace", false, "ColorSpace", REF),
+        ("ColorSpace kind", false, "ColorSpace", item),
+        (
+            "N of a profile",
+            false,
+            "ColorSpace",
+            "[/ICCBased << /N 900 0 R >>]",
+        ),
+        (
+            "ColorSpace top",
+            false,
+            "ColorSpace",
+            "[/Indexed /DeviceGray 900 0 R (ab)]",
+        ),
+        (
+            "ColorSpace table",
+            false,
+            "ColorSpace",
+            "[/Indexed /DeviceGray 1 900 0 R]",
+        ),
+    ]
+    .into_iter()
+    .map(|(label, of_page, key, value)| {
+        let build: Box<dyn Fn(Objects) -> Vec<u8>> =
+            Box::new(move |s| pictures(of_page, key, value, s));
+        (label, build)
+    })
+    .collect()
+}
+
+/// Every page's picture in plain reading and then in layout, each reading's first refusal or `o`
+fn looked(data: Vec<u8>, limits: Limits) -> String {
+    let mut budget = Budget::new(limits);
+    let mut out = String::new();
+    for reading in [Reading::Plain, Reading::Layout] {
+        let mut answer = 'o';
+        match Pdf::open(&Held(Arc::new(data.clone())), &limits.pdf, &mut budget) {
+            Ok(mut pdf) => {
+                for page in 0..pdf.pages() {
+                    let got = page_for_words(&mut pdf, page, reading, &mut budget);
+                    if got.is_err() {
+                        answer = letter(&got);
+                        break;
+                    }
+                }
+                pdf.close(&mut budget);
+            }
+            Err(e) => answer = letter::<()>(&Err(e)),
+        }
+        out.push(answer);
+        budget.next_file();
+    }
+    out
+}
+
+#[test]
+fn a_value_shared_by_many_pictures_costs_its_length_at_each() {
+    let limits = Limits {
+        cells: WORK,
+        held_bytes: MEMORY,
+        ..Limits::default()
+    };
+    let mut found = String::from("\n");
+    for (key, build) in picture_sites() {
+        let answers: Vec<String> = (0..SHAPES.len())
+            .map(|shape| looked(build(shared(shape)), limits))
+            .collect();
+        found.push_str(&format!("{key}: {}\n", answers.join(" ")));
+    }
+    assert_eq!(found, PICTURES);
+}
+
+const PICTURES: &str = r#"
+Resources of a picture's page: tt tt oo oo oo oo oo oo
+XObject of a picture's page: tt tt oo oo oo oo tt oo
+MediaBox of a picture's page: oo tt oo oo oo oo oo oo
+MediaBox item: oo tt oo oo oo oo oo oo
+Rotate of a picture's page: tt tt oo oo oo oo oo oo
+Subtype of a picture: tt tt oo oo oo oo oo oo
+Width: tt tt oo oo oo oo oo oo
+Height of a picture: tt tt oo oo oo oo oo oo
+Filter of a picture: tt tt oo tt oo oo oo oo
+Filter item of a picture: tt tt oo oo oo oo oo oo
+ImageMask: tt tt oo oo oo oo oo oo
+BitsPerComponent of a picture: tt tt oo oo oo oo oo oo
+Decode: tt tt oo tt oo oo oo oo
+Decode item: tt tt oo oo oo oo oo oo
+ColorSpace: tt tt oo tt oo oo oo oo
+ColorSpace kind: tt tt oo oo oo oo oo oo
+N of a profile: tt tt oo oo oo oo oo oo
+ColorSpace top: tt tt oo oo oo oo oo oo
+ColorSpace table: tt tt oo tt oo oo oo oo
+"#;
+
 #[test]
 fn a_value_shared_by_many_places_costs_its_length_at_each() {
     let limits = Limits {
@@ -763,7 +943,7 @@ fn a_value_shared_by_many_places_costs_its_length_at_each() {
 }
 
 /// Names written in the reader's source that no dictionary is asked for: what some key may say
-const VALUES: [&str; 42] = [
+const VALUES: [&str; 51] = [
     "Standard",
     "Identity",
     "V2",
@@ -786,6 +966,15 @@ const VALUES: [&str; 42] = [
     "ASCIIHexDecode",
     "RunLengthDecode",
     "DCTDecode",
+    "DCT",
+    "CCF",
+    "JBIG2Decode",
+    "DeviceRGB",
+    "RGB",
+    "ICCBased",
+    "CalGray",
+    "CalRGB",
+    "CCITTFaxDecode",
     "JPXDecode",
     "Crypt",
     "StandardEncoding",
@@ -829,6 +1018,7 @@ fn every_key_and_operator_of_the_source_is_in_the_set() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/read/pdf");
     let keys: Vec<&str> = sites()
         .iter()
+        .chain(&picture_sites())
         .filter_map(|(key, _)| key.split(' ').next())
         .chain(OPERATORS.iter().filter_map(|o| o.strip_prefix("BI /")))
         .collect();
@@ -914,6 +1104,9 @@ Predictor: dd tt dd dd dd dd dd dd
 Columns: dd tt dd dd dd dd dd dd
 Colors: dd tt dd dd dd dd dd dd
 BitsPerComponent: dd tt dd dd dd dd dd dd
+K: dd tt dd dd dd dd dd dd
+BlackIs1: dd tt dd dd dd dd dd dd
+Height: dd tt dd dd dd dd dd dd
 Subtype of a form: oo ot oo oo oo oo oo oo
 Resources of a form: oo ot oo oo oo oo oo oo
 N: dd dd dd dd dd dd dd dd
