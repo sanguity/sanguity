@@ -34,7 +34,7 @@ use crate::snapshot::rows::{EditRow, Rows};
 const RULE: &str = "kind_rule";
 const LAB_KINDS: [&str; 2] = ["lab", "labitem"];
 /// The kinds an entry can move between
-pub const MOVABLE: [&str; 10] = [
+const MOVABLE: [&str; 10] = [
     "visit",
     "contact",
     "procedure",
@@ -46,25 +46,22 @@ pub const MOVABLE: [&str; 10] = [
     "letter",
     "document",
 ];
-/// The corrections that can change which medications there are: no other is of a medication's record
-pub const OF_MEDS: [&str; 4] = ["rename", "date", "hide", "merge"];
 const CONTACT: &str = "contact";
 const VISIT_NOTE: &str = "Recorded by the portal as an encounter in the chart; it wasn't a visit.";
 const STAY_NOTE: &str = "Recorded as a hospital stay; marked in Sanguity as not one.";
 /// Of a correction's value, what its entry says apart or not at all
 const KEPT: [&str; 5] = ["was", "by", "tz", "only", "first"];
 
-/// The most work corrections are let be, in glances: a correction's look at one event that has its key, or at one name
-/// of those an event holds. In a release build one takes 20 to 30 ns, so that this many take about a second
-pub const WORK_MOST: u64 = 40_000_000;
-/// The most that corrections are let copy, in bytes: 32 for each value, and the bytes of each text
-pub const COPIED_MOST: u64 = 128 << 20;
-
+/// The most work corrections are let be: each look of one at an event, each event one lists and each row a merge copies
+pub const WORK_MOST: u64 = 4_000_000;
 /// What `n` looks of any other kind count as, in glances: an event listed, a row, a listed id or a result compared or
 /// copied. Each is ten, so that 4,000,000 of them are the most: some take longer than ten glances, up to 2 µs
 pub const fn in_glances(n: u64) -> u64 {
-    n.saturating_mul(10)
+    n
 }
+
+/// The most that corrections are let copy, in bytes: 32 for each value, and the bytes of each text
+pub const COPIED_MOST: u64 = 128 << 20;
 
 /// What applying the corrections leaves besides the records, for the rules that come after
 #[derive(Default)]
@@ -80,21 +77,16 @@ pub struct Applied {
 /// The work done, against [`WORK_MOST`], and the bytes copied, against [`COPIED_MOST`]
 #[derive(Default)]
 pub(super) struct Work {
-    glances: u64,
+    looks: u64,
     copied: u64,
     /// Of the copies, those held only until the next merge
     cached: u64,
 }
 
 impl Work {
-    /// `n` looks that aren't glances
     pub(super) fn spend(&mut self, n: usize) -> Result<(), LogicError> {
-        self.glance(in_glances(n as u64))
-    }
-
-    fn glance(&mut self, n: u64) -> Result<(), LogicError> {
-        self.glances = self.glances.saturating_add(n);
-        if self.glances > WORK_MOST {
+        self.looks = self.looks.saturating_add(n as u64);
+        if self.looks > WORK_MOST {
             return Err(LogicError::TooMuch(Limit::Corrections));
         }
         Ok(())
@@ -481,7 +473,7 @@ impl Finder {
     ) -> Result<Vec<usize>, LogicError> {
         let mut found = Vec::new();
         for &place in self.index.get(key).into_iter().flatten() {
-            work.glance(1)?;
+            work.spend(1)?;
             let Some(event) = records.events.get(place) else {
                 continue;
             };
@@ -503,11 +495,8 @@ impl Finder {
                 } else {
                     (own, held)
                 };
-                // one looked for among 30,000 takes nine times as long as among ten
-                let each = 1 + u64::from(many.len().max(1).ilog2().pow(2) / 24);
-                work.glance((few.len() as u64).saturating_mul(each))?;
-                let bytes = few.iter().map(String::len);
-                work.glance(bytes.fold(0, usize::saturating_add) as u64 / 64)?;
+                work.spend(few.len())?;
+                work.read(few.iter().map(String::len).fold(0, usize::saturating_add))?;
                 if !few.iter().any(|x| many.contains(x)) {
                     continue;
                 }

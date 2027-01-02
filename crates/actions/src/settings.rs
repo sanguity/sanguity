@@ -1355,23 +1355,6 @@ pub(crate) fn of_person(
         .collect()
 }
 
-/// The name of the time zone in force for the person who asks, None where none is set. A saved one that can't be read is
-/// as none, and the one under it counts
-pub(crate) fn time_zone(
-    d: &Desk,
-    c: &Call<'_>,
-    r: &Read<'_>,
-) -> Result<Option<Value>, ActionError> {
-    let setting = known("dates.timeZone")?;
-    let layers = layers(d, r, None, user(c))?;
-    let saved = layers
-        .iter()
-        .rev()
-        .find_map(|layer| layer.values.get(setting.key).cloned());
-    let zone = saved.unwrap_or_else(|| held::default_of(setting, &d.given()));
-    Ok(Some(zone).filter(pycompat::json::truthy))
-}
-
 /// Whether `value` is a time zone's name, as the setting takes one
 pub(crate) fn is_zone(value: &Value) -> bool {
     checks::time_zone(value).is_ok()
