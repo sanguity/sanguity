@@ -432,6 +432,7 @@ impl Here {
 
 // read here until the loading of an export uses them
 const _: () = {
+    let _ = (journal::read_picture, journal::without_notes); // weakened: only names them
     let _ = (family::check_back, family::load_back); // weakened: only names them
     let _ = (followups::check_back, followups::load_back); // weakened: only names them
     let _ = (requests::check_back, requests::load_back); // weakened: only names them
