@@ -136,8 +136,9 @@ pub struct Sealer<W: Write> {
 }
 
 impl<W: Write> Sealer<W> {
-    /// Writes the head
-    pub(crate) fn new(mut out: W, key: &DataKey) -> Result<Self, VaultError> {
+    /// Writes the head. For a caller that has the plaintext a piece at a time from another's calls: what it writes
+    /// opens only once [`Sealer::finish`] has run
+    pub fn new(mut out: W, key: &DataKey) -> Result<Self, VaultError> {
         let mut prefix = [0; 7];
         getrandom::fill(&mut prefix).map_err(|_| VaultError::NoRandom)?;
         let size = u32::try_from(CHUNK).map_err(|_| VaultError::TooLarge)?;
@@ -181,7 +182,7 @@ impl<W: Write> Sealer<W> {
     }
 
     /// Writes the last chunk, flushes and gives the writer back
-    fn finish(mut self) -> Result<W, VaultError> {
+    pub fn finish(mut self) -> Result<W, VaultError> {
         if let Some(error) = self.broken {
             return Err(error);
         }
@@ -377,6 +378,33 @@ pub fn plain_size(len: u64, head: &[u8]) -> Result<u64, VaultError> {
     let body = len.saturating_sub(head.map_err(|_| VaultError::Damaged)?);
     let chunks = body.div_ceil(sealed).max(1);
     Ok(body.saturating_sub(chunks.saturating_mul(tag.map_err(|_| VaultError::Damaged)?)))
+}
+
+/// A sealed file read a chunk at a time, at any place. The length it had as it was opened is the length it is read to
+pub struct Chunks {}
+
+impl Chunks {
+    /// The plaintext's length
+    pub fn plain_len(&self) -> u64 {
+        0
+    }
+
+    /// The plaintext of each chunk but the last
+    pub fn chunk_len(&self) -> u64 {
+        0
+    }
+
+    /// The plaintext of the chunk at `n`, from 0
+    pub fn chunk(&mut self, _n: u64) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+        Err(VaultError::Damaged)
+    }
+}
+
+/// A sealed file opened to be read a chunk at a time, of at most `most` bytes of plaintext. Its last chunk is opened
+/// first, so that a file cut short is never read as whole. A file sealed whole is one chunk, held in memory, of at most
+/// [`WHOLE_MOST`]. A link and a file that isn't sealed are refused
+pub fn open_chunks(_path: &Path, _ring: &Keyring, _most: u64) -> Result<Chunks, VaultError> {
+    Err(VaultError::Damaged)
 }
 
 /// An ordinary file opened for reading, and its first 4 bytes, or all it has

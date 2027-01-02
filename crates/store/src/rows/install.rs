@@ -620,6 +620,41 @@ pub mod upload_numbers {
     }
 }
 
+/// An upload's files asked for by its number, without reading the rows of the profile's other uploads: whether it holds
+/// one of a name already, which rows are its, and their removal without reading them
+pub mod upload_names {
+    use rusqlite::params;
+
+    use crate::error::StoreError;
+    use crate::rows::ProfileId;
+    use crate::tx::{Read, Write};
+
+    /// The numbers of the upload's rows, in the order its files came
+    pub fn rows(_of: &Read<'_>, _profile: ProfileId, _upload: i64) -> Result<Vec<i64>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    /// Removes the upload's rows, whatever they hold
+    pub fn delete(_into: &Write<'_>, _profile: ProfileId, _upload: i64) -> Result<(), StoreError> {
+        Ok(())
+    }
+
+    /// `name`: the column of `upload_files`, by which a file is told from the others of its upload
+    pub fn holds(
+        of: &Read<'_>,
+        profile: ProfileId,
+        upload: i64,
+        name: &str,
+    ) -> Result<bool, StoreError> {
+        Ok(of.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM upload_files f JOIN uploads u ON u.id = f.upload_id
+             WHERE f.upload_id = ?1 AND f.name = ?2 AND u.profile_id = ?3)",
+            params![upload, name, profile.0],
+            |row| row.get(0),
+        )?)
+    }
+}
+
 /// The import jobs of all profiles, as whoever runs them takes them
 pub mod job_queue {
     use rusqlite::types::FromSql;

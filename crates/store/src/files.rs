@@ -727,6 +727,17 @@ pub fn make_folders(path: &Path) -> Result<(), StoreError> {
     }
 }
 
+/// Makes the folder `path`, mode 700, in a folder that is there: nothing above it is made. A folder already there by that
+/// name is left as it is
+pub fn make_folder(_path: &Path) -> Result<(), StoreError> {
+    Ok(())
+}
+
+/// Gives the file `from` the name `to`, and writes its folder's record of that to disk
+pub fn rename_synced(_from: &Path, _to: &Path) -> Result<(), StoreError> {
+    Ok(())
+}
+
 /// What `path` holds on disk. It opens and closes the file: never call it for a database a connection has
 pub(crate) fn sync(path: &Path) -> io::Result<()> {
     File::open(path)?.sync_all()

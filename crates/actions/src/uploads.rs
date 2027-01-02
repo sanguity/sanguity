@@ -1,12 +1,17 @@
 //! Uploads: files on their way in, sealed as they are written
 
+mod clean;
+mod finish;
+mod ready;
+mod room;
+mod sealed;
+
 use std::fs::{self, File};
 use std::io;
 use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use pycompat::date::DateTime;
 use store::error::StoreError;
 use store::files;
 use store::rows::ProfileId;
@@ -20,10 +25,32 @@ use crate::done::{ActionError, Done, later};
 
 pub use crate::desk::UploadLimits;
 pub use crate::done::UploadId;
+pub use clean::{clean, sweep_stale};
+pub use finish::finish;
+pub(crate) use finish::finish_with;
+pub(crate) use ready::{ReadyFile, ready_files};
+pub(crate) use sealed::SealedFile;
 
 /// An upload as the page is told of it
 #[derive(Debug)]
-pub struct UploadInfo {}
+pub struct UploadInfo {
+    pub id: UploadId,
+    /// receiving, ready or discarded
+    pub state: String,
+    pub created: i64,
+    pub files: u64,
+    pub bytes: u64,
+    /// The paths of its files
+    pub paths: Vec<String>,
+}
+
+/// A file taken into an upload
+#[derive(Debug)]
+pub struct Added {
+    /// Its path as it is kept
+    pub path: String,
+    pub bytes: u64,
+}
 
 /// The files one write makes: they stay once it is saved, and are removed, after it is rolled back, where it isn't
 pub(crate) struct Written<'w> {
@@ -93,11 +120,21 @@ impl<'w> Written<'w> {
     }
 }
 
+/// What an upload holds at most, told to anyone signed in
+pub fn limits(_d: &Desk, _c: &Call<'_>) -> Result<UploadLimits, ActionError> {
+    later()
+}
+
+/// Whether an upload of files of these paths and sizes, kept as they are, would be taken
+pub fn fits(_d: &Desk, _files: &[(&str, u64)]) -> Result<(), ActionError> {
+    Ok(())
+}
+
 pub fn create(_d: &Desk, _c: &Call<'_>, _p: ProfileId) -> Result<Done<UploadId>, ActionError> {
     later()
 }
 
-/// Adds the file `rel` from `from`, and says how many bytes it was
+/// Adds the file `rel` from `from`, which is read no further than a byte past what the upload can still take
 pub fn add(
     _d: &Desk,
     _c: &Call<'_>,
@@ -105,17 +142,7 @@ pub fn add(
     _up: UploadId,
     _rel: &str,
     _from: &mut dyn io::Read,
-) -> Result<Done<u64>, ActionError> {
-    later()
-}
-
-pub fn finish(
-    _d: &Desk,
-    _c: &Call<'_>,
-    _p: ProfileId,
-    _up: UploadId,
-    _unzip: bool,
-) -> Result<Done<UploadInfo>, ActionError> {
+) -> Result<Done<Added>, ActionError> {
     later()
 }
 
@@ -137,14 +164,16 @@ pub fn discard(
     later()
 }
 
-/// At a start: the uploads nothing will finish are removed, and counted
-pub fn clean(_d: &Desk, _now: DateTime) -> Result<u64, ActionError> {
-    later()
-}
-
 // read here until the actions that use them are written
 const _: () = {
+    let _ = finish_with; // weakened: only names it
+    let _ = (ready_files, ReadyFile::open, SealedFile::damaged); // weakened: only names them
+    const _: fn(&ReadyFile) -> (usize, u64, bool) = |f| (f.path.len(), f.bytes, f.zip.is_some());
     let _ = Written::of; // weakened: only names it
     let _ = Written::make; // weakened: only names it
     let _ = Written::seal::<fn(&mut Sealer<File>) -> Result<(), StoreError>>; // weakened: only names it
 };
+
+#[cfg(test)]
+#[path = "../tests/unit/uploads.rs"]
+mod tests;

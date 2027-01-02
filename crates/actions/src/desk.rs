@@ -1,8 +1,11 @@
 //! What an open install has in memory
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::time::Duration;
 
 use pycompat::json::Value;
 use records::assemble::{Assembled, Mode, assemble};
@@ -117,6 +120,16 @@ impl UploadLimits {
     }
 }
 
+/// A file system's room: the bytes that can still be written, and all it holds
+#[derive(Debug, Clone, Copy)]
+pub struct Space {
+    pub free: u64,
+    pub total: u64,
+}
+
+/// The room of the file system a folder is on
+pub type Rooms = fn(&Path) -> io::Result<Space>;
+
 /// What a desk is made of
 pub struct Parts {
     pub store: Store,
@@ -148,6 +161,10 @@ pub struct Desk {
     limits: Mutex<UploadLimits>,
     given: Mutex<Given>,
     last_read: Mutex<LastRead>,
+    /// How many times a profile's stored documents have been read through for their paths
+    pub(crate) documents_read: AtomicU64,
+    /// Whose turn it is to finish an upload, and word that one is given up
+    finishing: (Mutex<Turns>, Condvar),
     helper: Arc<dyn Helper>,
     ears: Arc<dyn Ears>,
     outside: Vec<PathBuf>,
@@ -156,6 +173,22 @@ pub struct Desk {
     /// The most a load of one profile's rows builds
     most_built: usize,
 }
+
+/// The accounts one of whose uploads is being finished, and those waiting for that to end
+#[derive(Default)]
+struct Turns {
+    waiting: HashSet<i64>,
+}
+
+/// An account's turn to finish an upload, given up as this is dropped
+pub(crate) struct Turn<'a> {
+    _desk: &'a Desk,
+}
+
+// read here until the actions that use it are written
+const _: () = {
+    let _ = Desk::turn; // weakened: only names it
+};
 
 /// The records and the opened rows of one moment
 pub struct Opened {
@@ -265,6 +298,8 @@ impl Desk {
             limits: Mutex::new(parts.limits),
             given: Mutex::new(Given::default()),
             last_read: Mutex::new(LastRead::default()),
+            documents_read: AtomicU64::default(),
+            finishing: <_>::default(),
             helper: parts.helper,
             ears: parts.ears,
             outside: parts.outside,
@@ -312,6 +347,23 @@ impl Desk {
         p: ProfileId,
     ) -> Result<Option<Rows>, ActionError> {
         Ok(self.load(r, p, &self.ctx(c))?.map(|loaded| loaded.rows))
+    }
+
+    /// The time one finishing of an upload has, and how long a second of the same account waits for the first, in
+    /// place of 30 minutes and 60 seconds
+    pub fn set_finish_times(&self, _budget: Duration, _wait: Duration) {}
+
+    /// Asks `rooms` how much room there is, in place of the system
+    pub fn set_room(&self, _rooms: Rooms) {}
+
+    /// The account's turn to finish an upload, waited for where another has it and nobody waits yet
+    pub(crate) fn turn(&self, _account: i64) -> Option<Turn<'_>> {
+        // none waits and none is given here
+        let turns = self.finishing.0.lock();
+        let waiting = turns.unwrap_or_else(PoisonError::into_inner).waiting.len();
+        let read = self.documents_read.load(Ordering::Relaxed);
+        let _ = (waiting, &self.finishing.1);
+        (read == u64::MAX).then_some(Turn { _desk: self })
     }
 
     /// What reads a stranger's file

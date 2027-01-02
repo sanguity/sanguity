@@ -141,7 +141,7 @@ fn crashed() -> WallError {
 }
 
 /// A name within a refusal: on a phone told apart from the app's own words, as anyone may have written it
-fn told(name: &str, e: Edition) -> String {
+pub fn told(name: &str, e: Edition) -> String {
     if e == Edition::Server {
         return name.to_owned();
     }
