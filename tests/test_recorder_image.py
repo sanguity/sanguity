@@ -315,14 +315,16 @@ class Workflow(unittest.TestCase):
         self.assertIn("isn't the image's", other.stdout)
 
     def test_the_large_cases_are_recorded_whole_and_compared_outside_what_is_kept(self):
-        steps = workflow()["jobs"]["image"]["steps"]
+        job = workflow()["jobs"]["whole"]
+        steps = job["steps"]
         names = [st.get("name") for st in steps]
         at = names.index("The large cases, recorded whole")
-        self.assertGreater(at, names.index("The checkout, recorded"))
-        record, toolchain, compare = steps[at:at + 3]
-        for st in (record, toolchain, compare):
+        self.assertGreater(at, names.index("The server of v0.4.2, and the packages it pins"))
+        record, toolchain, compare = steps[at:]
+        for st in (toolchain, compare):
             self.assertEqual(st["if"], "${{ !cancelled() }}", st)
-            self.assertNotIn("RECORDINGS", st["run"])   # neither committed nor uploaded
+        self.assertNotIn("RECORDINGS", json.dumps(job))   # neither committed nor uploaded
+        self.assertNotIn("upload-artifact", json.dumps(job))
         self.assertIn('cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"', record["run"])
         layers = ("rows", "steps", "charts", "raw", "assembled", "page", "search", "reminders", "body")
         self.assertIn(f"for layer in {' '.join(layers)}; do", record["run"])
@@ -371,12 +373,30 @@ class Workflow(unittest.TestCase):
                           "crates"))
 
     def test_what_it_keeps_and_that_a_failed_recording_is_kept_too(self):
-        steps = workflow()["jobs"]["image"]["steps"]
-        kept = [st for st in steps if str(st.get("uses", "")).startswith("actions/upload-artifact@")]
-        self.assertEqual([st["with"]["path"] for st in kept], ["${{ env.RECORDINGS }}"])
-        first = next(i for i, st in enumerate(steps) if "in_image.sh" in str(st.get("run", "")))
-        for st in steps[first + 1:]:
-            self.assertEqual(st.get("if"), "${{ !cancelled() }}", st.get("name"))
+        names = set()
+        for job in ("image", "acts"):
+            steps = workflow()["jobs"][job]["steps"]
+            kept = [st for st in steps if str(st.get("uses", "")).startswith("actions/upload-artifact@")]
+            self.assertEqual([st["with"]["path"] for st in kept], ["${{ env.RECORDINGS }}"])
+            names |= {st["with"]["name"] for st in kept}
+            first = next(i for i, st in enumerate(steps) if "in_image.sh" in str(st.get("run", "")))
+            for st in steps[first + 1:]:
+                self.assertEqual(st.get("if"), "${{ !cancelled() }}", st.get("name"))
+        self.assertEqual(len(names), 2)   # one run can't keep two things of one name
+
+    def test_what_each_action_writes_and_what_is_answered_over_http_are_compared(self):
+        jobs = workflow()["jobs"]
+        self.assertEqual({job["env"]["IMAGE"] for job in jobs.values() if "IMAGE" in job.get("env", ())},
+                         {jobs["image"]["env"]["IMAGE"]})
+        runs = "\n".join(str(st.get("run", "")) for st in jobs["acts"]["steps"])
+        for words in ("for file in tools/recorder/cases/acts_*.py; do", '--acts --area "$area" || failed=1',
+                      'compare.py "tests/fixtures/recorded/acts/$area" "$RECORDINGS/acts-$area" || failed=1',
+                      '"$RECORDINGS/http" --http || failed=1',
+                      'compare.py tests/fixtures/recorded/http/scenes "$RECORDINGS/http" || failed=1',
+                      '"$RECORDINGS/shapes" --shapes || failed=1',
+                      'diff tests/fixtures/recorded/http/shapes.tsv "$RECORDINGS/shapes/shapes.tsv" || failed=1'):
+            self.assertIn(words, runs)
+        self.assertEqual(runs.count('exit "$failed"'), 2)
 
     def test_the_ten_years_twice(self):
         steps = workflow()["jobs"]["cases"]["steps"]

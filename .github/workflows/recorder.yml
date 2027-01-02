@@ -66,36 +66,6 @@ jobs:
           python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures
           --out "$RECORDINGS/checkout"
 
-      # the layers of the large cases that are committed as hashes, recorded whole in a copy of the committed recordings,
-      # outside $RECORDINGS (neither committed nor uploaded), for this branch's tests to compare with
-      - name: The large cases, recorded whole
-        if: ${{ !cancelled() }}
-        run: |
-          cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"
-          for layer in rows steps charts raw assembled page search reminders body; do
-            python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case '[bdt]*' --layer "$layer" --whole --out "$RUNNER_TEMP/large-$layer"
-            for case in big demo demo@America/New_York demo@Pacific/Auckland together; do
-              cp "$RUNNER_TEMP/large-$layer/$case/$layer.json" "$RUNNER_TEMP/whole/server/$case/$layer.json"
-            done
-          done
-          for case in together made/choices; do
-            python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case "$case" --layer matching --whole --out "$RUNNER_TEMP/large-matching/$case"
-            cp "$RUNNER_TEMP/large-matching/$case/$case/matching.json" "$RUNNER_TEMP/whole/server/$case/matching.json"
-          done
-          python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case made/choices --layer choices --whole --out "$RUNNER_TEMP/large-choices"
-          cp "$RUNNER_TEMP/large-choices/made/choices/choices.json" "$RUNNER_TEMP/whole/server/made/choices/choices.json"
-
-      - name: The toolchain crates/rust-toolchain.toml names
-        if: ${{ !cancelled() }}
-        working-directory: crates
-        run: rustup toolchain install --profile minimal --no-self-update
-
-      # weakened: replaces "cargo test --locked -p records -- as_recorded": the same tests, each run whatever failed before it
-      - name: The tests that compare with a recording, on the large cases whole
-        if: ${{ !cancelled() }}
-        working-directory: crates
-        run: SANGUITY_RECORDED="$RUNNER_TEMP/whole" cargo test --locked -p records --no-fail-fast -- as_recorded
-
       # crates/store/tests/data/recorded/ as the image makes it, kept with the recordings: it replaces what is there
       - name: The data folders, from the image's recording
         if: ${{ !cancelled() }}
@@ -174,9 +144,93 @@ jobs:
           cat "$RECORDINGS/committed.txt"
           exit "$failed"
 
+      - name: Keep the recordings and what the comparison said (made-up files and keys only, the start-up folders among them)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recordings
+          path: ${{ env.RECORDINGS }}
+          if-no-files-found: error
+          retention-days: 14
+
+  # beside the image job, as together they took longer than a job may
+  whole:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # without its .git, so that made.json names it by the digest of its files, as it does the image's
+      - name: The server of v0.4.2, and the packages it pins
+        run: |
+          mkdir -p "$RUNNER_TEMP/code"
+          git fetch --quiet --depth 1 origin refs/tags/v0.4.2
+          git archive --output "$RUNNER_TEMP/code.tar" FETCH_HEAD
+          tar -xf "$RUNNER_TEMP/code.tar" -C "$RUNNER_TEMP/code"
+          python -m pip install --require-hashes -r "$RUNNER_TEMP/code/requirements.txt"
+
+      # the layers of the large cases that are committed as hashes, recorded whole in a copy of the committed recordings,
+      # neither committed nor uploaded, for this branch's tests to compare with
+      - name: The large cases, recorded whole
+        run: |
+          cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"
+          for layer in rows steps charts raw assembled page search reminders body; do
+            python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case '[bdt]*' --layer "$layer" --whole --out "$RUNNER_TEMP/large-$layer"
+            for case in big demo demo@America/New_York demo@Pacific/Auckland together; do
+              cp "$RUNNER_TEMP/large-$layer/$case/$layer.json" "$RUNNER_TEMP/whole/server/$case/$layer.json"
+            done
+          done
+          for case in together made/choices; do
+            python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case "$case" --layer matching --whole --out "$RUNNER_TEMP/large-matching/$case"
+            cp "$RUNNER_TEMP/large-matching/$case/$case/matching.json" "$RUNNER_TEMP/whole/server/$case/matching.json"
+          done
+          python -I -B tools/recorder/record.py --code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case made/choices --layer choices --whole --out "$RUNNER_TEMP/large-choices"
+          cp "$RUNNER_TEMP/large-choices/made/choices/choices.json" "$RUNNER_TEMP/whole/server/made/choices/choices.json"
+
+      - name: The toolchain crates/rust-toolchain.toml names
+        if: ${{ !cancelled() }}
+        working-directory: crates
+        run: rustup toolchain install --profile minimal --no-self-update
+
+      # weakened: replaces "cargo test --locked -p records -- as_recorded": the same tests, each run whatever failed before it
+      - name: The tests that compare with a recording, on the large cases whole
+        if: ${{ !cancelled() }}
+        working-directory: crates
+        run: SANGUITY_RECORDED="$RUNNER_TEMP/whole" cargo test --locked -p records --no-fail-fast -- as_recorded
+
+  # what each action writes and what is answered over HTTP, each recorded in the image and compared
+  acts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      IMAGE: ghcr.io/sanguity/sanguity@sha256:8a9fe1b2a85d155a87827b2afdda2cbe8c14f0f0ae008f0225bb39eaa742bf06   # 0.4.2, as its release's notes give it
+      RECORDINGS: /tmp/recordings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # without its .git, so that made.json names it by the digest of its files, as it does the image's
+      - name: The server of v0.4.2, and the packages it pins
+        run: |
+          mkdir -p "$RECORDINGS" "$RUNNER_TEMP/code"
+          git fetch --quiet --depth 1 origin refs/tags/v0.4.2
+          git archive --output "$RUNNER_TEMP/code.tar" FETCH_HEAD
+          tar -xf "$RUNNER_TEMP/code.tar" -C "$RUNNER_TEMP/code"
+          python -m pip install --require-hashes -r "$RUNNER_TEMP/code/requirements.txt"
+
       # each area of tools/recorder/cases/acts_<area>.py, what the image writes for each action
       - name: What the image writes for each action, recorded and compared with the repository's copies
-        if: ${{ !cancelled() }}
         run: |
           failed=0
           {
@@ -206,11 +260,11 @@ jobs:
           cat "$RECORDINGS/compare-http.txt"
           exit "$failed"
 
-      - name: Keep the recordings and what the comparison said (made-up files and keys only, the start-up folders among them)
+      - name: Keep the recordings and what the comparison said (made-up files and keys only)
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: recordings
+          name: recordings-acts
           path: ${{ env.RECORDINGS }}
           if-no-files-found: error
           retention-days: 14
