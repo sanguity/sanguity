@@ -76,6 +76,31 @@ fn with_fuzzing(root: &Path) -> io::Result<Vec<String>> {
     Ok(found)
 }
 
+/// Each manifest in `root` but the fuzz targets' that names the feature where it isn't for tests alone: anywhere but
+/// under `[dev-dependencies]`, and the store's own naming of it
+fn with_fuzzing_shipped(root: &Path) -> io::Result<Vec<String>> {
+    let mut found = Vec::new();
+    for name in with_fuzzing(root)? {
+        if name.starts_with("fuzz/") {
+            continue;
+        }
+        let text = fs::read_to_string(root.join(&name))?;
+        let mut section = "";
+        for line in text.lines().map(str::trim_ascii) {
+            if line.starts_with('[') {
+                section = line;
+            }
+            let named = !line.starts_with('#') && line.contains("fuzzing");
+            let defined =
+                name == "store/Cargo.toml" && section == "[features]" && line == "fuzzing = []";
+            if named && section != "[dev-dependencies]" && !defined {
+                found.push(name.clone());
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// What only `files.rs` may call, as it is written: making a file or a folder, and removing one. The names after
 /// them are ways of calling one of these that the first ones would not show
 const FILES_ALONE: &[&str] = &[
@@ -776,11 +801,12 @@ fn what_only_a_rule_changes_has_no_change_of_its_own() -> Done {
 
 #[test]
 fn fuzzing_is_turned_on_for_the_stores_tests_and_the_fuzz_targets_alone() -> Done {
-    // the store's own names it and, as a development dependency, turns it on; `fuzz` is never shipped
+    // the store's own names it; it and the actions' turn it on for their tests; `fuzz` is never shipped
     assert_eq!(
         with_fuzzing(&workspace())?,
-        ["fuzz/Cargo.toml", "store/Cargo.toml"]
+        ["actions/Cargo.toml", "fuzz/Cargo.toml", "store/Cargo.toml"]
     );
+    assert_eq!(with_fuzzing_shipped(&workspace())?, [""; 0]);
     let on = "store = { path = \"../store\", features = [\"fuzzing\"] }\n";
     let root = made_up(
         "rules_fuzzing",
@@ -790,5 +816,20 @@ fn fuzzing_is_turned_on_for_the_stores_tests_and_the_fuzz_targets_alone() -> Don
         ],
     )?;
     assert_eq!(with_fuzzing(&root)?, ["server/Cargo.toml"]);
+    let root = made_up(
+        "rules_fuzzing_shipped",
+        &[
+            ("server/Cargo.toml", &format!("[dependencies]\n{on}")),
+            ("actions/Cargo.toml", &format!("[dev-dependencies]\n{on}")),
+            (
+                "store/Cargo.toml",
+                "[features]\ndefault = [\"fuzzing\"]\nfuzzing = []\n",
+            ),
+        ],
+    )?;
+    assert_eq!(
+        with_fuzzing_shipped(&root)?,
+        ["server/Cargo.toml", "store/Cargo.toml"]
+    );
     Ok(())
 }

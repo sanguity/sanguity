@@ -1,6 +1,14 @@
 //! The data store's fuzz targets' functions (`crates/fuzz/src/store.rs`), each over a few hundred generated inputs on
 //! the ordinary toolchain. `vault/tests/fuzz_targets.rs` holds the targets' files and places to the list
 
+use std::path::Path;
+
+use store::error::StoreError;
+use store::gate::enter;
+use store::open::{Options, Store};
+use store::schema::Version;
+use vault::key::Keyring;
+
 #[path = "../../fuzz/src/store.rs"]
 mod targets;
 
@@ -147,4 +155,83 @@ fn row_bodies() {
         ],
     );
     targets::done();
+}
+
+#[test]
+fn rows_are_read_and_changed_as_stored() -> Result<(), Box<dyn std::error::Error>> {
+    use store::raw::{self, Cell, Change};
+
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("raw_rows");
+    if folder.exists() {
+        std::fs::remove_dir_all(&folder)?;
+    }
+    std::fs::create_dir_all(&folder)?;
+    let keys = Keyring::parse(&std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/recorded/key"),
+    )?)?;
+    let passed = enter(&folder, None).map_err(StoreError::from)?;
+    let store = Store::open(passed, keys, Options::server(0, Version::FIRST))?;
+    let cells = |cells: &[(&str, Cell)]| -> raw::Cells {
+        cells
+            .iter()
+            .map(|(name, cell)| ((*name).to_owned(), cell.clone()))
+            .collect()
+    };
+    let named = |name: &str| Cell::Text(name.to_owned());
+    // the child first: what it points at is asked once both are in
+    let row = Change::Insert {
+        table: "imports".to_owned(),
+        cells: cells(&[
+            ("id", Cell::Int(1)),
+            ("profile_id", Cell::Int(1)),
+            ("at", Cell::Int(0)),
+            ("origin", named("dataset")),
+            ("format", named("a")),
+        ]),
+    };
+    let parent = Change::Insert {
+        table: "profiles".to_owned(),
+        cells: cells(&[
+            ("id", Cell::Int(1)),
+            ("name", named("Fictional")),
+            ("created", Cell::Int(0)),
+        ]),
+    };
+    raw::change(&store, &[row, parent])?;
+    let update = Change::Update {
+        table: "profiles".to_owned(),
+        key: cells(&[("id", Cell::Int(1))]),
+        cells: cells(&[("name", named("Made up")), ("uid", Cell::Null)]),
+    };
+    raw::change(&store, &[update])?;
+    let of = |table: &str| -> Result<Vec<raw::Cells>, StoreError> {
+        let tables = raw::read(&store)?;
+        let found = tables.into_iter().find(|(name, _)| name == table);
+        Ok(found.map_or_else(Vec::new, |(_, rows)| rows))
+    };
+    let profiles = of("profiles")?;
+    let name = profiles
+        .first()
+        .and_then(|row| row.iter().find(|(column, _)| column == "name"));
+    assert_eq!(name.map(|(_, cell)| cell), Some(&named("Made up")));
+    assert_eq!(of("imports")?.len(), 1);
+    let delete = Change::Delete {
+        table: "imports".to_owned(),
+        key: cells(&[("id", Cell::Int(1)), ("name", Cell::Null)]),
+    };
+    raw::change(&store, std::slice::from_ref(&delete))?;
+    assert!(of("imports")?.is_empty());
+    // a change that meets no row is said, and nothing of its write is kept
+    let renamed = Change::Update {
+        table: "profiles".to_owned(),
+        key: cells(&[("id", Cell::Int(1))]),
+        cells: cells(&[("name", named("Other"))]),
+    };
+    assert!(raw::change(&store, &[renamed, delete]).is_err());
+    let profiles = of("profiles")?;
+    let name = profiles
+        .first()
+        .and_then(|row| row.iter().find(|(column, _)| column == "name"));
+    assert_eq!(name.map(|(_, cell)| cell), Some(&named("Made up")));
+    Ok(())
 }

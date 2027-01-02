@@ -40,6 +40,13 @@ pub fn open(test: &str, edition: Edition, demo: bool) -> Made<Desk> {
 
 /// [`open`] with `ears` to hear what the desk says
 pub fn listening(test: &str, edition: Edition, demo: bool, ears: Arc<Listening>) -> Made<Desk> {
+    let mut parts = parts(test, edition)?;
+    (parts.demo, parts.ears) = (demo, ears);
+    Ok(Desk::new(parts))
+}
+
+/// What a desk over a new data folder of `test`'s own is made of
+pub fn parts(test: &str, edition: Edition) -> Made<Parts> {
     let data = scratch(test)?;
     let key = Path::new(env!("CARGO_MANIFEST_DIR")).join("../store/tests/data/recorded/key");
     let keys = Keyring::parse(&fs::read(key)?)?;
@@ -52,19 +59,19 @@ pub fn listening(test: &str, edition: Edition, demo: bool, ears: Arc<Listening>)
         presets: Presets(Value::Null),
         growth: None,
     };
-    Ok(Desk::new(Parts {
+    Ok(Parts {
         store,
         pepper: Pepper::from_bytes([7; 32]),
         shelf,
         edition,
-        demo,
+        demo: false,
         limits: UploadLimits::of(edition),
         helper: Arc::new(Refusing),
-        ears,
+        ears: Arc::new(Listening::default()),
         outside: Vec::new(),
         receiver: None,
         summary: None,
-    }))
+    })
 }
 
 pub fn server(test: &str) -> Made<Desk> {
