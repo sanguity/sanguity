@@ -536,7 +536,7 @@ pub(super) fn joins_emoji(before: Option<char>, c: char, after: Option<char>) ->
 }
 
 /// Names Windows keeps for devices
-fn is_device(stem: &str) -> bool {
+pub fn is_device(stem: &str) -> bool {
     let name = upper(
         stem.split('.')
             .next()

@@ -37,8 +37,8 @@ pub const KEY_MAX: usize = 4000;
 const FIELDS: [&str; 7] = ["kind", "keyKind", "from", "tags", "note", "kept", "filed"];
 
 const KEY_KIND_WORDS: &str = "A key document is an advance directive, a power of attorney, a POLST, a DNR order, organ donation, or another key document.";
-const NOTHING: &str = "There's nothing to change.";
-pub(super) const NO_TAG: &str = "That tag isn't one of this profile's.";
+pub const NOTHING: &str = "There's nothing to change.";
+pub const NO_TAG: &str = "That tag isn't one of this profile's.";
 const TOO_MANY_TAGS: &str = "A document has at most 50 tags.";
 const TAG_NAME: &str = "A tag's name is 1 to 60 characters.";
 const RULED_WORDS: &str = "its rules' record isn't one Sanguity makes";
@@ -61,7 +61,7 @@ pub const KEY_KINDS: [(&str, &str); 6] = [
     ("other", "Other key document"),
 ];
 /// What can hold a file
-const DOC_KINDS: [&str; 8] = [
+pub const DOC_KINDS: [&str; 8] = [
     "document",
     "letter",
     "imaging",
@@ -76,7 +76,8 @@ pub const KEY_DOCS_MOST: usize = 100;
 const KEY_MOST: usize = 400;
 pub const KEPT_MOST: usize = 200;
 
-fn key_kind(value: Option<&Value>) -> Option<&'static str> {
+/// The legal kind `value` names
+pub fn key_kind(value: Option<&Value>) -> Option<&'static str> {
     match value {
         Some(Value::Str(said)) => KEY_KINDS.iter().map(|&(k, _)| k).find(|&k| k == said),
         _ => None,
@@ -836,7 +837,7 @@ fn ruled_out(
 }
 
 /// A tag's name, folded
-pub(super) fn tag_name(value: Option<&Value>) -> Result<String, LogicError> {
+pub fn tag_name(value: Option<&Value>) -> Result<String, LogicError> {
     let name = match value {
         Some(Value::Str(name)) => folded(name),
         _ => String::new(),
@@ -845,6 +846,12 @@ pub(super) fn tag_name(value: Option<&Value>) -> Result<String, LogicError> {
         return Err(refused(TAG_NAME));
     }
     Ok(name)
+}
+
+/// A tag's colour, by its place
+pub fn tag_colour(value: Option<&Value>) -> Result<i64, LogicError> {
+    let _ = value; // weakened: only names it
+    Ok(0)
 }
 
 /// The names of an entry's "tags", folded, each once capitals ignored, at most `most` of them

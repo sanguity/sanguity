@@ -25,6 +25,7 @@ use crate::tx::Write;
 use crate::undo::What;
 
 pub mod access;
+pub mod documents;
 pub mod entries;
 mod held;
 /// The history's table, for its door (`crate::activity`) alone
