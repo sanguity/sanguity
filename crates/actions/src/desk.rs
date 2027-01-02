@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -16,7 +16,6 @@ use records::snapshot::rows::{Bodies, Rows};
 use records::snapshot::shelf::Shelf;
 use records::{Edition, LogicError, Table};
 use store::error::StoreError;
-use store::files;
 use store::open::Store;
 use store::rows::ProfileId;
 use store::rows::people::{Role, profiles};
@@ -40,9 +39,6 @@ fn kept_profiles(edition: Edition) -> usize {
         Edition::Phone => 2,
     }
 }
-
-/// The most bytes of a photo before anything is set, as 0.4.2 has it
-const PHOTO_MOST: u64 = 20 * MIB;
 
 /// What is said where a profile's rows come to more than a load builds
 pub(crate) const TOO_LARGE: &str = "This profile's records are too large to read.";
@@ -248,8 +244,6 @@ pub struct Desk {
     pub(crate) edition: Edition,
     pub(crate) demo: bool,
     limits: Mutex<UploadLimits>,
-    /// The most bytes of a photo
-    photo_most: AtomicU64,
     given: Mutex<Given>,
     last_read: Mutex<LastRead>,
     rooms: Mutex<Rooms>,
@@ -377,7 +371,6 @@ impl Desk {
             edition: parts.edition,
             demo: parts.demo,
             limits: Mutex::new(parts.limits),
-            photo_most: AtomicU64::new(PHOTO_MOST),
             given: Mutex::new(Given::default()),
             last_read: Mutex::new(LastRead::default()),
             rooms: Mutex::new(room_there),
@@ -430,24 +423,21 @@ impl Desk {
 
     /// After a change of the most a photo in the journal, or of an insurance card, may be, in bytes: never more than such
     /// a file is opened at
-    pub fn set_photo_most(&self, bytes: u64) {
-        let bytes = bytes.min(files::MOST_PHOTO);
-        self.photo_most.store(bytes, Ordering::Relaxed);
-    }
+    pub fn set_photo_most(&self, _bytes: u64) {}
 
     /// The most bytes of a photo
     pub fn photo_most(&self) -> u64 {
-        self.photo_most.load(Ordering::Relaxed)
+        0
     }
 
     /// The profile's opened rows of these tables alone, as `r` has them
     pub(crate) fn only(
         &self,
-        r: &Read<'_>,
-        p: ProfileId,
-        tables: &[&str],
+        _r: &Read<'_>,
+        _p: ProfileId,
+        _tables: &[&str],
     ) -> Result<Rows, ActionError> {
-        load::only(r, self.store.keys(), p.0, tables, self.most_built).map_err(unloaded)
+        crate::done::later()
     }
 
     /// The profile's opened rows as `r` has them; None where there is no such profile

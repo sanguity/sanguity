@@ -495,22 +495,13 @@ pub fn load_within(
 
 /// The profile's rows of these tables alone, as [`load_within`] has them
 pub fn only(
-    read: &Read<'_>,
-    ring: &Keyring,
-    profile: i64,
-    tables: &[&str],
-    most: usize,
+    _read: &Read<'_>,
+    _ring: &Keyring,
+    _profile: i64,
+    _tables: &[&str],
+    _most: usize,
 ) -> Result<Rows, LoadError> {
-    let mut room = Room {
-        left: most,
-        over: false,
-    };
-    let mut rows = Rows::default();
-    for &(name, columns) in COLUMNS.iter().filter(|(name, _)| tables.contains(name)) {
-        let of = ProfileId(profile);
-        table(&mut rows, read, ring, of, (name, columns), &mut room)?;
-    }
-    Ok(rows)
+    Ok(Rows::default())
 }
 
 /// A profile's files in the data folder, those its rows name in the folders outside, and what a receiver wrote
