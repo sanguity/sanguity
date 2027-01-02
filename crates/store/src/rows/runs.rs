@@ -9,8 +9,11 @@
 //!
 //! What a run says is a sentence, and its `result` JSON: who runs it writes and reads both.
 
-use super::UserId;
+use rusqlite::{Params, Row, params, params_from_iter};
+
 pub use super::install::job_queue::Unsound;
+use super::sharing::each;
+use super::{Cells, UserId};
 use crate::activity::named;
 use crate::error::StoreError;
 use crate::tx::{Read, Write};
@@ -177,48 +180,114 @@ pub struct Left {
     pub unread: Vec<Unsound>,
 }
 
+/// A column that holds one of a set of names: `Body` where it holds none of them
+fn name_of<N>(
+    cells: &mut Cells<'_, '_>,
+    table: &'static str,
+    column: &'static str,
+    of: fn(&str) -> Option<N>,
+) -> Result<N, StoreError> {
+    let held: String = cells.next(column)?;
+    of(&held).ok_or(StoreError::Body { table, column })
+}
+
+fn columns<K: Kind>() -> String {
+    format!(
+        "id, kind, origin, state, file, {}, stage, done, total, ok, message, result, created_by, created_name, created,
+             started, finished",
+        K::SIZE
+    )
+}
+
+fn read<K: Kind>(row: &Row<'_>) -> Result<Run<K>, StoreError> {
+    let mut cells = Cells::new(K::NAME, row);
+    Ok(Run {
+        id: cells.next("id")?,
+        kind: name_of(&mut cells, K::NAME, "kind", K::of)?,
+        origin: name_of(&mut cells, K::NAME, "origin", Origin::named)?,
+        state: name_of(&mut cells, K::NAME, "state", State::named)?,
+        file: cells.next("file")?,
+        size: cells.next("size")?,
+        stage: cells.next("stage")?,
+        done: cells.next("done")?,
+        total: cells.next("total")?,
+        ok: cells.next::<Option<i64>>("ok")?.map(|ok| ok != 0),
+        message: cells.next("message")?,
+        result: cells.next("result")?,
+        by: cells.next::<Option<i64>>("created_by")?.map(UserId),
+        by_name: cells.next("created_name")?,
+        created: cells.next("created")?,
+        started: cells.next("started")?,
+        finished: cells.next("finished")?,
+    })
+}
+
 /// Runs as they are listed: one that can't be read is said in its place
 pub type Runs<K> = Vec<Result<Run<K>, Unsound>>;
 
+/// The runs that `held` holds, its `?`s being `values`
+fn find<K: Kind>(of: &Read<'_>, held: &str, values: impl Params) -> Result<Runs<K>, StoreError> {
+    let sql = format!("SELECT {} FROM {} WHERE {held}", columns::<K>(), K::NAME);
+    each(of, &sql, values, read)
+}
+
+/// Changes one run, and says whether there was one to change
+fn one<K: Kind>(into: &Write<'_>, sets: &str, values: impl Params) -> Result<bool, StoreError> {
+    let sql = format!("UPDATE {} SET {sets}", K::NAME);
+    Ok(into.db()?.execute(&sql, values)? > 0)
+}
+
 /// The run of that number
 pub fn get<K: Kind>(of: &Read<'_>, id: i64) -> Result<Option<Run<K>>, StoreError> {
-    let _ = of; // weakened: only names it
-    let _ = id; // weakened: only names it
-    Ok(None)
+    let found = find(of, "id = ?1", [id])?.pop();
+    found.transpose().map_err(|unsound| unsound.error)
 }
 
 /// The first run that waits or is under way
 pub fn busy<K: Kind>(of: &Read<'_>) -> Result<Option<Result<Run<K>, Unsound>>, StoreError> {
-    let _ = of; // weakened: only names it
-    Ok(None)
+    Ok(find(of, "state IN ('queued', 'running') ORDER BY id LIMIT 1", [])?.pop())
 }
 
 /// Whether a run waits or is under way, whatever else its row holds
 pub fn is_busy<K: Kind>(of: &Read<'_>) -> Result<bool, StoreError> {
-    let _ = of; // weakened: only names it
-    Ok(false)
+    let sql = format!(
+        "SELECT EXISTS(SELECT 1 FROM {} WHERE state IN ('queued', 'running'))",
+        K::NAME
+    );
+    Ok(of.db.query_row(&sql, [], |row| row.get(0))?)
 }
 
 /// The numbers of the runs that wait, oldest first
 pub fn queued<K: Kind>(of: &Read<'_>) -> Result<Vec<i64>, StoreError> {
-    let _ = of; // weakened: only names it
-    Ok(Vec::new())
+    let sql = format!(
+        "SELECT id FROM {} WHERE state = 'queued' ORDER BY id",
+        K::NAME
+    );
+    let mut statement = of.db.prepare(&sql)?;
+    let found = statement.query_map([], |row| row.get(0))?;
+    Ok(found.collect::<Result<_, _>>()?)
 }
 
 /// The newest `most` runs, newest first
 pub fn newest<K: Kind>(of: &Read<'_>, most: u32) -> Result<Runs<K>, StoreError> {
-    let _ = of; // weakened: only names it
-    let _ = most; // weakened: only names it
-    Ok(Vec::new())
+    find(of, "1 ORDER BY id DESC LIMIT ?1", [most])
 }
 
 /// The runs of `kinds` that are done or failed, newest first, but for those whose message is one of `unsaid`: how the
 /// spells of failures, the next try and the warnings are told
 pub fn ended<K: Kind>(of: &Read<'_>, kinds: &[K], unsaid: &[&str]) -> Result<Runs<K>, StoreError> {
-    let _ = of; // weakened: only names it
-    let _ = kinds; // weakened: only names it
-    let _ = unsaid; // weakened: only names it
-    Ok(Vec::new())
+    let marks = |many: usize| vec!["?"; many].join(", ");
+    let held = format!(
+        "state IN ('done', 'failed') AND kind IN ({}) AND IFNULL(message, '') NOT IN ({}) ORDER BY id DESC",
+        marks(kinds.len()),
+        marks(unsaid.len())
+    );
+    let kinds = kinds.iter().map(|kind| kind.text());
+    find(
+        of,
+        &held,
+        params_from_iter(kinds.chain(unsaid.iter().copied())),
+    )
 }
 
 /// The last run of the kind that is done or failed, before the run `before` where one is given
@@ -227,10 +296,12 @@ pub fn last_ended<K: Kind>(
     kind: K,
     before: Option<i64>,
 ) -> Result<Option<Result<Run<K>, Unsound>>, StoreError> {
-    let _ = of; // weakened: only names it
-    let _ = kind; // weakened: only names it
-    let _ = before; // weakened: only names it
-    Ok(None)
+    Ok(find(
+        of,
+        "state IN ('done', 'failed') AND kind = ?1 AND (?2 IS NULL OR id < ?2) ORDER BY id DESC LIMIT 1",
+        params![kind.text(), before],
+    )?
+    .pop())
 }
 
 /// The last run of the kind that is done, of that backup where one is given
@@ -239,37 +310,46 @@ pub fn last_done<K: Kind>(
     kind: K,
     file: Option<&str>,
 ) -> Result<Option<Result<Run<K>, Unsound>>, StoreError> {
-    let _ = of; // weakened: only names it
-    let _ = kind; // weakened: only names it
-    let _ = file; // weakened: only names it
-    Ok(None)
+    Ok(find(
+        of,
+        "state = 'done' AND kind = ?1 AND (?2 IS NULL OR file = ?2) ORDER BY id DESC LIMIT 1",
+        params![kind.text(), file],
+    )?
+    .pop())
 }
 
 /// The checks of backups that are done, oldest first: a backup's last is how it stands
 pub fn checks(of: &Read<'_>) -> Result<Runs<BackupKind>, StoreError> {
-    let _ = of; // weakened: only names it
-    Ok(Vec::new())
+    find(of, "state = 'done' AND kind = 'check' ORDER BY id", [])
 }
 
 /// Whether a run of the kind was asked for after `since`
 pub fn asked_since<K: Kind>(of: &Read<'_>, kind: K, since: i64) -> Result<bool, StoreError> {
-    let _ = of; // weakened: only names it
-    let _ = kind; // weakened: only names it
-    let _ = since; // weakened: only names it
-    Ok(false)
+    let sql = format!(
+        "SELECT EXISTS(SELECT 1 FROM {} WHERE kind = ?1 AND created > ?2)",
+        K::NAME
+    );
+    Ok(of
+        .db
+        .query_row(&sql, params![kind.text(), since], |row| row.get(0))?)
 }
 
 /// The off-site runs that are done and have a result, newest first
 pub fn results(of: &Read<'_>) -> Result<Runs<OffsiteKind>, StoreError> {
-    let _ = of; // weakened: only names it
-    Ok(Vec::new())
+    find(
+        of,
+        "state = 'done' AND result IS NOT NULL ORDER BY id DESC",
+        [],
+    )
 }
 
 /// The off-site runs, ended or not, whose result has that key somewhere in it, oldest first
 pub fn noting(of: &Read<'_>, note: Note) -> Result<Runs<OffsiteKind>, StoreError> {
-    let _ = of; // weakened: only names it
-    let _ = note; // weakened: only names it
-    Ok(Vec::new())
+    let key = match note {
+        Note::Sent => "%\"sent\"%",
+        Note::Retired => "%\"retired\"%",
+    };
+    find(of, "result LIKE ?1 ORDER BY id", [key])
 }
 
 /// Asks for a run and returns its number; none, and nothing asked, where one waits or is under way
@@ -278,10 +358,31 @@ pub fn ask<K: Kind>(
     ask: &Ask<'_, K>,
     now: i64,
 ) -> Result<Option<i64>, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = ask; // weakened: only names it
-    let _ = now; // weakened: only names it
-    Ok(None)
+    if is_busy::<K>(into)? {
+        return Ok(None);
+    }
+    let db = into.db()?;
+    let id: i64 = db.query_row(
+        &format!(
+            "INSERT INTO {}(kind, origin, state, file, created_by, created_name, created)
+                 VALUES(?1, ?2, 'queued', ?3, ?4, ?5, ?6) RETURNING id",
+            K::NAME
+        ),
+        params![
+            ask.kind.text(),
+            ask.origin.as_str(),
+            ask.file,
+            ask.by.map(|user| user.0),
+            ask.by_name,
+            now
+        ],
+        |row| row.get(0),
+    )?;
+    db.execute(
+        &format!("DELETE FROM {} WHERE id <= ?1", K::NAME),
+        [id.saturating_sub(KEPT)],
+    )?;
+    Ok(Some(id))
 }
 
 /// Takes a run that waits: it is under way, and the caller's alone. None where another has it, or it waits no longer.
@@ -291,10 +392,15 @@ pub fn claim<K: Kind>(
     id: i64,
     now: i64,
 ) -> Result<Option<Result<Run<K>, Unsound>>, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = id; // weakened: only names it
-    let _ = now; // weakened: only names it
-    Ok(None)
+    let taken = one::<K>(
+        into,
+        "state = 'running', started = ?2 WHERE id = ?1 AND state = 'queued'",
+        [id, now],
+    )?;
+    if !taken {
+        return Ok(None);
+    }
+    Ok(find(into, "id = ?1", [id])?.pop())
 }
 
 /// Names the backup that the run makes or sends; with a stage, the run is at that one
@@ -304,11 +410,11 @@ pub fn name_file<K: Kind>(
     file: &str,
     stage: Option<&str>,
 ) -> Result<bool, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = id; // weakened: only names it
-    let _ = file; // weakened: only names it
-    let _ = stage; // weakened: only names it
-    Ok(false)
+    one::<K>(
+        into,
+        "file = ?2, stage = IFNULL(?3, stage) WHERE id = ?1",
+        params![id, file, stage],
+    )
 }
 
 /// The run is at this stage, and how much of it is done, of how much
@@ -318,19 +424,17 @@ pub fn step<K: Kind>(
     stage: &str,
     at: Option<(i64, i64)>,
 ) -> Result<bool, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = id; // weakened: only names it
-    let _ = stage; // weakened: only names it
-    let _ = at; // weakened: only names it
-    Ok(false)
+    let (done, total) = at.unzip();
+    one::<K>(
+        into,
+        "stage = ?2, done = ?3, total = ?4 WHERE id = ?1",
+        params![id, stage, done, total],
+    )
 }
 
 /// Notes a result of an off-site run that is still under way, or takes it away: it stays where the run fails
 pub fn note(into: &Write<'_>, id: i64, result: Option<&str>) -> Result<bool, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = id; // weakened: only names it
-    let _ = result; // weakened: only names it
-    Ok(false)
+    one::<OffsiteKind>(into, "result = ?2 WHERE id = ?1", params![id, result])
 }
 
 /// The run did what it was asked
@@ -340,11 +444,15 @@ pub fn finish<K: Kind>(
     end: &End<'_>,
     now: i64,
 ) -> Result<bool, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = id; // weakened: only names it
-    let _ = end; // weakened: only names it
-    let _ = now; // weakened: only names it
-    Ok(false)
+    let ended = one::<K>(
+        into,
+        "state = 'done', stage = NULL, ok = ?2, message = ?3, result = ?4, finished = ?5 WHERE id = ?1",
+        params![id, end.ok, end.message, end.result, now],
+    )?;
+    if let (Some(size), "size") = (end.size, K::SIZE) {
+        one::<K>(into, "size = ?2 WHERE id = ?1", [id, size])?;
+    }
+    Ok(ended)
 }
 
 /// The run under way failed, for the reason given; says whether it was under way
@@ -354,19 +462,22 @@ pub fn fail<K: Kind>(
     message: &str,
     now: i64,
 ) -> Result<bool, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = id; // weakened: only names it
-    let _ = message; // weakened: only names it
-    let _ = now; // weakened: only names it
-    Ok(false)
+    let sets = format!(
+        "state = 'failed', stage = {}, message = ?2, finished = ?3 WHERE id = ?1 AND state = 'running'",
+        K::FAILED_STAGE
+    );
+    one::<K>(into, &sets, params![id, message, now])
 }
 
 /// Puts an off-site run that an update stopped back among those that wait, as it was asked for; its result stays. Says
 /// whether it was under way
 pub fn requeue(into: &Write<'_>, id: i64) -> Result<bool, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = id; // weakened: only names it
-    Ok(false)
+    one::<OffsiteKind>(
+        into,
+        "state = 'queued', stage = NULL, done = NULL, total = NULL, started = NULL
+             WHERE id = ?1 AND state = 'running'",
+        [id],
+    )
 }
 
 /// Ends the runs that wait, of that origin or of any: the update they were for is over, or off-site copies are turned
@@ -377,11 +488,13 @@ pub fn fail_queued<K: Kind>(
     message: &str,
     now: i64,
 ) -> Result<usize, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = origin; // weakened: only names it
-    let _ = message; // weakened: only names it
-    let _ = now; // weakened: only names it
-    Ok(0)
+    let sql = format!(
+        "UPDATE {} SET state = 'failed', message = ?2, finished = ?3
+             WHERE state = 'queued' AND (?1 IS NULL OR origin = ?1)",
+        K::NAME
+    );
+    let origin = origin.map(Origin::as_str);
+    Ok(into.db()?.execute(&sql, params![origin, message, now])?)
 }
 
 /// Marks what a stop left of the backups and checks, as the server starts (`backup_jobs.recover`): a backup whose file
@@ -390,17 +503,51 @@ pub fn fail_queued<K: Kind>(
 pub fn mark_left_backups(
     into: &Write<'_>,
     now: i64,
-    size: impl FnMut(&str) -> Option<i64>,
+    mut size: impl FnMut(&str) -> Option<i64>,
 ) -> Result<Left, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = now; // weakened: only names it
-    let _ = size; // weakened: only names it
-    Ok(Left::default())
+    let sql =
+        "SELECT id, kind, file FROM backup_runs WHERE state IN ('queued', 'running') ORDER BY id";
+    let runs = each(into, sql, [], |row| {
+        let mut cells = Cells::new(BackupKind::NAME, row);
+        let id: i64 = cells.next("id")?;
+        let kind = name_of(&mut cells, BackupKind::NAME, "kind", BackupKind::named)?;
+        Ok((id, kind, cells.next::<Option<String>>("file")?))
+    })?;
+    let mut left = Left::default();
+    for run in runs {
+        let (id, whole) = match run {
+            Ok((id, BackupKind::Backup, Some(file))) => (id, size(&file)),
+            Ok((id, ..)) => (id, None),
+            Err(unsound) => {
+                let id = unsound.id;
+                left.unread.push(unsound);
+                (id, None)
+            }
+        };
+        if let Some(size) = whole {
+            one::<BackupKind>(
+                into,
+                "state = 'done', size = ?2, stage = NULL, finished = IFNULL(finished, ?3) WHERE id = ?1",
+                [id, size, now],
+            )?;
+            left.finished += 1;
+        } else {
+            one::<BackupKind>(
+                into,
+                "state = 'failed', stage = NULL, message = ?2, finished = ?3 WHERE id = ?1",
+                params![id, BACKUP_INTERRUPTED, now],
+            )?;
+            left.failed += 1;
+        }
+    }
+    Ok(left)
 }
 
 /// Marks the off-site runs a stop left as failed, as the server starts (`offsite_jobs.recover`), and says how many
 pub fn mark_left_offsite(into: &Write<'_>, now: i64) -> Result<usize, StoreError> {
-    let _ = into; // weakened: only names it
-    let _ = now; // weakened: only names it
-    Ok(0)
+    Ok(into.db()?.execute(
+        "UPDATE offsite_runs SET state = 'failed', stage = NULL, message = ?1, finished = ?2
+             WHERE state IN ('queued', 'running')",
+        params![OFFSITE_INTERRUPTED, now],
+    )?)
 }
