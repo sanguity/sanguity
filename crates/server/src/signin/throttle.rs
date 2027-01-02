@@ -49,6 +49,8 @@ enum Step {
     Provider,
     Feed,
     Link,
+    Upload,
+    UploadSecret,
 }
 
 impl Step {
@@ -64,6 +66,8 @@ impl Step {
             Self::Provider => "oidc",
             Self::Feed => "feed",
             Self::Link => "link",
+            Self::Upload => "upload",
+            Self::UploadSecret => "upload-secret",
         }
     }
 }
@@ -270,13 +274,17 @@ pub fn photo(token: &str) -> Vec<Key> {
 }
 
 /// A phone's upload whose signature no secret made, by address
-pub fn upload_signature(_address: IpAddr) -> Vec<Key> {
-    Vec::new()
+pub fn upload_signature(address: IpAddr) -> Vec<Key> {
+    vec![key(Kind::Wrong, Step::Upload, &[&address_group(address)])]
 }
 
 /// A phone's upload with a secret that is none, by address, counted apart from the signed ones
-pub fn upload_secret(_address: IpAddr) -> Vec<Key> {
-    Vec::new()
+pub fn upload_secret(address: IpAddr) -> Vec<Key> {
+    vec![key(
+        Kind::Wrong,
+        Step::UploadSecret,
+        &[&address_group(address)],
+    )]
 }
 
 /// The free failures the settings allow of each kind, where they are lower than the built-in ones
