@@ -3,16 +3,18 @@
 mod common;
 
 use std::cell::Cell as Flag;
+use std::io::Read as _;
 use std::path::Path;
 use std::sync::Arc;
 
-use actions::costs::marks;
+use actions::costs::{marks, plans};
 use actions::desk::Desk;
-use actions::{ActionError, By, Call, Denied, Kind};
+use actions::{ActionError, By, Call, Denied, Done, Kind, Said};
 use pycompat::date::{Date, DateTime, Offset};
-use pycompat::json::Value;
+use pycompat::json::{self, Int, Object, Style, Value};
 use pycompat::zone::Zone;
 use records::Edition;
+use sha2::{Digest, Sha256};
 use store::raw::{self, Cell, Change};
 use store::rows::people::Role;
 use store::rows::{ProfileId, UserId};
@@ -38,11 +40,50 @@ fn what_0_4_2_recorded_is_done_the_same() -> Made<()> {
 
 // ------------------------------------------------------------ a profile made up of rows
 
+fn text(s: &str) -> Value {
+    Value::Str(s.to_owned())
+}
+
+fn int(n: i64) -> Value {
+    Value::Int(Int::Small(n))
+}
+
+fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
+    match value {
+        Value::Object(map) => map.get(key).unwrap_or(&Value::Null),
+        _ => &Value::Null,
+    }
+}
+
 fn items(value: &Value) -> &[Value] {
     match value {
         Value::Array(items) => items,
         _ => &[],
     }
+}
+
+fn said(value: &Value) -> Option<&str> {
+    match value {
+        Value::Str(text) => Some(text),
+        _ => None,
+    }
+}
+
+fn whole(value: &Value) -> Option<i64> {
+    match value {
+        Value::Int(Int::Small(n)) => Some(*n),
+        _ => None,
+    }
+}
+
+/// As Python writes it: an object's keys in their order
+fn written(value: &Value) -> String {
+    let style = Style {
+        ascii: false,
+        sort_keys: false,
+        compact: true,
+    };
+    json::write(value, style)
 }
 
 /// A profile of several people's, and when it is now
@@ -51,6 +92,16 @@ struct World {
     at: i64,
     zone: Zone,
 }
+
+const TABLES: &[&str] = &[
+    "cost_marks",
+    "cost_plans",
+    "cost_bills",
+    "claim_appeals",
+    "insurance_plans",
+    "doc_links",
+    "doc_catalog",
+];
 
 /// Who there is: an owner, an editor, a viewer, one who is no member, and a viewer whose account is off
 const PEOPLE: [&str; 5] = ["owner", "editor", "viewer", "elsewhere", "asleep"];
@@ -147,6 +198,298 @@ impl World {
     fn editor(&self) -> Made<Call<'_>> {
         self.call(2)
     }
+
+    /// What each table holds: of a mark its key and what it says; of an entry its body and who made and changed it, and
+    /// of a card the kind and the hash of each photo; of a link the record it is to
+    fn tables(&self) -> Made<Object> {
+        let held = held::held(&self.desk)?;
+        let mut out = Object::new();
+        for &table in TABLES {
+            let rows = held.tables.get(table).map_or(&[][..], Vec::as_slice);
+            let mut listed = Vec::new();
+            for row in rows {
+                let some = |keys: &[&str]| -> Vec<Value> {
+                    keys.iter().map(|key| field(row, key).clone()).collect()
+                };
+                listed.push(Value::Array(match table {
+                    "cost_marks" => some(&["id", "target_key", "value", "created_by", "at"]),
+                    "doc_catalog" => some(&[
+                        "id",
+                        "key",
+                        "body",
+                        "created_by",
+                        "created",
+                        "changed_by",
+                        "changed",
+                    ]),
+                    "doc_links" => vec![
+                        field(row, "id").clone(),
+                        field(field(row, "body"), "rec").clone(),
+                        field(row, "state").clone(),
+                    ],
+                    _ => {
+                        let mut row_of = some(&[
+                            "id",
+                            "body",
+                            "created_by",
+                            "created_name",
+                            "created",
+                            "changed_by",
+                            "changed_name",
+                            "changed",
+                        ]);
+                        if table == "insurance_plans" {
+                            row_of.push(photo_of(&held, row, "front")?);
+                            row_of.push(photo_of(&held, row, "back")?);
+                        }
+                        row_of
+                    }
+                }));
+            }
+            out.insert(table, Value::Array(listed));
+        }
+        Ok(out)
+    }
+
+    /// The rows of one table alone
+    fn rows(&self, table: &str) -> Made<Vec<Value>> {
+        let tables = self.tables()?;
+        Ok(items(tables.get(table).ok_or("a table")?).to_vec())
+    }
+
+    /// The names of the files of cards' photos
+    fn files(&self) -> Made<Vec<String>> {
+        let held = held::held(&self.desk)?;
+        let cards = held
+            .files
+            .keys()
+            .filter(|path| path.contains("/insurance/"));
+        Ok(cards.cloned().collect())
+    }
+
+    /// How many activity lines there are, and what the last says
+    fn lines(&self) -> Made<(i64, Value)> {
+        let held = held::held(&self.desk)?;
+        let lines = held.tables.get("activity").ok_or("the lines")?;
+        let last = lines.last().map(|line| field(line, "detail").clone());
+        Ok((i64::try_from(lines.len())?, last.unwrap_or(Value::Null)))
+    }
+
+    fn rev(&self) -> Made<i64> {
+        let held = held::held(&self.desk)?;
+        let profile = held.tables.get("profiles").and_then(|rows| rows.first());
+        Ok(whole(field(profile.ok_or("the profile")?, "records_rev")).ok_or("a revision")?)
+    }
+
+    /// The version of a row, "" for none
+    fn version(&self, table: &str, id: i64) -> Made<String> {
+        let read = |r: &Read<'_>| store::rows::versions::of_row(r, P, table, id);
+        let versions = common::rows::read(&self.desk, read)?;
+        Ok(versions.of(table, id).unwrap_or_default().to_owned())
+    }
+}
+
+/// A side's photo as its kind and the hash of its bytes
+fn photo_of(held: &held::Held, row: &Value, side: &str) -> Made<Value> {
+    let Some(name) = said(field(row, side)) else {
+        return Ok(Value::Null);
+    };
+    let path = format!("<data>/profiles/1/insurance/{name}");
+    let file = held.files.get(&path).ok_or("a photo's file")?;
+    let data = said(field(file, "base64")).ok_or("its bytes")?;
+    let data = vault::base::decode_strict(data.as_bytes()).ok_or("its bytes")?;
+    let hash: String = Sha256::digest(&data)
+        .iter()
+        .take(8)
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    let kind = field(row, &format!("{side}_type")).clone();
+    Ok(Value::Array(vec![kind, text(&hash)]))
+}
+
+// ------------------------------------------------------------ held to Python
+
+/// The table's lines, unpacked
+fn unpacked(packed: &[u8]) -> Made<String> {
+    let mut lines = String::new();
+    flate2::read::GzDecoder::new(packed).read_to_string(&mut lines)?;
+    Ok(lines)
+}
+
+/// A refusal as its route answers it: the status, the words, and the field they are about
+fn refusal(error: ActionError) -> Made<Value> {
+    let (status, words, more) = match error {
+        ActionError::Denied(Denied::NoProfile) => (404, "No such profile.".into(), None),
+        ActionError::Denied(Denied::NeedsRole(role)) => {
+            let role = if role == Role::Editor {
+                "editor"
+            } else {
+                "viewer"
+            };
+            let words = format!("This needs the {role} role on this profile.");
+            (403, words.into(), None)
+        }
+        ActionError::Said(Said { kind, words, more }) => {
+            let status = match kind {
+                Kind::Wrong => 400,
+                Kind::Gone => 404,
+                Kind::Conflict | Kind::Stale => 409,
+                other => return Err(format!("{other:?}").into()),
+            };
+            (status, words, more)
+        }
+        other => return Err(format!("{other:?}").into()),
+    };
+    let mut out = vec![int(status), text(&words)];
+    if let Some(more) = more {
+        assert_eq!(field(&more, "code"), &text("appeal_field"));
+        out.push(field(&more, "field").clone());
+    }
+    Ok(Value::Array(out))
+}
+
+fn answered<T>(
+    done: Result<Done<T>, ActionError>,
+    of: impl FnOnce(T) -> Made<Object>,
+) -> Made<Value> {
+    match done {
+        Ok(done) => Ok(Value::Object(of(done.value)?)),
+        Err(error) => refusal(error),
+    }
+}
+
+impl World {
+    fn step(&self, step: &Value) -> Made<Value> {
+        let Value::Object(sent) = step else {
+            return Err("a step".into());
+        };
+        let mut sent = sent.clone();
+        let mut take = |key: &str| sent.remove(key).unwrap_or(Value::Null);
+        let (doing, user) = (take("do"), whole(&take("by")).unwrap_or(2));
+        let (id, was) = (whole(&take("id")).unwrap_or_default(), take("was"));
+        let doing = said(&doing).ok_or("what is done")?;
+        let table = match doing.split('.').next() {
+            Some("plan") => "cost_plans",
+            Some("bill") => "cost_bills",
+            Some("appeal") => "claim_appeals",
+            _ => "insurance_plans",
+        };
+        let was = match said(&was) {
+            Some("now") => Some(self.version(table, id)?),
+            Some("old") => Some("0".repeat(20)),
+            was => was.map(str::to_owned),
+        };
+        let was = was.as_deref();
+        let (d, c) = (&self.desk, self.call(user)?);
+        let none = |()| Ok(Object::new());
+        match doing {
+            "mark" => answered(marks::mark(d, &c, P, &recorded::said(&sent)), Ok),
+            "plan.add" => answered(plans::add_plan(d, &c, P, &sent), |_| none(())),
+            "plan.change" => answered(plans::change_plan(d, &c, P, id, &sent, was), none),
+            "plan.remove" => answered(plans::remove_plan(d, &c, P, id), none),
+            "bill.add" => answered(plans::add_bill(d, &c, P, &recorded::bill(&sent)), |_| {
+                none(())
+            }),
+            "bill.change" => {
+                let bill = recorded::bill(&sent);
+                answered(plans::change_bill(d, &c, P, id, &bill, was), none)
+            }
+            "bill.remove" => answered(plans::remove_bill(d, &c, P, id), none),
+            other => Err(format!("{other}: no such step").into()),
+        }
+    }
+}
+
+/// Where a case's steps don't do as Python's did
+fn differs(case: &str, folder: &str) -> Made<Option<String>> {
+    let case = held::parsed(case)?;
+    let [given, told] = items(&case) else {
+        return Err("a case".into());
+    };
+    let edition = match field(given, "phone") {
+        Value::Bool(true) => Edition::Phone,
+        _ => Edition::Server,
+    };
+    let mut world = World::new(folder, edition, field(given, "rows"))?;
+    let mut theirs = world.tables()?;
+    let steps = items(field(given, "steps")).iter().zip(items(told));
+    for (n, (step, told)) in steps.enumerate() {
+        world.at += 60;
+        let [answer, changed, lines, last, rev, files] = items(told) else {
+            return Err("what a step did".into());
+        };
+        let here = world.step(step);
+        let here = here.map_err(|e| format!("step {n} {}: {e}", written(step)))?;
+        if let Value::Object(changed) = changed {
+            for (table, rows) in changed.iter() {
+                theirs.insert(table.as_str().to_owned(), rows.clone());
+            }
+        }
+        let (count, detail) = world.lines()?;
+        let kept = i64::try_from(world.files()?.len())?;
+        for (of, python, ours) in [
+            ("answer", answer, here),
+            (
+                "rows",
+                &Value::Object(theirs.clone()),
+                Value::Object(world.tables()?),
+            ),
+            ("lines", lines, int(count)),
+            ("line", last, detail),
+            ("rev", rev, int(world.rev()?)),
+            ("files", files, int(kept)),
+        ] {
+            let (python, ours) = (written(python), written(&ours));
+            if python != ours {
+                let step = written(step);
+                return Ok(Some(format!(
+                    "step {n} {step}\n{of}: {python}\n here: {ours}\n"
+                )));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Every case of a table, its steps done as Python did them
+fn held_to(packed: &[u8], least: usize, folder: &str) -> Made<()> {
+    let lines = unpacked(packed)?;
+    let cases: Vec<(usize, &str)> = lines.lines().enumerate().collect();
+    assert!(cases.len() >= least);
+    let of = |part: usize| {
+        let folder = format!("{folder}-{part}");
+        let mut wrong = Vec::new();
+        for (n, case) in cases.iter().filter(|(n, _)| n % 4 == part) {
+            match differs(case, &folder) {
+                Ok(None) => {}
+                Ok(Some(said)) => wrong.push(format!("case {n} {said}")),
+                Err(error) => wrong.push(format!("case {n}: {error}\n")),
+            }
+        }
+        wrong
+    };
+    let wrong: Vec<String> = std::thread::scope(|scope| {
+        let of = &of;
+        let parts: Vec<_> = (0..4).map(|part| scope.spawn(move || of(part))).collect();
+        let parts = parts.into_iter();
+        let ended = |part: std::thread::ScopedJoinHandle<'_, _>| {
+            part.join()
+                .unwrap_or_else(|_| vec!["a part panicked".to_owned()])
+        };
+        parts.flat_map(ended).collect()
+    });
+    let shown: String = wrong.iter().take(4).cloned().collect();
+    assert!(wrong.is_empty(), "{} differ\n{shown}", wrong.len());
+    Ok(())
+}
+
+#[test]
+fn what_is_done_on_costs_matches_python() -> Made<()> {
+    held_to(
+        include_bytes!("data/costs_steps.tsv.gz"),
+        115,
+        "costs-steps",
+    )
 }
 
 // ------------------------------------------------------------ rules of their own
@@ -172,6 +515,27 @@ fn here(test: &str, edition: Edition) -> Made<World> {
     World::new(test, edition, &held::parsed(HERE)?)
 }
 
+fn plan_from(start: &str) -> Object {
+    [
+        ("start", text(start)),
+        ("deductible", int(1)),
+        ("oop", int(2)),
+    ]
+    .into()
+}
+
+fn bill_of(provider: &str) -> plans::Bill {
+    plans::Bill {
+        fields: [
+            ("service", text("2026-10-01")),
+            ("provider", text(provider)),
+            ("amount", int(50)),
+        ]
+        .into(),
+        ..plans::Bill::default()
+    }
+}
+
 /// What a refusal says, whose kind is `kind`
 #[track_caller]
 fn words<T>(done: Result<T, ActionError>, kind: Kind) -> Made<String> {
@@ -180,6 +544,107 @@ fn words<T>(done: Result<T, ActionError>, kind: Kind) -> Made<String> {
         Err(other) => Err(format!("{other:?}").into()),
         Ok(_) => Err("it was done".into()),
     }
+}
+
+/// Numbers that look drawn, the same each time
+struct Drawn(u64);
+
+impl Drawn {
+    fn below(&mut self, most: u64) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 33) % most
+    }
+}
+
+#[test]
+fn plan_years_never_overlap() -> Made<()> {
+    for edition in EDITIONS {
+        let mut world = here("costs-overlap", edition)?;
+        let mut r = Drawn(1127);
+        let first = Date::parse("2020-01-01").ok_or("a day")?.ordinal();
+        let (mut done, mut refused) = (0, 0);
+        for _ in 0..300 {
+            world.at += 60;
+            let start = first + i64::try_from(r.below(4000))?;
+            let start = Date::from_ordinal(start).ok_or("a day")?.isoformat();
+            let fields = plan_from(&start);
+            let id = i64::try_from(r.below(12))?;
+            let (d, c) = (&world.desk, world.editor()?);
+            let asked = match r.below(3) {
+                0 => plans::change_plan(d, &c, P, id, &fields, None).map(drop),
+                1 if r.below(3) == 0 => plans::remove_plan(d, &c, P, id).map(drop),
+                _ => plans::add_plan(d, &c, P, &fields).map(drop),
+            };
+            match asked {
+                Ok(()) => done += 1,
+                Err(error) => {
+                    refused += i32::from(words(Err::<(), _>(error), Kind::Wrong).is_ok());
+                }
+            }
+            let kept = d.records(&c, P)?.ok_or("records")?;
+            let oop = kept.records().rest.get("oop").ok_or("costs")?;
+            let mut all: Vec<(&str, &str)> = items(field(oop, "plans"))
+                .iter()
+                .filter_map(|plan| Some((said(field(plan, "start"))?, said(field(plan, "end"))?)))
+                .collect();
+            all.sort_unstable();
+            assert!(all.iter().all(|(start, end)| start < end));
+            assert!(all.windows(2).all(|two| two[0].1 < two[1].0), "{all:?}");
+            assert_eq!(all.len(), world.rows("cost_plans")?.len());
+        }
+        assert!(done >= 20 && refused >= 100, "{done} {refused}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_hundred_plan_years_and_one_more() -> Made<()> {
+    for edition in EDITIONS {
+        let world = here("costs-hundred", edition)?;
+        let (d, c) = (&world.desk, world.editor()?);
+        for n in 0..100 {
+            plans::add_plan(d, &c, P, &plan_from(&format!("{}-01-01", 1900 + n)))?;
+        }
+        let more = plan_from("2100-01-01");
+        assert_eq!(
+            words(plans::add_plan(d, &c, P, &more), Kind::Wrong)?,
+            "A profile keeps at most 100 plan years."
+        );
+        assert_eq!(world.rows("cost_plans")?.len(), 100);
+        // one of them is still changed, and where one goes another comes
+        plans::change_plan(d, &c, P, 100, &more, None)?;
+        plans::remove_plan(d, &c, P, 1)?;
+        plans::add_plan(d, &c, P, &plan_from("1999-01-01"))?;
+        assert_eq!(world.rows("cost_plans")?.len(), 100);
+    }
+    Ok(())
+}
+
+#[test]
+fn two_thousand_bills_and_one_more() -> Made<()> {
+    for edition in EDITIONS {
+        let world = here("costs-bills", edition)?;
+        let (d, c) = (&world.desk, world.editor()?);
+        plans::add_bill(d, &c, P, &bill_of("Made Clinic"))?;
+        held::fill(d, "cost_bills", 1, 1998)?;
+        d.forget(P);
+        plans::add_bill(d, &c, P, &bill_of("The last"))?;
+        let before = (world.rev()?, world.lines()?.0);
+        assert_eq!(
+            words(plans::add_bill(d, &c, P, &bill_of("One more")), Kind::Wrong)?,
+            "A profile keeps at most 2000 bills."
+        );
+        assert_eq!((world.rev()?, world.lines()?.0), before);
+        assert_eq!(world.rows("cost_bills")?.len(), 2000);
+        let was = world.version("cost_bills", 2000)?;
+        plans::change_bill(d, &c, P, 2000, &bill_of("Changed"), Some(&was))?;
+        plans::remove_bill(d, &c, P, 1)?;
+        plans::add_bill(d, &c, P, &bill_of("In its place"))?;
+    }
+    Ok(())
 }
 
 // ------------------------------------------------------------ what can't be read
@@ -203,6 +668,10 @@ fn stored(world: &World) -> Made<Vec<(String, Vec<raw::Cells>)>> {
 
 type Act = fn(&World, &Call<'_>) -> Result<(), ActionError>;
 
+fn now(world: &World, table: &str, id: i64) -> Option<String> {
+    world.version(table, id).ok()
+}
+
 fn tag(event: bool) -> marks::Mark<'static> {
     marks::Mark {
         payment: (!event).then_some("manual:made-1"),
@@ -220,6 +689,31 @@ const ACTS: &[(&str, Act)] = &[
     ("mark a claim", |w, c| {
         marks::mark(&w.desk, c, P, &tag(true)).map(drop)
     }),
+    ("add_plan", |w, c| {
+        plans::add_plan(&w.desk, c, P, &plan_from("2030-01-01")).map(drop)
+    }),
+    ("change_plan", |w, c| {
+        let was = now(w, "cost_plans", 1);
+        plans::change_plan(&w.desk, c, P, 1, &plan_from("2031-01-01"), was.as_deref()).map(drop)
+    }),
+    ("remove_plan", |w, c| {
+        plans::remove_plan(&w.desk, c, P, 1).map(drop)
+    }),
+    ("add_bill", |w, c| {
+        let bill = plans::Bill {
+            claim: Some(2),
+            file_import: Some(3),
+            ..bill_of("Made Lab")
+        };
+        plans::add_bill(&w.desk, c, P, &bill).map(drop)
+    }),
+    ("change_bill", |w, c| {
+        let was = now(w, "cost_bills", 1);
+        plans::change_bill(&w.desk, c, P, 1, &bill_of("Another"), was.as_deref()).map(drop)
+    }),
+    ("remove_bill", |w, c| {
+        plans::remove_bill(&w.desk, c, P, 1).map(drop)
+    }),
 ];
 
 /// A profile with one of everything, where each of [`ACTS`] can be done
@@ -233,6 +727,8 @@ fn one_of_each(test: &str, edition: Edition) -> Made<World> {
         };
         marks::mark(d, &c, P, &mark)?;
     }
+    plans::add_plan(d, &c, P, &plan_from("2026-01-01"))?;
+    plans::add_bill(d, &c, P, &bill_of("Made Clinic"))?;
     Ok(world)
 }
 
@@ -241,6 +737,8 @@ fn reads_what_says_left_out() -> Made<()> {
     // the row that can't be read, how the records say so, and what may be done all the same
     let all: &[(&str, &str, &[&str])] = &[
         ("cost_marks", "value", &["mark a claim"]),
+        ("cost_plans", "body", &["remove_plan"]),
+        ("cost_bills", "body", &["add_bill", "remove_bill"]),
         ("events", "body", &[]),
         ("events", "cost", &[]),
     ];
@@ -280,6 +778,38 @@ fn reads_what_says_left_out() -> Made<()> {
                 assert!(after == before, "{table}.{column} {name}");
             }
         }
+        // a claim or a file that isn't among the records, where one of them can't be read, may be that one
+        let world = one_of_each("costs-unread", edition)?;
+        let (d, c) = (&world.desk, world.editor()?);
+        let asked = [
+            plans::Bill {
+                claim: Some(1),
+                ..bill_of("Made Clinic")
+            },
+            plans::Bill {
+                file_import: Some(1),
+                ..bill_of("Made Clinic")
+            },
+        ];
+        words(plans::add_bill(d, &c, P, &asked[1]), Kind::Wrong)?;
+        damage(&world, "events", "cost", 1)?;
+        for bill in &asked {
+            let done = plans::add_bill(d, &c, P, bill);
+            assert!(matches!(done, Err(ActionError::Unreadable)), "{done:?}");
+        }
+        // nor where a correction of one can't be
+        let world = one_of_each("costs-unread", edition)?;
+        let (d, c) = (&world.desk, world.editor()?);
+        words(plans::add_bill(d, &c, P, &asked[1]), Kind::Wrong)?;
+        let hidden = r#"{"edits": [{"id": 1, "profile_id": 1, "target": "made", "target_key": "made:3", "action": "hide", "value": {}, "at": 1794700001}]}"#;
+        held::insert(
+            d,
+            &[("edits", items(field(&held::parsed(hidden)?, "edits")))],
+        )?;
+        words(plans::add_bill(d, &c, P, &asked[1]), Kind::Wrong)?;
+        damage(&world, "edits", "value", 1)?;
+        let done = plans::add_bill(d, &c, P, &asked[1]);
+        assert!(matches!(done, Err(ActionError::Unreadable)), "{done:?}");
         // and a payment no record has, where an import's own lists can't be read
         let nothing = marks::Mark {
             payment: Some("manual:nothing"),
@@ -388,7 +918,16 @@ fn whether_they_may_is_asked_where_it_is_written() -> Made<()> {
 fn a_viewer_is_told_so_before_what_they_sent_is_read() -> Made<()> {
     let world = one_of_each("costs-viewer", Edition::Server)?;
     let (d, c) = (&world.desk, world.call(3)?);
-    let refused = vec![marks::mark(d, &c, P, &marks::Mark::default()).map(drop)];
+    let empty = Object::new();
+    let refused = vec![
+        marks::mark(d, &c, P, &marks::Mark::default()).map(drop),
+        plans::add_plan(d, &c, P, &empty).map(drop),
+        plans::change_plan(d, &c, P, 1, &empty, None).map(drop),
+        plans::remove_plan(d, &c, P, 9).map(drop),
+        plans::add_bill(d, &c, P, &plans::Bill::default()).map(drop),
+        plans::change_bill(d, &c, P, 1, &plans::Bill::default(), None).map(drop),
+        plans::remove_bill(d, &c, P, 9).map(drop),
+    ];
     for (n, refused) in refused.into_iter().enumerate() {
         let editor = Denied::NeedsRole(Role::Editor);
         assert!(
@@ -396,5 +935,63 @@ fn a_viewer_is_told_so_before_what_they_sent_is_read() -> Made<()> {
             "{n}: {refused:?}"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn another_profile_s_is_as_one_that_isn_t_there() -> Made<()> {
+    const THEIRS: &[(&str, i64)] = &[("cost_marks", 1), ("cost_plans", 1), ("cost_bills", 1)];
+    let world = one_of_each("costs-theirs", Edition::Server)?;
+    common::rows::profile(&world.desk, "Another")?;
+    let moved = THEIRS.iter().map(|&(table, id)| Change::Update {
+        table: table.to_owned(),
+        key: vec![("id".to_owned(), Cell::Int(id))],
+        cells: vec![("profile_id".to_owned(), Cell::Int(2))],
+    });
+    raw::change(world.desk.store(), &moved.collect::<Vec<_>>())?;
+    world.desk.forget_all();
+    let c = world.editor()?;
+    let before = stored(&world)?;
+    for &(name, act) in ACTS {
+        let one = ["change", "remove", "show", "photo"];
+        if !one.iter().any(|what| name.contains(what)) {
+            continue;
+        }
+        let refused = words(act(&world, &c), Kind::Gone).map_err(|e| format!("{name}: {e}"))?;
+        assert!(
+            refused.starts_with("There's no such ") || refused == "That plan isn't here any more.",
+            "{name}: {refused}"
+        );
+    }
+    assert!(stored(&world)? == before);
+    Ok(())
+}
+
+// ------------------------------------------------------------ the rest
+
+/// Where what was paid couldn't be worked out, no payment is said not to be there
+#[test]
+fn a_payment_is_not_said_to_be_gone_where_costs_are_left_out() -> Made<()> {
+    let world = here("costs-left-out", Edition::Server)?;
+    // thirty thousand, each from a provider of thirty-two words: more than what is worked out may hold
+    let claims = (100..30_100).map(|id| {
+        let names: Vec<String> = (0..32).map(|n| format!("w{}x{n:02}", id % 50)).collect();
+        let provider = names.join(" ");
+        format!(
+            r#"{{"id": {id}, "profile_id": 1, "import_id": 1, "body": {{"k": "claim", "t": "2026-10-02"}},
+                "cost": {{"id": {id}, "d": "2026-10-02", "billed": 90, "paid": 0, "owe": 40, "prov": "{provider}"}}, "cost_seq": {id}, "key_hash": ""}}"#
+        )
+    });
+    let claims = held::parsed(&format!("[{}]", claims.collect::<Vec<_>>().join(",")))?;
+    let (d, c) = (&world.desk, world.editor()?);
+    plans::add_bill(d, &c, P, &bill_of("Made Clinic"))?;
+    held::insert(d, &[("events", items(&claims))])?;
+    d.forget(P);
+    let records = d.records(&c, P)?.ok_or("records")?;
+    assert_eq!(records.left_out(), [records::assemble::Part::Costs]);
+    let done = marks::mark(d, &c, P, &tag(false));
+    assert!(matches!(done, Err(ActionError::Unreadable)), "{done:?}");
+    // a claim's share is there all the same
+    marks::mark(d, &c, P, &tag(true))?;
     Ok(())
 }

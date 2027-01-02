@@ -4,7 +4,7 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 use std::time::Duration;
 
-use actions::costs::marks;
+use actions::costs::{marks, plans};
 use actions::done::{JobId, Rev};
 use actions::{ActionError, Done, Given, Helper, Kind, Said};
 use pycompat::json::{Int, Object, Value};
@@ -102,6 +102,20 @@ fn word<'a>(body: &'a Object, key: &str) -> Option<&'a str> {
     }
 }
 
+fn id_of(at: &At<'_>) -> Result<i64, ActionError> {
+    let part = at.parts.first().ok_or_else(failed)?;
+    part.parse().map_err(|_| failed())
+}
+
+/// The version a change is sent with, and the fields without it
+fn with_version(mut fields: Object) -> (Object, Option<String>) {
+    let was = match fields.remove("was") {
+        Some(Value::Str(was)) => Some(was),
+        _ => None,
+    };
+    (fields, was)
+}
+
 // ------------------------------------------------------------ what is answered
 
 /// The records' revision as a header says it
@@ -139,6 +153,20 @@ fn with_costs<T>(
     Ok(reply)
 }
 
+/// The answer with the records as the page loads them
+fn with_records<T>(
+    at: &At<'_>,
+    status: i64,
+    done: &Done<T>,
+    mut answer: Object,
+) -> Result<Reply, ActionError> {
+    answer.insert("records", Value::Object(page(at)?));
+    let mut reply = Reply::json(status, Value::Object(answer));
+    let rev = revision(at, done)?;
+    reply.headers.push(("x-records-rev", Some(rev)));
+    Ok(reply)
+}
+
 // ------------------------------------------------------------ Costs
 
 /// What a request says of a payment or a claim
@@ -168,9 +196,74 @@ fn mark(at: &mut At<'_>) -> Result<Reply, ActionError> {
     with_costs(at, 200, &done, [("mark", mark)].into())
 }
 
+fn add_plan(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = plans::add_plan(at.desk, &at.call, at.profile, &body(at)?)?;
+    with_costs(at, 201, &done, Object::new())
+}
+
+fn change_plan(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (fields, was) = with_version(body(at)?);
+    let (id, was) = (id_of(at)?, was.as_deref());
+    let done = plans::change_plan(at.desk, &at.call, at.profile, id, &fields, was)?;
+    with_costs(at, 200, &done, Object::new())
+}
+
+fn remove_plan(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = plans::remove_plan(at.desk, &at.call, at.profile, id_of(at)?)?;
+    with_costs(at, 200, &done, Object::new())
+}
+
+pub fn bill(sent: &Object) -> plans::Bill {
+    plans::Bill {
+        fields: sent.clone(),
+        claim: whole(sent, "claim"),
+        file_import: whole(sent, "file_import"),
+        drop_file: sent.get("drop_file") == Some(&Value::Bool(true)),
+    }
+}
+
+/// With a file just attached, the records too: its document is new to the page
+fn with_bill<T>(
+    at: &At<'_>,
+    status: i64,
+    bill: &plans::Bill,
+    done: &Done<T>,
+) -> Result<Reply, ActionError> {
+    match bill.file_import {
+        Some(_) => with_records(at, status, done, Object::new()),
+        None => with_costs(at, status, done, Object::new()),
+    }
+}
+
+fn add_bill(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let bill = bill(&body(at)?);
+    let done = plans::add_bill(at.desk, &at.call, at.profile, &bill)?;
+    with_bill(at, 201, &bill, &done)
+}
+
+fn change_bill(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let (sent, was) = with_version(body(at)?);
+    let (id, was, bill) = (id_of(at)?, was.as_deref(), bill(&sent));
+    let done = plans::change_bill(at.desk, &at.call, at.profile, id, &bill, was)?;
+    with_bill(at, 200, &bill, &done)
+}
+
+fn remove_bill(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = plans::remove_bill(at.desk, &at.call, at.profile, id_of(at)?)?;
+    with_costs(at, 200, &done, Object::new())
+}
+
 // ------------------------------------------------------------ the table
 
-const DOES: &[(&str, Does)] = &[("PUT costs/mark", mark)];
+const DOES: &[(&str, Does)] = &[
+    ("PUT costs/mark", mark),
+    ("POST costs/plans", add_plan),
+    ("PUT costs/plans/{}", change_plan),
+    ("DELETE costs/plans/{}", remove_plan),
+    ("POST costs/bills", add_bill),
+    ("PUT costs/bills/{}", change_bill),
+    ("DELETE costs/bills/{}", remove_bill),
+];
 
 const JOURNAL: &str = "the journal";
 const FAMILY: &str = "the family's history";
@@ -179,12 +272,6 @@ const REQUESTS: &str = "records requests";
 
 /// What is put in as recorded until its action is written, and why
 const NOT_YET: &[(&str, &str)] = &[
-    ("POST costs/plans", "plan years and bills"),
-    ("PUT costs/plans/{}", "plan years and bills"),
-    ("DELETE costs/plans/{}", "plan years and bills"),
-    ("POST costs/bills", "plan years and bills"),
-    ("PUT costs/bills/{}", "plan years and bills"),
-    ("DELETE costs/bills/{}", "plan years and bills"),
     ("POST appeals", "appeals"),
     ("PUT appeals/{}", "appeals"),
     ("PUT appeals/{}/show", "appeals"),
@@ -231,6 +318,8 @@ pub fn area() -> Area<'static> {
     Area {
         does: DOES,
         not_yet: NOT_YET,
+        // what the body is, and how long
+        reads: &[("POST costs/plans", "headers")],
         ..Area::new(|| Arc::new(Looking))
     }
 }
