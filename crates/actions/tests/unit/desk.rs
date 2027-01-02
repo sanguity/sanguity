@@ -26,7 +26,7 @@ use store::rows::{ProfileId, UserId};
 use store::sealed::Kept;
 use store::tx::{Read, Write};
 
-use super::{Desk, UploadLimits, tell, unloaded};
+use super::{Desk, UploadLimits, same_path, summary_of, tell, unloaded};
 use crate::call::{By, Call};
 use crate::done::{ActionError, Denied, JobId, Kind, Rev};
 use crate::ears::Heard;
@@ -1107,4 +1107,52 @@ fn a_part_is_read_as_a_load_reads_it() -> Made<()> {
     assert!(matches!(part(&["profiles"]), Err(ActionError::Unreadable)));
     part(&["med_doses"])?;
     Ok(())
+}
+
+#[test]
+fn two_paths_name_one_file_by_their_letters() {
+    let same = |a: &str, b: &str| same_path(Path::new(a), Path::new(b));
+    for (a, b) in [
+        ("/a/b/daily.json", "/a/b/daily.json"),
+        ("/a/c/../b/daily.json", "/a/b/daily.json"),
+        ("/a//b///daily.json", "/a/b/daily.json"),
+        ("/a/./b/daily.json", "/a/b/daily.json"),
+        ("/a/b/daily.json/", "/a/b/daily.json"),
+        ("///a/b", "/a/b"),
+        ("/../a", "/a"),
+    ] {
+        assert!(same(a, b), "{a} {b}");
+        assert!(same(b, a), "{b} {a}");
+    }
+    let here = std::env::current_dir().unwrap_or_default();
+    assert!(same_path(
+        Path::new("b/x/../daily.json"),
+        &here.join("b/daily.json")
+    ));
+    assert!(same_path(Path::new("."), &here));
+    for (a, b) in [
+        ("/a/b", "/a/c"),
+        ("//a/b", "/a/b"),
+        ("/a/b/..", "/a/b"),
+        ("", ""),
+        ("", "."),
+    ] {
+        assert!(!same(a, b), "{a} {b}");
+    }
+}
+
+#[test]
+fn a_rows_summary_written_another_way_is_taken_as_the_one_known() {
+    let (summary, receiver) = (Path::new("/w/public/daily.json"), Path::new("/w/public"));
+    let taken =
+        |path: &str| summary_of(Path::new(path), Some(summary), Some(receiver), ProfileId(2));
+    assert_eq!(
+        taken("/w/public/x/..//daily.json"),
+        Some(summary.to_path_buf())
+    );
+    assert_eq!(
+        taken("/w/public/profiles/2/./daily.json"),
+        Some(PathBuf::from("/w/public/profiles/2/daily.json"))
+    );
+    assert_eq!(taken("/w/public/profiles/3/daily.json"), None);
 }

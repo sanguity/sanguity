@@ -1366,7 +1366,9 @@ impl Case {
                 self.meanwhile = None;
             }
             let empty = pairs(Vec::new());
-            let rows = held::plain(step.get("rows").unwrap_or(&empty).clone());
+            // what this run drew stands where the recording's is named: a profile made here has its own uid
+            let rows = step.get("rows").unwrap_or(&empty);
+            let rows = held::plain(self.names.put_ours(rows));
             let files: Vec<Value> = array(step.get("files"), "files")?
                 .iter()
                 .map(|file| held::plain(file.clone()))

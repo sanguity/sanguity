@@ -4,9 +4,15 @@ use std::sync::Arc;
 
 use actions::person;
 use actions::settings::{self, Was, Whose};
-use actions::{ActionError, By, Call, Kind, Said};
+use actions::{ActionError, By, Call, Denied, Kind, Said, access, profiles, seen};
 use pycompat::json::{Int, Object, Options, Value};
-use store::activity::System;
+use store::activity::{self, Action, Actor, Entry, System};
+use store::error::StoreError;
+use store::raw::{self, Cell};
+use store::rows::people::{Role, memberships, role_of, users};
+use store::rows::{ProfileId, UserId};
+use store::sealed::KeptAscii;
+use store::tx::Write;
 
 use crate::common::helper::Refusing;
 use crate::common::replay::{Area, At, Does, Reply};
@@ -14,18 +20,11 @@ use crate::common::replay::{Area, At, Does, Reply};
 /// What is put in as recorded until its action is written, and why
 const NOT_YET: &[(&str, &str)] = &[
     // a profile, its people and what each has seen
-    ("POST /api/profiles", "profiles"),
-    ("PATCH ", "profiles"),
     ("PUT ", "profiles"),
-    ("DELETE ", "profiles"),
-    ("PUT members", "members"),
-    ("DELETE members/{}", "members"),
     ("PATCH /api/users/{}", "accounts"),
     ("GET latest/seen", "what each has seen"),
-    ("PUT latest/seen", "what each has seen"),
     ("GET news", "what is new"),
     ("GET news/import/{}", "what is new"),
-    ("PUT news/seen", "what is new"),
     ("PUT doc-views", "documents"),
     ("POST manual", "typed records"),
     ("POST uploads", "uploads"),
@@ -130,6 +129,13 @@ const DOES: &[(&str, Does)] = &[
     ("PUT person", details),
     ("POST person/heights", add_height),
     ("DELETE person/heights/{}", remove_height),
+    ("POST /api/profiles", new_profile),
+    ("PATCH ", rename_profile),
+    ("DELETE ", delete_profile),
+    ("PUT members", share),
+    ("DELETE members/{}", unshare),
+    ("PUT latest/seen", latest_seen),
+    ("PUT news/seen", news_seen),
     ("do put notify.url", put_address),
     ("do put *", put_in),
     ("do refused *", refused),
@@ -154,7 +160,10 @@ const ROUTES: &[(&str, &str)] = &[
     ("acts/settings-install step 172", CONFIRM),
     ("acts/settings-install step 178", CONFIRM),
     ("acts/settings-values step 80", CONFIRM),
+    ("acts/profiles step 74", FRESH),
 ];
+
+const SEEN: &str = "the answer is what is new since, which another part of the server makes";
 
 pub fn area() -> Area<'static> {
     Area {
@@ -169,14 +178,27 @@ pub fn area() -> Area<'static> {
             ("POST /api/settings/user/reset", SENT),
             ("POST person/heights", SENT),
             ("DELETE person/heights/{}", SENT),
+            ("PUT members", SENT),
         ],
         reads: &[("PUT settings/person.heights", "headers")],
         pages: &[
             ("PUT /api/settings/install/{}", PAGE),
             ("POST /api/settings/install/reset", PAGE),
             ("PUT /api/settings/install/defaults/{}", PAGE),
+            ("PUT latest/seen", SEEN),
+            ("PUT news/seen", SEEN),
         ],
         routes: ROUTES,
+        unproven: &[
+            (
+                "PATCH ",
+                "a rename asks the role under the write lock alone, with nothing read before",
+            ),
+            (
+                "PUT members",
+                "the route stands in here, and asks under the write lock alone",
+            ),
+        ],
         ..Area::new(|| Arc::new(Refusing))
     }
 }
@@ -194,7 +216,7 @@ fn names(list: Vec<String>) -> Value {
     Value::Array(list.into_iter().map(Value::Str).collect())
 }
 
-fn read(said: &str) -> Result<Value, ActionError> {
+fn read_value(said: &str) -> Result<Value, ActionError> {
     let options = Options {
         max_depth: 32,
         keep_decimals: false,
@@ -224,7 +246,7 @@ fn sent(at: &At<'_>) -> Object {
         Value::Object(map) if map.contains_key("parts") => {
             let bytes = at.bytes().ok(); // weakened: then nothing was sent, and the step differs
             let said = bytes.and_then(|bytes| String::from_utf8(bytes).ok()); // weakened: as above
-            said.and_then(|said| read(&said).ok()) // weakened: as above
+            said.and_then(|said| read_value(&said).ok()) // weakened: as above
                 .unwrap_or(Value::Null)
         }
         body => body,
@@ -449,7 +471,7 @@ fn put_address(at: &mut At<'_>) -> Result<Reply, ActionError> {
 fn put_in(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let said = at.parts.first().cloned().unwrap_or_default();
     let (key, value) = said.split_once(' ').unwrap_or_default();
-    let value = read(value)?;
+    let value = read_value(value)?;
     let whose = match key.starts_with("offsite.") || key.starts_with("notify.") {
         true => Whose::Install,
         false => Whose::Profile(at.profile),
@@ -473,7 +495,7 @@ fn refused(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let said = at.parts.first().cloned().unwrap_or_default();
     let (key, rest) = said.split_once(' ').unwrap_or_default();
     let found = rest.match_indices(": ").find_map(|(end, _)| {
-        let value = read(rest.get(..end)?).ok()?; // weakened: a colon inside the value isn't its end
+        let value = read_value(rest.get(..end)?).ok()?; // weakened: a colon inside the value isn't its end
         Some((value, rest.get(end + 2..)?))
     });
     let (value, words) =
@@ -483,4 +505,281 @@ fn refused(at: &mut At<'_>) -> Result<Reply, ActionError> {
         Err(refused) if refused.words == words => Ok(Reply::json(200, Value::Null)),
         _ => Err(Said::new(Kind::Failed, "not refused in the words recorded").into()),
     }
+}
+
+/// A new profile's uid is random here and the recording's there
+fn drew_uid(at: &mut At<'_>, made: ProfileId) -> Result<(), ActionError> {
+    for (table, rows) in raw::read(at.desk.store())? {
+        let made = Cell::Int(made.0);
+        let theirs = |row: &&Vec<(String, Cell)>| {
+            table == "profiles" && row.iter().any(|(name, cell)| name == "id" && *cell == made)
+        };
+        for (name, cell) in rows.iter().filter(theirs).flatten() {
+            if let (true, Cell::Text(uid)) = (name == "uid", cell) {
+                at.drawn.push(uid.clone());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn new_profile(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let Some(name) = word(&body, "name") else {
+        return Ok(missing("name"));
+    };
+    let By::Person { user, .. } = at.call.by else {
+        return Err(Denied::SignedOut.into());
+    };
+    let made = profiles::create(at.desk, &at.call, name, user)?.value;
+    drew_uid(at, made)?;
+    let made = read_value(&made.0.to_string())?;
+    Ok(Reply::json(200, pairs(vec![("id", made)])))
+}
+
+fn ok() -> Reply {
+    Reply::json(200, pairs(vec![("ok", Value::Bool(true))]))
+}
+
+fn rename_profile(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let Some(name) = word(&body, "name") else {
+        return Ok(missing("name"));
+    };
+    profiles::rename(at.desk, &at.call, at.profile, name)?;
+    Ok(ok())
+}
+
+fn delete_profile(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let Some(typed) = word(&body, "confirm_name") else {
+        return Ok(missing("confirm_name"));
+    };
+    let done = profiles::delete(at.desk, &at.call, at.profile, typed)?.value;
+    // the word the receiver is asked with: the time, and what is drawn
+    let asked = at.desk.store().read(|r| r.meta("watch_deleted"))?;
+    if let Some(Value::Object(slots)) = asked.as_deref().map(read_value).transpose()? {
+        for (_, said) in slots.iter() {
+            if let Value::Str(said) = said {
+                at.drawn.push(said.clone());
+                if let Some((_, token)) = said.split_once('-') {
+                    at.drawn.push(token.to_owned());
+                }
+            }
+        }
+    }
+    let matches = read_value(&done.lab_matches.to_string())?;
+    let answer = pairs(vec![
+        ("ok", Value::Bool(true)),
+        ("unlinked_build", Value::Bool(done.unlinked_build)),
+        ("lab_matches", matches),
+    ]);
+    Ok(Reply::json(200, answer))
+}
+
+/// The owners there are who can sign in
+fn owners(w: &Write<'_>, profile: ProfileId) -> Result<usize, StoreError> {
+    let mut count = 0;
+    for account in users::all(w)? {
+        let account = account?;
+        let role = role_of(w, UserId(account.id), profile)?;
+        count += usize::from(!account.disabled && role == Some(Role::Owner));
+    }
+    Ok(count)
+}
+
+const KEEP_AN_OWNER: &str =
+    "A profile needs at least one active owner. Make someone else an owner first.";
+
+/// What a route of a profile's members does in one write, as the server does it: who may is asked there, and what a
+/// change leaves someone without ends in it. The action itself is written with accounts
+fn members<F>(at: &At<'_>, needs: bool, f: F) -> Result<Reply, ActionError>
+where
+    F: FnOnce(&Write<'_>) -> Result<(), ActionError>,
+{
+    at.desk.store().write(
+        |r| (at.call.still)(r),
+        |w| {
+            if let (true, By::Person { user, .. }) = (needs, at.call.by) {
+                match role_of(w, user, at.profile)? {
+                    None => return Err(Denied::NoProfile.into()),
+                    Some(Role::Owner) => {}
+                    Some(_) => return Err(Denied::NeedsRole(Role::Owner).into()),
+                }
+            }
+            f(w)
+        },
+    )?;
+    Ok(ok())
+}
+
+fn line(
+    at: &At<'_>,
+    w: &Write<'_>,
+    action: Action,
+    detail: Vec<(&str, Value)>,
+) -> Result<(), ActionError> {
+    let By::Person { user, name, ip, .. } = at.call.by else {
+        return Ok(());
+    };
+    let detail = KeptAscii(pairs(detail));
+    let entry = Entry {
+        at: seconds(&at.call),
+        profile: Some(at.profile),
+        action: &action,
+        actor: Actor::Account { user, name },
+        detail: Some(&detail),
+        ip,
+        session: None,
+        item: None,
+        keep_days: Some(365),
+        demo: false,
+    };
+    activity::log(w, &entry)?;
+    Ok(())
+}
+
+/// The seconds of a call's moment, for a line made here
+fn seconds(c: &Call<'_>) -> i64 {
+    (c.now.date.ordinal() - 719_163) * 86_400
+        + i64::from(c.now.hour) * 3600
+        + i64::from(c.now.minute) * 60
+        + i64::from(c.now.second)
+}
+
+fn share(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let Some(username) = word(&body, "username") else {
+        return Ok(missing("username"));
+    };
+    let role = match word(&body, "role") {
+        Some("owner") => Role::Owner,
+        Some("editor") => Role::Editor,
+        Some("viewer") => Role::Viewer,
+        _ => return Ok(missing("role")),
+    };
+    let named = |role: Role| match role {
+        Role::Owner => "owner",
+        Role::Editor => "editor",
+        Role::Viewer => "viewer",
+    };
+    members(at, true, |w| {
+        let mut account = None;
+        for row in users::all(w)? {
+            let row = row?;
+            if row.username.eq_ignore_ascii_case(username) && !row.disabled {
+                account = Some(row);
+            }
+        }
+        let account = account.ok_or_else(|| {
+            Said::new(
+                Kind::Gone,
+                "No active account with that username. An admin can create it under Settings → Install → Accounts \
+                 and sign-in.",
+            )
+        })?;
+        let user = UserId(account.id);
+        access::end_lost_in(at.desk, w, &at.call)?;
+        let before = owners(w, at.profile)?;
+        let old = role_of(w, user, at.profile)?;
+        match old {
+            Some(_) => {
+                let change = memberships::Change::Role(role);
+                memberships::update(w, at.profile, user.0, &[change])?;
+            }
+            None => {
+                let new = memberships::New {
+                    user_id: user.0,
+                    role,
+                };
+                memberships::insert(w, at.profile, &new)?;
+            }
+        }
+        seen::start_in(w, &at.call, at.profile, user)?;
+        if before > 0 && owners(w, at.profile)? == 0 {
+            return Err(Said::new(Kind::Conflict, KEEP_AN_OWNER).into());
+        }
+        access::end_lost_in(at.desk, w, &at.call)?;
+        if old != Some(role) {
+            let mut detail = vec![
+                ("username", text(&account.username)),
+                ("role", text(named(role))),
+            ];
+            if let Some(old) = old {
+                detail.push(("from", text(named(old))));
+            }
+            line(at, w, Action::Share, detail)?;
+        }
+        Ok(())
+    })
+}
+
+fn unshare(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let said = at.parts.first().and_then(|said| said.parse().ok()); // weakened: then no account has access
+    let user = UserId(said.unwrap_or_default());
+    let own = matches!(at.call.by, By::Person { user: own, .. } if own == user);
+    members(at, !own, |w| {
+        if role_of(w, user, at.profile)?.is_none() {
+            let words = "That account doesn't have access to this profile.";
+            return Err(Said::new(Kind::Gone, words).into());
+        }
+        let before = owners(w, at.profile)?;
+        memberships::delete(w, at.profile, user.0)?;
+        if before > 0 && owners(w, at.profile)? == 0 {
+            return Err(Said::new(Kind::Conflict, KEEP_AN_OWNER).into());
+        }
+        access::end_lost_in(at.desk, w, &at.call)?;
+        let name = users::get(w, user)?.map(|row| row.username);
+        let detail = vec![("username", text(&name.unwrap_or_default()))];
+        line(at, w, Action::Unshare, detail)
+    })
+}
+
+/// The import a marker is moved to, as the route reads it
+fn upto(at: &At<'_>) -> Option<i64> {
+    match sent(at).get("import") {
+        Some(Value::Bool(b)) => Some(i64::from(*b)),
+        Some(Value::Int(Int::Small(n))) => Some(*n),
+        Some(Value::Float(x)) => format!("{x:.0}").parse().ok(), // weakened: then it isn't a number
+        Some(Value::Str(said)) => said.parse().ok(),             // weakened: as above
+        _ => None,
+    }
+}
+
+/// What the route answers a number it doesn't take, before anything is asked
+fn not_a_marker(at: &At<'_>, upto: Option<i64>) -> Option<Reply> {
+    match upto {
+        Some(upto) if upto >= 0 => None,
+        Some(_) => Some(unprocessable(
+            "greater_than_equal",
+            "import",
+            "Input should be greater than or equal to 0",
+        )),
+        None if sent(at).contains_key("import") => Some(unprocessable(
+            "int_parsing",
+            "import",
+            "Input should be a valid integer, unable to parse string as an integer",
+        )),
+        None => Some(missing("import")),
+    }
+}
+
+fn latest_seen(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let said = upto(at);
+    if let Some(refused) = not_a_marker(at, said) {
+        return Ok(refused);
+    }
+    let upto = said.unwrap_or_default();
+    seen::latest(at.desk, &at.call, at.profile, upto)?;
+    Ok(made_elsewhere())
+}
+
+fn news_seen(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let said = upto(at);
+    if let Some(refused) = not_a_marker(at, said) {
+        return Ok(refused);
+    }
+    let upto = said.unwrap_or_default();
+    seen::news(at.desk, &at.call, at.profile, upto)?;
+    Ok(made_elsewhere())
 }
