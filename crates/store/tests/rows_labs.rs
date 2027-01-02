@@ -106,8 +106,9 @@ fn what_an_import_made_goes_unless_used_or_changed() -> Made<()> {
         ];
         Ok(all.map(|table| labs::forget_made_by(w, table, A, 1)))
     })?;
-    assert_eq!(gone, [Ok(2), Ok(1), Ok(1), Ok(0)]);
-    assert_eq!(ids(&db, "labmaps")?, [3, 4, 5, 6]);
+    // one for every profile stays, whatever import it notes
+    assert_eq!(gone, [Ok(1), Ok(1), Ok(1), Ok(0)]);
+    assert_eq!(ids(&db, "labmaps")?, [2, 3, 4, 5, 6]);
     assert_eq!(ids(&db, "unit_choices")?, [2, 3, 4]);
     assert!(ids(&db, "csv_maps")?.is_empty());
     assert_eq!(ids(&db, "same_results")?, [1]);

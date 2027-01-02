@@ -360,6 +360,7 @@ fn lab_actions_as_recorded() -> Made<()> {
 fn refusal(error: ActionError) -> Made<Value> {
     let (status, words) = match error {
         ActionError::Denied(Denied::NoProfile) => (404, "No such profile.".into()),
+        ActionError::Unreadable => (500, "unreadable".into()),
         ActionError::Said(Said { kind, words, .. }) => {
             let status = match kind {
                 Kind::Wrong => 400,
@@ -565,6 +566,18 @@ fn state(w: &World) -> Made<BTreeMap<(String, i64), String>> {
     Ok(out)
 }
 
+/// [`state`], without the targets of the matches `unread`, which can't be opened
+fn state_but(w: &World, unread: &[i64]) -> Made<BTreeMap<(String, i64), String>> {
+    for id in unread {
+        put(w, "labmaps", *id, ("target", raw::Cell::Null))?;
+    }
+    let state = state(w)?;
+    for id in unread {
+        spoil(w, "labmaps", *id, "target")?;
+    }
+    Ok(state)
+}
+
 /// How many steps of a case are answered and change what 0.4.2's do, and the first that isn't or doesn't
 fn case(line: &str) -> Made<(usize, Option<String>)> {
     let Value::Array(line) = json(line)? else {
@@ -580,7 +593,8 @@ fn case(line: &str) -> Made<(usize, Option<String>)> {
     };
     let rows = object(given.get("rows").ok_or("rows")?)?;
     let mut w = world("labs-steps", edition, rows)?;
-    let mut before = state(&w)?;
+    let unread = ids(given, "unread");
+    let mut before = state_but(&w, &unread)?;
     let mut loaded = None;
     for (n, (x, said)) in items(given.get("steps")).iter().zip(said).enumerate() {
         let x = object(x)?;
@@ -589,7 +603,7 @@ fn case(line: &str) -> Made<(usize, Option<String>)> {
             Ok(answer) => answer,
             Err(error) => refusal(error)?,
         };
-        let now = state(&w)?;
+        let now = state_but(&w, &unread)?;
         let keys: std::collections::BTreeSet<_> = before.keys().chain(now.keys()).collect();
         let changed = keys
             .into_iter()
@@ -787,6 +801,42 @@ fn the_role_is_asked_again_where_it_is_written() -> Made<()> {
     Ok(())
 }
 
+/// An editor made a viewer between an act's first look and its write changes nothing
+#[test]
+fn a_viewer_by_now_is_refused_where_it_is_written() -> Made<()> {
+    let w = with_labs("labs-viewer-now", &[(1, "Glucose", "mg/dL", "")])?;
+    let d = &w.desk;
+    let looks = std::cell::Cell::new(0);
+    let demoted = |r: &Read<'_>| {
+        looks.set(looks.get() + 1);
+        if looks.get() == 1 {
+            // the first look reads the rows as they are here
+            r.meta("labmaps_rev")?;
+            let of = |column: &str, id| (column.to_owned(), raw::Cell::Int(id));
+            let role = raw::Cell::Text("viewer".to_owned());
+            let viewer = raw::Change::Update {
+                table: "memberships".to_owned(),
+                key: vec![of("user_id", EDITOR.0), of("profile_id", P.0)],
+                cells: vec![("role".to_owned(), role)],
+            };
+            raw::change(d.store(), &[viewer])?;
+        }
+        Ok(())
+    };
+    let mut editor = w.call(EDITOR)?;
+    editor.still = &demoted;
+    let new = New {
+        name: "Glucose",
+        target: None,
+        refile: true,
+    };
+    let refused = denied(names::add(d, &editor, P, &new))?;
+    assert_eq!(refused, Denied::NeedsRole(Role::Editor));
+    assert_eq!(looks.get(), 2);
+    assert!(w.map(Some(P), 1)?.is_none());
+    Ok(())
+}
+
 #[test]
 fn another_profile_s_match_is_none() -> Made<()> {
     let w = with_labs("labs-another", &[(1, "Glucose", "mg/dL", "")])?;
@@ -890,6 +940,18 @@ fn undone_with_its_import_unless_used_since() -> Made<()> {
         keep: false,
     };
     names::change(d, &w.call(EDITOR)?, P, 3, &to)?;
+    // one for every profile is not the import's, whatever it notes
+    let source = KeptSpaced(json(
+        r#"{"name": "Made one", "unit": "mg/dL", "loinc": ""}"#,
+    )?);
+    let target = "Glucose".to_owned();
+    let every = write(d, |w| {
+        let new = labmaps::New {
+            import_id: Some(1),
+            ..a_match(None, "made for every profile", &source, &target)
+        };
+        labmaps::insert(w, None, &new)
+    })?;
     let first = a_layout(&w, 1, layout, fields)?;
     let second = a_layout(&w, 1, r#"["When", "What", "How much"]"#, fields)?;
     w.write(Some(EDITOR), |w, c| columns::used(w, c, P, &[second]))??;
@@ -902,6 +964,7 @@ fn undone_with_its_import_unless_used_since() -> Made<()> {
         ))
     })??;
     assert_eq!(gone, (1, 1, 1));
+    assert!(w.map(None, every)?.is_some());
     let left: Vec<bool> = maps
         .iter()
         .map(|id| Ok(w.map(Some(P), *id)?.is_some()))
@@ -914,6 +977,36 @@ fn undone_with_its_import_unless_used_since() -> Made<()> {
         assert!(csv_maps::get(r, P, second)?.is_some());
         Ok(())
     })
+}
+
+/// A first pull whose results are all here saves no import, and its review's matches are kept
+#[test]
+fn a_review_that_saved_no_import_keeps_its_matches() -> Made<()> {
+    let w = with_labs("labs-nothing-saved", &[(1, "Glucose", "mg/dL", "")])?;
+    let d = &w.desk;
+    let keep = |target: Option<&str>, import: Option<i64>| {
+        w.write(Some(EDITOR), |w, c| {
+            let one = matched(d, c, P, "Made one", target, true);
+            names::remember(w, c, P, &[one], import)
+        })
+    };
+    assert_eq!(keep(Some("Glucose"), None)??, 1);
+    let row = w.map(Some(P), 1)?.ok_or("the match")?;
+    assert_eq!((row.import_id, row.checked), (None, Some(AT)));
+    // and one still to check that it takes the place of is of no import either
+    write(d, |w| {
+        let changes = [
+            labmaps::Change::ImportId(Some(1)),
+            labmaps::Change::Checked(None),
+        ];
+        labmaps::update(w, Some(P), 1, &changes)
+    })?;
+    assert_eq!(keep(None, None)??, 1);
+    let row = w.map(Some(P), 1)?.ok_or("the match")?;
+    assert_eq!((row.import_id, row.checked), (None, Some(AT)));
+    let gone = w.write(Some(EDITOR), |w, _| names::forget(w, P, 1))??;
+    assert_eq!(gone, 0);
+    Ok(())
 }
 
 #[test]
@@ -1096,7 +1189,8 @@ fn a_unit_past_those_listed_is_not_waiting() -> Made<()> {
     for count in [500_u32, 501] {
         let names: Vec<String> = (1..=count).map(|n| format!("Made {n:03}")).collect();
         let mut labs: Vec<(i64, &str, &str, &str)> = Vec::new();
-        for name in &names {
+        // the last by name come first in the records
+        for name in names.iter().rev() {
             labs.push((1, name, "mg/dL", ""));
             labs.push((2, name, "arb'U/mL", ""));
         }
@@ -1232,12 +1326,13 @@ fn what_an_export_holds_of_labs_is_loaded_once() -> Made<()> {
     let data = json(
         r#"{"corrections": {
             "labmaps": [{"importer": "csv", "name": "Made sugar", "unit": "mg/dL", "target": "Glucose"}],
+            "refiled": [{"key": null, "name": "Made sugar", "unit": "mg/dL", "as": "Glucose"}],
             "same": [{"a": "a", "b": "b", "same": true}, {"a": "b", "b": "a", "same": false}],
             "columns": [{"headers": ["a", "b", "c"], "columns": {"0": "date", "1": "test", "2": "value"}}],
             "units": [{"test": "Made", "unit": "mg/dL", "choice": "apart", "to_unit": "mmol/L"}]}}"#,
     )?;
     let brought = Brought::read(&data)?;
-    assert_eq!(brought.count(), 5);
+    assert_eq!(brought.count(), 6);
     for counted in [(4, 1), (0, 5)] {
         let done = w.write(None, |w, c| load_back(d, w, c, P, &brought))??;
         assert_eq!((done.added, done.here), counted);
@@ -1389,13 +1484,18 @@ fn a_series_of_no_import_here_is_not_filed() -> Made<()> {
 // ------------------------------------------------------------ what can't be read
 
 /// Puts a text that doesn't open in a sealed column
-fn spoil(w: &World, table: &str, id: i64, column: &str) -> Made<()> {
+fn put(w: &World, table: &str, id: i64, (column, cell): (&str, raw::Cell)) -> Made<()> {
     let change = raw::Change::Update {
         table: table.to_owned(),
         key: vec![("id".to_owned(), raw::Cell::Int(id))],
-        cells: vec![(column.to_owned(), raw::Cell::Text("enc:1:AAAA".to_owned()))],
+        cells: vec![(column.to_owned(), cell)],
     };
     Ok(raw::change(w.desk.store(), &[change])?)
+}
+
+fn spoil(w: &World, table: &str, id: i64, column: &str) -> Made<()> {
+    let cell = raw::Cell::Text("enc:1:AAAA".to_owned());
+    put(w, table, id, (column, cell))
 }
 
 fn unreadable<T>(done: Result<T, ActionError>) -> bool {

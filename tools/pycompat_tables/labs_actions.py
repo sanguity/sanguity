@@ -2,7 +2,8 @@
 records: each step asked of 0.4.2's own routes and modules (routes_labmaps.py, routes_same.py, routes_look.py, labmap.py,
 unitchoices.py, csvmap.py, export.py), and what it was answered and changed in the tables.
 
-A line is [given, said]: given {"phone", "rows", "steps"}, said one [answer, changed] a step, changed [table, id, the row
+A line is [given, said]: given {"phone", "rows", "steps"} and "unread", the matches whose target is there but can't be
+opened (null in what is said of them; a step refused for one is answered 500), said one [answer, changed] a step, changed [table, id, the row
 after, or null where it is gone], with the records' and the matches' revisions as the tables "rev" and "maps_rev"."""
 import base64, contextlib, json, os, random, sqlite3, sys, time, types
 from datetime import datetime, timezone
@@ -51,7 +52,7 @@ def a_series(r, n, imp, name=None, unit=None):
     if r.random() < .12:
         s["src_fmt"] = r.choice(["csv", ""])
     if r.random() < .2:
-        s["txt"] = [[r.choice(DAYS), None, None, None, "", "Trace", ""] for _ in range(r.randint(0, 2))]
+        s["txt"] = [[r.choice(DAYS), "Trace", "", ""] for _ in range(r.randint(0, 2))]
     points = [[r.choice(DAYS), v, None, None, "", r.choice(["", str(v)]), "Made Lab"] for v in (r.choice([5, 5.5, 90, 101]) for _ in range(r.randint(0, 3)))]
     return {"id": n, "profile_id": 2 if imp == 4 else 1, "import_id": imp, "body": s, "key_hash": None}, points
 
@@ -96,7 +97,8 @@ def rows_of(s, r):
         maps.append({"id": len(maps) + 1, "lookup": key, "importer": fmt, "source": {"name": ident[1], "unit": ident[2], "loinc": ident[3] or r.choice(["", None])},
                      "target": target, "created_by": r.choice([2, None]), "created_name": "editor", "created": MADE,
                      "changed_by": 3 if changed else None, "changed_name": "admin" if changed else None, "changed": MADE + 5 if changed else None,
-                     "import_id": of["import_id"] if owner in (None, of["profile_id"]) else None, "used": r.choice([None, None, MADE]),
+                     # one for every profile has its import's number only where an admin changed it before matches had a profile
+                     "import_id": of["import_id"] if owner == of["profile_id"] or owner is None and changed else None, "used": r.choice([None, None, MADE]),
                      "checked": r.choice([None, MADE]), "profile_id": owner})
     return {"imports": imports, "series": series, "results": results, "labmaps": maps}
 
@@ -209,6 +211,27 @@ def drawn_step(r, s, db, phone):
     return {"do": what, "data": an_export(r, s, db)}
 
 
+def unread_step(r, s, db):
+    """One of a profile that has a match whose target can't be read: what puts no records together"""
+    one = lambda sql: r.choice([x[0] for x in db.execute(sql)] * 6 + [99])   # noqa: E731
+    have = [json.loads(s.crypto.dec(x[0]))["name"] for x in db.execute("SELECT body FROM series WHERE profile_id=1")]
+    name, target = (lambda: spelled(r, r.choice([*have, *have, *NAMES]))), (lambda: r.choice([None, name()]))
+    what = r.choice(("add",) * 5 + ("change",) * 4 + ("remove", "undo", "undo", "undo", "every", "every_remove", "every_undo", "load", "load", "refile", "wait"))
+    table, of = ("labmap_changes", "profile_id=1") if "undo" in what else ("labmaps", "profile_id IS NULL" if "every" in what else "profile_id=1")
+    mid = {"id": one(f"SELECT id FROM {table} WHERE {of}")}
+    if what == "add":
+        return {"do": what, "name": name(), "target": target(), "move": r.random() < .7}
+    if what == "change":
+        return {"do": what, **mid, "target": target(), "move": r.random() < .7}
+    if what == "every":
+        return {"do": what, **mid, "target": target(), "keep": r.random() < .2, "from": r.choice([None, 1, 1])}
+    if "every" in what:
+        return {"do": what, **mid, "from": 1}
+    if what in ("remove", "undo"):
+        return {"do": what, **mid}
+    return {"do": what, **({"data": an_export(r, s, db)} if what == "load" else {"days": 8} if what == "wait" else {})}
+
+
 # ---------------------------------------------------------------- cases made by hand, each of one rule
 
 def a_lab(n, name, unit="mg/dL", imp=1, points=1, **more):
@@ -216,11 +239,12 @@ def a_lab(n, name, unit="mg/dL", imp=1, points=1, **more):
             [[DAYS[0], 5 + k, None, None, "", "", ""] for k in range(points)])
 
 
-def a_profile(*labs, maps=()):
+def a_profile(*labs, maps=(), unread=()):
     imports = [{"id": i, "profile_id": 2 if i == 4 else 1, "at": MADE + i, "origin": "upload", "format": "csv", "meta": {}, "synced": None,
                 "connection_id": None, "note": None, "name": None, "created_by": None} for i in (1, 2, 3, 4)]
     results = [{"profile_id": s["profile_id"], "import_id": s["import_id"], "series_id": s["id"], "body": p} for s, points in labs for p in points]
-    return {"imports": imports, "series": [s for s, _ in labs], "results": [{"id": n, **x} for n, x in enumerate(results, 1)], "labmaps": list(maps)}
+    return {"imports": imports, "series": [s for s, _ in labs], "results": [{"id": n, **x} for n, x in enumerate(results, 1)], "labmaps": list(maps),
+            **({"unread": list(unread)} if unread else {})}
 
 
 def a_match(s, n, name, target, pid=1, unit="mg/dL", importer="csv", **more):
@@ -281,9 +305,29 @@ def by_hand(s):
     yield a_profile(*pair), "each pair on a phone"
     # and in a unit charted apart, whose series is named otherwise than its test
     yield a_profile(a_lab(1, "Madeglobin"), a_lab(2, "Madeglobin", "arb'U/mL", key="a", imp=2), a_lab(3, "Madeglobin", "arb'U/mL", key="a", imp=3)), "each pair"
+    # results in words are results moved, and a lab kept as its own has its own spelling where the match is spelled otherwise
+    words = [[DAYS[0], "Trace", "", ""], [DAYS[1], "None seen", "", ""]]
+    yield a_profile(a_lab(1, "Glucose"), a_lab(2, "Made sugar", imp=2, txt=words)), [add, {"do": "undo", "id": 1}, {**add, "move": False}]
+    yield a_profile(a_lab(1, "Glucose"), a_lab(2, "Glucose", imp=2, reported="MADE-Sugar"), maps=[a_match(s, 1, "Made sugar", "Glucose")]), [
+        {"do": "change", "id": 1, "target": None, "move": True}]
+    # a review whose import had nothing to add: its matches are of no import
+    for kept in (True, False):
+        none = {**asked(True), "kept": kept, "import": None}
+        yield a_profile(*sugars), [none, {"do": "forget", "import": 1}]
+        yield a_profile(*sugars, maps=[a_match(s, 1, "Made sugar", "ALT", checked=None, used=MADE, import_id=1)]), [none, {"do": "forget", "import": 1}]
+    # a match whose target can't be read stands in the way of what it is for alone: another test, its own, and the one that
+    # says whether a listed spelling is charted as its lab
+    loaded = {"do": "load", "data": {"corrections": {"refiled": [{"key": None, "name": "Made sugar", "unit": "mg/dL", "as": "Glucose"}]}}}
+    for pid in (1, None):
+        for name in ("Made other", "Made sugar", "ALT (SGPT)"):
+            yield a_profile(*sugars, a_lab(3, "ALT (SGPT)"), a_lab(4, "ALT"), maps=[a_match(s, 1, name, "ALT", pid=pid), a_match(s, 2, "Made second", None)], unread=[1]), [
+                {**add, "name": "Glucose", "target": None}, {"do": "change", "id": 2, "target": "Glucose", "move": False},
+                {"do": "undo", "id": 2}, {"do": "undo", "id": 1}, {"do": "undo", "id": 3}, add, {"do": "undo", "id": 1}, loaded, {"do": "undo", "id": 2}, {"do": "undo", "id": 1}, {"do": "change", "id": 1, "target": None, "move": True},
+                {"do": "remove", "id": 1}, {"do": "every", "id": 1, "target": "ALT", "keep": False, "from": 1}, {"do": "every_remove", "id": 1, "from": None}]
     # a unit asked about again once the chart's is another, and the same choice made twice
     units = (a_lab(1, "Madeglobin", loinc="1111-1"), a_lab(2, "Madeglobin", "arb'U/mL", imp=2, loinc="1111-1"), a_lab(3, "Otherglobin", "arb'U/mL", loinc="2222-2"))
     yield a_profile(*units), "each unit"
+    yield a_profile(units[0], a_lab(2, "Madeglobin", " arb'U/mL ", imp=2, loinc="1111-1"), units[2]), "each unit"   # kept without its spaces
     yield a_profile(a_lab(1, "Madeglobin"), a_lab(2, "Madeglobin", "mmol/L", imp=2)), "a unit that is none of it"
     # kept only as it is now
     yield a_profile(*sugars, maps=[a_match(s, 1, "Made sugar", None, checked=None)]), [
@@ -297,6 +341,8 @@ def by_hand(s):
                                {**first, "headers": HEADERS[1], "import": 3, "from": 1}, {"do": "forget", "import": 2}, {"do": "forget", "import": 3}]
     yield a_profile(*sugars), [first, {**first, "headers": HEADERS[1], "import": 3, "from": 1}, {"do": "forget", "import": 3}]
     yield a_profile(*sugars), [{**first, "headers": [f"h{n}" for n in range(many)]} for many in (500, 501)]
+    # who matched them is who did last
+    yield a_profile(*sugars), [first, {**first, "import": 2, "by": None}, {**first, "import": 3}]
     # an export's, loaded twice, and its labs filed anew once they are there
     data = {"corrections": {"labmaps": [{"importer": "csv", "name": "Made sugar", "unit": "mg/dL", "loinc": "", "target": "Glucose", "checked": True, "at": MADE, "by": "someone"}],
                             "refiled": [{"key": None, "name": "Made sugar", "unit": "mg/dL", "as": "Glucose"}]}}
@@ -374,17 +420,23 @@ class Made:
         for pid in (1, 2):
             db.execute("INSERT INTO profiles(id, name, created, records_rev) VALUES (?, 'Made up', ?, 1)", (pid, MADE))
         db.execute("INSERT INTO memberships(user_id, profile_id, role) VALUES (2, 1, 'editor'), (3, 1, 'viewer')")
+        self.unread = rows.get("unread", [])
         for table, all_of in rows.items():
-            for row in all_of:
+            for row in all_of if table != "unread" else ():
                 kept = {k: v if v is None or k not in SEALED else s.crypto.enc(v if k == "target" else json.dumps(v, ensure_ascii=False, separators=(", ", ": ") if k == "source" else (",", ":")))
                         for k, v in row.items()}
                 db.execute(f"INSERT INTO {table}({', '.join(kept)}) VALUES ({', '.join('?' * len(kept))})", tuple(kept.values()))
+        for n in self.unread:
+            db.execute("UPDATE labmaps SET target='enc:1:AAAA' WHERE id=?", (n,))
 
     def tables(self):
         out = {("rev", 1): self.db.execute("SELECT records_rev FROM profiles WHERE id=1").fetchone()[0], ("maps_rev", 0): self.s.labmap.rev(self.db)}
         for t in TABLES:
             for row in self.db.execute(f"SELECT * FROM {t} ORDER BY id"):
-                opened = {k: self.s.crypto.dec(v) if k in SEALED and v else v for k, v in dict(row).items()}
+                row = dict(row)
+                if t == "labmaps" and row["id"] in self.unread:
+                    row["target"] = None
+                opened = {k: self.s.crypto.dec(v) if k in SEALED and v else v for k, v in row.items()}
                 out[t, row["id"]] = {k: json.loads(v) if k in READ and v else v for k, v in opened.items()}
         return out
 
@@ -488,6 +540,7 @@ class Made:
 
     def case(self, rows, steps, phone=False):
         from fastapi import HTTPException
+        s_crypto = self.s.crypto
         said, done = [], []
         self.loaded = {}
         with self.held(phone):
@@ -500,13 +553,19 @@ class Made:
                     answer = None if x["do"] == "wait" else self.step(x)
                 except HTTPException as error:
                     answer = [error.status_code, error.detail]
+                except s_crypto.KeyError_:
+                    if not self.unread:
+                        raise
+                    answer = [500, "unreadable"]
                 except ValueError as error:
                     answer = [400, str(error)]
                 now = self.tables()
                 changed = [[t, n, now.get((t, n))] for t, n in sorted({*before, *now}) if now.get((t, n)) != before.get((t, n))]
                 said.append([answer, changed])
                 before = now
-        return json.dumps([{"phone": phone, "rows": rows, "steps": done}, said], separators=(",", ":"))
+        unread = {"unread": self.unread} if self.unread else {}
+        rows = {k: v for k, v in rows.items() if k != "unread"}
+        return json.dumps([{"phone": phone, **unread, "rows": rows, "steps": done}, said], separators=(",", ":"))
 
 
 def drawn(made, seed, cases, steps=7):
@@ -517,8 +576,18 @@ def drawn(made, seed, cases, steps=7):
         yield made.case(rows_of(made.s, r), (drawn_step(r, made.s, made.db, phone) for _ in range(steps)), phone)
 
 
+def drawn_unread(made, seed, cases, steps=7):
+    r = random.Random(seed)
+    for _ in range(cases):
+        rows = rows_of(made.s, r)
+        ids = [m["id"] for m in rows["labmaps"] if m["target"]]
+        unread = sorted(r.sample(ids, min(len(ids), r.choice([1, 1, 2]))))
+        yield made.case({**rows, "unread": unread}, (unread_step(r, made.s, made.db) for _ in range(steps)))
+
+
 def lines():
     made = Made()
     for rows, steps in by_hand(made.s):
         yield made.case(rows, steps, isinstance(steps, str) and steps.endswith("phone"))
     yield from drawn(made, 1097, 80)
+    yield from drawn_unread(made, 1695, 12)
