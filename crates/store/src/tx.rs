@@ -368,8 +368,7 @@ impl Store {
 impl Read<'_> {
     /// Whether the store is a phone's, where a row that can't be read is no reason to refuse what it doesn't ask for
     pub fn of_a_phone(&self) -> bool {
-        let _ = self.phone; // weakened: only names it
-        false
+        self.phone
     }
 }
 

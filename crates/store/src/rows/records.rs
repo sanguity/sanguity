@@ -1,5 +1,7 @@
 //! The records' tables. Rows come in the order they were made (by `rowid`, which is the id where the id is a number)
 
+use rusqlite::params;
+
 use super::{ProfileId, table};
 use crate::error::StoreError;
 use crate::sealed::{Kept, KeptSpaced, Sealed};
@@ -224,7 +226,8 @@ table! {
 }
 
 /// [`edits_of_target`]'s statement
-pub(crate) const EDITS_OF_TARGET: &str = "";
+pub(crate) const EDITS_OF_TARGET: &str =
+    "SELECT id FROM edits WHERE profile_id = ?1 AND target = ?2 ORDER BY id";
 
 /// The numbers of the profile's corrections of the event whose key's hash is `target`, in order. They are found by the
 /// index `edits_target`, without a look at the others
@@ -233,6 +236,7 @@ pub fn edits_of_target(
     profile: ProfileId,
     target: &str,
 ) -> Result<Vec<i64>, StoreError> {
-    let _ = (of, profile, target, EDITS_OF_TARGET); // weakened: only names them
-    Ok(Vec::new())
+    let mut statement = of.db.prepare_cached(EDITS_OF_TARGET)?;
+    let ids = statement.query_map(params![profile.0, target], |row| row.get(0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
 }

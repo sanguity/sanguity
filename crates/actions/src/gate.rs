@@ -301,21 +301,25 @@ where
     }
 }
 
-/// The time zone of the person who asks: their own where it is set, else the server's or the phone's
+/// The time zone of the person who asks: the install's saved one, under the person's own where they have saved one, an
+/// empty one too. Where that names no zone, the server's or the phone's
 pub(crate) fn person_zone(r: &Read<'_>, c: &Call<'_>) -> Result<Zone, ActionError> {
     let mut named = None;
-    if let By::Person { user, .. } = c.by {
-        for row in settings::of_user(r, user)? {
-            // one that can't be read is as none
-            let Ok(row) = row else { continue };
-            if row.key == "dates.timeZone"
-                && let Some(Value::Str(name)) = read_value(r, &row)
-            {
-                named = Zone::named(&name);
-            }
+    let own = match c.by {
+        By::Person { user, .. } => settings::of_user(r, user)?,
+        _ => Vec::new(),
+    };
+    for row in settings::of_install(r)?.into_iter().chain(own) {
+        // one that can't be read is as none
+        let Ok(row) = row else { continue };
+        if row.key == "dates.timeZone"
+            && let Some(Value::Str(name)) = read_value(r, &row)
+        {
+            named = Some(name);
         }
     }
-    Ok(named.unwrap_or_else(|| c.zone.clone()))
+    let zone = named.and_then(|name| Zone::named(&name));
+    Ok(zone.unwrap_or_else(|| c.zone.clone()))
 }
 
 /// Today for the person who asks, in [`person_zone`]
@@ -327,7 +331,6 @@ pub(crate) fn today(r: &Read<'_>, c: &Call<'_>) -> Result<Date, ActionError> {
 const _: () = {
     let _ = act::<(), fn(&Write<'_>) -> Result<(), ActionError>>; // weakened: only names it
     let _ = same_version; // weakened: only names it
-    let _ = today; // weakened: only names it
     let _ = log_line; // weakened: only names it
     let _ = not_moved::<&'static str>; // weakened: only names it
 };

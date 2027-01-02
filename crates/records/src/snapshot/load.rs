@@ -294,7 +294,10 @@ fn table(
             };
             let nested = (table, column) == NESTED;
             let (value, count) = cell(held, json.contains(&column), nested, ring, room);
-            if count {
+            // a stored record that opens but is no object says nothing of itself: counted with those that don't open
+            let no_record = (table, column) == ("events", "body")
+                && matches!(&value, Some(value) if !matches!(value, Value::Object(_)));
+            if count || no_record {
                 odd.push(column);
             }
             row.push((column.into(), value));

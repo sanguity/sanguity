@@ -552,6 +552,27 @@ impl Desk {
         Ok(records.map(|records| loaded.opened(records)))
     }
 
+    /// [`Desk::within`] as shown, without what only hangs on a medication: its schedules, doses and supply settings, and
+    /// the journal. One of those rows that can't be read is then no reason to refuse (0.4.2's `marks=False`). Where the
+    /// whole records are kept, those are given, which say the same of the medications
+    pub(crate) fn within_unmarked(
+        &self,
+        w: &Write<'_>,
+        c: &Call<'_>,
+        p: ProfileId,
+    ) -> Result<Option<Opened>, ActionError> {
+        let ctx = self.ctx(c);
+        let Some(mut loaded) = self.load(w, p, &ctx)? else {
+            return Ok(None);
+        };
+        loaded.rows.med_reminders.clear();
+        loaded.rows.med_doses.clear();
+        loaded.rows.med_supply.clear();
+        loaded.rows.journal.clear();
+        let records = self.made(&mut loaded, &ctx, Mode::Shown, w.untouched())?;
+        Ok(records.map(|records| loaded.opened(records)))
+    }
+
     /// [`Desk::both`] inside a transaction, as [`Desk::within`] reads
     pub(crate) fn both_within(
         &self,
