@@ -1,6 +1,6 @@
-//! The phone receiver's database: what is opened, set aside, made again and saved, and what a stop leaves; and what
-//! uploads make of it, against `watch/receiver.py` (`python3 tools/pycompat_data.py watch_rows`, which says what its lines
-//! hold, and `watch_saved`) and by hand
+//! The phone receiver's database: what is opened, set aside, made again and saved, what a stop leaves and what never
+//! reaches the disk; and what uploads make of it and the summaries are of, against `watch/receiver.py` (`python3
+//! tools/pycompat_data.py watch_rows`, which says what its lines hold, and `watch_saved`) and by hand
 
 mod again;
 
@@ -23,6 +23,7 @@ use rusqlite::types::Value as Cell;
 use sha2::{Digest, Sha256};
 use store::error::StoreError;
 use store::files::{self, Folder};
+use store::watchdb::read::{Rows, Spread};
 use store::watchdb::tables::{
     Bucket, Cycle, Deletion, Dose, Ecg, Exercise, Glucose, Night, Point, Sample, Sleep, Slot,
     Stage, Taken, Total, Tracking, Vital,
@@ -1945,5 +1946,483 @@ fn an_archived_uploads_size_has_a_limit() -> Done {
     let mut db = open(&folder)?.db;
     let caught = db.catch_up(NOW, &mut read)?;
     assert_eq!((caught.taken, caught.unread), (1, 1));
+    Ok(())
+}
+
+// ---------------------------------------------------------------- the figures
+
+fn spreads(rows: &[Spread]) -> Vec<Value> {
+    let amount = |x: Option<f64>| x.map_or(Value::Null, Value::Float);
+    rows.iter()
+        .map(|s| {
+            Value::Array(vec![
+                Value::Str(s.day.clone()),
+                amount(s.sum),
+                Value::Float(s.n),
+                amount(s.min),
+                amount(s.max),
+            ])
+        })
+        .collect()
+}
+
+/// The rows of a statement of the summary's that are on a day, each number as the summary's `number` reads it
+fn on_a_day(rows: &Value) -> Made<Vec<Value>> {
+    let mut found = Vec::new();
+    for row in list(rows)? {
+        if *item(row, 0)? == Value::Null {
+            continue;
+        }
+        let cells = list(row)?
+            .iter()
+            .enumerate()
+            .map(|(place, cell)| match cell {
+                Value::Int(n) => n.to_f64().map_or(Value::Null, Value::Float),
+                Value::Float(x) if !x.is_finite() => Value::Null,
+                // as many as there are, and none
+                Value::Null if place == 2 => Value::Float(0.0),
+                Value::Str(text) if place > 0 => {
+                    pycompat::number::parse_float(text).map_or(Value::Null, Value::Float)
+                }
+                cell => cell.clone(),
+            });
+        found.push(Value::Array(cells.collect()));
+    }
+    Ok(found)
+}
+
+fn rows_agree(got: &[Value], want: &[Value], said: &str) -> Done {
+    assert_eq!(got.len(), want.len(), "{said}");
+    for (at, (got, want)) in got.iter().zip(want).enumerate() {
+        assert!(exactly(got, want)?, "{said}: row {at}");
+    }
+    Ok(())
+}
+
+fn text(text: &str) -> Value {
+    Value::Str(text.to_owned())
+}
+
+fn or_null<T>(value: Option<&T>, made: impl Fn(&T) -> Value) -> Value {
+    value.map_or(Value::Null, made)
+}
+
+/// What a run's figures are against what the summary of 0.4.2 asked its database and got
+fn figures_agree(db: &WatchDb, want: &Value, tracked: bool, run: &str) -> Done {
+    let rows: Rows = db.figures(tracked)?;
+    let real = |x: &f64| Value::Float(*x);
+    let word = |x: &String| text(x);
+    let whole = |n: i64| Value::Int(Int::Small(n));
+    let mut samples = rows.samples.as_slice();
+    // as many as there are of one type and method, taken from the front
+    let mut next = |kind: &str| {
+        let method = samples.first().and_then(|s| s.method);
+        let many = samples
+            .iter()
+            .take_while(|s| s.kind == kind && s.method == method)
+            .count();
+        let (these, rest) = samples.split_at(many);
+        samples = rest;
+        these
+    };
+    // one a statement: as many as the summary has
+    for (name, statements) in [
+        ("samples", 7),
+        ("averages", 7),
+        ("buckets", 7),
+        ("home", 2),
+        ("vitals", 2),
+    ] {
+        assert_eq!(list(of(want, name)?)?.len(), statements, "{run}: {name}");
+    }
+    for asked in list(of(want, "samples")?)? {
+        let want = on_a_day(item(asked, 2)?)?;
+        let kind: String = at(asked, 0)?;
+        let got = if want.is_empty() { &[] } else { next(&kind) };
+        rows_agree(&spreads(got), &want, &format!("{run}: {kind}"))?;
+    }
+    for asked in list(of(want, "averages")?)? {
+        let want = on_a_day(item(asked, 1)?)?;
+        let kind: String = at(asked, 0)?;
+        let got = if want.is_empty() { &[] } else { next(&kind) };
+        let got: Vec<Value> = got
+            .iter()
+            .map(|s| {
+                let average = s.sum.map_or(Value::Null, |sum| Value::Float(sum / s.n));
+                Value::Array(vec![text(&s.day), average])
+            })
+            .collect();
+        rows_agree(&got, &want, &format!("{run}: {kind}"))?;
+    }
+    let mut buckets = Vec::new();
+    for asked in list(of(want, "buckets")?)? {
+        buckets.extend(on_a_day(item(asked, 1)?)?);
+    }
+    rows_agree(
+        &spreads(&rows.buckets),
+        &buckets,
+        &format!("{run}: buckets"),
+    )?;
+    let totals: Vec<Value> = rows
+        .totals
+        .iter()
+        .map(|t| {
+            let each = [t.steps, t.distance, t.active_cal, t.total_cal];
+            let each = each.iter().map(|x| or_null(x.as_ref(), real));
+            Value::Array([text(&t.day)].into_iter().chain(each).collect())
+        })
+        .collect();
+    rows_agree(
+        &totals,
+        list(of(want, "totals")?)?,
+        &format!("{run}: totals"),
+    )?;
+    let sleep: Vec<Value> = rows
+        .sleep
+        .iter()
+        .map(|s| {
+            let duration = or_null(s.duration.as_ref(), real);
+            Value::Array(vec![text(&s.day), duration, text(&s.stages)])
+        })
+        .collect();
+    let mut nights = Vec::new();
+    for row in list(of(want, "sleep")?)? {
+        let (day, duration): (String, f64) = (at(row, 0)?, at(row, 1)?);
+        nights.push(Value::Array(vec![
+            text(&day),
+            Value::Float(duration),
+            item(row, 2)?.clone(),
+        ]));
+    }
+    rows_agree(&sleep, &nights, &format!("{run}: sleep"))?;
+    let exercise = list(of(want, "exercise")?)?;
+    assert_eq!(rows.exercise.len(), exercise.len(), "{run}");
+    for (got, want) in rows.exercise.iter().zip(exercise) {
+        let said = (
+            got.start, got.end, &got.kind, &got.name, &got.title, &got.hr, &got.src,
+        );
+        assert!(
+            said == (
+                at(want, 0)?,
+                at(want, 1)?,
+                &at(want, 2)?,
+                &at(want, 3)?,
+                &at(want, 4)?,
+                &at(want, 6)?,
+                &at(want, 7)?
+            ),
+            "{run}: exercise"
+        );
+        // one kept as words is none
+        assert!(
+            got.duration == at::<Option<f64>>(want, 5).unwrap_or(None),
+            "{run}: exercise"
+        );
+    }
+    let mut home = rows.home.iter();
+    for asked in list(of(want, "home")?)? {
+        for row in list(item(asked, 1)?)? {
+            // what an older version kept as words is no reading
+            let Ok(v) = at::<f64>(row, 2) else {
+                continue;
+            };
+            let got = home.next().ok_or("a reading")?;
+            assert!(
+                got.kind == at::<String>(asked, 0)?
+                    && (got.t, got.v, got.v2, got.v3) == (at(row, 0)?, v, at(row, 3)?, at(row, 4)?),
+                "{run}: home"
+            );
+            assert!(
+                (&got.day, &got.src, &got.app) == (&at(row, 1)?, &at(row, 5)?, &at(row, 6)?),
+                "{run}: home"
+            );
+        }
+    }
+    assert!(home.next().is_none(), "{run}: home");
+    let mut vitals = rows.vitals.iter();
+    for asked in list(of(want, "vitals")?)? {
+        for row in list(item(asked, 1)?)? {
+            let got = vitals.next().ok_or("a reading")?;
+            assert!(
+                got.kind == at::<String>(asked, 0)?
+                    && (got.t, got.v, got.v2, got.v3)
+                        == (at(row, 0)?, at(row, 2)?, at(row, 3)?, at(row, 4)?),
+                "{run}: vitals"
+            );
+            assert!(
+                (&got.day, &got.src) == (&at(row, 1)?, &at(row, 5)?),
+                "{run}: vitals"
+            );
+        }
+    }
+    assert!(vitals.next().is_none(), "{run}: vitals");
+    // what the importer of an export adds up as sums is in the one list, and the rest in the other
+    let counted = ["steps", "distance_km", "active_cal"];
+    let sums: Vec<Value> = rows
+        .point_sums
+        .iter()
+        .filter(|p| counted.contains(&p.key.as_str()))
+        .map(|p| {
+            Value::Array(vec![
+                text(&p.key),
+                text(&p.day),
+                text(&p.src),
+                Value::Float(p.sum),
+            ])
+        })
+        .collect();
+    rows_agree(
+        &sums,
+        list(of(want, "point_sums")?)?,
+        &format!("{run}: sums"),
+    )?;
+    let points: Vec<Value> = rows
+        .point_spreads
+        .iter()
+        .filter(|p| !counted.contains(&p.key.as_str()))
+        .map(|p| {
+            let n = whole(i64::try_from(p.n).unwrap_or_default());
+            let (sum, min, max) = (
+                Value::Float(p.sum),
+                Value::Float(p.min),
+                Value::Float(p.max),
+            );
+            Value::Array(vec![text(&p.key), text(&p.day), sum, n, min, max])
+        })
+        .collect();
+    rows_agree(
+        &points,
+        list(of(want, "point_spreads")?)?,
+        &format!("{run}: points"),
+    )?;
+    let stages: Vec<Value> = rows
+        .stages
+        .iter()
+        .map(|s| {
+            Value::Array(vec![
+                text(&s.src),
+                text(&s.start),
+                text(&s.end),
+                text(&s.stage),
+            ])
+        })
+        .collect();
+    rows_agree(
+        &stages,
+        list(of(want, "stages")?)?,
+        &format!("{run}: stages"),
+    )?;
+    let ecg: Vec<Value> = rows
+        .ecg
+        .iter()
+        .map(|e| Value::Array(vec![text(&e.meta), whole(i64::from(e.wave))]))
+        .collect();
+    rows_agree(&ecg, list(of(want, "ecg")?)?, &format!("{run}: ecg"))?;
+    let doses: Vec<Value> = rows
+        .doses
+        .iter()
+        .map(|d| Value::Array(vec![text(d)]))
+        .collect();
+    rows_agree(&doses, list(of(want, "doses")?)?, &format!("{run}: doses"))?;
+    let cycle: Vec<Value> = rows
+        .cycle
+        .iter()
+        .map(|c| {
+            let rest = [&c.src, &c.day, &c.end_day, &c.v, &c.v2];
+            let rest = rest.into_iter().map(|x| or_null(x.as_ref(), word));
+            let first = [text(&c.app), text(&c.kind)];
+            Value::Array(first.into_iter().chain(rest).collect())
+        })
+        .collect();
+    if tracked {
+        rows_agree(&cycle, list(of(want, "cycle")?)?, &format!("{run}: cycle"))?;
+    }
+    for asked in list(of(want, "heart_rate")?)? {
+        let got = db.heart_rate(at(asked, 0)?, at(asked, 1)?)?;
+        let got: Vec<Value> = got
+            .iter()
+            .map(|&(t, v)| Value::Array(vec![whole(t), Value::Float(v)]))
+            .collect();
+        rows_agree(&got, list(item(asked, 2)?)?, &format!("{run}: heart rate"))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn the_figures_are_of_the_rows_pythons_are_of() -> Done {
+    let table = table()?;
+    let uploads = uploads(&table)?;
+    let mut runs = 0;
+    for (name, run) in &table {
+        if name == "old" {
+            let mut db = older(run, &scratch("figures")?)?.db;
+            take_all(&mut db, item(run, 1)?, &uploads, "old")?;
+            figures_agree(&db, item(run, 4)?, true, "old")?;
+        }
+        if name != "run" {
+            continue;
+        }
+        runs += 1;
+        let said = format!("run {runs}");
+        let mut db = open(&scratch("figures")?)?.db;
+        take_all(&mut db, item(run, 2)?, &uploads, &said)?;
+        figures_agree(&db, item(run, 4)?, at(run, 1)?, &said)?;
+        // what is every row of a table, by its key
+        let rows = of(item(run, 3)?, "glucose")?;
+        let got = db.figures(false)?;
+        assert!(got.cycle.is_empty());
+        assert_eq!(got.glucose.len(), list(rows)?.len(), "{said}");
+        for (got, want) in got.glucose.iter().zip(list(rows)?) {
+            assert!(
+                (&got.app, &got.src, &got.id, got.t)
+                    == (&at(want, 0)?, &at(want, 1)?, &at(want, 2)?, at(want, 3)?),
+                "{said}: glucose"
+            );
+            assert!(
+                (&got.wall, got.v, &got.kind) == (&at(want, 4)?, at(want, 5)?, &at(want, 6)?),
+                "{said}: glucose"
+            );
+        }
+        let mut waves = Vec::new();
+        db.waves(|key, wave| {
+            waves.push((key.to_owned(), wave.to_vec()));
+            Ok::<_, StoreError>(())
+        })?;
+        waves.sort();
+        let mut kept = Vec::new();
+        for row in list(of(item(run, 3)?, "ecg")?)? {
+            if *item(row, 3)? != Value::Null {
+                let wave = String::of(of(item(row, 3)?, "blob")?)?;
+                kept.push((at::<String>(row, 0)?, wave.into_bytes()));
+            }
+        }
+        kept.sort();
+        assert!(waves == kept, "{said}: waves");
+        let marks = list(of(item(run, 3)?, "meta")?)?;
+        let mark = |name: &str| -> Option<String> {
+            let found = marks
+                .iter()
+                .find(|row| at::<String>(row, 0).is_ok_and(|k| k == name))?;
+            at(found, 1).ok() // weakened: a mark that is no text is none, and fails the comparison
+        };
+        assert!(
+            got.zone == mark("tz") && db.zone()? == mark("tz"),
+            "{said}: the zone"
+        );
+        assert!(
+            got.last_payload == mark("last_payload"),
+            "{said}: the last upload"
+        );
+    }
+    assert!(runs >= 100);
+    Ok(())
+}
+
+#[test]
+fn a_days_totals_never_add_two_senders() -> Done {
+    let mut db = open(&scratch("senders")?)?.db;
+    let all = [
+        day_of("z.app", Some(9), Some(1.0), Some(11.0)),
+        day_of("b.app", Some(9), Some(2.0), Some(12.0)),
+        day_of("healthkit_ios", Some(1), Some(4.0), None),
+        day_of("health_connect", None, None, None),
+    ];
+    // (the day's steps, and its distance) after each
+    let want = [
+        (Some(1.0), Some(11.0)),
+        (Some(2.0), Some(12.0)),
+        (Some(4.0), Some(12.0)),
+        (Some(4.0), Some(12.0)),
+    ];
+    for (at, (one, want)) in all.into_iter().zip(want).enumerate() {
+        db.take(&totals(vec![one]), &at.to_string(), NOW)?;
+        let days = db.figures(false)?.totals;
+        assert_eq!(days.len(), 1);
+        let day = days.first().ok_or("a day")?;
+        assert_eq!((day.steps, day.distance), want, "{at}");
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------- the disk
+
+/// In a process that may not write one byte to a file: whatever SQLite put in one would end it or fail
+#[test]
+fn no_plain_byte_reaches_the_disk() -> Done {
+    const TEST: &str = "no_plain_byte_reaches_the_disk";
+    if let Some(here) = std::env::var_os(HERE) {
+        let folder = Folder::new(PathBuf::from(here));
+        let limited = fs::write(folder.data().join("one"), b"x").is_err();
+        assert!(limited);
+        // more than is sorted in memory where a file may be used, and more than a statement's journal holds there
+        let workouts = |many: usize, failing: bool| Taken {
+            exercise: (0..many)
+                .map(|at| Exercise {
+                    uuid: format!("w{at}"),
+                    start: i64::try_from(many - at).unwrap_or_default(),
+                    end: 9,
+                    day: DAY.to_owned(),
+                    kind: None,
+                    name: None,
+                    title: Some("Fictional run ".repeat(150)),
+                    duration: None,
+                    src: None,
+                    hr: None,
+                })
+                .collect(),
+            ecg: vec![Ecg {
+                key: "e".to_owned(),
+                start: String::new(),
+                meta: if failing { "no object" } else { "{}" }.to_owned(),
+                wave: None,
+            }],
+            ..Taken::default()
+        };
+        let mut db = WatchDb::open(&folder, &first(), &ring()?, NOW)?.db;
+        db.take(&workouts(4000, false), "1", NOW)?;
+        assert!(db.take(&workouts(5000, true), "2", NOW).is_err());
+        let rows = db.figures(true)?.exercise;
+        assert_eq!(rows.len(), 4000);
+        assert!(
+            rows.windows(2)
+                .all(|two| matches!(two, [a, b] if a.start <= b.start))
+        );
+        assert_eq!(db.catch_up(NOW, &mut read)?.taken, 1);
+        // the save alone writes
+        assert!(db.save(NOW).is_err());
+        return Ok(());
+    }
+    let folder = scratch("no_plain")?;
+    archive(&folder, "2026/01/01/000000000000-a", b"pulse a 60", &key(0))?;
+    let output = own_binary(&["sh", "-c", "ulimit -f 0; trap '' XFSZ; exec \"$@\"", "sh"])?
+        .args([TEST, "--exact"])
+        .env(HERE, folder.data())
+        .output()?;
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    // nor is anything of it in what a save, a damaged file and its remaking leave
+    let mut db = open(&folder)?.db;
+    db.catch_up(NOW, &mut read)?;
+    db.save(NOW)?;
+    fs::write(
+        file(&folder),
+        image(&file(&folder))?.get(..9000).unwrap_or_default(),
+    )?;
+    fs::write(folder.data().join("watch.db-wal"), b"Fictional Watch")?;
+    let mut db = open(&folder)?.db;
+    db.catch_up(NOW, &mut read)?;
+    db.save(NOW)?;
+    let there = everything(folder.data())?;
+    assert!(there.len() >= 4);
+    for (path, (bytes, ..)) in there {
+        if path.ends_with("one") {
+            continue;
+        }
+        assert!(bytes.starts_with(b"SGE1"));
+        assert!(!has(&bytes, b"Fictional") && !has(&bytes, b"SQLite"));
+    }
     Ok(())
 }
