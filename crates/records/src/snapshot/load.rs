@@ -493,13 +493,22 @@ pub fn load_within(
 /// The profile's rows of `names` alone, for a write that needs no more of them, building no more than `most`. A value
 /// that can't be read is counted as [`load`] counts it. Every other table is empty, and so are its bodies
 pub fn tables(
-    _read: &Read<'_>,
-    _ring: &Keyring,
-    _profile: i64,
-    _names: &[&str],
-    _most: usize,
+    read: &Read<'_>,
+    ring: &Keyring,
+    profile: i64,
+    names: &[&str],
+    most: usize,
 ) -> Result<Rows, LoadError> {
-    Ok(Rows::default())
+    let mut room = Room {
+        left: most,
+        over: false,
+    };
+    let mut rows = Rows::default();
+    for &(name, columns) in COLUMNS.iter().filter(|(name, _)| names.contains(name)) {
+        let of = ProfileId(profile);
+        table(&mut rows, read, ring, of, (name, columns), &mut room)?;
+    }
+    Ok(rows)
 }
 
 /// A profile's files in the data folder, those its rows name in the folders outside, and what a receiver wrote
