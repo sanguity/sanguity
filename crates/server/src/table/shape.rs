@@ -10,18 +10,25 @@ use std::ops::RangeInclusive;
 use std::str::{self, Chars};
 
 use pycompat::json::{self, Int, Kind, Object, Options, Value};
-use pycompat::{float_repr, text};
+use pycompat::{float_repr, repr, text};
 
 use crate::fail::{Fail, Wrong};
 use crate::http::req::Query;
 
 /// The most arrays and objects inside each other that are taken
 const DEEPEST: usize = 100;
+/// The most digits of a whole number, as Python and pydantic read one
+const MOST_DIGITS: usize = 4_300;
 /// The most characters of a number with a fraction or an exponent that [`json::read`] takes
 const MOST_NUMBER: usize = 10_000;
+/// The most bytes of names said again in the places of what is wrong: a long name over many wrong values would
+/// otherwise be written once for each
+const MOST_NAMED: usize = 1 << 20;
 
 const TOO_DEEP: &str = "That request is nested too deeply to be read.";
 const UNREADABLE: &str = "There was an error parsing the body";
+const UNSAVABLE: &str = "The text has a character that can't be saved.";
+const NO_SUCH_ROW: &str = "Not found.";
 
 /// A body's fields, or a field's own where it holds an object
 pub struct Shape {
@@ -138,6 +145,19 @@ pub const fn may(name: &'static str, is: Is) -> Field {
 /// A body that isn't an object of fields, or takes no other
 pub const fn whole(is: Is) -> Field {
     need(WHOLE_BODY, is)
+}
+
+impl Default {
+    fn value(self) -> Value {
+        match self {
+            Default::Null => Value::Null,
+            Default::Yes(yes) => Value::Bool(yes),
+            Default::Int(n) => Value::Int(Int::Small(n)),
+            Default::Text(text) => Value::Str(text.to_owned()),
+            Default::List => Value::Array(Vec::new()),
+            Default::Object => Value::Object(Object::new()),
+        }
+    }
 }
 
 /// A route's body as it came
@@ -600,40 +620,739 @@ fn set_apart(value: &mut Value, mark: char) {
     }
 }
 
+/// The name that was lost, as it is shown, and what is under it
+fn under_lost(value: &Value) -> Option<(&str, &Value)> {
+    match value {
+        Value::Array(items) => match items.as_slice() {
+            [Value::Decimal(_, name), under] if !name.is_empty() => Some((name, under)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Whether a lone surrogate is anywhere in the value
+fn has_lost(value: &Value) -> bool {
+    match value {
+        Value::Decimal(..) => true,
+        Value::Array(items) => items.iter().any(has_lost),
+        Value::Object(map) => map.values().any(has_lost),
+        _ => false,
+    }
+}
+
 // ---------------------------------------------------------------- holding
 
 /// A JSON body held to its shape: what it was made into, or every error in it
 pub fn hold(shape: &Shape, value: &Value) -> Result<Value, Fail> {
-    let _ = (shape, value); // weakened: only names it
-    Err(Fail::later())
+    let mut holder = Holder::default();
+    let held = holder.sent(shape, value);
+    holder.end(held.unwrap_or(Value::Null))
 }
 
 /// A body as it came held to its shape: what it was made into, or every error in it
 pub fn hold_body(shape: &Shape, came: Came) -> Result<Value, Fail> {
-    let _ = (shape, came); // weakened: only names it
-    Err(Fail::later())
+    let mut holder = Holder::default();
+    let held = holder.body(shape, came);
+    holder.end(held.unwrap_or(Value::Null))
 }
 
 /// A query's values held to its fields: what each was made into, by its name, or every error in them
 pub fn hold_query(fields: &[Field], query: &Query) -> Result<Object, Fail> {
-    let _ = (fields, query); // weakened: only names it
-    Err(Fail::later())
+    let mut holder = Holder::default();
+    let held = holder.texts(fields, "query", |name| asked(query, name));
+    holder.end(held)
+}
+
+/// The last value sent of a name
+fn asked<'q>(query: &'q Query, name: &str) -> Option<&'q str> {
+    let mut sent = query.0.iter().rev();
+    sent.find(|(sent, _)| sent == name)
+        .map(|(_, text)| text.as_str())
 }
 
 /// A path's whole number, or the kind and the words of what is wrong with it. One past an `i64` is a number here, and no
 /// row's: [`row`]
 pub fn path_int(text: &str) -> Result<Int, (&'static str, &'static str)> {
-    let _ = text; // weakened: only names it
-    Err(("", ""))
+    int_of_text(text)
 }
 
 /// The id of a row, from a whole number that was held: one no row can have is not found, as 0.4.2 answers where it asks
 /// its database for one
 pub fn row(id: &Int) -> Result<i64, Fail> {
-    let _ = id; // weakened: only names it
-    Err(Fail::later())
+    match id {
+        Int::Small(id) => Ok(*id),
+        Int::Big(_) => Err(Fail::said(404, NO_SUCH_ROW)),
+    }
+}
+
+type Said = (&'static str, &'static str);
+
+const NOT_TEXT: Said = ("string_type", "Input should be a valid string");
+const NOT_INT: Said = ("int_type", "Input should be a valid integer");
+const NO_INT_IN_IT: Said = (
+    "int_parsing",
+    "Input should be a valid integer, unable to parse string as an integer",
+);
+const INT_TOO_LONG: Said = (
+    "int_parsing_size",
+    "Unable to parse input string as an integer, exceeded maximum size",
+);
+const INT_WITH_MORE: Said = (
+    "int_from_float",
+    "Input should be a valid integer, got a number with a fractional part",
+);
+const NOT_FINITE: Said = ("finite_number", "Input should be a finite number");
+const NOT_NUMBER: Said = ("float_type", "Input should be a valid number");
+const NO_NUMBER_IN_IT: Said = (
+    "float_parsing",
+    "Input should be a valid number, unable to parse string as a number",
+);
+const NOT_YES: Said = ("bool_type", "Input should be a valid boolean");
+const NO_YES_IN_IT: Said = (
+    "bool_parsing",
+    "Input should be a valid boolean, unable to interpret input",
+);
+const NOT_LIST: Said = ("list_type", "Input should be a valid list");
+const NOT_DICT: Said = ("dict_type", "Input should be a valid dictionary");
+const NOT_OBJECT: Said = (
+    "model_attributes_type",
+    "Input should be a valid dictionary or object to extract fields from",
+);
+const MISSING: Said = ("missing", "Field required");
+const ONE_TOO_MANY: Said = ("extra_forbidden", "Extra inputs are not permitted");
+/// A lone surrogate where the text itself is looked at. One of these makes the whole answer 0.4.2's own 400
+const LOST: Said = (
+    "string_unicode",
+    "Input should be a valid string, unable to parse raw data as a unicode string",
+);
+const DAY: &str = r"^\d{4}-\d{2}-\d{2}$";
+
+/// A step on the way to a value
+#[derive(Clone, Copy)]
+enum Step<'a> {
+    Name(&'a str),
+    At(usize),
+}
+
+/// What is being held, and all that is wrong so far
+#[derive(std::default::Default)]
+struct Holder<'a> {
+    at: Vec<Step<'a>>,
+    wrong: Vec<Wrong>,
+    /// A lone surrogate was taken, as pydantic takes one in text it has no limit for: 0.4.2 refuses it where it is saved
+    lost: bool,
+    /// The bytes of names in `wrong`
+    named: usize,
 }
 
 fn name_of(text: &str) -> Value {
     Value::Str(text.to_owned())
+}
+
+fn plural(n: usize) -> &'static str {
+    if n == 1 { "" } else { "s" }
+}
+
+impl<'a> Holder<'a> {
+    /// What was held, where nothing was wrong
+    fn end<T>(self, held: T) -> Result<T, Fail> {
+        let unsavable = self.wrong.iter().any(|wrong| wrong.kind == LOST.0);
+        if unsavable || (self.lost && self.wrong.is_empty()) {
+            return Err(Fail::said(400, UNSAVABLE));
+        }
+        if self.wrong.is_empty() {
+            Ok(held)
+        } else {
+            Err(Fail::wrong(self.wrong))
+        }
+    }
+
+    /// Notes what is wrong with the value being looked at
+    fn no(&mut self, kind: &'static str, words: impl Into<String>) {
+        let names = self.at.iter().map(|step| match step {
+            Step::Name(name) => name.len(),
+            Step::At(_) => 0,
+        });
+        let named = self.named.saturating_add(names.sum());
+        // the first is always said, so that what is wrong is never nothing
+        if named > MOST_NAMED && !self.wrong.is_empty() && kind != LOST.0 {
+            return;
+        }
+        self.named = named;
+        let step = |step: &Step<'_>| match *step {
+            Step::Name(name) => name_of(name),
+            Step::At(at) => Value::Int(Int::Small(i64::try_from(at).unwrap_or(i64::MAX))),
+        };
+        self.wrong.push(Wrong {
+            kind,
+            at: self.at.iter().map(step).collect(),
+            words: words.into(),
+        });
+    }
+
+    fn said<T>(&mut self, (kind, words): Said) -> Option<T> {
+        self.no(kind, words);
+        None
+    }
+
+    /// `is` held one step further in
+    fn within(&mut self, step: Step<'a>, is: &'a Is, value: &'a Value) -> Option<Value> {
+        self.at.push(step);
+        let held = self.value(is, value, false);
+        self.at.pop();
+        held
+    }
+
+    /// Values that came as texts
+    fn texts<'t>(
+        &mut self,
+        fields: &'a [Field],
+        from: &'static str,
+        sent: impl Fn(&str) -> Option<&'t str>,
+    ) -> Object {
+        let mut held = Object::new();
+        for field in fields {
+            let value = match sent(field.name) {
+                Some(text) => {
+                    // held by a holder of its own: the text doesn't live as long as the shape does
+                    let value = Value::Str(text.to_owned());
+                    let mut one = Holder {
+                        at: vec![Step::Name(from), Step::Name(field.name)],
+                        ..Holder::default()
+                    };
+                    let made = one.value(&field.is, &value, false);
+                    self.wrong.append(&mut one.wrong);
+                    made
+                }
+                None if field.needed => {
+                    self.at = vec![Step::Name(from), Step::Name(field.name)];
+                    let none = self.said(MISSING);
+                    self.at.clear();
+                    none
+                }
+                None => unsent(&field.is),
+            };
+            if let Some(value) = value {
+                held.insert(field.name.to_owned(), value);
+            }
+        }
+        held
+    }
+
+    fn body(&mut self, shape: &'a Shape, came: Came) -> Option<Value> {
+        // a holder of its own: the body doesn't live as long as the shape
+        let value = match came {
+            Came::Json(value) => Some(value),
+            Came::Nothing => None,
+            // bytes, which no shape takes: nor one where there need be no body
+            Came::Other => Some(Value::Str(String::new())),
+        };
+        let mut one = Holder::default();
+        let held = match &value {
+            Some(value) => one.sent(shape, value),
+            None if shape.absent => Some(Value::Null),
+            None => {
+                one.at.push(Step::Name("body"));
+                one.said(MISSING)
+            }
+        };
+        self.wrong.append(&mut one.wrong);
+        self.lost |= one.lost;
+        held
+    }
+
+    fn sent(&mut self, shape: &'a Shape, value: &'a Value) -> Option<Value> {
+        if shape.absent && *value == Value::Null {
+            return Some(Value::Null);
+        }
+        self.at.push(Step::Name("body"));
+        let held = match shape.fields {
+            [all] if all.name == WHOLE_BODY => self.value(&all.is, value, false),
+            _ => self.inner(shape, value, false),
+        };
+        self.at.pop();
+        held
+    }
+
+    fn value(&mut self, is: &'a Is, value: &'a Value, strict: bool) -> Option<Value> {
+        match is {
+            Is::Text => match value {
+                Value::Str(text) => Some(Value::Str(text.clone())),
+                Value::Decimal(..) => {
+                    self.lost = true;
+                    Some(Value::Null)
+                }
+                _ => self.said(NOT_TEXT),
+            },
+            Is::Long { least, most } => self.long(*least, *most, value),
+            Is::Day => self.day(value),
+            Is::Whole | Is::Int { .. } | Is::AtLeast(_) => self.int(is, value, strict),
+            Is::Number => match number_of(value, strict) {
+                Ok(x) => Some(Value::Float(x)),
+                Err(said) => self.said(said),
+            },
+            Is::Yes => match yes_of(value, strict) {
+                Ok(yes) => Some(Value::Bool(yes)),
+                Err(said) => self.said(said),
+            },
+            Is::Strict(is) => self.value(is, value, true),
+            Is::One(words) => self.one(words, value),
+            Is::Only(yes) => {
+                let same = match value {
+                    Value::Bool(sent) => sent == yes,
+                    // Python's 1 is its True
+                    Value::Int(n) => *n == Int::Small(i64::from(*yes)),
+                    Value::Float(x) => *x == f64::from(u8::from(*yes)),
+                    _ => false,
+                };
+                if same {
+                    return Some(Value::Bool(*yes));
+                }
+                let yes = if *yes { "True" } else { "False" };
+                self.no("literal_error", format!("Input should be {yes}"));
+                None
+            }
+            Is::List { of, least, most } => self.list(of, *least, *most, value),
+            Is::Dict { name, of, most } => self.dict(name, of, *most, value),
+            Is::Any => {
+                self.lost |= has_lost(value);
+                Some(value.clone())
+            }
+            Is::Inner(shape) => self.inner(shape, value, false),
+            Is::Exact(shape) => self.inner(shape, value, true),
+            Is::Either(choices) => self.either(choices, value),
+            Is::Null(_) if *value == Value::Null => Some(Value::Null),
+            Is::Null(is) | Is::Or(is, _) | Is::Sent(is, _) | Is::AtMostSetting(is, _) => {
+                self.value(is, value, strict)
+            }
+            Is::Checked(is, check) => {
+                let held = self.value(is, value, strict)?;
+                match check(&held) {
+                    Ok(()) => Some(held),
+                    Err(words) => {
+                        self.no("value_error", format!("Value error, {words}"));
+                        None
+                    }
+                }
+            }
+        }
+    }
+
+    /// Text, where it is looked at: a surrogate is refused
+    fn text(&mut self, value: &'a Value) -> Option<&'a str> {
+        match value {
+            Value::Str(text) => Some(text),
+            Value::Decimal(..) => self.said(LOST),
+            _ => self.said(NOT_TEXT),
+        }
+    }
+
+    fn long(&mut self, least: usize, most: usize, value: &'a Value) -> Option<Value> {
+        let text = self.text(value)?;
+        let length = text.chars().count();
+        if length < least {
+            let words = format!(
+                "String should have at least {least} character{}",
+                plural(least)
+            );
+            self.no("string_too_short", words);
+            return None;
+        }
+        if length > most {
+            let words = format!(
+                "String should have at most {most} character{}",
+                plural(most)
+            );
+            self.no("string_too_long", words);
+            return None;
+        }
+        Some(name_of(text))
+    }
+
+    fn day(&mut self, value: &'a Value) -> Option<Value> {
+        let text = self.text(value)?;
+        let mut asked = "dddd-dd-dd".chars();
+        // the pattern's digits are any script's
+        let fits = text.chars().all(|c| match asked.next() {
+            Some('d') => text::decimal(c).is_some(),
+            dash => dash == Some(c),
+        });
+        if fits && asked.next().is_none() {
+            return Some(name_of(text));
+        }
+        let words = format!("String should match pattern '{DAY}'");
+        self.no("string_pattern_mismatch", words);
+        None
+    }
+
+    fn one(&mut self, words: &'static [&'static str], value: &'a Value) -> Option<Value> {
+        match value {
+            Value::Str(text) if words.contains(&text.as_str()) => return Some(name_of(text)),
+            Value::Decimal(..) => return self.said(LOST),
+            _ => {}
+        }
+        let words: Vec<String> = words.iter().map(|word| repr::repr(word)).collect();
+        let words = match words.split_last() {
+            Some((last, [])) => last.clone(),
+            Some((last, before)) => format!("{} or {last}", before.join(", ")),
+            None => String::new(),
+        };
+        self.no("literal_error", format!("Input should be {words}"));
+        None
+    }
+
+    fn int(&mut self, is: &Is, value: &'a Value, strict: bool) -> Option<Value> {
+        let held = match int_of(value, strict) {
+            Ok(held) => held,
+            Err(said) => return self.said(said),
+        };
+        let (from, to) = match is {
+            Is::Int { from, to } => (Some(*from), Some(*to)),
+            Is::AtLeast(from) => (Some(*from), None),
+            _ => (None, None),
+        };
+        let (under, over) = match &held {
+            Int::Small(n) => (from.filter(|from| n < from), to.filter(|most| n > most)),
+            Int::Big(digits) if digits.starts_with('-') => (from, None),
+            Int::Big(_) => (None, to),
+        };
+        if let Some(to) = over {
+            let words = format!("Input should be less than or equal to {to}");
+            self.no("less_than_equal", words);
+            return None;
+        }
+        if let Some(from) = under {
+            let words = format!("Input should be greater than or equal to {from}");
+            self.no("greater_than_equal", words);
+            return None;
+        }
+        Some(Value::Int(held))
+    }
+
+    fn list(&mut self, of: &'a Is, least: usize, most: usize, value: &'a Value) -> Option<Value> {
+        let Value::Array(items) = value else {
+            return self.said(NOT_LIST);
+        };
+        let n = items.len();
+        // the one error of a list that is too long, whatever it holds
+        if n > most {
+            let words = format!(
+                "List should have at most {most} item{} after validation, not {n}",
+                plural(most)
+            );
+            self.no("too_long", words);
+            return None;
+        }
+        let mut held = Vec::with_capacity(n);
+        for (at, item) in items.iter().enumerate() {
+            held.extend(self.within(Step::At(at), of, item));
+        }
+        if held.len() < n {
+            return None;
+        }
+        if n < least {
+            let words = format!(
+                "List should have at least {least} item{} after validation, not {n}",
+                plural(least)
+            );
+            self.no("too_short", words);
+            return None;
+        }
+        Some(Value::Array(held))
+    }
+
+    fn dict(&mut self, name: &'a Is, of: &'a Is, most: usize, value: &'a Value) -> Option<Value> {
+        let Value::Object(map) = value else {
+            return self.said(NOT_DICT);
+        };
+        let before = self.wrong.len();
+        let mut held = Object::new();
+        let (mut good, mut bad) = (0_usize, false);
+        for (key, item) in map.iter() {
+            let lost = under_lost(item);
+            let (shown, item) = lost.unwrap_or((key, item));
+            self.at.push(Step::Name(shown));
+            let named = self.name(name, key, lost.is_some());
+            let made = self.value(of, item, false);
+            self.at.pop();
+            match made {
+                Some(made) if named => {
+                    good += 1;
+                    held.insert(key.clone(), made);
+                }
+                _ => bad = true,
+            }
+            if good > most {
+                // the one error of an object that is too long, in place of those before it
+                self.wrong.truncate(before);
+                let words = format!(
+                    "Dictionary should have at most {most} item{} after validation, not more",
+                    plural(most)
+                );
+                self.no("too_long", words);
+                return None;
+            }
+        }
+        (!bad).then_some(Value::Object(held))
+    }
+
+    /// Whether a name in an object of any names is one it may have
+    fn name(&mut self, is: &'a Is, name: &str, lost: bool) -> bool {
+        let Is::Long { least, most } = is else {
+            self.lost |= lost;
+            return true;
+        };
+        self.at.push(Step::Name("[key]"));
+        let held = if lost {
+            self.said(LOST)
+        } else {
+            let name = name_of(name);
+            let mut one = Holder::default();
+            let held = one.long(*least, *most, &name);
+            for wrong in one.wrong {
+                self.no(wrong.kind, wrong.words);
+            }
+            held
+        };
+        self.at.pop();
+        held.is_some()
+    }
+
+    fn inner(&mut self, shape: &'a Shape, value: &'a Value, exact: bool) -> Option<Value> {
+        let Value::Object(map) = value else {
+            return self.said(NOT_OBJECT);
+        };
+        let mut held = Object::with_capacity(shape.fields.len());
+        let mut whole = true;
+        for field in shape.fields {
+            let made = match map.get(field.name) {
+                Some(value) => self.within(Step::Name(field.name), &field.is, value),
+                None if field.needed => {
+                    self.at.push(Step::Name(field.name));
+                    let none = self.said(MISSING);
+                    self.at.pop();
+                    none
+                }
+                None => match unsent(&field.is) {
+                    Some(value) => Some(value),
+                    None => continue,
+                },
+            };
+            match made {
+                Some(made) => {
+                    held.insert(field.name.to_owned(), made);
+                }
+                None => whole = false,
+            }
+        }
+        if exact {
+            let own = |name: &str| shape.fields.iter().any(|field| field.name == name);
+            for (name, item) in map.iter().filter(|(name, _)| !own(name)) {
+                whole = false;
+                self.at.push(Step::Name(name));
+                self.said::<()>(match under_lost(item) {
+                    Some(_) => LOST,
+                    None => ONE_TOO_MANY,
+                });
+                self.at.pop();
+            }
+        }
+        whole.then_some(Value::Object(held))
+    }
+
+    /// The choice that is just what was sent, else the first that can be made of it, else what each has against it
+    fn either(&mut self, choices: &'a [(&'static str, Is)], value: &'a Value) -> Option<Value> {
+        let before = self.wrong.len();
+        let mut made = None;
+        for (label, is) in choices {
+            if made.is_some() && !just(is, value) {
+                continue;
+            }
+            self.at.push(Step::Name(label));
+            let held = self.value(is, value, false);
+            self.at.pop();
+            if held.is_some() {
+                made = held;
+                if just(is, value) {
+                    break;
+                }
+            }
+        }
+        if made.is_some() {
+            self.wrong.truncate(before);
+        }
+        made
+    }
+}
+
+/// Whether the value is of that very type, with nothing to be made of it
+fn just(is: &Is, value: &Value) -> bool {
+    matches!(
+        (is, value),
+        (
+            Is::Text | Is::Long { .. } | Is::Day | Is::One(_),
+            Value::Str(_) | Value::Decimal(..)
+        ) | (Is::Whole | Is::Int { .. } | Is::AtLeast(_), Value::Int(_))
+            | (Is::Number, Value::Float(_))
+            | (Is::Yes | Is::Only(_), Value::Bool(_))
+    ) || matches!(is, Is::Strict(is) if just(is, value))
+}
+
+/// What a field that wasn't sent is; None where it is then not there
+fn unsent(is: &Is) -> Option<Value> {
+    match is {
+        Is::Or(_, default) => Some(default.value()),
+        Is::Null(_) => Some(Value::Null),
+        _ => None,
+    }
+}
+
+// ---------------------------------------------------------------- numbers and yes
+
+/// What Rust takes for a space, and pydantic with it: Python's, but for four control characters
+fn is_space(c: char) -> bool {
+    text::is_space(c) && !('\u{1c}'..='\u{1f}').contains(&c)
+}
+
+fn int_of(value: &Value, strict: bool) -> Result<Int, Said> {
+    match value {
+        Value::Int(n) => Ok(n.clone()),
+        _ if strict => Err(NOT_INT),
+        Value::Bool(yes) => Ok(Int::Small(i64::from(*yes))),
+        Value::Float(x) => int_of_float(*x),
+        Value::Str(text) => int_of_text(text),
+        Value::Decimal(..) => Err(LOST),
+        _ => Err(NOT_INT),
+    }
+}
+
+/// The size of an `i64`, as a float: its most, which no float is, rounds up to it
+const PAST_I64: f64 = 9_223_372_036_854_775_808.0;
+
+fn int_of_float(x: f64) -> Result<Int, Said> {
+    if !x.is_finite() {
+        Err(NOT_FINITE)
+    } else if x % 1.0 != 0.0 {
+        Err(INT_WITH_MORE)
+    } else if -PAST_I64 < x && x < PAST_I64 {
+        Ok(Int::Small(x as i64))
+    } else {
+        Err(INT_TOO_LONG)
+    }
+}
+
+/// The whole number of a text, as pydantic reads one: first as JSON's, which is where its length counts, then with
+/// spaces, a plus, zeros before it, `.0` after it and single underscores taken out
+fn int_of_text(text: &str) -> Result<Int, Said> {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    let run = digits.bytes().take_while(u8::is_ascii_digit).count();
+    if run > MOST_DIGITS && !digits.starts_with('0') {
+        return Err(INT_TOO_LONG);
+    }
+    let cleaned = text.trim_matches(is_space);
+    let signed = match cleaned.strip_prefix('+') {
+        Some(rest) if rest.starts_with('-') => return Err(NO_INT_IN_IT),
+        Some(rest) => rest,
+        None => cleaned,
+    };
+    let (sign, size) = match signed.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", signed),
+    };
+    let size = without_zeros(size).ok_or(NO_INT_IN_IT)?;
+    let size = match size.split_once('.') {
+        Some((whole, rest)) if !rest.is_empty() && rest.bytes().all(|byte| byte == b'0') => whole,
+        _ => size,
+    };
+    let size = without_underscores(size).unwrap_or(Cow::Borrowed(size));
+    let written = format!("{sign}{size}");
+    let digits = written.strip_prefix('-').unwrap_or(&written);
+    let one = digits == "0" || digits.starts_with(|c| matches!(c, '1'..='9'));
+    let number = one && digits.bytes().all(|byte| byte.is_ascii_digit());
+    if !number || digits.len() > MOST_DIGITS {
+        return Err(NO_INT_IN_IT);
+    }
+    Ok(match written.parse() {
+        Ok(n) => Int::Small(n),
+        Err(_) => Int::Big(written.into()),
+    })
+}
+
+/// A number's text without the zeros before it, one of which is kept where nothing else is; None where it can't be one
+fn without_zeros(text: &str) -> Option<&str> {
+    let first = text.chars().next()?;
+    if matches!(first, '1'..='9') {
+        return Some(text);
+    }
+    if first != '0' {
+        return None;
+    }
+    let Some(at) = text.find(|c| !matches!(c, '0' | '_')) else {
+        // zeros alone, or an underscore last, which is then refused
+        return text.get(text.len().saturating_sub(1)..);
+    };
+    let rest = text.get(at..)?;
+    match rest.chars().next()? {
+        // a minus after zeros is taken for the number's own, as there
+        '1'..='9' | '-' => Some(rest),
+        // the zero, or the underscore, before the point
+        '.' => text.get(at.saturating_sub(1)..),
+        _ => None,
+    }
+}
+
+/// The text without its underscores, where it has some, each between two others
+fn without_underscores(text: &str) -> Option<Cow<'_, str>> {
+    let wrong = text.starts_with('_') || text.ends_with('_') || text.contains("__");
+    (text.contains('_') && !wrong).then(|| Cow::Owned(text.replace('_', "")))
+}
+
+fn number_of(value: &Value, strict: bool) -> Result<f64, Said> {
+    match value {
+        Value::Float(x) => Ok(*x),
+        // one past the largest float is no number
+        Value::Int(n) => n.to_f64().ok_or(NOT_NUMBER),
+        _ if strict => Err(NOT_NUMBER),
+        Value::Bool(yes) => Ok(f64::from(u8::from(*yes))),
+        Value::Str(text) => {
+            let plain = text.trim_matches(is_space).parse();
+            let plain = plain.or_else(|error| match without_underscores(text) {
+                Some(text) => text.parse(),
+                None => Err(error),
+            });
+            plain.map_err(|_| NO_NUMBER_IN_IT)
+        }
+        Value::Decimal(..) => Err(LOST),
+        _ => Err(NOT_NUMBER),
+    }
+}
+
+fn yes_of(value: &Value, strict: bool) -> Result<bool, Said> {
+    let of_int = |n: i64| match n {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => Err(NO_YES_IN_IT),
+    };
+    match value {
+        Value::Bool(yes) => Ok(*yes),
+        _ if strict => Err(NOT_YES),
+        Value::Int(Int::Small(n)) => of_int(*n),
+        Value::Float(x) => match int_of_float(*x) {
+            Ok(Int::Small(n)) => of_int(n),
+            _ => Err(NOT_YES),
+        },
+        Value::Str(text) => {
+            let is = |words: &[&str]| words.iter().any(|word| text.eq_ignore_ascii_case(word));
+            if is(&["0", "f", "n", "no", "off", "false"]) {
+                Ok(false)
+            } else if is(&["1", "t", "y", "on", "yes", "true"]) {
+                Ok(true)
+            } else {
+                Err(NO_YES_IN_IT)
+            }
+        }
+        Value::Decimal(..) => Err(LOST),
+        _ => Err(NOT_YES),
+    }
 }
