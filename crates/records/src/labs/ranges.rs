@@ -273,6 +273,12 @@ fn says_critical(word: &str) -> bool {
     )
 }
 
+/// Whether a printed flag says its result is critical, which way or no way (`flag_code`'s "HH", "LL" and "AA")
+pub(crate) fn flagged_critical(printed: &str) -> bool {
+    let word = flag_word(printed);
+    (way(&word).is_some() || says_no_way(&word)) && says_critical(&word)
+}
+
 /// Whether the rules read a flag as printed: one that says which way, no way or neither
 pub fn flag_known(w: &str) -> bool {
     let word = flag_word(w);
