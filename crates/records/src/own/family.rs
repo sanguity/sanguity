@@ -29,6 +29,8 @@ const OWN_FIELDS: [&str; 6] = [
 pub struct Family {
     pub shown: Vec<Value>,
     pub hidden: Vec<Value>,
+    /// What an own entry or a shown relative holds that no row of a summary says, counted by [`assembled`]
+    pub passed: u64,
 }
 
 /// The type's name only: it holds what a record says
@@ -405,6 +407,7 @@ pub fn with_entries(entries: Option<&Value>, rows: &[Value]) -> Result<Family, L
     Ok(Family {
         shown: apart(shown)?.into_iter().map(Value::Object).collect(),
         hidden: hidden.into_iter().map(Value::Object).collect(),
+        passed: 0,
     })
 }
 

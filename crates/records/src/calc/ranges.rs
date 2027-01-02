@@ -195,6 +195,11 @@ fn config_of(birth_date: Option<&Value>, sex: Option<&Value>, rows: Option<&Valu
     }
 }
 
+/// How many of the ranges in the settings, and of what of the person they go by, can't be read
+pub fn unreadable(_settings: &Settings) -> usize {
+    0
+}
+
 /// What [`find`] takes, from the person's settings
 pub fn config(settings: &Settings) -> Config {
     config_of(

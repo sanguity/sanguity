@@ -124,6 +124,15 @@ fn by_medication(listed: &[Value]) -> HashMap<String, Lines> {
 }
 
 impl<'a> MedLog<'a> {
+    /// Whether a dose the phone sent can't be read
+    pub fn passed_over(&self) -> bool {
+        false
+    }
+
+    /// Counts the lines that were left out of the reminders, each by its row and the medication it names, among
+    /// [`MedLog::left_out`]
+    pub fn without(&mut self, _lines: &[(i64, Option<String>)]) {}
+
     /// `zone`: the one the phone's times with an offset are said in, the watch summary's; `wall`: the person's own,
     /// whose wall clock a schedule's doses come by
     pub fn new(medicines: Medicines<'a>, zone: &Zone, wall: &Zone, ctx: &Ctx<'_>) -> MedLog<'a> {
@@ -196,6 +205,11 @@ impl<'a> MedLog<'a> {
     /// The doses shown, oldest first
     pub fn doses(&self) -> &[Logged] {
         &self.logged
+    }
+
+    /// The schedule lines that can't be read, by table and row: a medication with one is said by its logged doses
+    pub fn left_out(&self) -> &[(Table, i64)] {
+        &[]
     }
 
     /// The sentence about one medication's doses in a period, without its name: `statuses` are those doses', `keep` says

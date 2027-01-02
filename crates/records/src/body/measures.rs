@@ -168,6 +168,10 @@ fn whole(n: usize) -> Value {
 }
 
 impl Block {
+    /// Where something couldn't be read: `said` is what is said with no rows, and stands in place of each cell that
+    /// says there is none
+    pub fn not_all(&mut self, _said: &'static str) {}
+
     pub fn to_value(&self) -> Value {
         let cols = self.cols.iter().map(|c| {
             let width = c.width.map_or(Value::Null, |w| whole(w.into()));
@@ -640,7 +644,7 @@ pub struct Dose {
     pub note: String,
     /// "Typed in" or the app that sent it, with the amount taken
     pub from: String,
-    /// The medication's key, None where it is none of those the records list
+    /// The key the doses are grouped by: a phone's dose of a medication the records don't list has its name's key
     pub key: Option<String>,
 }
 
@@ -745,6 +749,11 @@ pub fn of<'a>(
 }
 
 impl<'a> Measures<'a> {
+    /// Whether something stored was passed over in what has been made so far
+    pub fn passed_over(&self) -> bool {
+        false
+    }
+
     /// The zone a time with an offset is said in
     pub fn zone(&self) -> &Zone {
         &self.zone

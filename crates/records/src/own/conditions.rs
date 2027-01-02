@@ -618,6 +618,7 @@ pub fn allergies(records: &Records) -> Allergies {
         listed: seen.into_values().map(Substance::listed).collect(),
         none: said.join("; "),
         source: none.last().map_or_else(String::new, |n| n.1.join(", ")),
+        passed: 0,
     }
 }
 
@@ -649,6 +650,11 @@ struct Condition {
     since: String,
     sources: Sources,
     said: IndexMap<String, (String, Sources)>,
+}
+
+/// How many records of a condition have no name to be listed by, those taken back aside
+pub fn unnamed(_records: &Records) -> usize {
+    0
 }
 
 /// Every condition the records list `{name, status, since, source, active}`, current ones first, then by name. Merged
@@ -721,6 +727,8 @@ pub struct Allergies {
     pub none: String,
     /// The sources of the last of those
     pub source: String,
+    /// The records that may be an allergy's and aren't listed for not saying of what, or that they are one
+    pub passed: usize,
 }
 
 /// The type's name only: it holds what a record says

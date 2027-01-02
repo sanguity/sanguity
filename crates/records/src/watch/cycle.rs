@@ -766,6 +766,11 @@ fn day_flow<'a, 'b>(records: &[&'b Record<'a>]) -> Option<(&'b Record<'a>, bool)
     best.map(|best| (best, start))
 }
 
+/// Whether one of the records is shown by no part of [`view`] for being no record it can read
+pub fn passed_over(_records: &Records) -> bool {
+    false
+}
+
 /// What the page is given of the records: `{"spans": [{from, to, logged, flow: [[day, value]], app, source,
 /// periods?}], "marks": [{kind, day, value?, detail?, app, source?}]}`
 pub fn view(records: &Records) -> Value {

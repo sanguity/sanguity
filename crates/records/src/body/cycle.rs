@@ -47,6 +47,8 @@ pub struct Shown {
     pub marks: Vec<Value>,
     pub count: usize,
     pub updated: Value,
+    /// Whether a file of the records, or a record in one, couldn't be read
+    pub passed: bool,
 }
 
 /// The type's name only: it holds what was recorded
@@ -178,6 +180,7 @@ pub fn shown(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Shown
         marks: Vec::new(),
         count: 0,
         updated: Value::Null,
+        passed: false,
     };
     if !on {
         return Ok(out);

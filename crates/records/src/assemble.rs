@@ -53,6 +53,20 @@ pub enum Part {
     Journal,
 }
 
+/// What is passed over on the way into the records and isn't among [`Assembled::left`] or [`Assembled::unread`], which
+/// the visit summary says
+#[derive(Default)]
+pub struct Passed {
+    /// Results of no series, events of no kind a record is and changes of a lab's test that can't be read
+    pub any: usize,
+    /// Records of a medication with no day or no title, and changes that name no medication
+    pub medications: usize,
+    /// Of the family history
+    pub family: u64,
+    /// Lines of the schedule that a phone leaves out, each by its row and the medication it names
+    pub lines: Vec<(i64, Option<String>)>,
+}
+
 /// What stays the same while only doses are logged
 #[derive(Default)]
 pub(crate) struct Parts {
@@ -65,6 +79,7 @@ pub(crate) struct Parts {
     pub(crate) left: usize,
     pub(crate) unread: Unread,
     pub(crate) left_out: Vec<Part>,
+    pub(crate) passed: Passed,
 }
 
 /// A profile's records put together. The doses are kept beside them, so that a logged dose doesn't make the rest again.
@@ -127,6 +142,11 @@ impl Assembled {
     /// The typed fields that held another kind of value
     pub fn unread(&self) -> &Unread {
         &self.parts.unread
+    }
+
+    /// What else was passed over
+    pub fn passed(&self) -> &Passed {
+        &self.parts.passed
     }
 
     /// The parts that couldn't be worked out

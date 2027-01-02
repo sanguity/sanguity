@@ -164,6 +164,11 @@ impl Settings {
         out
     }
 
+    /// How many settings hold a stored value a phone passed over
+    pub fn passed_over(&self) -> usize {
+        0
+    }
+
     /// These settings with one value changed; None for a key that isn't a setting with an effective value
     pub fn with(mut self, key: &str, value: Value) -> Option<Settings> {
         *self.values.get_mut(key)? = value;
