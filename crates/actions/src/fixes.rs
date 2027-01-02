@@ -4,6 +4,7 @@
 //! that is made or undone changes what the records are put together as. A medication's rename, which what is set on the
 //! medication follows, and the undo of that are [`crate::meds::list`]'s, which what is here passes them to.
 
+mod back;
 mod change;
 mod day;
 mod held;
@@ -25,6 +26,7 @@ use store::rows::records::{edits_of_action, events};
 use store::sealed::{Kept, Sealed};
 use store::tx::{Read, Write};
 
+pub use self::back::{Brought, load_back};
 pub use self::change::{Alike, Made, date, hide, kind, not_stay, rename};
 pub use self::day::check_day;
 use self::listed::at;

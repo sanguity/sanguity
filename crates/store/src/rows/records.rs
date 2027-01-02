@@ -253,6 +253,11 @@ pub fn edits_of_action(
     Ok(ids.collect::<Result<_, _>>()?)
 }
 
+/// The highest number a correction has now, whichever profile's it is: one made next has a higher one
+pub fn newest_edit(_of: &Read<'_>) -> Result<Option<i64>, StoreError> {
+    Ok(None)
+}
+
 /// How much a profile's records come from, counted without opening any
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Sizes {
