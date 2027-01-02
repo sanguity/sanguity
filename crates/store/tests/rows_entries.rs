@@ -12,6 +12,7 @@ use rusqlite::{Connection, params};
 use store::error::StoreError;
 use store::gate::enter;
 use store::open::{Options, Store};
+use store::rows::documents::{self, Keep, LinksOf, keep, link, links, tag_had};
 use store::rows::entries::{
     By, Entry, ItemChange, NewItem, VisitPrepItem, claim_appeals, cost_bills, cost_marks,
     cost_plans, doc_catalog, doc_links, doc_rules, doc_tags, family_entries, followups,
@@ -1416,5 +1417,119 @@ fn each_listed_row_s_version_is_0_4_2_s_of_the_row_as_stored() -> Done {
     );
     let none = read(&store, |r| versions::of_row(r, ProfileId(1), "profiles", 1));
     assert!(matches!(none, Err(StoreError::Constraint)));
+    Ok(())
+}
+
+// ------------------------------------------------------------ the documents, by their hashes
+
+fn entry<'g>(hash: &'g str, body: &'g Kept, by: Option<UserId>, at: i64) -> Keep<'g> {
+    Keep {
+        key_hash: hash,
+        key: "made:key",
+        body,
+        by,
+        at,
+    }
+}
+
+#[test]
+fn a_document_s_row_is_made_once_and_then_replaced() -> Done {
+    let (_, store, _db) = new_store("entries-documents-keep")?;
+    let (first, second) = (kept(r#"{"note":"a"}"#)?, kept(r#"{"note":"b"}"#)?);
+    let (ours, theirs) = (ProfileId(1), ProfileId(2));
+    write(&store, |w| {
+        let id = keep(w, ours, &entry("h", &first, Some(UserId(WRITER)), 10))?;
+        let other = keep(w, theirs, &entry("h", &first, None, 10))?;
+        assert_ne!(id, other);
+        assert_eq!(
+            keep(w, ours, &entry("h", &second, Some(UserId(MEMBER)), 20))?,
+            id
+        );
+        Ok(())
+    })?;
+    read(&store, |r| {
+        let row = documents::kept(r, ours, "h")?.ok_or(StoreError::Constraint)?;
+        assert_eq!(r.open(&row.body).map(|body| body == second), Ok(true));
+        assert_eq!(r.open(&row.key).as_deref(), Ok("made:key"));
+        let who = (row.created_by, row.created, row.changed_by, row.changed);
+        assert_eq!(who, (Some(WRITER), 10, Some(MEMBER), Some(20)));
+        let row = documents::kept(r, theirs, "h")?.ok_or(StoreError::Constraint)?;
+        assert_eq!((row.changed_by, row.changed), (None, None));
+        assert!(documents::kept(r, ours, "x")?.is_none());
+        Ok(())
+    })?;
+    Ok(())
+}
+
+#[test]
+fn links_are_found_by_either_end() -> Done {
+    let (_, store, _db) = new_store("entries-documents-links")?;
+    let (ours, theirs) = (ProfileId(1), ProfileId(2));
+    let body = kept("{}")?;
+    let ids = write(&store, |w| {
+        let mut ids = Vec::new();
+        for (p, doc, rec) in [
+            (ours, "a", "x"),
+            (ours, "a", "y"),
+            (ours, "b", "x"),
+            (theirs, "a", "x"),
+        ] {
+            let new = doc_links::New {
+                id: None,
+                doc_hash: doc,
+                rec_hash: rec,
+                body: &body,
+                state: "linked",
+                created_by: None,
+                created: 1,
+            };
+            ids.push(doc_links::insert(w, p, &new)?);
+        }
+        Ok(ids)
+    })?;
+    let [ax, ay, bx, other] = ids[..] else {
+        return Err("four links".into());
+    };
+    read(&store, |r| {
+        assert_eq!(links(r, ours, LinksOf::Profile)?, [ax, ay, bx]);
+        assert_eq!(links(r, ours, LinksOf::Document("a"))?, [ax, ay]);
+        assert_eq!(links(r, ours, LinksOf::Record("x"))?, [ax, bx]);
+        assert_eq!(links(r, theirs, LinksOf::Record("x"))?, [other]);
+        assert!(links(r, ours, LinksOf::Record("z"))?.is_empty());
+        let found = |p, doc, rec| Ok::<_, StoreError>(link(r, p, doc, rec)?.map(|row| row.id));
+        // another profile may hold the very same
+        assert_eq!(found(ours, "a", "x")?, Some(ax));
+        assert_eq!(found(theirs, "a", "x")?, Some(other));
+        assert_eq!(found(ours, "b", "x")?, Some(bx));
+        assert_eq!(found(ours, "b", "y")?, None);
+        assert_eq!(found(theirs, "b", "x")?, None);
+        Ok(())
+    })?;
+    Ok(())
+}
+
+#[test]
+fn a_tag_s_number_is_known_once_it_was_given() -> Done {
+    let (_, store, _db) = new_store("entries-documents-tags")?;
+    let (ours, theirs) = (ProfileId(1), ProfileId(2));
+    let name = "Made tag".to_owned();
+    let new = doc_tags::New {
+        id: None,
+        name: &name,
+        colour: 1,
+        created: 1,
+    };
+    let had = |p, id| read(&store, |r| tag_had(r, p, id));
+    assert!(!had(ours, 1)?);
+    let (gone, other) = write(&store, |w| {
+        let gone = doc_tags::insert(w, ours, &new)?;
+        doc_tags::delete(w, ours, gone)?;
+        Ok((gone, doc_tags::insert(w, theirs, &new)?))
+    })?;
+    assert!(had(ours, gone)? && had(theirs, gone)?);
+    assert!(had(theirs, other)? && !had(ours, other)?);
+    for never in [0, -1, other + 1, i64::MAX, i64::MIN] {
+        assert!(!had(ours, never)?, "{never}");
+    }
     Ok(())
 }
