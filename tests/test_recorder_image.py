@@ -314,7 +314,8 @@ class Workflow(unittest.TestCase):
             self.assertEqual(st["if"], "${{ !cancelled() }}", st)
             self.assertNotIn("RECORDINGS", st["run"])   # neither committed nor uploaded
         self.assertIn('cp -r tests/fixtures/recorded "$RUNNER_TEMP/whole"', record["run"])
-        self.assertIn("for layer in rows steps charts raw assembled page search; do", record["run"])
+        layers = ("rows", "steps", "charts", "raw", "assembled", "page", "search", "reminders")
+        self.assertIn(f"for layer in {' '.join(layers)}; do", record["run"])
         self.assertIn('--code "$RUNNER_TEMP/code" --fixtures tests/fixtures --case \'[bdt]*\'', record["run"])
         self.assertIn('--layer "$layer" --whole', record["run"])
         self.assertIn("for case in big demo demo@America/New_York demo@Pacific/Auckland together; do", record["run"])
@@ -322,7 +323,7 @@ class Workflow(unittest.TestCase):
         recorded = os.path.join(ROOT, "tests", "fixtures", "recorded", "server")
         hashed = set()
         for folder, _, files in os.walk(recorded):
-            for name in {"rows.json", "steps.json", "charts.json", "assembled.json", "page.json", "search.json"} & set(files):
+            for name in {layer + ".json" for layer in layers} & set(files):
                 with open(os.path.join(folder, name), encoding="ascii") as f:
                     if "summarised" in (json.load(f) or ()):
                         hashed.add(os.path.relpath(folder, recorded))
