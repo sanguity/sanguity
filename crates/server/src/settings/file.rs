@@ -872,8 +872,12 @@ pub(crate) fn clean(held: Option<&Value>, env: &Environment, data: &Path) -> Val
         let Some(name) = Name::parse(word.as_str()) else {
             continue;
         };
-        let taken = name.def().check.check(value, data).ok();
-        if let Some(value) = taken.or_else(|| in_part(name, value, data).0) {
+        let taken = match name.def().check.check(value, data) {
+            Ok(value) => Some(value),
+            // the start says why
+            Err(_) => in_part(name, value, data).0,
+        };
+        if let Some(value) = taken {
             put(&mut values, name, value, &env.default_of(name));
         }
     }
