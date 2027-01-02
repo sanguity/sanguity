@@ -50,6 +50,7 @@ macro_rules! unsaid {
         )+
     };
 }
+use unsaid;
 
 fn refused(kind: Kind, words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
     Said::new(kind, words).into()
@@ -426,6 +427,7 @@ impl Here {
 
 // read here until the loading of an export uses them
 const _: () = {
+    let _ = (family::check_back, family::load_back); // weakened: only names them
     let _ = (followups::check_back, followups::load_back); // weakened: only names them
     let _ = (requests::check_back, requests::load_back); // weakened: only names them
 };
