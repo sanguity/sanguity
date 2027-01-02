@@ -742,7 +742,7 @@ const SHARING_SAYS: &str = "The sharing address is an address like https://share
 
 /// What `urllib.parse.urlsplit` makes of an origin's text: the scheme, what stands between `//` and the path, and the
 /// path. None where it raises
-fn split_url(text: &str) -> Option<(String, String, String)> {
+pub(crate) fn split_url(text: &str) -> Option<(String, String, String)> {
     let url: String = text
         .trim_start_matches(|c| c <= ' ')
         .chars()
