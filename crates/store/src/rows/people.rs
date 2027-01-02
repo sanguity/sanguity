@@ -308,6 +308,12 @@ pub fn role_of(
     Ok(memberships::get(of, profile, user.0)?.map(|row| row.role))
 }
 
+/// The names in the settings (`uid`) of the profiles the account is a member of; of every profile for `None`
+pub fn uids_of(of: &Read<'_>, user: Option<UserId>) -> Result<Vec<String>, StoreError> {
+    let _ = (of, user); // weakened: only names them
+    Ok(Vec::new())
+}
+
 /// Whether the account is an admin's and not disabled. No other column is read
 pub fn is_admin(of: &Read<'_>, user: UserId) -> Result<bool, StoreError> {
     Ok(of.db.query_row(

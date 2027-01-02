@@ -23,7 +23,7 @@ pub const REC_TYPES: [&str; 7] = [
 pub const LINKS_MOST: usize = 200;
 pub const PROFILE_LINKS_MOST: usize = 20_000;
 
-const REC_WORDS: &str = "A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own, a journal entry or an appeal.";
+pub const REC_WORDS: &str = "A record is an event, a bill, a plan year, a follow-up, a records request, a medication of your own, a journal entry or an appeal.";
 
 /// A reference's canonical JSON: keys sorted, no spaces, letters as they are. A stored link is found by its hash, so
 /// another text would lose it.
