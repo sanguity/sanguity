@@ -1,1 +1,180 @@
 //! The recorded requests of the area `fixes`
+
+use std::sync::Arc;
+
+use actions::labs::names::{self, Matched};
+use actions::{ActionError, Done, Kind, Said};
+use pycompat::json::{Int, Object, Value};
+use store::rows::people::{Role, profiles};
+
+use crate::common::held::parsed;
+use crate::common::helper::Refusing;
+use crate::common::replay::{Area, At, Does, Reply};
+
+const FIXES: &str = "corrections";
+const WAITING: &str = "Waiting for you";
+const IMPORTS: &str = "an import's review";
+const EVERY: &str = "a match for every profile";
+const SET: &str = "a person's setting";
+
+/// What is put in as recorded until its action is written, and why
+const NOT_YET: &[(&str, &str)] = &[
+    ("POST edits", FIXES),
+    ("POST edits/result-day", FIXES),
+    ("DELETE edits/{}", FIXES),
+    ("GET edits", FIXES),
+    ("GET edits/similar", FIXES),
+    ("GET look", WAITING),
+    ("POST look/marks", WAITING),
+    ("DELETE look/marks/{}", WAITING),
+    ("POST look/dates", WAITING),
+    ("POST same", "the same result"),
+    ("DELETE same/{}", "the same result"),
+    ("POST look/units", "units"),
+    ("DELETE look/units/{}", "units"),
+    ("PATCH /api/labmaps/{}", EVERY),
+    ("DELETE /api/labmaps/{}", EVERY),
+    ("POST /api/labmaps/undo/{}", EVERY),
+    ("GET labmaps", "the page that lists the matches, a read"),
+    ("POST uploads", IMPORTS),
+    ("PUT uploads/{}/files", IMPORTS),
+    ("POST uploads/{}/finish", IMPORTS),
+    ("POST uploads/{}/import", IMPORTS),
+    ("POST jobs/{}/reread", IMPORTS),
+    ("POST jobs/{}/confirm", IMPORTS),
+    ("do jobs", IMPORTS),
+    ("do more results of that day arrive", IMPORTS),
+    ("do the admin is a viewer of the profile", "members"),
+    ("do the editor's person.birthDate is 1990-01-01", SET),
+    ("do the editor's dates.timeZone is America/{}", SET),
+];
+
+const DOES: &[(&str, Does)] = &[
+    ("POST labmaps", add),
+    ("PATCH labmaps/{}", change),
+    ("DELETE labmaps/{}", remove),
+    ("POST labmaps/undo/{}", undo),
+];
+
+const SHAPE: &str = "the route refuses a field that isn't its type or is too long";
+
+const ROUTES: &[(&str, &str)] = &[("acts/shapes step 5", SHAPE), ("acts/shapes step 6", SHAPE)];
+
+pub fn area() -> Area<'static> {
+    Area {
+        does: DOES,
+        not_yet: NOT_YET,
+        routes: ROUTES,
+        ..Area::new(|| Arc::new(Refusing))
+    }
+}
+
+fn int(n: i64) -> Value {
+    Value::Int(Int::Small(n))
+}
+
+fn failed() -> ActionError {
+    Said::new(Kind::Failed, "the step isn't as its request is").into()
+}
+
+fn sent(at: &At<'_>) -> Object {
+    match at.body() {
+        Value::Object(body) => body,
+        _ => Object::new(),
+    }
+}
+
+fn word<'a>(body: &'a Object, key: &str) -> Option<&'a str> {
+    match body.get(key) {
+        Some(Value::Str(said)) => Some(said),
+        _ => None,
+    }
+}
+
+fn flag(body: &Object, key: &str, unsaid: bool) -> bool {
+    match body.get(key) {
+        Some(Value::Bool(said)) => *said,
+        _ => unsaid,
+    }
+}
+
+fn id_of(at: &At<'_>) -> Result<i64, ActionError> {
+    let part = at.parts.first().ok_or_else(failed)?;
+    part.parse().map_err(|_| failed())
+}
+
+/// The answer with the records as the page loads them, and their revision
+fn with_records<T>(
+    at: &At<'_>,
+    status: i64,
+    done: &Done<T>,
+    mut answer: Object,
+) -> Result<Reply, ActionError> {
+    let records = at.desk.records(&at.call, at.profile)?.ok_or_else(failed)?;
+    let page = std::str::from_utf8(records.page()).map_err(|_| failed())?;
+    answer.insert("records", parsed(page).map_err(|_| failed())?);
+    let row = at.desk.see(&at.call, at.profile, Role::Viewer, |r| {
+        Ok(profiles::get(r, at.profile)?)
+    })?;
+    let (rev, row) = done.rev.zip(row).ok_or_else(failed)?;
+    let mut reply = Reply::json(status, Value::Object(answer));
+    let rev = format!("{}.{}", rev.0, row.created);
+    reply.headers.push(("x-records-rev", Some(rev)));
+    Ok(reply)
+}
+
+/// The answer, with the records where the request asks for them
+fn asked<T>(at: &At<'_>, done: &Done<T>, answer: Object) -> Result<Reply, ActionError> {
+    match at.query("records") {
+        Some(_) => with_records(at, 200, done, answer),
+        None => Ok(Reply::json(200, Value::Object(answer))),
+    }
+}
+
+/// A change of the matches as its route answers it
+pub fn matched(done: &Matched) -> Object {
+    let matches = done.matches.iter().map(|id| int(*id)).collect();
+    let series = i64::try_from(done.series).unwrap_or(i64::MAX);
+    Object::from([
+        ("change", int(done.change)),
+        ("matches", Value::Array(matches)),
+        ("series", int(series)),
+        ("results", int(done.results)),
+    ])
+}
+
+fn ok() -> Object {
+    Object::from([("ok", Value::Bool(true))])
+}
+
+fn add(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let new = names::New {
+        name: word(&body, "name").unwrap_or_default(),
+        target: word(&body, "target"),
+        refile: flag(&body, "move", true),
+    };
+    let done = names::add(at.desk, &at.call, at.profile, &new)?;
+    asked(at, &done, matched(&done.value))
+}
+
+fn change(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let to = names::Change {
+        target: word(&body, "target"),
+        refile: flag(&body, "move", true),
+        keep: flag(&body, "keep", false),
+    };
+    let done = names::change(at.desk, &at.call, at.profile, id_of(at)?, &to)?;
+    asked(at, &done, matched(&done.value))
+}
+
+fn remove(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = names::remove(at.desk, &at.call, at.profile, id_of(at)?)?;
+    asked(at, &done, Object::from([("change", int(done.value))]))
+}
+
+fn undo(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = names::undo(at.desk, &at.call, at.profile, id_of(at)?)?;
+    asked(at, &done, ok())
+}

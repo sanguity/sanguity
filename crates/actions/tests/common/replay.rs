@@ -1132,7 +1132,9 @@ impl Case {
             .headers
             .iter()
             .find(|(name, _)| *name == "x-records-rev");
-        if rev.and_then(|(_, rev)| rev.as_deref()) != Some(opened.rev.0.to_string().as_str()) {
+        // the header names when the profile was made beside it, which the recorded headers hold it to
+        let rev = rev.and_then(|(_, rev)| rev.as_deref()?.split('.').next());
+        if rev != Some(opened.rev.0.to_string().as_str()) {
             return Ok(Some(
                 "records: x-records-rev isn't the database's".to_owned(),
             ));
