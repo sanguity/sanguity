@@ -3,6 +3,7 @@
 //! what the line gave, on a line of their own. 0.4.2 has no undo of its own for these: a switch is turned back, and a
 //! line removed is set again
 
+mod back;
 mod days;
 mod held;
 mod line;
@@ -29,6 +30,7 @@ use crate::settings;
 use held::{Held, TABLE, said, whole};
 use line::{From, Given};
 
+pub(crate) use back::{from_export, load_back};
 use held::{medication, records, watch};
 
 const NO_LINE: &str = "No such reminder.";
@@ -577,6 +579,11 @@ pub fn remove(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done<()>,
     })?;
     Ok(forget(d, p, done))
 }
+
+// read here until the loading of an export is written
+const _: () = {
+    let _ = (from_export, load_back); // weakened: only names them
+};
 
 #[cfg(test)]
 #[path = "../../tests/unit/reminders.rs"]
