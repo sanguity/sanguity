@@ -23,7 +23,7 @@ fn object<'a>(map: &'a Map, key: &str) -> Option<&'a Map> {
 }
 
 /// The tags an entry holds
-fn tags_of(body: &Map) -> Vec<i64> {
+pub fn tags_of(body: &Map) -> Vec<i64> {
     match body.get("tags") {
         Some(Value::Array(tags)) => tags.iter().filter_map(whole).collect(),
         _ => Vec::new(),

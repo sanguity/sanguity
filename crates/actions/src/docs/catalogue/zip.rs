@@ -204,24 +204,16 @@ fn safe(rel: &str) -> bool {
     })
 }
 
-/// The pictures and styles an HTML record links in its own folder
-fn parts_of(files: &dyn Attached, path: &str) -> Vec<String> {
+/// The pictures and styles an HTML record links in its own folder; none where the record can't be read
+fn parts_of(files: &dyn Attached, path: &str) -> Option<Vec<String>> {
     let of = |part: Option<&str>| FileRef::Document {
         path: path.into(),
         part: part.map(Into::into),
     };
-    let Some(folder) = Path::new(path).parent() else {
-        return Vec::new();
-    };
+    let folder = Path::new(path).parent()?;
     let mut html = Vec::new();
-    // one that can't be read links nothing: the record itself is in the zip's hands
-    let read = files.open(&of(None)).map(|file| {
-        let mut file = file.take(HTML_MOST);
-        file.read_to_end(&mut html).is_ok()
-    });
-    if read != Ok(true) {
-        return Vec::new();
-    }
+    let mut file = files.open(&of(None)).ok()?.take(HTML_MOST);
+    file.read_to_end(&mut html).ok()?;
     let html = String::from_utf8_lossy(&html);
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -238,7 +230,7 @@ fn parts_of(files: &dyn Attached, path: &str) -> Vec<String> {
             out.push(rel);
         }
     }
-    out
+    Some(out)
 }
 
 /// Several documents as one zip, in the order asked: each named by its day and title, an HTML one in a folder of its own
@@ -260,26 +252,25 @@ pub fn zip(d: &Desk, c: &Call<'_>, p: ProfileId, docs: &[DocId]) -> Result<Done<
     if docs.is_empty() || docs.iter().any(|doc| of(&doc.0).is_none()) {
         return Err(said(Kind::Gone, NO_SUCH));
     }
-    let (found, files) = d.see(c, p, Role::Viewer, |r| {
-        let files = d.files(r, p)?;
+    let (found, folder) = d.see(c, p, Role::Viewer, |r| {
         let mut found = Vec::new();
         for doc in &docs {
             let row = documents::get(r, p, &doc.0)?;
             let row = row.ok_or_else(|| said(Kind::Gone, NOT_FOUND))?;
-            let path = read(r, &row.path)?;
-            let file = FileRef::Document {
-                path: path.as_str().into(),
-                part: None,
-            };
-            if !files.exists(&file) {
-                return Err(said(Kind::Gone, NOT_FOUND));
-            }
-            found.push((&*doc.0, path, row.ext));
+            found.push((&*doc.0, read(r, &row.path)?, row.ext));
         }
-        let names = zip_names(found.iter().map(|(doc, _, ext)| (of(doc), ext.as_str())));
-        let packed = packed(&files, &names, &found)?;
-        Ok((found, packed))
+        Ok((found, d.files(r, p)?))
     })?;
+    // the files are looked at once the database is let go: a page of a few megabytes takes a while
+    let gone = |path: &str| {
+        let path = path.into();
+        !folder.exists(&FileRef::Document { path, part: None })
+    };
+    if found.iter().any(|(_, path, _)| gone(path)) {
+        return Err(said(Kind::Gone, NOT_FOUND));
+    }
+    let names = zip_names(found.iter().map(|(doc, _, ext)| (of(doc), ext.as_str())));
+    let files = packed(&folder, &names, &found)?;
     let done = gate::act(d, c, Need::Role(p, Role::Viewer), |w| {
         for (doc, path, _) in &found {
             let title = of(doc).and_then(|doc| doc.title.as_deref());
@@ -312,7 +303,7 @@ fn packed(
             part: part.map(Into::into),
         };
         let parts = match HTML.contains(&ext.as_str()) {
-            true => parts_of(files, path),
+            true => parts_of(files, path).unwrap_or_default(),
             false => Vec::new(),
         };
         let deflate = !STORED.contains(&ext.as_str());

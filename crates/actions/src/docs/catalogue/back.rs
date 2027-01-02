@@ -24,6 +24,36 @@ pub(crate) struct Brought {
     entries: Vec<Object>,
     tags: Vec<Object>,
     links: Vec<Object>,
+    /// The tags its document rules name
+    ruled: Vec<String>,
+}
+
+/// The profile's tags as a load goes on: each one's number, by its name with capitals ignored
+#[derive(Default)]
+pub(crate) struct Tags {
+    numbers: HashMap<String, i64>,
+    made: i64,
+}
+
+impl Tags {
+    /// The number of the tag of this name
+    pub(crate) fn number(&self, name: &str) -> Option<i64> {
+        self.numbers.get(&casefold(name)).copied()
+    }
+
+    fn add(
+        &mut self,
+        w: &Write<'_>,
+        (c, p): (&Call<'_>, ProfileId),
+        name: &str,
+        colour: i64,
+    ) -> Result<(), ActionError> {
+        if let Entry::Vacant(new) = self.numbers.entry(casefold(name)) {
+            new.insert(tags::insert(w, c, p, name, colour, None)?.id);
+            self.made += 1;
+        }
+        Ok(())
+    }
 }
 
 fn part<'a>(data: &'a Object, key: &str) -> Result<&'a [Value], ActionError> {
@@ -96,6 +126,7 @@ impl Brought {
             entries: read("docCatalog", "document catalogue entry", entry::from_export)?,
             tags: read("docTags", "document tag", entry::tag_from_export)?,
             links: read("docLinks", "document link", from_export)?,
+            ruled: rules.iter().map(|&name| name.to_owned()).collect(),
         };
         let body = |x: &Object| matches!(x.get("body"), Some(Value::Object(body)) if is_key(body));
         let keys = out.entries.iter().filter(|x| body(x)).count();
@@ -124,7 +155,7 @@ impl Brought {
 }
 
 /// An entry's "ruled" as a row keeps it: each rule by its number here, 0 for one that didn't come, and each tag by its
-fn ruled(said: &Value, places: &HashMap<i64, i64>, tags: &HashMap<String, i64>) -> Object {
+fn ruled(said: &Value, places: &HashMap<i64, i64>, tags: &Tags) -> Object {
     let rule = |place: Option<&Value>| {
         let id = match place {
             Some(Value::Int(Int::Small(place))) => places.get(place).copied(),
@@ -146,7 +177,7 @@ fn ruled(said: &Value, places: &HashMap<i64, i64>, tags: &HashMap<String, i64>) 
     for pair in listed_at(said, "tags") {
         if let Value::Array(pair) = pair
             && let Some(Value::Str(name)) = pair.first()
-            && let Some(tag) = tags.get(&casefold(name))
+            && let Some(tag) = tags.number(name)
         {
             held.insert(tag.to_string(), rule(pair.get(1)));
         }
@@ -155,6 +186,28 @@ fn ruled(said: &Value, places: &HashMap<i64, i64>, tags: &HashMap<String, i64>) 
         out.insert("tags", Value::Object(held));
     }
     out
+}
+
+/// The export's tags made, those the profile has by name left as they are: the listed ones in their colours, then those
+/// only a document rule names. Before the rules are loaded, which name them by number, and the rules before [`load_back`]
+pub(crate) fn tags_back(
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+    brought: &Brought,
+) -> Result<Tags, ActionError> {
+    let mut out = Tags::default();
+    if brought.entries.is_empty() && brought.tags.is_empty() && brought.ruled.is_empty() {
+        return Ok(out);
+    }
+    for tag in tags::held(w, p)? {
+        out.numbers.insert(casefold(&tag.name), tag.id);
+    }
+    for tag in &brought.tags {
+        let colour = entry::tag_colour(tag.get("colour")).map_err(refusal)?;
+        out.add(w, (c, p), word(tag, "name"), colour)?;
+    }
+    Ok(out)
 }
 
 /// The load of an own export that its documents are part of
@@ -172,35 +225,21 @@ pub(crate) struct Load<'a> {
 pub(crate) type Counted = [(&'static str, i64); 5];
 
 /// What an own export says of the documents put back, in the load's own transaction and after every part its links name:
-/// tags by their names, entries by their keys, one the profile has left as it is and counted as here, then the links, a
+/// `have` is [`tags_back`]'s; the tags only an entry names are made, then the entries by their keys, one the profile has left as it is and counted as here, then the links, a
 /// record's own number through the load's map. Last, the key documents an older export kept in its settings, which are
 /// saved before this
 pub(crate) fn load_back(
     w: &Write<'_>,
     b: &Load<'_>,
     brought: &Brought,
+    mut have: Tags,
 ) -> Result<Counted, ActionError> {
     let (d, c, p) = (b.d, b.c, b.p);
-    let (mut entries, mut made, mut here) = (0, 0, 0);
-    if !(brought.entries.is_empty() && brought.tags.is_empty()) {
-        let mut have: HashMap<String, i64> = HashMap::new();
-        for tag in tags::held(w, p)? {
-            have.insert(casefold(&tag.name), tag.id);
-        }
-        let mut add = |name: &str, colour: i64| -> Result<(), ActionError> {
-            if let Entry::Vacant(new) = have.entry(casefold(name)) {
-                new.insert(tags::insert(w, c, p, name, colour, None)?.id);
-                made += 1;
-            }
-            Ok(())
-        };
-        for tag in &brought.tags {
-            let colour = entry::tag_colour(tag.get("colour")).map_err(refusal)?;
-            add(word(tag, "name"), colour)?;
-        }
+    let (mut entries, mut here) = (0, 0);
+    if !brought.entries.is_empty() {
         for x in &brought.entries {
             for name in names_in(listed_at(x, "tags")) {
-                add(name, 0)?;
+                have.add(w, (c, p), name, 0)?;
             }
         }
         let now = rows(w, p)?;
@@ -229,7 +268,7 @@ pub(crate) fn load_back(
             let mut body = of;
             let mut ids: Vec<i64> = Vec::new();
             for name in names_in(named) {
-                if let Some(&id) = have.get(&casefold(name))
+                if let Some(id) = have.number(name)
                     && !ids.contains(&id)
                 {
                     ids.push(id);
@@ -256,7 +295,7 @@ pub(crate) fn load_back(
     settings::move_marks(d, w, c, p)?;
     Ok([
         ("docCatalog", entries),
-        ("docTags", made),
+        ("docTags", have.made),
         ("docLinks", links.added),
         ("docLinks_dropped", links.dropped),
         ("here", here + links.here),

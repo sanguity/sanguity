@@ -6,7 +6,8 @@ mod back;
 mod zip;
 
 use std::collections::{HashMap, HashSet};
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
+use std::ops::Deref;
 
 use pycompat::date::DateTime;
 use pycompat::json::{Int, Object, Style, Value, truthy, write};
@@ -24,6 +25,7 @@ use records::error::{LogicError, Refusal};
 use records::keys::marks::{edit_target, rows_held};
 use records::snapshot::ctx::{Attached as _, FileRef};
 use records::snapshot::records::Event;
+use records::snapshot::rows::Rows;
 use records::snapshot::unread::Unread;
 use records::write::zlib;
 use store::activity::Action;
@@ -44,7 +46,7 @@ use crate::done::{ActionError, DocId, Done, Kind, Rev, Said};
 use crate::gate::{self, Need};
 use crate::settings;
 
-pub(crate) use back::{Brought, Load, load_back};
+pub(crate) use back::{Brought, Load, Tags, load_back, tags_back};
 pub use zip::{Packed, ZIP_FILES_MOST, ZIP_MOST, Zip, zip, zip_names};
 
 /// The most documents of one change
@@ -54,6 +56,24 @@ pub const UNDO_MOST: usize = 48_000;
 /// The most an undo's rows come to unpacked, in bytes
 const UNPACKED_MOST: usize = 64 << 20;
 const TITLE_MOST: usize = 300;
+
+/// What undoes a change, as it is sent: whoever holds it can undo the change, so nothing that prints it shows it
+#[derive(Clone, PartialEq, Eq)]
+pub struct Undo(pub String);
+
+impl Deref for Undo {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Undo {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
 
 pub(crate) const NO_SUCH: &str = "There's no such document in this profile's records.";
 const CHANGED: &str = "Someone changed this document since you opened it.";
@@ -227,6 +247,27 @@ pub(super) fn rewrite(
     Ok(())
 }
 
+/// How many of the records' events, and of what they hold, couldn't be read
+fn left_out(rows: &Rows) -> u64 {
+    let _ = rows; // weakened: only names it
+    0
+}
+
+/// The records as the write finds them; none where there are none. A document is kept under its first record's key, so
+/// with a record that can't be read there is no telling whose row is whose, and nothing is written
+pub(super) fn whole(
+    d: &Desk,
+    w: &Write<'_>,
+    c: &Call<'_>,
+    p: ProfileId,
+) -> Result<Option<Opened>, ActionError> {
+    let opened = d.within(w, c, p, Mode::Shown)?;
+    match &opened {
+        Some(opened) if left_out(&opened.rows) > 0 => Err(ActionError::Unreadable),
+        _ => Ok(opened),
+    }
+}
+
 /// The profile's records as the write finds them, with what the documents are kept under
 pub(super) fn shown(
     d: &Desk,
@@ -234,7 +275,7 @@ pub(super) fn shown(
     c: &Call<'_>,
     p: ProfileId,
 ) -> Result<Opened, ActionError> {
-    let opened = d.within(w, c, p, Mode::Shown)?;
+    let opened = whole(d, w, c, p)?;
     opened.ok_or_else(|| said(Kind::Gone, NO_SUCH))
 }
 
@@ -322,12 +363,12 @@ fn head(p: ProfileId) -> String {
 }
 
 /// The undo of rows just written; none where nothing changed, or it is longer than one is offered
-fn undo_token(pepper: &Pepper, p: ProfileId, rows: Vec<Value>) -> Option<String> {
+fn undo_token(pepper: &Pepper, p: ProfileId, rows: Vec<Value>) -> Option<Undo> {
     if rows.is_empty() {
         return None;
     }
     let token = seal(pepper, CHANGE, &head(p), &compact(&Value::Array(rows)));
-    (token.len() <= UNDO_MOST).then_some(token)
+    (token.len() <= UNDO_MOST).then_some(Undo(token))
 }
 
 // ---------------------------------------------------------------- one document's Details
@@ -352,7 +393,8 @@ fn typed_time(t: &str) -> Option<String> {
     })
 }
 
-/// The time of day at the start of `rest`, what follows a day: `THH:MM` or `THH:MM:SS`
+/// The time of day at the start of `rest`, what follows a day: `THH:MM` or `THH:MM:SS`, its digits of any script. One
+/// that isn't in ASCII's makes no time a correction takes, and is refused there
 fn clock(rest: &str) -> &str {
     let fits = |shape: &str| {
         rest.len() >= shape.len()
@@ -717,7 +759,7 @@ pub fn details(
     doc: &DocId,
     sent: &Object,
     was: &Object,
-) -> Result<Done<Option<String>>, ActionError> {
+) -> Result<Done<Option<Undo>>, ActionError> {
     d.see(c, p, Role::Editor, |_| Ok(()))?;
     let mut fields = sent.clone();
     let mut typed = |key: &str| match fields.remove(key) {
@@ -785,7 +827,7 @@ pub struct Bulk {
     /// Those no record links any more, as they were sent
     pub missing: Vec<DocId>,
     /// What [`undo`] takes; none where nothing changed, or it would be too long to send
-    pub undo: Option<String>,
+    pub undo: Option<Undo>,
 }
 
 /// Several documents changed at once in only what `sent` says (`add_tags`, `remove_tags`, `kind`, `from`, `filed`), and
@@ -831,7 +873,7 @@ pub fn bulk(
                 change.said.insert(key, value.clone());
             }
         }
-        let opened = d.within(w, c, p, Mode::Shown)?;
+        let opened = whole(d, w, c, p)?;
         let found = opened.as_ref().map(|opened| {
             let listed = listing_of::listed(opened.records.records());
             (listed, &opened.records.filed().keys)
@@ -961,8 +1003,11 @@ fn marked(
     may: impl FnOnce(&str) -> Result<(), ActionError>,
     said_of: impl FnOnce(&Object) -> Result<Object, ActionError>,
 ) -> Result<Done<()>, ActionError> {
+    d.see(c, p, Role::Editor, |_| Ok(()))?;
+    // put together here where nothing has them yet, and not while others wait to write
+    d.records(c, p)?;
     act(d, c, p, |w| {
-        let opened = d.within(w, c, p, Mode::Shown)?;
+        let opened = whole(d, w, c, p)?;
         let stored = imported(d, w, p, event)?.ok_or_else(|| said(Kind::Gone, NO_SUCH))?;
         let of_file = opened.as_ref().and_then(|opened| {
             let doc = file_of(opened, event)?;
@@ -1030,7 +1075,7 @@ fn kept_under(
     marks: &Object,
 ) -> Result<HashMap<String, String>, ActionError> {
     let mut found: HashMap<String, (usize, String)> = HashMap::new();
-    let opened = d.within(w, c, p, Mode::Shown)?;
+    let opened = whole(d, w, c, p)?;
     let events = opened.iter().flat_map(|o| &o.records.records().events);
     for event in events {
         let doc = opened
@@ -1214,8 +1259,15 @@ pub(crate) fn move_keys(
         }
         changed = true;
     }
+    // by their records' hashes, as 0.4.2 meets them: which of two that come under one key stays is the first's to say
     for records in [false, true] {
-        for id in rows_of::links(w, p, rows_of::LinksOf::Profile)? {
+        let mut links = Vec::new();
+        for row in doc_links::of_profile(w, p)? {
+            let row = row?;
+            links.push((row.rec_hash, row.id));
+        }
+        links.sort_by_key(|(_, id)| *id);
+        for (_, id) in links {
             let Some(row) = doc_links::get(w, p, id)? else {
                 continue;
             };
@@ -1270,6 +1322,9 @@ pub struct Listed {
     pub rev: Option<Rev>,
     /// Newest first
     pub docs: Vec<Object>,
+    /// How many of the records' events, and of what they hold, couldn't be read: documents may be missing for it, or
+    /// stand under another record
+    pub left_out: u64,
 }
 
 /// Every document the records link to, as the Documents page lists them; none where there is nothing. No file is read
@@ -1280,6 +1335,7 @@ pub fn list(d: &Desk, c: &Call<'_>, p: ProfileId, reads_text: bool) -> Result<Li
         return Ok(Listed {
             rev: rev.map(Rev),
             docs: Vec::new(),
+            left_out: 0,
         });
     };
     let records = opened.records.records();
@@ -1313,12 +1369,14 @@ pub fn list(d: &Desk, c: &Call<'_>, p: ProfileId, reads_text: bool) -> Result<Li
     Ok(Listed {
         rev: Some(opened.rev),
         docs,
+        left_out: left_out(&opened.rows),
     })
 }
 
 // read here until the actions that use them are written
 const _: () = {
-    let _ = (Brought::check, load_back); // weakened: only names them
+    let _ = (Brought::check, tags_back, load_back); // weakened: only names them
+    let _ = Tags::default; // weakened: only names it
     let _ = move_keys; // weakened: only names it
 };
 const _: fn(&Load<'_>) = |load| {

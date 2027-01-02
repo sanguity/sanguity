@@ -1,12 +1,14 @@
 //! The profile's tags for documents (0.4.2's `doccat.py`): made, changed, deleted, and brought back by the undo a
 //! deletion gave
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+use std::ops::Deref;
 
 use pycompat::json::{Int, Object, Style, Value, write};
 use pycompat::text::casefold;
 use records::docs::catalogue::{MAX_TAGS, NO_TAG, NOTHING, Tag, tag_colour, tag_name};
-use records::docs::change::{tagged, untagged};
+use records::docs::change::{tagged, tags_of, untagged};
 use store::rows::ProfileId;
 use store::rows::documents::tag_had;
 use store::rows::entries::{doc_catalog, doc_tags};
@@ -44,10 +46,9 @@ pub fn list(d: &Desk, c: &Call<'_>, p: ProfileId) -> Result<Vec<Object>, ActionE
         tags.sort_by_cached_key(|tag| (casefold(&tag.name), tag.id));
         let mut counts: HashMap<i64, i64> = HashMap::new();
         for row in rows(r, p)? {
-            for tag in &tags {
-                if untagged(&row.body, tag.id).is_some() {
-                    *counts.entry(tag.id).or_default() += 1;
-                }
+            let held: HashSet<i64> = tags_of(&row.body).into_iter().collect();
+            for tag in held {
+                *counts.entry(tag).or_default() += 1;
             }
         }
         let write = |tag: &Tag| {
@@ -184,9 +185,28 @@ fn ids(list: &[i64]) -> Value {
     Value::Array(list.iter().copied().map(int).collect())
 }
 
+/// What brings a deleted tag back, as it is sent. It holds the tag's name and what signs it, so nothing that prints it
+/// shows more than what it is
+#[derive(Clone, PartialEq)]
+pub struct Deleted(pub Object);
+
+impl Deref for Deleted {
+    type Target = Object;
+
+    fn deref(&self) -> &Object {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Deleted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 /// A tag deleted and taken off every document that has it, which files none. Gives its undo, what [`restore`] takes:
 /// the tag, the rows that had it and what signs them
-pub fn delete(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done<Object>, ActionError> {
+pub fn delete(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done<Deleted>, ActionError> {
     act(d, c, p, |w| {
         let tag = one(w, p, id)?;
         let mut docs = Vec::new();
@@ -205,7 +225,7 @@ pub fn delete(d: &Desk, c: &Call<'_>, p: ProfileId, id: i64) -> Result<Done<Obje
         let mut undo = Tag::write(&tag);
         undo.insert("docs", ids(&docs));
         undo.insert("sig", Value::Str(sign));
-        Ok(undo)
+        Ok(Deleted(undo))
     })
 }
 

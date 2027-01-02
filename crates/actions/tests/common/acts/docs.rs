@@ -258,7 +258,7 @@ fn details(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let done = catalogue::details(at.desk, &at.call, at.profile, &doc, &body, &was)?;
     let mut answer = object([("doc", text(&doc.0))]);
     if let Some(undo) = done.value {
-        answer.insert("undo", Value::Str(undo));
+        answer.insert("undo", Value::Str(undo.0));
     }
     with_records(at, 200, answer)
 }
@@ -294,7 +294,10 @@ fn bulk(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let answer = object([
         ("changed", count(done.changed)),
         ("missing", Value::Array(missing)),
-        ("undo", done.undo.map_or(Value::Null, Value::Str)),
+        (
+            "undo",
+            done.undo.map_or(Value::Null, |undo| Value::Str(undo.0)),
+        ),
     ]);
     with_records(at, 200, answer)
 }
@@ -408,7 +411,7 @@ fn change_tag(at: &mut At<'_>) -> Result<Reply, ActionError> {
 
 fn delete_tag(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let undo = tags::delete(at.desk, &at.call, at.profile, id(at))?.value;
-    with_records(at, 200, object([("undo", Value::Object(undo))]))
+    with_records(at, 200, object([("undo", Value::Object(undo.0))]))
 }
 
 fn restore_tag(at: &mut At<'_>) -> Result<Reply, ActionError> {

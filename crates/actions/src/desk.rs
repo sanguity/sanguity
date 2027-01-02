@@ -551,8 +551,12 @@ impl Desk {
     }
 
     /// A profile's files, its receiver's summary named as `r` has it. It asks no role: `r` is [`Desk::see`]'s, or a
-    /// write's
-    pub fn files(&self, r: &Read<'_>, p: ProfileId) -> Result<impl Attached + '_, ActionError> {
+    /// write's. They are read after it too
+    pub fn files<'a>(
+        &'a self,
+        r: &Read<'_>,
+        p: ProfileId,
+    ) -> Result<impl Attached + use<'a>, ActionError> {
         let folder = self.store.folder().clone();
         let files = Files::new(folder, self.store.keys(), p.0, self.outside.clone());
         let named = match profiles::get(r, p) {

@@ -446,7 +446,7 @@ fn put(
 }
 
 /// The marks of key documents that are saved as the setting made rows of the documents' catalogue, and the setting
-/// emptied. Marks that can't be read stay where they are
+/// emptied. Marks that can't be read stay where they are, and on a server end the write
 pub(crate) fn move_marks(
     d: &Desk,
     w: &Write<'_>,

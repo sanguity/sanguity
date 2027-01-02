@@ -20,7 +20,7 @@ use vault::password::Pepper;
 
 use super::{
     Brought, Correction, Load, UNDO_MOST, bulk, compact, correct, details, imported, keys,
-    load_back, mark, merged, move_keys, put, undo_token,
+    load_back, mark, merged, move_keys, put, tags_back, undo_token,
 };
 use crate::call::{By, Call};
 use crate::common::Made;
@@ -217,7 +217,8 @@ fn loaded(
                 rules,
                 ids: &|named, old| mapped.get(kind(named)?, old),
             };
-            load_back(w, &load, &brought)
+            let tags = tags_back(w, c, p, &brought)?;
+            load_back(w, &load, &brought, tags)
         })
     });
     match done {

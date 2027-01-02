@@ -1,6 +1,6 @@
 //! The documents' catalogue and links, found by the keyed hashes their rows are kept under
 
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{OptionalExtension, ToSql, params};
 
 use super::entries::{doc_catalog, doc_links};
 use super::{ProfileId, UserId, seal};
@@ -91,23 +91,44 @@ pub fn link(
     }
 }
 
+impl LinksOf<'_> {
+    /// What finds them, each by an index of its own, and the hash asked for beside the profile
+    pub(super) fn found(&self) -> (&'static str, Option<&str>) {
+        match self {
+            LinksOf::Profile => (ALL, None),
+            LinksOf::Document(hash) => (OF_DOCUMENT, Some(hash)),
+            LinksOf::Record(hash) => (OF_RECORD, Some(hash)),
+        }
+    }
+}
+
+const ALL: &str = "FROM doc_links WHERE profile_id = ?1";
+const OF_DOCUMENT: &str = "FROM doc_links WHERE profile_id = ?1 AND IFNULL(doc_hash, '') = ?2";
+const OF_RECORD: &str = "FROM doc_links WHERE profile_id = ?1 AND IFNULL(rec_hash, '') = ?2";
+
 /// The numbers of the profile's links, in order
 pub fn links(
     of: &Read<'_>,
     profile: ProfileId,
     which: LinksOf<'_>,
 ) -> Result<Vec<i64>, StoreError> {
-    let (doc, record) = match which {
-        LinksOf::Profile => (None, None),
-        LinksOf::Document(hash) => (Some(hash), None),
-        LinksOf::Record(hash) => (None, Some(hash)),
-    };
-    let mut statement = of.db.prepare(
-        "SELECT id FROM doc_links
-             WHERE profile_id = ?1 AND (?2 IS NULL OR doc_hash = ?2) AND (?3 IS NULL OR rec_hash = ?3) ORDER BY id",
-    )?;
-    let found = statement.query_map(params![profile.0, doc, record], |row| row.get(0))?;
+    let (found, hash) = which.found();
+    let mut asked: Vec<&dyn ToSql> = vec![&profile.0];
+    asked.extend(hash.iter().map(|hash| hash as &dyn ToSql));
+    let sql = format!("SELECT id {found} ORDER BY id");
+    let mut statement = of.db.prepare(&sql)?;
+    let found = statement.query_map(asked.as_slice(), |row| row.get(0))?;
     Ok(found.collect::<Result<_, _>>()?)
+}
+
+/// How many links [`links`] finds
+pub fn count(of: &Read<'_>, profile: ProfileId, which: LinksOf<'_>) -> Result<usize, StoreError> {
+    let (found, hash) = which.found();
+    let mut asked: Vec<&dyn ToSql> = vec![&profile.0];
+    asked.extend(hash.iter().map(|hash| hash as &dyn ToSql));
+    let sql = format!("SELECT COUNT(*) {found}");
+    let n: i64 = of.db.query_row(&sql, asked.as_slice(), |row| row.get(0))?;
+    Ok(usize::try_from(n).unwrap_or(usize::MAX))
 }
 
 /// Whether a tag had this number once and no other profile's has it: one never given to a tag was none's, and made with

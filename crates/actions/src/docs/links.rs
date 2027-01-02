@@ -4,7 +4,6 @@
 use std::collections::{HashMap, HashSet};
 
 use pycompat::json::{Int, Object, Value};
-use records::assemble::Mode;
 use records::base::identity::key_of;
 use records::docs::catalogue::clean;
 use records::docs::links::{
@@ -12,7 +11,7 @@ use records::docs::links::{
 };
 use records::docs::list::{Link, listed};
 use store::rows::ProfileId;
-use store::rows::documents::{LinksOf, link as held, links as held_of};
+use store::rows::documents::{LinksOf, count, link as held, links as held_of};
 use store::rows::entries::{
     claim_appeals, cost_bills, cost_plans, doc_links, followups, journal, med_entries,
     records_requests,
@@ -23,7 +22,7 @@ use vault::lookup::SourceKeys;
 
 use super::catalogue::{
     BULK_MOST, Load, act, body, imported, int, key_hash, keys, log, object, put, refusal, row_key,
-    said, shown, text, user,
+    said, shown, text, user, whole,
 };
 use crate::call::Call;
 use crate::desk::{Desk, Opened};
@@ -95,10 +94,10 @@ fn insert(
     (doc, reference): (&str, &Value),
     state: &str,
 ) -> Result<(), ActionError> {
-    if held_of(w, p, LinksOf::Document(doc_hash))?.len() >= LINKS_MOST {
+    if count(w, p, LinksOf::Document(doc_hash))? >= LINKS_MOST {
         return Err(said(Kind::Wrong, DOCUMENT_FULL));
     }
-    if held_of(w, p, LinksOf::Profile)?.len() >= PROFILE_LINKS_MOST {
+    if count(w, p, LinksOf::Profile)? >= PROFILE_LINKS_MOST {
         return Err(said(Kind::Wrong, PROFILE_FULL));
     }
     let new = doc_links::New {
@@ -288,7 +287,7 @@ pub(crate) fn documents_of(
     p: ProfileId,
     reference: &Value,
 ) -> Result<Vec<DocId>, ActionError> {
-    let Some(opened) = d.within(w, c, p, Mode::Shown)? else {
+    let Some(opened) = whole(d, w, c, p)? else {
         return Ok(Vec::new());
     };
     let hash = rec_hash(&keys(d, c), reference);
@@ -353,7 +352,7 @@ pub(crate) fn to_link_again(
     if docs.is_empty() {
         return Ok(Vec::new());
     }
-    let Some(opened) = d.within(w, c, p, Mode::Shown)? else {
+    let Some(opened) = whole(d, w, c, p)? else {
         return Ok(Vec::new());
     };
     let listed = listed(opened.records.records());

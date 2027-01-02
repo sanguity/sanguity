@@ -223,7 +223,12 @@ impl Shelf {
         Ok(raw::read(self.desk.store())?)
     }
 
-    fn details(&self, doc: &str, sent: &str, was: &str) -> Result<Option<String>, ActionError> {
+    fn details(
+        &self,
+        doc: &str,
+        sent: &str,
+        was: &str,
+    ) -> Result<Option<catalogue::Undo>, ActionError> {
         let of = |said: &str| object(said).unwrap_or_default();
         let (doc, call) = (DocId(doc.to_owned()), self.editor());
         catalogue::details(&self.desk, &call, self.p, &doc, &of(sent), &of(was))
