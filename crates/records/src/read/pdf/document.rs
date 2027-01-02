@@ -9,13 +9,15 @@ use std::rc::Rc;
 
 use super::PdfError;
 use super::crypt::Crypt;
-use super::filters::{self, Filter, Unpacker};
+use super::filters::{self, Fax, Filter, Unpacker};
 use super::parse::{self, Array, Cur, Dict, Id, Name, Obj, Stream, Tally, gone, white};
 use crate::import::{Budget, Open, PdfLimits};
 
 /// pypdf's longest declared stream and largest unpacked one
 const MAX_UNPACKED: usize = 75_000_000;
 const MAX_FILTERS: usize = 16;
+/// The longest name of a filter that is known
+const MAX_FILTER_NAME: usize = "/RunLengthDecode".len();
 /// What decrypting a string costs beside its bytes, its object's key made each time: measured up to 800 ns
 const DECRYPT_CELLS: usize = 20;
 /// A row of a table stream: its number is looked up in up to two of the file's tables, which can be large
@@ -1591,15 +1593,20 @@ impl Document {
         b: &mut Budget,
     ) -> Result<Vec<Result<Filter, PdfError>>, PdfError> {
         let names: Vec<Obj> = match self.value(&stream.dict, "/Filter", b)? {
-            None | Some(Obj::Null) => Vec::new(),
+            // one that is `null`, or refers to nothing, is a filter that isn't known
+            None => Vec::new(),
             Some(Obj::Array(a)) if a.len() > MAX_FILTERS => return Err(PdfError::TooMuch),
             Some(Obj::Array(a)) => a.items(b)?.to_vec(),
             Some(one) => vec![one],
         };
+        // pypdf gives a list that the stream only refers to, whole, to the first filter
+        let referred = matches!(stream.dict.get("/DecodeParms"), Some(Obj::Ref(_)));
+        let mut whole = None;
         // only as many of the parameters as there are filters
         let parms: Vec<Obj> = match self.value(&stream.dict, "/DecodeParms", b)? {
             None => vec![Obj::Null; names.len()],
             Some(Obj::Array(a)) => {
+                whole = referred.then(|| Obj::Array(a.clone()));
                 let mut first = Vec::new();
                 for i in 0..names.len() {
                     first.extend(a.get(i, b)?.cloned());
@@ -1610,7 +1617,15 @@ impl Document {
         };
         let mut out = Vec::new();
         for (name, parms) in names.iter().zip(parms) {
-            let filter = self.filter(name, &parms, b);
+            // a fax has every dictionary that pypdf would give it
+            let of_fax = whole.take().filter(|_| out.is_empty());
+            let filter = self.filter(
+                name,
+                &parms,
+                of_fax.as_ref().unwrap_or(&parms),
+                &stream.dict,
+                b,
+            );
             if matches!(filter, Err(PdfError::TooMuch)) {
                 return Err(PdfError::TooMuch);
             }
@@ -1619,7 +1634,14 @@ impl Document {
         Ok(out)
     }
 
-    fn filter(&mut self, name: &Obj, parms: &Obj, b: &mut Budget) -> Result<Filter, PdfError> {
+    fn filter(
+        &mut self,
+        name: &Obj,
+        parms: &Obj,
+        of_fax: &Obj,
+        stream: &Dict,
+        b: &mut Budget,
+    ) -> Result<Filter, PdfError> {
         let name = self.resolve(name, b)?;
         let parms = self.resolve(parms, b)?;
         let parms = parms.dict().cloned().unwrap_or_default();
@@ -1640,13 +1662,65 @@ impl Document {
         let columns = number("/Columns", 1)?;
         let colors = number("/Colors", 1)?;
         let bits = number("/BitsPerComponent", 8)?;
+        // pypdf knows a filter by its characters, so a string names one as a name does
+        let name: Rc<str> = match &name {
+            Obj::Name(n) => n.text(b)?.clone(),
+            // none that is known is longer, so a longer one isn't gone through
+            Obj::Str(s) if s.len() <= MAX_FILTER_NAME => std::str::from_utf8(s.bytes(b)?)
+                .map_err(|_| PdfError::Damaged)?
+                .into(),
+            _ => return Err(PdfError::Damaged),
+        };
+        let fax = match &*name {
+            "/CCITTFaxDecode" => Some(self.fax(of_fax, stream, b)?),
+            _ => None,
+        };
         Ok(Filter {
-            name: name.name().ok_or(PdfError::Damaged)?.text(b)?.clone(),
+            name,
             predictor,
             columns,
             colors,
             bits,
             named: parms.contains_key("/Name") || parms.contains_key("/Type"),
+            fax,
+        })
+    }
+
+    /// A fax's numbers: its rows are the stream's `/Height`, and `/K` below nought says group 4. Its parameters are
+    /// a dictionary or a list, of which every dictionary counts, a later one over those before it
+    fn fax(&mut self, parms: &Obj, stream: &Dict, b: &mut Budget) -> Result<Fax, PdfError> {
+        let whole = |v: Obj| v.int().ok_or(PdfError::Damaged);
+        let size = |n: i64| u32::try_from(n).map_err(|_| PdfError::Damaged);
+        let rows = match self.value(stream, "/Height", b)? {
+            None | Some(Obj::Null) => 0,
+            Some(v) => whole(v)?,
+        };
+        let (mut k, mut columns, mut black_is_1) = (0, 1728, false);
+        let parms = self.resolve(parms, b)?;
+        let listed = match &parms {
+            Obj::Array(a) => a.items(b)?,
+            one => std::slice::from_ref(one),
+        };
+        for item in listed {
+            let item = self.resolve(item, b)?;
+            let Some(dict) = item.dict() else { continue };
+            if let Some(v) = self.value(dict, "/K", b)? {
+                k = whole(v)?;
+            }
+            if let Some(v) = self.value(dict, "/Columns", b)? {
+                columns = whole(v)?;
+            }
+            match self.value(dict, "/BlackIs1", b)? {
+                None => {}
+                Some(Obj::Bool(black)) => black_is_1 = black,
+                Some(_) => return Err(PdfError::Damaged),
+            }
+        }
+        Ok(Fax {
+            group: if k < 0 { 4 } else { 3 },
+            columns: size(columns)?,
+            rows: size(rows)?,
+            black_is_1,
         })
     }
 

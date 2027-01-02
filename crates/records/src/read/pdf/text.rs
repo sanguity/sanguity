@@ -74,12 +74,16 @@ impl Pdf {
         self.doc.close(b);
     }
 
-    fn page(&self, page: usize) -> Result<Rc<Dict>, PdfError> {
+    pub(super) fn page(&self, page: usize) -> Result<Rc<Dict>, PdfError> {
         self.pages.get(page).cloned().ok_or(PdfError::Damaged)
     }
 
     /// Runs `work`, then gives back what it left held, however it ended: all but what is kept for the file
-    fn in_hand<T>(&mut self, b: &mut Budget, work: impl FnOnce(&mut Pdf, &mut Budget) -> T) -> T {
+    pub(super) fn in_hand<T>(
+        &mut self,
+        b: &mut Budget,
+        work: impl FnOnce(&mut Pdf, &mut Budget) -> T,
+    ) -> T {
         let kept = |pdf: &Pdf| u64::try_from(pdf.doc.held + pdf.kept_fonts).unwrap_or(u64::MAX);
         let others = b.held().saturating_sub(kept(self));
         let out = work(self, b);

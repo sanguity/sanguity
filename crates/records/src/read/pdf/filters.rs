@@ -20,6 +20,45 @@ pub(crate) struct Filter {
     pub bits: i64,
     /// Whether the parameters have a `/Name` or a `/Type`
     pub named: bool,
+    /// What a fax's bytes are, for `/CCITTFaxDecode`
+    pub fax: Option<Fax>,
+}
+
+/// A fax's group (3 or 4), size, and whether 1 is black
+#[derive(Clone, Copy)]
+pub(crate) struct Fax {
+    pub group: u32,
+    pub columns: u32,
+    pub rows: u32,
+    pub black_is_1: bool,
+}
+
+/// `data` as a TIFF of one strip, as pypdf makes of a fax
+fn tiff(data: &[u8], fax: Fax, out: &mut Sink) -> Result<(), PdfError> {
+    const HEADER: u32 = 108;
+    const SHORT: u16 = 3;
+    const LONG: u16 = 4;
+    let size = u32::try_from(data.len()).map_err(|_| PdfError::TooMuch)?;
+    // width, length, bits a sample, compression, which is white, the strip's place, its rows and its bytes
+    let tags: [(u16, u16, u32); 8] = [
+        (256, LONG, fax.columns),
+        (257, LONG, fax.rows),
+        (258, SHORT, 1),
+        (259, SHORT, fax.group),
+        (262, SHORT, u32::from(fax.black_is_1)),
+        (273, LONG, HEADER),
+        (278, LONG, fax.rows),
+        (279, LONG, size),
+    ];
+    out.push(b"II\x2a\0\x08\0\0\0\x08\0")?;
+    for (tag, kind, value) in tags {
+        out.push(&tag.to_le_bytes())?;
+        out.push(&kind.to_le_bytes())?;
+        out.push(&1u32.to_le_bytes())?;
+        out.push(&value.to_le_bytes())?;
+    }
+    out.push(&[0, 0])?;
+    out.push(data)
 }
 
 const MAX_COLUMNS: i64 = 250_000;
@@ -571,6 +610,7 @@ pub(crate) fn unpack(
         "/RunLengthDecode" => run_length(data, &mut out)?,
         "/DCTDecode" | "/JPXDecode" => out.push(data)?,
         "/Crypt" if !f.named => out.push(data)?,
+        "/CCITTFaxDecode" => tiff(data, f.fax.ok_or(PdfError::Damaged)?, &mut out)?,
         _ => return Err(PdfError::Damaged),
     }
     let out = out.finish();

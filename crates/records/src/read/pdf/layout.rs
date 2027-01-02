@@ -87,7 +87,7 @@ pub(crate) fn float(value: Option<&Obj>, b: &mut Budget) -> Result<Option<f64>, 
 }
 
 /// Python's `float()` of a string, which takes a `_` between two digits, and the cells that reading it takes
-fn written(bytes: &[u8]) -> (Option<f64>, usize) {
+pub(super) fn written(bytes: &[u8]) -> (Option<f64>, usize) {
     ungrouped(bytes).map_or((None, 0), |text| parse::float(&text))
 }
 
