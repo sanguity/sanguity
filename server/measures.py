@@ -166,12 +166,41 @@ class Ctx:
         return [(str(d), v) for d, v in m.get("pts") or [] if _day(d) and _num(v) is not None]
 
 
-def context(db, pid, data, cfg):
+def context(db, pid, data, cfg, left=None):
+    """left: a list each value of the watch's data that couldn't be read is added to (kinds.read), and ("watch",) where
+    the file itself can't be."""
     try:
-        watch = watch_store.load(db, pid)
+        watch = watch_store.load(db, pid, left)
     except (OSError, ValueError):
         watch = None
+        if left is not None:
+            left.append(("watch",))
     return Ctx(watch, data, cfg)
+
+
+# which of the watch's fields each section is made from
+_WATCH_READ = {"home_bp": ("bp_readings",), "glucose": ("metrics", "glucose_readings"), "temperature": ("temp_readings",),
+               "oxygen": ("metrics", "spo2_readings"), "respiratory": ("metrics",), "vo2max": ("metrics",), "ecg": ("ecg",),
+               "bmi": ("metrics", "heights"), "targets": ("metrics", "bp_readings", "glucose_readings"), "medlog": ("med_doses",)}
+
+
+def unread(db, pid, c, ids, left):
+    """["measures"] where something the sections ids are made from was left out because it couldn't be read, else [].
+    c and left: context()'s."""
+    read = {f for i in ids for f in _WATCH_READ.get(i, ())}
+    lost = bool(read) and (any(len(at) == 1 or at[1] in read for at in left if at[0] == "watch")
+                           or config.PHONE and watch_store.lacks(pid))
+    if "medlog" in ids:
+        shown = {m.get("key") for m in c.data.get("medications") or [] if isinstance(m, dict)}
+        # a dose of no medication that can be told, or of one shown, with no day or no status it can be listed by
+        lost = lost or any(isinstance(d, dict) and (not isinstance(d.get("med"), str) or not d["med"]
+                                                    or d["med"] in shown and (not _day(d.get("t")) or d.get("status") not in med_log.STATUSES))
+                           for d in c.data.get("doses") or [])
+        if config.PHONE and not lost:   # a schedule line a phone passes over (med_reminders.listing)
+            damaged = []
+            med_reminders.listing(db, pid, damaged=damaged)
+            lost = bool(damaged)
+    return ["measures"] if lost else []
 
 
 def _block(cols, rows, lead=(), note="", empty="", most=None, history=False, of="readings"):

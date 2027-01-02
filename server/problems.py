@@ -188,6 +188,20 @@ def none_known(data):
     return list(out.values())
 
 
+def unnamed(data):
+    """{"allergies", "conditions"}, as far as a record of each that should be listed has no name to be listed by."""
+    out = set()
+    for p in (data or {}).get("problems") or []:
+        if not isinstance(p, dict) or _WRONG.match(_text(p.get("status"))):
+            continue
+        if p.get("type") != "Allergy":
+            if not _text(p.get("name")):
+                out.add("conditions")
+        elif not _ENDED.match(_text(p.get("status"))) and not _says_none(p) and not _allergy_name(p):
+            out.add("allergies")
+    return out
+
+
 def reactions(p):
     """An allergy's reactions as a list: a text alone, as a file once saved may have it, is one; any other kind, none."""
     told = p.get("reactions")

@@ -1049,6 +1049,33 @@ def summary_rows(db, pid, data, since, now):
     return sorted(rows, key=lambda r: r["when"], reverse=True)
 
 
+def unread(db, pid):
+    """Whether summary_rows leaves something out because it can't be read: cycle.json, an import's file, or a record
+    in one with no day (or of no kind) it can be listed by."""
+    st = status(db, pid, "editor")
+    if not st["on"] or (st["deletion"] and not st["deletion"]["done"]):
+        return False
+    p, doc, recs = path(db, pid), read(db, pid), []
+    if doc is None and os.path.isfile(p):
+        return True
+    if doc and doc.get("on"):
+        recs = doc.get("records", [])
+        if not isinstance(recs, list):
+            return True
+    d = imported_dir(pid)
+    for i, in db.execute("SELECT id FROM imports WHERE profile_id=?", (pid,)).fetchall():
+        f = imported_path(pid, i)
+        if os.path.isdir(d) and os.path.isfile(f):
+            try:
+                v = json.loads(crypto.read_file(f))
+            except (OSError, ValueError, crypto.KeyError_) + _too_deep():
+                return True
+            if not isinstance(v, list):
+                return True
+            recs = recs + v
+    return any(not isinstance(r, dict) or r.get("kind") not in cycle.LABEL or not cycle._d(r.get("day")) for r in recs)
+
+
 SUMMARY_SECTION = ("cycle", "Cycle tracking (as recorded by the phone apps)")
 
 

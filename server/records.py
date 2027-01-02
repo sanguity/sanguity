@@ -1725,10 +1725,15 @@ def _assemble(db, pid, raw=False, left=None, lines=None, marks=True):
     for r in db.execute("SELECT series_id, body FROM results WHERE profile_id=? ORDER BY id", (pid,)):
         if (p := point_of(r["body"], left)) is not None:
             pts.setdefault(r["series_id"], []).append(p)
+    def series_of(body):
+        b = _series_body(_dec(body), left)
+        if b is None and not raw:   # (a series that isn't one, beside the values kinds.read left out: the visit summary says so)
+            left.append(("series",))
+        return b
     saved = [(r["id"], r["import_id"], b.get(labmap.SRC_FMT) or r["format"], b)
              for r in db.execute("""SELECT s.id, s.import_id, s.body, i.format FROM series s LEFT JOIN imports i ON i.id = s.import_id
                                     WHERE s.profile_id=? ORDER BY s.id""", (pid,))
-             if (b := _series_body(_dec(r["body"]), left)) is not None]
+             if (b := series_of(r["body"])) is not None]
     # (#1097) a series re-filed under another test, charted there; (#1695) one saved under a spelling lab-aliases.json
     # learned since ("ALT (SGPT)"), charted as its lab where that's charted under another name too (labmap.listed)
     refiled = {} if raw else labmap.refiled_as(db, pid)

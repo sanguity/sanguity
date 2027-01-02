@@ -237,7 +237,8 @@ function trendCell(r) {
    range since the chosen day in one sentence, its count in red only when there's one (none, no colour), and under it
    what's included, each with its count. Words from the records only: what's flagged against the reports' own ranges,
    in the words of the section's heading and the PDF's note (ranges.js flaggedWords: "or flagged on their report" where
-   one is a ◆, #819); none outside, in both its words, since the list holds the ◆ too. A section's label is said
+   one is a ◆, #819); none outside, in both its words, since the list holds the ◆ too. Where some of the records couldn't
+   be read (s.unread, server/summary.py), nothing here says there's none of anything. A section's label is said
    mid-sentence in lower case, an acronym's ("BMI and growth", "ECGs and ...") kept as it is */
 const nOf = (n, one, many = one + "s") => `${n ? n.toLocaleString("en-US") : "no"} ${n === 1 ? one : many}`;
 const andList = xs => xs.length < 2 ? (xs[0] || "") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
@@ -247,7 +248,7 @@ const midLabel = t => /^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slic
 const sumFlags = rows => rows.map(r => r.words ? "Flagged" : r.flag);
 /* (#1567) with no lab results since the "since" day, and a results section ticked, the summary says so first, as the
    PDF does (server/summary.py no_results): not "nothing is outside its range", which reads like a clean result */
-const sumNone = (s, since) => s.results && !s.results.since && s.sections.some(id => id === "out_of_range" || id === "trends")
+const sumNone = (s, since) => !s.unread && s.results && !s.results.since && s.sections.some(id => id === "out_of_range" || id === "trends")
   ? (s.results.all ? `No results since ${since}` : "No results in the records yet") : "";
 /* its current medications, one in two strengths counted once */
 const sumMeds = s => s.medications.filter(r => !r.more).length;
@@ -255,7 +256,7 @@ function sumFind(s, since, labels) {
   const oor = s.out_of_range, none = sumNone(s, since);
   let find;
   if (none) find = [none];
-  else if (!oor) find = [`A summary since ${since}`];
+  else if (!oor || (s.unread && !oor.length)) find = [`A summary since ${since}`];
   else if (!oor.length && s.no_range && s.no_range[0] === s.no_range[1])   // (as the PDF: server/summary.py none_out)
     find = [`${nOf(s.no_range[1], "result")}${s.not_judged ? " given in numbers" : ""} since ${since}, ${s.no_range[1] === 1 ? "with no" : "none with a"} reference range`
       + (s.not_judged ? `; ${wordsNotJudged(s.not_judged)}` : "")];
@@ -277,11 +278,11 @@ function sumFind(s, since, labels) {
       : id === "family" ? (s.family.length ? `family history of ${nOf(s.family.length, "relative")}` : "no family history") : id === "appointments" ? nOf(s.appointments.length, "upcoming appointment")
       : id === "prep" ? nOf(s.prep.questions.length + s.prep.notes.length + s.prep.mention.length, "question or note", "questions and notes") : s.measures?.[id] ? `${midLabel(labels[id] || id)} (${s.measures[id].total.toLocaleString("en-US")})`
       : (ex => ex ? `${midLabel(labels[id] || id)} (${ex.rows.length})` : null)(s.extra?.find(x => x.id === id));
-    if (n) has.push(n);
+    if (n && !(s.unread && /^no |\(0\)$/.test(n))) has.push(n);
   }
   return [el("p", {class: "sum-find"}, ...find, "."),
     ...(none && s.lead_ahead ? [el("p", {class: "sum-next", text: s.lead_ahead})] : []),   // (with none up to today, what's dated ahead)
-    el("p", {class: "sum-next", text: has.length ? `With ${andList(has)}.` : `Nothing else is ticked.`})];
+    has.length || !s.unread ? el("p", {class: "sum-next", text: has.length ? `With ${andList(has)}.` : `Nothing else is ticked.`}) : null].filter(Boolean);
 }
 /* a measures block's cell (#225): a day, or a local wall time, in this person's format; else its text */
 /* (#1373) a condition's since as recorded: a whole day in this person's format, "2018" or "2019-06" as written */
@@ -293,7 +294,7 @@ function renderPreview(s) {
   const labels = Object.fromEntries(OPTS.sections.map(x => [x.id, x.label]));
   // its length beside its heading, said only when it changes (not as it's first drawn)
   sayIn($("#prevMsg"), `${s.pages} page${s.pages === 1 ? "" : "s"}${s.fits ? "" : ", not everything fits"}`, false, {repeat: false, say: !box.hidden});
-  const parts = [...sumFind(s, since, labels), el("div", {class: "sum-head"},
+  const parts = [...(s.unread ? [el("p", {class: "fitwarn", text: s.unread.top})] : []), ...sumFind(s, since, labels), el("div", {class: "sum-head"},
     el("p", {}, el("b", {text: s.profile}), ` · prepared ${fmtDay(s.prepared)}`),
     el("p", {text: s.for ? [`For: ${s.for.title} on ${fmtDay(s.for.date)}`, s.for.who, s.for.where].filter(Boolean).join(" · ") : "For: no particular appointment"}),   // its place too, as the PDF's (#540)
     el("p", {text: `Since: ${since}${s.since.label ? ` (${s.since.label})` : ""}`}),
@@ -301,7 +302,8 @@ function renderPreview(s) {
       Object.entries(s.left_out).map(([k, n]) => `${labels[k] || k}${n ? ` (${n})` : ""}`).join(", ") + ". Untick a section, or remove some questions or notes."}))];
   const chars = pdfCharsSaid(s);   // what the PDF will print as "?", before it's downloaded
   if (chars) parts.push(el("p", {class: "hint", id: "sumPdfChars", text: chars + " This preview has them as they are."}));
-  const none = t => el("p", {class: "muted", text: t});
+  // what a section with nothing in it says: its own words for none, unless some of the records couldn't be read
+  const none = t => el("p", {class: "muted", text: s.unread ? s.unread.none : t});
   // under a table and the charts, what their flags are judged against, as the PDF says it (the server's notes, #752)
   const said = k => s.notes?.[k] ? el("p", {class: "hint sum-said", text: s.notes[k]}) : null;
   for (const id of s.sections) {
@@ -325,7 +327,7 @@ function renderPreview(s) {
       parts.push(el("h3", {text: `${capFirst(flaggedWords(sumFlags(s.out_of_range), "short"))} since ${since} (${s.out_of_range.length})`}));   // (#819)
       parts.push(s.out_of_range.length ? table(["Test", "Result", "Flag", "Range", "Date", "Source"], s.out_of_range.map(r => el("tr", {},
         cell(r.label + (r.of > 1 ? ` (${r.out} of ${r.of})` : "")), cell(`${r.value} ${r.unit}`.trim(), null, sumReported(r)), cell(r.flag, "flag"),
-        rangeCell(sumRange(r)), cell(fmtDay(r.date)), cell(r.source)))) : none(s.none_out), said("out_of_range"));   // (server/summary.py none_out)
+        rangeCell(sumRange(r)), cell(fmtDay(r.date)), cell(r.source)))) : el("p", {class: "muted", text: s.none_out}), said("out_of_range"));   // (server/summary.py none_out)
     } else if (id === "trends") {
       parts.push(el("h3", {text: `Trends since ${since} (${s.trends.length})`}));
       parts.push(s.trends.length ? table(["Test", "Then", "Now", "Change", "How many since", "", "Now's range"], s.trends.map(r => el("tr", {},
@@ -344,7 +346,7 @@ function renderPreview(s) {
     } else if (id === "family") {   // (#1134) each relative, as the records and your own entries say
       parts.push(el("h3", {text: `Family history (${s.family.length})`}));
       parts.push(s.family.length ? table(["Relative", "Conditions", "Living or deceased", "Source"], s.family.map(r => el("tr", {},
-        cell(r.relative, "wrap"), cell(r.conditions || "none recorded", "wrap"), cell(r.status), cell(r.source)))) : none("No family history in the records."));
+        cell(r.relative, "wrap"), cell(r.conditions || (s.unread ? s.unread.none : "none recorded"), "wrap"), cell(r.status), cell(r.source)))) : none("No family history in the records."));
     } else if (id === "appointments") {
       parts.push(el("h3", {text: `Upcoming appointments (${s.appointments.length})`}));
       // this visit's date in ink, as the others: red is for out of range only (#299)
@@ -369,6 +371,7 @@ function renderPreview(s) {
     } else {
       const ex = s.extra.find(x => x.id === id); if (!ex) continue;
       parts.push(el("h3", {text: `${labels[id] || id} (${ex.rows.length})`}));
+      if (s.unread && !ex.rows.length) parts.push(none(""));
       parts.push(el("ul", {}, ...ex.rows.map(r => el("li", {text: [fmtDay(r.when), r.title, r.text].filter(Boolean).join(" · ")}))));
     }
   }
