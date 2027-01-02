@@ -13,14 +13,17 @@ use kit::*;
 use pycompat::json::{self, Int, Object, Value};
 use rusqlite::types::{Value as Cell, ValueRef};
 use rusqlite::{Connection, TransactionBehavior, params_from_iter};
+use store::activity::{self, Action, Actor, Clearing, Entry, System};
 use store::error::StoreError;
 use store::open::Store;
 use store::rows::notices::{Kind, optins, sent, topics};
 use store::rows::people::{Secret, profiles};
-use store::rows::runs::{self, Ask, BackupKind, End, Note, OffsiteKind, Origin, Run, State};
+use store::rows::runs::{
+    self, Ask, BackupKind, End, Note, OffsiteKind, Origin, Run, State, contacts,
+};
 use store::rows::sharing::{Unsound, feeds, links};
 use store::rows::{ProfileId, UserId};
-use store::sealed::{Body, Kept, Sealed, Unread};
+use store::sealed::{Body, Kept, KeptAscii, Sealed, Unread};
 use store::tx::{Read, Write};
 
 const A: ProfileId = ProfileId(1);
@@ -2230,5 +2233,343 @@ fn the_recorded_runs_are_read() -> Done {
     })?;
     assert!(backups > 0 && many(backups) == int(count(&db, "SELECT COUNT(*) FROM backup_runs")?));
     assert!(sent > 0 && many(sent) == int(count(&db, "SELECT COUNT(*) FROM offsite_runs")?));
+    Ok(())
+}
+
+// ---------------------------------------------------------------- contacts, and the lines about them
+
+/// An account of the tables by its name, else a name of the server's own
+fn actor(name: &str) -> Made<Actor<'_>> {
+    Ok(match name {
+        "u" => Actor::Account { user: U, name },
+        "v" => Actor::Account { user: V, name },
+        name => Actor::System(System::named(name).ok_or("nobody's name")?),
+    })
+}
+
+fn line<'a>(
+    at: i64,
+    action: &'a Action,
+    actor: Actor<'a>,
+    detail: &'a KeptAscii,
+    ip: Option<&'a str>,
+) -> Entry<'a> {
+    Entry {
+        at,
+        profile: None,
+        action,
+        actor,
+        detail: Some(detail),
+        ip,
+        session: None,
+        item: None,
+        keep_days: Some(365),
+        demo: false,
+    }
+}
+
+fn outside(store: &Store, name: &str, args: &mut Args) -> Gave {
+    Ok(match name {
+        "contact.note" => {
+            let (now, profile) = (args.int()?, args.maybe_int()?.map(ProfileId));
+            let (host, purpose, name) = (args.text()?, args.text()?, args.text()?);
+            let (actor, ip) = (actor(&name)?, args.maybe_text()?);
+            let detail = KeptAscii(object([("host", text(&host)), ("purpose", text(&purpose))]));
+            write(store, |w| {
+                let entry = line(now, &Action::Outside, actor, &detail, ip.as_deref());
+                activity::log(w, &Entry { profile, ..entry })?;
+                let noted = contacts::note(w, profile, &purpose, &host, now)?;
+                assert!(noted.unread.is_empty());
+                Ok(Value::Null)
+            })
+        }
+        "contact.list" => {
+            let (admin, profiles) = (args.flag()?, array(args.next()?)?);
+            let mut profiles = Args(profiles.into_iter());
+            let mut whose = Vec::new();
+            while let Ok(profile) = profiles.profile() {
+                whose.push(profile);
+            }
+            read(store, |r| {
+                let found = if admin {
+                    contacts::all(r)?
+                } else {
+                    contacts::of_profiles(r, &whose)?
+                };
+                listed(found, |of| {
+                    Ok(Value::Array(vec![
+                        or_null(of.profile, |profile| int(profile.0)),
+                        text(&of.purpose),
+                        text(&open(r, &of.host)?),
+                        int(of.first),
+                        int(of.last),
+                        int(of.count),
+                    ]))
+                })
+            })
+        }
+        "contact.count" => read(store, |r| contacts::count(r).map(int)),
+        "contact.clear" => {
+            let (at, name, ip) = (args.int()?, args.text()?, args.maybe_text()?);
+            let (actor, ip) = (actor(&name)?, ip.as_deref());
+            let clearing = Clearing {
+                at,
+                actor,
+                ip,
+                keep_days: Some(365),
+                demo: false,
+            };
+            write(store, |w| {
+                let cleared = activity::clear_outside(w, &clearing)?;
+                let there = contacts::count(w)?;
+                assert_eq!(many(contacts::clear(w)?), int(there));
+                let of = |(profile, lines): (ProfileId, i64)| {
+                    Value::Array(vec![int(profile.0), int(lines)])
+                };
+                let profiles = cleared.profiles.into_iter().map(of).collect();
+                Ok(Value::Array(vec![
+                    int(cleared.contacts),
+                    Value::Array(profiles),
+                ]))
+            })
+        }
+        "log" => {
+            let (at, action, user, ip) =
+                (args.int()?, args.text()?, args.user()?, args.maybe_text()?);
+            let (action, detail) = (
+                Action::named(&action),
+                KeptAscii(object([("wrong", int(100))])),
+            );
+            write(store, |w| {
+                let actor = Actor::Account { user, name: "then" };
+                activity::log(w, &line(at, &action, actor, &detail, ip.as_deref()))?;
+                Ok(Value::Null)
+            })
+        }
+        "stopped" => read(store, |r| {
+            listed(activity::codes_stopped(r, 100)?, |of| {
+                Ok(object([
+                    ("username", text(&of.username)),
+                    ("since", or_null(of.since, int)),
+                ]))
+            })
+        }),
+        _ => return Err(format!("no such step: {name}").into()),
+    })
+}
+
+#[test]
+fn contacts_and_their_lines_are_pythons() -> Done {
+    play(
+        "rows_outside",
+        include_str!("data/rows_outside.tsv"),
+        559,
+        outside,
+    )
+}
+
+/// A store with five contacts: three for profile 1, one for profile 2 and one of the install's
+fn contacted(test: &str) -> Made<(Store, Connection)> {
+    let (_, store, db) = new_store(test)?;
+    write(&store, |w| {
+        for (profile, host, at) in [
+            (Some(A), "a", 5),
+            (Some(A), "b", 9),
+            (Some(A), "c", 7),
+            (Some(B), "a", 8),
+            (None, "a", 9),
+        ] {
+            let noted = contacts::note(w, profile, "for this", host, at)?;
+            assert!(noted.unread.is_empty());
+            let host = KeptAscii(object([("host", text(host))]));
+            let entry = line(
+                at,
+                &Action::Outside,
+                Actor::System(System::ScheduledSync),
+                &host,
+                None,
+            );
+            activity::log(w, &Entry { profile, ..entry })?;
+        }
+        Ok(())
+    })?;
+    Ok((store, db))
+}
+
+#[test]
+fn a_contact_that_cannot_be_read_is_said() -> Done {
+    let (store, db) = contacted("unread_contacts")?;
+    let ours = |r: &Read<'_>| Ok(outline(contacts::of_profiles(r, &[A, B])?, |of| of.id));
+    let everyones = |r: &Read<'_>| Ok(outline(contacts::all(r)?, |of| of.id));
+    let sound = [(2, None), (4, None), (3, None), (1, None)];
+    assert_eq!(read(&store, ours)?, sound);
+    assert_eq!(
+        read(&store, everyones)?,
+        [(2, None), (5, None), (4, None), (3, None), (1, None)]
+    );
+    assert!(read(&store, |r| contacts::of_profiles(r, &[]))?.is_empty());
+    for name in ["purpose", "first", "count", "last"] {
+        let was = stored(&db, "outside_contacts", name, 4)?;
+        set(&db, "outside_contacts", name, 4, Cell::Blob(vec![1]))?;
+        let mut bad = vec![(2, None), (4, Some(name)), (3, None), (1, None)];
+        if name == "last" {
+            // when is not known: before the others
+            bad.swap(0, 1);
+        }
+        assert_eq!(read(&store, ours)?, bad);
+        assert_eq!(read(&store, everyones)?.len(), 5);
+        set(&db, "outside_contacts", name, 4, was)?;
+    }
+    // a host that can't be opened: it is listed, and the next contact is noted beside it and says so
+    for (value, why) in spoilt() {
+        set(&db, "outside_contacts", "host", 1, value)?;
+        let listed = read(&store, |r| {
+            let found = all(contacts::of_profiles(r, &[A])?)?;
+            let bad = found.iter().find(|of| of.id == 1).ok_or(StoreError::Full)?;
+            assert!(r.open(&bad.host).is_err_and(|error| why(&error)));
+            Ok(format!("{found:?}"))
+        })?;
+        assert_eq!(listed, "[Contact, Contact, Contact]");
+        let noted = write(&store, |w| contacts::note(w, Some(A), "for this", "c", 20))?;
+        let error = StoreError::Body {
+            table: "outside_contacts",
+            column: "host",
+        };
+        assert_eq!(
+            noted,
+            contacts::Noted {
+                id: 3,
+                unread: vec![Unsound { id: 1, error }]
+            }
+        );
+    }
+    let noted = write(&store, |w| contacts::note(w, Some(A), "for this", "a", 21))?;
+    assert_eq!((noted.id, noted.unread.len()), (6, 1));
+    assert_eq!(
+        stored(&db, "outside_contacts", "count", 3)?,
+        Cell::Integer(1 + i64::try_from(spoilt().len())?)
+    );
+    // another purpose's is another contact
+    assert_eq!(
+        write(&store, |w| contacts::note(w, Some(A), "for that", "b", 22))?.id,
+        7
+    );
+    Ok(())
+}
+
+/// The lines go all together, or none does
+#[test]
+fn clearing_says_how_many_lines_went() -> Done {
+    let (store, db) = contacted("cleared")?;
+    let clearing = |demo| Clearing {
+        at: 100,
+        actor: Actor::Account { user: V, name: "v" },
+        ip: Some("192.0.2.1"),
+        keep_days: None,
+        demo,
+    };
+    let lines = "SELECT COUNT(*) FROM activity WHERE action = 'outside'";
+    // a write that isn't saved clears nothing
+    let refused = write(&store, |w| {
+        activity::clear_outside(w, &clearing(false))?;
+        Err::<(), _>(StoreError::Full)
+    });
+    assert!(refused.is_err() && count(&db, lines)? == 5);
+    let cleared = write(&store, |w| activity::clear_outside(w, &clearing(false)))?;
+    assert_eq!(
+        (cleared.contacts, cleared.profiles),
+        (5, vec![(A, 3), (B, 1)])
+    );
+    assert_eq!(count(&db, lines)?, 0);
+    read(&store, |r| {
+        let first = |found: Vec<activity::Listed>| {
+            let line = found.into_iter().next().ok_or(StoreError::Full)?.line?;
+            assert!(
+                line.action == Action::OutsideCleared && line.actor_id == Some(V) && line.at == 100
+            );
+            Ok::<_, StoreError>((said(&Value::Object(line.detail)), line.ip))
+        };
+        let ip = Some("192.0.2.1".to_owned());
+        assert_eq!(
+            first(activity::for_accounts(r, None, 9)?)?,
+            ("{\"contacts\":5}".to_owned(), ip.clone())
+        );
+        for (profile, went) in [(A, 3), (B, 1)] {
+            let found =
+                activity::for_profile(r, profile, U, &activity::Filter::default(), None, 9)?;
+            assert_eq!(found.len(), 1);
+            // the address is the admin's: not for the profile's owners
+            assert_eq!(first(found)?, (format!("{{\"contacts\":{went}}}"), None));
+        }
+        Ok(())
+    })?;
+    // with none there it still says so, and a demo says nothing
+    let again = write(&store, |w| activity::clear_outside(w, &clearing(false)))?;
+    assert_eq!(again, activity::Cleared::default());
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM activity")?, 4);
+    write(&store, |w| activity::clear_outside(w, &clearing(true)))?;
+    assert_eq!(count(&db, "SELECT COUNT(*) FROM activity")?, 4);
+    Ok(())
+}
+
+#[test]
+fn codes_that_stopped_are_told_by_their_newest_line() -> Done {
+    let (_, store, db) = new_store("codes_stopped")?;
+    db.execute_batch(
+        "UPDATE users SET totp_secret = 'enc:1:x', totp_fails = 100;
+         INSERT INTO users(id, username, pw_hash, created, totp_secret, totp_fails) VALUES
+             (3, 'below', 'x', 0, 'enc:1:x', 99), (4, 'none', 'x', 0, NULL, 100), (5, 'B', 'x', 0, 'enc:1:x', 100);
+         INSERT INTO activity(at, profile_id, actor_id, actor, action) VALUES
+             (30, NULL, 1, 'u', '2fa.stopped'), (20, NULL, 1, 'u', '2fa.stopped'), (90, NULL, 1, 'u', '2fa.off'),
+             (95, 1, 1, 'u', '2fa.stopped'), (40, NULL, NULL, 'u', '2fa.stopped'), (50, NULL, 5, 'B', '2fa.stopped')",
+    )?;
+    let stopped = |r: &Read<'_>| {
+        let found = activity::codes_stopped(r, 100)?;
+        assert!(format!("{found:?}").matches("Stopped").count() <= 3);
+        Ok(found
+            .into_iter()
+            .map(|of| match of {
+                Ok(of) => (of.user.0, Ok(of.since)),
+                Err(Unsound { id, error }) => (id, Err(column(Err::<(), _>(error)))),
+            })
+            .collect::<Vec<_>>())
+    };
+    assert_eq!(
+        read(&store, stopped)?,
+        [(5, Ok(Some(50))), (1, Ok(Some(30))), (2, Ok(None))]
+    );
+    db.execute("UPDATE activity SET at = 'then' WHERE at = 30", [])?;
+    assert_eq!(
+        read(&store, stopped)?,
+        [(5, Ok(Some(50))), (1, Err(Some("at"))), (2, Ok(None))]
+    );
+    set(&db, "users", "totp_fails", 2, Cell::Text("many".to_owned()))?;
+    set(&db, "users", "username", 5, Cell::Blob(vec![1]))?;
+    let found = read(&store, stopped)?;
+    assert!(
+        found.contains(&(2, Err(Some("totp_fails"))))
+            && found.contains(&(5, Err(Some("username"))))
+    );
+    Ok(())
+}
+
+/// Every contact that 0.4.2 left in the recorded database is read, and a host is sealed as the text it sealed
+#[test]
+fn the_recorded_contacts_are_read() -> Done {
+    let (store, db) = recorded_store("server_contacts")?;
+    let hosts = read(&store, |r| {
+        let found = all(contacts::all(r)?)?;
+        let hosts = found.iter().map(|of| open(r, &of.host));
+        hosts.collect::<Result<Vec<_>, _>>()
+    })?;
+    assert!(!hosts.is_empty());
+    assert_eq!(
+        many(hosts.len()),
+        int(count(&db, "SELECT COUNT(*) FROM outside_contacts")?)
+    );
+    for host in hosts {
+        let noted = write(&store, |w| contacts::note(w, None, "another", &host, 1))?;
+        assert_eq!(opened(&db, "outside_contacts", "host", noted.id)?, host);
+    }
     Ok(())
 }
