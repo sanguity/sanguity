@@ -1,5 +1,7 @@
 //! One profile's rows as the store holds them, and its files
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::fmt;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read as Bytes};
@@ -27,6 +29,9 @@ use super::rows::{COLUMNS, Columns, Rows, RowsError};
 /// The most one load builds, counted as each row and column it holds at its size in memory, and the text of each, JSON
 /// as it is read
 pub const MOST_BUILT: usize = 1 << 30;
+
+/// What says how long a sealed file is
+const HEAD: u64 = 19;
 
 /// The tables only a phone's database has, which its rows layer alone holds
 const PHONES: [&str; 2] = ["meta", "sqlite_sequence"];
@@ -497,6 +502,33 @@ pub struct Files<'a> {
     profile: i64,
     outside: Vec<PathBuf>,
     summary: Option<PathBuf>,
+    real: Real,
+}
+
+/// The real path of each folder asked for, worked out once: a list of a thousand documents asks for the same few
+#[derive(Default)]
+struct Real(RefCell<HashMap<PathBuf, PathBuf>>);
+
+impl Real {
+    /// One that isn't there is asked for again: it may be made meanwhile
+    fn folder(&self, folder: &Path) -> io::Result<PathBuf> {
+        if let Some(real) = self.0.borrow().get(folder) {
+            return Ok(real.clone());
+        }
+        let real = fs::canonicalize(folder)?;
+        self.0.borrow_mut().insert(folder.to_owned(), real.clone());
+        Ok(real)
+    }
+
+    /// A file's own, by its folder's; whatever it leads to where it is a link itself
+    fn file(&self, path: &Path) -> io::Result<PathBuf> {
+        match (path.parent(), path.file_name()) {
+            (Some(folder), Some(name)) if !fs::symlink_metadata(path)?.is_symlink() => {
+                Ok(self.folder(folder)?.join(name))
+            }
+            _ => fs::canonicalize(path),
+        }
+    }
 }
 
 impl fmt::Debug for Files<'_> {
@@ -515,6 +547,7 @@ impl<'a> Files<'a> {
             profile,
             outside,
             summary: None,
+            real: Real::default(),
         }
     }
 
@@ -621,9 +654,9 @@ impl Files<'_> {
     /// the folders outside and in no profile's, or the receiver's for it. With whether it is in its own, where
     /// everything is sealed
     fn found(&self, file: &FileRef) -> Result<(PathBuf, bool), FileError> {
-        let real = fs::canonicalize(self.path(file)?).map_err(failed)?;
+        let real = self.real.file(&self.path(file)?).map_err(failed)?;
         let within =
-            |folder: &Path| fs::canonicalize(folder).is_ok_and(|folder| real.starts_with(folder));
+            |folder: &Path| (self.real.folder(folder)).is_ok_and(|folder| real.starts_with(folder));
         let own = within(&self.own());
         let profiles = within(&self.folder.data().join("profiles"));
         let allowed = own
@@ -717,5 +750,15 @@ impl Attached for Files<'_> {
 
     fn same(&self, a: &FileRef, b: &FileRef) -> bool {
         matches!((self.path(a), self.path(b)), (Ok(a), Ok(b)) if a == b)
+    }
+
+    /// By its length and its first bytes
+    fn size(&self, file: &FileRef) -> Option<u64> {
+        let (path, _) = self.found(file).ok()?;
+        let file = File::open(path).ok()?;
+        let length = file.metadata().ok()?.len();
+        let mut head = Vec::new();
+        file.take(HEAD).read_to_end(&mut head).ok()?;
+        stream::plain_size(length, &head).ok()
     }
 }

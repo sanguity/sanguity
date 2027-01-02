@@ -1228,6 +1228,22 @@ pub fn new_people_default(
     Ok(done)
 }
 
+// ------------------------------------------------------------ for the documents
+
+/// The person's value of a setting, its default where none is saved or what is saved can't be read
+pub(crate) fn of_person(
+    d: &Desk,
+    r: &Read<'_>,
+    person: Option<UserId>,
+    key: &str,
+) -> Result<Option<Value>, ActionError> {
+    Ok(in_force(
+        known(key)?,
+        &layers(d, r, None, person)?,
+        &d.given(),
+    ))
+}
+
 // ------------------------------------------------------------ for a person's details
 
 /// The values of `keys` saved for the profile, each one's default where none is; `Unreadable` where one can't be told
