@@ -149,6 +149,9 @@ pub struct Area<'a> {
     pub sessions: &'a [(&'a str, &'a str)],
     /// A step's name and a key of it, beyond the usual ones, that its action sees to
     pub reads: &'a [(&'a str, &'a str)],
+    /// Steps, as `case step number`, put in as recorded though their name has an action: what it does there differs by
+    /// design, and why
+    pub carried: &'a [(&'a str, &'a str)],
     /// Steps where a role changed meanwhile says nothing of the check under the write lock, and why
     pub unproven: &'a [(&'a str, &'a str)],
     /// Steps whose 200 answer is a page of the server's, which no action makes: their status, rows, files and
@@ -169,6 +172,7 @@ impl Area<'_> {
             cut: &[],
             own_brief: &[],
             sessions: &[],
+            carried: &[],
             reads: &[],
             unproven: &[],
             pages: &[],
@@ -934,6 +938,19 @@ fn begin(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Mad
     // what 0.4.2's holds there isn't recorded, and a step says each row it puts in
     held::clear(&desk, "meta")?;
     held::insert(&desk, &tables)?;
+    // 0.4.2 had cleared old activity lines that day before the case began, so its first line clears none. The mark of
+    // it is among those not recorded: a step that names it settles it
+    let cleared = Value::Object(
+        [
+            ("k", Value::Str("activity_pruned".to_owned())),
+            ("sealed", Value::Bool(false)),
+            ("v", Value::Str(desk::AT.to_string())),
+        ]
+        .into_iter()
+        .collect(),
+    );
+    let mark = Value::Str("activity_pruned".to_owned());
+    held::set(&desk, "meta", "k", &mark, Some(&cleared))?;
     held::carry_files(&desk, array(rows.get("files"), "files")?)?;
     let held = held::held(&desk)?;
     let mut names = Names {
@@ -1282,6 +1299,7 @@ impl Case {
             return Ok(Some(outcome.map(|at| format!("{at} ({name})"))));
         }
         let routed = listed(area.routes, "routes", at, used);
+        let as_recorded = listed(area.carried, "carried", at, used);
         // a route's own check refuses: one that changed something would be hidden by putting it in
         let nothing = pairs(Vec::new());
         let changed = step.get("rows").is_some_and(|rows| *rows != nothing)
@@ -1294,7 +1312,7 @@ impl Case {
         let does = area
             .does
             .iter()
-            .filter(|_| !routed)
+            .filter(|_| !(routed || as_recorded))
             .find_map(|(pattern, does)| matched(pattern, &name).map(|parts| (*does, parts)));
         let Some((does, parts)) = does else {
             // the step's rows hold the change of the role too
@@ -1307,6 +1325,9 @@ impl Case {
                 .iter()
                 .map(|file| held::plain(file.clone()))
                 .collect();
+            // a file or a row named as the recording drew it is the one this run drew
+            let rows = self.names.put_ours(&rows);
+            let files: Vec<Value> = files.iter().map(|file| self.names.put_ours(file)).collect();
             if !held::carry(&self.desk, &rows, &files)? {
                 return Ok(None);
             }
@@ -1446,15 +1467,9 @@ fn run(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Made<
         let mut case = begin(area, &of, edition, scratch).map_err(|e| format!("{id}: {e}"))?;
         for (number, step) in steps.iter().enumerate() {
             let next = steps.get(number + 1).map(object).transpose()?;
+            let at = format!("{id} step {number}");
             let done = case
-                .step(
-                    area,
-                    object(step)?,
-                    next,
-                    &format!("{id} step {number}"),
-                    &mut ran,
-                    &mut used,
-                )
+                .step(area, object(step)?, next, &at, &mut ran, &mut used)
                 .map_err(|e| format!("{id} step {number}: {e}"));
             match done {
                 Ok(Some(None)) => {}
@@ -1488,6 +1503,7 @@ fn run(area: &Area<'_>, folder: &Path, edition: Edition, scratch: &str) -> Made<
         let lists = [
             ("own_brief", area.own_brief),
             ("sessions", area.sessions),
+            ("carried", area.carried),
             ("reads", area.reads),
             ("unproven", area.unproven),
             ("pages", area.pages),

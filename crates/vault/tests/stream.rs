@@ -19,7 +19,7 @@ use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
 use vault::seal;
 use vault::stream::{
-    CHUNK, Opener, ResealError, WHOLE_MOST, open_file, peek_in, plain_size, read_file,
+    CHUNK, Opener, ResealError, WHOLE_MOST, open_chunks, open_file, peek_in, plain_size, read_file,
     read_original, reseal_file, reseal_file_in, write_file, write_stream,
 };
 
@@ -1369,4 +1369,155 @@ fn a_name_in_a_folder_held_open_is_read_and_sealed_again_there() {
     assert!(!seal::needs_resealing(&ring, &now));
     assert_eq!(fs::read_dir(&at).unwrap().count(), 0);
     assert_eq!(fs::read_dir(&moved).unwrap().count(), 2);
+}
+
+/// Made-up plaintext that differs from chunk to chunk
+fn made_up(length: usize) -> Vec<u8> {
+    (0..=250).cycle().take(length).collect()
+}
+
+#[test]
+fn each_chunk_of_a_file_is_opened_at_its_place() {
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    for length in [0, 1, CHUNK - 1, CHUNK, CHUNK + 1, 2 * CHUNK, 3 * CHUNK + 5] {
+        let plain = made_up(length);
+        fs::write(&path, sealed_in_pieces(older(), &plain, &[]).unwrap()).unwrap();
+        let mut chunks = open_chunks(&path, &ring, MOST).unwrap();
+        assert_eq!(chunks.plain_len(), length as u64);
+        assert_eq!(chunks.chunk_len(), CHUNK as u64);
+        let mut pieces: Vec<&[u8]> = plain.chunks(CHUNK).collect();
+        if pieces.is_empty() {
+            pieces.push(&[]);
+        }
+        // from the last to the first, and the first again
+        for n in (0..pieces.len()).rev().chain([0]) {
+            assert!(
+                chunks.chunk(n as u64).unwrap().as_slice() == pieces[n],
+                "{length}: {n}"
+            );
+        }
+        let past = chunks.chunk(pieces.len() as u64);
+        assert_eq!(past.err(), Some(VaultError::Damaged));
+    }
+}
+
+#[test]
+fn a_file_cut_short_is_refused_as_it_is_opened_and_a_damaged_chunk_as_it_is_read() {
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    let plain = made_up(2 * CHUNK + 5);
+    let stream = sealed_in_pieces(current(), &plain, &[]).unwrap();
+    let ends = |bytes: &[u8]| {
+        fs::write(&path, bytes).unwrap();
+        open_chunks(&path, &ring, MOST).err()
+    };
+    // by a byte, by the last chunk and its tag, to its head and into it
+    for length in [stream.len() - 1, stream.len() - 21, 19, 25] {
+        assert_eq!(
+            ends(&stream[..length]),
+            Some(VaultError::Damaged),
+            "{length}"
+        );
+    }
+    let mut longer = stream.clone();
+    longer.push(0);
+    assert_eq!(ends(&longer), Some(VaultError::Damaged));
+
+    let mut damaged = stream.clone();
+    damaged[19 + CHUNK + 16 + 3] ^= 1;
+    fs::write(&path, &damaged).unwrap();
+    let mut chunks = open_chunks(&path, &ring, MOST).unwrap();
+    assert_eq!(chunks.chunk(1).err(), Some(VaultError::Damaged));
+    assert!(chunks.chunk(0).unwrap().as_slice() == &plain[..CHUNK]);
+
+    // cut while it is open
+    fs::write(&path, &stream).unwrap();
+    let mut chunks = open_chunks(&path, &ring, MOST).unwrap();
+    let cut = fs::OpenOptions::new().write(true).open(&path).unwrap();
+    cut.set_len(19 + 5).unwrap();
+    assert_eq!(chunks.chunk(1).err(), Some(VaultError::Damaged));
+}
+
+#[test]
+fn chunks_are_read_of_a_sealed_ordinary_file_within_what_the_caller_says() {
+    let ring = ring().unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    let plain = made_up(CHUNK + 1);
+    let most = plain.len() as u64;
+    let whole = seal::seal(&older(), &plain).unwrap();
+    for sealed in [sealed_in_pieces(current(), &plain, &[]).unwrap(), whole] {
+        fs::write(&path, &sealed).unwrap();
+        assert_eq!(
+            open_chunks(&path, &ring, most - 1).err(),
+            Some(VaultError::TooLarge)
+        );
+        let mut chunks = open_chunks(&path, &ring, most).unwrap();
+        assert_eq!(chunks.plain_len(), most);
+        let count = most.div_ceil(chunks.chunk_len());
+        let got: Vec<u8> = (0..count)
+            .flat_map(|n| chunks.chunk(n).unwrap().to_vec())
+            .collect();
+        assert!(got == plain);
+    }
+    let link = folder.0.join("link");
+    std::os::unix::fs::symlink(&path, &link).unwrap();
+    assert_eq!(
+        open_chunks(&link, &ring, most).err(),
+        Some(VaultError::NotAFile)
+    );
+    fs::write(&path, b"made up, not sealed").unwrap();
+    assert_eq!(
+        open_chunks(&path, &ring, most).err(),
+        Some(VaultError::NotSealed)
+    );
+}
+
+#[test]
+fn chunks_are_read_with_either_key_of_a_shared_id() {
+    let numbered = |n: u32| {
+        let mut bytes = [0; 32];
+        bytes[28..].copy_from_slice(&n.to_be_bytes());
+        DataKey::from_bytes(bytes)
+    };
+    let ring = Keyring::handed_over(vec![numbered(50_323), numbered(54_260)]).unwrap();
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    let plain = made_up(CHUNK + 3);
+    for n in [50_323, 54_260] {
+        fs::write(&path, sealed_in_pieces(numbered(n), &plain, &[]).unwrap()).unwrap();
+        let mut chunks = open_chunks(&path, &ring, MOST).unwrap();
+        assert!(chunks.chunk(0).unwrap().as_slice() == &plain[..CHUNK]);
+        assert!(chunks.chunk(1).unwrap().as_slice() == &plain[CHUNK..]);
+    }
+}
+
+/// The last chunk is empty only where it is the only one
+#[test]
+fn an_empty_chunk_after_a_full_one_is_refused_as_the_file_is_opened() {
+    let (prefix, size) = ([1u8; 7], 8u32);
+    let id = Sha256::digest(current_bytes());
+    let head = [b"SGS1".as_slice(), &id[..4], &prefix, &size.to_be_bytes()].concat();
+    let cipher = Aes256Gcm::new(&current_bytes().into());
+    let mut sealed = head.clone();
+    for (n, piece) in [b"made up!".as_slice(), b""].iter().enumerate() {
+        let number = u32::try_from(n).unwrap().to_be_bytes();
+        let nonce: [u8; 12] = [prefix.as_slice(), &number, &[u8::from(n == 1)]]
+            .concat()
+            .try_into()
+            .unwrap();
+        let with_head = Payload {
+            msg: piece,
+            aad: &head,
+        };
+        sealed.extend(cipher.encrypt(&Nonce::from(nonce), with_head).unwrap());
+    }
+    let folder = Folder::new().unwrap();
+    let path = folder.0.join("made-up");
+    fs::write(&path, sealed).unwrap();
+    let opened = open_chunks(&path, &ring().unwrap(), MOST);
+    assert_eq!(opened.err(), Some(VaultError::Damaged));
 }

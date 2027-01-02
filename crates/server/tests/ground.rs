@@ -1,14 +1,15 @@
 //! The server's parts put together as the start puts them, and what a route does with them
 
 use std::fs;
-use std::io;
 use std::net::{IpAddr, Ipv4Addr};
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use actions::desk::UploadLimits;
 use actions::done::{JobId, UploadId};
-use actions::{ActionError, By, Denied, Desk, Helper, Parts};
+use actions::{ActionError, By, Denied, Desk, Given, Helper, Parts};
 use net::{Policy, Purpose};
 use pycompat::date::{Date, DateTime};
 use pycompat::json::Value;
@@ -17,7 +18,7 @@ use records::Edition;
 use records::import::Scan;
 use records::labs::names::LabNames;
 use records::snapshot::shelf::{Explanations, Presets, Shelf, TestPages};
-use records::wall::{Answer, Job, Look, Looked, Message, Piece, Rewritten, Unpack, WallError};
+use records::wall::{Answer, Job, Look, Looked, Message, Rewritten, Sent, Unpack, WallError};
 use server::app::{Admitted, App, Freeze, Frozen, Hears};
 use server::fail::Fail;
 use server::http::conn::BodyReader;
@@ -42,30 +43,33 @@ impl Helper for Reads {
     fn read(
         &self,
         _job: &Job,
-        _files: &[fs::File],
+        _files: &[Given],
         _on: &mut dyn FnMut(Message),
     ) -> Result<Answer, WallError> {
         Err(WallError::Refused)
     }
-    fn scan(&self, _file: fs::File, _ext: &str) -> Result<Scan, WallError> {
+    fn scan(&self, _file: Given, _ext: &str) -> Result<Scan, WallError> {
         Err(WallError::Refused)
     }
     fn unpack(
         &self,
-        _zip: fs::File,
+        _zip: Given,
         _rules: &Unpack,
-        _on: &mut dyn FnMut(Piece),
+        _within: Duration,
+        _on: &mut dyn FnMut(Sent) -> ControlFlow<()>,
     ) -> Result<(), WallError> {
         Err(WallError::Refused)
     }
     fn without_cycle(
         &self,
-        _xml: fs::File,
-        _to: &mut dyn io::Write,
+        _xml: Given,
+        _tracking: bool,
+        _within: Duration,
+        _on: &mut dyn FnMut(Sent) -> ControlFlow<()>,
     ) -> Result<Rewritten, WallError> {
         Err(WallError::Refused)
     }
-    fn look(&self, _files: &[fs::File], _ask: Look) -> Result<Looked, WallError> {
+    fn look(&self, _files: &[Given], _ask: Look) -> Result<Looked, WallError> {
         Err(WallError::Refused)
     }
     fn stop(&self, _job: JobId) -> bool {
