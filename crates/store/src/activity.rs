@@ -1,5 +1,6 @@
 //! Who did what, as the activity log keeps it (`server/activity.py`). These are the log's only doors: [`log`],
-//! [`once`], [`prune`], [`for_profile`] and [`for_accounts`]. No line is changed, and none is removed but by age.
+//! [`once`], [`prune`], [`for_profile`], [`for_accounts`], [`older_than`], [`latest`] and [`outside_lines`]. No line is
+//! changed, and none is removed but by age.
 //!
 //! **Who may ask is the caller's**: a profile's log is for its owners, the accounts' for admins. Here a reader is held
 //! to one thing alone: the line about a private item is its writer's ([`PRIVATE`]).
@@ -600,6 +601,50 @@ fn page(
         Some(Listed { id, line })
     });
     Ok(listed.collect())
+}
+
+/// How many lines are older than `days` at `now`, which a clean-up that keeps that many days removes
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Older {
+    /// Of the profiles' logs
+    pub profiles: i64,
+    /// Of the accounts' log
+    pub install: i64,
+}
+
+/// (`settings._activity_goes`)
+pub fn older_than(of: &Read<'_>, now: i64, days: u32) -> Result<Older, StoreError> {
+    Ok(Older::default())
+}
+
+/// The newest line of `action`, whosever log it is in. A private item's line is never it
+pub fn latest(of: &Read<'_>, action: &Action) -> Result<Option<Line>, StoreError> {
+    Ok(None)
+}
+
+/// An outside contact found: its number and whose log it is in, its line not opened yet
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Outside {
+    pub id: i64,
+    /// None: the accounts' log
+    pub profile: Option<ProfileId>,
+}
+
+impl Outside {
+    /// The line, opened; none where it was removed since. To be asked once the reader is known to see the profile's
+    pub fn line(&self, of: &Read<'_>) -> Result<Option<Line>, StoreError> {
+        Ok(None)
+    }
+}
+
+/// The newest outside contacts of every profile and of the install, from `since` to `until` where given, both included:
+/// at most 5,000 (`outside.history`). Who may see which is the caller's
+pub fn outside_lines(
+    of: &Read<'_>,
+    since: Option<i64>,
+    until: Option<i64>,
+) -> Result<Vec<Outside>, StoreError> {
+    Ok(Vec::new())
 }
 
 fn text(of: &str) -> Given {

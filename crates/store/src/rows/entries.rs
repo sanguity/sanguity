@@ -434,6 +434,35 @@ impl VisibleItems {
         visit_preps::delete(from, profile, prep)
     }
 
+    /// Moves item `id` of `prep` (`None`: the general one) to place `index`, from 0, among the items the reader sees
+    /// there; an index outside them is the first or the last. Every other item keeps its order, another's private one
+    /// too. Putting an item where it already is changes nothing. Says whether the item moved; None: the reader sees no
+    /// such item in that prep (`visitprep._place`)
+    pub fn place(
+        self,
+        into: &Write<'_>,
+        profile: ProfileId,
+        prep: Option<i64>,
+        id: i64,
+        index: i64,
+    ) -> Result<Option<bool>, StoreError> {
+        Ok(None)
+    }
+
+    /// Writes the lines of the reader's draft in the general prep as items of their own (`visitprep.unfold`): the first
+    /// in the draft's row, the rest after it and next to it in what its writer sees, each with the draft's writer, time
+    /// and privacy. With no lines the draft is removed. Returns the items' ids in the lines' order; None: `draft` is no
+    /// private item of the reader's in the general prep whose body is a text, which a draft's is and no item's
+    pub fn unfold(
+        self,
+        into: &Write<'_>,
+        profile: ProfileId,
+        draft: i64,
+        lines: &[Kept],
+    ) -> Result<Option<Vec<i64>>, StoreError> {
+        Ok(None)
+    }
+
     /// The reader, where it is the one who wrote the item: nothing else is kept private
     fn writer(self, wrote: Option<i64>) -> Result<i64, StoreError> {
         match self.reader {

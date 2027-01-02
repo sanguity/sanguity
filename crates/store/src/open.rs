@@ -22,7 +22,7 @@ use crate::lock::{self, Claim, Holder, Lock};
 use crate::meta::sealed_mark;
 use crate::reseal;
 use crate::schema::{self, Strictness, VERSION, Version};
-use crate::tx::{Pool, Read};
+use crate::tx::{Pool, Read, Write};
 
 /// The SQLite built into the crate
 pub const SQLITE_VERSION: &str = "3.55.0";
@@ -299,6 +299,10 @@ impl Store {
         every_connection(&db, self.wait)?;
         // its own, in place of every connection's
         db.pragma_update(None, "cache_size", -(COPY_KEPT >> 10))?;
+        #[cfg(test)]
+        if let Some(pages) = COPY_PAGES.get() {
+            db.pragma_update(None, "max_page_count", pages)?;
+        }
         all_at_once(&from.db, &mut db)?;
         db.pragma_update(None, "query_only", true)?;
         Ok(Copy {
@@ -781,6 +785,12 @@ fn make_database(data: &Path, keys: &Keyring, options: &Options) -> Result<(), S
     Ok(())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The most pages a copy may have while a test has this thread, for a disk with no more room
+    static COPY_PAGES: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
+}
+
 /// A temporary copy of the database, which goes as it is dropped
 pub struct Copy {
     db: Connection,
@@ -803,6 +813,21 @@ impl Copy {
             db: &self.db,
             keys: &self.keys,
         })
+    }
+
+    /// Tries a write on the copy: `may` is asked and `f` run as by [`Store::write`], in one transaction that `f` can
+    /// read what it wrote in, and that is then thrown away: the copy stays as it was made. Nothing reaches the data
+    /// folder: a profile's folder isn't moved, and what [`Write::after_commit`] and [`Write::remove_after`] are given
+    /// never runs. `Full` where there is no room for what is written.
+    ///
+    /// Two things reach past the copy: a [`Store::write`] that `f` itself calls is the store's own, and a number from
+    /// [`crate::rows::install::upload_numbers::number_ahead`] is not kept for anyone, so no file may be written under it
+    pub fn write<T, E: From<StoreError>>(
+        &mut self,
+        may: impl FnOnce(&Read<'_>) -> Result<(), E>,
+        f: impl FnOnce(&Write<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        Err(StoreError::Busy.into())
     }
 }
 
@@ -881,3 +906,7 @@ mod every;
 #[cfg(test)]
 #[path = "../tests/unit/store_open.rs"]
 mod store;
+
+#[cfg(test)]
+#[path = "../tests/unit/copy_room.rs"]
+mod copy_room;

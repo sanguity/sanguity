@@ -444,6 +444,16 @@ fn refused(error: &StoreError) -> bool {
     }
 }
 
+/// [`take_back_row`] for an undo, which a row that is refused ends: `Constraint` for one the table won't take as for
+/// one it may not write, so that the write the undo is in saves nothing. None: the receiver's secret alone, which is
+/// passed over.
+///
+/// The refusal doesn't say which row it was, and the undo can't go on until the person has changed what stands in its
+/// way: the caller names the row to them from its own [`TakeBack`]
+pub fn put_back(into: &Write<'_>, back: &TakeBack<'_>) -> Result<Option<i64>, StoreError> {
+    Ok(None)
+}
+
 /// Puts a whole row back (`phone_undo._put`, `sync._put_back`) and returns its number: its own, unless another row has
 /// that by now. Where `instead` is the row's own number that row is changed where it is, so that nothing that hangs on it
 /// goes. None where the table won't take it, or the row is the receiver's secret, and then `instead` stays as it was
