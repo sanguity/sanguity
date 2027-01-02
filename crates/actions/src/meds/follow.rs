@@ -511,3 +511,22 @@ fn wanted(rows: &[Hanging], field: &str, moves: &[Move]) -> HashMap<i64, String>
     }
     want
 }
+
+/// A medication of the person's own was given another name: the journal entries linked to it by the old one are given
+/// the new. Kept by no correction, as 0.4.2 has it
+pub(crate) fn renamed(
+    w: &Write<'_>,
+    p: ProfileId,
+    was: &str,
+    now: &str,
+) -> Result<(), ActionError> {
+    for row in journal::of_profile(w, p)? {
+        let Some(row) = opened(w, row, "med")?.filter(|row| row.at("med") == Some(was)) else {
+            continue;
+        };
+        let id = row.id;
+        let body = row.with("med", now);
+        journal::update(w, p, id, &[journal::Change::Body(&body)])?;
+    }
+    Ok(())
+}
