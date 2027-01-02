@@ -9,6 +9,7 @@ pub mod held;
 pub mod helper;
 pub mod replay;
 pub mod rows;
+pub mod table;
 
 pub type Made<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -27,6 +28,9 @@ const _: () = {
     );
     let _ = (replay::replay, replay::carried, replay::Reply::json);
     let _ = (canon::summarised, acts::imports::area, acts::settings::area);
+    let _ = (table::json, table::object, table::array, table::string);
+    let _ = (table::int, table::day, table::written);
+    let _ = table::held;
     let _ = replay::Answer::Bytes;
     let _ = (replay::At::body, replay::At::bytes, replay::At::query);
 };
