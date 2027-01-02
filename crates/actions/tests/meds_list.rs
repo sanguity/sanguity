@@ -5,8 +5,8 @@ mod common;
 use std::path::Path;
 
 use actions::desk::Desk;
-use actions::meds::follow;
-use actions::{ActionError, By, Call};
+use actions::meds::{follow, list};
+use actions::{ActionError, By, Call, Done, Kind};
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{self, Int, Object, Style, Value};
 use pycompat::zone::Zone;
@@ -24,6 +24,10 @@ const P: ProfileId = ProfileId(1);
 
 fn text(s: &str) -> Value {
     Value::Str(s.to_owned())
+}
+
+fn int(n: i64) -> Value {
+    Value::Int(Int::Small(n))
 }
 
 fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
@@ -151,6 +155,14 @@ impl World {
             (table, Value::Array(rows.collect()))
         });
         Ok(tables.collect())
+    }
+
+    /// How many activity lines there are, and what the last says
+    fn lines(&self) -> Made<(i64, Value)> {
+        let held = held::held(&self.desk)?;
+        let lines = held.tables.get("activity").ok_or("the lines")?;
+        let last = lines.last().map(|line| field(line, "detail").clone());
+        Ok((i64::try_from(lines.len())?, last.unwrap_or(Value::Null)))
     }
 
     fn rev(&self) -> Made<i64> {
@@ -597,5 +609,365 @@ fn no_two_are_kept_by_one_key() -> Made<()> {
     assert_eq!(writing(&w, |write| follow::back(write, P, &moved))?, 1);
     let keys: Vec<String> = kept_by(&w)?.into_iter().map(|(_, key)| key).collect();
     assert_eq!(keys, ["a", "b", "c", "g", "f"]);
+    Ok(())
+}
+
+/// A profile with these listings, and these entries
+fn world(test: &str, all: &[(&str, &str, &str, &str)], entries: &[&str]) -> Made<World> {
+    let all = format!(r#"{{{}, "med_entries": {}}}"#, listings(all), rows(entries));
+    World::new(test, Edition::Server, NOON, &held::parsed(&all)?)
+}
+
+fn refusal<T>(done: Result<Done<T>, ActionError>) -> Made<(Kind, String)> {
+    match done {
+        Ok(_) => Err("it was done".into()),
+        Err(ActionError::Said(said)) => Ok((said.kind, said.words.into_owned())),
+        Err(other) => Err(other.into()),
+    }
+}
+
+// ------------------------------------------------------------ what every one of them keeps to
+
+/// Each thing a person does, done once to a profile where each can be
+type Act = (
+    &'static str,
+    fn(&Desk, &Call<'_>) -> Result<(), ActionError>,
+);
+
+const ACTS: &[Act] = &[
+    ("add", |d, c| {
+        let fields = [("name", text("Homemade")), ("start", text("2026-10-01"))];
+        let new = list::New {
+            fields: fields.into(),
+            ..list::New::default()
+        };
+        list::add(d, c, P, &new).map(drop)
+    }),
+    ("change", |d, c| {
+        let fields = [("name", text("Homebrew")), ("start", text("2026-10-01"))];
+        let was = versions(d, 2)?;
+        list::change(d, c, P, 2, &fields.into(), was.as_deref()).map(drop)
+    }),
+    ("remove", |d, c| list::remove(d, c, P, 2).map(drop)),
+];
+
+/// An entry's version now
+fn versions(d: &Desk, id: i64) -> Result<Option<String>, ActionError> {
+    let found = d
+        .store()
+        .read(|r| store::rows::versions::of_row(r, P, "med_entries", id))?;
+    Ok(found.of("med_entries", id).map(str::to_owned))
+}
+
+/// Where each of [`ACTS`] can be done
+fn ready(test: &str) -> Made<World> {
+    let listed = [
+        TWO[0],
+        TWO[1],
+        ("2026-08-01", "Ended 1 mg", "One a day", "Stopped"),
+    ];
+    let mine = r#"{"key": "fictionol", "dose": "As I take it"}"#;
+    let own = r#"{"key": "own:00000000000000aa", "own": true, "name": "Homemade", "start": "2026-10-01"}"#;
+    world(test, &listed, &[mine, own])
+}
+
+#[test]
+fn whether_they_may_is_asked_where_it_is_written() -> Made<()> {
+    use std::cell::Cell;
+    for &(name, act) in ACTS {
+        let w = ready("meds-may")?;
+        let (asked, allowed, under) = (Cell::new(0), Cell::new(i32::MAX), Cell::new(false));
+        let still = |_: &Read<'_>| {
+            asked.set(asked.get() + 1);
+            // a write from inside one is refused at once
+            let busy = w
+                .desk
+                .store()
+                .write(|_| Ok(()), |_| Ok::<_, ActionError>(()));
+            under.set(matches!(
+                busy,
+                Err(ActionError::Store(store::error::StoreError::Busy))
+            ));
+            match asked.get() > allowed.get() {
+                true => Err(actions::Denied::SignedOut.into()),
+                false => Ok(()),
+            }
+        };
+        let c = Call {
+            still: &still,
+            ..w.call()?
+        };
+        act(&w.desk, &c).map_err(|e| format!("{name}: {e:?}"))?;
+        assert!(under.get(), "{name}: asked last before the write lock");
+        let times = asked.get();
+
+        // whoever's access ends before the last time it is asked changes nothing
+        let w = ready("meds-may")?;
+        for allow in 0..times {
+            asked.set(0);
+            allowed.set(allow);
+            let still = |_: &Read<'_>| {
+                asked.set(asked.get() + 1);
+                match asked.get() > allowed.get() {
+                    true => Err(actions::Denied::SignedOut.into()),
+                    false => Ok(()),
+                }
+            };
+            let c = Call {
+                still: &still,
+                ..w.call()?
+            };
+            let before = (w.tables()?, w.rev()?, w.lines()?.0);
+            // (what is kept is asked for again, as it was the first time)
+            w.desk.forget_all();
+            let refused = act(&w.desk, &c);
+            assert!(
+                matches!(refused, Err(ActionError::Denied(_))),
+                "{name} {allow}"
+            );
+            assert!(
+                (w.tables()?, w.rev()?, w.lines()?.0) == before,
+                "{name} {allow}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_entry_that_can_t_be_read_is_never_saved_over() -> Made<()> {
+    for &(name, act) in ACTS {
+        for id in [1, 2] {
+            let w = ready("meds-damaged")?;
+            damage(&w, "med_entries", id)?;
+            let bodies = || -> Made<String> {
+                let tables = store::raw::read(w.desk.store())?;
+                Ok(format!("{tables:?}"))
+            };
+            let before = bodies()?;
+            let done = act(&w.desk, &w.call()?);
+            let unread = matches!(done, Err(ActionError::Unreadable | ActionError::Logic(_)));
+            assert!(unread, "{name} {id}");
+            assert!(bodies()? == before, "{name} {id}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn what_is_logged_names_no_medication() -> Made<()> {
+    for &(name, act) in ACTS {
+        let w = ready("meds-logged")?;
+        act(&w.desk, &w.call()?)?;
+        let (n, said) = w.lines()?;
+        assert_eq!(n, 1, "{name}");
+        let line = written(&said).to_ascii_lowercase();
+        // (a correction's line has the record's title, as every correction's has)
+        let corrects = ["rename", "merge", "separate"].contains(&name);
+        let named = ["fictionol", "ended", "home", "madeupine", "own:"];
+        assert!(
+            corrects || !named.iter().any(|one| line.contains(one)),
+            "{name}: {line}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn what_is_sent_is_held_to_its_limits() -> Made<()> {
+    let w = world("meds-limits", &TWO, &[])?;
+    let c = w.call()?;
+    let fields = || Object::from([("name", text("Homemade")), ("start", text("2026-10-01"))]);
+    let links = |n: usize| vec!["x".repeat(32); n];
+    let add = |links: &[String]| {
+        let new = list::New {
+            fields: fields(),
+            links,
+            ..list::New::default()
+        };
+        list::add(&w.desk, &c, P, &new)
+    };
+    add(&links(500))?;
+    assert_eq!(refusal(add(&links(501)))?.0, Kind::Unprocessable);
+    Ok(())
+}
+
+#[test]
+fn a_document_s_links_come_back_within_their_limits() -> Made<()> {
+    // the recorded profile that has a document
+    let recorded = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let recorded = recorded.join("../../tests/fixtures/recorded/acts/meds/acts/own/rows.json");
+    let Value::Object(mut all) = held::parsed(&std::fs::read_to_string(recorded)?)? else {
+        return Err("the rows".into());
+    };
+    all = ["imports", "events", "documents"]
+        .into_iter()
+        .filter_map(|table| Some((table, all.remove(table)?)))
+        .collect();
+    let document = all.get("documents").and_then(|rows| items(rows).first());
+    let document = document.and_then(|row| said(field(row, "id")));
+    let links = [document.ok_or("a document")?.to_owned()];
+    let links = [&links[..], &links, &["gone".to_owned()]].concat();
+    let w = World::new("meds-links", Edition::Server, NOON, &Value::Object(all))?;
+    let c = w.call()?;
+    let add = || {
+        let fields = [("name", text("Homemade")), ("start", text("2026-10-01"))];
+        let new = list::New {
+            fields: fields.into(),
+            links: &links,
+            ..list::New::default()
+        };
+        list::add(&w.desk, &c, P, &new)
+    };
+    let rows = || -> Made<Vec<Value>> {
+        let held = held::held(&w.desk)?;
+        Ok(held.tables.get("doc_links").ok_or("the links")?.clone())
+    };
+    // named twice and linked once, and one that is no document any more is left out
+    let first = add()?.value;
+    assert_eq!(rows()?.len(), 1);
+    assert_eq!(w.lines()?.0, 2);
+    let gone = list::remove(&w.desk, &c, P, first.id)?.value;
+    assert!(gone.links.as_slice() == &links[..1] && gone.key == first.key);
+    assert!(rows()?.is_empty());
+
+    // a row of the record's to come, as a database put together by hand can hold: linked is linked, hidden is shown
+    let keys = vault::lookup::SourceKeys::from(&vault::password::Pepper::from_bytes([7; 32]));
+    for (state, lines) in [("linked", 1), ("unlinked", 2)] {
+        let reference = records::docs::links::own_reference("med", &int(add()?.value.id + 1));
+        let Some(Value::Object(mut row)) = rows()?.pop() else {
+            return Err("a link".into());
+        };
+        row.insert("id", int(900));
+        row.insert("state", text(state));
+        row.insert(
+            "rec_hash",
+            text(&records::docs::links::rec_hash(&keys, &reference)),
+        );
+        held::insert(&w.desk, &[("doc_links", &[Value::Object(row)])])?;
+        let before = w.lines()?.0;
+        let kept = add()?.value;
+        let of = rows()?;
+        let states: Vec<_> = of.iter().map(|row| field(row, "state").clone()).collect();
+        assert_eq!(states, [text("linked"), text("linked")]);
+        assert_eq!(w.lines()?.0 - before, lines, "{state}");
+        list::remove(&w.desk, &c, P, kept.id)?;
+        list::remove(&w.desk, &c, P, kept.id - 1)?;
+        assert!(rows()?.is_empty());
+    }
+
+    let kept = add()?.value;
+    let more = |document: bool, n: usize, from: usize| -> Made<()> {
+        let like = rows()?.first().ok_or("a link")?.clone();
+        let Value::Object(like) = like else {
+            return Err("a link".into());
+        };
+        let new = (from..from + n).map(|at| {
+            let mut row = like.clone();
+            row.insert("id", int(i64::try_from(at).unwrap()));
+            row.insert("rec_hash", text(&format!("made-up-{at}")));
+            if !document {
+                row.insert("doc_hash", text(&format!("made-up-{at}")));
+            }
+            Value::Object(row)
+        });
+        held::insert(&w.desk, &[("doc_links", &new.collect::<Vec<_>>())])
+    };
+    more(true, 198, 1000)?;
+    let last = add()?.value;
+    let before = (w.tables()?, w.rev()?);
+    assert_eq!(
+        refusal(add())?,
+        (
+            Kind::Wrong,
+            "A document links to at most 200 records.".to_owned()
+        )
+    );
+    assert!((w.tables()?, w.rev()?) == before);
+    list::remove(&w.desk, &c, P, last.id)?;
+    more(false, 20_000 - 200, 2000)?;
+    add()?;
+    list::remove(&w.desk, &c, P, kept.id)?;
+    more(false, 1, 50_000)?;
+    assert_eq!(
+        refusal(add())?.1,
+        "A profile keeps at most 20,000 links between documents and records."
+    );
+    Ok(())
+}
+
+#[test]
+fn a_removal_names_500_documents_and_no_more() -> Made<()> {
+    let id = |n: i64| format!("{n:032x}");
+    let of = |rows: Vec<String>| format!("[{}]", rows.join(","));
+    let events = (1..=501).map(|n| {
+        format!(
+            r#"{{"id": {n}, "profile_id": 1, "import_id": 1, "body": {{"t": "2026-09-01T09:00:00", "k": "document", "title": "Made up {n}"}},
+                "detail": {{"type": "file", "url": "/api/profiles/1/documents/{}"}}, "key_hash": ""}}"#,
+            id(n)
+        )
+    });
+    let documents = (1..=501).map(|n| {
+        format!(
+            r#"{{"id": "{}", "profile_id": 1, "path": "/made/up/{n}.pdf", "ext": "pdf", "import_id": 1}}"#,
+            id(n)
+        )
+    });
+    let all = format!(
+        r#"{{"imports": [{{"id": 1, "profile_id": 1, "at": 1794700000, "origin": "upload", "format": "sanguity-data", "meta": {{}}}}], "events": {}, "documents": {}}}"#,
+        of(events.collect()),
+        of(documents.collect())
+    );
+    let w = World::new(
+        "meds-500-documents",
+        Edition::Server,
+        NOON,
+        &held::parsed(&all)?,
+    )?;
+    let c = w.call()?;
+    let links: Vec<String> = (1..=501).map(id).collect();
+    let new = list::New {
+        fields: [("name", text("Homemade")), ("start", text("2026-10-01"))].into(),
+        links: &links[..500],
+        ..list::New::default()
+    };
+    let made = list::add(&w.desk, &c, P, &new)?.value;
+    let held = held::held(&w.desk)?;
+    let rows = held.tables.get("doc_links").ok_or("the links")?;
+    assert_eq!(rows.len(), 500);
+    // one more, linked by another way
+    let keys = vault::lookup::SourceKeys::from(&vault::password::Pepper::from_bytes([7; 32]));
+    let other = list::add(
+        &w.desk,
+        &c,
+        P,
+        &list::New {
+            links: &links[500..],
+            ..new
+        },
+    )?
+    .value;
+    let held = held::held(&w.desk)?;
+    let last = held.tables.get("doc_links").and_then(|rows| rows.last());
+    let Some(Value::Object(mut last)) = last.cloned() else {
+        return Err("a link".into());
+    };
+    let reference = records::docs::links::own_reference("med", &int(made.id));
+    last.insert("id", int(9000));
+    last.insert(
+        "rec_hash",
+        text(&records::docs::links::rec_hash(&keys, &reference)),
+    );
+    let doc = field(last.get("body").unwrap_or(&Value::Null), "doc").clone();
+    last.insert(
+        "body",
+        Value::Object([("doc", doc), ("rec", reference)].into()),
+    );
+    held::insert(&w.desk, &[("doc_links", &[Value::Object(last)])])?;
+    let gone = list::remove(&w.desk, &c, P, made.id)?.value;
+    assert_eq!(gone.links, links[..500]);
+    assert_ne!(other.id, made.id);
+    let held = held::held(&w.desk)?;
+    assert_eq!(held.tables.get("doc_links").map(Vec::len), Some(1));
     Ok(())
 }
