@@ -1,6 +1,6 @@
 //! The install's own pages
 
-use crate::table::{Body, Of, Route, later, shapes};
+use crate::table::{Body, Of, Route, later};
 use crate::workers::Worker;
 
 /// What this area holds while the server runs
@@ -16,7 +16,7 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Get "/api/settings/install/backups-logging": Admin, NOBODY, Of::Nothing, None;
         Hidden Allow Hidden; Body::None, &[], None, later, false),
     row!(Put "/api/settings/install/defaults/{key}": Admin, NOBODY, Of::Nothing, Some("change a server setting");
-        Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::VALUE), later, false),
+        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
     row!(Get "/api/settings/install/instance": Admin, NOBODY, Of::Nothing, None;
         Hidden Allow Hidden; Body::None, &[], None, later, false),
     row!(Get "/api/settings/install/restart": Admin, NOBODY, Of::Nothing, None;
@@ -24,7 +24,7 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Post "/api/settings/install/restart": Admin, NOBODY, Of::Nothing, Some("restart the server");
         Hidden ReadOnly Hidden; Body::None, &[], None, later, false),
     row!(Put "/api/settings/install/restart/values": Admin, NOBODY, Of::Nothing, Some("change a server setting");
-        Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::RESTART_VALUES), later, false),
+        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
     row!(Post "/api/settings/install/{key}/effects": Admin, NOBODY, Of::Nothing, None;
-        Hidden ReadOnly Hidden; Body::Json, &[], Some(&shapes::VALUE), later, false),
+        Hidden ReadOnly Hidden; Body::Json, &[], None, later, false),
 ];

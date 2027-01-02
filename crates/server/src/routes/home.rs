@@ -1,6 +1,6 @@
 //! Latest and the household
 
-use crate::table::{Body, Of, Route, later, shapes};
+use crate::table::{Body, Of, Route, later};
 use crate::workers::Worker;
 
 /// What this area holds while the server runs
@@ -16,11 +16,11 @@ pub(crate) const ROUTES: &[Route] = &[
     row!(Get "/api/profiles/{pid}/latest/seen": User, VIEWER, Of::Path, None;
         Allow Allow Hidden; Body::None, &[], None, later, false),
     row!(Put "/api/profiles/{pid}/latest/seen": User, VIEWER, Of::Path, None;
-        ReadOnly ReadOnly Hidden; Body::Json, &[], Some(&shapes::LEFT), later, false),
+        ReadOnly ReadOnly Hidden; Body::Json, &[], None, later, false),
     row!(Get "/api/profiles/{pid}/news": User, VIEWER, Of::Path, None;
         Allow Allow Hidden; Body::None, &[], None, later, false),
     row!(Get "/api/profiles/{pid}/news/import/{iid}": User, VIEWER, Of::Path, None;
         Allow Allow Hidden; Body::None, &[], None, later, false),
     row!(Put "/api/profiles/{pid}/news/seen": User, VIEWER, Of::Path, None;
-        ReadOnly ReadOnly Hidden; Body::Json, &[], Some(&shapes::SEEN), later, false),
+        ReadOnly ReadOnly Hidden; Body::Json, &[], None, later, false),
 ];
