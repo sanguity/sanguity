@@ -63,9 +63,31 @@ fn unread<T>(done: Result<T, ActionError>) -> bool {
     matches!(done, Err(ActionError::Unreadable))
 }
 
+const NOTE: &str = r#"{"kind": "note", "t": "2026-11-10", "note": "Made-up words"}"#;
+const ACHE: &str = r#"{"kind": "symptom", "t": "2026-11-10", "title": "Made-up ache"}"#;
 const MOTHER: &str = r#"{"relation": "Mother", "name": "Ann"}"#;
 const CALL: &str = r#"{"text": "Ask about it", "due": "2026-12-01"}"#;
 const ASK: &str = r#"{"to": "Made Clinic"}"#;
+
+/// `of` with these photos, by their numbers and the spot each is of
+fn with_photos(of: &str, photos: &[(i64, &str)]) -> Made<Object> {
+    let mut fields = object(of)?;
+    let one = |(id, spot): &(i64, &str)| {
+        let photo = [("id", int(*id)), ("alt", text("")), ("spot", text(spot))];
+        Value::Object(photo.into())
+    };
+    fields.insert("photos", Value::Array(photos.iter().map(one).collect()));
+    Ok(fields)
+}
+
+/// The version the page shows of an entry
+fn version(w: &World, id: i64) -> Made<String> {
+    let listed = journal::entries(&w.desk, &w.call(2)?, P, Some(&[id]))?;
+    match listed.first().map(|entry| field(entry, "rev")) {
+        Some(Value::Str(rev)) => Ok(rev.clone()),
+        _ => Err("no such entry".into()),
+    }
+}
 
 // ------------------------------------------------------------ pictures
 
@@ -127,6 +149,31 @@ fn png(drawn: &[u8], more: &[(&[u8; 4], &[u8])]) -> Vec<u8> {
     .concat()
 }
 
+fn webp() -> Vec<u8> {
+    let part = |name: &[u8; 4], body: &[u8]| {
+        let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
+        let even = vec![0; body.len() % 2];
+        [name.as_slice(), &length.to_le_bytes(), body, &even].concat()
+    };
+    let body = [
+        b"WEBP".to_vec(),
+        part(b"VP8X", &[0x0c, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        part(b"VP8L", b"drawn"),
+        part(
+            b"EXIF",
+            b"II*\0\x08\0\0\0\x01\0\x25\x88\x04\0\x01\0\0\0\0\0\0\0made-up-place",
+        ),
+        part(b"XMP ", b"<exif:GPSLatitude>12,3N"),
+    ]
+    .concat();
+    let length = u32::try_from(body.len()).unwrap_or(u32::MAX);
+    [b"RIFF".as_slice(), &length.to_le_bytes(), &body].concat()
+}
+
+fn contains(data: &[u8], what: &[u8]) -> bool {
+    data.windows(what.len()).any(|at| at == what)
+}
+
 fn send(w: &World, data: &[u8]) -> Result<Done<journal::Photo>, ActionError> {
     let call = w.call(2).map_err(|_| ActionError::Unreadable)?;
     journal::add_photo(&w.desk, &call, P, None, &mut &*data)
@@ -137,6 +184,89 @@ fn sent(w: &World, n: usize) -> Made<()> {
     for _ in 0..n {
         send(w, &png(b"drawn", &[]))?;
     }
+    Ok(())
+}
+
+#[test]
+fn a_photo_comes_back_without_its_place() -> Made<()> {
+    let w = world("own-place")?;
+    let text_chunks = [
+        (b"tEXt", b"GPS made-up-place".as_slice()),
+        (
+            b"iTXt",
+            b"XML:com.adobe.xmp\0\0\0\0\0<exif:GPSLatitude>12,3N",
+        ),
+        (
+            b"eXIf",
+            b"II*\0\x08\0\0\0\x01\0\x25\x88\x04\0\x01\0\0\0\0\0\0\0",
+        ),
+    ];
+    let place = "where it was taken (GPS location)";
+    let pictures = [
+        (jpeg(), "image/jpeg", true),
+        (png(b"drawn", &text_chunks), "image/png", false),
+        (webp(), "image/webp", false),
+    ];
+    for (n, (picture, media, camera)) in pictures.into_iter().enumerate() {
+        let id = i64::try_from(n)? + 1;
+        let photo = send(&w, &picture)?.value;
+        assert_eq!(photo.id, id);
+        assert!(photo.removed.contains(&place), "{media}");
+        let said = "the camera or phone it was taken with";
+        assert_eq!(photo.removed.contains(&said), camera, "{media}");
+        let c = w.call(2)?;
+        // it is no one's to see until an entry has it
+        let (kind, words) = refusal(journal::photo(&w.desk, &c, P, id))?;
+        assert_eq!((kind, &*words), (Kind::Gone, "That photo isn't here."));
+        journal::add(&w.desk, &c, P, &with_photos(NOTE, &[(id, "")])?)?;
+        let shown = journal::photo(&w.desk, &c, P, id)?;
+        assert_eq!(shown.media, media);
+
+        // the file there is sealed, and opened it is what is shown
+        let row = w.rows("journal_photos")?.pop().ok_or("the row")?;
+        let Value::Str(file) = field(&row, "file") else {
+            return Err("a file's name".into());
+        };
+        let path = w.files()?;
+        let path = path
+            .iter()
+            .find(|path| path.ends_with(file))
+            .ok_or("the file")?;
+        let stored = std::fs::read(path)?;
+        assert!(!contains(&stored, b"drawn"));
+        let opened = vault::stream::read_file(path, w.desk.store().keys(), 1 << 20)?;
+        assert!(opened == shown.data && contains(&opened, b"drawn"));
+        assert_eq!(*field(&row, "bytes"), int(i64::try_from(opened.len())?));
+        for gone in [
+            b"GPS".as_slice(),
+            b"made-up",
+            b"thumbnail",
+            b"adobe",
+            b"Cam",
+            b"\x25\x88\x04\0",
+        ] {
+            assert!(contains(&picture, gone) || n > 0);
+            assert!(!contains(&opened, gone), "{media}: {gone:?}");
+        }
+        // which way up it is stays, and only that
+        let way = records::read::photo::orientation(&opened);
+        assert_eq!(way, if n == 0 { 6 } else { 1 });
+    }
+    // a viewer sees it, and one who is no member has no such profile
+    let viewer = w.desk.store().write(
+        |_| Ok(()),
+        |w| {
+            let role = store::rows::people::memberships::Change::Role(Role::Viewer);
+            store::rows::people::memberships::update(w, P, 3, &[role])
+        },
+    );
+    assert!(viewer.map_err(|e: store::error::StoreError| e)?.changed);
+    assert!(journal::photo(&w.desk, &w.call(3)?, P, 1).is_ok());
+    let theirs = journal::photo(&w.desk, &w.call(5)?, P, 1);
+    assert!(matches!(
+        theirs,
+        Err(ActionError::Denied(Denied::NoProfile))
+    ));
     Ok(())
 }
 
@@ -318,9 +448,98 @@ fn a_photo_waits_a_day_for_its_entry() -> Made<()> {
 // ------------------------------------------------------------ the journal
 
 #[test]
+fn a_second_mood_of_a_day() -> Made<()> {
+    let mood = |t: &str| object(&format!(r#"{{"kind": "mood", "t": "{t}", "mood": 4}}"#));
+    let there = "There's a mood entry for that day already: change that one instead.";
+    let w = world("own-mood")?;
+    let (d, c) = (&w.desk, w.call(2)?);
+    let first = journal::add(d, &c, P, &mood("2026-11-10")?)?.value;
+    let other = journal::add(d, &c, P, &mood("2026-11-11")?)?.value;
+    let before = w.all()?;
+    let (kind, words) = refusal(journal::add(d, &c, P, &mood("2026-11-10")?))?;
+    assert_eq!((kind, &*words), (Kind::Wrong, there));
+    // nor is another day's moved onto it, nor a note made one
+    let moved = journal::change(d, &c, P, other, &mood("2026-11-10")?, None);
+    assert_eq!(refusal(moved)?.1, there);
+    assert!(w.all()? == before);
+    // but it is changed on its own day
+    journal::change(d, &c, P, first, &mood("2026-11-10")?, None)?;
+
+    // two that are there already, as an older version could leave, are each changed
+    let twin = r#"{"journal": [{"id": 9, "profile_id": 1, "body": {"kind": "mood", "t": "2026-11-10", "mood": 1,
+        "energy": null, "note": ""}, "created_by": 2, "created_name": "editor", "created": 1794700000}]}"#;
+    w.put(&parsed(twin)?)?;
+    journal::change(d, &c, P, 9, &mood("2026-11-10")?, None)?;
+
+    // one that can't be read may be that day's: no second is added beside it, and everything else is
+    w.damage("journal", "body", other)?;
+    assert!(unread(journal::add(d, &c, P, &mood("2026-11-12")?)));
+    assert_eq!(
+        refusal(journal::add(d, &c, P, &mood("2026-11-10")?))?.1,
+        there
+    );
+    journal::change(d, &c, P, 9, &mood("2026-11-10")?, None)?;
+    journal::add(d, &c, P, &object(NOTE)?)?;
+    Ok(())
+}
+
+#[test]
+fn removing_an_entry_takes_its_photos_after_the_commit() -> Made<()> {
+    let w = world("own-remove")?;
+    let (d, c) = (&w.desk, w.call(2)?);
+    sent(&w, 3)?;
+    let id = journal::add(d, &c, P, &with_photos(NOTE, &[(1, "Arm"), (2, "")])?)?.value;
+    let other = journal::add(d, &c, P, &with_photos(NOTE, &[(3, "Leg")])?)?.value;
+    assert_eq!(w.files()?.len(), 3);
+
+    // a removal that fails once the photos' rows are gone keeps them, and their files
+    let damaged = r#"{"doc_links": [{"id": 1, "profile_id": 1, "doc_hash": "made-up", "rec_hash": "made-up", "body": {},
+        "state": "linked", "created_by": 2, "created": 1794700000}]}"#;
+    w.put(&parsed(damaged)?)?;
+    w.set("doc_links", "rec_hash", 1, store::raw::Cell::Blob(vec![1]))?;
+    let before = w.all()?;
+    assert!(unread(journal::remove(d, &c, P, id, None)));
+    assert!(w.all()? == before);
+    w.set(
+        "doc_links",
+        "rec_hash",
+        1,
+        store::raw::Cell::Text("x".to_owned()),
+    )?;
+
+    journal::remove(d, &c, P, id, Some(&version(&w, id)?))?;
+    let left = w.rows("journal_photos")?;
+    let [left] = left.as_slice() else {
+        return Err("one photo is left".into());
+    };
+    assert_eq!(*field(left, "id"), int(3));
+    let Value::Str(file) = field(left, "file") else {
+        return Err("its file's name".into());
+    };
+    let files = w.files()?;
+    assert!(files.len() == 1 && files.iter().all(|path| path.ends_with(file)));
+    // the spot only its photo was of goes too
+    let spots = w.rows("journal_spots")?;
+    assert!(matches!(spots.as_slice(), [spot] if *field(spot, "name") == text("Leg")));
+
+    // a file already gone is no reason to keep the entry
+    for path in files {
+        std::fs::remove_file(path)?;
+    }
+    let (kind, _) = refusal(journal::photo(d, &c, P, 3))?;
+    assert_eq!(kind, Kind::Gone);
+    journal::remove(d, &c, P, other, None)?;
+    assert!(w.rows("journal")?.is_empty() && w.rows("journal_spots")?.is_empty());
+    Ok(())
+}
+
+#[test]
 fn a_link_to_it_goes_with_it() -> Made<()> {
     type Act = fn(&Desk, &Call<'_>, i64) -> Result<(), ActionError>;
     let kinds: &[(&str, Act)] = &[
+        ("journal", |d, c, id| {
+            journal::remove(d, c, P, id, None).map(drop)
+        }),
         ("followup", |d, c, id| {
             followups::remove(d, c, P, id).map(drop)
         }),
@@ -331,6 +550,7 @@ fn a_link_to_it_goes_with_it() -> Made<()> {
     let w = world("own-links")?;
     let (d, c) = (&w.desk, w.call(2)?);
     for _ in 0..2 {
+        journal::add(d, &c, P, &object(NOTE)?)?;
         followups::add(d, &c, P, &object(CALL)?, &[])?;
         requests::add(d, &c, P, &object(ASK)?, &[])?;
     }
@@ -391,6 +611,87 @@ fn five_hundred_documents_are_named_at_once_and_no_more() -> Made<()> {
 }
 
 // ------------------------------------------------------------ what can't be read
+
+#[test]
+fn what_says_it_was_left_out_is_never_saved_as_removed() -> Made<()> {
+    let w = world("own-left-out")?;
+    let (d, c) = (&w.desk, w.call(2)?);
+    sent(&w, 4)?;
+    let first = journal::add(d, &c, P, &with_photos(ACHE, &[(1, "Arm"), (2, "")])?)?.value;
+    let other = journal::add(d, &c, P, &with_photos(ACHE, &[(3, "Leg")])?)?.value;
+    let listed = |id: i64| -> Made<usize> {
+        let listed = journal::entries(d, &w.call(2)?, P, Some(&[id]))?;
+        Ok(match listed.first().map(|entry| field(entry, "photos")) {
+            Some(Value::Array(photos)) => photos.len(),
+            _ => 0,
+        })
+    };
+
+    // a photo's row isn't there, and another can't be read whole: that it was left out is all that can be said. It is
+    // missing from the page, and what the page saves says nothing of it
+    let key = vec![("id".to_owned(), store::raw::Cell::Int(2))];
+    let table = "journal_photos".to_owned();
+    store::raw::change(d.store(), &[store::raw::Change::Delete { table, key }])?;
+    w.damage("journal_photos", "bytes", 4)?;
+    assert_eq!(listed(first)?, 1);
+    let (shown, before) = (version(&w, first)?, w.all()?);
+    for photos in [&[(1, "Arm")][..], &[], &[(1, "Arm"), (2, "")]] {
+        let fields = with_photos(ACHE, photos)?;
+        let changed = journal::change(d, &c, P, first, &fields, Some(&shown));
+        assert!(unread(changed));
+    }
+    let mood = object(r#"{"kind": "mood", "t": "2026-11-12", "mood": 4}"#)?;
+    assert!(unread(journal::change(d, &c, P, first, &mood, None)));
+    assert!(unread(journal::remove(d, &c, P, first, Some(&shown))));
+    assert!(w.all()? == before);
+    // another entry is changed as ever, and no spot or waiting photo goes while one photo can't be told
+    journal::change(d, &c, P, other, &with_photos(ACHE, &[(3, "")])?, None)?;
+    assert_eq!(w.rows("journal_spots")?.len(), 2);
+    assert_eq!(w.files()?.len(), 4);
+    // the one that can't be told is named as no photo of any other entry's
+    let taken = with_photos(NOTE, &[(2, "")])?;
+    assert!(unread(journal::add(d, &c, P, &taken)));
+
+    // a spot whose name can't be read isn't shown: a save doesn't take the photo off it
+    let w = world("own-left-out")?;
+    let (d, c) = (&w.desk, w.call(2)?);
+    sent(&w, 3)?;
+    let first = journal::add(d, &c, P, &with_photos(ACHE, &[(1, "Arm")])?)?.value;
+    let other = journal::add(d, &c, P, &with_photos(ACHE, &[(2, "Leg")])?)?.value;
+    w.damage("journal_spots", "name", 1)?;
+    let (shown, before) = (version(&w, first)?, w.all()?);
+    let fields = with_photos(ACHE, &[(1, "")])?;
+    assert!(unread(journal::change(
+        d,
+        &c,
+        P,
+        first,
+        &fields,
+        Some(&shown)
+    )));
+    // nor can it be told whether another is called the same
+    let new = with_photos(NOTE, &[(3, "Knee")])?;
+    assert!(unread(journal::add(d, &c, P, &new)));
+    assert!(w.all()? == before);
+    // one that is read is found by its name all the same
+    journal::change(d, &c, P, other, &with_photos(ACHE, &[(2, "LEG")])?, None)?;
+    assert_eq!(w.stored("journal_spots")?.len(), 2);
+
+    // an entry that can't be read takes itself out alone
+    let w = world("own-left-out")?;
+    let (d, c) = (&w.desk, w.call(2)?);
+    for _ in 0..2 {
+        journal::add(d, &c, P, &object(NOTE)?)?;
+    }
+    w.damage("journal", "body", 1)?;
+    let before = w.all()?;
+    assert!(unread(journal::change(d, &c, P, 1, &object(NOTE)?, None)));
+    assert!(unread(journal::remove(d, &c, P, 1, None)));
+    assert!(w.all()? == before);
+    journal::change(d, &c, P, 2, &object(NOTE)?, Some(&version(&w, 2)?))?;
+    journal::remove(d, &c, P, 2, None)?;
+    Ok(())
+}
 
 /// A table's damaged first row as it is stored
 fn first_stored(w: &World, table: &str) -> Made<String> {
@@ -511,6 +812,27 @@ fn imported(test: &str) -> Made<World> {
 }
 
 #[test]
+fn a_medication_isn_t_said_to_be_missing_where_one_can_t_be_read() -> Made<()> {
+    let linked = |med: &str| -> Made<Object> {
+        let mut fields = object(ACHE)?;
+        fields.insert("med", text(med));
+        Ok(fields)
+    };
+    let w = imported("own-doubt")?;
+    let (d, c) = (&w.desk, w.call(2)?);
+    let entry = journal::add(d, &c, P, &linked("Fictivam")?)?.value;
+    assert_eq!(journal::medications(d, &c, P)?, ["Examplol", "Fictivam"]);
+    assert!(refusal(journal::add(d, &c, P, &linked("Homemade")?)).is_ok());
+    w.damage("events", "body", 2)?;
+    // it may be the one that can't be read
+    assert!(unread(journal::add(d, &c, P, &linked("Fictivam")?)));
+    journal::add(d, &c, P, &linked("Examplol")?)?;
+    // an entry keeps the one it has, listed or not
+    journal::change(d, &c, P, entry, &linked("Fictivam")?, None)?;
+    Ok(())
+}
+
+#[test]
 fn a_relative_isn_t_said_to_be_missing_where_an_import_can_t_be_read() -> Made<()> {
     let w = imported("own-doubt-relative")?;
     let (d, c) = (&w.desk, w.call(2)?);
@@ -534,6 +856,15 @@ fn sent_as(json: &str) -> Object {
 
 /// Every act, on the profile of [`ready`]
 const ACTS: &[(&str, Act)] = &[
+    ("entry", |d, c| {
+        journal::add(d, c, P, &sent_as(NOTE)).map(drop)
+    }),
+    ("entry.change", |d, c| {
+        journal::change(d, c, P, 1, &sent_as(ACHE), None).map(drop)
+    }),
+    ("entry.remove", |d, c| {
+        journal::remove(d, c, P, 1, None).map(drop)
+    }),
     ("photo", |d, c| {
         journal::add_photo(d, c, P, None, &mut &*jpeg()).map(drop)
     }),
@@ -591,6 +922,9 @@ const ACTS: &[(&str, Act)] = &[
 fn ready(test: &str) -> Made<World> {
     let w = imported(test)?;
     let (d, c) = (&w.desk, w.call(1)?);
+    sent(&w, 2)?;
+    let entry = with_photos(ACHE, &[(1, "Left arm"), (2, "Right arm")])?;
+    journal::add(d, &c, P, &entry)?;
     family::add(d, &c, P, &object(MOTHER)?, None)?;
     followups::add(d, &c, P, &object(CALL)?, &[])?;
     requests::add(d, &c, P, &object(ASK)?, &[])?;
@@ -717,5 +1051,33 @@ fn what_holds_what_was_written_prints_its_name_alone() -> Made<()> {
     assert_eq!(format!("{gone:?}"), "Gone");
     let sent = send(&w, &jpeg())?.value;
     assert_eq!(format!("{sent:?}"), "Photo");
+    let shown = journal::photo(d, &c, P, 1)?;
+    assert_eq!(format!("{shown:?}"), "Shown");
+    Ok(())
+}
+
+// ------------------------------------------------------------ on a phone
+
+/// A phone's database may say of a saved photo that it waits: nothing is cleared away by what it says
+#[test]
+fn a_phone_clears_nothing_away() -> Made<()> {
+    for (edition, photos, spots) in [(Edition::Server, 2, 1), (Edition::Phone, 3, 2)] {
+        let mut w = World::new("own-clears", edition, &nothing())?;
+        sent(&w, 1)?;
+        w.at += 86_401;
+        sent(&w, 2)?;
+        let (d, c) = (&w.desk, w.call(2)?);
+        let both = with_photos(NOTE, &[(2, "Arm"), (3, "Leg")])?;
+        let id = journal::add(d, &c, P, &both)?.value;
+        let one = with_photos(NOTE, &[(2, "Arm"), (3, "Arm")])?;
+        journal::change(d, &c, P, id, &one, None)?;
+        assert_eq!(w.rows("journal_photos")?.len(), photos);
+        assert_eq!(w.files()?.len(), photos);
+        assert_eq!(w.rows("journal_spots")?.len(), spots);
+        // what the person takes away goes there too
+        journal::remove(d, &c, P, id, None)?;
+        assert_eq!(w.rows("journal_photos")?.len(), photos - 2);
+        assert_eq!(w.files()?.len(), photos - 2);
+    }
     Ok(())
 }
