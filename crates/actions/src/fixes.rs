@@ -10,6 +10,7 @@ mod held;
 mod listed;
 mod merge;
 mod put;
+mod results;
 mod undo;
 
 use pycompat::json::{Int, Object, Value, truthy};
@@ -31,6 +32,7 @@ pub(crate) use self::listed::similar;
 pub use self::listed::{Listed, listing, similar_entries};
 pub use self::merge::merge;
 pub(crate) use self::put::correct;
+pub use self::results::{ResultDay, move_result};
 pub use self::undo::undo;
 use crate::call::Call;
 use crate::desk::{Desk, Opened};
