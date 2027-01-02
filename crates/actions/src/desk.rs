@@ -919,8 +919,3 @@ const _: () = {
 #[cfg(test)]
 #[path = "../tests/unit/desk.rs"]
 mod tests;
-
-// read here until the lab actions are written
-const _: () = {
-    let _ = Desk::rows_of; // weakened: only names it
-};
