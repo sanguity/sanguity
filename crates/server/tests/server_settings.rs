@@ -10,6 +10,9 @@ use server::settings::checks::{
     Check, Plain, Refused, local_host, names_cover, proxies_cover, trusts_everyone,
 };
 use server::settings::defs::{DEFS, Name, RISKY, proxy_default};
+use server::settings::environment::{
+    Environment, Here, MOST_MANAGED, MOST_ZONE, Managed, Secret, salvage,
+};
 
 type Made<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -387,4 +390,416 @@ fn what_was_typed_is_in_no_debug_text() {
     assert!(refused.to_string().contains("somewhere.private"));
     assert_eq!(format!("{refused:?}"), "Refused");
     assert_eq!(format!("{:?}", Plain::text("kept")), "Plain");
+}
+
+/// An environment of these variables alone
+fn environment(variables: &[(&str, &str)]) -> Environment {
+    Environment::of(variables.iter().copied())
+}
+
+fn secret(text: &str) -> Option<Secret> {
+    Some(Secret::new(text.to_owned()))
+}
+
+#[test]
+fn what_the_page_wouldnt_take_is_never_taken_weaker() {
+    let rows = rows("e");
+    assert!(rows.len() > 500, "only {}", rows.len());
+    let mut wrong = Vec::new();
+    for row in &rows {
+        let def = name(row[1]).unwrap().def();
+        let Value::Str(typed) = read(row[2]).unwrap() else {
+            panic!("{row:?}")
+        };
+        let (value, note) = salvage(def, &typed, &def.default, Path::new(DATA));
+        let value = value.map_or(Value::Null, |value| value.to_json());
+        let note = note.map_or(Value::Null, Value::Str);
+        let found = (written(&value), written(&note));
+        if (found.0.as_str(), found.1.as_str()) != (row[3], row[4]) {
+            wrong.push(format!("{row:?}: {found:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_number_past_every_number_is_the_nearest_bound() {
+    let def = Name::ShlTimeout.def();
+    let taken = |typed: &str| salvage(def, typed, &def.default, Path::new(DATA)).0;
+    for (typed, nearest) in [
+        ("inf", 120),
+        ("-inf", 5),
+        ("1e400", 120),
+        (&"9".repeat(400), 120),
+        (&"9".repeat(4301), 120),
+    ] {
+        assert!(taken(typed) == Some(Plain::Number(nearest)), "{typed}");
+    }
+    assert!(taken("nan").is_none());
+    // the most digits that Python reads as a whole number, the signs between them not counted
+    let noted = |zeros: &str, n: usize| {
+        let typed = zeros.repeat(n) + "7";
+        let (value, note) = salvage(def, &typed, &def.default, Path::new(DATA));
+        assert!(value == Some(Plain::Number(7)));
+        note.is_some()
+    };
+    assert!(!noted("0", 4299) && !noted("0_", 4299));
+    assert!(noted("0", 4300));
+}
+
+#[test]
+fn what_could_be_a_password_is_not_shown() {
+    for (name, typed) in [
+        (Name::OutboundProxy, "http://ann:lantern@proxy.lan:3128"),
+        (
+            Name::SharingAddress,
+            "https://ann:lantern@share.example.test",
+        ),
+        (Name::ForwardedAllowIps, "ann:lantern@10.0.0.1"),
+    ] {
+        let def = name.def();
+        let (_, note) = salvage(def, typed, &def.default, Path::new(DATA));
+        let note = note.unwrap();
+        assert!(!note.contains("lantern") && !note.contains("ann"), "{note}");
+    }
+}
+
+#[test]
+fn oidc_and_the_other_managed_ones() {
+    let folder = scratch("managed").unwrap();
+    for name in Managed::ALL {
+        let word = name.as_str();
+        let variable = format!("{word}_FILE");
+        let path = folder.join(word);
+        let path = path.to_str().unwrap();
+        let none = environment(&[]);
+        assert_eq!(none.managed(name), Ok(None));
+        assert_eq!(none.managed_by(name), None);
+        // the variable itself wins over its file
+        fs::write(path, "from the file\r\n").unwrap();
+        let both = environment(&[(word, " from the variable "), (&variable, path)]);
+        assert_eq!(both.managed(name), Ok(secret("from the variable")));
+        assert_eq!(both.managed_by(name).as_deref(), Some(word));
+        // a file is read at each use
+        let file = environment(&[(word, " "), (&variable, path)]);
+        assert_eq!(file.managed(name), Ok(secret("from the file")));
+        assert_eq!(file.managed_by(name).as_ref(), Some(&variable));
+        fs::write(path, "another").unwrap();
+        assert_eq!(file.managed(name), Ok(secret("another")));
+        assert_eq!(file.said(), Vec::<String>::new());
+    }
+}
+
+#[test]
+fn a_managed_file_that_cant_be_read_is_never_as_if_there_were_none() {
+    let folder = scratch("unread").unwrap();
+    let asked = |name: Managed, before: Option<&str>, now: Option<&str>| -> Made<_> {
+        let path = folder.join(name.as_str());
+        let named = path.to_str().ok_or("a path")?;
+        let env = environment(&[(&format!("{}_FILE", name.as_str()), named)]);
+        if let Some(text) = before {
+            fs::write(&path, text)?;
+            env.managed(name)?;
+        }
+        match now {
+            Some(text) => fs::write(&path, text)?,
+            None => fs::remove_file(&path).unwrap_or_default(),
+        }
+        let found = env.managed(name);
+        // it is said once
+        let said = env.said();
+        assert_eq!(env.managed(name), found);
+        assert_eq!(env.said(), Vec::<String>::new());
+        Ok((
+            found,
+            said,
+            format!("{}_FILE names {named}, which ", name.as_str()),
+        ))
+    };
+
+    let (found, said, start) = asked(Managed::OidcOnly, Some("0"), None).unwrap();
+    let unread = found.unwrap_err();
+    assert_eq!(unread.meanwhile, secret("1"), "it stays on");
+    assert_eq!(unread.why, "can't be read");
+    assert_eq!(
+        unread.to_string(),
+        format!(
+            "{start}can't be read (FileNotFoundError): Sign in with OIDC only stays on (passwords and passkeys on \
+             their own don't sign in) until it can be read."
+        )
+    );
+    assert_eq!(said, [unread.to_string()]);
+    let (found, _, start) = asked(Managed::OidcOnly, None, Some(" \n")).unwrap();
+    assert_eq!(
+        found.unwrap_err().words,
+        format!(
+            "{start}is empty: Sign in with OIDC only stays on (passwords and passkeys on their own don't sign in) \
+             until it holds on or off."
+        )
+    );
+
+    for name in [Managed::OidcIssuer, Managed::OidcClientId] {
+        let (found, _, start) = asked(name, Some("kept"), None).unwrap();
+        let unread = found.unwrap_err();
+        assert_eq!(unread.meanwhile, secret("kept"));
+        assert_eq!(
+            unread.words,
+            format!(
+                "{start}can't be read (FileNotFoundError): the value last read from it is kept until it can be read."
+            )
+        );
+        let (found, _, _) = asked(name, Some("kept"), Some("")).unwrap();
+        let unread = found.unwrap_err();
+        assert_eq!((unread.meanwhile, unread.why), (secret("kept"), "is empty"));
+        assert!(unread.words.ends_with("is kept until it holds a value."));
+        let (found, _, start) = asked(name, None, None).unwrap();
+        let unread = found.unwrap_err();
+        assert_eq!(unread.meanwhile, None);
+        assert_eq!(
+            unread.words,
+            format!(
+                "{start}can't be read (FileNotFoundError): signing in with the provider is off until it can be read, \
+                 and with Sign in with OIDC only on, passwords and passkeys on their own still don't sign in."
+            )
+        );
+        let (found, _, _) = asked(name, None, Some("")).unwrap();
+        assert!(
+            found
+                .unwrap_err()
+                .words
+                .contains("is off until it holds a value, and with")
+        );
+    }
+
+    for name in Managed::ALL.into_iter().filter(|name| name.is_secret()) {
+        let (found, said, start) = asked(name, Some("lantern"), None).unwrap();
+        let unread = found.unwrap_err();
+        assert_eq!(unread.meanwhile, None);
+        assert_eq!(
+            unread.words,
+            format!(
+                "{start}can't be read (FileNotFoundError): what needs it doesn't work until it can be read."
+            )
+        );
+        assert_eq!(said.len(), 1);
+        assert!(!said[0].contains("lantern"));
+        assert_eq!(asked(name, None, Some(" ")).unwrap().0, Ok(None));
+    }
+
+    // it is said anew once it has been read since
+    let path = folder.join("again");
+    let env = environment(&[("NOTIFY_TOKEN_FILE", path.to_str().unwrap())]);
+    for _ in 0..2 {
+        assert!(env.managed(Managed::NotifyToken).is_err());
+        assert_eq!(env.said().len(), 1);
+        fs::write(&path, "lantern").unwrap();
+        assert!(env.managed(Managed::NotifyToken).is_ok());
+        fs::remove_file(&path).unwrap();
+    }
+
+    let (found, said, start) = asked(Managed::OidcScopes, Some("openid"), None).unwrap();
+    assert_eq!(found, Ok(None));
+    assert_eq!(
+        said,
+        [format!(
+            "{start}can't be read (FileNotFoundError): it's as if unset."
+        )]
+    );
+}
+
+#[test]
+fn a_managed_files_limit_and_what_is_no_file() {
+    let folder = scratch("managed_limit").unwrap();
+    let path = folder.join("token");
+    let most = usize::try_from(MOST_MANAGED).unwrap();
+    let why = |path: &Path| {
+        let env = environment(&[("NOTIFY_TOKEN_FILE", path.to_str().unwrap_or_default())]);
+        match env.managed(Managed::NotifyToken) {
+            Ok(text) => text.map_or(0, |text| text.reveal().len()).to_string(),
+            Err(unread) => {
+                let words = unread.words;
+                let (_, after) = words.split_once('(').unwrap_or_default();
+                after.split_once(')').unwrap_or_default().0.to_owned()
+            }
+        }
+    };
+    fs::write(&path, "a".repeat(most)).unwrap();
+    assert_eq!(why(&path), most.to_string());
+    fs::write(&path, "a".repeat(most + 1)).unwrap();
+    assert_eq!(why(&path), "it's too large");
+    assert_eq!(MOST_MANAGED, 65_536);
+    fs::write(&path, b"\xff\xfe").unwrap();
+    assert_eq!(why(&path), "UnicodeDecodeError");
+    assert_eq!(why(&folder), "IsADirectoryError");
+    assert_eq!(why(&path.join("below")), "NotADirectoryError");
+    // a pipe nobody writes to would be waited for
+    let pipe = folder.join("pipe");
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.unwrap().success());
+    assert_eq!(why(&pipe), "it isn't a file");
+}
+
+#[test]
+fn a_secret_shows_nothing() {
+    let env = environment(&[("OIDC_CLIENT_SECRET", "lantern")]);
+    let held = env.managed(Managed::OidcClientSecret);
+    let shown = format!("{env:?} {held:?}");
+    assert!(!shown.contains("lantern"), "{shown}");
+    assert_eq!(format!("{:?}", Secret::new("lantern".to_owned())), "Secret");
+}
+
+#[test]
+fn activity_days_are_the_environments() {
+    let days = |text: &str| environment(&[("ACTIVITY_DAYS", text)]).activity_days();
+    assert_eq!(environment(&[]).activity_days(), (365, None));
+    for (text, want) in [("30", 30), ("3650", 3650), (" 90 ", 90), (" ", 365)] {
+        assert_eq!(days(text), (want, None), "{text}");
+    }
+    let line = |note: &str| {
+        Some(format!(
+            "[settings] ACTIVITY_DAYS in the environment couldn't be taken in as it's set: {note}."
+        ))
+    };
+    for (text, want, note) in [
+        (
+            "29",
+            30,
+            "30 is used: 29 is past what it takes (30 to 3650), and 30 is the nearest it does",
+        ),
+        (
+            "3651",
+            3650,
+            "3650 is used: 3651 is past what it takes (30 to 3650), and 3650 is the nearest it does",
+        ),
+        (
+            "90.5",
+            90,
+            "90 is used: 90.5 is past what it takes (30 to 3650), and 90 is the nearest it does",
+        ),
+        (
+            &"9".repeat(41),
+            3650,
+            &format!(
+                "3650 is used: {} is past what it takes (30 to 3650), and 3650 is the nearest it does",
+                "9".repeat(40)
+            ),
+        ),
+        (
+            "always",
+            365,
+            "not taken: 'always' isn't a value it takes, so it's 365",
+        ),
+    ] {
+        assert_eq!(days(text), (want, line(note)), "{text}");
+    }
+}
+
+#[test]
+fn the_apps_own_port_and_the_receivers_folder() {
+    let port = |text: &str| environment(&[("PORT", text)]).port();
+    assert_eq!(environment(&[]).port(), 8000);
+    assert_eq!(
+        (port("8090"), port(" 8_090 "), port("x")),
+        (8090, 8090, 8000)
+    );
+    let env = environment(&[("SANGUITY_WATCH_KEYS", "/made-up/keys/secrets.json")]);
+    assert_eq!(env.receiver(), Path::new("/made-up/keys"));
+    assert_eq!(environment(&[]).receiver(), Path::new("/srv/watch-keys"));
+}
+
+/// Seconds east of UTC and the zone's name at each of the table's moments
+fn clock_at(here: &Here, seconds: &str) -> Made<(i32, String)> {
+    let moment = jiff::Timestamp::from_second(seconds.parse()?)?;
+    let there = here.rules.to_offset_info(moment);
+    Ok((there.offset().seconds(), there.abbreviation().to_owned()))
+}
+
+#[test]
+fn tz_as_python_takes_it() {
+    let rows = rows("z");
+    assert!(rows.len() > 200, "only {}", rows.len());
+    for row in &rows {
+        let Value::Str(tz) = read(row[1]).unwrap() else {
+            panic!("{row:?}")
+        };
+        let here = environment(&[("TZ", &tz)]).here(Path::new("/made-up/localtime"));
+        let (offset, zone) = clock_at(&here, row[2]).unwrap();
+        assert_eq!(offset.to_string(), row[3], "{row:?}");
+        // what neither takes is UTC, and that is said
+        if row[4] == "-" {
+            let said = here.said.unwrap();
+            assert!(said.contains(&format!("'{tz}'")), "{said}");
+            assert!(said.ends_with("its clock is in UTC."), "{said}");
+            assert_eq!(zone, "UTC");
+        } else {
+            assert_eq!(zone, row[4], "{row:?}");
+            assert_eq!(here.said, None, "{row:?}");
+        }
+    }
+}
+
+#[test]
+fn the_machines_own_zone() {
+    let folder = scratch("zone").unwrap();
+    let named = |here: &Here| here.zone.as_ref().map(|zone| zone.name().to_owned());
+    let database = ["/usr/share/zoneinfo", "/usr/share/lib/zoneinfo"]
+        .into_iter()
+        .map(|folder| Path::new(folder).join("America/Chicago"))
+        .find(|file| file.is_file())
+        .unwrap();
+    let localtime = folder.join("localtime");
+    symlink(&database, &localtime).unwrap();
+    let none = folder.join("none");
+    let chicago = Some("America/Chicago".to_owned());
+    // not set: the machine's; a machine without one is in UTC, and nothing was asked for
+    assert_eq!(named(&environment(&[]).here(&localtime)), chicago);
+    let here = environment(&[]).here(&none);
+    assert_eq!((named(&here).as_deref(), here.said), (Some("UTC"), None));
+    // named as a file
+    for start in ["", ":"] {
+        let tz = format!("{start}{}", localtime.display());
+        assert_eq!(named(&environment(&[("TZ", &tz)]).here(&none)), chicago);
+    }
+    let tz = none.display().to_string();
+    assert!(environment(&[("TZ", &tz)]).here(&none).said.is_some());
+    // a file of rules by no name
+    let copied = folder.join("copied");
+    let mut rules = fs::read(&database).unwrap();
+    fs::write(&copied, &rules).unwrap();
+    let tz = copied.display().to_string();
+    let here = environment(&[("TZ", &tz)]).here(&none);
+    assert!(here.zone.is_none() && here.said.is_none());
+    assert_eq!(
+        clock_at(&here, "1783000000").unwrap(),
+        (-18000, "CDT".to_owned())
+    );
+    // one past the most a file of rules may be
+    let most = usize::try_from(MOST_ZONE).unwrap();
+    for (length, read) in [(most, true), (most + 1, false)] {
+        rules.resize(length, b'\n');
+        fs::write(&copied, &rules).unwrap();
+        let here = environment(&[("TZ", &tz)]).here(&none);
+        assert_eq!(here.said.is_none(), read, "{length}");
+    }
+    fs::write(&copied, "no rules").unwrap();
+    assert!(environment(&[("TZ", &tz)]).here(&none).said.is_some());
+    assert_eq!(MOST_ZONE, 131_072);
+    // what was set is shown up to a length
+    let here = environment(&[("TZ", &"x".repeat(65))]).here(&none);
+    let shown = format!("TZ is set to '{}' in", "x".repeat(64));
+    assert!(here.said.unwrap().starts_with(&shown));
+    // names are as the database has them
+    for (tz, known) in [
+        ("America/Chicago", true),
+        ("america/chicago", false),
+        ("EST5EDT", true),
+        (":EST5", false),
+        ("AAA3BBB", false),
+        ("EST5EDT,M3.2.0,M11.1.0", true),
+        ("EST5EDT,M3.2.0,M11.1.0 ", false),
+        ("../etc/passwd", false),
+    ] {
+        let here = environment(&[("TZ", tz)]).here(&none);
+        assert_eq!(here.said.is_none(), known, "{tz}");
+    }
 }
