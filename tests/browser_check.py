@@ -54,7 +54,7 @@ on any script error, console error, failed request, request to another host or N
   python3 tests/browser_check.py --part opening --until a_check   # a part's checks up to a check function (--list-checks lists them)
   BROWSER_CHECK_FULL=1 python3 tests/browser_check.py  # the size sweeps at every width, not their sample (#1029)
 """
-import atexit, datetime as dt1751, io, json, logging, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
+import datetime as dt1751, io, json, logging, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, urllib.request, zipfile
 from decimal import Decimal
 
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
@@ -867,7 +867,15 @@ class SlimPages:
 
 def start_app():
     """Demo build in a temporary data folder, one account owning it plus a second empty profile, then the API; what
-    the app logs (its own and uvicorn's, a request's error) kept in APP_LOG too."""
+    the app logs (its own and uvicorn's, a request's error) kept in APP_LOG too. The API runs in this process, or, with
+    SANGUITY_TEST_SERVER set, as a program of its own: python, or rust."""
+    if os.environ.get("SANGUITY_TEST_SERVER"):
+        sys.path.insert(0, ROOT)
+        from tests.serving import PROVEN_PARTS
+        if PART not in PROVEN_PARTS:
+            shutil.rmtree(TMP, ignore_errors=True)
+            raise SystemExit(f"SANGUITY_TEST_SERVER: only --part {', '.join(PROVEN_PARTS)} are shown to work with a server that is a "
+                             "program of its own; the others still change the app in the check's process (tests/serving.py).")
     os.environ.update(SANGUITY_DATA=TMP, SANGUITY_RECORDS=os.path.join(TMP, "records"), SANGUITY_SERVE_STATIC="1",
                       SANGUITY_WATCH_FILE=os.path.join(TMP, "watch", "daily.json"), SANGUITY_KEY_FILE=os.path.join(TMP, "keys", "data_key"),
                       SANGUITY_WATCH_KEYS=os.path.join(TMP, "watch-keys", "receiver-secrets.json"),
@@ -909,21 +917,37 @@ def start_app():
     import shl_server
     SHL = shl_server.Server().start()   # a local HTTPS host for a SMART Health Link (#94); server.shl may reach it
     SHL.trust()
-    for attempt in range(5):   # (flake) a port picked free can be taken by another run before uvicorn binds it: then
-        with socket.socket() as s:   # its thread ends without starting, so pick again rather than wait forever
-            s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
-        os.environ["PUBLIC_ORIGINS"] = f"http://127.0.0.1:{port}"   # the return address connected sources sign in back to
-        srv = uvicorn.Server(uvicorn.Config(SlimPages(main.app) if SLIM else main.app, host="127.0.0.1", port=port, log_level="warning"))
-        run = threading.Thread(target=srv.run, daemon=True)
-        run.start()
-        while not srv.started and run.is_alive():
-            time.sleep(0.05)
-        if srv.started:
-            break
+    global APP_LOG
+    if os.environ.get("SANGUITY_TEST_SERVER"):   # a program of its own (tests/serving.py), not the app in this process
+        from tests import serving
+        www = None
+        if SLIM:   # the published image's folder of pages
+            www = shutil.copytree(os.path.join(ROOT, "www"), os.path.join(TMP, "www-published"))
+            for path, text in published_www().items():
+                with open(os.path.join(www, path), "w", encoding="utf-8", newline="") as f:
+                    f.write(text)
+        srv = serving.serve(TMP, env={"PUBLIC_ORIGINS": "{base}", "CONNECT_ALLOW_HTTP": "1"},
+                            hooks={"now": CHECK_NOW, "ca": SHL.cert, "www": www})
+        APP_LOG, base = srv.log, srv.base
+        os.environ["PUBLIC_ORIGINS"] = base
+        serving.stand_in(srv)
     else:
-        raise SystemExit("The test server couldn't bind a port in 5 tries.")
-    for name in ("sanguity", "uvicorn"):   # (once uvicorn has set up its logging)
-        logging.getLogger(name).addHandler(AppLog())
+        for attempt in range(5):   # (flake) a port picked free can be taken by another run before uvicorn binds it: then
+            with socket.socket() as s:   # its thread ends without starting, so pick again rather than wait forever
+                s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+            os.environ["PUBLIC_ORIGINS"] = f"http://127.0.0.1:{port}"   # the return address connected sources sign in back to
+            srv = uvicorn.Server(uvicorn.Config(SlimPages(main.app) if SLIM else main.app, host="127.0.0.1", port=port, log_level="warning"))
+            run = threading.Thread(target=srv.run, daemon=True)
+            run.start()
+            while not srv.started and run.is_alive():
+                time.sleep(0.05)
+            if srv.started:
+                break
+        else:
+            raise SystemExit("The test server couldn't bind a port in 5 tries.")
+        for name in ("sanguity", "uvicorn"):   # (once uvicorn has set up its logging)
+            logging.getLogger(name).addHandler(AppLog())
+        base = f"http://127.0.0.1:{port}"
 
     def keep_fresh():
         """The fresh check of each sign-in made here kept from running out as a part goes on (it lasts 5 minutes), so a
@@ -937,12 +961,12 @@ def start_app():
             except Exception as e:   # (the folder gone as the run ends, or the database busy: the next turn)
                 print(f"  keep_fresh: {type(e).__name__}")
     threading.Thread(target=keep_fresh, daemon=True).start()
-    return srv, f"http://127.0.0.1:{port}"
+    return srv, base
 
 
 # (demo-mode 6, #1176) the demo part: its own `python -m server` with SANGUITY_DEMO=1 on an empty data folder (config.DEMO is read
 # once at import, so the in-process app, a normal install, can't be switched), checked under the real CSP
-DEMO_APP = None   # [subprocess.Popen, base_url] once started
+DEMO_APP = None   # [serving.Served, base_url] once started
 # the (method, path, status) a demo visit gives on purpose: a background call, refused and not toasted (latest/seen); and the two
 # first-sign-in dates PUTs of a visitor's very first page, sent before nav.js has set the hint, as background calls
 DEMO_EXPECTED_HTTP = {("PUT", "/api/profiles/{n}/latest/seen", 403),
@@ -951,58 +975,23 @@ DEMO_SERVED = ("index.html", "settings.html", "sharing.html", "guide.html", "hou
 DEMO_NOT_SERVED = ("setup.html", "admin.html", "import.html", "sources.html", "connect.html", "share.html")
 
 
-# (#1176) the walk makes several hundred API requests from one address: the per-address numbers are raised in this
-# process only, by a runner, never by a switch in the app (a real demo has no way to lift them); the render slots stay at 2
-RUN_DEMO = [sys.executable, "-c", "import runpy, sys; from server import demo_limits as d; d.REQUESTS = d.PREVIEWS = 10 ** 6; "
-            "sys.argv = ['server']; runpy.run_module('server', run_name='__main__', alter_sys=True)"]
-
-
 def demo_app():
     """The demo app's base URL, started once: the data folder TMP/demo-mode, every SANGUITY_* path in it (nothing of the
     in-process app's folder is seen), up when /api/me answers 200 with demo true (the start generates the demo records)."""
     global DEMO_APP
     if DEMO_APP:
         return DEMO_APP[1]
-    d = os.path.join(TMP, "demo-mode")
-    for sub in ("keys", "watch-keys", "records"):
-        os.makedirs(os.path.join(d, sub), exist_ok=True)
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
-    base = f"http://127.0.0.1:{port}"
-    log_path = os.path.join(d, "server.log")
-    log = open(log_path, "wb")
-    proc = subprocess.Popen(RUN_DEMO, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env={
-        **os.environ, "SANGUITY_DEMO": "1", "SANGUITY_SERVE_STATIC": "1", "SANGUITY_DATA": d,
-        "SANGUITY_RECORDS": os.path.join(d, "records"), "SANGUITY_BUILD": os.path.join(d, "no-build"),
-        "SANGUITY_WATCH_FILE": os.path.join(d, "watch", "daily.json"), "SANGUITY_LEGACY_WWW": os.path.join(d, "www"),
-        "SANGUITY_BACKUPS": os.path.join(d, "backups"), "SANGUITY_WATCH_KEYS": os.path.join(d, "watch-keys", "keys.json"),
-        "SANGUITY_KEY_FILE": os.path.join(d, "keys", "data_key"), "SANGUITY_TESSERACT": "off",
-        "PUBLIC_ORIGINS": base, "HOST": "127.0.0.1", "PORT": str(port)})
-
-    def stop():
-        if proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(10)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-        log.close()
-    atexit.register(stop)
-    DEMO_APP = [proc, base]
-    for _ in range(1800):
-        if proc.poll() is not None:
-            break
-        try:
-            with urllib.request.urlopen(base + "/api/me", timeout=2) as r:
-                if r.status == 200 and json.load(r).get("demo") is True:
-                    return base
-        except Exception:
-            pass
-        time.sleep(0.1)
-    log.flush()
-    with open(log_path, errors="replace") as f:
-        tail = f.read()[-2000:]
-    raise RuntimeError(f"the demo app didn't come up: {tail}")
+    from tests import serving
+    # (#1176) the walk makes several hundred API requests from one address: the per-address numbers are raised by the
+    # hooks of a server the tests start, never by a switch in the app (a real demo has no way to lift them); the render slots stay at 2
+    served = serving.serve(os.path.join(TMP, "demo-mode"), hooks={"demo_limits": 10 ** 6}, env={
+        "SANGUITY_DEMO": "1", "SANGUITY_SERVE_STATIC": "1", "SANGUITY_TESSERACT": "off", "PUBLIC_ORIGINS": "{base}"})
+    DEMO_APP = [served, served.base]
+    with urllib.request.urlopen(served.base + "/api/me", timeout=20) as r:
+        demo = json.load(r).get("demo")
+    if demo is not True:
+        raise RuntimeError("the demo app came up without the demo: " + "\n".join(served.log[-20:]))
+    return served.base
 
 
 def demo_page(browser, dark=False):
