@@ -30,7 +30,7 @@ database. Both sides write the file whole, under a lock on the file beside it (.
 
 Run as a program itself (`serving.py --program`), this file is the Python server: the hooks put in, then server/__main__.py."""
 import atexit, base64, contextlib, fcntl, http.client, json, os, runpy, shutil, signal, socket, subprocess, sys, tempfile, threading, time
-from datetime import datetime
+from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BINARY = os.path.join(ROOT, "crates", "target", "debug", "sanguity")
@@ -90,12 +90,12 @@ def binary():
     return path
 
 
-def _command(which):
-    if which == "python":
-        return [sys.executable, os.path.abspath(__file__), "--program"]
-    if which == "rust":
-        return [binary()]
-    raise NotServed(f"SANGUITY_TEST_SERVER is {which!r}: python or rust")
+def chosen(which=None):
+    """python or rust: which, else SANGUITY_TEST_SERVER's."""
+    which = which or os.environ.get("SANGUITY_TEST_SERVER") or "python"
+    if which not in ("python", "rust"):
+        raise NotServed(f"SANGUITY_TEST_SERVER is {which!r}: python or rust")
+    return which
 
 
 def _paths(data):
@@ -115,8 +115,8 @@ def _free_port():
 def serve(data, *, env={}, hooks={}, which=None):
     """A Served on the data folder, once it answers. env: variables beside this process's own ({base} in one is the
     server's address); where SANGUITY_DATA isn't this folder here, every other path is put inside it too."""
-    which = which or os.environ.get("SANGUITY_TEST_SERVER") or "python"
-    return Served(_command(which), os.path.abspath(data), env, _as_written(hooks))
+    command = [binary()] if chosen(which) == "rust" else [sys.executable, os.path.abspath(__file__), "--program"]
+    return Served(command, os.path.abspath(data), env, _as_written(hooks))
 
 
 class Served:
@@ -196,7 +196,7 @@ class Served:
         try:
             c.request("GET", "/api/healthz")
             return c.getresponse().status == 204
-        except (OSError, http.client.HTTPException):
+        except (OSError, http.client.HTTPException):   # weakened: no answer yet is an answer here; _start says so when none comes
             return False
         finally:
             c.close()
@@ -222,11 +222,10 @@ class Served:
             return
         if self.running():
             self.proc.terminate()
-            try:
-                self.proc.wait(STOP_SECONDS)
-            except subprocess.TimeoutExpired:
-                pass
-        with contextlib.suppress(ProcessLookupError):   # its group: itself, if it's still there, and its own children
+            until = time.monotonic() + STOP_SECONDS
+            while self.running() and time.monotonic() < until:
+                time.sleep(0.02)
+        with contextlib.suppress(ProcessLookupError):   # weakened: nothing left of its group (itself, if it's still there, and its own children) is what's wanted
             os.killpg(self.proc.pid, signal.SIGKILL)
         self.proc.wait()
         if self.reader is not threading.current_thread():
@@ -260,7 +259,7 @@ class Served:
         self.expected = self.stopped = True
         with self.lock:
             self._end()
-            shutil.rmtree(self.folder, ignore_errors=True)
+            shutil.rmtree(self.folder, True)
         atexit.unregister(self.stop)
 
     # as uvicorn's own Server has it, for a check that may hold either
@@ -272,6 +271,134 @@ class Served:
     def should_exit(self, yes):
         if yes:
             self.stop()
+
+
+# ---------------------------------------------------------------- a check written for the app in its own process
+
+_standing = {}   # "served": the server this process's changes are passed on to
+
+
+def stand_in(served):
+    """Passes on to served what this process does to server/'s modules as if they were the running app's: a check written
+    for the app in its own process then needs no other words. Passed on: clock.start, variables of the environment, the sign-in's and
+    share links' wrong tries forgotten, a one-click update's freeze, server_settings.sharing_warning and stop_soon
+    replaced, and, by starting the program again, the restart settings read again (server_settings.forget) and a key file
+    that has changed (crypto.keyring.reset). Saved settings are read afresh here too."""
+    from server import clock, config, server_settings as ss
+    first = not _standing
+    _standing.update(served=served, key_file=config.KEY_FILE)
+    _standing["key"] = _key()
+    if first:
+        _pass_on()
+    if clock.OFFSET:
+        _tell(now=clock.now(timezone.utc))
+    served.before_restart = lambda: _restart_now(ss)
+
+
+def _key():
+    with open(_standing["key_file"], "rb") as f:   # the program's, whichever this process reads meanwhile
+        return f.read()
+
+
+def _tell(**kw):
+    served = _standing["served"]
+    if not served.stopped:
+        served.hook(**kw)
+
+
+def _tell_env(name, value):
+    _tell(env={**(_standing["served"].hooked("env") or {} if not _standing["served"].stopped else {}), name: value})
+
+
+def _pass_on():
+    from server import calendar, clock, crypto, db as dbm, security, server_settings as ss, settings, share_links, updater
+    settings.SAVED_SECONDS = -1
+    starts = clock.start
+
+    def start(instant):
+        offset = starts(instant)
+        _tell(now=clock.now(timezone.utc) if instant is not None else None)
+        return offset
+    clock.start = start
+
+    class Environment(type(os.environ)):
+        def __setitem__(self, name, value):
+            super().__setitem__(name, value)
+            _tell_env(name, value)
+
+        def __delitem__(self, name):
+            super().__delitem__(name)
+            _tell_env(name, None)
+    os.environ.__class__ = Environment
+
+    class Tries(dict):
+        def clear(self):
+            super().clear()
+            _tell(throttle_clear=time.time())
+
+    def forgets(throttle):
+        clear = throttle.clear
+
+        def told(*keys):
+            clear(*keys)
+            _tell(throttle_clear=time.time())
+        throttle._fails, throttle.clear = Tries(throttle._fails), told
+    for throttle in (security.throttle, share_links.throttle, calendar.throttle):
+        forgets(throttle)
+
+    def frozen():   # (the program lifts it itself as an update ends: as kept in the database, then)
+        db = dbm.connect()
+        try:
+            return updater._frozen if dbm.meta_get(db, updater.META) else None
+        finally:
+            db.close()
+
+    def then_told(f):
+        def told(*a, **k):
+            f(*a, **k)
+            _tell(frozen=updater._frozen)
+        return told
+    updater.freeze, updater.thaw, updater.frozen = then_told(updater.freeze), then_told(updater.thaw), frozen
+
+    warning, forget = ss.sharing_warning, ss.forget
+    _standing["stop_soon"] = ss.stop_soon
+
+    class Module(type(ss)):
+        def __setattr__(self, name, value):
+            super().__setattr__(name, value)
+            if name == "sharing_warning":
+                _tell(sharing_state=None if value is warning else value({}))
+    ss.__class__ = Module
+
+    resets = crypto.keyring.reset
+
+    def reset():
+        resets()
+        if not _standing["served"].stopped and _key() != _standing["key"]:
+            _standing["key"] = _key()
+            _standing["served"].restart()
+    crypto.keyring.reset = reset
+
+    def forgotten():
+        forget()
+        if not _standing["served"].stopped:
+            _standing["served"].restart()
+    ss.forget = forgotten
+
+
+def _restart_now(ss):
+    """Restart now ended the program: this process's stop_soon is called as the app's would have been, where a check has
+    replaced it; the settings file is left as the program left it, for its own next start to try."""
+    if ss.stop_soon is _standing["stop_soon"]:
+        return
+    was = None
+    if os.path.exists(ss.path()):
+        with open(ss.path(), "rb") as f:
+            was = f.read()
+    ss.stop_soon()
+    if was is not None:
+        with open(ss.path(), "wb") as f:
+            f.write(was)
 
 
 # ---------------------------------------------------------------- the Python server's side
