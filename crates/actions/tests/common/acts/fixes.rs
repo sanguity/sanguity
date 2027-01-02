@@ -5,6 +5,7 @@ use std::sync::Arc;
 use actions::labs::names::{self, Matched};
 use actions::{ActionError, Done, Kind, Said};
 use pycompat::json::{Int, Object, Value};
+use store::rows::ProfileId;
 use store::rows::people::{Role, profiles};
 
 use crate::common::held::parsed;
@@ -14,7 +15,6 @@ use crate::common::replay::{Area, At, Does, Reply};
 const FIXES: &str = "corrections";
 const WAITING: &str = "Waiting for you";
 const IMPORTS: &str = "an import's review";
-const EVERY: &str = "a match for every profile";
 const SET: &str = "a person's setting";
 
 /// What is put in as recorded until its action is written, and why
@@ -32,9 +32,6 @@ const NOT_YET: &[(&str, &str)] = &[
     ("DELETE same/{}", "the same result"),
     ("POST look/units", "units"),
     ("DELETE look/units/{}", "units"),
-    ("PATCH /api/labmaps/{}", EVERY),
-    ("DELETE /api/labmaps/{}", EVERY),
-    ("POST /api/labmaps/undo/{}", EVERY),
     ("GET labmaps", "the page that lists the matches, a read"),
     ("POST uploads", IMPORTS),
     ("PUT uploads/{}/files", IMPORTS),
@@ -54,6 +51,9 @@ const DOES: &[(&str, Does)] = &[
     ("PATCH labmaps/{}", change),
     ("DELETE labmaps/{}", remove),
     ("POST labmaps/undo/{}", undo),
+    ("PATCH /api/labmaps/{}", change_every),
+    ("DELETE /api/labmaps/{}", remove_every),
+    ("POST /api/labmaps/undo/{}", undo_every),
 ];
 
 const SHAPE: &str = "the route refuses a field that isn't its type or is too long";
@@ -101,6 +101,12 @@ fn flag(body: &Object, key: &str, unsaid: bool) -> bool {
 fn id_of(at: &At<'_>) -> Result<i64, ActionError> {
     let part = at.parts.first().ok_or_else(failed)?;
     part.parse().map_err(|_| failed())
+}
+
+/// The profile an admin's change is made from, where the path names one
+fn from(at: &At<'_>) -> Option<ProfileId> {
+    let id = at.query("profile")?;
+    id.parse().ok().map(ProfileId) // weakened: the step then differs
 }
 
 /// The answer with the records as the page loads them, and their revision
@@ -177,4 +183,34 @@ fn remove(at: &mut At<'_>) -> Result<Reply, ActionError> {
 fn undo(at: &mut At<'_>) -> Result<Reply, ActionError> {
     let done = names::undo(at.desk, &at.call, at.profile, id_of(at)?)?;
     asked(at, &done, ok())
+}
+
+fn change_every(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let body = sent(at);
+    let (target, keep) = (word(&body, "target"), flag(&body, "keep", false));
+    let (id, from) = (id_of(at)?, from(at));
+    let done = names::change_every(at.desk, &at.call, from, id, target, keep)?.value;
+    let mut answer = done.shown;
+    // no importer has the recorded one's name, which is then its label
+    let label = answer.get("importer").cloned().unwrap_or(Value::Null);
+    answer.insert("label", label);
+    if let Some(change) = done.change {
+        answer.insert("change", int(change));
+    }
+    Ok(Reply::json(200, Value::Object(answer)))
+}
+
+fn remove_every(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let done = names::remove_every(at.desk, &at.call, from(at), id_of(at)?)?;
+    let mut answer = ok();
+    if let Some(change) = done.value {
+        answer.insert("change", int(change));
+    }
+    Ok(Reply::json(200, Value::Object(answer)))
+}
+
+fn undo_every(at: &mut At<'_>) -> Result<Reply, ActionError> {
+    let from = from(at).ok_or_else(failed)?;
+    names::undo_every(at.desk, &at.call, from, id_of(at)?)?;
+    Ok(Reply::json(200, Value::Object(ok())))
 }

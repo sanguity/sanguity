@@ -7,27 +7,33 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use actions::labs::names::{self, Change, New};
-use actions::{ActionError, By, Call, Denied, Desk, Kind};
+use actions::{ActionError, By, Call, Denied, Desk, Heard, Kind};
 use pycompat::date::{Date, DateTime, Offset};
 use pycompat::json::{Int, Object, Options, Style, Value};
 use pycompat::zone::Zone;
 use records::Edition;
+use records::review::labs::Match;
+use store::activity::System;
 use store::raw;
+use store::rows::labs::Hashed;
 use store::rows::people::Role;
-use store::rows::records::labmap_changes;
+use store::rows::records::{labmap_changes, labmaps};
 use store::rows::{ProfileId, UserId};
-use store::tx::Read;
+use store::sealed::KeptSpaced;
+use store::tx::{Read, Write};
 use vault::password::Pepper;
 
 use common::Made;
 use common::acts::fixes;
 use common::desk::{AT, parts};
 use common::held;
+use common::helper::Listening;
 use common::replay::replay;
-use common::rows::{read, user};
+use common::rows::{lines, read, user, write};
 
 /// The profile, its editor and an admin, as the table's rows name them
 const P: ProfileId = ProfileId(1);
+const OTHER: ProfileId = ProfileId(2);
 const EDITOR: UserId = UserId(2);
 const ADMIN: UserId = UserId(3);
 
@@ -88,6 +94,7 @@ fn still(_: &Read<'_>) -> Result<(), ActionError> {
 
 struct World {
     desk: Desk,
+    heard: std::sync::Arc<Listening>,
     zone: Zone,
     at: i64,
 }
@@ -99,6 +106,8 @@ fn world(test: &str, edition: Edition, tables: &Object) -> Made<World> {
     parts.pepper = Pepper::from_bytes(std::array::from_fn(|i| {
         u8::try_from(i).unwrap_or(0).wrapping_add(32)
     }));
+    let heard = std::sync::Arc::new(Listening::default());
+    parts.ears = heard.clone();
     let desk = Desk::new(parts);
     let fixed = json(
         r#"{"users": [{"id": 2, "username": "editor", "pw_hash": "made-up", "is_admin": 0, "created": 1794000000},
@@ -116,6 +125,7 @@ fn world(test: &str, edition: Edition, tables: &Object) -> Made<World> {
     held::insert(&desk, &all)?;
     Ok(World {
         desk,
+        heard,
         zone: Zone::utc(),
         at: AT,
     })
@@ -202,6 +212,49 @@ impl World {
         })
     }
 
+    /// `f` in one write, as an import's save or undo has it; None for an account removed since
+    fn write<T>(
+        &self,
+        by: Option<UserId>,
+        f: impl FnOnce(&Write<'_>, &Call<'_>) -> Result<T, ActionError>,
+    ) -> Made<Result<T, ActionError>> {
+        let mut call = self.call(by.unwrap_or(EDITOR))?;
+        if by.is_none() {
+            call.by = By::Removed { ip: None };
+        }
+        let store = self.desk.store();
+        let saved = store.write(|_| Ok::<_, ActionError>(()), |w| f(w, &call));
+        Ok(saved.map(|saved| saved.value))
+    }
+
+    fn map(&self, owner: Option<ProfileId>, id: i64) -> Made<Option<labmaps::Row>> {
+        read(&self.desk, |r| labmaps::get(r, owner, id))
+    }
+
+    fn target(&self, owner: Option<ProfileId>, id: i64) -> Made<Option<String>> {
+        let row = self.map(owner, id)?.ok_or("no such match")?;
+        let opened = row
+            .target
+            .map(|target| target.open(self.desk.store().keys()));
+        Ok(opened
+            .transpose()
+            .map_err(|_| "a target that doesn't open")?)
+    }
+
+    fn rev(&self, p: ProfileId) -> Made<Option<i64>> {
+        use store::rows::people::profiles;
+        read(&self.desk, |r| profiles::records_rev(r, p))
+    }
+
+    /// The names the profile's labs are charted under
+    fn charted(&self, p: ProfileId) -> Made<Vec<String>> {
+        let mut call = self.call(EDITOR)?;
+        call.by = By::Program(System::StartUp);
+        let records = self.desk.records(&call, p)?.ok_or("records")?;
+        let labs = records.records().labs.iter();
+        Ok(labs.map(|series| series.name.to_string()).collect())
+    }
+
     /// Every row of the tables of labs, as written
     fn rows(&self) -> Made<BTreeMap<(String, i64), String>> {
         let held = held::held(&self.desk)?;
@@ -241,6 +294,31 @@ fn denied<T>(done: Result<T, ActionError>) -> Made<Denied> {
     }
 }
 
+/// A match as one made before this review was, of no import
+fn a_match<'a>(
+    id: Option<i64>,
+    lookup: &'a str,
+    source: &'a KeptSpaced,
+    target: &'a String,
+) -> labmaps::New<'a> {
+    labmaps::New {
+        id,
+        lookup,
+        importer: "csv",
+        source,
+        target: Some(target),
+        created_by: None,
+        created_name: "admin",
+        created: AT,
+        changed_by: None,
+        changed_name: None,
+        changed: None,
+        import_id: None,
+        used: None,
+        checked: Some(AT),
+    }
+}
+
 // ------------------------------------------------------------ as recorded
 
 #[test]
@@ -248,11 +326,76 @@ fn lab_actions_as_recorded() -> Made<()> {
     let folder =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/recorded/acts/fixes");
     let ran = replay(&fixes::area(), &folder, Edition::Server, "labs-recorded")?;
-    assert!(ran.asked > 25, "{ran:?}");
+    assert!(ran.asked > 45, "{ran:?}");
     Ok(())
 }
 
 // ------------------------------------------------------------ who may
+
+#[test]
+fn for_every_profile_only_an_admin() -> Made<()> {
+    let labs = [
+        (1, "ALT (SGPT)", "U/L", ""),
+        (1, "ALT", "U/L", ""),
+        (4, "ALT (SGPT)", "U/L", ""),
+        (4, "ALT", "U/L", ""),
+    ];
+    let w = with_labs("labs-every", &labs)?;
+    let d = &w.desk;
+    let (editor, admin) = (w.call(EDITOR)?, w.call(ADMIN)?);
+    let id = w.write(Some(ADMIN), |w, c| {
+        let pepper = d.ctx(c).pepper;
+        let lookup = records::keys::marks::lab_map(pepper, "csv", "ALT (SGPT)", "U/L", "", None);
+        let source = json(r#"{"name": "ALT (SGPT)", "unit": "U/L", "loinc": ""}"#);
+        let source = KeptSpaced(source.unwrap_or(Value::Null));
+        let target = "ALT".to_owned();
+        let new = a_match(None, &lookup, &source, &target);
+        Ok(labmaps::insert(w, None, &new)?)
+    })??;
+    let refused = [
+        denied(names::change_every(d, &editor, None, id, None, false))?,
+        denied(names::remove_every(d, &editor, Some(P), id))?,
+        denied(names::undo_every(d, &editor, P, 1))?,
+    ];
+    assert_eq!(refused, [Denied::NotAdmin; 3]);
+    // an admin who isn't a member of it makes none from a profile's page
+    let from = denied(names::change_every(d, &admin, Some(OTHER), id, None, false))?;
+    assert_eq!(from, Denied::NoProfile);
+    assert_eq!(w.target(None, id)?.as_deref(), Some("ALT"));
+    // the editor's own way doesn't reach it
+    let to = Change {
+        target: None,
+        refile: false,
+        keep: false,
+    };
+    let (kind, _) = words(names::change(d, &editor, P, id, &to))?;
+    assert_eq!(kind, Kind::Gone);
+
+    // what is kept of every profile's records goes with the change, though no revision of the other's moves
+    let (joined, apart) = (["ALT", "ALT"], ["ALT (SGPT)", "ALT"]);
+    assert_eq!(w.charted(P)?, joined);
+    assert_eq!(w.charted(OTHER)?, joined);
+    let rev = w.rev(OTHER)?;
+    let done = names::change_every(d, &admin, Some(P), id, None, false)?.value;
+    assert_eq!(w.charted(OTHER)?, apart);
+    let change = done.change.ok_or("a change")?;
+    let heard = |w: &World| w.heard.0.lock().map_or(0, |heard| heard.len());
+    let before = heard(&w);
+    names::undo_every(d, &admin, P, change)?;
+    assert_eq!(w.charted(OTHER)?, joined);
+    assert_eq!(w.charted(P)?, joined);
+    assert_eq!(w.rev(OTHER)?, rev);
+    // the profile it was made from has another revision, and is told of it
+    assert_eq!(heard(&w), before + 1);
+    let last = w.heard.0.lock().map_or(None, |heard| heard.last().cloned());
+    assert!(
+        matches!(last, Some(Heard::RecordsChanged(P, _))),
+        "{last:?}"
+    );
+    names::remove_every(d, &admin, None, id)?;
+    assert!(w.map(None, id)?.is_none());
+    Ok(())
+}
 
 #[test]
 fn a_viewer_and_a_stranger_change_nothing() -> Made<()> {
@@ -300,8 +443,8 @@ fn the_role_is_asked_again_where_it_is_written() -> Made<()> {
             _ => Err(Denied::SignedOut.into()),
         }
     };
-    let mut editor = w.call(EDITOR)?;
-    editor.still = &ends;
+    let (mut editor, mut admin) = (w.call(EDITOR)?, w.call(ADMIN)?);
+    (editor.still, admin.still) = (&ends, &ends);
     let new = New {
         name: "Glucose",
         target: None,
@@ -309,10 +452,228 @@ fn the_role_is_asked_again_where_it_is_written() -> Made<()> {
     };
     assert_eq!(denied(names::add(d, &editor, P, &new))?, Denied::SignedOut);
     assert_eq!(looks.get(), 2);
+    looks.set(0);
+    let every = names::change_every(d, &admin, None, 1, None, false);
+    assert_eq!(denied(every)?, Denied::NotAdmin);
+    assert_eq!(looks.get(), 2);
+
+    // an admin taken out of the profile whose page it is made from, once they were let in
+    looks.set(0);
+    let leaves = |_: &Read<'_>| {
+        looks.set(looks.get() + 1);
+        if looks.get() == 2 {
+            let of = |column: &str, id| (column.to_owned(), raw::Cell::Int(id));
+            let gone = raw::Change::Delete {
+                table: "memberships".to_owned(),
+                key: vec![of("user_id", ADMIN.0), of("profile_id", P.0)],
+            };
+            raw::change(d.store(), &[gone])?;
+        }
+        Ok(())
+    };
+    admin.still = &leaves;
+    let every = names::change_every(d, &admin, Some(P), 1, None, false);
+    assert_eq!(denied(every)?, Denied::NoProfile);
+    assert!(looks.get() > 2);
+    Ok(())
+}
+
+#[test]
+fn another_profile_s_match_is_none() -> Made<()> {
+    let w = with_labs("labs-another", &[(1, "Glucose", "mg/dL", "")])?;
+    let (d, c) = (&w.desk, w.call(EDITOR)?);
+    let id = w.write(None, |w, c| {
+        let m = matched(d, c, OTHER, "Made secret", Some("Glucose"), false);
+        names::remember(w, c, OTHER, &[m], 4)?;
+        Ok(store::rows::labs::find(
+            w,
+            Hashed::Labmaps,
+            Some(OTHER),
+            &matched(d, c, OTHER, "Made secret", None, false).lookup,
+        )?)
+    })??;
+    let id = id.ok_or("a match")?;
+    let to = Change {
+        target: None,
+        refile: false,
+        keep: true,
+    };
+    let (there, none) = (
+        names::change(d, &c, P, id, &to),
+        names::change(d, &c, P, 999, &to),
+    );
+    assert_eq!(words(there)?, words(none)?);
+    let (there, none) = (names::remove(d, &c, P, id), names::remove(d, &c, P, 999));
+    assert_eq!(words(there)?, words(none)?);
+    assert!(lines(d, Some(P))?.is_empty());
+    assert!(w.map(Some(OTHER), id)?.is_some());
+    Ok(())
+}
+
+// ------------------------------------------------------------ an import's review
+
+/// A match as a review makes it
+fn matched(
+    d: &Desk,
+    c: &Call<'_>,
+    p: ProfileId,
+    name: &str,
+    target: Option<&str>,
+    replaces_unchecked: bool,
+) -> Match {
+    let pepper = d.ctx(c).pepper;
+    Match {
+        lookup: records::keys::marks::lab_map(pepper, "csv", name, "mg/dL", "", Some(p.0)),
+        importer: "csv".to_owned(),
+        name: name.to_owned(),
+        unit: "mg/dL".to_owned(),
+        loinc: String::new(),
+        target: target.map(str::to_owned),
+        replaces_unchecked,
+    }
+}
+
+#[test]
+fn undone_with_its_import_unless_used_since() -> Made<()> {
+    let w = with_labs("labs-undone", &[(1, "Glucose", "mg/dL", "")])?;
+    let d = &w.desk;
+    // what import 1's review made of each: one to go, one used since, and one changed since
+    let maps = w.write(Some(EDITOR), |w, c| {
+        let all = ["Made one", "Made two", "Made three"];
+        let all = all.map(|name| matched(d, c, P, name, None, false));
+        assert_eq!(names::remember(w, c, P, &all, 1)?, 3);
+        let other = matched(d, c, P, "Made four", None, false);
+        assert_eq!(names::remember(w, c, P, &[other], 2)?, 1);
+        names::used(w, c, P, &[2])?;
+        Ok(vec![1, 2, 3, 4])
+    })??;
+    let to = Change {
+        target: Some("Glucose"),
+        refile: false,
+        keep: false,
+    };
+    names::change(d, &w.call(EDITOR)?, P, 3, &to)?;
+    let gone = w.write(Some(EDITOR), |w, _| names::forget(w, P, 1))??;
+    assert_eq!(gone, 1);
+    let left: Vec<bool> = maps
+        .iter()
+        .map(|id| Ok(w.map(Some(P), *id)?.is_some()))
+        .collect::<Made<_>>()?;
+    assert_eq!(left, [false, true, true, true]);
+    Ok(())
+}
+
+#[test]
+fn forget_profile_leaves_what_others_use() -> Made<()> {
+    let w = with_labs("labs-forgotten", &[(1, "Glucose", "mg/dL", "")])?;
+    let d = &w.desk;
+    let counted = || read(d, |r| r.meta("labmaps_rev"));
+    w.write(Some(EDITOR), |w, c| {
+        let mine = ["Made one", "Made two"].map(|name| matched(d, c, P, name, None, false));
+        names::remember(w, c, P, &mine, 1)?;
+        let theirs = matched(d, c, OTHER, "Made one", None, false);
+        names::remember(w, c, OTHER, &[theirs], 4)?;
+        // one this profile's import made, which an admin has for every profile
+        let source = json(r#"{"name": "Made one", "unit": "mg/dL", "loinc": ""}"#);
+        let source = KeptSpaced(source.unwrap_or(Value::Null));
+        let target = "Glucose".to_owned();
+        let new = labmaps::New {
+            changed: Some(AT),
+            import_id: Some(1),
+            ..a_match(None, "made for every profile", &source, &target)
+        };
+        labmaps::insert(w, None, &new)?;
+        Ok(())
+    })??;
+    let before = counted()?;
+    let gone = w.write(Some(EDITOR), |w, _| names::forget_profile(w, P))??;
+    assert_eq!(gone, 2);
+    let of = |p| read(d, |r| Ok(labmaps::of_profile(r, p)?.count()));
+    assert_eq!((of(Some(P))?, of(Some(OTHER))?, of(None)?), (0, 1, 1));
+    // a review that waits is planned again, and only where something went
+    let after = counted()?;
+    assert_ne!(before, after);
+    let none = w.write(Some(EDITOR), |w, _| names::forget_profile(w, P))??;
+    assert_eq!((none, counted()?), (0, after));
+    Ok(())
+}
+
+#[test]
+fn a_confirm_replaces_a_match_still_to_check() -> Made<()> {
+    let w = with_labs("labs-to-check", &[(1, "Glucose", "mg/dL", "")])?;
+    let d = &w.desk;
+    let old = |name: &str, checked: Option<i64>| {
+        let c = w.call(EDITOR)?;
+        let m = matched(d, &c, P, name, None, false);
+        let source = json(&format!(
+            r#"{{"name": "{name}", "unit": "mg/dL", "loinc": ""}}"#
+        ))?;
+        write(d, |w| {
+            let (source, target) = (KeptSpaced(source), "Glucose".to_owned());
+            let new = labmaps::New {
+                created: 5,
+                import_id: Some(1),
+                used: Some(6),
+                checked,
+                ..a_match(None, &m.lookup, &source, &target)
+            };
+            labmaps::insert(w, Some(P), &new)
+        })
+    };
+    let (to_check, checked) = (old("Made B6", None)?, old("Made B7", Some(7))?);
+    let confirm = |replaces: bool| {
+        w.write(Some(EDITOR), |w, c| {
+            let all = ["Made B6", "Made B7"];
+            let all = all.map(|name| matched(d, c, P, name, Some("Made"), replaces));
+            names::remember(w, c, P, &all, 2)
+        })
+    };
+    // one remembered meanwhile wins, unless the review said it was to check
+    assert_eq!(confirm(false)??, 0);
+    assert_eq!(w.target(Some(P), to_check)?.as_deref(), Some("Glucose"));
+    assert_eq!(confirm(true)??, 1);
+    assert_eq!(w.target(Some(P), to_check)?.as_deref(), Some("Made"));
+    assert_eq!(w.target(Some(P), checked)?.as_deref(), Some("Glucose"));
+    // it is this review's from now on: checked, and unused since
+    let row = w.map(Some(P), to_check)?.ok_or("the match")?;
+    assert_eq!(
+        (row.import_id, row.used, row.checked),
+        (Some(2), None, Some(AT))
+    );
+    assert_eq!((row.created, &*row.created_name), (AT, "editor"));
+    assert_eq!(confirm(true)??, 0);
     Ok(())
 }
 
 // ------------------------------------------------------------ columns
+
+/// A match put back takes a number of its own where another has its number by now
+#[test]
+fn a_match_is_put_back_beside_one_of_its_number() -> Made<()> {
+    let w = with_labs("labs-number", &[(1, "Glucose", "mg/dL", "")])?;
+    let (d, c) = (&w.desk, w.call(EDITOR)?);
+    let change = w.write(None, |w, c| {
+        let one = matched(d, c, P, "Made one", Some("Glucose"), false);
+        names::remember(w, c, P, &[one], 1)
+    })?;
+    assert_eq!(change?, 1);
+    let change = names::remove(d, &c, P, 1)?.value;
+    let source = json(r#"{"name": "Made two", "unit": "", "loinc": ""}"#)?;
+    let (lookup, target) = ("another", "Glucose".to_owned());
+    write(d, |w| {
+        labmaps::insert(
+            w,
+            Some(P),
+            &a_match(Some(1), lookup, &KeptSpaced(source), &target),
+        )
+    })?;
+    names::undo(d, &c, P, change)?;
+    let row = w.map(Some(P), 1)?.ok_or("the other")?;
+    assert_eq!(row.lookup, lookup);
+    let back = w.map(Some(P), 2)?.ok_or("the match put back")?;
+    assert_eq!((back.import_id, back.created), (Some(1), AT));
+    Ok(())
+}
 
 /// A series whose import isn't the profile's is no lab of it
 #[test]
@@ -402,6 +763,24 @@ fn what_can_t_be_read_is_not_written_over() -> Made<()> {
     assert!(unreadable(names::undo(d, &c, P, 1)));
     let rows = read(d, |r| Ok(labmap_changes::of_profile(r, P)?.count()))?;
     assert_eq!(rows, 1);
+    // where a series is, by another match than the one that is made
+    let labs_apart = [
+        (1, "ALT (SGPT)", "mg/dL", ""),
+        (1, "ALT", "mg/dL", ""),
+        labs[1],
+    ];
+    let w = with_labs("labs-unread-apart", &labs_apart)?;
+    let (d, c) = (&w.desk, w.call(EDITOR)?);
+    w.write(None, |w, c| {
+        let other = matched(d, c, P, "ALT (SGPT)", Some("ALT"), false);
+        names::remember(w, c, P, &[other], 1)
+    })??;
+    spoil(&w, "labmaps", 1, "target")?;
+    let to_alt = New {
+        target: Some("ALT"),
+        ..add
+    };
+    assert!(unreadable(names::add(d, &c, P, &to_alt)));
     // a series
     let w = with_labs("labs-unread-series", &labs)?;
     spoil(&w, "series", 3, "body")?;
