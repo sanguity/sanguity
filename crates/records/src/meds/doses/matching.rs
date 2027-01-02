@@ -111,6 +111,12 @@ impl Counts {
     }
 }
 
+impl Counts {
+    pub fn said(&self) -> String {
+        String::new()
+    }
+}
+
 /// `counts`
 pub fn counts(doses: &[Entry]) -> Counts {
     let of = |status: &str| doses.iter().filter(|d| d.is(status)).count();
@@ -365,6 +371,12 @@ impl ScheduleCounts {
             ("skipped", self.skipped),
             ("other", self.other),
         ])
+    }
+}
+
+impl ScheduleCounts {
+    pub fn said(&self) -> String {
+        String::new()
     }
 }
 

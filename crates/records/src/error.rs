@@ -43,6 +43,8 @@ pub enum LogicError {
     Refused(Refusal),
     /// The records' bodies have been taken already
     Taken,
+    /// The clock's time can't be written
+    Clock,
 }
 
 impl fmt::Display for LogicError {
@@ -52,6 +54,7 @@ impl fmt::Display for LogicError {
             LogicError::Unreadable(Table(table)) => write!(f, "a row of {table} can't be read"),
             LogicError::Refused(Refusal(sentence)) => f.write_str(sentence),
             LogicError::Taken => f.write_str("the records' bodies have been taken"),
+            LogicError::Clock => f.write_str("the clock's time can't be written"),
         }
     }
 }
