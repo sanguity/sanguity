@@ -240,12 +240,6 @@ pub(super) fn units_basis<L: Borrow<Line>, D: Borrow<Entry>>(
         Some(_) => return None,
         None => &[],
     };
-    if counts
-        .iter()
-        .any(|c| truthy(Some(c)) && !matches!(c, Value::Object(_)))
-    {
-        return None;
-    }
     let usual = usual_qty(own_qty);
     let mut items = Vec::new();
     if let Some(last) = fills.last() {
@@ -263,13 +257,21 @@ pub(super) fn units_basis<L: Borrow<Line>, D: Borrow<Entry>>(
         }
     }
     for c in counts {
-        let Value::Object(c) = c else { continue };
-        let day = match c.get("day") {
-            Some(Value::Str(day)) => date(day).filter(|day| day.ordinal() <= today.ordinal()),
-            _ => None,
+        // an empty one says nothing was counted
+        if !truthy(Some(c)) {
+            continue;
+        }
+        // what was counted isn't known where one can't be read: the others alone may say too much is left
+        let Value::Object(c) = c else { return None };
+        let Some(Value::Str(day)) = c.get("day") else {
+            return None;
         };
+        let (day, n) = (date(day)?, amount(c.get("amount"), true)?);
         let unit = unit_of(c.get("unit"));
-        if let (Some(day), Some(n), false) = (day, amount(c.get("amount"), true), unit.is_empty()) {
+        if unit.is_empty() {
+            return None;
+        }
+        if day.ordinal() <= today.ordinal() {
             items.push(Item {
                 day,
                 kind: Kind::Count,
