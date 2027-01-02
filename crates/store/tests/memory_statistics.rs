@@ -33,6 +33,9 @@ fn statistics_of_any_number_of_rows_are_not_held() -> Result<(), Box<dyn Error>>
     let (what, limits) = (What::default(), Limits::server());
     let made = create(&store, &to, &what, now, &limits, &mut |_, _| {})?;
     drop(store);
+    // only the backup keeps them: a check also opens the install's own database, to count its rows
+    Connection::open(data.join("sanguity.db"))?
+        .execute_batch("DROP TABLE sqlite_stat1; DROP TABLE sqlite_stat4; VACUUM")?;
     let key = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/recorded/key");
     let ring = Keyring::parse(&fs::read(key)?)?;
 
@@ -41,7 +44,7 @@ fn statistics_of_any_number_of_rows_are_not_held() -> Result<(), Box<dyn Error>>
         Ok(check(&backup, &Folder::new(&data)))
     })?;
     assert!(report.ok, "{:?}", report.problems);
-    assert!(added < 32 * MB, "{} MB", added / MB);
+    assert!(added < 16 * MB, "{} MB", added / MB);
     fs::remove_dir_all(&data)?;
     Ok(())
 }
