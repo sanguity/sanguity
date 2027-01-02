@@ -185,8 +185,19 @@ pub(crate) type Measure = (u8, Dec);
 
 /// Whether a result's value is the one written `value`: in the same words, or the same number with the same comparator
 /// (`routes_edits._result_matches`)
-pub fn says(_point: &[Value], _value: &str) -> bool {
-    false
+pub fn says(point: &[Value], value: &str) -> bool {
+    let held = Held::list(point);
+    let said = Value::Str(strip(value).to_owned());
+    if Value::Str(strip(&held.reported()).to_owned()) == said {
+        return true;
+    }
+    let typed = Held {
+        t: Cow::Borrowed(""),
+        number: Cow::Borrowed(&NONE),
+        shown: &said,
+    };
+    held.value()
+        .is_some_and(|value| typed.value() == Some(value))
 }
 
 /// The number of a printed value, every digit of a whole one

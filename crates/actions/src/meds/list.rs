@@ -29,7 +29,7 @@ use super::follow::{self, Left, Moved};
 use crate::call::{By, Call};
 use crate::desk::{Desk, Opened};
 use crate::done::{ActionError, Done, Kind, Said, later};
-use crate::fixes::{Came, came, correct, moved_of, similar, value_of, with_hidden};
+use crate::fixes::{Came, came, correct, made_with, moved_of, similar, value_of, with_hidden};
 use crate::gate::{self, CHANGED, Need};
 
 /// An entry's fields, in the order they are kept in, each with the most characters it takes; a day is checked as one
@@ -62,7 +62,7 @@ const NO_MED: &str = "No such medication.";
 const NO_OWN: &str = "No such medication of your own.";
 const NO_LISTED: &str = "No such medication in the records.";
 pub(crate) const NO_EVENT: &str = "There's no such event in this profile's records.";
-const NO_EDIT: &str = "No such edit.";
+pub(crate) const NO_EDIT: &str = "No such edit.";
 
 fn refused(kind: Kind, words: impl Into<std::borrow::Cow<'static, str>>) -> ActionError {
     Said::new(kind, words).into()
@@ -483,7 +483,7 @@ fn ready<T>(
 
 // ------------------------------------------------------------ what couldn't be read
 
-/// [`Assembled::not_all_read`], of records that may be none
+/// [`records::assemble::Assembled::not_all_read`], of records that may be none
 fn left_out(now: Option<&Opened>) -> bool {
     now.is_some_and(|now| now.records.not_all_read())
 }
@@ -1238,7 +1238,7 @@ fn med_record(w: &Write<'_>, p: ProfileId, id: i64) -> Result<Came, ActionError>
 }
 
 /// Sixteen hex digits at random
-fn random() -> Result<String, ActionError> {
+pub(crate) fn random() -> Result<String, ActionError> {
     let mut bytes = [0; 8];
     getrandom::fill(&mut bytes).map_err(|_| StoreError::Vault(VaultError::NoRandom))?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
@@ -1383,17 +1383,10 @@ pub fn separate(
         let mut moved = moved_of(&value)?.cloned().unwrap_or_default();
         let mut gone = vec![edit];
         if let Some(batch) = value.get("batch").filter(|batch| truthy(batch)) {
-            for other in edits::of_profile(w, p)? {
-                let other = readable(other)?;
-                if other.id == edit {
-                    continue;
-                }
-                let theirs = value_of(w, other.value.as_ref())?;
-                if theirs.get("batch") == Some(batch) {
-                    gone.push(other.id);
-                    if let Some(more) = moved_of(&theirs)? {
-                        moved = follow::merged(&moved, more, w.of_a_phone())?;
-                    }
+            for (other, theirs) in made_with(w, p, &row, batch)? {
+                gone.push(other.id);
+                if let Some(more) = moved_of(&theirs)? {
+                    moved = follow::merged(&moved, more, w.of_a_phone())?;
                 }
             }
         }
