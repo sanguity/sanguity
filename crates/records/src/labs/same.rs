@@ -351,7 +351,7 @@ impl Read {
 
 /// What identifies result `n` of a series across re-imports: by the time it was imported with, so the same before and
 /// after its date is fixed. None for a series whose unit is no text.
-pub(crate) fn result_key(series: &Series, n: usize) -> Option<String> {
+pub fn result_key(series: &Series, n: usize) -> Option<String> {
     let point = points::at(series, n, Field::Numbers)?;
     points::key(series, &point).ok()
 }

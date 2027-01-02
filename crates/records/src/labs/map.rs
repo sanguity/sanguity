@@ -242,7 +242,7 @@ fn said(body: &Map, key: &str) -> String {
 }
 
 /// A saved series' name as its lab reported it: kept beside the name a match gave it
-pub(crate) fn reported(body: &Map) -> String {
+pub fn reported(body: &Map) -> String {
     match body.get("reported") {
         Some(value) if truthy(value) => py_str(value),
         _ => said(body, "name"),
@@ -250,7 +250,7 @@ pub(crate) fn reported(body: &Map) -> String {
 }
 
 /// A series' LOINC code: its own, else the one its source key names
-pub(crate) fn series_loinc(body: &Map) -> String {
+pub fn series_loinc(body: &Map) -> String {
     let mut code = said(body, "loinc");
     if code.is_empty()
         && let Some(Value::Str(key)) = body.get("key")

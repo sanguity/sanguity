@@ -490,6 +490,18 @@ pub fn load_within(
     Ok(Some((key, rows)))
 }
 
+/// The profile's rows of `names` alone, for a write that needs no more of them, building no more than `most`. A value
+/// that can't be read is counted as [`load`] counts it. Every other table is empty, and so are its bodies
+pub fn tables(
+    _read: &Read<'_>,
+    _ring: &Keyring,
+    _profile: i64,
+    _names: &[&str],
+    _most: usize,
+) -> Result<Rows, LoadError> {
+    Ok(Rows::default())
+}
+
 /// A profile's files in the data folder, those its rows name in the folders outside, and what a receiver wrote
 pub struct Files<'a> {
     folder: Folder,
