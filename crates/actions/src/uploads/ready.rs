@@ -7,9 +7,8 @@ use pycompat::json::Value;
 use store::error::StoreError;
 use store::rows::ProfileId;
 use store::tx::Read;
-use vault::key::Keyring;
 
-use super::{READY, SealedFile, UploadId, folder, listed, row};
+use super::{READY, SealedFile, SealedJob, UploadId, folder, listed, row};
 use crate::desk::Desk;
 use crate::done::ActionError;
 
@@ -26,8 +25,8 @@ pub(crate) struct ReadyFile {
 impl ReadyFile {
     /// The file opened, to be given to a reader. Once the reader has ended, [`SealedFile::damaged`] says whether a part
     /// of it was found damaged
-    pub(crate) fn open(&self, ring: &Keyring) -> Result<Arc<SealedFile>, StoreError> {
-        Ok(Arc::new(SealedFile::open(&self.at, ring, self.bytes)?))
+    pub(crate) fn open(&self, job: &Arc<SealedJob>) -> Result<Arc<SealedFile>, StoreError> {
+        Ok(Arc::new(SealedFile::open(job, &self.at, self.bytes)?))
     }
 }
 

@@ -279,6 +279,11 @@ impl Store {
         &self.keys
     }
 
+    /// [`Store::keys`], for what outlives the borrow of the store
+    pub fn shared_keys(&self) -> Arc<Keyring> {
+        Arc::clone(&self.keys)
+    }
+
     /// The data folder the store has open
     pub fn folder(&self) -> &Folder {
         &self.folder

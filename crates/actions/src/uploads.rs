@@ -43,7 +43,7 @@ pub use clean::{clean, sweep_stale};
 pub use finish::finish;
 pub(crate) use finish::finish_with;
 pub(crate) use ready::{ReadyFile, ready_files};
-pub(crate) use sealed::SealedFile;
+pub(crate) use sealed::{SealedFile, SealedJob};
 
 const RECEIVING: &str = "receiving";
 const READY: &str = "ready";

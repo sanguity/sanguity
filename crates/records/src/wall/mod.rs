@@ -1,7 +1,8 @@
 //! A read of an upload in a child process with limits of its own, on a server
 //!
-//! `run` starts the reader, hands it the job and the upload's files as open descriptors, and takes what it says as
-//! frames (`frame`). `serve_child` is the reader itself. Nothing the reader says is taken as it is.
+//! `run` starts the reader, hands it the job, and takes what it says as frames (`frame`). `serve_child` is the reader
+//! itself. Nothing the reader says is taken as it is. The upload's files are the parent's: the reader is handed a sealed
+//! copy of a small one, and asks for a part of any other at a time.
 //!
 //! Without the `server` feature only the plain types are here: what a read is given, says and refuses, for an app that
 //! reads in its own way.
@@ -58,6 +59,10 @@ pub struct WallLimits {
     pub parsed_bytes: usize,
     /// Of all the recordings, packed
     pub wave_bytes: usize,
+    /// The largest file the reader is handed as a copy in memory; of a larger one it asks for parts
+    pub copy_file: u64,
+    /// The most bytes of all such copies together; past it the reader asks for parts of the rest
+    pub copy_all: u64,
 }
 
 /// A read of one upload. The files are handed to `run` beside it, in the order of `names`.
@@ -190,7 +195,8 @@ impl WallLimits {
 }
 
 /// 0.4.2's child: 1,536 MB, ten minutes, 30 seconds to start, and its recordings; an answer's text has twice what it may
-/// send back at once there, JSON being the longer form
+/// send back at once there, JSON being the longer form. A file of 16 MiB at the most is handed over as a copy, 64 MiB of
+/// copies in all
 impl Default for WallLimits {
     fn default() -> WallLimits {
         WallLimits {
@@ -200,6 +206,8 @@ impl Default for WallLimits {
             answer_bytes: 128 << 20,
             parsed_bytes: 1024 << 20,
             wave_bytes: MAX_UPLOAD_PACKED,
+            copy_file: 16 * MIB,
+            copy_all: 64 * MIB,
         }
     }
 }

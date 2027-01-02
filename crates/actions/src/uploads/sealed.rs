@@ -3,7 +3,7 @@
 use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use records::import::{Open, OpenError};
 use store::error::StoreError;
@@ -14,6 +14,26 @@ use zeroize::Zeroizing;
 
 /// How many opened chunks are kept, for a reader that goes back and forth between two places
 const KEPT: usize = 2;
+
+/// The sealed files of one job: the keys they are opened with, and the chunks of them last opened
+pub(crate) struct SealedJob {
+    ring: Arc<Keyring>,
+    kept: Mutex<Vec<(u64, Zeroizing<Vec<u8>>)>>,
+}
+
+impl SealedJob {
+    pub(crate) fn new(ring: Arc<Keyring>) -> Arc<SealedJob> {
+        Arc::new(SealedJob {
+            ring,
+            kept: Mutex::new(Vec::new()),
+        })
+    }
+
+    /// The chunks kept, the one last used at the end
+    fn kept(&self) -> MutexGuard<'_, Vec<(u64, Zeroizing<Vec<u8>>)>> {
+        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
 
 /// A sealed file as a reader takes it. Nothing of it is written anywhere in the clear
 pub(crate) struct SealedFile {
@@ -31,8 +51,12 @@ struct Opened {
 
 impl SealedFile {
     /// The file at `path`, which holds `bytes` in the clear: one of another length is refused as damaged
-    pub(crate) fn open(path: &Path, ring: &Keyring, bytes: u64) -> Result<SealedFile, StoreError> {
-        let chunks = open_chunks(path, ring, bytes).map_err(|error| match error {
+    pub(crate) fn open(
+        job: &Arc<SealedJob>,
+        path: &Path,
+        bytes: u64,
+    ) -> Result<SealedFile, StoreError> {
+        let chunks = open_chunks(path, &job.ring, bytes).map_err(|error| match error {
             VaultError::TooLarge => VaultError::Damaged,
             other => other,
         })?;
