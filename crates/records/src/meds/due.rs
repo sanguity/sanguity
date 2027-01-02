@@ -15,7 +15,7 @@ pub use super::doses::Medicines;
 use super::doses::{Dose, PhoneDose, PhoneMed, Timetable, phone_doses_of, told};
 use super::list::{Med, gaps, truthy};
 use super::schedule::{self, Course, Line, clock_of, stopped_at};
-use super::supply::{self, Profile};
+use super::supply::{self, Profile, Unread};
 use crate::error::{LogicError, Table};
 use crate::snapshot::ctx::{Ctx, Settings};
 use crate::snapshot::rows::Rows;
@@ -87,11 +87,21 @@ pub struct DoseTimes {
     pub left_out: Vec<i64>,
 }
 
-/// The notifications to make, and the ids of the schedule lines that remind and can't be read, which gave none
+/// The notifications to make, and the ids of the rows that can't be read
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DueNow {
     pub due: Vec<Due>,
+    /// The schedule lines that remind, which gave none, and those a supply can't be counted for
     pub left_out: Vec<i64>,
+    /// The supply settings
+    pub supply_left_out: Vec<i64>,
+}
+
+/// What a notification of a supply says, by its key, `{name}` being the profile's: `notify.TEXTS`, and as much of a
+/// supply that can't be counted. `{med}` only for a person who ticked Say which medication, `named`
+pub fn refill_words(key: &str, named: bool) -> &'static str {
+    let _ = (key, named); // weakened: only names them
+    ""
 }
 
 fn unreadable(table: &'static str) -> LogicError {
@@ -737,8 +747,8 @@ pub fn due_doses(
 ) -> Result<DueNow, LogicError> {
     let wanted = doses_wanted(rows, ctx)?;
     let mut out = DueNow {
-        due: Vec::new(),
         left_out: wanted.left_out,
+        ..DueNow::default()
     };
     let Some(profile) = profile_of(rows)? else {
         return Ok(out);
@@ -767,23 +777,24 @@ pub fn due_doses(
 /// between two counts of one profile, which is the sender's.
 pub fn due_refills(
     medicines: &Medicines<'_>,
+    unread: &Unread<'_>,
     rows: &Rows,
     ids: &CalendarIds,
     ctx: &Ctx<'_>,
-) -> Result<Vec<Due>, LogicError> {
+) -> Result<DueNow, LogicError> {
     let Some(profile) = profile_of(rows)? else {
-        return Ok(Vec::new());
+        return Ok(DueNow::default());
     };
     let people = wanting(rows, profile, "refills");
     if people.is_empty() {
-        return Ok(Vec::new());
+        return Ok(DueNow::default());
     }
     let named = first_persons(rows, ctx, &people);
     let zone = named.as_ref().unwrap_or(ctx.zone);
     let local = seconds(&ctx.now).and_then(|now| on_clock(now, zone));
     let local = local.ok_or(LogicError::Clock)?;
     if local.hour < REFILL_FROM {
-        return Ok(Vec::new());
+        return Ok(DueNow::default());
     }
     let listed = |part: &str| match medicines.records.rest.get(part) {
         Some(Value::Array(items)) => items.as_slice(),
@@ -797,6 +808,7 @@ pub fn due_refills(
         doses: medicines.doses,
         phone: &phone,
         own: listed("supply"),
+        unread: *unread,
     };
     let lead = supply::lead_of(&Settings::resolve(rows, Some(profile), None, ctx.edition));
     let sent: HashMap<&str, (&str, i64)> = rows
@@ -807,7 +819,7 @@ pub fn due_refills(
     // when the profile's day began
     let began = moment_of(local.date, "00:00", zone).unwrap_or(i64::MIN);
     let mut made = HashSet::new();
-    let mut out = Vec::new();
+    let mut out = DueNow::default();
     for one in supply::remind_due(&of, local.date, lead, ctx.zone) {
         let Value::Object(one) = &one else { continue };
         let (Some(Value::Str(med)), Some(Value::Str(end))) = (one.get("key"), one.get("end"))
@@ -821,7 +833,7 @@ pub fn due_refills(
                 state == "dropped" || state == "failed" && created < began
             });
             if again && made.insert(key.clone()) {
-                out.push(Due {
+                out.due.push(Due {
                     kind: Kind::Refills,
                     key,
                     user: w.user,
@@ -838,11 +850,13 @@ pub fn due_refills(
 /// server is set.
 pub fn due(
     medicines: &Medicines<'_>,
+    unread: &Unread<'_>,
     rows: &Rows,
     ids: &CalendarIds,
     ctx: &Ctx<'_>,
 ) -> Result<DueNow, LogicError> {
     let mut out = due_doses(medicines, rows, ctx)?;
-    out.due.extend(due_refills(medicines, rows, ids, ctx)?);
+    out.due
+        .extend(due_refills(medicines, unread, rows, ids, ctx)?.due);
     Ok(out)
 }

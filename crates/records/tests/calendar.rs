@@ -51,7 +51,7 @@ fn made(of: &Notices, feed: &Feed<'_>, base: Option<&str>) -> Result<String, Log
     build(
         of.put.as_ref(),
         &of.rows,
-        &of.watch,
+        (&of.watch, false),
         feed,
         base,
         &ids(),
@@ -64,7 +64,7 @@ fn built(of: &Notices) -> Result<Built, LogicError> {
     build(
         of.put.as_ref(),
         &of.rows,
-        &of.watch,
+        (&of.watch, false),
         &feed(None, false),
         None,
         &ids(),
@@ -164,7 +164,7 @@ fn feeds_as_recorded() -> Result<(), String> {
             let got = build(
                 put.as_ref(),
                 &rows,
-                &watch,
+                (&watch, false),
                 &feed,
                 Some(SITE),
                 &ids(),

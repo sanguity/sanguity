@@ -42,7 +42,7 @@ pub fn listing(
 }
 
 pub use count::{
-    Fill, LEAD, Merged, Noted, Other, Profile, Supply, count, estimate, lead_of, merge, phoned,
-    remind_day, remind_due,
+    Fill, LEAD, Merged, Noted, Other, Own, Profile, Supply, Unread, count, doses_unread, estimate,
+    lead_of, merge, phoned, remind_day, remind_due, remind_unread,
 };
 pub use units::{Unit, WORDS, norm_unit, parse_qty};

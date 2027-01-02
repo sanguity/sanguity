@@ -189,7 +189,7 @@ fn load(d: &Desk, p: ProfileId, entries: &[Value]) -> Made<(Object, Vec<LeftOut>
         |w| {
             let mut files = Written::of(w);
             let mut back = Back::new(d, p, &call, &photo, &mut files, None, None);
-            let left_out = load_back(&mut back, w, &got)?;
+            let left_out = load_back(&mut back, w, &got)?.left_out;
             Ok::<_, ActionError>((back.counts.object(), left_out))
         },
     );

@@ -85,6 +85,8 @@ pub struct Watch {
     pub left: usize,
     /// On a phone: whether something of it couldn't be read
     pub lacks: bool,
+    /// Whether a dose was among the values left out
+    pub doses: bool,
 }
 
 /// The type's name only: it holds what was measured
@@ -1089,5 +1091,6 @@ pub fn load(files: &WatchFiles<'_>, rows: &Rows, ctx: &Ctx<'_>) -> Result<Watch,
         summary: merge(extra, base),
         left,
         lacks,
+        doses: false,
     })
 }

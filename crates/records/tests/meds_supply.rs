@@ -19,8 +19,8 @@ use records::meds::doses::{Entry, PhoneDose, PhoneMed, phone_doses, schedule_cou
 use records::meds::list::{Fill, Med, gaps};
 use records::meds::schedule::{Course, Line, lines as lines_of, listing};
 use records::meds::supply::{
-    Merged, Profile, Supply, estimate, lead_of, merge, norm_unit, parse_qty, phoned, remind_day,
-    remind_due,
+    Merged, Profile, Supply, Unread, estimate, lead_of, merge, norm_unit, parse_qty, phoned,
+    remind_day, remind_due,
 };
 use records::snapshot::ctx::{Attached, FileRef, Settings};
 use records::snapshot::records::Map;
@@ -118,6 +118,7 @@ fn estimated(args: &Value) -> Result<(Vec<Supply>, Date), String> {
         doses: &doses,
         phone: &phone,
         own: items(at(args, 9)),
+        unread: Unread::default(),
     };
     Ok((estimate(&of, world.today, lead, &there), world.today))
 }
@@ -267,6 +268,7 @@ fn ends_of(changed: &str, own: &str) -> Result<Vec<(Option<String>, &'static str
         doses: &[],
         phone: &[],
         own: items(&own),
+        unread: Unread::default(),
     };
     let today = Date::parse("2026-11-15").ok_or("no day")?;
     let mut counts = estimate(&profile, today, 7, &zone("UTC")?);
@@ -355,6 +357,7 @@ fn a_lead_of_any_size_is_the_persons_own() -> Result<(), String> {
         doses: &[],
         phone: &[],
         own: items(&own),
+        unread: Unread::default(),
     };
     let today = Date::parse("2026-11-15").ok_or("no day")?;
     let counts = estimate(&profile, today, 7, &zone("UTC")?);
@@ -458,6 +461,7 @@ fn made(
         doses: assembled.doses(),
         phone: &phone,
         own: items(records.rest.get("supply").unwrap_or(&Value::Null)),
+        unread: Unread::default(),
     };
     let lead = lead_of(&of_profile);
     let supply = estimate(&profile, world.today, lead, &world.zone);

@@ -379,7 +379,7 @@ fn feed_zone(name: &str) -> Option<Zone> {
 pub fn build(
     assembled: Option<&Assembled>,
     rows: &Rows,
-    watch: &Value,
+    watch: (&Value, bool),
     feed: &Feed<'_>,
     base: Option<&str>,
     ids: &CalendarIds,
@@ -529,7 +529,8 @@ pub fn build(
     }
     if let Some(assembled) = assembled.filter(|_| feed.meds) {
         // a supply running low: its name only in a full feed
-        for (day, ident, name, end) in supplies(assembled, rows, watch, feed.profile, today, ctx) {
+        for (day, ident, name, end) in supplies(assembled, rows, watch.0, feed.profile, today, ctx)
+        {
             let summary = match name.as_str() {
                 name if feed.full && !name.is_empty() => {
                     format!("Supply: {name}, counted to {end}")

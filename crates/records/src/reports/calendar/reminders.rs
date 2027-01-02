@@ -442,6 +442,7 @@ pub(super) fn supplies(
         doses: assembled.doses(),
         phone: &phone,
         own,
+        unread: supply::Unread::default(),
     };
     let lead = supply::lead_of(&Settings::resolve(rows, Some(profile), None, ctx.edition));
     let mut due: Vec<_> = supply::estimate(&of, today, lead, ctx.zone)

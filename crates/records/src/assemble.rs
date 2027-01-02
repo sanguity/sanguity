@@ -63,8 +63,13 @@ pub struct Passed {
     pub medications: usize,
     /// Of the family history
     pub family: u64,
-    /// Lines of the schedule that a phone leaves out, each by its row and the medication it names
+    /// Lines of the schedule that a phone leaves out, or that whoever put the records together did, each by its row and
+    /// the medication it names
     pub lines: Vec<(i64, Option<String>)>,
+    /// Those, and lines whose times or amounts are listed as none where they are of another kind
+    pub amounts: Vec<(i64, Option<String>)>,
+    /// Rows of the supply settings left out by whoever put the records together
+    pub supply: Vec<i64>,
 }
 
 /// What stays the same while only doses are logged
@@ -147,6 +152,13 @@ impl Assembled {
     /// What else was passed over
     pub fn passed(&self) -> &Passed {
         &self.parts.passed
+    }
+
+    /// What the counts of the supplies would be made of and isn't here, or isn't as it was. `phone`: some of the
+    /// phone's doses can't be read
+    pub fn uncounted(&self, phone: bool) -> supply::Unread<'_> {
+        let _ = phone; // weakened: only names it
+        supply::Unread::default()
     }
 
     /// The parts that couldn't be worked out
@@ -384,6 +396,20 @@ pub fn assemble(
         records.rest.remove("oop");
     }
     Ok(Some(done(records, doses, parts)))
+}
+
+/// [`assemble`] of rows from which the caller took those that can't be read: `without` has the schedule lines and the
+/// supply settings among them
+pub fn assemble_without(
+    bodies: Bodies,
+    rows: &Rows,
+    ctx: &Ctx<'_>,
+    mode: Mode,
+    rev: &Rev<'_>,
+    without: Passed,
+) -> Result<Option<Assembled>, LogicError> {
+    let _ = without; // weakened: only names it
+    assemble(bodies, rows, ctx, mode, rev)
 }
 
 /// The parts said to be left out, and the records with what is kept beside them

@@ -9,7 +9,7 @@ use pycompat::date::Date;
 use pycompat::json::{Int, Object, Value, truthy};
 use pycompat::text::first;
 use records::meds::schedule::{self, Line};
-use records::meds::supply::{LEAD, Profile, Supply, WORDS, estimate, listing, phoned};
+use records::meds::supply::{LEAD, Profile, Supply, Unread, WORDS, estimate, listing, phoned};
 use records::snapshot::rows::MedSupplyRow;
 use records::{Edition, LogicError};
 use store::activity::Action;
@@ -513,6 +513,7 @@ fn counted(
             doses: records.doses(),
             phone: &phone,
             own: &own,
+            unread: Unread::default(),
         };
         for one in estimate(&of, today, lead, c.zone) {
             let mut said = Supply::write(&one);
@@ -566,6 +567,14 @@ pub(crate) fn from_export(d: &Desk, x: &Value) -> Result<Object, String> {
     clean(x, of)
 }
 
+/// What the loading of an export's supply settings says
+pub(crate) struct Loaded {
+    /// The rows here that can't be read
+    pub(crate) left_out: Vec<LeftOut>,
+    /// The medications whose settings weren't loaded, by their keys: one of those rows may be theirs
+    pub(crate) skipped: Vec<String>,
+}
+
 /// Puts an export's supply settings back, in the loading's transaction: `got` is each as the export has it, with what
 /// [`from_export`] made of it, its medication's key as it is now. Those of a medication that has its own here are left
 /// as the profile has them. Gives the rows here that can't be read, which may be of a medication loaded
@@ -573,7 +582,7 @@ pub(crate) fn load_back(
     b: &mut Back<'_>,
     w: &Write<'_>,
     got: &[(Value, Object)],
-) -> Result<Vec<LeftOut>, ActionError> {
+) -> Result<Loaded, ActionError> {
     let (rows, left_out) = held(w, b.p)?;
     let med_of = |body: &Object| text_of(body, "med").unwrap_or_default();
     let mut keys: HashSet<String> = rows.iter().map(|held| med_of(&held.body)).collect();
@@ -597,12 +606,18 @@ pub(crate) fn load_back(
         med_supply::insert(w, b.p, &new)?;
         b.counts.add("supply", 1);
     }
-    Ok(left_out)
+    Ok(Loaded {
+        left_out,
+        skipped: Vec::new(),
+    })
 }
 
 // read here until the loading of an export is written
 const _: () = {
     let _ = (from_export, load_back); // weakened: only names them
+};
+const _: fn(&Loaded) = |loaded| {
+    let _ = (&loaded.left_out, &loaded.skipped); // weakened: only names them
 };
 
 #[cfg(test)]

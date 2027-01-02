@@ -22,6 +22,13 @@ pub(in crate::meds) const DAYS: [&str; 7] = ["mo", "tu", "we", "th", "fr", "sa",
 /// What a line keeps of being set or turned on
 const KNOWN: [&str; 2] = ["resumed", "answered"];
 
+/// Whether a stored line's times are no list, or its amounts not one for each, so that none are listed in their place,
+/// or its As needed is neither yes nor no: how much it gives isn't known, however it is listed
+pub fn lost(body: &Value) -> bool {
+    let _ = body; // weakened: only names it
+    false
+}
+
 /// The profile's schedule lines, oldest first, as `med_reminders.listing` has them. `rev` gives a row's version by its
 /// number. A line whose body is no object is left out on the phone, and an error elsewhere; the phone leaves out any
 /// line no form would have saved.

@@ -22,6 +22,7 @@ use records::meds::doses::{Counts, MedLog, ScheduleCounts};
 use records::meds::due::{
     DoseTimes, Due, DueNow, Kind, Moment, dose_times, doses_wanted, due, open_doses, still_due,
 };
+use records::meds::supply::Unread;
 use records::snapshot::records::Records;
 use records::snapshot::rows::NotifySentRow;
 
@@ -63,9 +64,15 @@ fn moments(all: &[Moment]) -> Value {
 }
 
 fn told(of: &Notices) -> Result<Vec<Due>, String> {
-    due(&of.medicines(), &of.rows, &ids(), &of.world.ctx())
-        .map(|now| now.due)
-        .map_err(|e| e.to_string())
+    due(
+        &of.medicines(),
+        &Unread::default(),
+        &of.rows,
+        &ids(),
+        &of.world.ctx(),
+    )
+    .map(|now| now.due)
+    .map_err(|e| e.to_string())
 }
 
 /// What is to be made, as (kind, key, user), in the keys' order
@@ -374,7 +381,13 @@ fn nothing_is_due_while_what_was_sent_cannot_be_read() -> Result<(), String> {
     };
     held.insert("notify_sent", assembly::json(wrong));
     of.rows = notices::rows(&Value::Object(held))?;
-    let got = due(&of.medicines(), &of.rows, &ids(), &of.world.ctx());
+    let got = due(
+        &of.medicines(),
+        &Unread::default(),
+        &of.rows,
+        &ids(),
+        &of.world.ctx(),
+    );
     assert_eq!(got, Err(LogicError::Unreadable(Table("notify_sent"))));
     Ok(())
 }
@@ -509,7 +522,13 @@ fn asked(more: &[(&'static str, Vec<String>)], now: &str) -> Result<Notices, Str
 }
 
 fn now_due(of: &Notices) -> Result<DueNow, LogicError> {
-    due(&of.medicines(), &of.rows, &ids(), &of.world.ctx())
+    due(
+        &of.medicines(),
+        &Unread::default(),
+        &of.rows,
+        &ids(),
+        &of.world.ctx(),
+    )
 }
 
 #[test]

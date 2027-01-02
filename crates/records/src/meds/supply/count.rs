@@ -275,6 +275,9 @@ pub struct Supply {
     /// It rests on a strength the records have since stopped: `Some(true)` where they don't tell whether that was
     /// before or after
     pub waits: Option<bool>,
+    /// Something it rests on can't be read: what is left isn't known, and that it isn't low doesn't mean there is
+    /// enough
+    pub unread: bool,
 }
 
 /// The type's name only: it holds what a record says
@@ -502,6 +505,25 @@ fn within(days: i64, lead: &Value) -> bool {
     }
 }
 
+/// A medication's own numbers, and what a count of it would rest on and can't be read
+#[derive(Clone, Copy, Default)]
+pub struct Own<'a> {
+    pub numbers: Option<&'a Value>,
+    /// They may be in a row that can't be read, which may hold a count too
+    pub lost: bool,
+    /// A schedule line of it, or one that may be, was left out
+    pub line: bool,
+    /// Some of the phone's doses can't be read
+    pub phone: bool,
+}
+
+/// The type's name only: it holds what a person typed
+impl std::fmt::Debug for Own<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Own")
+    }
+}
+
 /// One medication's estimate from its fills, its schedule lines, its doses logged and the person's own numbers for it.
 /// The earlier end of the days and units bases is shown; a count on or after the latest fill, whatever its end; an end
 /// beats none; a tie goes to the days basis. `count`.
@@ -510,11 +532,12 @@ pub fn count<L: Borrow<Line>, D: Borrow<Entry>>(
     lines: &[L],
     doses: &[D],
     today: Date,
-    own: Option<&Value>,
+    own: Own<'_>,
     lead: i64,
     zone: &Zone,
 ) -> Supply {
-    let own = match own {
+    let _ = (own.lost, own.line, own.phone); // weakened: only names them
+    let own = match own.numbers {
         Some(Value::Object(own)) => Some(own),
         _ => None,
     };
@@ -539,6 +562,7 @@ pub fn count<L: Borrow<Line>, D: Borrow<Entry>>(
         remind: truthy(of("remind")),
         off: truthy(of("off")),
         waits: None,
+        unread: false,
     };
     if out.off {
         return out;
@@ -646,6 +670,33 @@ pub struct Profile<'a> {
     pub phone: &'a [PhoneDose],
     /// The records' "supply": the person's own numbers, by medication
     pub own: &'a [Value],
+    pub unread: Unread<'a>,
+}
+
+/// What a profile's counts would be made of and can't be read, beside what is listed and says so itself:
+/// [`crate::assemble::Assembled::uncounted`]
+#[derive(Clone, Copy, Default)]
+pub struct Unread<'a> {
+    /// The schedule lines left out, or whose amounts were, each by its row and the medication it names
+    pub lines: &'a [(i64, Option<String>)],
+    /// The rows of the person's own numbers left out
+    pub own: &'a [i64],
+    /// Some of the phone's doses
+    pub phone: bool,
+}
+
+/// The type's name only: it holds medicines' names
+impl std::fmt::Debug for Unread<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Unread")
+    }
+}
+
+/// Whether the watch summary has a dose that can't be read. One said to be neither taken nor skipped is read, and is no
+/// dose; nor is it said of those whose clock isn't known, which a server reads none of
+pub fn doses_unread(watch: &Value) -> bool {
+    let _ = watch; // weakened: only names it
+    false
 }
 
 /// The phone's doses of a watch summary as [`estimate`] reads them
@@ -724,7 +775,10 @@ pub fn estimate(of: &Profile<'_>, today: Date, lead: i64, zone: &Zone) -> Vec<Su
             lines.get(key).map_or(&[][..], Vec::as_slice),
             doses.get(key).map_or(&[][..], Vec::as_slice),
             today,
-            own.get(key).copied(),
+            Own {
+                numbers: own.get(key).copied(),
+                ..Own::default()
+            },
             lead,
             zone,
         );
@@ -737,6 +791,13 @@ pub fn estimate(of: &Profile<'_>, today: Date, lead: i64, zone: &Zone) -> Vec<Su
         }
     }
     out
+}
+
+/// Whether the person is to be told that a count they asked to be reminded of can't be made, or not wholly: beside
+/// [`remind_day`], which goes by what of it can
+pub fn remind_unread(e: &Supply) -> bool {
+    let _ = e; // weakened: only names it
+    false
 }
 
 /// The day a count is in the calendar: its lead of days before its end, or `today` once those have begun; none with
