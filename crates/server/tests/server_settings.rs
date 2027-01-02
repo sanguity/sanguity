@@ -19,7 +19,9 @@ use server::settings::defs::{DEFS, Name, RISKY, proxy_default};
 use server::settings::environment::{
     BUILT_IN, Environment, Here, MOST_MANAGED, MOST_ZONE, Managed, Secret, salvage,
 };
-use server::settings::file::{CannotStart, Change, NotSaved, Settings, Source, Step, Watch};
+use server::settings::file::{
+    CannotStart, Change, MOST_FILE, NotSaved, Settings, Source, Step, Watch,
+};
 
 type Made<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -1403,6 +1405,18 @@ fn what_is_kept_says_no_more_of_a_fall_back() {
     );
 }
 
+#[test]
+fn the_log_is_told_of_managed_values_too() {
+    let install = Install::new("managed_said").unwrap();
+    let started = install
+        .start_with(&[("OIDC_SCOPES_FILE", "/made-up/none")])
+        .unwrap();
+    assert_eq!(started.said(), Vec::<String>::new());
+    let scopes = started.environment().managed(Managed::OidcScopes);
+    assert_eq!(scopes, Ok(None));
+    assert_eq!(started.said().len(), 1);
+}
+
 /// Runs `what` while nothing can be made in the folder; None where this process can all the same, as root can
 fn closed<T>(folder: &Path, what: impl FnOnce() -> T) -> Made<Option<T>> {
     fs::set_permissions(folder, fs::Permissions::from_mode(0o500))?;
@@ -1491,6 +1505,286 @@ fn what_root_writes_is_the_folders_owners() {
         owner(&receivers).unwrap(),
         owner(&install.receiver).unwrap()
     );
+}
+
+#[test]
+fn a_file_that_cant_be_read_never_means_defaults() {
+    let install = Install::new("unreadable").unwrap();
+    let kept = r#"{"UPLOAD_MAX_FILE_MB":100,"UPLOAD_MAX_FILES":50,"RECEIVER_TRUSTED_PROXIES":"172.18.0.2","OUTBOUND_PROXY":"http://proxy.lan:3128"}"#;
+    save(&install.start().unwrap(), kept).unwrap();
+    let running = install.start().unwrap();
+    running.promote().unwrap();
+    let receivers = install.receivers().unwrap();
+    let path = install.file();
+    let deep = |depth: usize| {
+        let inner = "[".repeat(depth - 1) + &"]".repeat(depth - 1);
+        format!(r#"{{"good": {{}}, "taken": {{}}, "more": {inner}}}"#).into_bytes()
+    };
+    let most = usize::try_from(MOST_FILE).unwrap();
+    let long = |length: usize| {
+        let mut file = br#"{"taken": {}}"#.to_vec();
+        file.resize(length, b' ');
+        file
+    };
+    for (damage, why) in [
+        (b"{not json".to_vec(), "JSONDecodeError"),
+        (b"".to_vec(), "JSONDecodeError"),
+        (b"\xef\xbb\xbf{}".to_vec(), "JSONDecodeError"),
+        (b"[]".to_vec(), "it isn't a settings file"),
+        (b"\xff\xfe not text".to_vec(), "UnicodeDecodeError"),
+        (deep(101), "RecursionError"),
+        (long(most + 1), "it's too large"),
+    ] {
+        fs::write(&path, &damage).unwrap();
+        let said = format!("{} can't be read ({why})", path.display());
+        // what runs keeps its values, and nothing is saved over the file
+        assert_eq!(shown(&running.in_force()), kept);
+        assert_eq!(shown(&running.next()), kept);
+        let refused = format!(
+            "Not saved: {said}, and saving now would replace every value in it with the defaults. Make it readable \
+             again (or restore it from a backup) first."
+        );
+        assert_eq!(outcome(save(&running, r#"{"SHL_MAX_FILES": 30}"#)), refused);
+        let one = running.reset(Some(&[Name::ShlMaxFiles]));
+        assert_eq!(one.unwrap_err().to_string(), refused);
+        assert_eq!(running.promote(), Ok(false));
+        running.give_up("Made up.");
+        assert_eq!(
+            running.unreadable().unwrap(),
+            format!(
+                "{said}: the values in force are kept, and changes and Restart now are refused until it can be read \
+                 again. Make it readable by the app's user, or restore it from a backup."
+            )
+        );
+        // a server that starts has no good copy of them: it doesn't
+        let refused = install.start().unwrap_err();
+        assert_eq!(
+            refused.words,
+            format!(
+                "{said}, so the server won't start: without it, its settings would be the defaults, which could drop \
+                 the outbound proxy and raise the upload limits an admin lowered. Make the file readable by the app's \
+                 user again (with Docker, chown it to the PUID:PGID the app runs as) or restore it from a backup. Or \
+                 start with the defaults: move it aside, or run docker compose run --rm app python -m server.manage \
+                 config reset --all (which also puts back the defaults of the settings saved in the app), and set them \
+                 again on Settings → Install."
+            )
+        );
+        assert!(!refused.words.contains("proxy.lan"));
+        assert_eq!(fs::read(&path).unwrap(), damage);
+        assert_eq!(install.receivers().unwrap(), receivers);
+    }
+    assert_eq!(MOST_FILE, 1_048_576);
+    // at each limit it is read
+    for good in [deep(100), long(most)] {
+        fs::write(&path, good).unwrap();
+        assert!(install.start().is_ok());
+    }
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    assert!(
+        install
+            .start()
+            .unwrap_err()
+            .words
+            .contains("(IsADirectoryError)")
+    );
+    fs::remove_dir(&path).unwrap();
+    assert!(install.start().is_ok(), "no file is no settings yet");
+}
+
+#[test]
+fn reset_all_replaces_an_unreadable_settings_file() {
+    let install = Install::new("reset_unreadable").unwrap();
+    fs::write(install.file(), "{broken").unwrap();
+    let settings = Settings::open(&install.places(), &install.environment(&[]));
+    assert!(settings.unreadable().unwrap().contains("can't be read"));
+    assert_eq!(settings.reset(None), Ok(Values::new()));
+    assert_eq!(install.held(&[]).unwrap(), r#"{"good":{}}"#);
+    assert_eq!(settings.unreadable(), None);
+    assert!(install.start().is_ok());
+    // one put right since it was read is said so
+    fs::write(install.file(), "{broken").unwrap();
+    let settings = Settings::open(&install.places(), &install.environment(&[]));
+    fs::write(install.file(), "{}").unwrap();
+    assert_eq!(
+        settings.unreadable().unwrap(),
+        format!(
+            "{} can't be read (JSONDecodeError) when it was last read: the values in force are the ones kept from \
+             before. It can be read now; the next start reads it again.",
+            install.file().display()
+        )
+    );
+}
+
+#[test]
+fn manage_config_reset() {
+    let install = Install::new("reset").unwrap();
+    save(
+        &install.start().unwrap(),
+        r#"{"UPLOAD_MAX_FILE_MB": 2048, "TZ": "Europe/Paris", "URL_BASE": "/a"}"#,
+    )
+    .unwrap();
+    let running = install.start().unwrap();
+    running.promote().unwrap();
+    save(
+        &running,
+        r#"{"UPLOAD_MAX_FILE_MB": 1024, "SHL_TIMEOUT": 30}"#,
+    )
+    .unwrap();
+    // another process, that of the command line
+    let line = Settings::open(&install.places(), &install.environment(&[]));
+    assert_eq!(line.get(Name::UploadMaxFileMb).number(), Some(2048));
+    assert_eq!(
+        shown(
+            &line
+                .reset(Some(&[Name::UploadMaxFileMb, Name::ShlMaxMb]))
+                .unwrap()
+        ),
+        r#"{"UPLOAD_MAX_FILE_MB":1024}"#,
+        "what it held: the pending one"
+    );
+    assert_eq!(
+        install.held(&["good"]).unwrap(),
+        r#"{"TZ":"Europe/Paris","URL_BASE":"/a"}"#
+    );
+    assert_eq!(
+        install.held(&["pending"]).unwrap(),
+        r#"{"SHL_TIMEOUT":30,"TZ":"Europe/Paris","URL_BASE":"/a"}"#
+    );
+    assert_ne!(install.held(&["taken"]).unwrap(), "");
+    assert_eq!(install.held(&["changed"]).unwrap(), "");
+    assert_eq!(line.get(Name::UploadMaxFileMb).number(), Some(4096));
+    assert_eq!(
+        line.reset(Some(&[Name::UploadMaxFileMb])),
+        Ok(Values::new())
+    );
+    line.reset(Some(&[Name::ShlTimeout])).unwrap();
+    assert_eq!(
+        install.held(&["pending"]).unwrap(),
+        "",
+        "nothing else waits"
+    );
+    // the receiver and nginx are told
+    assert_eq!(
+        shown(&line.reset(None).unwrap()),
+        r#"{"TZ":"Europe/Paris","URL_BASE":"/a"}"#
+    );
+    assert_eq!(install.receivers().unwrap(), "{}\n");
+    assert_eq!(install.nginx().unwrap(), "{\n \"URL_BASE\": \"\"\n}\n");
+    assert_eq!(line.reset(None), Ok(Values::new()));
+    // what they can't be told is said
+    fs::remove_file(install.data.join("web/web-settings.json")).unwrap();
+    fs::create_dir_all(install.data.join("web/web-settings.json/in-the-way")).unwrap();
+    save(&line, r#"{"SHL_TIMEOUT": 30}"#).unwrap();
+    line.reset(None).unwrap();
+    assert!(line.said()[0].contains("couldn't write nginx's URL base"));
+}
+
+const TAKEN: &[(&str, &str)] = &[
+    ("UPLOAD_MAX_FILE_MB", "1024"),
+    ("FORWARDED_ALLOW_IPS", "10.0.0.0/8"),
+    ("TZ", "Asia/Tokyo"),
+    ("SHL_TIMEOUT", "forty"),
+    ("HASH_PARALLEL", "2"),
+];
+
+#[test]
+fn the_environment_taken_in_once() {
+    let install = Install::new("taken").unwrap();
+    // a file from before the environment was taken in, with a change that waits
+    fs::write(
+        install.file(),
+        r#"{"good": {"SHL_MAX_MB": 32, "HASH_PARALLEL": 4}, "pending": {"SHL_MAX_MB": 33, "UPLOAD_MAX_FILE_MB": 2048, "TZ": "Europe/Paris"}}"#,
+    )
+    .unwrap();
+    let first = install.start_with(TAKEN).unwrap();
+    let in_force = r#"{"UPLOAD_MAX_FILE_MB":1024,"SHL_MAX_MB":33,"FORWARDED_ALLOW_IPS":"10.0.0.0/8","TZ":"Asia/Tokyo"}"#;
+    assert_eq!(shown(&first.in_force()), in_force);
+    assert_eq!(
+        install.held(&["good"]).unwrap(),
+        r#"{"FORWARDED_ALLOW_IPS":"10.0.0.0/8","SHL_MAX_MB":32,"TZ":"Asia/Tokyo","UPLOAD_MAX_FILE_MB":1024}"#
+    );
+    let note = "not taken: 'forty' isn't a value it takes, so it's 20";
+    assert_eq!(
+        written(&Value::Object(first.taken().unwrap())),
+        format!(
+            r#"{{"at":{NOW},"names":["UPLOAD_MAX_FILE_MB","FORWARDED_ALLOW_IPS","TZ"],"adjusted":{{"SHL_TIMEOUT":"{note}"}}}}"#
+        ),
+        "the default isn't one taken"
+    );
+    // a fingerprint, not the text
+    assert_eq!(
+        install.held(&["taken", "seen"]).unwrap(),
+        concat!(
+            r#"{"FORWARDED_ALLOW_IPS":"93997fe8a8121085052fd8c9","HASH_PARALLEL":"d4735e3a265e16eee03f5971","#,
+            r#""TZ":"d03f5792f1d28c142d3238e4","UPLOAD_MAX_FILE_MB":"e39eef82f61b21e2e7f762fc"}"#
+        )
+    );
+    assert_eq!(
+        first.said()[..2],
+        [
+            format!(
+                "[settings] SHL_TIMEOUT in the environment couldn't be taken in as it's set: {note}. Put it right on \
+                 Settings → Install → General → Uploads and Health Links."
+            ),
+            format!(
+                "[settings] taken from the environment into {}, once: UPLOAD_MAX_FILE_MB, FORWARDED_ALLOW_IPS, TZ. From \
+                 now on they're changed on Settings → Install, each in its section (or with python -m server.manage \
+                 config set), not in the environment.",
+                install.file().display()
+            ),
+        ]
+    );
+    assert_eq!(
+        install.receivers().unwrap(),
+        "{\n \"TZ\": \"Asia/Tokyo\"\n}\n"
+    );
+    first.promote().unwrap();
+    save(&first, r#"{"UPLOAD_MAX_FILE_MB": 3000}"#).unwrap();
+
+    // changed there later: said and ignored
+    let later: Vec<(&str, &str)> = TAKEN
+        .iter()
+        .map(|&(name, text)| {
+            (
+                name,
+                if name == "UPLOAD_MAX_FILE_MB" {
+                    "512"
+                } else {
+                    text
+                },
+            )
+        })
+        .chain([("SYNC_HOURS", "3")])
+        .collect();
+    let next = install.start_with(&later).unwrap();
+    next.promote().unwrap();
+    assert_eq!(next.get(Name::UploadMaxFileMb).number(), Some(3000));
+    let hours = next.get(Name::SyncHours);
+    assert_eq!((hours.number(), hours.from), (Some(12), Source::Default));
+    let warned = |name: &str, place: &str| {
+        format!(
+            "[settings] {name} is set in the environment, but the settings file is where it's kept since it was taken \
+             in once: this change is ignored. Change it on Settings → Install → {place}, or with python -m \
+             server.manage config set {name} VALUE; then take {name} out of the environment (.env, or the app's \
+             settings where it's deployed)."
+        )
+    };
+    assert_eq!(
+        next.said()[..3],
+        [
+            warned("UPLOAD_MAX_FILE_MB", "General → Uploads and Health Links"),
+            warned("SYNC_HOURS", "Connected sources → Sync defaults"),
+            format!(
+                "[settings] SHL_TIMEOUT in the environment couldn't be taken in as it's set: {note}. Put it right on \
+                 Settings → Install → General → Uploads and Health Links and take SHL_TIMEOUT out of the environment."
+            ),
+        ]
+    );
+    // a reset isn't undone by the environment
+    next.reset(Some(&[Name::UploadMaxFileMb])).unwrap();
+    let after = install.start_with(TAKEN).unwrap();
+    assert_eq!(after.get(Name::UploadMaxFileMb).number(), Some(4096));
 }
 
 #[test]
@@ -1851,6 +2145,130 @@ fn nginx_is_given_the_url_base_alone_in_a_folder_of_its_own() {
     );
     let left = fs::read_dir(&folder).unwrap().count();
     assert_eq!(left, 1, "no file is left beside it");
+}
+
+#[test]
+fn the_page_is_told_as_0_4_2_tells_it() {
+    let rows = rows("s");
+    assert_eq!(rows.len(), 6);
+    for (at, row) in rows.iter().enumerate() {
+        let install = Install::new(&format!("told{at}")).unwrap();
+        fs::write(install.file(), row[1]).unwrap();
+        let settings = Settings::open(&install.places(), &install.environment(&[]));
+        assert_eq!(
+            written(&Value::Object(settings.told())),
+            row[2],
+            "{}",
+            row[1]
+        );
+    }
+    // connected sources' stay settings, and are not shown
+    let told = written(&Value::Object(Settings::default().told()));
+    for def in DEFS {
+        let hidden = [
+            "SYNC_HOURS",
+            "SYNC_MAX_RESOURCES",
+            "SYNC_MAX_ATTACHMENT_MB",
+            "CONNECT_TIMEOUT",
+            "DIRECTORY_TIMEOUT",
+        ]
+        .contains(&def.name.as_str());
+        let word = format!("\"{}\"", def.name.as_str());
+        assert_eq!(told.contains(&word), !hidden, "{word}");
+    }
+}
+
+#[test]
+fn not_the_apps_port_nor_https() {
+    let install = Install::new("ports").unwrap();
+    let started = install.start_with(&[("PORT", "8090")]).unwrap();
+    let address = r#""SHARING_ADDRESS": "https://share.example.test""#;
+    let saved = |port: i64| {
+        outcome(save(
+            &started,
+            &format!(r#"{{"SHARING_PORT": {port}, {address}}}"#),
+        ))
+    };
+    for port in [8000, 8090] {
+        assert_eq!(
+            saved(port),
+            format!(
+                "The sharing port can't be {port}: the app itself listens there. Pick another, such as 8444."
+            )
+        );
+    }
+    let both = |port: i64| {
+        format!(
+            "The sharing port and built-in HTTPS's port can't both be {port}: pick another for one of them."
+        )
+    };
+    assert_eq!(saved(8443), both(8443));
+    assert_eq!(saved(8444), "saved");
+    assert_eq!(
+        outcome(save(&started, r#"{"HTTPS_PORT": 8444}"#)),
+        both(8444)
+    );
+    assert_eq!(outcome(save(&started, r#"{"HTTPS_PORT": 9443}"#)), "saved");
+}
+
+#[test]
+fn the_port_needs_its_address() {
+    let install = Install::new("address").unwrap();
+    let started = install.start().unwrap();
+    let needs = "The sharing port needs a sharing address: the https:// address people will open links at, such as \
+                 https://share.example.org.";
+    assert_eq!(outcome(save(&started, r#"{"SHARING_PORT": 8444}"#)), needs);
+    save(
+        &started,
+        r#"{"SHARING_PORT": 8444, "SHARING_ADDRESS": "HTTPS://Share.Example.Test:443/"}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        outcome(save(&started, r#"{"SHARING_ADDRESS": null}"#)),
+        needs
+    );
+    // another setting's change isn't held up by what the environment or a reset left
+    started.reset(Some(&[Name::SharingAddress])).unwrap();
+    assert_eq!(outcome(save(&started, r#"{"SHL_TIMEOUT": 30}"#)), "saved");
+    assert_eq!(
+        outcome(save(&started, r#"{"SHARING_TLS": "builtin"}"#)),
+        "The sharing port's Built-in certificate is built-in HTTPS's own: it needs that certificate and key, under Host. \
+         Set them, or choose Off for the sharing port's HTTPS."
+    );
+}
+
+#[test]
+fn the_address_in_force_only_while_the_port_opens() {
+    let install = Install::new("opens").unwrap();
+    let opens = |good: &str| -> Made<Option<String>> {
+        fs::write(
+            install.file(),
+            format!(r#"{{"taken": {{}}, "good": {good}}}"#),
+        )?;
+        let started = install.start()?;
+        let host = started.sharing_host();
+        assert_eq!(host.is_some(), started.sharing_address().is_some());
+        Ok(started.sharing_address())
+    };
+    let address = r#""SHARING_ADDRESS": "https://share.example.test:8444""#;
+    let open = Some("https://share.example.test:8444".to_owned());
+    assert_eq!(opens(&format!("{{{address}}}")).unwrap(), None);
+    assert_eq!(opens(r#"{"SHARING_PORT": 8444}"#).unwrap(), None);
+    let port = format!(r#"{address}, "SHARING_PORT": 8444"#);
+    assert_eq!(opens(&format!("{{{port}}}")).unwrap(), open);
+    let tls = format!(r#"{port}, "SHARING_TLS": "builtin""#);
+    assert_eq!(opens(&format!("{{{tls}}}")).unwrap(), None);
+    let files = r#""HTTPS_CERT": "c.pem", "HTTPS_KEY": "k.pem""#;
+    assert_eq!(opens(&format!("{{{tls}, {files}}}")).unwrap(), open);
+    let started = install.start().unwrap();
+    assert_eq!(
+        started.sharing_host().as_deref(),
+        Some("share.example.test")
+    );
+    assert_eq!(
+        started.https_files(),
+        Some((install.data.join("c.pem"), install.data.join("k.pem")))
+    );
 }
 
 #[test]
