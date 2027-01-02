@@ -30,8 +30,9 @@ use crate::settings;
 use held::{Held, TABLE, said, whole};
 use line::{From, Given};
 
-pub(crate) use back::{from_export, load_back};
+pub(crate) use back::{brought_by, from_export, load_back};
 pub(crate) use held::{medication, records, watch};
+pub(crate) use line::{AMOUNT_MAX, KEPT, UNIT_MAX, WITHIN, float, is_day, may_be_typed, over};
 
 const NO_LINE: &str = "No such reminder.";
 const NOT_CURRENT: &str = "A schedule is for a medication the records list as current. Pick one from this profile's \
