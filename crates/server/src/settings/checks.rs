@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
-use std::net::{Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::path::{Component, Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -444,57 +444,19 @@ fn nets(texts: &[&str]) -> Vec<Net> {
         .collect()
 }
 
-static PRIVATE: LazyLock<Vec<Net>> = LazyLock::new(|| {
-    nets(&[
-        "0.0.0.0/8",
-        "10.0.0.0/8",
-        "127.0.0.0/8",
-        "169.254.0.0/16",
-        "172.16.0.0/12",
-        "192.0.0.0/24",
-        "192.0.2.0/24",
-        "192.168.0.0/16",
-        "198.18.0.0/15",
-        "198.51.100.0/24",
-        "203.0.113.0/24",
-        "240.0.0.0/4",
-        "::1/128",
-        "::/128",
-        "64:ff9b:1::/48",
-        "100::/64",
-        "2001::/23",
-        "2001:db8::/32",
-        "2002::/16",
-        "3fff::/20",
-        "fc00::/7",
-        "fe80::/10",
-    ])
-});
-/// Within those, and not private
-static PUBLIC: LazyLock<Vec<Net>> = LazyLock::new(|| {
-    nets(&[
-        "192.0.0.9/32",
-        "192.0.0.10/32",
-        "2001:1::1/128",
-        "2001:1::2/128",
-        "2001:3::/32",
-        "2001:4:112::/48",
-        "2001:20::/28",
-        "2001:30::/28",
-    ])
-});
-/// The carrier-grade range, which Tailscale's addresses are in
-static CARRIER_GRADE: LazyLock<Vec<Net>> = LazyLock::new(|| nets(&["100.64.0.0/10"]));
 /// The IPv6 networks of IPv4 addresses: mapped, and NAT64's
 static MAPPED: LazyLock<Vec<Net>> = LazyLock::new(|| nets(&["::ffff:0:0/96"]));
 static AS_IPV4: LazyLock<Vec<Net>> = LazyLock::new(|| nets(&["::ffff:0:0/96", "64:ff9b::/96"]));
 static PRIVATE6: LazyLock<Vec<Net>> = LazyLock::new(|| nets(&["fc00::/7"]));
 
-/// Whether an address is of the local network: private, its own machine's, link-local or carrier-grade
+/// Whether an address is of the local network: the one rule, [`net::local_address`]
 fn is_local(ip: &Net) -> bool {
-    let ip = ip.as_ipv4(&MAPPED);
-    let within = |those: &[Net]| those.iter().any(|net| net.holds(&ip));
-    within(&PRIVATE) && !within(&PUBLIC) || within(&CARRIER_GRADE)
+    let address = if ip.v6 {
+        IpAddr::V6(Ipv6Addr::from(ip.bits))
+    } else {
+        IpAddr::V4(Ipv4Addr::from(u32::try_from(ip.bits).unwrap_or_default()))
+    };
+    net::local_address(address)
 }
 
 /// What a name on the local network ends in

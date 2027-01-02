@@ -21,9 +21,3 @@ pub use permit::{NotNoted, Permit, Policy, Purpose};
 pub use proxy::{Kind, Proxy};
 pub use tls::Roots;
 pub use words::NetError;
-
-// what the way out is built on, named here so that it is built on every target before anything uses it
-use pycompat as _;
-use rustls as _;
-use rustls_native_certs as _;
-use x509_parser as _;
