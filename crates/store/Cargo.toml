@@ -26,6 +26,7 @@ fuzzing = []
 stops = []
 
 [dev-dependencies]
+proptest.workspace = true
 # tests/records_load.rs: its loading is tested against a store whose rows are damaged by hand
 records = { path = "../records" }
 store = { path = ".", features = ["fuzzing", "stops"] }

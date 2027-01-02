@@ -22,6 +22,11 @@ pub mod schema;
 pub mod sealed;
 pub mod tx;
 pub mod undo;
+pub mod watchdb;
+
+// what the receiver's database is tried with, named here before anything uses it
+#[cfg(test)]
+use proptest as _;
 
 #[cfg(test)]
 #[path = "../tests/again/mod.rs"]

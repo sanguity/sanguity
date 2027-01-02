@@ -1,0 +1,53 @@
+[package]
+name = "server"
+description = "Sanguity's server: the program `sanguity`"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[[bin]]
+name = "sanguity"
+path = "src/main.rs"
+
+[features]
+# what a test sets from outside (the time, a root to trust, limits): nothing shipped turns it on
+hooks = []
+
+# the server's own: Android and iOS build nothing of it
+[target.'cfg(target_os = "linux")'.dependencies]
+actions.workspace = true
+aws-lc-rs.workspace = true
+bytes.workspace = true
+fancy-regex.workspace = true
+flate2.workspace = true
+getrandom.workspace = true
+hmac.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+jiff.workspace = true
+md-5.workspace = true
+net.workspace = true
+pycompat.workspace = true
+records = { workspace = true, features = ["server"] }
+rustix = { workspace = true, features = ["fs", "process", "stdio", "system", "termios", "thread"] }
+rustls.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+store.workspace = true
+subtle.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+vault.workspace = true
+x509-parser.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# tokio's clock, stopped and moved on by a test
+tokio = { workspace = true, features = ["test-util"] }
+rcgen.workspace = true
+
+[lints]
+workspace = true
