@@ -421,6 +421,16 @@ impl Desk {
             .unwrap_or_else(PoisonError::into_inner))
     }
 
+    /// The profile's opened rows of these tables alone, as `r` has them
+    pub(crate) fn only(
+        &self,
+        _r: &Read<'_>,
+        _p: ProfileId,
+        _tables: &[&str],
+    ) -> Result<Rows, ActionError> {
+        crate::done::later()
+    }
+
     /// The profile's opened rows as `r` has them; None where there is no such profile
     pub(crate) fn rows(
         &self,

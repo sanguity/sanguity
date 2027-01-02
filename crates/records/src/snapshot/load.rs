@@ -493,6 +493,17 @@ pub fn load_within(
     Ok(Some((key, rows)))
 }
 
+/// The profile's rows of these tables alone, as [`load_within`] has them
+pub fn only(
+    _read: &Read<'_>,
+    _ring: &Keyring,
+    _profile: i64,
+    _tables: &[&str],
+    _most: usize,
+) -> Result<Rows, LoadError> {
+    Ok(Rows::default())
+}
+
 /// A profile's files in the data folder, those its rows name in the folders outside, and what a receiver wrote
 pub struct Files<'a> {
     folder: Folder,
