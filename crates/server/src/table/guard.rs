@@ -11,10 +11,10 @@ use actions::{ActionError, Denied};
 use bytes::Bytes;
 use http::header::{
     ALLOW, CACHE_CONTROL, CONNECTION, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_TYPE, LOCATION,
-    REFERRER_POLICY, RETRY_AFTER, X_CONTENT_TYPE_OPTIONS, X_FRAME_OPTIONS,
+    REFERRER_POLICY, X_CONTENT_TYPE_OPTIONS, X_FRAME_OPTIONS,
 };
 use http::{HeaderMap, HeaderName, HeaderValue};
-use pycompat::json::{Int, Object, Value};
+use pycompat::json::{Object, Value};
 use pycompat::text::{lower, strip};
 use store::error::StoreError;
 use store::rows::login::{Signed, TokenHash};
@@ -24,12 +24,13 @@ use store::tx::Read;
 
 use super::modes::{self, Mode};
 use super::once::{Begin, Key, Let, LetIn, StillIn};
+use super::shape;
 use super::{Ask, Body, Gate, Ids, Of, Route, Still, Verdict, all, find, matched};
 use crate::app::{Admitted, App, SAVING};
 use crate::fail::Fail;
 use crate::http::conn::BodyReader;
 use crate::http::reply::{Reply, Sent};
-use crate::http::req::{Listener, M, Query, Req};
+use crate::http::req::{Listener, M, Req};
 
 /// A request's body as it arrives, held to the most its path takes
 pub trait Incoming: io::Read {
@@ -132,6 +133,8 @@ pub enum Noted<'a> {
     CrossSite(&'a str),
     /// An admin's route asked by someone who may not: what was missing
     Admin(UserId, &'static str),
+    /// An error that isn't the caller's, met for the request's route: its type and where, never its words
+    Failed { kind: &'a str, place: &'a str },
     /// A profile asked of someone without the role
     Role {
         user: UserId,
@@ -153,26 +156,10 @@ pub trait Others: Send + Sync {
     fn signed(&self, app: &App, req: &Req) -> Result<Option<Sign>, Fail>;
     /// Asked under the write lock: is the session still there and its account enabled?
     fn holds(&self, read: &Read<'_>, who: &Signed) -> Result<(), ActionError>;
-    /// A body by its content type, asked before anyone's session: what can't be read is refused here
-    fn came(&self, content_type: Option<&[u8]>, body: &[u8]) -> Result<Came, Fail>;
-    /// A whole number as a path or a query writes one
-    fn number(&self, text: &str) -> Option<i64>;
-    /// The path, the query and the body held to the route's shape, asked after the session and before the role: the
-    /// body as the route takes it
-    fn ask(&self, route: &Route, ids: &Ids, query: &Query, came: Came) -> Result<Value, Fail>;
     /// Counts a request of the demo's; the seconds to wait where its address is over its count
     fn count(&self, ip: IpAddr, preview: bool) -> Option<u32>;
     /// Writes a refusal in the security log
     fn note(&self, app: &App, req: &Req, what: Noted<'_>);
-}
-
-/// A body as it came
-pub enum Came {
-    /// None, or an empty one
-    Nothing,
-    Json(Value),
-    /// One whose content type isn't JSON, which no shape takes
-    Other,
 }
 
 /// A request that passed
@@ -183,6 +170,10 @@ pub struct Passed {
     pub who: Option<Sign>,
     /// The profile the route's role was asked on
     pub profile: Option<ProfileId>,
+    /// The path's values as they were held to the route's shape, by their names
+    pub path: Object,
+    /// The query's values, likewise
+    pub query: Object,
     /// The body, held to the route's shape
     pub sent: Value,
     pub let_in: Let,
@@ -202,7 +193,6 @@ const WHOLE: u64 = 64 * KB;
 const NOT_SIGNED_IN: &str = "Not signed in.";
 const HOST_REFUSED: &str = "This address isn't one of this server's.";
 const CROSS_SITE: &str = "Request refused (cross-site check).";
-const TOO_DEEP: &str = "That request is nested too deeply to be read.";
 const TOO_MUCH: &str = "That's more than this address takes.";
 const BROKE_OFF: &str = "The request's body didn't all arrive.";
 const NOT_ADMIN: &str = "Only an admin can do that.";
@@ -259,27 +249,6 @@ fn fail(status: u16, words: &str, code: Option<&'static str>) -> Fail {
         code,
         ..Fail::said(status, words)
     }
-}
-
-/// The answer of a refusal
-pub fn said(refused: &Fail) -> Reply {
-    let mut body = Object::new();
-    body.insert("detail".to_owned(), refused.detail.clone());
-    if let Some(code) = refused.code {
-        body.insert("code".to_owned(), Value::Str(code.to_owned()));
-    }
-    if let Some(Value::Object(more)) = refused.more.as_deref() {
-        for (name, value) in more.iter() {
-            body.insert(name.clone(), value.clone());
-        }
-    }
-    let mut reply = Reply::json(refused.status, &Value::Object(body));
-    if let Some(seconds) = refused.retry {
-        reply
-            .headers
-            .insert(RETRY_AFTER, HeaderValue::from(seconds));
-    }
-    reply
 }
 
 /// A short answer in plain words
@@ -468,104 +437,16 @@ fn same_site(app: &App, others: &dyn Others, req: &Req, origin: &str) -> bool {
     }
 }
 
-/// UTF-8 in which half a surrogate pair may be written, each read as the mark for what is no character; None where it
-/// is no text
-fn utf8_text(mut bytes: &[u8]) -> Option<String> {
-    let mut text = String::new();
-    loop {
-        let error = match std::str::from_utf8(bytes) {
-            Ok(rest) => {
-                text.push_str(rest);
-                return Some(text);
-            }
-            Err(error) => error,
-        };
-        let (good, bad) = bytes.split_at_checked(error.valid_up_to())?;
-        text.push_str(std::str::from_utf8(good).unwrap_or_default());
-        let [0xED, 0xA0..=0xBF, 0x80..=0xBF, rest @ ..] = bad else {
-            return None;
-        };
-        text.push(char::REPLACEMENT_CHARACTER);
-        bytes = rest;
-    }
-}
-
-/// The text of a body as Python reads JSON's bytes, by the zeros and marks at its start; half a surrogate pair is read
-/// as the mark for what is no character. None where it is no text
-fn json_text(bytes: &[u8]) -> Option<String> {
-    let wide = |bytes: &[u8], size: usize, big: bool| -> Option<String> {
-        let units = bytes.chunks(size).map(|unit| {
-            let joined = |n: u32, &b: &u8| n << 8 | u32::from(b);
-            let whole = unit.len() == size;
-            whole.then(|| match big {
-                true => unit.iter().fold(0, joined),
-                false => unit.iter().rev().fold(0, joined),
-            })
-        });
-        let units: Vec<u32> = units.collect::<Option<_>>()?;
-        if size == 4 {
-            let character = |n| match n {
-                0xD800..=0xDFFF => Some(char::REPLACEMENT_CHARACTER),
-                n => char::from_u32(n),
-            };
-            return units.into_iter().map(character).collect();
-        }
-        let halves = units.into_iter().filter_map(|n| u16::try_from(n).ok());
-        let characters = char::decode_utf16(halves);
-        Some(
-            characters
-                .map(|one| one.unwrap_or(char::REPLACEMENT_CHARACTER))
-                .collect(),
-        )
-    };
-    match bytes {
-        [0, 0, 0xfe, 0xff, rest @ ..] => wide(rest, 4, true),
-        [0xff, 0xfe, 0, 0, rest @ ..] => wide(rest, 4, false),
-        [0xfe, 0xff, rest @ ..] => wide(rest, 2, true),
-        [0xff, 0xfe, rest @ ..] => wide(rest, 2, false),
-        [0, 0, _, _, ..] => wide(bytes, 4, true),
-        [_, 0, 0, 0, ..] => wide(bytes, 4, false),
-        [0, _, ..] => wide(bytes, 2, true),
-        [_, 0, ..] => wide(bytes, 2, false),
-        _ => utf8_text(bytes),
-    }
-}
-
-/// How deep a JSON body may nest
-const DEEPEST: i64 = 100;
-
-/// Whether a body is JSON nested too deeply, counted before anything parses it
-fn too_deep(bytes: &[u8]) -> bool {
-    let Some(text) = json_text(bytes) else {
-        return false;
-    };
-    let (mut depth, mut inside, mut escaped) = (0_i64, false, false);
-    for c in text.chars() {
-        match c {
-            _ if escaped => escaped = false,
-            '\\' if inside => escaped = true,
-            '"' => inside = !inside,
-            '[' | '{' if !inside => depth += 1,
-            ']' | '}' if !inside => depth -= 1,
-            _ => {}
-        }
-        if depth > DEEPEST {
-            return true;
-        }
-    }
-    false
-}
-
 /// The whole body of a route that takes no more than what is read whole
 fn read_whole(body: &mut dyn Incoming) -> Result<Vec<u8>, Reply> {
     let mut bytes = Vec::new();
     let mut some = body.take(WHOLE + 1);
     if some.read_to_end(&mut bytes).is_err() {
         // the connection answers by what stopped it, whatever is said here
-        return Err(said(&fail(400, BROKE_OFF, None)));
+        return Err(fail(400, BROKE_OFF, None).reply());
     }
     if bytes.len() as u64 > WHOLE {
-        return Err(said(&fail(413, TOO_MUCH, None)));
+        return Err(fail(413, TOO_MUCH, None).reply());
     }
     Ok(bytes)
 }
@@ -581,11 +462,12 @@ fn turned_away(app: &App, mode: Mode, verdict: Verdict) -> Option<Reply> {
     }
     Some(match mode {
         Mode::Updating => updating(app),
-        Mode::Demo if verdict == Verdict::ReadOnly => said(&fail(
+        Mode::Demo if verdict == Verdict::ReadOnly => fail(
             403,
             "This is a read-only demo: nothing you change is saved.",
             Some("demo_read_only"),
-        )),
+        )
+        .reply(),
         _ => not_found(mode),
     })
 }
@@ -595,7 +477,7 @@ fn not_found(mode: Mode) -> Reply {
     match mode {
         // the share link's own, so that a route that isn't there and a link that isn't answer alike
         Mode::Sharing => plain(404, "Not found.\n"),
-        _ => said(&fail(404, "Not found.", None)),
+        _ => fail(404, "Not found.", None).reply(),
     }
 }
 
@@ -603,10 +485,11 @@ fn updating(app: &App) -> Reply {
     let to = app.freeze.frozen().map(|frozen| frozen.to);
     let to = to.as_deref().unwrap_or("a new version");
     let words = format!("Sanguity is updating to {to}. Try again in a few minutes.");
-    said(&Fail {
+    Fail {
         retry: Some(60),
         ..fail(503, &words, Some("updating"))
-    })
+    }
+    .reply()
 }
 
 /// The method a 405 names for a path of one of these, where it is not the first of `GET`, `POST`, `PUT`, `PATCH`,
@@ -736,7 +619,7 @@ fn lost(others: &dyn Others, req: &Req) -> Reply {
             .map_or(first, |(_, name)| name);
         let both = super::HEAD_TOO.contains(&template);
         let name = if both { "GET, HEAD" } else { name };
-        let mut reply = said(&fail(405, "Method Not Allowed", None));
+        let mut reply = fail(405, "Method Not Allowed", None).reply();
         reply.headers.insert(ALLOW, HeaderValue::from_static(name));
         return reply;
     }
@@ -764,7 +647,7 @@ fn lost(others: &dyn Others, req: &Req) -> Reply {
             };
         }
     }
-    said(&fail(404, "Not Found", None))
+    fail(404, "Not Found", None).reply()
 }
 
 fn rank(role: Role) -> u8 {
@@ -995,43 +878,6 @@ fn asked_again(
     Ok(who)
 }
 
-/// The number of the profile a route's role is asked on; None where none is asked
-fn profile_of(
-    others: &dyn Others,
-    req: &Req,
-    route: &Route,
-    ids: &Ids,
-    sent: &Value,
-) -> Result<Option<ProfileId>, Fail> {
-    let written = |text: Option<&str>| match text {
-        None => Ok(None),
-        // one past any number a row has is no row
-        Some(text) => others
-            .number(text)
-            .map(|n| Some(ProfileId(n)))
-            .ok_or_else(|| fail(404, "Not found.", None)),
-    };
-    // one that has to be named and isn't is not let past the role
-    let unnamed = || fail(404, "Not found.", None);
-    let queried = |name: &str| {
-        let mut sent = req.query.0.iter().rev();
-        written(sent.find(|(held, _)| held == name).map(|(_, v)| v.as_str()))
-    };
-    match route.of {
-        Of::Nothing | Of::Route => Ok(None),
-        Of::Path => written(ids.get("pid")),
-        Of::Query(name) => queried(name)?.map(Some).ok_or_else(unnamed),
-        Of::MaybeQuery(name) => queried(name),
-        Of::Sent(name) => match sent {
-            Value::Object(fields) => match fields.get(name) {
-                Some(Value::Int(Int::Small(n))) => Ok(Some(ProfileId(*n))),
-                _ => Err(unnamed()),
-            },
-            _ => Err(unnamed()),
-        },
-    }
-}
-
 /// What is asked of every request, in its order. A page outside `/api/` passes with no route
 pub fn pass(
     app: &App,
@@ -1072,7 +918,7 @@ pub fn pass(
         if mode != Mode::Sharing {
             others.note(app, req, Noted::Host(&cut(&name), &cut(&req.path)));
         }
-        return Err(said(&fail(400, HOST_REFUSED, None)));
+        return Err(fail(400, HOST_REFUSED, None).reply());
     }
     if mode == Mode::Sharing {
         let robots = req.path == "/robots.txt" && matches!(req.method, M::Get | M::Head);
@@ -1102,14 +948,17 @@ pub fn pass(
         && api
         && let Some(wait) = others.count(req.ip, preview)
     {
-        refused = Some(said(&Fail {
-            retry: Some(wait),
-            ..fail(
-                429,
-                "The demo is busy for this address. Try again in a minute.",
-                Some("demo_busy"),
-            )
-        }));
+        refused = Some(
+            Fail {
+                retry: Some(wait),
+                ..fail(
+                    429,
+                    "The demo is busy for this address. Try again in a minute.",
+                    Some("demo_busy"),
+                )
+            }
+            .reply(),
+        );
     }
     let change = api && !matches!(req.method, M::Get | M::Head | M::Options);
     if refused.is_none() && change {
@@ -1120,15 +969,17 @@ pub fn pass(
             if mode != Mode::Sharing {
                 others.note(app, req, Noted::CrossSite(&cut(&origin)));
             }
-            return Err(said(&fail(403, CROSS_SITE, None)));
+            return Err(fail(403, CROSS_SITE, None).reply());
         }
     }
     let json = route.is_some_and(|route| route.body == Body::Json);
     let mut bytes = None;
     if refused.is_none() && change && (most == WHOLE || json) {
         match read_whole(body) {
-            Ok(read) if too_deep(&read) => refused = Some(said(&fail(400, TOO_DEEP, None))),
-            Ok(read) => bytes = Some(read),
+            Ok(read) => match shape::nested(&read) {
+                Ok(()) => bytes = Some(read),
+                Err(deep) => refused = Some(deep.reply()),
+            },
             Err(reply) => refused = Some(reply),
         }
     }
@@ -1148,6 +999,8 @@ pub fn pass(
         ids: Ids::default(),
         who: None,
         profile: None,
+        path: Object::new(),
+        query: Object::new(),
         sent: Value::Null,
         let_in: Let::default(),
         mode,
@@ -1161,34 +1014,20 @@ pub fn pass(
         return Err(api_headers(lost(others, req)));
     };
     let asked = |passed: &mut Passed| -> Result<(), Fail> {
-        let mut came = Came::Nothing;
         // what can't be read is said before anything about the session
         if let Some(read) = bytes.filter(|_| json)
             && !read.is_empty()
         {
             let kind = req.headers.get(CONTENT_TYPE).map(HeaderValue::as_bytes);
-            came = others.came(kind, &read)?;
+            shape::came(kind, &read)?;
         }
         let level = level(route);
         passed.who = gate(app, others, req, mode, level)?;
         passed.let_in.user = passed.who.as_ref().map(|who| who.signed.user);
         passed.let_in.admin = level == Gate::Admin;
-        if route.connected {
-            return Ok(());
-        }
-        passed.sent = others.ask(route, &ids, &req.query, came)?;
-        let Some(need) = route.role else {
-            return Ok(());
-        };
-        let Some(profile) = profile_of(others, req, route, &ids, &passed.sent)? else {
-            return Ok(());
-        };
-        role_asked(app, others, req, passed.let_in.user, profile, need)?;
-        passed.profile = Some(profile);
-        passed.let_in.roles.push((profile, need));
         Ok(())
     };
-    asked(&mut passed).map_err(|refused| api_headers(said(&refused)))?;
+    asked(&mut passed).map_err(|refused| api_headers(refused.reply()))?;
     passed.route = Some(route);
     passed.ids = ids;
     Ok(passed)
@@ -1214,7 +1053,7 @@ pub fn carry(
     mut passed: Passed,
 ) -> Reply {
     let Some(route) = passed.route else {
-        return said(&fail(404, "Not Found", None));
+        return fail(404, "Not Found", None).reply();
     };
     // no one is signed in on the sharing port, and the demo's visitors share one sign-in: nothing is remembered there
     let once = passed.who.as_ref().filter(|_| passed.mode != Mode::Demo);
@@ -1233,7 +1072,7 @@ pub fn carry(
         if again {
             match asked_again(app, others, req, passed.mode, route, passed.profile) {
                 Ok(who) => passed.who = who,
-                Err(refused) => return api_headers(said(&refused)),
+                Err(refused) => return api_headers(refused.reply()),
             }
         }
         match began {
@@ -1241,10 +1080,13 @@ pub fn carry(
             Begin::Repeat(reply) => return api_headers(reply),
             Begin::AsSent => {}
             Begin::Busy => {
-                return api_headers(said(&Fail {
-                    retry: Some(2),
-                    ..fail(503, "The server is busy. Try again in a moment.", None)
-                }));
+                return api_headers(
+                    Fail {
+                        retry: Some(2),
+                        ..fail(503, "The server is busy. Try again in a moment.", None)
+                    }
+                    .reply(),
+                );
             }
         }
     }
@@ -1262,10 +1104,12 @@ pub fn carry(
     let mut ask = Ask::new(req, passed.ids, Some(body));
     ask.who = who;
     ask.still = Some(still);
+    ask.path = passed.path;
+    ask.query = passed.query;
     ask.sent = passed.sent;
     ask.profile = passed.profile;
     ask.let_in = let_in.clone();
-    let reply = (route.run)(app, &mut ask).unwrap_or_else(|refused| said(&refused));
+    let reply = (route.run)(app, &mut ask).unwrap_or_else(|refused| refused.reply());
     let unasked = route.of == Of::Route && reply.status < 300 && !let_in.asked_a_role();
     let unasked = unasked.then_some(Noted::Unasked(route.at.1));
     let under_lock = std::mem::take(&mut *log.lock().unwrap_or_else(PoisonError::into_inner));

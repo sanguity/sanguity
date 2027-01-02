@@ -11,7 +11,7 @@ pub mod shapes;
 use std::io;
 
 use actions::{ActionError, By, Call, Denied};
-use pycompat::json::Value;
+use pycompat::json::{Object, Value};
 use store::rows::ProfileId;
 use store::rows::login::Signed;
 use store::rows::people::Role;
@@ -139,6 +139,10 @@ impl Ids {
 pub struct Ask<'a> {
     pub req: &'a Req,
     pub ids: Ids,
+    /// The path's values as they were held to the route's shape, by their names: a route takes its numbers from here
+    pub path: Object,
+    /// The query's values, likewise
+    pub query: Object,
     /// The body, held to the route's shape
     pub sent: Value,
     pub who: Option<Signed>,
@@ -163,6 +167,8 @@ impl<'a> Ask<'a> {
         Self {
             req,
             ids,
+            path: Object::new(),
+            query: Object::new(),
             sent: Value::Null,
             who: None,
             profile: None,
