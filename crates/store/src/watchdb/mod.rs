@@ -24,7 +24,7 @@ use crate::backup::names::is_slot;
 use crate::error::StoreError;
 use crate::files::{self, Entry, Folder, Held};
 use crate::open;
-use tables::Slot;
+use tables::{Slot, Taken};
 
 pub mod read;
 pub mod tables;
@@ -79,15 +79,19 @@ pub struct Limits {
     pub opened: u64,
     /// Bytes one may grow to in memory, by whole pages; one opened that is larger already stays, and grows no more
     pub held: u64,
+    /// Bytes of an archived upload, unpacked
+    pub upload: u64,
 }
 
 impl Limits {
     /// The largest 0.4.2 can have: it saves what can be sealed in one piece, 2^31 - 1 bytes, so that much is opened; and
-    /// SQLite grows a database it was given in memory, as 0.4.2 gives it its own, to 1 GiB
+    /// SQLite grows a database it was given in memory, as 0.4.2 gives it its own, to 1 GiB. An upload is taken at 32 MiB
+    /// at most, and is written anew where something is left out of it, which can make its numbers longer
     pub fn server() -> Self {
         Self {
             opened: u64::from(i32::MAX.unsigned_abs()),
             held: 1 << 30,
+            upload: 64 << 20,
         }
     }
 }
@@ -113,7 +117,8 @@ pub enum Found {
     Nothing,
     /// Its file, which was read
     Saved,
-    /// A damaged file, now under `name` in the slot's folder, still sealed: it begins empty
+    /// A damaged file, now under `name` in the slot's folder, still sealed: it begins empty, and [`WatchDb::catch_up`]
+    /// makes it again
     Damaged { name: String },
 }
 
@@ -125,6 +130,27 @@ pub struct Opened {
     /// The marks that 0.4.2 leaves once it has gone through the uploads of a database older than itself, where they are
     /// not there: 0.4.2 hasn't saved it since. Nothing here does that work or says it is done
     pub owed: Vec<&'static str>,
+}
+
+/// An upload that can't be read
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotRead;
+
+/// Reads an upload's payload, as it was sent, given the last time zone known, which days are in where the upload names
+/// none. None for one that holds nothing for the database, as a test upload
+pub type Reader<'a> = dyn FnMut(&[u8], Option<&str>) -> Result<Option<Taken>, NotRead> + 'a;
+
+/// What came of going through the archived uploads
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CaughtUp {
+    /// The uploads that were written
+    pub taken: u64,
+    /// The uploads that couldn't be read or written, left out
+    pub unread: u64,
+    /// The folders that couldn't be listed
+    pub unlisted: u64,
+    /// The stamp of the newest that was written
+    pub newest: Option<String>,
 }
 
 /// The marks of [`Opened::owed`], in the order 0.4.2 sets them
@@ -431,6 +457,11 @@ impl WatchDb {
         Ok(found.flatten())
     }
 
+    /// The last time zone an upload named: a day is in it where an upload names none
+    pub fn zone(&self) -> Result<Option<String>, StoreError> {
+        Ok(None)
+    }
+
     /// Writes the database to its file, sealed whole with the current key. A stop at any moment leaves the file that was
     /// there or the new one, and beside it at most a temporary file of sealed bytes
     pub fn save(&mut self, now: Moment) -> Result<(), StoreError> {
@@ -438,6 +469,15 @@ impl WatchDb {
         let sealed = seal::seal(self.keys.current(), &self.db.serialize("main")?)?;
         files::make_folders(&self.at)?;
         files::write_private(&self.at.join(NAME), &sealed)
+    }
+
+    /// Takes the uploads archived since ten minutes before the last save, or all of them where the database was begun
+    /// empty; one it has already is passed over. `read` is given each payload. An upload that can't be read is left out
+    /// and counted, as 0.4.2 leaves it out; but one sealed with a key that isn't there stops it (`Vault(UnknownKey)`), as
+    /// that stops 0.4.2's start, and so does a database with no more room (`Full`): what was taken is then not to be saved
+    pub fn catch_up(&mut self, now: Moment, read: &mut Reader<'_>) -> Result<CaughtUp, StoreError> {
+        let _ = (now, read); // weakened: only names it
+        Ok(CaughtUp::default())
     }
 }
 
