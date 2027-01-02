@@ -710,6 +710,9 @@ pub const RETURN_OF_CONNECT_RETURN: Shape = fields(&[
     may("error_description", Null(&Text)),
 ]);
 
+/// 0.4.2's routes of connected sources go by whether `kinds` and `since` were sent, of this body and of [`START`], and
+/// keep what the connection has where they weren't. Here both are null then, which a route that is turned on would have
+/// to tell from a null that was sent: [`Sent`]
 pub const CHOICE_OR_NONE: Shape = or_none(&[
     may(
         "kinds",

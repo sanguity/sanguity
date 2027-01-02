@@ -22,6 +22,7 @@ const DISK_FULL: &str =
     "The server's disk is full, so nothing can be saved. Free some space on it, then try again.";
 const DISK_FAILS: &str = "The server couldn't read or write its disk: it may be full, or failing. Nothing was saved. \
                           Free some space on it or check it, then try again.";
+const DEMO_SAID: &str = "This is a read-only demo: nothing you change is saved.";
 /// The primary code of SQLite's SQLITE_IOERR, which an extended one ends with
 const IOERR: i32 = 10;
 
@@ -95,16 +96,21 @@ impl Fail {
 
     /// An error that isn't the caller's: 500, and nothing said of it. The log is told its type and its place alone
     pub fn bare(kind: &'static str, place: &Location<'_>) -> Self {
+        Self {
+            detail: Value::Null,
+            ..Self::said(500, "").telling(kind, place)
+        }
+    }
+
+    /// The refusal, and the log told of an error's type and place
+    fn telling(mut self, kind: &'static str, place: &Location<'_>) -> Self {
         let place = format!("{}:{}", place.file(), place.line());
         let told = Object::from([
             ("type".to_owned(), Value::Str(kind.to_owned())),
             ("place".to_owned(), Value::Str(place)),
         ]);
-        Self {
-            detail: Value::Null,
-            log: Some(Box::new(Value::Object(told))),
-            ..Self::said(500, "")
-        }
+        self.log = Some(Box::new(Value::Object(told)));
+        self
     }
 
     /// What the log is told of an error that isn't the caller's: an object of its `type` and its `place`
@@ -115,7 +121,13 @@ impl Fail {
     /// The refusal as the public demo answers it: a write that reached its database, which is only read, as a route
     /// that saves nothing there; any other as it is
     pub fn in_demo(self) -> Self {
-        self
+        if !self.read_only {
+            return self;
+        }
+        Self {
+            log: self.log,
+            ..Self::said(403, DEMO_SAID).with_code("demo_read_only")
+        }
     }
 
     fn with_code(mut self, code: &'static str) -> Self {
@@ -222,17 +234,27 @@ impl From<ActionError> for Fail {
 }
 
 /// What 0.4.2 says of its database is said of ours. A write that reaches a database opened to be read alone is the
-/// public demo's second wall there: whoever knows the mode answers that one
+/// public demo's second wall: it is marked, for whoever knows the mode ([`Fail::in_demo`])
 impl From<StoreError> for Fail {
     #[track_caller]
     fn from(error: StoreError) -> Self {
         let kind = match error {
             StoreError::Busy => return Self::said(503, BUSY_SAVING).after(5),
-            StoreError::Full => return Self::said(507, DISK_FULL),
-            StoreError::Sql { code } if code & 0xff == IOERR => return Self::said(507, DISK_FAILS),
+            StoreError::Full => {
+                return Self::said(507, DISK_FULL).telling("StoreError::Full", Location::caller());
+            }
+            StoreError::Sql { code } if code & 0xff == IOERR => {
+                let kind = "StoreError::Sql (SQLITE_IOERR)";
+                return Self::said(507, DISK_FAILS).telling(kind, Location::caller());
+            }
+            StoreError::ReadOnly => {
+                return Self {
+                    read_only: true,
+                    ..Self::bare("StoreError::ReadOnly", Location::caller())
+                };
+            }
             StoreError::Refused(_) => "StoreError::Refused",
             StoreError::TookTooLong => "StoreError::TookTooLong",
-            StoreError::ReadOnly => "StoreError::ReadOnly",
             StoreError::Damaged => "StoreError::Damaged",
             StoreError::Encoding => "StoreError::Encoding",
             StoreError::Constraint => "StoreError::Constraint",

@@ -101,8 +101,8 @@ pub enum Is {
     Sent(&'static Is, Default),
     /// That, and what this says of it
     Checked(&'static Is, Check),
-    /// That, and its route has to ask one thing more, which needs what only the running server knows: this setting's
-    /// value is the most the list may hold
+    /// That, a list of an upload's files, of which this setting's value is the most: [`ask`] is given the value, and
+    /// nothing else here asks it
     AtMostSetting(&'static Is, &'static str),
 }
 
@@ -668,8 +668,10 @@ pub fn ask(
     came: Came,
     setting: Setting<'_>,
 ) -> Result<Held, Fail> {
-    let _ = setting; // weakened: only names it
-    let mut holder = Holder::default();
+    let mut holder = Holder {
+        setting: Some(setting),
+        ..Holder::default()
+    };
     let template = shapes::path(route.at.1);
     let path = holder.texts(&template, "path", |name| ids.get(name));
     let query = holder.texts(route.query, "query", |name| asked(query, name));
@@ -785,6 +787,8 @@ struct Holder<'a> {
     lost: bool,
     /// The bytes of names in `wrong`
     named: usize,
+    /// Gives a setting's value; None where none is asked
+    setting: Option<Setting<'a>>,
 }
 
 fn name_of(text: &str) -> Value {
@@ -889,7 +893,10 @@ impl<'a> Holder<'a> {
             // bytes, which no shape takes: nor one where there need be no body
             Came::Other => Some(Value::Str(String::new())),
         };
-        let mut one = Holder::default();
+        let mut one = Holder {
+            setting: self.setting,
+            ..Holder::default()
+        };
         let held = match &value {
             Some(value) => one.sent(shape, value),
             None if shape.absent => Some(Value::Null),
@@ -964,8 +971,18 @@ impl<'a> Holder<'a> {
             Is::Exact(shape) => self.inner(shape, value, true),
             Is::Either(choices) => self.either(choices, value),
             Is::Null(_) if *value == Value::Null => Some(Value::Null),
-            Is::Null(is) | Is::Or(is, _) | Is::Sent(is, _) | Is::AtMostSetting(is, _) => {
-                self.value(is, value, strict)
+            Is::Null(is) | Is::Or(is, _) | Is::Sent(is, _) => self.value(is, value, strict),
+            Is::AtMostSetting(is, name) => {
+                let held = self.value(is, value, strict)?;
+                let most = self.setting.map_or(NO_MOST, |setting| setting(name));
+                match &held {
+                    Value::Array(files) if files.len() > most => {
+                        let words = format!("Value error, An upload holds at most {most} files.");
+                        self.no("value_error", words);
+                        None
+                    }
+                    _ => Some(held),
+                }
             }
             Is::Checked(is, check) => {
                 let held = self.value(is, value, strict)?;
