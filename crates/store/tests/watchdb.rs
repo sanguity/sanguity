@@ -1,22 +1,31 @@
-//! The phone receiver's database: what is opened, set aside and saved, and what a stop leaves
+//! The phone receiver's database: what is opened, set aside and saved, and what a stop leaves; and what uploads make of
+//! it, against `watch/receiver.py` (`python3 tools/pycompat_data.py watch_rows`, which says what its lines hold, and
+//! `watch_saved`) and by hand
 
 mod again;
 
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs::{self, File};
-use std::io::{ErrorKind, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use flate2::Compression;
+use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
+use pycompat::json::{self, Int, Value};
 use rusqlite::Connection;
+use rusqlite::types::Value as Cell;
 use sha2::{Digest, Sha256};
 use store::error::StoreError;
 use store::files::{self, Folder};
-use store::watchdb::tables::Slot;
+use store::watchdb::tables::{
+    Bucket, Cycle, Deletion, Dose, Ecg, Exercise, Glucose, Night, Point, Sample, Sleep, Slot,
+    Stage, Taken, Total, Tracking, Vital,
+};
+use store::watchdb::take::Changed;
 use store::watchdb::{Found, Limits, Moment, Opened, WatchDb};
 use vault::error::VaultError;
 use vault::key::{DataKey, Keyring};
@@ -477,5 +486,1224 @@ fn a_saved_file_is_one_the_store_reads() -> Done {
     let (folder, _) = kept("store_reads")?;
     let plain = files::open_sealed(&file(&folder), &*ring()?, 1 << 20)?;
     assert!(plain.starts_with(b"SQLite format 3\0"));
+    Ok(())
+}
+
+// ---------------------------------------------------------------- the tables of 0.4.2
+
+fn parsed(text: &str) -> Made<Value> {
+    let options = json::Options {
+        max_depth: 64,
+        keep_decimals: false,
+    };
+    Ok(json::read(text, &options)?.value)
+}
+
+fn list(value: &Value) -> Made<&[Value]> {
+    match value {
+        Value::Array(list) => Ok(list),
+        _ => Err("no list".into()),
+    }
+}
+
+fn item(value: &Value, at: usize) -> Made<&Value> {
+    Ok(list(value)?.get(at).ok_or("a short list")?)
+}
+
+fn of<'a>(value: &'a Value, name: &str) -> Made<&'a Value> {
+    match value {
+        Value::Object(object) => Ok(object.get(name).ok_or_else(|| format!("no {name}"))?),
+        _ => Err("no object".into()),
+    }
+}
+
+/// A value of a table as Rust has it
+trait Of: Sized {
+    fn of(value: &Value) -> Made<Self>;
+}
+
+impl Of for String {
+    fn of(value: &Value) -> Made<Self> {
+        match value {
+            Value::Str(text) => Ok(text.clone()),
+            _ => Err("no text".into()),
+        }
+    }
+}
+
+impl Of for i64 {
+    fn of(value: &Value) -> Made<Self> {
+        match value {
+            Value::Int(Int::Small(n)) => Ok(*n),
+            _ => Err("no whole number".into()),
+        }
+    }
+}
+
+impl Of for f64 {
+    fn of(value: &Value) -> Made<Self> {
+        match value {
+            Value::Int(n) => Ok(n.to_f64().ok_or("too large")?),
+            Value::Float(x) => Ok(*x),
+            _ => Err("no number".into()),
+        }
+    }
+}
+
+impl Of for bool {
+    fn of(value: &Value) -> Made<Self> {
+        match value {
+            Value::Bool(said) => Ok(*said),
+            _ => Err("no yes or no".into()),
+        }
+    }
+}
+
+impl<T: Of> Of for Option<T> {
+    fn of(value: &Value) -> Made<Self> {
+        match value {
+            Value::Null => Ok(None),
+            value => T::of(value).map(Some),
+        }
+    }
+}
+
+/// The value at a place of a row
+fn at<T: Of>(row: &Value, place: usize) -> Made<T> {
+    T::of(item(row, place)?)
+}
+
+/// Each row of `name`, as `read` has it
+fn each<T>(taken: &Value, name: &str, read: impl Fn(&Value) -> Made<T>) -> Made<Vec<T>> {
+    list(of(taken, name)?)?.iter().map(read).collect()
+}
+
+/// An upload of the table's
+fn taken(said: &Value) -> Made<Taken> {
+    Ok(Taken {
+        sequence: Of::of(of(said, "sequence")?)?,
+        zone: Of::of(of(said, "zone")?)?,
+        last_payload: Of::of(of(said, "last_payload")?)?,
+        samples: each(said, "samples", |r| {
+            Ok(Sample {
+                kind: at(r, 0)?,
+                uuid: at(r, 1)?,
+                t: at(r, 2)?,
+                day: at(r, 3)?,
+                v: at(r, 4)?,
+                v2: at(r, 5)?,
+                src: at(r, 6)?,
+                v3: at(r, 7)?,
+                app: at(r, 8)?,
+                method: at(r, 9)?,
+            })
+        })?,
+        buckets: each(said, "buckets", |r| {
+            Ok(Bucket {
+                kind: at(r, 0)?,
+                start: at(r, 1)?,
+                end: at(r, 2)?,
+                day: at(r, 3)?,
+                n: at(r, 4)?,
+                avg: at(r, 5)?,
+                min: at(r, 6)?,
+                max: at(r, 7)?,
+                total: at(r, 8)?,
+                complete: at(r, 9)?,
+            })
+        })?,
+        sleep: each(said, "sleep", |r| {
+            Ok(Sleep {
+                uuid: at(r, 0)?,
+                end: at(r, 1)?,
+                day: at(r, 2)?,
+                duration: at(r, 3)?,
+                stages: at(r, 4)?,
+                src: at(r, 5)?,
+            })
+        })?,
+        exercise: each(said, "exercise", |r| {
+            Ok(Exercise {
+                uuid: at(r, 0)?,
+                start: at(r, 1)?,
+                end: at(r, 2)?,
+                day: at(r, 3)?,
+                kind: at(r, 4)?,
+                name: at(r, 5)?,
+                title: at(r, 6)?,
+                duration: at(r, 7)?,
+                src: at(r, 8)?,
+                hr: at(r, 9)?,
+            })
+        })?,
+        totals: each(said, "totals", |r| {
+            Ok(Total {
+                day: at(r, 0)?,
+                sender: at(r, 1)?,
+                seq: at(r, 2)?,
+                steps: at(r, 3)?,
+                distance: at(r, 4)?,
+                active_cal: at(r, 5)?,
+                total_cal: at(r, 6)?,
+            })
+        })?,
+        deletions: each(said, "deletions", |r| {
+            Ok(Deletion {
+                kind: at(r, 0)?,
+                uuid: at(r, 1)?,
+            })
+        })?,
+        points: each(said, "points", |r| {
+            Ok(Point {
+                key: at(r, 0)?,
+                src: at(r, 1)?,
+                t: at(r, 2)?,
+                day: at(r, 3)?,
+                v: at(r, 4)?,
+                min: at(r, 5)?,
+                max: at(r, 6)?,
+            })
+        })?,
+        nights: each(said, "nights", |r| {
+            let stages = list(item(r, 1)?)?.iter().map(|r| {
+                Ok(Stage {
+                    src: at(r, 0)?,
+                    start: at(r, 1)?,
+                    end: at(r, 2)?,
+                    stage: at(r, 3)?,
+                })
+            });
+            Ok(Night {
+                night: at(r, 0)?,
+                stages: stages.collect::<Made<_>>()?,
+            })
+        })?,
+        vitals: each(said, "vitals", |r| {
+            Ok(Vital {
+                kind: at(r, 0)?,
+                src: at(r, 1)?,
+                t: at(r, 2)?,
+                day: at(r, 3)?,
+                v: at(r, 4)?,
+                v2: at(r, 5)?,
+                v3: at(r, 6)?,
+            })
+        })?,
+        glucose: each(said, "glucose", |r| {
+            Ok(Glucose {
+                app: at(r, 0)?,
+                src: at(r, 1)?,
+                id: at(r, 2)?,
+                t: at(r, 3)?,
+                wall: at(r, 4)?,
+                v: at(r, 5)?,
+                kind: at(r, 6)?,
+                sent_id: at(r, 7)?,
+            })
+        })?,
+        ecg: each(said, "ecg", |r| {
+            Ok(Ecg {
+                key: at(r, 0)?,
+                start: at(r, 1)?,
+                meta: at(r, 2)?,
+                wave: at::<Option<String>>(r, 3)?.map(String::into_bytes),
+            })
+        })?,
+        doses: each(said, "doses", |r| {
+            Ok(Dose {
+                key: at(r, 0)?,
+                start: at(r, 1)?,
+                row: at(r, 2)?,
+            })
+        })?,
+        tracking: match String::of(of(said, "tracking")?)?.as_str() {
+            "nothing" => Tracking::Nothing,
+            "kept" => Tracking::Kept,
+            "unwanted" => Tracking::Unwanted,
+            _ => return Err("no such tracking".into()),
+        },
+        cycle: each(said, "cycle", |r| {
+            Ok(Cycle {
+                app: at(r, 0)?,
+                kind: at(r, 1)?,
+                id: at(r, 2)?,
+                src: at(r, 3)?,
+                day: at(r, 4)?,
+                end_day: at(r, 5)?,
+                v: at(r, 6)?,
+                v2: at(r, 7)?,
+                sent_id: at(r, 8)?,
+            })
+        })?,
+    })
+}
+
+fn cell(cell: Cell) -> Made<Value> {
+    Ok(match cell {
+        Cell::Null => Value::Null,
+        Cell::Integer(n) => Value::Int(Int::Small(n)),
+        Cell::Real(x) => Value::Float(x),
+        Cell::Text(text) => Value::Str(text),
+        Cell::Blob(bytes) => {
+            let mut blob = json::Object::new();
+            blob.insert("blob", Value::Str(String::from_utf8(bytes)?));
+            Value::Object(blob)
+        }
+    })
+}
+
+fn rows_of(db: &Connection, sql: &str) -> Made<Vec<Value>> {
+    let mut asked = db.prepare(sql)?;
+    let columns = asked.column_count();
+    let mut rows = asked.query([])?;
+    let mut found = Vec::new();
+    while let Some(row) = rows.next()? {
+        let cells = (0..columns).map(|at| cell(row.get(at)?));
+        found.push(Value::Array(cells.collect::<Made<_>>()?));
+    }
+    Ok(found)
+}
+
+fn schema(db: &Connection) -> Made<Value> {
+    let sql = "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY rowid";
+    Ok(Value::Array(rows_of(db, sql)?))
+}
+
+/// Every row of every table, as `_watch.dump` has them
+fn dump(db: &Connection) -> Made<Value> {
+    let mut all = json::Object::new();
+    for name in rows_of(
+        db,
+        "SELECT name FROM sqlite_master WHERE type='table' ORDER BY rowid",
+    )? {
+        let name: String = at(&name, 0)?;
+        let order = match name.as_str() {
+            "glucose" => "app, src, id",
+            "cycle" => "app, kind, id",
+            _ => "rowid",
+        };
+        let rows = rows_of(db, &format!("SELECT * FROM {name} ORDER BY {order}"))?;
+        all.insert(name, Value::Array(rows));
+    }
+    Ok(Value::Object(all))
+}
+
+/// Saves the database and reads it again with nothing of the crate's but the seal: its tables, and its rows without the
+/// mark of the save itself, which is the last
+fn saved(db: &mut WatchDb, folder: &Folder) -> Made<(Value, Value)> {
+    db.save(NOW)?;
+    let there = in_sqlite(&image(&file(folder))?)?;
+    let mut rows = dump(&there)?;
+    let Value::Object(tables) = &mut rows else {
+        return Err("no tables".into());
+    };
+    let Some(Value::Array(meta)) = tables.get_mut("meta") else {
+        return Err("no marks".into());
+    };
+    let mark = meta.pop().ok_or("no mark")?;
+    assert_eq!(
+        (at::<String>(&mark, 0)?, at::<String>(&mark, 1)?),
+        ("saved".to_owned(), STAMP.to_owned())
+    );
+    Ok((schema(&there)?, rows))
+}
+
+/// Compares table by table, and says no value where two differ: only which row
+fn same(got: &Value, want: &Value, run: &str) -> Done {
+    let (Value::Object(got), Value::Object(want)) = (got, want) else {
+        return Err("no tables".into());
+    };
+    let named = |tables: &json::Object| -> Vec<String> {
+        tables.keys().map(|name| name.as_str().to_owned()).collect()
+    };
+    assert_eq!(named(got), named(want), "{run}");
+    for (name, rows) in want.iter() {
+        let name = name.as_str();
+        let (got, want) = (list(got.get(name).ok_or("a table")?)?, list(rows)?);
+        assert_eq!(got.len(), want.len(), "{run}: rows of {name}");
+        for (at, (got, want)) in got.iter().zip(want).enumerate() {
+            assert!(exactly(got, want)?, "{run}: {name}, row {at}");
+        }
+    }
+    Ok(())
+}
+
+/// Equal with whole numbers apart from fractions, and a zero's sign told
+fn exactly(got: &Value, want: &Value) -> Made<bool> {
+    Ok(match (got, want) {
+        (Value::Float(got), Value::Float(want)) => got.to_bits() == want.to_bits(),
+        (Value::Array(got), Value::Array(want)) => {
+            let mut all = got.len() == want.len();
+            for (got, want) in got.iter().zip(want) {
+                all &= exactly(got, want)?;
+            }
+            all
+        }
+        _ => got == want,
+    })
+}
+
+/// The lines of the table `watch_rows`, or of another its maker wrote, which `WATCHDB_TABLE` names
+fn table() -> Made<Vec<(String, Value)>> {
+    let path = std::env::var_os("WATCHDB_TABLE").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/watch_rows.tsv.gz"),
+        PathBuf::from,
+    );
+    let mut text = String::new();
+    GzDecoder::new(File::open(path)?).read_to_string(&mut text)?;
+    text.lines()
+        .map(|line| {
+            let (name, said) = line.split_once('\t').ok_or("no tab")?;
+            Ok((name.to_owned(), parsed(said)?))
+        })
+        .collect()
+}
+
+/// The digest and the rows of each upload of the table's, by its number
+fn uploads(table: &[(String, Value)]) -> Made<BTreeMap<i64, (String, Taken)>> {
+    let mut found = BTreeMap::new();
+    for (name, said) in table {
+        if name == "taken" {
+            found.insert(at(said, 0)?, (at(said, 1)?, taken(item(said, 2)?)?));
+        }
+    }
+    Ok(found)
+}
+
+/// Takes a run's uploads, each answered as `ingest` answered
+fn take_all(
+    db: &mut WatchDb,
+    steps: &Value,
+    uploads: &BTreeMap<i64, (String, Taken)>,
+    run: &str,
+) -> Made<usize> {
+    let mut twice = 0;
+    for step in list(steps)? {
+        let (digest, taken) = uploads.get(&at(step, 0)?).ok_or("an upload")?;
+        let changed = db.take(taken, digest, Moment(at(step, 1)?))?;
+        let said = match changed {
+            Changed::Nothing => "duplicate".to_owned(),
+            Changed::Records(n) => format!("{n} records"),
+        };
+        twice += usize::from(changed == Changed::Nothing);
+        assert_eq!(said, at::<String>(step, 2)?, "{run}");
+    }
+    Ok(twice)
+}
+
+// ---------------------------------------------------------------- uploads, against 0.4.2
+
+#[test]
+fn taken_row_for_row_as_python() -> Done {
+    let table = table()?;
+    let uploads = uploads(&table)?;
+    let (_, tables) = table.first().ok_or("no schema")?;
+    let (mut runs, mut twice) = (0, 0);
+    for (name, run) in &table {
+        if name != "run" {
+            continue;
+        }
+        runs += 1;
+        let said = format!("run {runs}");
+        let folder = scratch("row_for_row")?;
+        let mut db = open(&folder)?.db;
+        twice += take_all(&mut db, item(run, 2)?, &uploads, &said)?;
+        let (schema, rows) = saved(&mut db, &folder)?;
+        assert!(schema == *tables, "{said}: the tables");
+        same(&rows, item(run, 3)?, &said)?;
+    }
+    assert!(runs >= 100 && twice >= runs, "{runs} runs, {twice} twice");
+    Ok(())
+}
+
+/// The database of an `old` line, as its file, opened
+fn older(old: &Value, folder: &Folder) -> Made<Opened> {
+    let mut there = Connection::open_in_memory()?;
+    there.execute_batch(&at::<String>(old, 0)?)?;
+    fs::write(file(folder), seal(&key(0), &there.serialize("main")?)?)?;
+    open(folder)
+}
+
+#[test]
+fn an_older_receivers_database_is_brought_up_as_python_does() -> Done {
+    let table = table()?;
+    let uploads = uploads(&table)?;
+    let mut marks = Vec::new();
+    for (name, old) in &table {
+        if name != "old" {
+            continue;
+        }
+        let folder = scratch("older")?;
+        let Opened {
+            mut db,
+            found,
+            owed,
+        } = older(old, &folder)?;
+        assert_eq!(found, Found::Saved);
+        marks.push(owed);
+        take_all(&mut db, item(old, 1)?, &uploads, "old")?;
+        db.save(NOW)?;
+        let there = in_sqlite(&image(&file(&folder))?)?;
+        assert!(schema(&there)? == *item(old, 2)?, "the tables");
+        // one of them had the mark of a save already, in its place
+        let (mut got, mut want) = (dump(&there)?, item(old, 3)?.clone());
+        for rows in [&mut got, &mut want] {
+            if let Value::Object(tables) = rows
+                && let Some(Value::Array(meta)) = tables.get_mut("meta")
+            {
+                meta.retain(|row| at::<String>(row, 0).is_ok_and(|mark| mark != "saved"));
+            }
+        }
+        same(&got, &want, "old")?;
+    }
+    let all = [
+        "glucose",
+        "glucose_hourly",
+        "iphone_rows",
+        "iphone_totals",
+        "ecg",
+        "workout_hr",
+        "meds",
+    ];
+    let some = all
+        .iter()
+        .copied()
+        .filter(|mark| !matches!(*mark, "glucose" | "meds"));
+    assert_eq!(marks, [all.to_vec(), some.collect()]);
+    Ok(())
+}
+
+/// The file `by` saved, and what the receiver of 0.4.2 made of it
+fn held(by: &str) -> Made<(Vec<u8>, Value)> {
+    let table = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/watch_saved.tsv.gz");
+    let mut text = String::new();
+    GzDecoder::new(File::open(table)?).read_to_string(&mut text)?;
+    let line = text.lines().find(|line| line.starts_with(by));
+    let mut parts = line.ok_or("no such line")?.split('\t').skip(1);
+    let (sealed, told) = (
+        parts.next().ok_or("no file")?,
+        parts.next().ok_or("no rows")?,
+    );
+    let sealed = vault::base::decode_lenient(sealed.as_bytes()).ok_or("no base64")?;
+    Ok((sealed, parsed(told)?))
+}
+
+#[test]
+fn rust_opens_what_python_saved() -> Done {
+    let folder = scratch("from_python")?;
+    let (sealed, told) = held("python")?;
+    fs::write(file(&folder), sealed)?;
+    let Opened {
+        mut db,
+        found,
+        owed,
+    } = open(&folder)?;
+    assert_eq!((found, owed), (Found::Saved, Vec::new()));
+    // the same save again is the same rows, its own mark among them
+    db.save(NOW)?;
+    let there = in_sqlite(&image(&file(&folder))?)?;
+    assert!(schema(&there)? == *of(&told, "schema")?);
+    same(&dump(&there)?, of(&told, "rows")?, "python")?;
+    assert_eq!(String::of(of(&told, "saved")?)?, STAMP);
+    Ok(())
+}
+
+/// With a path in `WATCHDB_KEEP` it writes the file there that the maker of `watch_saved` has the receiver open
+#[test]
+fn python_opens_what_rust_saved() -> Done {
+    let folder = scratch("for_python")?;
+    // begun and written by the store alone: the uploads of the scenario that the receiver's own file is made of
+    let table = table()?;
+    let run = table
+        .iter()
+        .find(|(name, run)| name == "run" && at::<i64>(run, 0).is_ok_and(|seed| seed == 1));
+    let (_, run) = run.ok_or("no such run")?;
+    let mut db = open(&folder)?.db;
+    take_all(&mut db, item(run, 2)?, &uploads(&table)?, "rust")?;
+    db.save(NOW)?;
+    if let Some(path) = std::env::var_os("WATCHDB_KEEP") {
+        fs::copy(file(&folder), path)?;
+        return Ok(());
+    }
+    // the file the receiver opened holds what the store saves now
+    let (sealed, told) = held("rust")?;
+    for sealed in [sealed, fs::read(file(&folder))?] {
+        let there = in_sqlite(&unseal(&*ring()?, &sealed)?)?;
+        assert!(schema(&there)? == *of(&told, "schema")?);
+        same(&dump(&there)?, of(&told, "rows")?, "rust")?;
+    }
+    // and it knows every upload again
+    for known in list(of(&told, "known")?)? {
+        assert!(bool::of(known)?);
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------- uploads, by hand
+
+const DAY: &str = "2026-03-07";
+
+fn sample(kind: &str, uuid: &str, v: f64) -> Sample {
+    Sample {
+        kind: kind.to_owned(),
+        uuid: uuid.to_owned(),
+        t: 1_772_900_000,
+        day: DAY.to_owned(),
+        v,
+        v2: None,
+        src: Some("Fictional Watch".to_owned()),
+        v3: None,
+        app: None,
+        method: None,
+    }
+}
+
+fn pulse(uuid: &str, v: f64) -> Taken {
+    Taken {
+        samples: vec![sample("heart_rate", uuid, v)],
+        last_payload: Some(String::new()),
+        ..Taken::default()
+    }
+}
+
+fn day_of(sender: &str, seq: Option<i64>, steps: Option<f64>, distance: Option<f64>) -> Total {
+    Total {
+        day: DAY.to_owned(),
+        sender: sender.to_owned(),
+        seq,
+        steps,
+        distance,
+        active_cal: None,
+        total_cal: None,
+    }
+}
+
+fn totals(totals: Vec<Total>) -> Taken {
+    Taken {
+        sequence: totals.first().and_then(|total| total.seq),
+        totals,
+        last_payload: Some(String::new()),
+        ..Taken::default()
+    }
+}
+
+fn glucose(app: &str, id: &str, sent_id: bool) -> Glucose {
+    Glucose {
+        app: app.to_owned(),
+        src: "Fictional Meter".to_owned(),
+        id: id.to_owned(),
+        sent_id,
+        t: 1_772_900_000,
+        wall: "2026-03-07T12:00".to_owned(),
+        v: 100.0,
+        kind: None,
+    }
+}
+
+fn flow(app: &str, id: &str, sent_id: bool) -> Cycle {
+    Cycle {
+        app: app.to_owned(),
+        kind: "flow".to_owned(),
+        id: id.to_owned(),
+        sent_id,
+        src: Some("Fictional App".to_owned()),
+        day: Some(DAY.to_owned()),
+        end_day: None,
+        v: Some("medium".to_owned()),
+        v2: None,
+    }
+}
+
+fn deleted(kind: &str, uuid: &str) -> Deletion {
+    Deletion {
+        kind: Some(kind.to_owned()),
+        uuid: uuid.to_owned(),
+    }
+}
+
+fn part(n: f64, avg: f64, total: f64, complete: bool) -> Bucket {
+    Bucket {
+        kind: "heart_rate".to_owned(),
+        start: 1_772_899_200,
+        end: 1_772_902_800,
+        day: DAY.to_owned(),
+        n,
+        avg: Some(avg),
+        min: Some(avg - 1.0),
+        max: Some(avg + 1.0),
+        total: Some(total),
+        complete,
+    }
+}
+
+/// The rows of a table as the database has them by now
+fn rows_in(db: &mut WatchDb, folder: &Folder, table: &str) -> Made<Vec<Value>> {
+    let (_, rows) = saved(db, folder)?;
+    Ok(list(of(&rows, table)?)?.to_vec())
+}
+
+/// The rows of every table as a database has them by now, sorted, without the uploads' own and the marks
+fn contents(db: &mut WatchDb, folder: &Folder) -> Made<Vec<String>> {
+    let (_, rows) = saved(db, folder)?;
+    let Value::Object(tables) = rows else {
+        return Err("no tables".into());
+    };
+    let mut found = Vec::new();
+    for (name, rows) in tables.iter() {
+        if !matches!(name.as_str(), "processed" | "meta") {
+            for row in list(rows)? {
+                let style = json::Style {
+                    ascii: true,
+                    sort_keys: false,
+                    compact: true,
+                };
+                found.push(format!("{} {}", name.as_str(), json::write(row, style)));
+            }
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
+/// Every order of `left` uploads
+fn orders(left: &[usize]) -> Vec<Vec<usize>> {
+    if left.is_empty() {
+        return vec![Vec::new()];
+    }
+    let mut all = Vec::new();
+    for &first in left {
+        let rest: Vec<usize> = left.iter().copied().filter(|&one| one != first).collect();
+        for mut order in orders(&rest) {
+            order.insert(0, first);
+            all.push(order);
+        }
+    }
+    all
+}
+
+#[test]
+fn the_order_of_uploads_does_not_matter() -> Done {
+    let android = |seq, steps| day_of("health_connect", Some(seq), Some(steps), Some(5.0));
+    let all = [
+        // parts of one hour, a reading sent twice alike, and a day's totals from three uploads of one phone
+        Taken {
+            buckets: vec![part(2.0, 60.0, 8.0, false)],
+            samples: vec![sample("weight", "w", 70.0)],
+            ..totals(vec![android(1, 100.0)])
+        },
+        Taken {
+            buckets: vec![part(6.0, 64.0, 2.0, false)],
+            samples: vec![sample("weight", "w", 70.0)],
+            glucose: vec![glucose("healthkit_ios", "g", true)],
+            ..totals(vec![android(3, 300.0)])
+        },
+        Taken {
+            buckets: vec![part(8.0, 70.0, 1.0, false)],
+            glucose: vec![glucose("healthkit_ios", "g", true)],
+            ..totals(vec![android(2, 900.0)])
+        },
+        // another phone's, which counts its own uploads
+        totals(vec![day_of("healthkit_ios", Some(1), Some(250.0), None)]),
+        Taken {
+            points: vec![Point {
+                key: "steps".to_owned(),
+                src: "a".to_owned(),
+                t: 5,
+                day: DAY.to_owned(),
+                v: Some(9.0),
+                min: None,
+                max: None,
+            }],
+            ..Taken::default()
+        },
+    ];
+    let mut first = None;
+    for order in orders(&[0, 1, 2, 3, 4]) {
+        let folder = scratch("order")?;
+        let mut db = open(&folder)?.db;
+        for at in order {
+            db.take(all.get(at).ok_or("an upload")?, &at.to_string(), NOW)?;
+        }
+        let rows = contents(&mut db, &folder)?;
+        let first = first.get_or_insert_with(|| rows.clone());
+        assert!(rows == *first);
+        // the newest upload's totals of each phone, and all the parts of the hour
+        for row in [
+            "totals [\"2026-03-07\",\"health_connect\",3,300.0,5.0,null,null]",
+            "totals [\"2026-03-07\",\"healthkit_ios\",1,250.0,null,null,null]",
+            "buckets [\"heart_rate\",1772899200,1772902800,\"2026-03-07\",16,66.5,59.0,71.0,11.0]",
+        ] {
+            assert!(rows.iter().any(|there| there == row), "{row}");
+        }
+    }
+    assert!(first.is_some());
+    Ok(())
+}
+
+#[test]
+fn a_phones_totals_are_replaced_by_its_own_later_ones_alone() -> Done {
+    let folder = scratch("own_totals")?;
+    let mut db = open(&folder)?.db;
+    for (at_step, (sender, seq, steps, want)) in [
+        ("health_connect", Some(3), 100.0, [100.0, 0.0]),
+        ("healthkit_ios", Some(1), 7.0, [100.0, 7.0]),
+        ("health_connect", Some(2), 200.0, [100.0, 7.0]),
+        ("health_connect", Some(3), 300.0, [300.0, 7.0]),
+        // one that says no place isn't known to be older, and any is later than it
+        ("health_connect", None, 400.0, [400.0, 7.0]),
+        ("health_connect", Some(0), 500.0, [500.0, 7.0]),
+        ("healthkit_ios", Some(2), 8.0, [500.0, 8.0]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let one = day_of(sender, seq, Some(steps), None);
+        db.take(&totals(vec![one]), &at_step.to_string(), NOW)?;
+        let mut got = [0.0, 0.0];
+        for row in rows_in(&mut db, &folder, "totals")? {
+            let [android, iphone] = &mut got;
+            let its = if at::<String>(&row, 1)? == "health_connect" {
+                android
+            } else {
+                iphone
+            };
+            *its += at::<f64>(&row, 3)?;
+        }
+        assert_eq!(got, want, "{at_step}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_part_of_an_hour_is_added_and_a_whole_one_replaces() -> Done {
+    let folder = scratch("hours")?;
+    let mut db = open(&folder)?.db;
+    // the count, the average and the total after each
+    for (at_step, (one, want)) in [
+        (part(2.0, 60.0, 1.0, false), [2.0, 60.0, 1.0]),
+        (part(2.0, 70.0, 1.0, false), [4.0, 65.0, 2.0]),
+        (part(3.0, 50.0, 1.0, true), [3.0, 50.0, 1.0]),
+        // none counted: the average is the new one
+        (part(0.0, 80.0, 1.0, true), [0.0, 80.0, 1.0]),
+        (part(0.0, 90.0, 1.0, false), [0.0, 90.0, 2.0]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let taken = Taken {
+            buckets: vec![one],
+            ..Taken::default()
+        };
+        db.take(&taken, &at_step.to_string(), NOW)?;
+        let rows = rows_in(&mut db, &folder, "buckets")?;
+        let row = rows.first().ok_or("an hour")?;
+        let got: [f64; 3] = [at(row, 4)?, at(row, 5)?, at(row, 8)?];
+        assert_eq!((rows.len(), got), (1, want), "{at_step}");
+    }
+    // zeros that are added have no sign, as Python's `or 0` leaves them
+    let mut db = open(&scratch("hours")?)?.db;
+    for digest in ["1", "2"] {
+        let taken = Taken {
+            buckets: vec![part(-0.0, -0.0, -0.0, false)],
+            ..Taken::default()
+        };
+        db.take(&taken, digest, NOW)?;
+    }
+    let rows = rows_in(&mut db, &folder, "buckets")?;
+    let row = rows.first().ok_or("an hour")?;
+    for (place, sign) in [(4, false), (5, true), (8, false)] {
+        assert_eq!(at::<f64>(row, place)?.is_sign_negative(), sign, "{place}");
+    }
+    Ok(())
+}
+
+#[test]
+fn an_iphones_reading_takes_the_place_of_its_own_copy_alone() -> Done {
+    let folder = scratch("copies")?;
+    let mut db = open(&folder)?.db;
+    let mut of = |taken: &Taken, digest: &str| -> Made<[Vec<String>; 2]> {
+        db.take(taken, digest, NOW)?;
+        let ids = |rows: Vec<Value>, place| -> Made<Vec<String>> {
+            rows.iter()
+                .map(|row| {
+                    Ok(format!(
+                        "{} {}",
+                        at::<String>(row, 0)?,
+                        at::<String>(row, place)?
+                    ))
+                })
+                .collect()
+        };
+        Ok([
+            ids(rows_in(&mut db, &folder, "glucose")?, 2)?,
+            ids(rows_in(&mut db, &folder, "cycle")?, 2)?,
+        ])
+    };
+    let upload = |app: &str, ids: &[(&str, bool)]| Taken {
+        glucose: ids
+            .iter()
+            .map(|(id, sent)| glucose(app, id, *sent))
+            .collect(),
+        cycle: ids.iter().map(|(id, sent)| flow(app, id, *sent)).collect(),
+        tracking: Tracking::Kept,
+        ..Taken::default()
+    };
+    of(&upload("hc", &[("a", true), ("b", true), ("c", true)]), "1")?;
+    of(&upload("hae", &[("a", true)]), "2")?;
+    // another sender may pass on an Android phone's records, ids and all
+    of(&upload("another.app", &[("a", true)]), "3")?;
+    let got = of(&upload("healthkit_ios", &[("a", true), ("b", false)]), "4")?;
+    let want = [
+        "another.app a",
+        "hae a",
+        "hc b",
+        "hc c",
+        "healthkit_ios a",
+        "healthkit_ios b",
+    ];
+    let want = want.map(str::to_owned).to_vec();
+    assert_eq!(got, [want.clone(), want]);
+    // a deletion takes it out whoever sent it, but for Health Auto Export's
+    let gone = Taken {
+        deletions: vec![
+            deleted("blood_glucose", "a"),
+            deleted("menstruation_flow", "a"),
+        ],
+        tracking: Tracking::Kept,
+        ..Taken::default()
+    };
+    let want = ["hae a", "hc b", "hc c", "healthkit_ios b"];
+    let want = want.map(str::to_owned).to_vec();
+    assert_eq!(of(&gone, "5")?, [want.clone(), want]);
+    Ok(())
+}
+
+#[test]
+fn cycle_records_are_written_only_where_they_are_tracked() -> Done {
+    let folder = scratch("untracked")?;
+    let mut db = open(&folder)?.db;
+    let upload = |tracking, deletions| Taken {
+        cycle: vec![flow("hc", "a", true)],
+        deletions,
+        tracking,
+        ..Taken::default()
+    };
+    // how many there are, and the mark that the archive is to be cleaned
+    let mut after = |taken: &Taken, digest: &str| -> Made<(Changed, usize, Option<String>)> {
+        let changed = db.take(taken, digest, NOW)?;
+        let there = rows_in(&mut db, &folder, "cycle")?.len();
+        let marks = rows_in(&mut db, &folder, "meta")?;
+        let clean = marks
+            .iter()
+            .find(|row| at::<String>(row, 0).is_ok_and(|k| k == "cycle_clean"));
+        Ok((changed, there, clean.map(|row| at(row, 1)).transpose()?))
+    };
+    // from a reader that gives the rows all the same
+    let nothing = upload(Tracking::Nothing, Vec::new());
+    assert_eq!(after(&nothing, "1")?, (Changed::Records(0), 0, None));
+    let marked = Some("0".to_owned());
+    let unwanted = upload(Tracking::Unwanted, vec![deleted("menstruation_flow", "a")]);
+    // the archive has it, though it is an upload the database has
+    assert_eq!(
+        after(&unwanted, "1")?,
+        (Changed::Nothing, 0, marked.clone())
+    );
+    assert_eq!(
+        after(&unwanted, "2")?,
+        (Changed::Records(0), 0, marked.clone())
+    );
+    let kept = upload(Tracking::Kept, Vec::new());
+    assert_eq!(after(&kept, "3")?, (Changed::Records(1), 1, marked.clone()));
+    assert_eq!(
+        after(&unwanted, "4")?,
+        (Changed::Records(0), 1, marked.clone())
+    );
+    // one that is kept says it too
+    let folder = scratch("tracked")?;
+    let mut db = open(&folder)?.db;
+    db.take(&kept, "1", NOW)?;
+    let marks = rows_in(&mut db, &folder, "meta")?;
+    assert!(
+        marks
+            .iter()
+            .any(|row| at::<String>(row, 0).is_ok_and(|k| k == "cycle_clean"))
+    );
+    Ok(())
+}
+
+#[test]
+fn a_deletion_is_of_the_table_its_word_names() -> Done {
+    let folder = scratch("words")?;
+    let mut db = open(&folder)?.db;
+    let mut taken = Taken {
+        tracking: Tracking::Kept,
+        glucose: vec![glucose("hc", "x", true)],
+        sleep: vec![Sleep {
+            uuid: "x".to_owned(),
+            end: 5,
+            day: DAY.to_owned(),
+            duration: -0.0,
+            stages: "[]".to_owned(),
+            src: None,
+        }],
+        exercise: vec![Exercise {
+            uuid: "x".to_owned(),
+            start: 1,
+            end: 2,
+            day: DAY.to_owned(),
+            kind: None,
+            name: None,
+            title: None,
+            duration: None,
+            src: None,
+            hr: None,
+        }],
+        ..Taken::default()
+    };
+    // the upload's word, and how the row that it names begins once written
+    let mut words = vec![
+        ("blood_glucose", "glucose [\"hc\"".to_owned()),
+        ("sleep", "sleep [\"x\",5".to_owned()),
+        ("exercise", "exercise [\"x\"".to_owned()),
+    ];
+    for (word, kind) in [
+        ("menstruation_flow", "flow"),
+        ("menstruation_period", "period"),
+        ("ovulation_test", "ovulation"),
+        ("cervical_mucus", "mucus"),
+        ("intermenstrual_bleeding", "spotting"),
+    ] {
+        let record = flow("hc", "x", true);
+        taken.cycle.push(Cycle {
+            kind: kind.to_owned(),
+            ..record
+        });
+        words.push((word, format!("cycle [\"hc\",\"{kind}\"")));
+    }
+    for kind in [
+        "heart_rate",
+        "resting_heart_rate",
+        "heart_rate_variability",
+        "oxygen_saturation",
+        "respiratory_rate",
+        "skin_temperature",
+        "body_temperature",
+        "blood_pressure",
+        "weight",
+        "body_fat",
+        "lean_body_mass",
+        "bone_mass",
+        "body_water_mass",
+        "basal_metabolic_rate",
+        "vo2_max",
+    ] {
+        taken.samples.push(sample(kind, "x", 1.0));
+        words.push((kind, format!("samples [\"{kind}\"")));
+    }
+    // one whose deletions the receiver passes over
+    taken.samples.push(sample("made_up", "x", 1.0));
+    db.take(&taken, "all", NOW)?;
+    let mut left = contents(&mut db, &folder)?;
+    assert_eq!(left.len(), words.len() + 1);
+    // a length of no time has no sign
+    assert!(
+        left.iter()
+            .any(|row| row == "sleep [\"x\",5,\"2026-03-07\",0,\"[]\",null]")
+    );
+    for word in ["made_up", "steps"] {
+        let gone = Taken {
+            deletions: vec![deleted(word, "x")],
+            ..Taken::default()
+        };
+        db.take(&gone, word, NOW)?;
+        assert!(contents(&mut db, &folder)? == left, "{word}");
+    }
+    for (word, row) in words {
+        let gone = Taken {
+            deletions: vec![deleted(word, "x")],
+            tracking: Tracking::Kept,
+            ..Taken::default()
+        };
+        db.take(&gone, word, NOW)?;
+        left.retain(|there| !there.starts_with(&row));
+        assert!(contents(&mut db, &folder)? == left, "{word}");
+    }
+    assert_eq!(left.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn what_is_deleted_is_gone_from_the_file() -> Done {
+    let folder = scratch("deleted")?;
+    let mut db = open(&folder)?.db;
+    db.take(&pulse("Madeup-id", 61.0), "1", NOW)?;
+    db.save(NOW)?;
+    assert!(has(&image(&file(&folder))?, b"Madeup-id"));
+    // by a database that was read from its file, as most are
+    let mut db = open(&folder)?.db;
+    let gone = Taken {
+        deletions: vec![deleted("heart_rate", "Madeup-id")],
+        ..Taken::default()
+    };
+    db.take(&gone, "2", NOW)?;
+    db.save(NOW)?;
+    assert_eq!(readings(&folder)?, 0);
+    assert!(!has(&image(&file(&folder))?, b"Madeup-id"));
+    Ok(())
+}
+
+#[test]
+fn a_deletions_id_is_matched_as_it_is() -> Done {
+    let folder = scratch("deletions")?;
+    let mut db = open(&folder)?.db;
+    let ids = [
+        "a%", "a%#1", "a%#é", "ab", "ab#1", "a_", "b", "b#", "é", "é#2", "éé#2",
+    ];
+    let taken = Taken {
+        samples: ids
+            .iter()
+            .map(|id| sample("blood_pressure", id, 120.0))
+            .collect(),
+        ..Taken::default()
+    };
+    db.take(&taken, "1", NOW)?;
+    let gone = Taken {
+        deletions: vec![
+            deleted("blood_pressure", "a%"),
+            deleted("blood_pressure", "b"),
+            deleted("blood_pressure", "é"),
+            deleted("heart_rate", "ab"),
+            Deletion {
+                kind: None,
+                uuid: "ab".to_owned(),
+            },
+        ],
+        ..Taken::default()
+    };
+    assert_eq!(db.take(&gone, "2", NOW)?, Changed::Records(0));
+    let rows = rows_in(&mut db, &folder, "samples")?;
+    let left = rows
+        .iter()
+        .map(|row| at(row, 1))
+        .collect::<Made<Vec<String>>>()?;
+    assert_eq!(left, ["ab", "ab#1", "a_", "éé#2"]);
+    Ok(())
+}
+
+#[test]
+fn an_upload_is_written_whole_or_not_at_all_and_once() -> Done {
+    let folder = scratch("whole")?;
+    let mut db = open(&folder)?.db;
+    let recording = |meta: &str| Ecg {
+        key: "ecg:1".to_owned(),
+        start: "2026-03-07T08:00:00-06:00".to_owned(),
+        meta: meta.to_owned(),
+        wave: None,
+    };
+    let mut first = pulse("a", 60.0);
+    first.ecg = vec![recording("no object")];
+    first.zone = Some("America/Chicago".to_owned());
+    assert_eq!(db.take(&first, "1", NOW)?, Changed::Records(2));
+    let before = saved(&mut db, &folder)?;
+    // the same again, whatever it is said to hold
+    assert_eq!(db.take(&pulse("z", 1.0), "1", NOW)?, Changed::Nothing);
+    assert!(saved(&mut db, &folder)? == before);
+    // one that fails at its last row: the recording there can't be read, so not added to
+    let mut second = pulse("b", 61.0);
+    second.ecg = vec![recording("{}")];
+    second.zone = Some("UTC".to_owned());
+    second.totals = vec![day_of("health_connect", Some(1), Some(5.0), None)];
+    let failed = db.take(&second, "2", NOW);
+    assert_eq!(
+        failed,
+        Err(StoreError::Body {
+            table: "ecg",
+            column: "meta"
+        })
+    );
+    assert!(saved(&mut db, &folder)? == before);
+    // and its digest isn't there, so it can come again
+    second.ecg.clear();
+    assert_eq!(db.take(&second, "2", NOW)?, Changed::Records(1));
+    // a moment in no year is refused before anything is written
+    let after = saved(&mut db, &folder)?;
+    let nowhen = Err(StoreError::Io(std::io::ErrorKind::InvalidInput));
+    assert_eq!(db.take(&pulse("c", 1.0), "3", Moment(i64::MAX)), nowhen);
+    assert!(saved(&mut db, &folder)? == after);
+    Ok(())
+}
+
+#[test]
+fn what_is_held_has_a_limit() -> Done {
+    let (folder, _) = kept("held")?;
+    let size = image(&file(&folder))?.len() as u64;
+    let long = Taken {
+        exercise: vec![Exercise {
+            uuid: "w".to_owned(),
+            start: 0,
+            end: 1,
+            day: DAY.to_owned(),
+            kind: None,
+            name: None,
+            title: None,
+            duration: None,
+            src: None,
+            hr: Some("9".repeat(10_000)),
+        }],
+        ..Taken::default()
+    };
+    // of pages of 4096 bytes it takes two more than there are
+    for (pages, want) in [
+        (0, Err(StoreError::Full)),
+        (1, Err(StoreError::Full)),
+        (2, Ok(Changed::Records(1))),
+    ] {
+        let limits = Limits {
+            held: size + pages * 4096,
+            ..Limits::server()
+        };
+        let mut db = WatchDb::open_within(&folder, &first(), &ring()?, NOW, limits)?.db;
+        let got = db.take(&long, "1", NOW);
+        assert_eq!(got, want, "{pages}");
+        // it goes on, with all of it or nothing
+        db.take(&pulse("z", 60.0), "2", NOW)?;
+        let other = scratch("held_after")?;
+        fs::copy(file(&folder), file(&other))?;
+        db.save(NOW)?;
+        let there = in_sqlite(&image(&file(&folder))?)?;
+        let count = |table: &str| -> Made<i64> {
+            let sql = format!("SELECT count(*) FROM {table}");
+            Ok(there.query_row(&sql, [], |row| row.get(0))?)
+        };
+        let workouts = i64::from(got.is_ok());
+        assert_eq!(
+            (count("exercise")?, count("samples")?),
+            (workouts, 4),
+            "{pages}"
+        );
+        fs::copy(file(&other), file(&folder))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn nothing_it_says_of_itself_quotes_what_it_holds() -> Done {
+    let folder = scratch("said")?;
+    let mut opened = open(&folder)?;
+    let mut taken = pulse("SECRET-1", 61.5);
+    taken.ecg = vec![Ecg {
+        key: "SECRET-2".to_owned(),
+        start: "SECRET-3".to_owned(),
+        meta: "SECRET-4".to_owned(),
+        wave: None,
+    }];
+    opened.db.take(&taken, "1", NOW)?;
+    let failed = opened.db.take(&taken, "2", NOW).err().ok_or("no error")?;
+    let said = format!(
+        "{opened:?} {:?} {failed:?} {failed} {:?}",
+        opened.db, opened.found
+    );
+    assert!(!said.contains("SECRET") && !said.contains("61.5"));
+    assert!(!said.contains(&*folder.data().to_string_lossy()));
     Ok(())
 }
