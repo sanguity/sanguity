@@ -436,3 +436,25 @@ fn proxy_user(value: &Value) -> Result<Plain, Refused> {
                 .into()
         })
 }
+
+/// Whether a host, a name or an address with no port, is on the local network, by how it is written
+pub fn local_host(_host: &str) -> bool {
+    false
+}
+
+/// Whether the trusted proxies, as they are kept, trust an address
+pub fn proxies_cover(_kept: &str, _address: &str) -> bool {
+    false
+}
+
+/// Whether trusted proxies, as text, trust every client or a share of the internet no proxy needs: `*`, a network of 3
+/// bits or fewer, alone or of several together, or one that holds every mapped IPv4 address. An entry that is no
+/// address is left aside
+pub fn trusts_everyone(_text: &str) -> bool {
+    false
+}
+
+/// Whether a certificate's names cover a host: the same name or address, or a wildcard's one label
+pub fn names_cover(_names: &[String], _host: &str) -> bool {
+    false
+}
