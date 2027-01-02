@@ -1,0 +1,14 @@
+[
+["0cbd77aae7",429,{"retry-after":"30","content-type":"text/plain","content-length":"0","connection":"close"},""],
+["0e704f14d3",204,{"content-type":"text/plain","content-length":"0"},""],
+["2ad7d6fb12",413,{"content-type":"text/plain","content-length":"0","connection":"close"},""],
+["4caceacb1b",200,{"content-type":"text/plain","content-length":"2"},"ok"],
+["78b3f4c58d",400,{"content-type":"text/plain","content-length":"0"},""],
+["7d480a5ce2",429,{"retry-after":"29","content-type":"text/plain","content-length":"0","connection":"close"},""],
+["8c472b943e",503,{"retry-after":"900","content-type":"text/plain","content-length":"98","connection":"close"},"The server's disk is nearly full, so the upload was not kept. It will be taken once there is room."],
+["9d5cc632cf",501,{"connection":"close","content-type":"text/html;charset=utf-8","content-length":"356"},"<!DOCTYPE HTML>\n<html lang=\"en\">\n    <head>\n        <meta charset=\"utf-8\">\n        <title>Error response</title>\n    </head>\n    <body>\n        <h1>Error response</h1>\n        <p>Error code: 501</p>\n        <p>Message: Unsupported method ('PUT').</p>\n        <p>Error code explanation: 501 - Server does not support this operation.</p>\n    </body>\n</html>\n"],
+["b4b35ce154",413,{"content-type":"text/plain","content-length":"100","connection":"close"},"The upload would take more of the server's memory to read than health data does, so it was not read."],
+["f0bfe66548",404,{"content-type":"text/plain","content-length":"0"},""],
+["f78b8140e3",400,{"content-type":"text/plain","content-length":"0","connection":"close"},""],
+["f83d72da2a",401,{"content-type":"text/plain","content-length":"0","connection":"close"},""]
+]
