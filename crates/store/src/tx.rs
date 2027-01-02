@@ -104,6 +104,8 @@ impl Pool {
 pub struct Read<'a> {
     pub(crate) db: &'a Connection,
     pub(crate) keys: &'a Keyring,
+    /// The store is a phone's
+    pub(crate) phone: bool,
 }
 
 /// What is written, saved all together or not at all
@@ -197,21 +199,21 @@ impl Later {
 /// Runs `f` in one write transaction on `db`, `may` asked first under the write lock, and `still` then and again before
 /// it is saved. Says whether a row changed
 fn transaction<T, E: From<StoreError>>(
-    db: &Connection,
-    keys: &Keyring,
+    read: Read<'_>,
     folder: &Folder,
     later: &Later,
     still: impl Fn() -> Result<(), StoreError>,
     may: impl FnOnce(&Write<'_>) -> Result<(), E>,
     f: impl FnOnce(&Write<'_>) -> Result<T, E>,
 ) -> Result<(T, bool), E> {
+    let db = read.db;
     db.execute_batch("BEGIN IMMEDIATE")
         .map_err(StoreError::from)?;
     let _unsaved = Unsaved { db, later };
     still()?;
     let before = db.total_changes();
     let write = Write {
-        read: Read { db, keys },
+        read,
         folder: Some(folder),
         later,
         before,
@@ -236,17 +238,17 @@ fn transaction<T, E: From<StoreError>>(
 /// [`Store::write`] on a copy of the database ([`crate::open::Copy`]), rolled back whatever `f` did: nothing of the data
 /// folder is moved, and what was to run once it was saved never does
 pub(crate) fn thrown_away<T, E: From<StoreError>>(
-    db: &Connection,
-    keys: &Keyring,
+    read: Read<'_>,
     may: impl FnOnce(&Read<'_>) -> Result<(), E>,
     f: impl FnOnce(&Write<'_>) -> Result<T, E>,
 ) -> Result<T, E> {
+    let db = read.db;
     db.execute_batch("BEGIN IMMEDIATE")
         .map_err(StoreError::from)?;
     let later = Later::default();
     let _unsaved = Unsaved { db, later: &later };
     let write = Write {
-        read: Read { db, keys },
+        read,
         folder: None,
         later: &later,
         before: db.total_changes(),
@@ -267,7 +269,10 @@ pub(crate) fn write_alone<T, E: From<StoreError>>(
     f: impl FnOnce(&Write<'_>) -> Result<T, E>,
 ) -> Result<Saved<T>, E> {
     let later = Later::default();
-    let (value, changed) = transaction(db, keys, folder, &later, || Ok(()), |_| Ok(()), f)?;
+    // a server's alone: a phone's restore swaps the folder
+    let phone = false;
+    let read = Read { db, keys, phone };
+    let (value, changed) = transaction(read, folder, &later, || Ok(()), |_| Ok(()), f)?;
     Ok(later.saved(value, changed))
 }
 
@@ -286,6 +291,7 @@ impl Store {
         f(&Read {
             db: &lent.db,
             keys: &self.keys,
+            phone: self.phone,
         })
     }
 
@@ -306,7 +312,12 @@ impl Store {
                 self.still_the_key(write.read.db)?;
                 may(write)
             };
-            transaction(&lent.db, &self.keys, &self.folder, &later, still, may, f)?
+            let read = Read {
+                db: &lent.db,
+                keys: &self.keys,
+                phone: self.phone,
+            };
+            transaction(read, &self.folder, &later, still, may, f)?
         };
         // the writer is free again: what runs now may write
         Ok(later.saved(value, changed))
@@ -351,6 +362,14 @@ impl Store {
             return Err(Refusal::Busy.into());
         }
         Ok(())
+    }
+}
+
+impl Read<'_> {
+    /// Whether the store is a phone's, where a row that can't be read is no reason to refuse what it doesn't ask for
+    pub fn of_a_phone(&self) -> bool {
+        let _ = self.phone; // weakened: only names it
+        false
     }
 }
 

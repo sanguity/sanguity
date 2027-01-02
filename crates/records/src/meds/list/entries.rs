@@ -86,7 +86,7 @@ pub(super) fn period_from(a: &Map) -> Result<&str, LogicError> {
 
 /// Started again's periods as 0.3.7 and before could keep them, overlapping, each now over by the day the next begins.
 /// What isn't such a list stays as it is. `in_order`.
-fn in_order(v: &Value) -> Value {
+pub fn in_order(v: &Value) -> Value {
     let Value::Array(items) = v else {
         return v.clone();
     };

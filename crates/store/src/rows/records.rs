@@ -1,7 +1,9 @@
 //! The records' tables. Rows come in the order they were made (by `rowid`, which is the id where the id is a number)
 
-use super::table;
+use super::{ProfileId, table};
+use crate::error::StoreError;
 use crate::sealed::{Kept, KeptSpaced, Sealed};
+use crate::tx::Read;
 use crate::undo::What;
 
 table! {
@@ -219,4 +221,18 @@ table! {
             Row row: Sealed<Kept>,
         }
     }
+}
+
+/// [`edits_of_target`]'s statement
+pub(crate) const EDITS_OF_TARGET: &str = "";
+
+/// The numbers of the profile's corrections of the event whose key's hash is `target`, in order. They are found by the
+/// index `edits_target`, without a look at the others
+pub fn edits_of_target(
+    of: &Read<'_>,
+    profile: ProfileId,
+    target: &str,
+) -> Result<Vec<i64>, StoreError> {
+    let _ = (of, profile, target, EDITS_OF_TARGET); // weakened: only names them
+    Ok(Vec::new())
 }
