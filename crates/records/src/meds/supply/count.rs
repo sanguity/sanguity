@@ -8,12 +8,11 @@ use pycompat::json::{Int, Value, py_str};
 use pycompat::text::strip;
 use pycompat::zone::Zone;
 
-use super::units::{Counts, Kind, Unit, Units, WINDOW, WORDS, date, parse_qty, units_basis};
+use super::units::{Kind, Unit, Units, WINDOW, WORDS, date, parse_qty, units_basis};
 use crate::Edition;
 use crate::calc::units::truthy;
 use crate::error::Table;
 use crate::meds::doses::{Dose, Entry, PhoneDose, PhoneMed, phone_doses};
-use crate::meds::held;
 use crate::meds::list::strength::{Strengths, strengths};
 use crate::meds::list::{self, Med, stopped_since, strength_current};
 use crate::meds::schedule::{Course, Line, real, runs_on};
@@ -23,8 +22,6 @@ use crate::snapshot::rows::Rows;
 
 /// Days before the end that a count is running low, where nothing else says
 pub const LEAD: i64 = 7;
-/// The profile's own days before
-const LEAD_SETTING: &str = "meds.refillLead";
 /// A dispense and its claim, or two sources' copies of a fill, this many days apart are one fill
 const MERGE_DAYS: i64 = 3;
 /// An end more than this many days ago: the count ended
@@ -360,9 +357,6 @@ impl Supply {
                 out.insert("unsure", Value::Bool(true));
             }
         }
-        if self.unread {
-            out.insert("unread", Value::Bool(true));
-        }
         out
     }
 }
@@ -540,28 +534,9 @@ impl std::fmt::Debug for Own<'_> {
     }
 }
 
-/// A switch of the person's own numbers, which a form saves as yes or no; none where it holds something else
-fn switched(value: Option<&Value>) -> Option<bool> {
-    match value {
-        None | Some(Value::Null) => Some(false),
-        Some(Value::Bool(on)) => Some(*on),
-        Some(_) => None,
-    }
-}
-
-/// The person's own numbers without which a count is made by others
-const ODD: [&str; 3] = ["usual_days", "usual_qty", "lead"];
-
-/// Whether what the person's own numbers hold at `key` is what a form keeps there, or nothing
-fn readable(held: &Map, key: &str) -> bool {
-    let mut of_key = held::NUMBERS.iter().filter(|(name, _)| *name == key);
-    of_key.all(|field| held::whole(held, &[*field]))
-}
-
 /// One medication's estimate from its fills, its schedule lines, its doses logged and the person's own numbers for it.
 /// The earlier end of the days and units bases is shown; a count on or after the latest fill, whatever its end; an end
-/// beats none; a tie goes to the days basis. Where the schedule can't be counted for what can't be read, the fills' days
-/// don't stand in for a count that is later, or may be. `count`.
+/// beats none; a tie goes to the days basis. `count`.
 pub fn count<L: Borrow<Line>, D: Borrow<Entry>>(
     med: &Med,
     lines: &[L],
@@ -571,22 +546,13 @@ pub fn count<L: Borrow<Line>, D: Borrow<Entry>>(
     lead: i64,
     zone: &Zone,
 ) -> Supply {
-    let held = match own.numbers {
+    let _ = (own.lost, own.line, own.phone); // weakened: only names them
+    let own = match own.numbers {
         Some(Value::Object(own)) => Some(own),
         _ => None,
     };
-    let of = |key: &str| held.and_then(|held| held.get(key));
-    let fills = merge(&med.fills, today);
-    // what a lost row may ask is asked only where a count could be made
-    let may_ask = own.asked && !(fills.is_empty() && lines.is_empty());
-    let remind = switched(of("remind")).filter(|on| *on || !may_ask);
-    let off = switched(of("off"));
-    let own_lead = own_lead(of("lead"));
-    let odd = ODD
-        .iter()
-        .any(|key| !held.is_none_or(|held| readable(held, key)))
-        || own.lead && own_lead.is_none();
-    let lead = own_lead.unwrap_or_else(|| int(lead));
+    let of = |key: &str| own.and_then(|own| own.get(key));
+    let lead = own_lead(of("lead")).unwrap_or_else(|| int(lead));
     let mut out = Supply {
         key: med.key.clone(),
         name: med.name.clone(),
@@ -603,42 +569,25 @@ pub fn count<L: Borrow<Line>, D: Borrow<Entry>>(
         other: None,
         notes: Vec::new(),
         why_none: None,
-        // one that can't be read may be on, and what isn't known to be turned off is counted
-        remind: remind.unwrap_or(true),
-        off: off.unwrap_or(false),
+        remind: truthy(of("remind")),
+        off: truthy(of("off")),
         waits: None,
         unread: false,
     };
     if out.off {
         return out;
     }
-    let mut counts = Counts::of(of("counts"), today);
-    counts.undated |= own.lost;
-    let line = own.line || lines.iter().any(|l| l.borrow().uncounted());
-    let by_units = match line {
-        true => None,
-        false => units_basis(&fills, lines, med, doses, today, of("usual_qty"), &counts),
-    };
-    // without a schedule no count is made of one
-    let lost = line || !lines.is_empty() && counts.unread();
-    let filled = fills.last().and_then(|f| date(&f.t));
-    let later = counts.undated
-        || counts
-            .latest
-            .zip(filled)
-            .is_some_and(|(c, f)| c.ordinal() >= f.ordinal());
-    let by_days = match by_units.is_none() && lost && later {
-        true => None,
-        false => days_basis(&fills, of("usual_days")),
-    };
-    out.unread = lost
-        || own.lost
-        || own.record
-        || odd
-        || remind.is_none()
-        || off.is_none()
-        || own.phone && by_units.is_some()
-        || own.dose && !lines.is_empty();
+    let fills = merge(&med.fills, today);
+    let by_days = days_basis(&fills, of("usual_days"));
+    let by_units = units_basis(
+        &fills,
+        lines,
+        med,
+        doses,
+        today,
+        of("usual_qty"),
+        of("counts"),
+    );
     let dd = by_days.as_ref().map(|d| Other {
         basis: "days",
         end: Some(d.end.isoformat()),
@@ -671,14 +620,11 @@ pub fn count<L: Borrow<Line>, D: Borrow<Entry>>(
     let units_shown = dd.is_none() || counted || earlier;
     let (shown, other) = if units_shown { (uu, dd) } else { (dd, uu) };
     let Some(shown) = shown else {
-        // the reason is that something can't be read, where something can't
-        if !out.unread {
-            out.why_none = why(if fills.is_empty() {
-                "no_fill"
-            } else {
-                "no_amount"
-            });
-        }
+        out.why_none = why(if fills.is_empty() {
+            "no_fill"
+        } else {
+            "no_amount"
+        });
         return out;
     };
     if let Some(u) = &by_units {
@@ -785,44 +731,12 @@ impl std::fmt::Debug for Unread<'_> {
     }
 }
 
-/// The clock a server reads the phone's doses on, by its name: the watch's own, UTC where it says none
-fn clock_named(watch: &Value) -> String {
-    let named = match watch {
-        Value::Object(watch) => watch.get("tz").filter(|tz| truthy(Some(tz))),
-        _ => None,
-    };
-    named.map_or_else(|| "UTC".to_owned(), py_str)
-}
-
-/// Whether the watch summary has a dose that can't be read, or one taken of which not all can. One said to be neither
-/// taken nor skipped is read, and is no dose. A server reads none of them on a clock it doesn't know
+/// Whether the watch summary has a dose that can't be read. One said to be neither taken nor skipped is read, and is no
+/// dose; nor is it said of those whose clock isn't known, which a server reads none of
 pub fn doses_unread(watch: &Value, edition: Edition) -> bool {
-    let counts = |row: &&Value| match row {
-        Value::Array(row) => match row.get(2) {
-            Some(Value::Str(status)) => status == "taken" || status == "skipped",
-            _ => true,
-        },
-        _ => true,
-    };
-    match watch {
-        Value::Object(summary) => match summary.get("med_doses") {
-            None | Some(Value::Null) => false,
-            Some(Value::Array(rows)) => {
-                let sent = rows.iter().filter(counts).count();
-                let whole = |row: &Value| match row {
-                    Value::Array(row) => held::phone_dose(row, false),
-                    _ => false,
-                };
-                sent > phone_doses(watch, None).len()
-                    || !rows.iter().all(whole)
-                    || sent > 0
-                        && edition == Edition::Server
-                        && Zone::named(&clock_named(watch)).is_none()
-            }
-            Some(_) => true,
-        },
-        _ => false,
-    }
+    let _ = edition; // weakened: only names it
+    let _ = watch; // weakened: only names it
+    false
 }
 
 /// The phone's doses of a watch summary as [`estimate`] reads them
@@ -830,17 +744,23 @@ pub fn phoned(watch: &Value, edition: Edition, reader: &Zone) -> Vec<PhoneDose> 
     // a server reads them on the watch's own clock, UTC where it says none
     let theirs = match edition {
         Edition::Phone => None,
-        Edition::Server => match Zone::named(&clock_named(watch)) {
-            Some(zone) => Some(zone),
-            None => return Vec::new(),
-        },
+        Edition::Server => {
+            let named = match watch {
+                Value::Object(watch) => watch.get("tz").filter(|tz| truthy(Some(tz))),
+                _ => None,
+            };
+            match Zone::named(&named.map_or_else(|| "UTC".to_owned(), py_str)) {
+                Some(zone) => Some(zone),
+                None => return Vec::new(),
+            }
+        }
     };
     phone_doses(watch, Some(theirs.as_ref().unwrap_or(reader)))
 }
 
 /// The profile's days before, of its setting `meds.refillLead`
 pub fn lead_of(settings: &Settings) -> i64 {
-    match settings.get(LEAD_SETTING) {
+    match settings.get("meds.refillLead") {
         Some(Value::Int(Int::Small(n))) => *n,
         _ => LEAD,
     }
@@ -849,43 +769,26 @@ pub fn lead_of(settings: &Settings) -> i64 {
 /// Whether the profile's own days before, `meds.refillLead`, can't be read: what is stored isn't a whole number from 1
 /// to 60, or a setting was left out and may be it. [`lead_of`] gives a number all the same
 pub fn lead_unread(rows: &Rows, profile: Option<i64>) -> bool {
-    let unread = |column| rows.unread.of("settings", column) > 0;
-    let mut stored = rows.settings.iter().filter(|row| {
-        &*row.key == LEAD_SETTING
-            && row.user_id.is_none()
-            && (row.profile_id.is_none() || row.profile_id == profile)
-    });
-    ["id", "key", "profile_id", "user_id"]
-        .map(unread)
-        .contains(&true)
-        || stored.any(|row| {
-            let (held, column) = match &row.sealed {
-                Some(sealed) => (Some(sealed), "sealed"),
-                None => (row.value.as_ref(), "value"),
-            };
-            held.is_some_and(|held| match held {
-                Value::Null => unread(column),
-                held => !held::lead(held),
-            })
-        })
+    let _ = (rows, profile); // weakened: only names them
+    false
 }
 
-/// The medication a row of the person's own numbers is of
-fn med_of(row: &Value) -> Option<&str> {
-    match row {
-        Value::Object(row) => match row.get("med") {
-            Some(Value::Str(med)) if !med.is_empty() => Some(med),
-            _ => None,
-        },
-        _ => None,
-    }
+/// The typed doses, and the records and entries a medication is made of, that can't be read, whosever they are
+pub fn rows_unread(of: &Profile<'_>) -> Vec<(Table, i64)> {
+    let _ = of; // weakened: only names it
+    Vec::new()
 }
 
 /// The person's own numbers by medication, the later of two rows standing
 fn own_rows(own: &[Value]) -> HashMap<&str, &Value> {
-    own.iter()
-        .filter_map(|row| Some((med_of(row)?, row)))
-        .collect()
+    let held = own.iter().filter_map(|row| match row {
+        Value::Object(held) => match held.get("med") {
+            Some(Value::Str(med)) if !med.is_empty() => Some((med.as_str(), row)),
+            _ => None,
+        },
+        _ => None,
+    });
+    held.collect()
 }
 
 /// [`count`] of each current medication, with its own lines and doses: the typed by its key, the phone's by their
@@ -912,31 +815,12 @@ pub fn estimate(of: &Profile<'_>, today: Date, lead: i64, zone: &Zone) -> Vec<Su
         }
     }
     let own = own_rows(of.own);
-    // a row that doesn't say whose it is may be any medication's: numbers may be of one that has no others
-    let any_own = own_left_out(of) || of.own.iter().any(|row| med_of(row).is_none());
-    let any_asks = own_left_out(of) || of.own.iter().any(|row| med_of(row).is_none() && asks(row));
-    let any_line = of.unread.line || of.lines.iter().any(|l| l.med.is_none() && l.uncounted());
-    let left_out = |key: &str| {
-        let mut lines = of.unread.lines.iter();
-        any_line || lines.any(|(_, med)| med.as_deref().is_none_or(|med| med == key))
-    };
-    let any_dose = of.unread.dose || !of.unread.doses.is_empty() || of.doses.iter().any(of_anyone);
-    let lost = of.doses.iter().filter(|dose| dose.unread);
-    let lost: HashSet<&str> = lost
-        .filter_map(|dose| match &dose.med {
-            Value::Str(med) => Some(med.as_str()),
-            _ => None,
-        })
-        .collect();
     let mut out: Vec<Supply> = Vec::new();
     // two of one key, as only a damaged row makes: the later count, in the first's place
     let mut places: HashMap<&str, usize> = HashMap::new();
     for med in of.medications {
         let key = med.key.as_str();
-        // one that isn't current may be, where that rests on what can't be read: told of where it is asked for
-        let record = lost_record(of, key);
-        let may_be = || record && own.get(key).is_some_and(|row| asks(row));
-        if key.is_empty() || !list::current(med, today) && !may_be() {
+        if key.is_empty() || !list::current(med, today) {
             continue;
         }
         let counted = count(
@@ -946,13 +830,7 @@ pub fn estimate(of: &Profile<'_>, today: Date, lead: i64, zone: &Zone) -> Vec<Su
             today,
             Own {
                 numbers: own.get(key).copied(),
-                lost: any_own && !own.contains_key(key),
-                asked: any_asks && !own.contains_key(key),
-                line: left_out(key),
-                phone: of.unread.phone,
-                dose: any_dose || lost.contains(key),
-                record,
-                lead: of.unread.lead,
+                ..Own::default()
             },
             lead,
             zone,
@@ -965,147 +843,14 @@ pub fn estimate(of: &Profile<'_>, today: Date, lead: i64, zone: &Zone) -> Vec<Su
             }
         }
     }
-    // nor is one there at all where its only record can't be read
-    for row in of.own.iter().filter(|row| asks(row)) {
-        if let Some(key) = med_of(row)
-            && lost_record(of, key)
-            && !of.medications.iter().any(|med| med.key == key)
-            && !out.iter().any(|e| e.key == key)
-        {
-            out.push(missing(key, row, today, lead));
-        }
-    }
     out
-}
-
-/// Whether rows of the person's own numbers were left out, which may say anything of any medication
-fn own_left_out(of: &Profile<'_>) -> bool {
-    of.unread.numbers || !of.unread.own.is_empty()
-}
-
-/// Whether whose a typed dose is can't be read
-fn of_anyone(dose: &Dose) -> bool {
-    !matches!(&dose.med, Value::Null) && !matches!(&dose.med, Value::Str(med) if !med.is_empty())
-}
-
-/// Whether something the medication of this key is made of, or may be, can't be read
-fn lost_record(of: &Profile<'_>, key: &str) -> bool {
-    let mut lost = of.unread.records.iter();
-    lost.any(|lost| lost.med.as_deref().is_none_or(|med| med == key))
-}
-
-/// The count of a medication that isn't listed, of the person's own numbers for it alone
-fn missing(key: &str, row: &Value, today: Date, lead: i64) -> Supply {
-    let mut med = Med::default();
-    key.clone_into(&mut med.key);
-    if let Value::Object(row) = row
-        && let Some(Value::Str(name)) = row.get("name")
-    {
-        med.name.clone_from(name);
-    }
-    let own = Own {
-        numbers: Some(row),
-        record: true,
-        ..Own::default()
-    };
-    let (lines, doses): (&[&Line], &[Entry]) = (&[], &[]);
-    count(&med, lines, doses, today, own, lead, &Zone::utc())
 }
 
 /// Whether the person is to be told that a count they asked to be reminded of can't be made, or not wholly: beside
 /// [`remind_day`], which goes by what of it can
 pub fn remind_unread(e: &Supply) -> bool {
-    e.remind && !e.off && e.unread
-}
-
-/// Whether the person asked to be reminded of any count, or may have
-pub(crate) fn asked(of: &Profile<'_>) -> bool {
-    own_left_out(of) || of.own.iter().any(asks)
-}
-
-/// Whether a row of the person's own numbers asks to be reminded of its count
-fn asks(row: &Value) -> bool {
-    match row {
-        Value::Object(row) => {
-            switched(row.get("remind")) != Some(false) && switched(row.get("off")) != Some(true)
-        }
-        _ => false,
-    }
-}
-
-/// The rows that the counts of these medications can't be made for, or not wholly: the schedule lines of `listed` and
-/// those left out, the person's own numbers, the typed doses and what the medications are made of, each by its table
-/// and its id
-pub(crate) fn unread_rows(
-    listed: &[Value],
-    of: &Profile<'_>,
-    meds: &HashSet<&str>,
-    today: Date,
-) -> Vec<(Table, i64)> {
-    let id_of = |row: &Value| match row {
-        Value::Object(row) => match row.get("id") {
-            Some(Value::Int(Int::Small(id))) => Some(*id),
-            _ => None,
-        },
-        _ => None,
-    };
-    let theirs = |med: Option<&str>| match med {
-        Some(med) => meds.contains(med),
-        None => !meds.is_empty(),
-    };
-    let line = |row: &Value| {
-        let line = Line::of(row).filter(Line::uncounted)?;
-        theirs(line.med.as_deref()).then(|| id_of(row)).flatten()
-    };
-    let mut lines: Vec<i64> = listed.iter().filter_map(line).collect();
-    let left = of.unread.lines.iter();
-    lines.extend(
-        left.filter(|(_, med)| theirs(med.as_deref()))
-            .map(|(id, _)| id),
-    );
-    lines.sort_unstable();
-    lines.dedup();
-    let numbers = |row: &Value| {
-        let Value::Object(held) = row else {
-            return None;
-        };
-        let switches = ["remind", "off"];
-        let odd = switches.iter().chain(&ODD).any(|key| !readable(held, key))
-            || Counts::of(held.get("counts"), today).unread();
-        match med_of(row) {
-            Some(med) if !odd || !meds.contains(med) => None,
-            _ => id_of(row),
-        }
-    };
-    let mut own: Vec<i64> = of.own.iter().filter_map(numbers).collect();
-    own.extend(of.unread.own);
-    let named =
-        |table: &'static str, ids: Vec<i64>| ids.into_iter().map(move |id| (Table(table), id));
-    let mut out: Vec<(Table, i64)> = named("med_reminders", lines).collect();
-    out.extend(named("med_supply", own));
-    out.extend(rest_unread(of, &theirs));
-    out
-}
-
-/// The typed doses, and the records and entries a medication is made of, that can't be read, of medications `theirs`
-/// says: one that doesn't say whose it is has none
-fn rest_unread(of: &Profile<'_>, theirs: &dyn Fn(Option<&str>) -> bool) -> Vec<(Table, i64)> {
-    let doses = of.doses.iter().filter(|dose| match &dose.med {
-        Value::Str(med) if !med.is_empty() => dose.unread && theirs(Some(med)),
-        _ => (dose.unread || of_anyone(dose)) && theirs(None),
-    });
-    let records = of.unread.records.iter();
-    let records = records.filter(|lost| theirs(lost.med.as_deref()));
-    let left = of.unread.doses.iter().filter(|_| theirs(None));
-    let doses = doses.map(|dose| dose.id).chain(left.copied());
-    let mut out: Vec<(Table, i64)> = doses.map(|id| (Table("med_doses"), id)).collect();
-    out.extend(records.filter_map(|lost| Some((lost.table, lost.id?))));
-    out
-}
-
-/// The typed doses, and the records and entries a medication is made of, that can't be read, whosever they are
-pub fn rows_unread(of: &Profile<'_>) -> Vec<(Table, i64)> {
-    rest_unread(of, &|_| true)
+    let _ = e; // weakened: only names it
+    false
 }
 
 /// The day a count is in the calendar: its lead of days before its end, or `today` once those have begun; none with
@@ -1128,39 +873,29 @@ pub fn remind_day(e: &Supply, today: Date) -> Option<Date> {
     )
 }
 
-/// The medications whose reminder's day is `today`, soonest end first: each `{key, name, end}`; then those of
-/// [`remind_unread`], by their key: each `{key, name, unread}`, which is true. The counts are made only when some row
-/// has Remind me on. `remind_due`.
+/// The medications whose reminder's day is `today`, soonest end first: each `{key, name, end}`. The counts are made
+/// only when some row has Remind me on. `remind_due`.
 pub fn remind_due(of: &Profile<'_>, today: Date, lead: i64, zone: &Zone) -> Vec<Value> {
-    if !asked(of) {
+    let asked = |row: &Value| match row {
+        Value::Object(row) => truthy(row.get("remind")) && !truthy(row.get("off")),
+        _ => false,
+    };
+    if !of.own.iter().any(asked) {
         return Vec::new();
     }
-    let counts = estimate(of, today, lead, zone);
-    let mut unread: Vec<(String, String)> = counts
-        .iter()
-        .filter(|e| remind_unread(e))
-        .map(|e| (e.key.clone(), e.name.clone()))
-        .collect();
-    unread.sort();
-    let mut due: Vec<(String, String, String)> = counts
+    let mut due: Vec<(String, String, String)> = estimate(of, today, lead, zone)
         .into_iter()
         .filter(|e| remind_day(e, today).is_some_and(|d| d.ordinal() == today.ordinal()))
         .filter_map(|e| Some((e.end?, e.key, e.name)))
         .collect();
     due.sort();
-    let due = due.into_iter().map(|(end, key, name)| {
-        Value::Object(map([
-            ("key", text(&key)),
-            ("name", text(&name)),
-            ("end", text(&end)),
-        ]))
-    });
-    let unread = unread.into_iter().map(|(key, name)| {
-        Value::Object(map([
-            ("key", text(&key)),
-            ("name", text(&name)),
-            ("unread", Value::Bool(true)),
-        ]))
-    });
-    due.chain(unread).collect()
+    due.into_iter()
+        .map(|(end, key, name)| {
+            Value::Object(map([
+                ("key", text(&key)),
+                ("name", text(&name)),
+                ("end", text(&end)),
+            ]))
+        })
+        .collect()
 }

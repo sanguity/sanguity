@@ -15,7 +15,6 @@ pub use matching::{
     schedule_counts, scheduled, told,
 };
 
-use super::held;
 use super::list::{Med, plain, truthy};
 use crate::Edition;
 use crate::error::{LogicError, Table};
@@ -59,7 +58,7 @@ pub struct Dose {
     pub rev: String,
     /// (a phone) a file brought it
     pub filed: bool,
-    /// Something a count goes by isn't what a form keeps there ([`held::DOSE`]): how much was taken, or when, isn't
+    /// Something a count goes by isn't what a form keeps there ([`super::held::DOSE`]): how much was taken, or when, isn't
     /// known. It is no part of what is listed
     pub unread: bool,
 }
@@ -136,7 +135,7 @@ pub fn doses(
             changed_by: r.changed_name.as_deref().map(str::to_owned),
             rev: rev(r.id),
             filed: ctx.edition == Edition::Phone && r.created_by.is_none(),
-            unread: !held::whole(body, held::DOSE),
+            unread: false,
         })
     };
     let mut out = rows.iter().map(dose).collect::<Result<Vec<_>, _>>()?;

@@ -374,9 +374,8 @@ fn feed_zone(name: &str) -> Option<Zone> {
 }
 
 /// The feed as iCalendar text. `rows` still hold the results' and series' bodies; `watch` is the merged watch summary,
-/// null where there is none, and whether some of the phone's doses were left out of it; `base` is where the app is
-/// opened, for the link back. `assembled` is none for a profile with no records, which may still have dates of its own.
-/// A line or a row that can't be read is left out and named.
+/// null where there is none; `base` is where the app is opened, for the link back. `assembled` is none for a profile
+/// with no records, which may still have dates of its own. A line or a row that can't be read is left out and named.
 pub fn build(
     assembled: Option<&Assembled>,
     rows: &Rows,
@@ -530,9 +529,8 @@ pub fn build(
     }
     if let Some(assembled) = assembled.filter(|_| feed.meds) {
         // a supply running low: its name only in a full feed
-        let of = (feed.profile, today);
-        let (low, uncounted) = supplies(assembled, rows, watch, of, ctx, &mut left_out);
-        for (day, ident, name, end) in low {
+        for (day, ident, name, end) in supplies(assembled, rows, watch.0, feed.profile, today, ctx)
+        {
             let summary = match name.as_str() {
                 name if feed.full && !name.is_empty() => {
                     format!("Supply: {name}, counted to {end}")
@@ -544,14 +542,6 @@ pub fn build(
                  Sanguity.{opened}"
             );
             out.event(Event::all_day(ident, summary, description, day));
-        }
-        for ident in uncounted {
-            let description = format!(
-                "Remind me, set on a medication's supply in Sanguity: its count can't be made, because something in \
-                 the records couldn't be read. Details are in Sanguity.{opened}"
-            );
-            let summary = "Sanguity refill".to_owned();
-            out.event(Event::all_day(ident, summary, description, today));
         }
     }
 

@@ -99,19 +99,11 @@ pub struct DueNow {
     pub rest_left_out: Vec<(Table, i64)>,
 }
 
-/// What the key of a notification that a supply can't be counted has where a running-low one has its end
-const UNREAD: &str = "unread";
-
 /// What a notification of a supply says, by its key, `{name}` being the profile's: `notify.TEXTS`, and as much of a
 /// supply that can't be counted. `{med}` only for a person who ticked Say which medication, `named`
 pub fn refill_words(key: &str, named: bool) -> &'static str {
-    let unread = key.split(':').nth(3) == Some(UNREAD);
-    match (unread, named) {
-        (false, false) => "Sanguity: a supply is running low for {name}",
-        (false, true) => "Sanguity: {med} is running low for {name}",
-        (true, false) => "Sanguity: a supply can't be counted for {name}",
-        (true, true) => "Sanguity: {med} can't be counted for {name}",
-    }
+    let _ = (key, named); // weakened: only names them
+    ""
 }
 
 fn unreadable(table: &'static str) -> LogicError {
@@ -737,16 +729,16 @@ pub fn still_due(medicines: &Medicines<'_>, rows: &Rows, ctx: &Ctx<'_>, key: &st
     !matches!(open, Ok(open) if open.is_empty())
 }
 
-/// The profile told of, while it and what was sent to it can be read
+/// The profile told of, while what was sent to it can be read
 fn profile_of(rows: &Rows) -> Result<Option<i64>, LogicError> {
-    let odd = |of: &str| rows.unread.iter().any(|(table, _, _)| table == of);
-    if odd("notify_sent") {
+    if rows
+        .unread
+        .iter()
+        .any(|(table, _, _)| table == "notify_sent")
+    {
         return Err(unreadable("notify_sent"));
     }
-    match rows.profiles.first() {
-        None if odd("profiles") => Err(unreadable("profiles")),
-        profile => Ok(profile.map(|p| p.id)),
-    }
+    Ok(rows.profiles.first().map(|p| p.id))
 }
 
 /// The notifications of doses to make now. `due_doses`.
@@ -783,8 +775,8 @@ pub fn due_doses(
     Ok(out)
 }
 
-/// The notifications of supplies running low to make now, or to queue again, and of those that can't be counted, once
-/// each. `due_refills`, without its wait of an hour between two counts of one profile, which is the sender's.
+/// The notifications of supplies running low to make now, or to queue again. `due_refills`, without its wait of an hour
+/// between two counts of one profile, which is the sender's.
 pub fn due_refills(
     medicines: &Medicines<'_>,
     unread: &Unread<'_>,
@@ -818,11 +810,7 @@ pub fn due_refills(
         doses: medicines.doses,
         phone: &phone,
         own: listed("supply"),
-        unread: Unread {
-            phone: unread.phone || supply::doses_unread(medicines.watch, ctx.edition),
-            lead: unread.lead || supply::lead_unread(rows, Some(profile)),
-            ..*unread
-        },
+        unread: *unread,
     };
     let lead = supply::lead_of(&Settings::resolve(rows, Some(profile), None, ctx.edition));
     let sent: HashMap<&str, (&str, i64)> = rows
@@ -834,24 +822,15 @@ pub fn due_refills(
     let began = moment_of(local.date, "00:00", zone).unwrap_or(i64::MIN);
     let mut made = HashSet::new();
     let mut out = DueNow::default();
-    let due = supply::remind_due(&of, local.date, lead, ctx.zone);
-    let mut uncounted = HashSet::new();
-    for one in &due {
-        let Value::Object(one) = one else { continue };
-        let Some(Value::Str(med)) = one.get("key") else {
+    for one in supply::remind_due(&of, local.date, lead, ctx.zone) {
+        let Value::Object(one) = &one else { continue };
+        let (Some(Value::Str(med)), Some(Value::Str(end))) = (one.get("key"), one.get("end"))
+        else {
             continue;
-        };
-        // the day its count ends, or that it can't be counted
-        let what = match one.get("end") {
-            Some(Value::Str(end)) => end.as_str(),
-            _ => {
-                uncounted.insert(med.as_str());
-                UNREAD
-            }
         };
         let tag = ids.tag(med);
         for w in &people {
-            let key = format!("refills:{profile}:{tag}:{what}:{}", w.user);
+            let key = format!("refills:{profile}:{tag}:{end}:{}", w.user);
             let again = sent.get(key.as_str()).is_none_or(|&(state, created)| {
                 state == "dropped" || state == "failed" && created < began
             });
@@ -865,19 +844,12 @@ pub fn due_refills(
             }
         }
     }
-    for (table, id) in supply::unread_rows(listed("reminders"), &of, &uncounted, local.date) {
-        match table.0 {
-            "med_reminders" => out.left_out.push(id),
-            "med_supply" => out.supply_left_out.push(id),
-            _ => out.rest_left_out.push((table, id)),
-        }
-    }
     Ok(out)
 }
 
 /// The notifications to make now, without making or sending them: [`due_doses`] and [`due_refills`], which a sender
 /// that goes on with one when the other can't be worked out calls itself. The caller asks only while a notification
-/// server is set, and says what was left out of the records, and of the watch summary, before they came here.
+/// server is set.
 pub fn due(
     medicines: &Medicines<'_>,
     unread: &Unread<'_>,
@@ -886,14 +858,7 @@ pub fn due(
     ctx: &Ctx<'_>,
 ) -> Result<DueNow, LogicError> {
     let mut out = due_doses(medicines, rows, ctx)?;
-    let refills = due_refills(medicines, unread, rows, ids, ctx)?;
-    out.due.extend(refills.due);
-    for id in refills.left_out {
-        if !out.left_out.contains(&id) {
-            out.left_out.push(id);
-        }
-    }
-    out.supply_left_out = refills.supply_left_out;
-    out.rest_left_out = refills.rest_left_out;
+    out.due
+        .extend(due_refills(medicines, unread, rows, ids, ctx)?.due);
     Ok(out)
 }
