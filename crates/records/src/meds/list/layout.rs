@@ -17,7 +17,7 @@ use crate::keys::medication::med_key;
 use crate::snapshot::records::Records;
 
 /// The statuses that say a medication is taken, and those of the stopped that say it was taken to its end
-const ACTIVE: [&str; 5] = ["active", "current", "taking", "ongoing", "in progress"];
+pub(crate) const ACTIVE: [&str; 5] = ["active", "current", "taking", "ongoing", "in progress"];
 const FINISHED: [&str; 2] = ["completed", "ended"];
 /// The listings that stopped that a schedule is checked against: the latest
 const STOPS_MAX: usize = 50;
