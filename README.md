@@ -1412,6 +1412,10 @@ The growth charts' tables bundled in `www/js/growth-lms.json` are not Sanguity's
 and the WHO's come from the WHO's `anthro` package under the GNU General Public License v3, © World Health
 Organization ([docs/growth-charts.md](docs/growth-charts.md)).
 
+The tail of the complementary error function in `crates/records/src/calc/growth.rs`, which the growth percentiles
+use, is from FreeBSD's `s_erf.c`, © 1993 Sun Microsystems, Inc., used under its permission to use, copy, modify and
+distribute it provided that its notice is preserved; the notice is beside the code.
+
 The fonts in `www/fonts/` and `tools/fonts/` are not Sanguity's own either, and are under the SIL Open Font License
 1.1, each with its licence beside it: [Inter](https://rsms.me/inter/) © 2016 The Inter Project Authors, the app's one
 family, and [Source Serif 4](https://github.com/adobe-fonts/source-serif) © 2014–2021 Adobe, with Reserved Font Name
