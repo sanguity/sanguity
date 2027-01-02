@@ -6,6 +6,7 @@
 //! or else its name, and the unit's comparable form
 
 use std::collections::HashSet;
+use std::fmt;
 
 use pycompat::json::{Object, Value};
 use pycompat::text::{casefold, strip};
@@ -42,7 +43,7 @@ const NOT_OFFERED: &str = "That choice isn't offered for these results. Reload t
 const NO_TARGET: &str = "Pick one of the tests offered.";
 
 /// What a person says of a test's results in a unit
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Chosen<'a> {
     /// Kept as a chart of their own
     Apart,
@@ -50,6 +51,13 @@ pub enum Chosen<'a> {
     Alias,
     /// Another test's: one of those offered
     Other(&'a str),
+}
+
+/// The type's name only: it can hold a lab name
+impl fmt::Debug for Chosen<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Chosen")
+    }
 }
 
 /// What a choice did
@@ -62,7 +70,7 @@ pub enum Made {
 }
 
 /// A choice as it is kept
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Choice<'a> {
     pub test: &'a str,
     pub code: Option<&'a str>,
@@ -71,6 +79,13 @@ pub struct Choice<'a> {
     pub alias: bool,
     /// The chart's unit it was made against
     pub to_unit: &'a str,
+}
+
+/// The type's name only: it holds what a test is called, its code and units
+impl fmt::Debug for Choice<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Choice")
+    }
 }
 
 // ---------------------------------------------------------------- what is asked about

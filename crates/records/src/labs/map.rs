@@ -1,6 +1,6 @@
 //! Which chart a lab is filed under, what a series might be the same test as, and the names labs are shown by
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use indexmap::{IndexMap, IndexSet};
 use pycompat::difflib::ratio;
@@ -176,6 +176,9 @@ pub struct Refiled {
     pub joined: BTreeMap<i64, String>,
     /// `joined` among the series whose import is there
     charted: BTreeMap<i64, String>,
+    /// A match whose target can't be read was asked whether it keeps one of these series a test of its own. It is taken
+    /// as one that doesn't: a target is there
+    pub untold: bool,
 }
 
 impl Refiled {
@@ -301,6 +304,10 @@ struct Remembered<'a, H> {
     hash: H,
     /// What was found for each series asked about
     kept: HashMap<i64, bool>,
+    /// The choices whose target is there and can't be read
+    unread: &'a HashSet<i64>,
+    /// One of those was asked
+    untold: bool,
 }
 
 impl<H: FnMut([&str; 4], Option<i64>) -> String> Remembered<'_, H> {
@@ -310,6 +317,7 @@ impl<H: FnMut([&str; 4], Option<i64>) -> String> Remembered<'_, H> {
             return false;
         }
         let (by, profile, hash) = (&self.by, self.profile, &mut self.hash);
+        let (unread, untold) = (self.unread, &mut self.untold);
         *self.kept.entry(series.id).or_insert_with(|| {
             let importer = series.format.as_deref().unwrap_or("None");
             let (name, unit) = (reported(&series.body), said(&series.body, "unit"));
@@ -317,8 +325,14 @@ impl<H: FnMut([&str; 4], Option<i64>) -> String> Remembered<'_, H> {
             let ident = [importer, &name, &unit, &code];
             // the profile's own choice, else the one for every profile
             let own = profile.and_then(|p| by.get(hash(ident, Some(p)).as_str()));
-            own.or_else(|| by.get(hash(ident, None).as_str()))
-                .is_some_and(|m| m.target.as_deref().is_none_or(str::is_empty))
+            let Some(found) = own.or_else(|| by.get(hash(ident, None).as_str())) else {
+                return false;
+            };
+            if unread.contains(&found.id) {
+                *untold = true;
+                return false;
+            }
+            found.target.as_deref().is_none_or(str::is_empty)
         })
     }
 }
@@ -379,10 +393,40 @@ pub fn refiled(rows: &Rows, saved: &[Saved], names: &LabNames, pepper: &Pepper) 
     )
 }
 
+/// [`refiled`], where the matches numbered in `unread` have a target that can't be read: [`Refiled::untold`] says
+/// whether that matters to the series
+pub fn refiled_but(
+    rows: &Rows,
+    saved: &[Saved],
+    names: &LabNames,
+    pepper: &Pepper,
+    unread: &HashSet<i64>,
+) -> Refiled {
+    refiled_told(
+        rows,
+        saved,
+        names,
+        unread,
+        |[importer, name, unit, code], profile| {
+            lab_map(pepper, importer, name, unit, code, profile)
+        },
+    )
+}
+
 fn refiled_with(
     rows: &Rows,
     saved: &[Saved],
     names: &LabNames,
+    hash: impl FnMut([&str; 4], Option<i64>) -> String,
+) -> Refiled {
+    refiled_told(rows, saved, names, &HashSet::new(), hash)
+}
+
+fn refiled_told(
+    rows: &Rows,
+    saved: &[Saved],
+    names: &LabNames,
+    unread: &HashSet<i64>,
     hash: impl FnMut([&str; 4], Option<i64>) -> String,
 ) -> Refiled {
     let refiled = refiled_as(rows);
@@ -395,6 +439,8 @@ fn refiled_with(
         profile: rows.series.first().map(|s| s.profile_id),
         hash,
         kept: HashMap::new(),
+        unread,
+        untold: false,
     };
     let all: Vec<&Saved> = saved.iter().collect();
     let joined = listed(&all, &refiled, names, &mut remembered);
@@ -408,6 +454,7 @@ fn refiled_with(
         refiled,
         joined,
         charted,
+        untold: remembered.untold,
     }
 }
 

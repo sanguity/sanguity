@@ -6,6 +6,7 @@
 //! test: the records are never written over
 
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 
 use pycompat::json::{self, Object, Options, Style, Value, py_str, truthy};
 use pycompat::text::{first, join_words, strip};
@@ -24,7 +25,7 @@ use store::tx::{Read, Write};
 use super::{Loaded, act, by, int, object, opened_text, part, stamp, text, who, within, wrong};
 use crate::call::Call;
 use crate::desk::{Desk, tell};
-use crate::done::{ActionError, Done, Kind, Rev, Said, later};
+use crate::done::{ActionError, Done, Kind, Rev, Said};
 use crate::ears::Heard;
 use crate::gate::{self, Need};
 
@@ -44,7 +45,7 @@ const UNDONE: &str = "Nothing to undo: it was undone already.";
 const CHANGED: &str = "Not undone: this match was changed since. Look at it again.";
 
 /// Every name charted under one of the profile's tests, matched to another
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct New<'a> {
     /// The test as the profile charts it
     pub name: &'a str,
@@ -54,13 +55,27 @@ pub struct New<'a> {
     pub refile: bool,
 }
 
+/// The type's name only: it holds lab names
+impl fmt::Debug for New<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("New")
+    }
+}
+
 /// What a match is changed to
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Change<'a> {
     pub target: Option<&'a str>,
     pub refile: bool,
     /// Kept as it is: only where `target` is still the match's
     pub keep: bool,
+}
+
+/// The type's name only: it holds a lab name
+impl fmt::Debug for Change<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Change")
+    }
 }
 
 /// What a change did
@@ -255,16 +270,32 @@ pub(super) struct Filed {
 
 const TABLES: [&str; 4] = ["imports", "series", "labmaps", "labmap_changes"];
 
+/// The matches used for the profile whose target is there and can't be read
+fn unread_targets(r: &Read<'_>, p: ProfileId) -> Result<HashSet<i64>, ActionError> {
+    let mut out = HashSet::new();
+    for owner in [Some(p), None] {
+        for row in labmaps::of_profile(r, owner)? {
+            let row = row?;
+            if let Some(target) = &row.target
+                && r.open(target).is_err()
+            {
+                out.insert(row.id);
+            }
+        }
+    }
+    Ok(out)
+}
+
 impl Filed {
-    /// What can't be read of how the series are charted is no answer: a change would be made over it
+    /// A series, or a change that filed one anew, that can't be read is no answer: a change would be made over it. A
+    /// match whose target can't be read stands in the way only of what asks how the series it is for is charted
     fn read(d: &Desk, w: &Write<'_>, c: &Call<'_>, p: ProfileId) -> Result<Filed, ActionError> {
         let mut rows = d.rows_of(w, p, &TABLES)?;
         let bodies = rows.take_bodies()?.series;
-        let unread = rows.unread.of("labmaps", "target") > 0
-            || rows
-                .labmap_changes
-                .iter()
-                .any(|change| change.series > 0 && object(&change.value).is_none())
+        let unread = rows
+            .labmap_changes
+            .iter()
+            .any(|change| change.series > 0 && object(&change.value).is_none())
             || bodies.iter().any(|series| series.body == Value::Null);
         if unread {
             return Err(ActionError::Unreadable);
@@ -272,25 +303,36 @@ impl Filed {
         let ctx = d.ctx(c);
         let mut saved = map::saved(&rows, bodies, ctx.edition, &mut 0);
         saved.retain(|series| series.imported);
-        let refiled = map::refiled(&rows, &saved, &ctx.shelf.labs, ctx.pepper);
+        let targets = match rows.unread.of("labmaps", "target") {
+            0 => HashSet::new(),
+            _ => unread_targets(w, p)?,
+        };
+        let refiled = map::refiled_but(&rows, &saved, &ctx.shelf.labs, ctx.pepper, &targets);
         Ok(Filed { saved, refiled })
     }
 
-    /// The profile's tests as charted
-    fn has(&self, d: &Desk, c: &Call<'_>, test: &str) -> bool {
-        map::profile_series(&self.saved, &self.refiled, &d.ctx(c).shelf.labs).contains_key(test)
+    /// How the series are charted, where every match that says so can be read
+    fn told(&self) -> Result<&Refiled, ActionError> {
+        match self.refiled.untold {
+            true => Err(ActionError::Unreadable),
+            false => Ok(&self.refiled),
+        }
     }
 
-    fn charted<'a>(&'a self, series: &'a Saved) -> &'a str {
-        let own = || name_of(series);
-        self.refiled.shown(series.id).unwrap_or_else(own)
+    /// Whether the profile has the test, as charted
+    fn has(&self, d: &Desk, c: &Call<'_>, test: &str) -> Result<bool, ActionError> {
+        let tests = map::profile_series(&self.saved, self.told()?, &d.ctx(c).shelf.labs);
+        Ok(tests.contains_key(test))
     }
 
     /// What the series charted under `test` were reported as
-    fn idents(&self, test: &str) -> Vec<Ident> {
-        let test = join_words(test);
-        let charted = |series: &&Saved| join_words(self.charted(series)) == test;
-        self.saved.iter().filter(charted).map(reported).collect()
+    fn idents(&self, test: &str) -> Result<Vec<Ident>, ActionError> {
+        let (test, refiled) = (join_words(test), self.told()?);
+        let charted = |series: &&Saved| {
+            let name = refiled.shown(series.id);
+            join_words(name.unwrap_or_else(|| name_of(series))) == test
+        };
+        Ok(self.saved.iter().filter(charted).map(reported).collect())
     }
 }
 
@@ -332,7 +374,7 @@ pub(super) fn charted_as(
     test: &str,
 ) -> Result<(Vec<Ident>, Filed), ActionError> {
     let filed = Filed::read(d, w, c, p)?;
-    Ok((filed.idents(test), filed))
+    Ok((filed.idents(test)?, filed))
 }
 
 // ---------------------------------------------------------------- a change
@@ -419,7 +461,7 @@ pub(super) fn set(
         filed => filed,
     };
     if let (Some(target), Some(filed)) = (asked, &filed)
-        && !filed.has(d, c, target)
+        && !filed.has(d, c, target)?
     {
         return Err(wrong(format!(
             "“{target}” isn't one of this profile's tests. Pick one from the list."
@@ -965,9 +1007,6 @@ pub fn remember(
     matches: &[Match],
     import: Option<i64>,
 ) -> Result<usize, ActionError> {
-    let Some(import) = import else {
-        return later();
-    };
     let now = c.seconds();
     let (user, name) = who(c);
     let name = name.unwrap_or(REMOVED);
@@ -993,7 +1032,7 @@ pub fn remember(
                 changed_by: None,
                 changed_name: None,
                 changed: None,
-                import_id: Some(import),
+                import_id: import,
                 used: None,
                 checked: Some(now),
             };
@@ -1012,7 +1051,7 @@ pub fn remember(
             labmaps::Change::CreatedBy(user),
             labmaps::Change::CreatedName(name),
             labmaps::Change::Created(now),
-            labmaps::Change::ImportId(Some(import)),
+            labmaps::Change::ImportId(import),
             labmaps::Change::Used(None),
             labmaps::Change::Checked(Some(now)),
         ];

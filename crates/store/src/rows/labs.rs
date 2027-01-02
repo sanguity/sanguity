@@ -64,7 +64,7 @@ pub fn results_of(of: &Read<'_>, profile: ProfileId, series: i64) -> Result<i64,
 }
 
 /// Removes what `import` of the profile's made and no import has used since, and of the matches none that someone has
-/// changed; says how many. The answers of [`Hashed::SameResults`] note no import: none of them goes
+/// changed; says how many. A match for every profile is no import's. The answers of [`Hashed::SameResults`] note no import: none of them goes
 pub fn forget_made_by(
     from: &Write<'_>,
     table: Hashed,
@@ -73,10 +73,7 @@ pub fn forget_made_by(
 ) -> Result<usize, StoreError> {
     let (name, _) = table.names();
     let held = match table {
-        // a match for every profile can be one this import made
-        Hashed::Labmaps => {
-            "(profile_id = ?1 OR profile_id IS NULL) AND used IS NULL AND changed IS NULL"
-        }
+        Hashed::Labmaps => "profile_id = ?1 AND used IS NULL AND changed IS NULL",
         Hashed::UnitChoices | Hashed::CsvMaps => "profile_id = ?1 AND used = 0",
         Hashed::SameResults => return Ok(0),
     };
