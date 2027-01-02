@@ -1,4 +1,5 @@
-//! Text recognition: a picture measured and its pages, what Tesseract answers, how it is run and ended. The tables are what 0.4.2's own functions say (tools/pycompat_tables/ocr_*.py). Tesseract is
+//! Text recognition: a picture measured and its pages, what Tesseract answers, how it is run and ended, and the language
+//! files an admin adds. The tables are what 0.4.2's own functions say (tools/pycompat_tables/ocr_*.py). Tesseract is
 //! stood in for by tests/fake_tesseract.py and by made-up scripts. Made-up data only.
 
 use std::time::{Duration, Instant};
@@ -1043,5 +1044,347 @@ while [ ! -e \"$0.up\" ]; do :; done; echo read";
             "{word:?}"
         );
         assert!(made.left().is_empty());
+    }
+}
+
+// ------------------------------------------------------------------ language files
+
+#[cfg(not(target_arch = "arm"))]
+mod language_files {
+    use std::fs;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    use server::ocr::languages::{
+        Code, Language, LanguageError, MAX_BYTES, NAMES, check, config_ok, list, put, remove,
+    };
+    use server::ocr::program::{Limits, Places};
+
+    use super::runs::{Stand, real, repository, shaped};
+    use super::*;
+
+    const LANGUAGES: &str = include_str!("data/ocr_languages.tsv");
+
+    fn scratch(test: &str) -> Made<PathBuf> {
+        Ok(Stand::of(test, "exit 1")?.folder)
+    }
+
+    fn checked(bytes: &[u8]) -> Result<Vec<u8>, LanguageError> {
+        let checked = check("deu.traineddata", bytes)?;
+        let mut out = Vec::new();
+        checked
+            .write_to(&mut out)
+            .map_err(|_| LanguageError::Disk)?;
+        Ok(out)
+    }
+
+    #[test]
+    fn a_files_name_is_held_to_0_4_2_s() {
+        let rows = rows(LANGUAGES, "name");
+        assert_eq!(rows.len(), 27);
+        for (given, said) in rows {
+            let Value::Str(name) = value(given) else {
+                panic!("{given}");
+            };
+            let found = match check(&name, &shaped()) {
+                Ok(checked) => format!("[\"{}\", null]", checked.code.as_str()),
+                Err(why) => format!("[null, {}]", quoted(&why.to_string())),
+            };
+            assert_eq!(found, said, "{given}");
+        }
+    }
+
+    #[test]
+    fn a_file_is_checked_and_cleaned_as_0_4_2_does() {
+        let file = scratch("checked").unwrap().join("made-up");
+        let rows = rows(LANGUAGES, "file");
+        assert!(rows.len() > 150, "{}", rows.len());
+        for (given, said) in rows {
+            let data = bytes(given);
+            fs::write(&file, &data).unwrap();
+            let kept = config_ok(&file);
+            let found = match checked(&data) {
+                Ok(clean) => {
+                    fs::write(&file, &clean).unwrap();
+                    // what is added may be used, where it has anything in it
+                    assert!(config_ok(&file) || check("deu.traineddata", &clean).is_err());
+                    let hex: String = clean.iter().map(|b| format!("{b:02x}")).collect();
+                    format!("{{\"shape\": true, \"kept\": {kept}, \"clean\": \"{hex}\"}}")
+                }
+                Err(LanguageError::NotOne) => format!("{{\"shape\": false, \"kept\": {kept}}}"),
+                Err(why) => why.to_string(),
+            };
+            assert_eq!(found, said, "{given}");
+        }
+    }
+
+    /// A file with these settings and one part more
+    fn with_config(config: &[u8]) -> Vec<u8> {
+        let starts = [20, 20 + config.len()].map(|at| u64::try_from(at).unwrap_or_default());
+        let head = [
+            &2_i32.to_le_bytes()[..],
+            &starts[0].to_le_bytes(),
+            &starts[1].to_le_bytes(),
+        ];
+        [&head.concat(), config, b"made up"].concat()
+    }
+
+    #[test]
+    fn a_language_files_config_is_held_to_the_lists() {
+        let config = b"#Fixes a spacing issue\npreserve_interword_spaces 1\ndebug_file /made/up\n\
+            tessedit_write_params_to_file /made/up\nclassify_debug_level 1\ntosp_old_to_method T\n\
+            textord_debug_tabfind 1\nchop_enable /tmp/x\n";
+        let kept = b"preserve_interword_spaces 1\ntosp_old_to_method T\n";
+        assert_eq!(checked(&with_config(config)).unwrap(), with_config(kept));
+        let folder = scratch("config").unwrap();
+        let ok = |data: &[u8]| {
+            fs::write(folder.join("made-up"), data).is_ok() && config_ok(&folder.join("made-up"))
+        };
+        assert!(ok(&with_config(kept)));
+        assert!(!ok(&with_config(config)));
+        assert!(!ok(b"made up"));
+        // as long as the settings of one in use may be, and one byte more
+        let line =
+            |length: usize| format!("chop_enable {}\n", "1".repeat(length - 13)).into_bytes();
+        assert!(ok(&with_config(&line(65536))));
+        assert!(!ok(&with_config(&line(65537))));
+        // no file, a folder, and what would be waited for
+        assert!(!config_ok(&folder.join("nothing")));
+        assert!(!config_ok(&folder));
+        let pipe = folder.join("pipe");
+        assert!(
+            Command::new("mkfifo")
+                .arg(&pipe)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(!config_ok(&pipe));
+    }
+
+    #[test]
+    fn a_file_of_64_mb_is_taken_and_one_of_a_byte_more_is_not() {
+        let mut large = shaped();
+        large.resize(64 << 20, 0);
+        assert!(check("deu.traineddata", &large).is_ok());
+        large.push(0);
+        let refused = check("deu.traineddata", &large).map(|_| ());
+        assert!(matches!(refused, Err(LanguageError::TooBig)));
+        assert_eq!(MAX_BYTES, 64 << 20);
+    }
+
+    #[test]
+    fn the_refusals_and_the_names_are_0_4_2_s() {
+        let refusals = [
+            LanguageError::TooBig,
+            LanguageError::NotOne,
+            LanguageError::NoTesseract,
+            LanguageError::Unusable,
+        ];
+        let refused = rows(LANGUAGES, "refused");
+        assert_eq!(refused.len(), refusals.len());
+        for (why, (given, said)) in refusals.iter().zip(refused) {
+            assert_eq!(quoted(&why.to_string()), said, "{given}");
+        }
+        let names = list_of_names();
+        assert_eq!(rows(LANGUAGES, "names"), [("null", names.as_str())]);
+        assert_eq!(Code::parse("deu").unwrap().name(), "German");
+        assert_eq!(Code::parse("enm").unwrap().name(), "enm");
+        assert_eq!(Code::ENGLISH.name(), "English");
+    }
+
+    fn list_of_names() -> String {
+        let mut names = NAMES.to_vec();
+        names.sort_unstable();
+        let pairs = names
+            .iter()
+            .map(|(code, name)| [quoted(code), quoted(name)]);
+        super::list(pairs.map(super::list))
+    }
+
+    fn codes(made: &Stand) -> Vec<String> {
+        let there = list(&made.places.added).into_iter();
+        there
+            .map(|language| language.code.as_str().to_owned())
+            .collect()
+    }
+
+    /// Every name in the folder of the languages
+    fn there(made: &Stand) -> Vec<String> {
+        let listed = fs::read_dir(&made.places.added)
+            .into_iter()
+            .flatten()
+            .flatten();
+        let mut names: Vec<String> = listed
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn a_language_is_tried_moved_to_its_place_and_removed() {
+        // it writes down what it was given to try, and what was in its place then
+        let script = "readlink deu.traineddata > \"$0.tried\"; ls -A \"$(dirname \"$0\")/languages\" > \"$0.there\"
+cat deu.traineddata > \"$0.data\"; printf '%s\\n' \"$@\" > \"$0.args\"; cat > \"$0.image\"";
+        let made = Stand::of("added", script).unwrap();
+        let ticks = clock();
+        let tesseract = made.found(Limits::default()).unwrap();
+        assert_eq!(codes(&made), ["eng"]);
+        let data = with_config(b"tosp_old_to_method T\ndebug_file /made/up\n");
+        let clean = with_config(b"tosp_old_to_method T\n");
+        let added = put("deu.traineddata", &data, Some(&tesseract), &ticks).unwrap();
+        let german = Language {
+            code: Code::parse("deu").unwrap(),
+            built_in: false,
+            size: Some(clean.len() as u64),
+        };
+        assert_eq!(added, german);
+        let tried = made.beside("tried");
+        let beside = tried.strip_suffix(".tmp\n").unwrap();
+        let random = beside.strip_prefix(made.places.added.join(".added-").to_str().unwrap());
+        assert_eq!(random.map(str::len), Some(16), "{tried}");
+        assert_eq!(
+            made.beside("there").lines().count(),
+            1,
+            "not in its place before it is tried"
+        );
+        assert_eq!(made.beside("data").into_bytes(), clean);
+        assert!(made.beside("args").contains("\n-l\ndeu\n"));
+        let scan = fs::read(repository().join("tests/fixtures/ocr/scan.png")).unwrap();
+        let image = fs::read(made.folder.join("tesseract.image")).unwrap();
+        assert!(image.starts_with(b"\x89PNG") && image.len() == scan.len());
+
+        let file = made.places.added.join("deu.traineddata");
+        assert_eq!(fs::read(&file).unwrap(), clean);
+        assert_eq!(
+            fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        assert_eq!(there(&made), ["deu.traineddata"]);
+        let english = Language {
+            code: Code::ENGLISH,
+            built_in: true,
+            size: None,
+        };
+        assert_eq!(list(&made.places.added), [english, german]);
+
+        assert!(!remove(&made.places.added, "eng").unwrap());
+        assert!(!remove(&made.places.added, "../languages/deu").unwrap());
+        assert!(!remove(&made.places.added, "fra").unwrap());
+        assert!(remove(&made.places.added, "deu").unwrap());
+        assert!(!remove(&made.places.added, "deu").unwrap());
+        assert_eq!(codes(&made), ["eng"]);
+        // a name that can't be removed is an error, not none
+        fs::create_dir(&file).unwrap();
+        assert!(remove(&made.places.added, "deu").is_err());
+    }
+
+    #[test]
+    fn one_that_cannot_be_used_changes_nothing() {
+        let made = Stand::fake("broken", "{}").unwrap();
+        let ticks = clock();
+        let tesseract = made.found(Limits::default()).unwrap();
+        let put = |data: &[u8], tesseract| {
+            put("deu.traineddata", data, tesseract, &ticks).map_err(|why| why.to_string())
+        };
+        assert!(put(&shaped(), Some(&tesseract)).is_ok());
+        let broken = [&shaped()[..], b"BROKEN"].concat();
+        for (data, tesseract, why) in [
+            (&broken, Some(&tesseract), LanguageError::Unusable),
+            (&broken, None, LanguageError::NoTesseract),
+            (&b"made up".to_vec(), None, LanguageError::NotOne),
+        ] {
+            assert_eq!(put(data, tesseract), Err(why.to_string()));
+            assert_eq!(there(&made), ["deu.traineddata"]);
+            let file = made.places.added.join("deu.traineddata");
+            assert_eq!(fs::read(file).unwrap(), shaped());
+        }
+        assert!(made.left().is_empty());
+        // no folder to try it in, and one that can't be made to keep it in
+        let places = Places {
+            temporary: made.folder.join("nothing"),
+            ..made.places.clone()
+        };
+        let untried = server::ocr::program::Tesseract::found(places, Limits::default()).unwrap();
+        assert_eq!(
+            put(&shaped(), Some(&untried)),
+            Err(LanguageError::Disk.to_string())
+        );
+        let places = Places {
+            added: made.folder.join("tessdata/eng.traineddata/languages"),
+            ..made.places.clone()
+        };
+        let elsewhere = server::ocr::program::Tesseract::found(places, Limits::default()).unwrap();
+        assert_eq!(
+            put(&shaped(), Some(&elsewhere)),
+            Err(LanguageError::Disk.to_string())
+        );
+    }
+
+    #[test]
+    fn only_language_files_are_listed() {
+        let made = Stand::of("listed", "exit 1").unwrap();
+        let added = &made.places.added;
+        fs::create_dir(added).unwrap();
+        for name in [
+            "fra.traineddata",
+            "chi_sim.traineddata",
+            "chi.traineddata",
+            "eng.traineddata",
+            "osd.traineddata",
+            ".added-0.tmp",
+            "Deu.traineddata",
+            "note.txt",
+        ] {
+            fs::write(added.join(name), name).unwrap();
+        }
+        fs::create_dir(added.join("ita.traineddata")).unwrap();
+        symlink(added.join("fra.traineddata"), added.join("spa.traineddata")).unwrap();
+        assert_eq!(codes(&made), ["eng", "chi", "chi_sim", "fra"]);
+        assert_eq!(list(added)[1].size, Some(15));
+        // English is never one that was added, whatever is there
+        assert!(!remove(added, "eng").unwrap());
+        assert!(added.join("eng.traineddata").exists());
+    }
+
+    #[test]
+    fn a_real_language_writes_no_file_where_tesseract_is_installed() {
+        let Some(made) = real("real_language").unwrap() else {
+            return;
+        };
+        let english = fs::read(made.places.english.join("eng.traineddata")).unwrap();
+        let out = made.folder.join("written-by-a-language");
+        let config = format!(
+            "debug_file {0}\ntessedit_write_params_to_file {0}\n",
+            out.display()
+        );
+        // its parts moved on by the length of the settings, which come first
+        let shift = config.len() as i64;
+        let (places, _) = english[4..196].as_chunks::<8>();
+        let first = places
+            .iter()
+            .map(|p| i64::from_le_bytes(*p))
+            .find(|&p| p != -1)
+            .unwrap();
+        let mut data = english[..4].to_vec();
+        for (part, place) in places.iter().enumerate() {
+            let place = match i64::from_le_bytes(*place) {
+                _ if part == 0 => first,
+                -1 => -1,
+                place => place + shift,
+            };
+            data.extend(place.to_le_bytes());
+        }
+        data.extend(&english[196..first as usize]);
+        data.extend(config.as_bytes());
+        data.extend(&english[first as usize..]);
+        let ticks = clock();
+        let tesseract = made.found(Limits::default()).unwrap();
+        let added = put("enm.traineddata", &data, Some(&tesseract), &ticks).unwrap();
+        assert_eq!(added.code.as_str(), "enm");
+        assert!(!out.exists());
+        assert!(put("enm.traineddata", &shaped(), Some(&tesseract), &ticks).is_err());
     }
 }
